@@ -249,34 +249,6 @@ on ambient npm caches.
   same lock and reused directly
 - **AND** wheel construction requires neither registry access nor npm cache state.
 
-### Requirement: Runtime cleanup uses native host process authority
-
-Runtime activation SHALL observe active consumers through host-native process authority selected
-independently of ambient `PATH`. On Windows, it SHALL read process command lines from the operating
-system's management interface in its own process within a bound, without starting another program.
-
-#### Scenario: Package-only Windows PATH contains only Git
-
-- **WHEN** hook installation runs from an isolated wheel with `PATH` narrowed to the directory
-  containing Git
-- **THEN** active-process observation reads every visible process's command line, including its own,
-  without starting a child process
-- **AND** runtime cleanup admission does not depend on ambient program discovery.
-
-#### Scenario: Native Windows PowerShell is unavailable
-
-- **WHEN** `SYSTEMROOT` is absent or its Windows PowerShell executable is not a file
-- **THEN** active-process observation reads command lines through the management interface without
-  that executable
-- **AND** runtime activation does not try ambient `PATH`.
-
-#### Scenario: Native Windows process observation is unavailable
-
-- **WHEN** the management query fails or does not complete within its bound
-- **THEN** runtime activation fails closed with `hook_runtime_consumers_unknown` before deleting any
-  generation
-- **AND** does not try ambient `PATH`.
-
 ### Requirement: Installation records the configuration it replaces
 
 When `ethos hook install` replaces a value that ETHOS does not own, it SHALL record that value, per key, in the common and worktree scopes, and an absent value as absent. It SHALL NOT record a value that ETHOS owns, current or legacy, SHALL keep the recorded entry of a key it already owns, and SHALL write the record and clear an earlier exit's receipt within the activation, restoring both if the activation fails.
@@ -587,3 +559,29 @@ refuse.
 
 - **WHEN** `hook install --runtime` names the pinned release, or the accepted branch declares no pin
 - **THEN** activation SHALL need no reason and write no receipt
+
+### Requirement: Runtime cleanup observes consumers through the host's process lister
+
+Runtime activation SHALL observe active consumers through the process lister that the host's default
+command path holds, selected independently of ambient `PATH`, within a bound.
+
+#### Scenario: Ambient PATH holds only Git
+
+- **WHEN** hook installation runs from an isolated wheel with `PATH` narrowed to the directory
+  containing Git
+- **THEN** active-process observation runs the process lister that the host's default command path
+  holds
+- **AND** runtime cleanup admission does not depend on ambient program discovery.
+
+#### Scenario: The process lister fails
+
+- **WHEN** the host's process lister exits with a failure or writes to its error stream
+- **THEN** runtime activation fails closed with `hook_runtime_consumers_unknown`
+- **AND** it deletes no generation whose consumers it did not observe
+- **AND** does not try ambient `PATH`.
+
+#### Scenario: The host holds no process lister
+
+- **WHEN** the host's default command path holds no process lister
+- **THEN** process observation refuses with `native_process_observer_unavailable`
+- **AND** runtime activation deletes no generation whose consumers it did not observe.

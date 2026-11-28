@@ -370,15 +370,13 @@ a supported host:
   them list the two Windows rows (`architecture-publications` and the three film repositories). An
   upgrade by `ethos lane repair-paradigm --pin` replaces that table with the release's bare entry
   (accepted requirement "The paradigm repair declares the ETHOS selection on request"), so the rows
-  leave with it. What a bind does with a hand-written table that keeps the rows is **not measured**,
-  so it may be a second refusal that no earlier release reported; task 5.4 measures it in the lane,
-  on copies of two of the four (`architecture-publications` and `ethos-film`), and records the
-  result in "Measured". If a copy with the rows left in place shows a new gap or refusal, DR-0029
-  allows no tag until the rows are gone from each of the four. The maintainer of the governed
-  repositories removes them, each in that repository's own lane; the release Change's copies run,
-  read by the release lead before the tag, shows whether they are gone. This order, rows before the
-  tag, is the design's; the owner asked that Windows leave every governed repository and named no
-  order.
+  leave with it. Task 5.4 measured a table written by hand on copies of two of the four
+  (`architecture-publications` and `ethos-film`; "Measured"): rows left in place raise no gap or
+  refusal, and the lock then names a Windows archive that does not exist; rows removed from the
+  table alone make `mise lock` refuse until the lock's Windows entries go too. By 2026-11-28 the
+  four had removed both, each in its own repository (read on 2026-11-29). This order, rows before
+  the tag, is the design's; the owner asked that Windows leave every governed repository and named
+  no order.
 - **No reach beyond ETHOS.** The three gap codes that leave and the hook declaration's key grammar
   reach no governed tree (Decisions), and the hook generation does not change. Release assembly's
   new refusal reaches ETHOS's own pipeline alone, which this Change changes with it. A refused
@@ -422,6 +420,32 @@ it holds no document.
 - Specifications: the retiring edit, over its two commits, removes 32 scenario headings and 98 step
   lines and adds no line (read on 2026-11-28 from the diff of e7792f9d3 and 18f14d9e8); the Change
   then validates strictly; an archive in a copy leaves all twelve specifications valid.
+- At the lane's head `a2d65be88`, on 2026-11-28 and 29: the patch, by `git diff --shortstat` over
+  `src`, `tools`, `system`, `.config` and `tests` against `e7792f9d3`, is 194 files, 1,088 lines
+  added and 3,364 removed; the budget report gives product 84,503 of 90,000 lines, tests 113,809 of
+  115,000 and tools 8,847 of 10,000, verdict pass, no gap. The readiness tier passed; the whole
+  pre-check passed with no finding (9,345 impacted tests passed and 1 was skipped; the coverage run
+  of the changed modules' tests passed 5,691); the full proof is proven with 34 gates and no gap.
+- A Mise pin with the Windows rows (task 5.4), on copies of `architecture-publications` and
+  `ethos-film` at the commit before each removed its rows, both pinning 0.2.0-beta.11 by the
+  `http:ethos` table, with the candidate of that proof served on the host as the next release, which
+  has no Windows archive. Both copies gave the same result:
+  - Rows left in place, moved to the new release's names with their old checksums: `mise lock` and
+    `mise install --locked` pass, because Mise takes the address and the checksum from the table;
+    the lock then names a Windows archive that does not exist, which only an install on Windows
+    meets.
+  - Rows removed from the table alone: `mise lock` refuses to replace the locked 0.2.0-beta.11
+    entry for `windows-x64`, and `mise install --locked` then fails, the release not being in the
+    lock.
+  - Rows removed from the table and the lock's Windows entries of `http:ethos` removed: both pass.
+  - `ethos lane repair-paradigm --pin` from a released ETHOS (0.2.0-beta.12; the candidate, a
+    development build, only reports the repair) replaces the whole table, its Windows rows with it,
+    by the release's bare entry and adds `locked_verify_provenance = true`; it leaves the lock as
+    it is.
+  - Not measured: what `mise lock` does for the bare entry against a release with no Windows
+    archive, which needs a published release. ETHOS itself reads only the bare form when it
+    selects a pinned release (read in its pin selection, not run), so a table pin meets no ETHOS
+    gap either way.
 
 ## Rejected alternatives
 

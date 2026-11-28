@@ -92,9 +92,12 @@ windows-support-removal --strict` passes and the archive simulation of every com
 windows` over those files names only the decision record's link. Read 2026-11-28: `rg -i
 windows` over the contract, `docs/guides` and `docs/reference` names nothing; the Markdown
       gates pass in each commit.
-- [ ] 4.4 Add the changelog entry and DR-0038. Done when DR-0038 records the owner's two decisions
+- [x] 4.4 Add the changelog entry and DR-0038. Done when DR-0038 records the owner's two decisions
       of 2026-11-26 and his answer of task 1.3, each by its date and without his verbatim words, and
-      the changelog entry names the step an adopter takes as task 5.4 measured it.
+      the changelog entry names the step an adopter takes as task 5.4 measured it. Read 2026-11-29:
+      DR-0038's Evidence and Revisit names the decisions of 2026-11-26 and the answer of 2026-11-28;
+      the changelog entry names the paradigm repair, or the rows removed with the lock's Windows
+      entries, as task 5.4 measured them.
 - [x] 4.5 Close the known-defect entry on a finished queue run (its `fixed_in` filled by the release
       Change), and reword and rename the entry on a slot bound to its holder to its remaining reach;
       the entry on removed steps that `openspec_spec_obligation_removed` does not see is on `dev`
@@ -110,15 +113,23 @@ windows` over the contract, `docs/guides` and `docs/reference` names nothing; th
       Read 2026-11-28: the supply build on the proposal ref at 7d4d8036c (GitHub run 46121969824)
       published the image digest 14278318b33a; both are bound, the projection check conforms, and
       the CI architecture tests pass (84, the supply image currency test among them).
-- [ ] 5.2 Run the whole pre-check and the readiness tier at the lane head, then the full proof; read
+- [x] 5.2 Run the whole pre-check and the readiness tier at the lane head, then the full proof; read
       the patch size and the source budget at that head into the design's "Measured". Done when the
-      proof is proven at that head and "Measured" names that head.
-- [ ] 5.3 Run the hosted qualification on GitHub and the full gate set on GitLab at the head. Done
+      proof is proven at that head and "Measured" names that head. Read 2026-11-29 at `a2d65be88`:
+      the readiness tier passed, the whole pre-check passed with no finding, and the full proof is
+      proven with 34 gates and no gap; "Measured" names that head.
+- [x] 5.3 Run the hosted qualification on GitHub and the full gate set on GitLab at the head. Done
       when every leg of the three platforms passes on GitHub, GitLab's pipeline passes, and neither
-      holds a Windows job.
-- [ ] 5.4 With the candidate archives of that run, bind copies of two governed repositories whose
+      holds a Windows job. Read 2026-11-29 at `a2d65be88`: the GitHub qualification run passed all
+      11 jobs (the suite on macOS arm64 and Linux x64 for Python 3.12 to 3.14, the quality gates on
+      Linux arm64); GitLab's two pipelines passed commit policy, host conformance, npm, verify and
+      external links; no job of either names Windows.
+- [x] 5.4 With the candidate archives of that run, bind copies of two governed repositories whose
       Mise pin lists the two Windows rows (`architecture-publications` and `ethos-film`): once with
       the rows left in place, once with them removed, and once upgraded by `ethos lane
 repair-paradigm --pin`. Done when what `mise install --locked` and `mise lock` do in each case
       is recorded in the design's "Measured" and the changelog entry states the step an adopter
-      takes.
+      takes. Read 2026-11-29 with the candidate of the full proof at `a2d65be88`: no governed
+      repository lists the rows any more (their own commits of 2026-11-25 to 2026-11-28 removed
+      them), so each copy is taken at the commit before its rows were removed; "Measured" records
+      the results and what is not measured.

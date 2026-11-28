@@ -38,7 +38,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   meets at its bind:
   - A Mise pin that lists `windows-x64` or `windows-arm64` for ETHOS's archive: an upgrade by
     `ethos lane repair-paradigm --pin` replaces the table with the release's bare entry, so the
-    rows leave with it; a table written by hand for this release: remove the rows.
+    rows leave with it. For a table written by hand for this release, remove the rows and, in
+    `mise.lock`, the Windows platform entries of `http:ethos`, then run `mise lock`. With the rows
+    removed from the table alone, `mise lock` refuses to replace the locked Windows entry; rows
+    left in place still lock and install, but name a Windows archive that does not exist.
   - A retained CI step whose record names the platform `windows` is still retained and is reported
     as `repository_paradigm_retained_step_platform`. A later release, no earlier than the next,
     reads such a record as incomplete, so remove the platform, or the entry with its step.

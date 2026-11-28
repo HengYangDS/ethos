@@ -2164,6 +2164,12 @@ imply recovery after loss of the supervisor or containment of deliberately detac
 - **AND** inherited output pipes do not leave the descendant running
 - **AND** the original exception and captured timeout output remain available
 
+#### Scenario: A command times out while a descendant holds its output
+
+- **WHEN** a command times out while a descendant it started keeps its output open
+- **THEN** the command ends and its caller returns within the cleanup bound
+- **AND** the output the command wrote before it ended remains available
+
 #### Scenario: Native executable verification times out
 
 - **WHEN** a version-check executable has a ready descendant and exceeds its deadline
@@ -2206,20 +2212,6 @@ without deleting or changing a previously accepted generation.
 - **THEN** the failed generation and owned staging are removed
 - **AND** the original failure propagates without claiming successful activation
 - **AND** the previously accepted generation retains its exact bytes
-
-### Requirement: Native metadata comparisons preserve observation semantics
-
-ETHOS SHALL compare mutable file metadata before and after reading through the
-same native observation channel. Path and open-handle observations SHALL refer
-to the same file identity, without equating platform-specific timestamp meanings.
-Unsafe kinds and replaced files SHALL remain rejected without leaking handles.
-
-#### Scenario: Stable Windows path and handle timestamps differ
-
-- **WHEN** path stat and descriptor stat expose different stable ctime meanings
-- **THEN** unchanged native merge metadata remains readable
-- **AND** changes within either channel or replacement of the named file are rejected
-- **AND** read-induced access-time changes do not masquerade as content mutation
 
 ### Requirement: Verified supply survives later activation failure
 
@@ -2616,10 +2608,15 @@ owned scratch.
 
 ### Requirement: Native adoption preserves declared byte identity
 
-Adoption SHALL bind its write plan to exact UTF-8 bytes independently of host
-newline translation. Retained authored bindings SHALL preserve their original
-bytes and matching digest. New writes and compensation SHALL share the existing
-atomic writer, without claiming multi-file crash atomicity.
+Adoption SHALL bind its write plan to exact UTF-8 bytes independently of host newline translation.
+Retained authored bindings SHALL preserve their original bytes and matching digest. New writes and
+compensation SHALL share the existing atomic writer, without claiming multi-file crash atomicity.
+
+#### Scenario: New bindings carry their declared bytes
+
+- **WHEN** an admitted adoption writes new bindings
+- **THEN** actual file digests equal the declared write-plan digests
+- **AND** CLI, SDK and MCP retain the same exact-byte acceptance
 
 #### Scenario: Authored bindings use a different newline convention
 
@@ -2792,7 +2789,11 @@ Resolving native tool supply SHALL run mise in safe mode over a disposable direc
 
 ### Requirement: Locked execution keeps native mise policy
 
-The environment that ETHOS gives an admitted repository command SHALL expose the locked tools with configuration isolation, locked and offline selection, no automatic installation and no prompts. It SHALL NOT carry resolution's safe mode, disposable state or trust, and a caller's explicit safe mode and state directory SHALL apply. Trust SHALL remain mise's decision: ETHOS SHALL NOT trust a configuration, edit a trust record or override a native refusal.
+The environment that ETHOS gives an admitted repository command SHALL expose the locked tools with
+configuration isolation, locked and offline selection, no automatic installation and no prompts. It
+SHALL NOT carry resolution's safe mode, disposable state or trust, and a caller's explicit safe mode
+and state directory SHALL apply. Trust SHALL remain mise's decision: ETHOS SHALL NOT trust a
+configuration, edit a trust record or override a native refusal.
 
 #### Scenario: An admitted command runs repository tasks
 
@@ -2806,19 +2807,22 @@ The environment that ETHOS gives an admitted repository command SHALL expose the
 
 #### Scenario: An untrusted configuration needs trust
 
-- **WHEN** an admitted command reads an untrusted repository configuration that needs trust through a mise command that does not trust it
+- **WHEN** an admitted command reads an untrusted repository configuration that needs trust through
+  a mise command that does not trust it
 - **THEN** nothing in that configuration runs and ETHOS records no trust for it
 
 #### Scenario: An admitted command runs a host command
 
 - **WHEN** an admitted command runs a host command such as `git` or `tar`
-- **THEN** its PATH holds the locked tools ahead of the host's own command baseline, and nothing else from the caller's PATH
-- **AND** on Windows that baseline holds the system command directories and the shell-free Git launcher, but no shell and not the current directory
+- **THEN** its PATH holds the locked tools ahead of the host's own command baseline, and nothing
+  else from the caller's PATH
 
 #### Scenario: A mise configuration lies above the repository
 
-- **WHEN** an operator's mise configuration lies in a directory above the repository, such as the home directory
-- **THEN** native mise run by an admitted command from the repository reads only the repository's configuration, as resolution did
+- **WHEN** an operator's mise configuration lies in a directory above the repository, such as the
+  home directory
+- **THEN** native mise run by an admitted command from the repository reads only the repository's
+  configuration, as resolution did
 - **AND** the operator's tools, environment and tasks do not reach the command
 
 ### Requirement: Disposable mise copies carry only native trust
@@ -2897,6 +2901,11 @@ Every thread's stack SHALL reach the run's log before the limit ends a test's pr
 
 - **WHEN** a test declares a limit at or above the declared one, or a limit that is not a literal
 - **THEN** the architecture regression fails
+
+#### Scenario: A worker makes no progress
+
+- **WHEN** a test makes no progress inside a pytest-xdist worker whose process the limit ends
+- **THEN** every thread's stack is in the job log before the worker ends
 
 ### Requirement: Hosted check names are stable identities
 
@@ -3622,20 +3631,6 @@ is free.
 - **WHEN** an executing host proof cannot write its ticket under the host root
 - **THEN** it answers `block` with `host_admission_unavailable` and exits 1.
 
-### Requirement: Generated Windows verification jobs retry their source checkout
-
-The common CI model SHALL set GitLab's `GET_SOURCES_ATTEMPTS` to `"3"` on every Windows verification job that it generates, and a runner declaration SHALL NOT change that value.
-
-#### Scenario: A Windows job starts while files of the previous job are still held
-
-- **WHEN** a generated Windows verification job's source checkout fails because `git clean` cannot yet remove the previous job's executables
-- **THEN** GitLab retries the source checkout up to three attempts before the job fails
-
-#### Scenario: A runner declares another number of attempts
-
-- **WHEN** a Windows runner declaration sets `GET_SOURCES_ATTEMPTS` to another value
-- **THEN** compiling the projections fails and no projection is written
-
 ### Requirement: Source integrity separates conflicts from unverifiable members
 
 The integrity provider SHALL report a member whose bytes differ from what its native owner renders or from its pinned original as `block`, with `source_generated_bytes_mismatch:<path>`, `source_upstream_member_mismatch:<path>` or `source_upstream_archive_digest_mismatch:<path>`. A member it cannot read, qualify or compare SHALL stay `unknown` with `source_integrity_unproven:<path>`.
@@ -3966,9 +3961,8 @@ shell, a clean shell and a hosted job.
 
 Hosted CI SHALL run host conformance in tiers. A push or pull request SHALL run Linux x64 at every
 supported Python version and one macOS arm64 leg at the lowest. The full matrix, every supported
-platform at every version with the Windows legs, SHALL run only for a batch-head dispatch that names
-the head it qualifies and for a drift schedule. A typed dispatch input SHALL add the Windows legs to
-a push tier. A dispatch whose named head differs from its commit SHALL fail.
+platform at every version, SHALL run only for a batch-head dispatch that names the head it qualifies
+and for a drift schedule. A dispatch whose named head differs from its commit SHALL fail.
 
 #### Scenario: A push runs the push tier
 
@@ -3980,8 +3974,7 @@ a push tier. A dispatch whose named head differs from its commit SHALL fail.
 #### Scenario: A batch head is qualified on GitHub
 
 - **WHEN** a dispatch names the head it qualifies and runs at that commit
-- **THEN** host conformance runs on every supported platform at every supported Python version, the
-  Windows legs included
+- **THEN** host conformance runs on every supported platform at every supported Python version
 
 #### Scenario: A dispatch names a stale head
 
@@ -3991,11 +3984,11 @@ a push tier. A dispatch whose named head differs from its commit SHALL fail.
 
 ### Requirement: One aggregate check reports the per-push jobs
 
-GitHub's projection SHALL carry one aggregate job, `hosted checks`, that needs every required job
-of a commit run, commit-range admission and the required suite legs included, and runs whatever
-their results. It SHALL pass only when each needed job succeeded where its event runs it and was
-skipped only where its event has no such job. It SHALL NOT need a job that may fail: the external
-link observation or the Windows suite leg. Its result is a host observation, not repository proof.
+GitHub's projection SHALL carry one aggregate job, `hosted checks`, that needs every required job of
+a commit run, commit-range admission and the required suite legs included, and runs whatever their
+results. It SHALL pass only when each needed job succeeded where its event runs it and was skipped
+only where its event has no such job. It SHALL NOT need a job that may fail: the external link
+observation. Its result is a host observation, not repository proof.
 
 #### Scenario: A per-push job fails
 
@@ -4023,8 +4016,8 @@ link observation or the Windows suite leg. Its result is a host observation, not
 
 #### Scenario: A required suite leg fails
 
-- **WHEN** a batch-head dispatch or the drift schedule ends with the Linux x64 leg at Python 3.12
-  or at 3.13 failed, cancelled or skipped
+- **WHEN** a batch-head dispatch or the drift schedule ends with the Linux x64 leg at Python 3.12 or
+  at 3.13 failed, cancelled or skipped
 - **THEN** `hosted checks` fails
 
 #### Scenario: The external link observation fails
@@ -4245,16 +4238,16 @@ mark, and a mark that cannot be written SHALL NOT fail the attempt.
 
 ### Requirement: Suite legs repeat the test suite once for a release
 
-A batch-head dispatch and the drift schedule SHALL repeat the Python test suite, through the
-shipped behavior probe and within the test gate's deadline, on Linux x64 at Python 3.12 and 3.13
-and on Windows x64 at Python 3.14. With the quality gates job on Linux arm64 and the local proof
-on macOS arm64, each operating system, both architectures and each supported Python version then
-run the suite once for a release. The Linux legs SHALL be required; the Windows leg MAY fail.
+A batch-head dispatch and the drift schedule SHALL repeat the Python test suite, through the shipped
+behavior probe and within the test gate's deadline, on Linux x64 at Python 3.12 and 3.13. With the
+quality gates job on Linux arm64 and the local proof on macOS arm64, each operating system, both
+architectures and each supported Python version then run the suite once for a release. Every suite
+leg SHALL be required.
 
 #### Scenario: A batch head is qualified
 
 - **WHEN** a dispatch names the head it qualifies and runs at that commit
-- **THEN** the suite runs on Linux x64 at Python 3.12 and at 3.13 and on Windows x64 at Python 3.14
+- **THEN** the suite runs on Linux x64 at Python 3.12 and at 3.13
 - **AND** each leg runs the tests on the interpreter of its own Python version
 - **AND** each leg uploads its JUnit and coverage reports whether its tests pass or fail
 
@@ -4487,3 +4480,23 @@ selection SHALL be a lower bound and SHALL NOT be reported as a proof.
 
 - **WHEN** a Python file of the repository does not parse
 - **THEN** its imports select nothing, and its text is still read for the names of changed paths
+
+### Requirement: A read compares file metadata within one observation channel
+
+ETHOS SHALL compare mutable file metadata before and after a read within one native observation
+channel: the named path with the named path, and the open handle with the open handle. Both channels
+SHALL refer to one file identity. Unsafe kinds and replaced files SHALL remain rejected without
+leaking handles.
+
+#### Scenario: A file changes or is replaced during the read
+
+- **WHEN** the named file is replaced, or its metadata changes within either channel, between the
+  first and the last observation of one read
+- **THEN** the read is rejected
+- **AND** no descriptor of the read stays open
+
+#### Scenario: Only the access time moves
+
+- **WHEN** a read changes nothing of the file but its access time, or the two channels report
+  different change times for the unchanged file
+- **THEN** the content is returned

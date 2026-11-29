@@ -79,14 +79,23 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - This repository's audit policy no longer accepts its two picomatch copies, the 4.0.5 that npm
   12.2.3 bundles and the 2.3.2 that markdownlint-cli2 reaches: GHSA-fc5q-39xc-vjpf, the advisory
   they answered, was withdrawn, and the native audit no longer reports it. The acceptances of the
-  glob 13.0.6 and minimatch 10.2.5 that npm bundles, which ended with 2026-12-02, now end with
-  2026-12-16: npm 12.2.3, the registry's latest, still bundles them.
+  glob 13.0.6 and minimatch 10.2.5 that npm bundles leave with the lock they bound, which the
+  OpenSpec move below changes: while npm 12.2.3, the registry's latest, still bundles them, the
+  audit reports both as unfixed upstream.
 - The package requires uv 0.13.10 or later (was 0.13.8), and the native tools that the product locks
   for every consumer take Grype 0.122.1 (was 0.122.0) and Vale 3.29.0 (was 3.27.0); each is its
   latest stable release. uv's Mise pin, its Python lock entry, the floor of its requirement and the
   CI supply image's base move together, as the notes of 0.2.0-beta.11 said they would: uv stayed at
   0.13.8 because the Windows executable of 0.13.9 carries no dependency data, and no Windows runtime
   remains. The hosted workflow's uv steps take the new pin.
+- The embedded OpenSpec CLI moves from 2.0.0 to 2.2.0, its latest stable release, in `package.json`
+  and the npm lock, which adds eight packages. An adopter sees two changes. A Change whose MODIFIED
+  requirement grows past 500 characters, which the full proof already refused at archive readiness
+  with `openspec_archived_requirement_invalid:<change>:<spec>:<requirement>`, is now refused earlier
+  by OpenSpec's own validation, with `openspec_validation_failed:change:<change>`, and
+  `ethos status` shows it before the proof. And `.agents/skills/.openspec-target` keeps no skill
+  as the user's in OpenSpec 2.2: when it lists a tool, every OpenSpec skill package under the
+  Skills root is OpenSpec's.
 
 ## [0.2.0-beta.12] - 2026-11-28
 

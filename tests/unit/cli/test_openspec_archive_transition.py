@@ -76,52 +76,44 @@ def test_public_archive_requires_authored_purpose_before_new_capability_cas(monk
     assert "TBD" not in (root / "openspec/specs/new-capability/spec.md").read_text(encoding="utf-8")
 
 
-def test_public_archive_rejects_modified_canonical_warnings_before_git_cas(
+def test_public_archive_refuses_an_over_long_modified_requirement_before_any_effect(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Valid modified deltas cannot hide canonical warnings until after Git CAS."""
+    """A MODIFIED requirement that grows past OpenSpec's limit blocks the archive with no effect."""
     lifecycle = completed_lifecycle(tmp_path, monkeypatch)
     root = lifecycle.worktree
-    canonical = root / "openspec/specs/contracts/spec.md"
-    baseline = canonical.read_text(encoding="utf-8")
-    canonical.write_text(
-        baseline
-        + baseline[baseline.index("### Requirement:") :].replace(
-            "Governed fixture", "Archive repair example"
-        ),
-        encoding="utf-8",
-    )
-    repeated = (
-        "The fixture SHALL retain its accepted source, exact archive relation and proof identity. "
-        * 7
-    )
     delta = lifecycle.active / "specs/contracts/spec.md"
-    delta.write_text(
-        "## MODIFIED Requirements\n\n"
-        "### Requirement: Governed fixture\n\n"
-        f"{repeated}\n\n"
-        "#### Scenario: Fixture is exercised\n\n"
-        "- **WHEN** the fixture lifecycle selects the change\n"
-        "- **THEN** its official artifacts are the single intent carrier\n\n"
-        "### Requirement: Archive repair example\n\n"
-        f"{repeated}The second requirement retains a distinct audit trail.\n\n"
-        "#### Scenario: Fixture is exercised\n\n"
-        "- **WHEN** the fixture lifecycle archives this requirement\n"
-        "- **THEN** its canonical output remains repairable\n",
-        encoding="utf-8",
+    sentence = (
+        "The fixture SHALL retain its accepted source, exact archive relation and proof identity. "
     )
-    commit_fixture(root, "test: modify two canonical requirements")
+
+    def state_requirement(sentences: int) -> None:
+        delta.write_text(
+            "## MODIFIED Requirements\n\n"
+            "### Requirement: Governed fixture\n\n"
+            f"{sentence * sentences}\n\n"
+            "#### Scenario: Fixture is exercised\n\n"
+            "- **WHEN** the fixture lifecycle selects the change\n"
+            "- **THEN** its official artifacts are the single intent carrier\n",
+            encoding="utf-8",
+        )
+        commit_fixture(root, f"test: state the requirement in {sentences} sentences")
+
+    state_requirement(6)
     before = lifecycle.head
-    archived = lifecycle.apply_archive()
-    assert archived["state"] == "blocked"
-    outcome = (archived["effect_state"], archived["compensation_state"], archived["residue_state"])
-    assert outcome == ("mutated", "completed", "absent")
+    blocked = lifecycle.apply_archive()
+    assert blocked["state"] == "blocked"
+    assert blocked["required_gaps"] == ["openspec_validation_failed:change:fixture-change"]
+    assert_lifecycle_outcome(
+        blocked,
+        "zero_effect",
+        "not_required",
+        "absent",
+        "openspec status --change fixture-change --json",
+    )
     assert lifecycle.head == before
     assert lifecycle.active.is_dir()
     assert not git(root, "status", "--short")
-    assert archived["required_gaps"] == ["openspec_validation_failed:spec:contracts"]
-    assert "lane prewrite" in archived["next_action"]
-    assert "openspec/changes/fixture-change/specs/contracts/spec.md" in archived["next_action"]
     repair = run_ethos(
         "lane",
         "prewrite",
@@ -133,6 +125,13 @@ def test_public_archive_rejects_modified_canonical_warnings_before_git_cas(
         cwd=root,
     )
     assert repair["verdict"] == "pass"
+    state_requirement(5)
+    archived = lifecycle.apply_archive()
+    assert (archived["state"], archived["effect_state"], archived["required_gaps"]) == (
+        "archived",
+        "committed",
+        [],
+    )
 
 
 def test_staged_native_archive_preserves_unowned_invalid_postimage(

@@ -31,8 +31,11 @@ When `.agents/skills/.openspec-target` lists a tool, every name in OpenSpec's
 `OPENSPEC_SKILL_NAMES` is OpenSpec's. 2.2.0 reads no other line of the record (its
 `shared-skill-target.js` reads tool ids and an optional `own-files` token), so ETHOS reads it the
 same way. A record that a 2.0 release wrote with `keep` lines now routes its kept packages to
-OpenSpec as well: fewer `skill_package_unregistered` gaps, never more. No governed checkout on this
-host has a record.
+OpenSpec as well, and 2.2.0 adds the bare name `openspec` to the twelve `openspec-*` names that
+2.0.0 listed, so a package of that name under a record is OpenSpec's too. Every tool id that 2.0.0
+knew is one that 2.2.0 knows, so no record that routed a package under 2.0.0 stops routing it:
+fewer `skill_package_unregistered` gaps, never more. No governed checkout on this host has a
+record.
 
 Considered: parsing `keep` lines in ETHOS. Rejected: it would keep a rule that OpenSpec no longer
 holds, a parallel reading of OpenSpec's own file.

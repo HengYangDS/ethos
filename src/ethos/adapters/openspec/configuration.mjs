@@ -115,7 +115,7 @@ try {
     isDirectory: (file) => lstatSync(file).isDirectory(),
   };
   // OpenSpec 2.1 keeps no per-skill `keep` lines: a tool list means that OpenSpec owns every
-  // shared skill it names.
+  // skill of its `OPENSPEC_SKILL_NAMES`.
   result.openspec_skills = hasSkillToolList(root, view) ? [...OPENSPEC_SKILL_NAMES] : [];
   const selected = resolveConfigFilePath(root);
   result.exists = selected !== null;

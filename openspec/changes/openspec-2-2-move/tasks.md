@@ -25,5 +25,7 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Run the whole pre-check and the readiness tier at the lane head. Done when both pass;
-  the full proof runs once, at the archived head, before the landing.
+- [x] 3.1 Run the whole pre-check and the readiness tier at the lane head. Done when both pass;
+  the full proof runs once, at the archived head, before the landing. Read 2026-11-29 at
+  d625bd7b3: the whole pre-check passed at 13:19 (2,057 tests passed, 1 skipped, 0 findings) and
+  the readiness tier at 13:20 (28 gates passing, none failing).

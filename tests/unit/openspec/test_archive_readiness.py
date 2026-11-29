@@ -30,10 +30,15 @@ _MARKER = (
 _REQUIREMENT = "The governed fixture SHALL remain valid throughout its lifecycle."
 
 
-def _modify_fixture_requirement(repo: Path, length: int) -> str:
+def _requirement_of(length: int) -> str:
     text = f"{_REQUIREMENT} {'x' * (length - len(_REQUIREMENT) - 1)}"
     assert len(text) == length
-    delta = repo / "openspec/changes/proof-binding/specs/contracts/spec.md"
+    return text
+
+
+def _modify_fixture_requirement(repo: Path, length: int, change: str = "proof-binding") -> str:
+    text = _requirement_of(length)
+    delta = repo / f"openspec/changes/{change}/specs/contracts/spec.md"
     delta.write_text(
         "## MODIFIED Requirements\n\n### Requirement: Governed fixture\n\n"
         f"{text}\n\n#### Scenario: Fixture is exercised\n\n"
@@ -125,6 +130,21 @@ def test_a_change_cites_each_decision_record_that_names_it(
     assert archive_readiness_gaps(repo, change="change", tree=tree) == (
         *(("openspec_decision_uncited:change:DR-0001",) if uncited else ()),
         "openspec_official_cli_missing",
+    )
+
+
+def test_the_archive_names_an_over_long_requirement_that_the_change_did_not_grow(
+    tmp_path: Path,
+) -> None:
+    """OpenSpec passes a replacement that does not grow; the archived spec still names it."""
+    repo, _tree = _committed_change(tmp_path)
+    accepted = repo / "openspec/specs/contracts/spec.md"
+    source = accepted.read_text(encoding="utf-8")
+    accepted.write_text(source.replace(_REQUIREMENT, _requirement_of(520)), encoding="utf-8")
+    tree = git(repo, "rev-parse", f"{_modify_fixture_requirement(repo, 510, 'change')}^{{tree}}")
+
+    assert archive_readiness_gaps(repo, change="change", tree=tree) == (
+        "openspec_archived_requirement_invalid:change:contracts:Governed fixture",
     )
 
 

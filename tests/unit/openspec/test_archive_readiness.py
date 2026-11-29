@@ -36,11 +36,13 @@ def _requirement_of(length: int) -> str:
     return text
 
 
-def _modify_fixture_requirement(repo: Path, length: int, change: str = "proof-binding") -> str:
+def _modify_fixture_requirement(
+    repo: Path, length: int, change: str = "proof-binding", name: str = "Governed fixture"
+) -> str:
     text = _requirement_of(length)
     delta = repo / f"openspec/changes/{change}/specs/contracts/spec.md"
     delta.write_text(
-        "## MODIFIED Requirements\n\n### Requirement: Governed fixture\n\n"
+        f"## MODIFIED Requirements\n\n### Requirement: {name}\n\n"
         f"{text}\n\n#### Scenario: Fixture is exercised\n\n"
         "- **WHEN** the test lifecycle runs\n"
         "- **THEN** the governed fixture remains valid\n",
@@ -49,15 +51,27 @@ def _modify_fixture_requirement(repo: Path, length: int, change: str = "proof-bi
     return commit_fixture(repo, "docs(openspec): modify the fixture requirement")
 
 
-@pytest.mark.parametrize("length", [500, 501])
+@pytest.mark.parametrize(
+    ("length", "name", "gaps"),
+    [
+        (500, "Governed fixture", []),
+        (501, "Governed fixture", ["openspec_validation_failed:change:proof-binding"]),
+        (500, "Absent fixture", ["openspec_archive_simulation_failed:proof-binding"]),
+    ],
+)
 def test_proof_gates_run_only_after_the_selected_change_archives_cleanly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, length: int
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, length: int, name: str, gaps: list[str]
 ) -> None:
+    """The proof refuses a Change before any gate runs when it cannot archive cleanly.
+
+    OpenSpec refuses a replacement that grows past 500 characters; archive readiness refuses a
+    replacement of a requirement that the accepted specification does not hold.
+    """
     repo, _head = proof_repository(tmp_path / "repo")
     (repo / ".gitignore").write_text("build/\n", encoding="utf-8")
     declare_native_proof_checks(repo, test=_MARKER, typecheck="print('static green')")
     commit_fixture(repo, "ci: declare real proof gates")
-    head = _modify_fixture_requirement(repo, length)
+    head = _modify_fixture_requirement(repo, length, name=name)
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setenv("TMPDIR", scratch.as_posix())
@@ -67,13 +81,11 @@ def test_proof_gates_run_only_after_the_selected_change_archives_cleanly(
     )
     report = json.loads(completed.stdout)
 
-    archivable = length == 500
+    archivable = not gaps
     assert (completed.returncode == 0, report["verdict"]) == (
         (True, "pass") if archivable else (False, "block")
     )
-    assert report["required_gaps"] == (
-        [] if archivable else ["openspec_validation_failed:change:proof-binding"]
-    )
+    assert report["required_gaps"] == gaps
     assert (repo / "build/ran").exists() is archivable
     assert list(scratch.iterdir()) == []
     assert git(repo, "rev-parse", "HEAD") == head
@@ -133,13 +145,12 @@ def test_a_change_cites_each_decision_record_that_names_it(
     )
 
 
-def test_the_archive_names_an_over_long_requirement_that_the_change_did_not_grow(
-    tmp_path: Path,
-) -> None:
-    """OpenSpec passes a replacement that does not grow; the archived spec still names it."""
+def test_the_archive_names_an_over_long_requirement_of_the_archived_spec(tmp_path: Path) -> None:
+    """OpenSpec's archive and its strict validation, run for real, name the requirement."""
     repo, _tree = _committed_change(tmp_path)
     accepted = repo / "openspec/specs/contracts/spec.md"
     source = accepted.read_text(encoding="utf-8")
+    assert _REQUIREMENT in source
     accepted.write_text(source.replace(_REQUIREMENT, _requirement_of(520)), encoding="utf-8")
     tree = git(repo, "rev-parse", f"{_modify_fixture_requirement(repo, 510, 'change')}^{{tree}}")
 

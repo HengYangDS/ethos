@@ -1,18 +1,24 @@
 ## 1. Move
 
-- [ ] 1.1 Move `@fission-ai/openspec` to 2.2.0 in `package.json` and the npm lock; `npm ci`
-  accepts the lock.
-- [ ] 1.2 Stop loading `readKeptSharedSkills` in the configuration bridge; the bridge's import
-  check reports no missing name.
-- [ ] 1.3 Update the 501-character archive-readiness case and the kept-skill portfolio case to
-  2.2.0's results.
-- [ ] 1.4 Remove the two audit acceptances that bind the old lock; the dependency audit passes.
+- [x] 1.1 Move `@fission-ai/openspec` to 2.2.0 in `package.json` and the npm lock; `npm ci`
+  accepts the lock. Read 2026-11-29 at fa1ccfb58: `npm ci --ignore-scripts --offline` installs 415
+  packages, OpenSpec 2.2.0 among them.
+- [x] 1.2 Stop loading `readKeptSharedSkills` in the configuration bridge; the bridge's import
+  check reports no missing name. Read 2026-11-29 at fa1ccfb58: 12 modules, 21 names, 0 missing.
+- [x] 1.3 Update the 501-character archive-readiness case and the kept-skill portfolio case to
+  2.2.0's results. Read 2026-11-29 at fa1ccfb58: the OpenSpec, skills and audit tests pass, 393 of
+  393, with the model review's two additions (an unrouted package under a record; the archived
+  requirement reached with the real CLI).
+- [x] 1.4 Remove the two audit acceptances that bind the old lock; the dependency audit passes.
+  Read 2026-11-29 at fa1ccfb58: the audit's decision passes and reports glob 13.0.6 and minimatch
+  10.2.5 as unfixed upstream, with npm 12.2.3 observed as the registry's latest.
 
 ## 2. Supply and record
 
 - [ ] 2.1 Rebuild the CI supply image from the moved lock and bind its digest in
   `.config/ci/pipeline.cue`.
-- [ ] 2.2 Write the Unreleased entry with the earlier refusal and the record's reading.
+- [x] 2.2 Write the Unreleased entry with the earlier refusal and the record's reading. Done in
+  b083b9f78.
 
 ## 3. Verify
 

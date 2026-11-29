@@ -112,7 +112,6 @@ try {
       }
     },
     read: (file) => new TextDecoder("utf-8", { fatal: true }).decode(material(file)),
-    isDirectory: (file) => lstatSync(file).isDirectory(),
   };
   // OpenSpec 2.1 keeps no per-skill `keep` lines: a tool list means that OpenSpec owns every
   // skill of its `OPENSPEC_SKILL_NAMES`.

@@ -100,7 +100,7 @@ def test_public_archive_refuses_an_over_long_modified_requirement_before_any_eff
         commit_fixture(root, f"test: state the requirement in {sentences} sentences")
 
     state_requirement(6)
-    before = lifecycle.head
+    before, text = lifecycle.head, delta.read_bytes()
     blocked = lifecycle.apply_archive()
     assert blocked["state"] == "blocked"
     assert blocked["required_gaps"] == ["openspec_validation_failed:change:fixture-change"]
@@ -125,6 +125,14 @@ def test_public_archive_refuses_an_over_long_modified_requirement_before_any_eff
         cwd=root,
     )
     assert repair["verdict"] == "pass"
+    issues = [
+        issue["message"]
+        for item in repair["data"]["openspec"]["commands"]["validate"]["json"]["items"]
+        for issue in item["issues"]
+    ]
+    assert len(issues) == 1
+    assert issues[0].startswith('MODIFIED "Governed fixture": Requirement text is very long')
+    assert delta.read_bytes() == text
     state_requirement(5)
     archived = lifecycle.apply_archive()
     assert (archived["state"], archived["effect_state"], archived["required_gaps"]) == (

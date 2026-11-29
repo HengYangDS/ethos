@@ -14,8 +14,9 @@ first, so the archive never starts. The test fails at the lane's head, and the p
 - `test_public_archive_rejects_modified_canonical_warnings_before_git_cas` becomes
   `test_public_archive_refuses_an_over_long_modified_requirement_before_any_effect`. It states the
   outcome under 2.2.0: the archive blocks with `openspec_validation_failed:change:<change>` and no
-  effect, the Change stays active and admits its own repair, and the same Change archives once the
-  requirement is cut to the limit.
+  effect, the Change stays active, its repair gate passes and shows OpenSpec's one issue for the
+  requirement and its length, and the same Change archives once the requirement is cut to the
+  limit.
 - The outcome that the old test also held, a merged canonical spec that fails strict validation
   and a compensated archive effect, stays with
   `test_public_archive_requires_authored_purpose_before_new_capability_cas` in the same module.

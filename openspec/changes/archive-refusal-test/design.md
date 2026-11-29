@@ -29,9 +29,11 @@ Non-Goals:
   an invalid spec; the over-long requirement no longer reaches the merge.
 - The exact boundary. `tests/unit/openspec/test_archive_readiness.py` holds 499, 500 and 501
   characters against archive readiness.
-- The native issue text in the archive result. The early refusal carries no diagnostics; the
-  message is read from `lane prewrite`. Whether the archive result should carry it is a separate
-  question, noted for the release's known-defect review.
+- The native issue text in the archive result. The early refusal carries no diagnostics and its
+  next action is `openspec status`, which does not name the delta. The requirement and the rule
+  are read from the repair gate, `lane prewrite` for the delta, and the test holds them there.
+  Whether the archive result should carry them is a separate question, noted for the release's
+  known-defect review.
 
 ## Decisions
 
@@ -44,8 +46,15 @@ Non-Goals:
    an authored Purpose already holds `mutated`, `completed`, the `spec` gap and the unchanged
    worktree through the public archive. Alternative, not taken: a second fixture that fails the
    merged spec, which would repeat that test.
-3. **The repair is shown by doing it.** The old test asserted the text of the next action. The new
-   one asserts the whole outcome tuple, then performs the repair that the gap asks for and archives.
+3. **The repair is shown by doing it.** The old test asserted that the next action named
+   `lane prewrite` and the delta. Under 2.2.0 the archive's next action is `openspec status`, so
+   the new test asserts the whole outcome tuple, asks the repair gate for the delta, and holds what
+   an agent reads there: one native issue, which names the requirement and its length, and a
+   delta whose bytes the gate left alone. Then it performs the repair and archives.
+4. **The refusal's cause is asserted, not inferred.** The one issue is OpenSpec's own, for
+   `Governed fixture` and for its length, so a Change refused for another reason fails the test
+   even when it reports the same gap. The accepted requirement is 64 characters; six sentences of
+   89 are 534 and five are 445.
 
 ## Risks / Trade-offs
 

@@ -217,14 +217,14 @@ def test_a_package_that_no_record_routes_is_reported(tmp_path: Path) -> None:
     ("record", "expected"),
     [
         ("claude\n", []),
-        ("claude\nkeep openspec-propose\n", ["skill_package_unregistered:openspec-propose"]),
+        ("claude\nkeep openspec-propose\n", []),
         (None, ["skill_package_unregistered:openspec-propose"]),
     ],
 )
 def test_openspecs_record_routes_the_shared_skills_it_owns(
     tmp_path: Path, record: str | None, expected: list[str]
 ) -> None:
-    """OpenSpec's own record, read by OpenSpec, routes its skills; a kept one still needs a record.
+    """OpenSpec's own record, read by OpenSpec, routes every skill it names; no line keeps one back.
 
     The skills gate's provider receives OpenSpec's ownership from the runner; without the record
     nothing says the folder is OpenSpec's, so its packages stay unrouted.

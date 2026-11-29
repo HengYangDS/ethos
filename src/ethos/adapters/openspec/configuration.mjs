@@ -21,7 +21,7 @@ const { resolveSchema, getSchemaDir, listSchemas, listSchemasWithInfo } = await 
 );
 const { loadTemplate } = await load("core/artifact-graph/instruction-loader.js");
 const { OPENSPEC_SKILL_NAMES } = await load("core/config.js");
-const { hasSkillToolList, readKeptSharedSkills } = await load("core/shared-skill-target.js");
+const { hasSkillToolList } = await load("core/shared-skill-target.js");
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const inputs = new Map();
 const warnings = [];
@@ -114,10 +114,9 @@ try {
     read: (file) => new TextDecoder("utf-8", { fatal: true }).decode(material(file)),
     isDirectory: (file) => lstatSync(file).isDirectory(),
   };
-  const kept = readKeptSharedSkills(root, view);
-  result.openspec_skills = hasSkillToolList(root, view)
-    ? OPENSPEC_SKILL_NAMES.filter((name) => !kept.has(name))
-    : [];
+  // OpenSpec 2.1 keeps no per-skill `keep` lines: a tool list means that OpenSpec owns every
+  // shared skill it names.
+  result.openspec_skills = hasSkillToolList(root, view) ? [...OPENSPEC_SKILL_NAMES] : [];
   const selected = resolveConfigFilePath(root);
   result.exists = selected !== null;
   if (selected) {

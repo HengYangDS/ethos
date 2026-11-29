@@ -67,9 +67,7 @@ def test_proof_gates_run_only_after_the_selected_change_archives_cleanly(
         (True, "pass") if archivable else (False, "block")
     )
     assert report["required_gaps"] == (
-        []
-        if archivable
-        else ["openspec_archived_requirement_invalid:proof-binding:contracts:Governed fixture"]
+        [] if archivable else ["openspec_validation_failed:change:proof-binding"]
     )
     assert (repo / "build/ran").exists() is archivable
     assert list(scratch.iterdir()) == []

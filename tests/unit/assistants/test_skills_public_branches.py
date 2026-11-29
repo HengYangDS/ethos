@@ -257,6 +257,6 @@ def test_openspecs_record_routes_the_shared_skills_it_owns(
         "skill_package_unregistered:local-note",
         *expected,
     ]
-    owned = {"openspec", "openspec-propose"} <= set(openspec_owned_skills(tmp_path))
-    assert owned is (not expected)
+    names = {"openspec", "openspec-propose"}
+    assert names & set(openspec_owned_skills(tmp_path)) == (set() if expected else names)
     assert "openspec_config_native_warning" not in official_config_report(tmp_path)["required_gaps"]

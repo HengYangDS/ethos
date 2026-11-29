@@ -219,7 +219,10 @@ def test_a_package_that_no_record_routes_is_reported(tmp_path: Path) -> None:
     [
         ("claude\n", []),
         ("claude\nkeep openspec-propose\n", []),
-        (None, ["skill_package_unregistered:openspec-propose"]),
+        (
+            None,
+            ["skill_package_unregistered:openspec", "skill_package_unregistered:openspec-propose"],
+        ),
     ],
 )
 def test_openspecs_record_routes_the_shared_skills_it_owns(
@@ -234,8 +237,8 @@ def test_openspecs_record_routes_the_shared_skills_it_owns(
     skills = tmp_path / ".agents/skills"
     write_file(skills / "README.md", "# Skills\n")
     write_skill_package(skills, "routed", text=_SKILL.format(skill_id="routed"), commands=False)
-    write_file(skills / "openspec-propose/SKILL.md", "---\nname: openspec-propose\n---\n")
-    write_file(skills / "local-note/SKILL.md", "---\nname: local-note\n---\n")
+    for name in ("openspec", "openspec-propose", "local-note"):
+        write_file(skills / f"{name}/SKILL.md", f"---\nname: {name}\n---\n")
     write_file(
         skills / "activation.toml",
         '[meta]\nversion = 2\nsource_of_truth = "repository"\n\n'
@@ -254,5 +257,6 @@ def test_openspecs_record_routes_the_shared_skills_it_owns(
         "skill_package_unregistered:local-note",
         *expected,
     ]
-    assert ("openspec-propose" in openspec_owned_skills(tmp_path)) is (not expected)
+    owned = {"openspec", "openspec-propose"} <= set(openspec_owned_skills(tmp_path))
+    assert owned is (not expected)
     assert "openspec_config_native_warning" not in official_config_report(tmp_path)["required_gaps"]

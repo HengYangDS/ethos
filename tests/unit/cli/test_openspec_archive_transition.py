@@ -126,11 +126,15 @@ def test_public_archive_refuses_an_over_long_modified_requirement_before_any_eff
         cwd=root,
     )
     assert repair["verdict"] == "pass"
-    (issue,) = validation_issue_diagnostics(
+    issues = validation_issue_diagnostics(
         repair["data"]["openspec"]["commands"]["validate"]["json"]
     )
-    assert (issue["item"], issue["severity"]) == ("change:fixture-change", "warning")
-    assert issue["message"].startswith('MODIFIED "Governed fixture": Requirement text is very long')
+    assert [(issue["item"], issue["severity"]) for issue in issues] == [
+        ("change:fixture-change", "warning")
+    ]
+    assert issues[0]["message"].startswith(
+        'MODIFIED "Governed fixture": Requirement text is very long'
+    )
     assert delta.read_bytes() == text
     state_requirement(5)
     archived = lifecycle.apply_archive()

@@ -54,7 +54,10 @@ Non-Goals:
    read with the product's own reader, `validation_issue_diagnostics`, which admits either
    envelope of OpenSpec's report and keeps only the blocking issues of rejected items.
    Alternative, not taken: walking the report's `items` in the test, a second copy of that
-   reading that an unrelated INFO line or the other envelope would break.
+   reading that an unrelated INFO line or the other envelope would break. The case therefore
+   holds exactly one blocking issue, not an empty rest of the report: OpenSpec adds an INFO line
+   to a Change for reasons that have nothing to do with this refusal, and the gap itself already
+   names the one rejected item.
 4. **The refusal's cause is asserted, not inferred.** The one issue is OpenSpec's own, for
    `Governed fixture` and for its length, so a Change refused for another reason fails the test
    even when it reports the same gap. The accepted requirement is 64 characters; six sentences of

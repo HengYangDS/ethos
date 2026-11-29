@@ -50,7 +50,11 @@ Non-Goals:
    `lane prewrite` and the delta. Under 2.2.0 the archive's next action is `openspec status`, so
    the new test asserts the whole outcome tuple, asks the repair gate for the delta, and holds what
    an agent reads there: one native issue, which names the requirement and its length, and a
-   delta whose bytes the gate left alone. Then it performs the repair and archives.
+   delta whose bytes the gate left alone. Then it performs the repair and archives. The issue is
+   read with the product's own reader, `validation_issue_diagnostics`, which admits either
+   envelope of OpenSpec's report and keeps only the blocking issues of rejected items.
+   Alternative, not taken: walking the report's `items` in the test, a second copy of that
+   reading that an unrelated INFO line or the other envelope would break.
 4. **The refusal's cause is asserted, not inferred.** The one issue is OpenSpec's own, for
    `Governed fixture` and for its length, so a Change refused for another reason fails the test
    even when it reports the same gap. The accepted requirement is 64 characters; six sentences of

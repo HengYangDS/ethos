@@ -15,6 +15,7 @@ import ethos.adapters.mutation.lane_lifecycle.archive.effect as archive_effect
 from ethos.adapters.mutation.proof import proof_gaps
 from ethos.adapters.openspec.lifecycle.archive_transition import ArchivePostimage
 from ethos.adapters.openspec.lifecycle.archive_transition import archive_postimage_scope_report
+from ethos.adapters.openspec.lifecycle.validation import validation_issue_diagnostics
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.plan import TransitionPlan
@@ -125,13 +126,11 @@ def test_public_archive_refuses_an_over_long_modified_requirement_before_any_eff
         cwd=root,
     )
     assert repair["verdict"] == "pass"
-    issues = [
-        issue["message"]
-        for item in repair["data"]["openspec"]["commands"]["validate"]["json"]["items"]
-        for issue in item["issues"]
-    ]
-    assert len(issues) == 1
-    assert issues[0].startswith('MODIFIED "Governed fixture": Requirement text is very long')
+    (issue,) = validation_issue_diagnostics(
+        repair["data"]["openspec"]["commands"]["validate"]["json"]
+    )
+    assert (issue["item"], issue["severity"]) == ("change:fixture-change", "warning")
+    assert issue["message"].startswith('MODIFIED "Governed fixture": Requirement text is very long')
     assert delta.read_bytes() == text
     state_requirement(5)
     archived = lifecycle.apply_archive()

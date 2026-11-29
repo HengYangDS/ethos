@@ -24,4 +24,5 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Readiness passes and the full proof passes on the lane's head.
+- [ ] 3.1 Run the whole pre-check and the readiness tier at the lane head. Done when both pass;
+  the full proof runs once, at the archived head, before the landing.

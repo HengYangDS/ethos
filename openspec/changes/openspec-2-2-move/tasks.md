@@ -15,8 +15,10 @@
 
 ## 2. Supply and record
 
-- [ ] 2.1 Rebuild the CI supply image from the moved lock and bind its digest in
-  `.config/ci/pipeline.cue`.
+- [x] 2.1 Rebuild the CI supply image from the moved lock and bind its digest in
+  `.config/ci/pipeline.cue`. Read 2026-11-29: GitHub run 46218189571 built it at 221a3cf0c and
+  published `sha256:77f458aca05c…`; bound with its source commit, and the GitLab projection
+  regenerated from the CI model.
 - [x] 2.2 Write the Unreleased entry with the earlier refusal and the record's reading. Done in
   b083b9f78.
 

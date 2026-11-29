@@ -9,9 +9,10 @@
   2.2.0's results. Read 2026-11-29 at fa1ccfb58: the OpenSpec, skills and audit tests pass, 393 of
   393, with the model review's two additions (an unrouted package under a record; the archived
   requirement reached with the real CLI).
-- [x] 1.4 Remove the two audit acceptances that bind the old lock; the dependency audit passes.
-  Read 2026-11-29 at fa1ccfb58: the audit's decision passes and reports glob 13.0.6 and minimatch
-  10.2.5 as unfixed upstream, with npm 12.2.3 observed as the registry's latest.
+- [x] 1.4 Rebind the two audit acceptances to the moved lock (owner, 2026-11-29); the dependency
+  audit passes. Read 2026-11-29 12:51: the audit's decision passes with reason
+  `authorized_findings`, both records applied to glob 13.0.6 and minimatch 10.2.5, none
+  unapproved or expired.
 
 ## 2. Supply and record
 

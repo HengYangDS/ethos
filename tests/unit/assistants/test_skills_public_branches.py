@@ -8,6 +8,7 @@ from typing import cast
 import pytest
 
 from ethos.adapters.gates.verification import provider_reports
+from ethos.adapters.openspec.configuration import official_config_report
 from ethos.adapters.openspec.configuration import openspec_owned_skills
 from ethos.assistants.skills.packages import validate_skill_package_manifest
 from ethos.assistants.skills.portfolio import skill_portfolio_report
@@ -227,12 +228,14 @@ def test_openspecs_record_routes_the_shared_skills_it_owns(
     """OpenSpec's own record, read by OpenSpec, routes every skill it names; no line keeps one back.
 
     The skills gate's provider receives OpenSpec's ownership from the runner; without the record
-    nothing says the folder is OpenSpec's, so its packages stay unrouted.
+    nothing says the folder is OpenSpec's, so its packages stay unrouted. A package OpenSpec does
+    not name stays unrouted under any record, and a line OpenSpec no longer reads warns nothing.
     """
     skills = tmp_path / ".agents/skills"
     write_file(skills / "README.md", "# Skills\n")
     write_skill_package(skills, "routed", text=_SKILL.format(skill_id="routed"), commands=False)
     write_file(skills / "openspec-propose/SKILL.md", "---\nname: openspec-propose\n---\n")
+    write_file(skills / "local-note/SKILL.md", "---\nname: local-note\n---\n")
     write_file(
         skills / "activation.toml",
         '[meta]\nversion = 2\nsource_of_truth = "repository"\n\n'
@@ -247,5 +250,9 @@ def test_openspecs_record_routes_the_shared_skills_it_owns(
     )
     gaps = cast("dict[str, list[str]]", reports[0]["report"])["required_gaps"]
 
-    assert [gap for gap in gaps if gap.startswith("skill_package_unregistered")] == expected
+    assert [gap for gap in gaps if gap.startswith("skill_package_unregistered")] == [
+        "skill_package_unregistered:local-note",
+        *expected,
+    ]
     assert ("openspec-propose" in openspec_owned_skills(tmp_path)) is (not expected)
+    assert "openspec_config_native_warning" not in official_config_report(tmp_path)["required_gaps"]

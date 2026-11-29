@@ -50,16 +50,22 @@ the same tree with `openspec_archived_requirement_invalid`, because the archived
 under both releases; at 501, 2.0.0 fails only `validate --specs --strict` after the archive and
 2.2.0 fails `validate <change> --strict`.
 
-### The audit's two acceptances leave with the lock
+### The audit's two acceptances move to the new lock
 
-The two acceptances bind the lock's SHA-256. The move changes the lock, and their text asks for
-their removal at the next dependency move. Without them, the two advisories in npm 12.2.3's bundled
-glob and minimatch are reported as unfixed upstream while npm 12.2.3 is the registry's latest.
+The two acceptances bind the lock's SHA-256, and the move changes the lock. Their text asked for
+their removal at the next dependency move; the owner chose on 2026-11-29 to rebind them to the moved
+lock instead, with the same expiry (2026-12-17). Without them, the two advisories in npm 12.2.3's
+bundled glob and minimatch pass only while npm 12.2.3 is observed as the registry's latest; a newer
+npm, or a registry that cannot be observed, would block a tag. Their text now asks for removal at
+the next supply move after this one.
+
+Considered: removing them, which the old text asked for. Not taken: it leaves the tags of 12-05
+and 12-12 exposed to an npm release that does not fix the bundled copies.
 
 ## Risks / Trade-offs
 
-- A newer npm before a tag → the two advisories would block that tag until npm is fixed or the
-  owner accepts them again.
+- An acceptance carried to a new lock → it accepts the same two bundled copies, no new artifact;
+  the committed-records test refuses a record that names an artifact the lock does not hold.
 - 2.2.0's internal modules change between releases → the bridge's import check names any missing
   name at load time, as it did here.
 

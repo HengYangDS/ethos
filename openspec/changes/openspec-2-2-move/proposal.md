@@ -18,8 +18,8 @@ after the archive.
   eight packages (licences MIT, ISC and BlueOak-1.0.0; no install script).
 - The configuration bridge stops loading `readKeptSharedSkills`: with a tool list in OpenSpec's
   record, every skill name OpenSpec ships is OpenSpec's.
-- The two acceptances of the dependency audit that bind the old lock's hash leave with it, as their
-  own text asks at the next dependency move.
+- The two acceptances of the dependency audit, which bind the lock's hash, are rebound to the moved
+  lock with the same expiry, on the owner's word of 2026-11-29.
 - The CI supply image is rebuilt from the moved lock and bound.
 - A Change whose MODIFIED requirement grows past 500 characters, which the full proof already
   refused at archive readiness, is refused by OpenSpec's own validation, so `ethos status` names it

@@ -79,9 +79,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - This repository's audit policy no longer accepts its two picomatch copies, the 4.0.5 that npm
   12.2.3 bundles and the 2.3.2 that markdownlint-cli2 reaches: GHSA-fc5q-39xc-vjpf, the advisory
   they answered, was withdrawn, and the native audit no longer reports it. The acceptances of the
-  glob 13.0.6 and minimatch 10.2.5 that npm bundles leave with the lock they bound, which the
-  OpenSpec move below changes: while npm 12.2.3, the registry's latest, still bundles them, the
-  audit reports both as unfixed upstream.
+  glob 13.0.6 and minimatch 10.2.5 that npm bundles follow the lock to the OpenSpec move below,
+  with the same expiry, 2026-12-17.
 - The package requires uv 0.13.10 or later (was 0.13.8), and the native tools that the product locks
   for every consumer take Grype 0.122.1 (was 0.122.0) and Vale 3.29.0 (was 3.27.0); each is its
   latest stable release. uv's Mise pin, its Python lock entry, the floor of its requirement and the

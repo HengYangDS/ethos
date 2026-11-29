@@ -95,7 +95,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   by OpenSpec's own validation, with `openspec_validation_failed:change:<change>`, and
   `ethos status` shows it before the proof. And `.agents/skills/.openspec-target` keeps no skill
   as the user's in OpenSpec 2.2: when it lists a tool, every OpenSpec skill package under the
-  Skills root is OpenSpec's.
+  Skills root is OpenSpec's, now including one named `openspec`, a skill that 2.2 adds.
 
 ## [0.2.0-beta.12] - 2026-11-28
 

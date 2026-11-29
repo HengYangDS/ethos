@@ -47,9 +47,10 @@ verdicts and gaps. Skills remain below repository truth.
 
 #### Scenario: A package that OpenSpec's record owns is OpenSpec's
 
-- **WHEN** `.agents/skills/.openspec-target` names a tool, and an `openspec-*` package under the
-  Skills root holds `SKILL.md`
+- **WHEN** `.agents/skills` is the Skills root, its `.openspec-target` names a tool that OpenSpec
+  knows, and a package there whose name is one of the skills OpenSpec ships holds `SKILL.md`
 - **THEN** the portfolio counts that package as routed to OpenSpec, as OpenSpec's own module reads
   the record, and needs no activation record for it
-- **AND** any package in a repository without the record still reports `skill_package_unregistered`
-  unless a record routes it
+- **AND** a package of any other name, and any package in a repository whose record is missing or
+  names no tool OpenSpec knows, still reports `skill_package_unregistered` unless an active record
+  or a retirement routes it

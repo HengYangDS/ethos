@@ -34,7 +34,9 @@ None.
 ### Modified Capabilities
 
 - `assistant-projections`: MODIFIED `Skill portfolio validation`, whose scenario for the packages
-  that OpenSpec's record owns no longer names a package the record keeps.
+  that OpenSpec's record owns no longer names a package the record keeps, and states what the code
+  already routes: the skills OpenSpec ships, under a record that names a tool OpenSpec knows, when
+  `.agents/skills` is the Skills root.
 
 ## Impact
 

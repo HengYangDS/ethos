@@ -26,6 +26,9 @@
 - [ ] 2.3 Add DR-0039 with its index line, name the second kind of source in the reference page,
       close the known defect entry and add the changelog entry. Done when the documentation gates
       pass on the head.
+- [ ] 2.4 Enter the two known defects that the Change names or met: a plain Git merge in a Lane, and
+      a declared CI file path that the system refuses. Done when both entries are under `defects/`
+      and the documentation gates pass on the head.
 
 ## 3. Lane only
 

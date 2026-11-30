@@ -62,7 +62,7 @@ as a change that is judged.
 **A declaration that does not read admits no peer ref.** `peer_accepted_refs` returns nothing while
 the publication topology reports a gap and when the release declaration does not decode as text or
 does not parse; a declaration that the commit does not hold names no peer. The branch-role reader
-that the merge already uses treats an unparseable declaration as empty, so the continuation must
+that the merge already uses treats an unparsable declaration as empty, so the continuation must
 not start to fail there: with no peer ref, the merge behaves as it does today. A Git process that
 cannot run is not read as a declaration: its error reaches the merge command, which reports the
 state as unknown.

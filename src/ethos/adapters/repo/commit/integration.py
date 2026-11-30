@@ -20,7 +20,6 @@ from ethos.adapters.repo.trust_anchor.verification import verify_commit_trust
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_text
 from ethos.contracts.paradigm.declaration import binding_path
-from ethos.repository.release.configuration import release_config
 from ethos.repository.release.configuration import release_config_from_text
 from ethos.repository.release.publication import publication_ref_role
 from ethos.repository.release.publication import publication_topology
@@ -406,23 +405,29 @@ def configured_peer_remotes(root: Path, topology: Mapping[str, object]) -> list[
     return [name for name in topology_remotes(topology).values() if name in configured]
 
 
-def peer_accepted_refs(root: Path) -> tuple[str, ...]:
-    """Return each such peer's accepted-branch tracking ref; none unless the declaration reads."""
+def peer_accepted_refs(root: Path, lane_head: str) -> tuple[str, ...]:
+    """Return each such peer's accepted-branch tracking ref, as the Lane's head declares the peers.
+
+    The declaration is the one that commit holds, so history that a merge brings cannot add the
+    peer that would exempt it. None unless that declaration reads and has no gap.
+    """
     try:
-        topology = publication_topology(root, release_config(root))
-    except ValueError:
+        source = committed_file_text(root, lane_head, binding_path("release"))
+        topology = publication_topology(root, release_config_from_text(source))
+        accepted = strict_branch_role_policy_from_release_text(source).accepted_branch
+    except (OSError, ValueError):
         return ()
     if topology.get("required_gaps"):
         return ()
-    accepted = load_branch_role_policy(root).accepted_branch
     return tuple(
         f"refs/remotes/{name}/{accepted}" for name in configured_peer_remotes(root, topology)
     )
 
 
-def peer_accepted_history(root: Path) -> tuple[str, ...]:
+def peer_accepted_history(root: Path, lane_head: str) -> tuple[str, ...]:
     """Return the commits at those refs: history that a declared peer already accepted."""
-    return tuple(head for ref in peer_accepted_refs(root) if (head := peel_commit(root, ref)))
+    refs = peer_accepted_refs(root, lane_head)
+    return tuple(head for ref in refs if (head := peel_commit(root, ref)))
 
 
 def peer_publication_baseline(

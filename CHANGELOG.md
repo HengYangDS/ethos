@@ -230,15 +230,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
   0.2.0-beta.12 stated these lines, which that release does not have.
 - A Work Lane takes the accepted history of a declared publication peer through the product.
   `ethos lane refresh-base --strategy merge --source-ref refs/remotes/<remote>/<accepted branch>`
-  names the peer's accepted branch as the checkout last observed it, when the checkout configures
-  that peer's remote and the publication declaration reads and has no gap; every other tracking ref
-  stays refused with `merge_source_ref_invalid`. The merge continuation no longer judges a commit
-  that such a branch already holds, whichever source brings it, and judges every other commit as
-  before. Until now the merge took a Work Lane ref alone and judged the peer's own history, so a
-  peer history that holds a commit without a trusted signature, such as a Forge's merge commit,
-  could not enter a Lane through the product. Each peer is still judged for itself: history that
-  one peer accepted is introduced to a peer whose accepted branch lacks it. DR-0039 records the
-  owner's ruling.
+  names the peer's accepted branch as the checkout last observed it, when the publication
+  declaration that the Lane's head holds reads and has no gap and the checkout configures that
+  peer's remote; every other tracking ref stays refused with `merge_source_ref_invalid`, and a
+  declaration that the merged history changes exempts nothing. The merge continuation no longer
+  judges a commit that such a branch already holds, whichever source brings it, and judges every
+  other commit as before. Until now the merge took a Work Lane ref alone and judged the peer's own
+  history, so a peer history that holds a commit without a trusted signature, such as a Forge's
+  merge commit, could not enter a Lane through the product. Each branch is still judged for itself:
+  history that one peer accepted is introduced to another peer whose accepted branch lacks it and
+  to a release branch that lacks it, so a proof that runs the commit-range gate refuses while that
+  branch is behind. DR-0039 records the owner's ruling.
 
 ### Changed
 

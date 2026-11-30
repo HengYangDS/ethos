@@ -7,9 +7,12 @@ from typing import Any
 
 import pytest
 
+from ethos.adapters.gates.commit_ranges import commit_ranges_report
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
 from ethos.adapters.repo.commit.integration import peer_accepted_history
-from tests.support.ethos_cli_runner import run_ethos
+from tests.support.ethos_cli_runner import full_result
+from tests.support.ethos_cli_runner import run_ethos_raw
+from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.openspec_lifecycle import apply_merge
 from tests.support.openspec_lifecycle import native_merge_fixture
@@ -55,13 +58,18 @@ def _merge(work: Path, source: str, *, named: bool = True) -> dict[str, Any]:
 
 
 def _refused_start(work: Path, source: str) -> list[str]:
-    """Return the gaps of a start that the command blocks, after asserting that no ref moved."""
-    command = ("lane", "refresh-base", "--strategy", "merge", "--mode", "start")
+    """Return the gaps of a start that the preview and the apply both block, with no ref moved."""
+    command = ("lane", "refresh-base", "--strategy", "merge", "--mode", "start", "--source-ref")
+    exact = ("--expect-head", git(work, "rev-parse", "HEAD"), "--expect-state", "0" * 64)
     refs = git(work, "for-each-ref", "--format=%(refname) %(objectname)")
-    report = run_ethos(*command, "--source-ref", source, "--json", cwd=work)
-    assert report["verdict"] == "block", report
+    reports = [
+        full_result(run_ethos_raw(*command, source, *request, "--json", cwd=work))
+        for request in ((), (*exact, "--apply", "--authorize"))
+    ]
+    assert [report["verdict"] for report in reports] == ["block", "block"], reports
     assert git(work, "for-each-ref", "--format=%(refname) %(objectname)") == refs
-    return list(report["required_gaps"])
+    assert reports[0]["required_gaps"] == reports[1]["required_gaps"], reports
+    return list(reports[0]["required_gaps"])
 
 
 @pytest.mark.parametrize("named", [True, False])
@@ -101,19 +109,21 @@ def test_merge_source_is_only_a_configured_peers_accepted_branch(tmp_path, sourc
 
 @pytest.mark.parametrize("unreadable", [False, True])
 def test_declaration_that_does_not_read_whole_admits_no_peer_ref(tmp_path, unreadable):
-    """A declaration with a gap, or one that does not parse, admits no peer ref and no history."""
+    """A committed declaration with a gap, or one that does not parse, admits no peer ref."""
     work = native_merge_fixture(tmp_path, pending=False)
     unsigned = _unsigned_successor(work)[1]
     git(work, "update-ref", PEER, unsigned)
     _configure(work, "gitlab")
-    assert peer_accepted_history(work) == (unsigned,)
+    before = git(work, "rev-parse", "HEAD")
     release = work / ".ethos" / "release.toml"
     role = 'role = "public_distribution"'
     assert role in release.read_text()
     gapped = release.read_text().replace(role, 'role = "not an identifier"')
     release.write_text("not toml [" if unreadable else gapped)
+    assert peer_accepted_history(work, before) == (unsigned,)
+    head = commit_fixture(work, "chore: break the declaration")
     assert _refused_start(work, PEER) == ["merge_source_ref_invalid"]
-    assert peer_accepted_history(work) == ()
+    assert peer_accepted_history(work, head) == ()
 
 
 @pytest.mark.parametrize(
@@ -158,3 +168,54 @@ def test_history_one_peer_accepted_is_still_introduced_to_another(tmp_path):
     }
     assert verdicts["gitlab"]["verdict"] == "pass", verdicts["gitlab"]
     assert verdicts["github"]["required_gaps"] == [f"commit_signature_missing:{unsigned}"]
+
+
+def test_peer_source_follows_the_rules_of_every_merge_source(tmp_path):
+    """A peer's branch that the checkout never observed is missing; one that moved is refused."""
+    work = native_merge_fixture(tmp_path, pending=False)
+    signed, unsigned = _unsigned_successor(work)
+    _configure(work, "gitlab")
+    assert _refused_start(work, PEER) == ["merge_source_ref_missing"]
+    git(work, "update-ref", PEER, unsigned)
+    started = apply_merge(work, preview_merge(work, "start", PEER))
+    assert started["data"]["state"] == "merge_pending", started
+    tree = git(work, "rev-parse", f"{signed}^{{tree}}")
+    git(work, "update-ref", PEER, git(work, "commit-tree", tree, "-p", signed, "-m", "ci: again"))
+    command = ("lane", "refresh-base", "--strategy", "merge", "--mode", "continue")
+    report = full_result(run_ethos_raw(*command, "--source-ref", PEER, "--json", cwd=work))
+    assert report["required_gaps"] == ["merge_source_ref_changed"], report
+
+
+def test_history_cannot_declare_the_peer_that_exempts_it(tmp_path):
+    """The Lane's head declares the peers; a peer that the merged history adds exempts nothing."""
+    work = native_merge_fixture(tmp_path, pending=False)
+    ours = git(work, "rev-parse", "HEAD")
+    scratch = tmp_path / "fork"
+    git(work, "worktree", "add", "--detach", str(scratch), "candidate/dev")
+    release = scratch / ".ethos" / "release.toml"
+    declared = 'git_remote = "github"'
+    assert declared in release.read_text()
+    release.write_text(release.read_text().replace(declared, 'git_remote = "fork"'))
+    git(scratch, "-c", "commit.gpgsign=false", "commit", "-am", "ci: publish to the fork")
+    unsigned = git(scratch, "rev-parse", "HEAD")
+    assert git(work, "log", "-1", "--format=%G?", unsigned) == "N"
+    git(work, "worktree", "remove", str(scratch))
+    git(work, "update-ref", LANE, unsigned)
+    git(work, "update-ref", "refs/remotes/fork/dev", unsigned)
+    _configure(work, "fork")
+    with pytest.raises(AssertionError, match=f"commit_signature_missing:{unsigned}"):
+        _merge(work, LANE)
+    assert git(work, "rev-parse", "HEAD") == ours
+
+
+def test_proof_gate_still_judges_that_history_for_the_peers_release_branch(tmp_path):
+    """After the merge, the range of the same peer's release branch still holds the commit."""
+    work = native_merge_fixture(tmp_path, pending=False)
+    signed, unsigned = _unsigned_successor(work)
+    git(work, "update-ref", PEER, unsigned)
+    git(work, "update-ref", "refs/remotes/gitlab/main", signed)
+    _configure(work, "gitlab")
+    _merge(work, PEER)
+    report = commit_ranges_report(work, current_head=git(work, "rev-parse", "HEAD"))
+    assert [target["verdict"] for target in report["targets"]] == ["pass", "block"], report
+    assert report["required_gaps"] == [f"commit_signature_missing:{unsigned}"]

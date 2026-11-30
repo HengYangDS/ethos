@@ -47,8 +47,16 @@ its remote. The merge uses the same two, through one function (`configured_peer_
 gate now calls as well. A declared peer whose remote the checkout does not configure has no
 tracking ref that the checkout itself fetched, so its ref is not taken.
 
+**The Lane's head declares the peers.** `peer_accepted_refs` reads the publication declaration from
+the commit at the Lane's head, not from the worktree. While a merge is pending, the worktree holds
+the merge result, so a declaration read there can come from the history that the merge brings: an
+unsigned commit could name its own remote as a peer and exempt itself. The model review of this
+lane found that in the first form of the change, and a case of the test module reproduces it. A
+Lane that needs another peer commits the declaration first, as a change that is judged.
+
 **A declaration that does not read admits no peer ref.** `peer_accepted_refs` returns nothing while
-the publication topology reports a gap and when the release declaration does not parse. The
+the publication topology reports a gap, when the release declaration does not parse and when
+reading it fails. The
 branch-role reader that the merge already uses treats an unparseable declaration as empty, so the
 continuation must not start to fail there: with no peer ref, the merge behaves as it does today.
 
@@ -71,10 +79,17 @@ separate command for peer history (the refresh boundary already owns merges).
   the same ref as their baseline. A push to a branch that the peer already has is judged from the
   position that Git reports for the peer, so a commit that the peer does not hold is refused there
   at the latest. The merge is no weaker than the plain `git merge` that the hooks admit today.
-- **The declaration is read from the worktree.** A Lane that changes the declaration is judged by
-  the changed one, as the publication path reads it. The same push holds.
-- **Two peers.** A repository that merges the unsigned accepted history of one peer is refused at
-  the other's judgement until that history is signed again. That is the independence of the peers,
-  stated as a scenario so that it is not read as a defect.
+- **The declaration is read at the Lane's head.** A Lane that commits a changed declaration is
+  judged by it from its next merge on; the push to the peer's accepted branch still refuses what
+  the peer does not hold. When an applied merge is acknowledged a second time, the head is the
+  merge commit, so the source rule then reads the merged declaration, as it already reads the
+  merged branch roles for a Work Lane source.
+- **A branch that lacks the history.** A repository that merges the unsigned accepted history of
+  one peer is refused where a branch that lacks it is judged: another peer's accepted branch, and a
+  release branch that is behind, that of the same peer included. The proof's commit-range gate
+  judges both branches of every configured peer, so a proof that runs that gate refuses until the
+  branch holds the history or the history is signed again; a case of the test module holds this.
+  It is the independence of the peers and of their branches, stated as a scenario so that it is
+  not read as a defect.
 - **A Lane then holds commits without a trusted signature**, as the peer's accepted branch already
   does. The signature repair of that history is separate work.

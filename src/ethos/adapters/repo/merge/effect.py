@@ -420,7 +420,7 @@ def _continue(
         proposed_head=desired,
         remote_head=observed.head,
         remote_name="",
-        accepted_history=peer_accepted_history(root),
+        accepted_history=peer_accepted_history(root, observed.head),
     )
     if admission["verdict"] != "pass":
         refuse(*cast("list[str]", admission["required_gaps"]))

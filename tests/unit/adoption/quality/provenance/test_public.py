@@ -327,7 +327,7 @@ def test_javascript_behavior_reads_the_raw_files_that_it_hashed(
 
     def tampering(root: Path, command: tuple[str, ...], **options: Any) -> Any:
         result = native(root, command, **options)
-        tested = "NODE_V8_COVERAGE" in options["env"]
+        tested = "NODE_V8_COVERAGE" in options.get("env", {})
         if tested:
             raws.append(Path(options["env"]["NODE_V8_COVERAGE"]))
         if fault == "idle" and tested:
@@ -345,6 +345,7 @@ def test_javascript_behavior_reads_the_raw_files_that_it_hashed(
     monkeypatch.setattr(javascript_behavior, "run_command", tampering)
     native_reports = behavior_report(repo, timeout_seconds=60)["native"]
     assert isinstance(native_reports, list)
+    assert len(native_reports) == 1
     assert gap in native_reports[0]["required_gaps"], native_reports
 
 

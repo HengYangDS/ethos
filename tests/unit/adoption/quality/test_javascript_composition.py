@@ -160,6 +160,9 @@ def test_an_outer_test_run_without_its_events_is_incomplete(tmp_path: Path) -> N
     assert result.verification is not None
     native = result.verification["providers"][0]["report"]["native"][0]
     assert native["required_gaps"] == ["javascript_native_events_incomplete"], native
+    with ZipFile(native["artifact"]["path"]) as archive:
+        raws = [archive.read(name) for name in archive.namelist() if name.startswith("raw/")]
+    assert any(b"test_runner/" in raw for raw in raws), "no raw file names the test runner"
 
 
 def test_native_timeout_retains_partial_output_and_owned_coverage(

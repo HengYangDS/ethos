@@ -195,7 +195,7 @@ def _context(
         or not (
             policy.role_for_branch(source_ref.removeprefix("refs/heads/")) == ROLE_WORK_LANE
             if source_ref.startswith("refs/heads/")
-            else source_ref in peer_accepted_refs(root)
+            else source_ref in peer_accepted_refs(root, observed.head)
         )
     ):
         refuse("merge_source_ref_invalid")

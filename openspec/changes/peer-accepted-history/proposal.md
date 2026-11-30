@@ -19,14 +19,17 @@ it. The owner ruled on 2026-11-30 that it is not (DR-0039).
 ## What Changes
 
 - The merge command takes, as its explicit source, the tracking ref of the accepted branch of a
-  declared publication peer, when the checkout configures that peer's Git remote and the
-  publication declaration reads without a gap. Every other tracking ref stays refused.
+  declared publication peer, when the publication declaration that the Lane's head holds reads
+  without a gap and the checkout configures that peer's Git remote. Every other tracking ref stays
+  refused.
 - The merge continuation does not count as introduced a commit that such a branch already holds,
-  whichever source brings it. Every other commit is judged as before.
+  whichever source brings it. Every other commit is judged as before. The peers are those that the
+  Lane's own head declares, so history that a merge brings cannot declare the peer that would
+  exempt it.
 - The commit-range gate of a proof and the merge now ask one function which declared peers the
   checkout configures.
 - Requirement texts: one scenario of "Merge continuation binds exact native state" changes in one
-  sentence, and one requirement with four scenarios is added, all in `repository-transaction`.
+  sentence, and one requirement with five scenarios is added, all in `repository-transaction`.
 - DR-0039 records the ruling. The reference page's paragraph on `--source-ref` names the second
   kind of source, and the known defect entry closes.
 
@@ -56,6 +59,6 @@ None.
 - Tests: one new module under `tests/unit/lanes/lifecycle/`.
 - Documents: DR-0039 and its index line, `docs/reference/integration-and-release.md`, the known
   defect entry, the changelog.
-- Governed repositories: none must change. A repository with two peers that merges the unsigned
-  accepted history of one is refused at the other's judgement, as it is today for any commit that
-  the other peer lacks.
+- Governed repositories: none must change. A repository that merges the unsigned accepted history
+  of one peer is refused at the judgement for a branch that lacks it, another peer's accepted
+  branch or a release branch, as it is today for any commit that such a branch lacks.

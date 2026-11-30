@@ -37,13 +37,14 @@ could not take them through the product.
   Decided by the owner on 2026-11-30. The merge continuation judges every other commit that the
   merge brings as before.
 - **The merge command takes such a branch as its source** by the tracking ref of the peer's
-  accepted branch, when the checkout configures that peer's Git remote and the publication
-  declaration reads without a gap. This is the condition by which the commit-range gate of a proof
-  already recognises a peer; the two now share one reader.
+  accepted branch, when the publication declaration that the Lane's head holds reads without a gap
+  and the checkout configures that peer's Git remote. Which declared peers a checkout configures is
+  the condition by which the commit-range gate of a proof already recognises a peer; the two now
+  share one reader.
 - **The rule looks at the commit, not at the source.** A merge from a Work Lane ref that brings a
   commit such a branch holds is admitted in the same way.
-- **Each peer still judges for itself.** History that one peer accepted is introduced to a peer
-  whose accepted branch lacks it.
+- **Each branch is still judged for itself.** History that one peer accepted is introduced to
+  another peer whose accepted branch lacks it, and to a release branch that lacks it.
 
 ## Alternatives Rejected
 
@@ -63,11 +64,14 @@ proof's gate and the push of a new proposal ref. A push to a branch that the pee
 judged from the peer's real position, so a commit that the peer does not hold is refused there at
 the latest.
 
-The publication declaration is read from the Lane's worktree, so a Lane that changes the declaration
-is judged by the changed one; the push to the peer's accepted branch is again what holds.
+The publication declaration is the one that the Lane's head commit holds. During a pending merge
+the worktree holds the merge result, and a declaration read there could let the merged history
+declare the peer that exempts it. A Lane that needs another peer commits the declaration first.
 
-A repository with two peers that merges the unsigned history of one is refused at the other's
-judgement until that history is signed again.
+A repository that merges the unsigned accepted history of one peer is refused where a branch that
+lacks it is judged: another peer's accepted branch, and a release branch that is behind, that of
+the same peer included. A proof that runs the commit-range gate refuses there until that branch
+holds the history or the history is signed again.
 
 A plain Git merge in a Lane does not judge signatures at all; that is unchanged and is recorded as
 a known defect. The signature repair of the governed repositories stays a separate piece of work,

@@ -265,15 +265,14 @@ def test_native_idiomatic_declaration_survives_locked_input_isolation(
     )
     lock = canonical_resource(mise.MISE_LOCK).read_text(encoding="utf-8")
     entries = {tool: tomllib.loads(lock)["tools"][tool][0] for tool in ("node", "python")}
-    reports = {
-        "node": "v" + entries["node"]["version"],
-        "python": "Python " + entries["python"]["version"],
-    }
+    # No tool of the host prints this, so only a stand-in install can answer with it.
+    reports = {tool: f"stand-in {tool} {entry['version']}" for tool, entry in entries.items()}
     runtime = {"name": "node", "version": entries["node"]["specifiers"][0]}
     carriers = {
         "node": ("package.json", json.dumps({"devEngines": {"runtime": runtime}})),
         "python": (".python-version", entries["python"]["specifiers"][0] + "\n"),
     }
+    assert carriers.keys() == entries.keys()
     for tool, (name, text) in carriers.items():
         mise_installs(tool, entries[tool]["version"], reports[tool])
         (repo / name).write_text(text, encoding="utf-8")

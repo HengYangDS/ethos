@@ -181,11 +181,14 @@ def test_declared_file_is_judged_alike_in_a_commit_and_in_the_worktree(tmp_path)
     values = [*regular, ":colon.yml", "sp ace.yml", *refused]
     assert [gaps(value, path_state=in_commit) for value in values] == [gaps(v) for v in values]
     assert [gaps(value) for value in (*regular, ":colon.yml", "sp ace.yml", "link")] == [[]] * 7
-    assert [in_commit("link"), in_commit("a\0b")] == ["not_regular", "missing"]
+    nul = ("a\0b", "a\0b/../.gitlab-ci.yml")
+    assert [in_commit("link"), *map(in_commit, nul)] == ["not_regular", "missing", "missing"]
+    assert all(gaps(value, path_state=in_commit) for value in ("link", *nul))
     blob = git(work, "rev-parse", "HEAD:.gitlab-ci.yml")
     git(work, "update-index", "--add", "--cacheinfo", f"100644,{blob},\udcff.yml")
-    listed = git(work, "write-tree")
-    assert [committed_path_state(work, listed, v) for v in (".", "dir/..")] == ["not_regular"] * 2
+    at_listed = partial(committed_path_state, work, git(work, "write-tree"))
+    paths = (".", "dir/..", ".gitlab-ci.yml", "dir", "no.yml")
+    assert [*map(at_listed, paths)] == ["not_regular", "not_regular", "", "not_regular", "missing"]
 
 
 @pytest.mark.parametrize(

@@ -1,8 +1,10 @@
 """Compile one explicit repository-native publication topology."""
 
 import re
+from collections.abc import Callable
 from collections.abc import Mapping
 from fnmatch import fnmatchcase
+from functools import partial
 from pathlib import Path
 from typing import Any
 from typing import cast
@@ -77,8 +79,15 @@ def publication_target_ref_for_source(policy: BranchRolePolicy, branch: str) -> 
     return ref if publication_ref_role(policy, ref, ())[2] else ""
 
 
-def publication_topology(root: Path, config: Mapping[str, Any]) -> dict[str, object]:
-    """Compile and validate the repository's sole publication declaration; absence is no peers."""
+def publication_topology(
+    root: Path, config: Mapping[str, Any], *, path_state: Callable[[str], str] | None = None
+) -> dict[str, object]:
+    """Compile and validate the repository's sole publication declaration; absence is no peers.
+
+    A path that the declaration names is judged under the root, or by `path_state` when the
+    caller judges another tree.
+    """
+    path_state = path_state or partial(_repository_path_state, root)
     raw = config.get("publication", {})
     if not isinstance(raw, Mapping) or set(raw) - _DECLARATION_FIELDS:
         return _topology(peers=(), gaps=("publication_topology_declaration_invalid",))
@@ -100,7 +109,7 @@ def publication_topology(root: Path, config: Mapping[str, Any]) -> dict[str, obj
     gaps = [f"publication_declaration_field_retired:{field}" for field in retired]
     peers: list[dict[str, object]] = []
     for index, raw_peer in enumerate(raw_peers):
-        peer, peer_gaps = _compile_peer(root, raw_peer, index=index)
+        peer, peer_gaps = _compile_peer(path_state, raw_peer, index=index)
         peers.append(peer)
         gaps.extend(peer_gaps)
     gaps.extend(_duplicate_peer_gaps(peers))
@@ -236,7 +245,9 @@ def select_publication_peers(
     return selected, gaps
 
 
-def _compile_peer(root: Path, raw: object, *, index: int) -> tuple[dict[str, object], list[str]]:
+def _compile_peer(
+    path_state: Callable[[str], str], raw: object, *, index: int
+) -> tuple[dict[str, object], list[str]]:
     if not isinstance(raw, Mapping) or set(raw) - _PEER_FIELDS:
         return {}, [f"publication_topology_peer_declaration_invalid:{index}"]
     if (
@@ -264,10 +275,10 @@ def _compile_peer(root: Path, raw: object, *, index: int) -> tuple[dict[str, obj
         "ci_surface": ci_surface,
         "capabilities": capabilities,
     }
-    return peer, _peer_gaps(root, peer)
+    return peer, _peer_gaps(path_state, peer)
 
 
-def _peer_gaps(root: Path, peer: Mapping[str, object]) -> list[str]:
+def _peer_gaps(path_state: Callable[[str], str], peer: Mapping[str, object]) -> list[str]:
     peer_id = str(peer["id"])
     gaps = [
         f"publication_topology_peer_{field}_invalid:{value}"
@@ -282,7 +293,7 @@ def _peer_gaps(root: Path, peer: Mapping[str, object]) -> list[str]:
         gaps.append(f"publication_topology_peer_capabilities_invalid:{peer_id}")
     ci_surface = str(peer["ci_surface"])
     if "ci_cd" in capabilities:
-        gap = _peer_ci_surface_gap(root, peer_id, ci_surface)
+        gap = _peer_ci_surface_gap(path_state, peer_id, ci_surface)
         if gap:
             gaps.append(gap)
     elif ci_surface:
@@ -290,12 +301,11 @@ def _peer_gaps(root: Path, peer: Mapping[str, object]) -> list[str]:
     return gaps
 
 
-def _peer_ci_surface_gap(root: Path, peer_id: str, ci_surface: str) -> str:
-    return (
-        f"publication_topology_peer_ci_surface_missing:{peer_id}"
-        if not ci_surface
-        else _repository_path_gap(root, f"peer_ci_surface:{peer_id}", ci_surface)
-    )
+def _peer_ci_surface_gap(path_state: Callable[[str], str], peer_id: str, ci_surface: str) -> str:
+    if not ci_surface:
+        return f"publication_topology_peer_ci_surface_missing:{peer_id}"
+    state = path_state(ci_surface)
+    return state and f"publication_topology_peer_ci_surface:{peer_id}_{state}:{ci_surface}"
 
 
 def _duplicate_peer_gaps(peers: list[dict[str, object]]) -> list[str]:
@@ -310,16 +320,15 @@ def _duplicate_peer_gaps(peers: list[dict[str, object]]) -> list[str]:
     return gaps
 
 
-def _repository_path_gap(root: Path, field: str, value: str) -> str:
-    """Require one regular repository file at a relative path that stays inside the root."""
-    prefix = f"publication_topology_{field}"
+def _repository_path_state(root: Path, value: str) -> str:
+    """Return '' for one regular file at a relative path inside the root, else what is wrong."""
     relative, resolved_root = Path(value), root.resolve()
     resolved = (resolved_root / relative).resolve()
     if relative.is_absolute() or not resolved.is_relative_to(resolved_root):
-        return f"{prefix}_path_escape:{value}"
+        return "path_escape"
     if not resolved.exists():
-        return f"{prefix}_missing:{value}"
-    return "" if resolved.is_file() else f"{prefix}_not_regular:{value}"
+        return "missing"
+    return "" if resolved.is_file() else "not_regular"
 
 
 def _topology(

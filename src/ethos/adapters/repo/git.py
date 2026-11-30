@@ -403,8 +403,8 @@ def committed_file_text(root: Path, ref: str, path: str) -> str:
 def committed_path_state(root: Path, commit: str, value: str) -> str:
     """Return '' for one regular file at a relative path of a commit's tree, else what is wrong."""
     path = posixpath.normpath(value)
-    if path in {".", ".."} or "\0" in path or path.startswith(("/", "../")):
-        return "not_regular" if path == "." else "missing" if "\0" in path else "path_escape"
+    if "\0" in value or path in {".", ".."} or path.startswith(("/", "../")):
+        return "missing" if "\0" in value else "not_regular" if path == "." else "path_escape"
     read = _literal_read(root, "ls-tree", "-z", commit, "--", path)
     mode, _, name = (read.stdout if read.returncode == 0 else "").rstrip("\0").partition("\t")
     if name != path:

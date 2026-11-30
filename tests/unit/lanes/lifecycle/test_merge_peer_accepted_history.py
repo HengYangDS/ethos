@@ -151,13 +151,17 @@ def test_declaration_with_a_gap_in_its_commit_admits_no_peer_ref(tmp_path, old, 
 def test_declaration_that_is_not_text_admits_no_peer_ref(tmp_path):
     """A committed declaration that does not decode names no peer and raises nothing."""
     work = native_merge_fixture(tmp_path, pending=False)
+    unsigned = _unsigned_successor(work)[1]
+    git(work, "update-ref", PEER, unsigned)
+    _configure(work, "gitlab")
+    assert peer_accepted_history(work, git(work, "rev-parse", "HEAD")) == (unsigned,)
     release = work / ".ethos" / "release.toml"
     release.write_bytes(b"\xff" + release.read_bytes())
     assert peer_accepted_history(work, commit_fixture(work, "chore: break the declaration")) == ()
 
 
 def test_declared_file_is_judged_alike_in_a_commit_and_in_the_worktree(tmp_path):
-    """The commit's tree and the worktree agree on a declared path, a symbolic link excepted."""
+    """A declared path reads alike in a commit and in the worktree, but for a link and a NUL."""
     work = native_merge_fixture(tmp_path, pending=False)
     (work / "dir").mkdir()
     for name in ("dir/in.yml", ":colon.yml", "sp ace.yml"):
@@ -177,8 +181,11 @@ def test_declared_file_is_judged_alike_in_a_commit_and_in_the_worktree(tmp_path)
     values = [*regular, ":colon.yml", "sp ace.yml", *refused]
     assert [gaps(value, path_state=in_commit) for value in values] == [gaps(v) for v in values]
     assert [gaps(value) for value in (*regular, ":colon.yml", "sp ace.yml", "link")] == [[]] * 7
-    assert gaps("link", path_state=in_commit) != []
-    assert gaps("a\0b", path_state=in_commit) != []
+    assert [in_commit("link"), in_commit("a\0b")] == ["not_regular", "missing"]
+    blob = git(work, "rev-parse", "HEAD:.gitlab-ci.yml")
+    git(work, "update-index", "--add", "--cacheinfo", f"100644,{blob},\udcff.yml")
+    listed = git(work, "write-tree")
+    assert [committed_path_state(work, listed, v) for v in (".", "dir/..")] == ["not_regular"] * 2
 
 
 @pytest.mark.parametrize(

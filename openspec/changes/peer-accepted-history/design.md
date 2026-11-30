@@ -97,8 +97,10 @@ separate command for peer history (the refresh boundary already owns merges).
   merged history removed the peer from the declaration, that acknowledgement is refused.
 - **A link is not a regular file in a commit's tree.** The worktree reading follows a symbolic link
   to its file; the reading at a commit does not. A declaration whose CI file is a link admits no
-  peer ref. For every other path the two readings agree: the commit is asked with literal
-  pathspecs, and a case of the test module compares them.
+  peer ref. For every other path that the worktree reading judges the two agree: the commit is
+  asked with literal pathspecs for the one named entry, a path that is the root is no regular file
+  without a listing of the tree, and a case of the test module compares the readings. A value with
+  a NUL byte is missing at a commit; the worktree reading raises on it today, outside this change.
 - **A branch that lacks the history.** A repository that merges the unsigned accepted history of
   one peer is refused where a branch that lacks it is judged: another peer's accepted branch, and a
   release branch that is behind, that of the same peer included. The proof's commit-range gate

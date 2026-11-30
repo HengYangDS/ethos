@@ -269,30 +269,30 @@ def test_native_idiomatic_declaration_survives_locked_input_isolation(
         "node": "v" + entries["node"]["version"],
         "python": "Python " + entries["python"]["version"],
     }
-    for tool, report in reports.items():
-        mise_installs(tool, entries[tool]["version"], report)
-    (repo / mise.MISE_LOCK).write_text(lock, encoding="utf-8")
     runtime = {"name": "node", "version": entries["node"]["specifiers"][0]}
     carriers = {
-        "package.json": json.dumps({"devEngines": {"runtime": runtime}}),
-        ".python-version": entries["python"]["specifiers"][0] + "\n",
+        "node": ("package.json", json.dumps({"devEngines": {"runtime": runtime}})),
+        "python": (".python-version", entries["python"]["specifiers"][0] + "\n"),
     }
-    for name, text in carriers.items():
+    for tool, (name, text) in carriers.items():
+        mise_installs(tool, entries[tool]["version"], reports[tool])
         (repo / name).write_text(text, encoding="utf-8")
+    (repo / mise.MISE_LOCK).write_text(lock, encoding="utf-8")
+    declared = dict(carriers.values())
     materials = mise.repository_mise_files(repo)
     assert materials is not None
-    assert {name: materials.get(name) for name in carriers} == carriers
+    assert {name: materials.get(name) for name in declared} == declared
     native = mise.run_mise(repo, ("ls", "--current", "--json"), files=materials, offline=True)
     assert native.returncode == 0, native
     assert not native.stderr, native
     observed = json.loads(native.stdout)
-    for tool, carrier in zip(entries, carriers, strict=True):
+    for tool, (name, _) in carriers.items():
         assert observed[tool][0]["active"]
         assert observed[tool][0]["installed"]
         assert observed[tool][0]["version"] == entries[tool]["version"]
         source = observed[tool][0]["source"]
         assert source["type"] == "idiomatic-version-file"
-        assert Path(source["path"]).name == carrier
+        assert Path(source["path"]).name == name
         assert not Path(source["path"]).is_relative_to(repo)
     with mise.locked_environment(repo, materials) as environment:
         for tool, report in reports.items():
@@ -302,7 +302,7 @@ def test_native_idiomatic_declaration_survives_locked_input_isolation(
             assert result.returncode == 0, result
             assert not result.stderr, result
             assert result.stdout.strip() == report
-    incomplete = {path: content for path, content in materials.items() if path not in carriers}
+    incomplete = {path: content for path, content in materials.items() if path not in declared}
     with (
         pytest.raises(ValueError, match="mise_bin_paths_invalid"),
         mise.locked_environment(repo, incomplete),

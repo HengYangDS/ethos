@@ -57,7 +57,7 @@ Non-Goals:
    and needs no trust, and declares no package manager. What the product does for an idiomatic
    file is the same for every tool that the file names: it carries the file, passes the enabled
    tools to native mise and runs mise in the copy; the case holds each of these, and a scratch
-   copy shows it: six mutants of the product and five of the fixture each fail it.
+   copy shows it: six mutants of the product and seven of the fixture each fail it.
    Alternatives, not taken:
    - The registry's selection in the lock entry, read from `mise registry npm`. Resolution then
      passes and the locked environment does not: the `aqua` backend finds the executable through

@@ -405,8 +405,8 @@ def committed_path_state(root: Path, commit: str, value: str) -> str:
     path = posixpath.normpath(value)
     if path == ".." or path.startswith(("/", "../")):
         return "path_escape"
-    listed = git_stdout(root, "ls-tree", "-z", commit, "--", path).rstrip("\0")
-    mode, _, name = listed.partition("\t")
+    listed = "" if "\0" in path else _literal_read(root, "ls-tree", "-z", commit, "--", path).stdout
+    mode, _, name = listed.rstrip("\0").partition("\t")
     if name != path:
         return "not_regular" if listed else "missing"
     return "" if mode.split()[0] in {"100644", "100755"} else "not_regular"

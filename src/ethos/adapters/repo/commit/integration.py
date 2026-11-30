@@ -413,7 +413,10 @@ def peer_accepted_refs(root: Path, lane_head: str) -> tuple[str, ...]:
     merge brings can neither add the peer that would exempt it nor clear a gap. None unless that
     declaration reads and has no gap; a Git process that fails is not read as a declaration.
     """
-    source = committed_file_text(root, lane_head, binding_path("release"))
+    try:
+        source = committed_file_text(root, lane_head, binding_path("release"))
+    except UnicodeError:
+        return ()
     try:
         config = release_config_from_text(source)
         accepted = strict_branch_role_policy_from_release_text(source).accepted_branch

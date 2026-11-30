@@ -62,8 +62,12 @@ class _PreciseCoverageProcess(TypedDict):
 _PRECISE_COVERAGE_ADAPTER = TypeAdapter(_PreciseCoverageProcess)
 
 
-def validate_node_precise_coverage(payload: bytes) -> None:
-    """Validate one Node precise-coverage file; a valid shape never authenticates its producer."""
+def validate_node_precise_coverage(payload: bytes) -> tuple[tuple[str, bool], ...]:
+    """Validate one Node precise-coverage file and name each script with whether it ran.
+
+    V8 counts in 32 signed bits and wraps, so only a zero count says that a range did not run.
+    A valid shape never authenticates its producer.
+    """
     try:
         report = _PRECISE_COVERAGE_ADAPTER.validate_json(payload)
     except ValidationError as error:
@@ -76,11 +80,13 @@ def validate_node_precise_coverage(payload: bytes) -> None:
         for item in function["ranges"]
     ):
         refuse("javascript_native_coverage_invalid")
-
-
-def node_script_ran(script: _PreciseCoverageScript) -> bool:
-    """Read one validated script: V8 counts in 32 signed bits and wraps, so only zero is not run."""
-    return any(item["count"] for function in script["functions"] for item in function["ranges"])
+    return tuple(
+        (
+            script["url"],
+            any(item["count"] for function in script["functions"] for item in function["ranges"]),
+        )
+        for script in scripts
+    )
 
 
 def unproven(axis: str, reason: str) -> dict[str, object]:

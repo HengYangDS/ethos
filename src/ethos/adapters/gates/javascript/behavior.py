@@ -25,7 +25,6 @@ from ethos.adapters.repo.runtime.materialization.node_package_supply import prod
 from ethos.adapters.toolchain.mise import MISE_ENVIRONMENT_PREFIXES
 from ethos.repository.policy.quality_reports import istanbul_coverage_report
 from ethos.repository.policy.quality_reports import node_event_report
-from ethos.repository.policy.quality_reports import node_script_ran
 from ethos.repository.policy.quality_reports import validate_node_precise_coverage
 
 if TYPE_CHECKING:
@@ -33,18 +32,25 @@ if TYPE_CHECKING:
     from ethos.repository.policy.code_subjects import CodeSubject
 
 
-def _raw_identity(raw: Path, *, validate: bool = False) -> dict[str, str]:
-    """Observe only regular attempt-owned native inputs, not filename-shaped authenticity."""
-    identities = {}
+def _raw_identity(
+    raw: Path, *, validate: bool = False
+) -> tuple[dict[str, str], set[tuple[str, bool]]]:
+    """Observe only regular attempt-owned native inputs, not filename-shaped authenticity.
+
+    A validating observation also names each script URL with whether it ran, read from the
+    bytes that it hashed.
+    """
+    identities: dict[str, str] = {}
+    scripts: set[tuple[str, bool]] = set()
     for path in sorted(raw.iterdir()):
         if not S_ISREG(path.lstat().st_mode):
             message = "javascript_native_coverage_input_invalid"
             raise ValueError(message)
         content = path.read_bytes()
         if validate:
-            validate_node_precise_coverage(content)
+            scripts.update(validate_node_precise_coverage(content))
         identities[path.name] = hashlib.sha256(content).hexdigest()
-    return identities
+    return identities, scripts
 
 
 def _observe_test(
@@ -127,15 +133,8 @@ def _observe_execution(
         return _test_result(root, output, tests, observed)
     if execution.exit_code or execution.stderr:
         return ["javascript_outer_attempt_failed"]
-    identities = _raw_identity(output / "raw", validate=True)
-    scripts = (
-        script
-        for name in identities
-        for script in json.loads((output / "raw" / name).read_bytes())["result"]
-    )
-    if not identities or any(
-        script["url"] == "node:test" or "test_runner/" in script["url"] for script in scripts
-    ):
+    identities, scripts = _raw_identity(output / "raw", validate=True)
+    if not identities or any(url == "node:test" or "test_runner/" in url for url, _ in scripts):
         return ["javascript_native_events_incomplete"]
     for path in (output / "raw").iterdir():
         if not S_ISREG(path.lstat().st_mode):
@@ -193,14 +192,13 @@ def _observe_coverage(
         native_selection=selected, unselected_paths=sorted(set(production) - set(expected))
     )
     try:
-        before = _raw_identity(raw, validate=True)
+        before, scripts = _raw_identity(raw, validate=True)
     except ValueError as error:
         return [str(error)]
     executed = {
-        Path(unquote(urlparse(script["url"]).path)).resolve()
-        for name in before
-        for script in json.loads((raw / name).read_bytes())["result"]
-        if urlparse(script["url"]).scheme == "file" and node_script_ran(script)
+        Path(unquote(urlparse(url).path)).resolve()
+        for url, script_ran in scripts
+        if script_ran and urlparse(url).scheme == "file"
     }
     artifact_runtime = {
         subject.path
@@ -227,7 +225,7 @@ def _observe_coverage(
         remove_env=removed,
         remove_env_prefixes=MISE_ENVIRONMENT_PREFIXES,
     )
-    preserved = bool(before) and before == _raw_identity(raw)
+    preserved = bool(before) and before == _raw_identity(raw)[0]
     observed.update(
         coverage_execution={"argv": measured.args, "exit_code": measured.returncode},
         coverage_stdout=measured.stdout,

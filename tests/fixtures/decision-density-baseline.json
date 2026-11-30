@@ -26,7 +26,7 @@
   "src/ethos/adapters/gates/code_quality.py::_report": 32,
   "src/ethos/adapters/gates/configuration.py::_candidate_paths": 27,
   "src/ethos/adapters/gates/javascript/analysis.py::declared_environments": 20,
-  "src/ethos/adapters/gates/javascript/behavior.py::_observe_coverage": 30,
+  "src/ethos/adapters/gates/javascript/behavior.py::_observe_coverage": 29,
   "src/ethos/adapters/gates/javascript/behavior.py::behavior_observation": 23,
   "src/ethos/adapters/gates/native/attempt.py::native_attempt": 18,
   "src/ethos/adapters/gates/native/evidence.py::_behavior": 20,

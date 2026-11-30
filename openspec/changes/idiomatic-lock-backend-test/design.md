@@ -36,8 +36,8 @@ The last full proof that passed ran earlier on the same day, before the selected
 
 Goals:
 
-- The case holds what the product does for a version that `package.json` owns, under the mise
-  releases on both sides of 2026.11.15.
+- The case holds what the product does for the versions that idiomatic files own, for more than
+  one enabled tool, under the mise releases on both sides of 2026.11.15.
 - The fixture states no fact that mise owns.
 
 Non-Goals:
@@ -56,8 +56,8 @@ Non-Goals:
 1. **The package manager leaves the case.** The case keeps `node`, whose backend is mise's own
    and needs no trust, and declares no package manager. What the product does for an idiomatic
    file is the same for every tool that the file names: it carries the file, passes the enabled
-   tools to native mise and runs mise in the copy; the case holds each of these for `node`, and a
-   scratch copy shows it: three mutants of the product and three of the fixture each fail it.
+   tools to native mise and runs mise in the copy; the case holds each of these, and a scratch
+   copy shows it: six mutants of the product and five of the fixture each fail it.
    Alternatives, not taken:
    - The registry's selection in the lock entry, read from `mise registry npm`. Resolution then
      passes and the locked environment does not: the `aqua` backend finds the executable through
@@ -66,8 +66,14 @@ Non-Goals:
    - Safe mode off for the case, which would test another resolution than the product's.
    - Another package manager whose backend is mise's own, which would test how mise reads the
      `packageManager` field and nothing of ETHOS.
-2. **The case is written for one tool.** The two loops over tool and version pairs become plain
-   assertions, and the alias `npm = "npm:npm"`, which no assertion read, leaves the configuration.
+2. **The case keeps two enabled tools.** `python` takes the place of `npm`: the packaged lock
+   holds it with mise's own backend, and `.python-version` owns its version. With `node` alone no
+   test of ETHOS would enable more than one tool, and the suite would no longer hold that every
+   enabled name reaches native mise. The independent review of this lane found that, and a scratch
+   copy showed it: a product that passes only the first name, only the last, or joins the names
+   with another separator passed the one-tool case and fails this one. The case's last sentence
+   withholds both idiomatic files, since a tool whose file remains still resolves. The alias
+   `npm = "npm:npm"`, which no assertion read, leaves the configuration.
 
 ## Risks / Trade-offs
 

@@ -20,10 +20,12 @@ through that backend's package metadata, which a stand-in install does not carry
 
 ## What Changes
 
-- The test keeps the runtime that `package.json` owns and no longer declares a package manager
-  there. Every sentence it held for `node` stays: the file is carried into the disposable copy,
-  native mise reports the version active and installed from the idiomatic file in that copy, the
-  locked environment runs it, and the declaration without the file is refused.
+- The test no longer declares a package manager in `package.json`. It keeps two enabled tools,
+  each with a backend of mise's own: `node`, whose version `package.json` owns, and `python`, whose
+  version `.python-version` owns. Every sentence that it held for two tools stays: each file is
+  carried into the disposable copy, native mise reports each version active and installed from its
+  idiomatic file in that copy, the locked environment runs both, and the declaration without the
+  files is refused.
 
 Not breaking: one test only.
 

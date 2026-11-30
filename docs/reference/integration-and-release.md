@@ -23,14 +23,15 @@ and Lease generation. Apply requires `--authorize`; a preview is not permission.
 For a coordinated peer contribution, `--source-ref refs/heads/work/<lane>` selects an existing Work
 Lane for merge strategy, not abort. `--source-ref refs/remotes/<remote>/<accepted branch>` selects
 the accepted branch of a declared publication peer as the checkout last observed it, when the
-publication declaration that the Lane's head holds reads and has no gap and the checkout configures
-that peer's remote. Preview and apply bind the source's full ref and exact commit; a missing source,
-any other ref and a changed source are refused. Continuation requires that source to contain the
-recorded pending parent, which remains the commit parent. A commit that such a peer branch already
-holds is not judged again at the continuation, whichever source brings it; every other commit that
-the merge brings is judged as an introduced commit, and a declaration that the merged history
-changes exempts nothing. Default continuation does not assert the mutable candidate ref. Neither
-selection updates candidate or protected refs; their integration remains independent.
+publication declaration that the Lane's head holds before the merge reads and has no gap in that
+commit and the checkout configures that peer's remote. Preview and apply bind the source's full ref
+and exact commit; a missing source, any other ref and a changed source are refused. Continuation
+requires that source to contain the recorded pending parent, which remains the commit parent. A
+commit that such a peer branch already holds is not judged again at the continuation, whichever
+source brings it; every other commit that the merge brings is judged as an introduced commit, and
+a declaration, or a file that it names, that the merged history changes exempts nothing. Default
+continuation does not assert the mutable candidate ref. Neither selection updates candidate or
+protected refs; their integration remains independent.
 
 Resolve reported conflicts, admit their exact paths and stage the accepted resolution before
 requesting `--mode continue`. The shared commit-policy owner checks both parents and the proposed

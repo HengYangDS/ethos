@@ -19,13 +19,14 @@ it. The owner ruled on 2026-11-30 that it is not (DR-0039).
 ## What Changes
 
 - The merge command takes, as its explicit source, the tracking ref of the accepted branch of a
-  declared publication peer, when the publication declaration that the Lane's head holds reads
-  without a gap and the checkout configures that peer's Git remote. Every other tracking ref stays
-  refused.
+  declared publication peer, when the publication declaration that the Lane's head holds before
+  the merge reads and has no gap in that commit and the checkout configures that peer's Git
+  remote. Every other tracking ref stays refused.
 - The merge continuation does not count as introduced a commit that such a branch already holds,
   whichever source brings it. Every other commit is judged as before. The peers are those that the
-  Lane's own head declares, so history that a merge brings cannot declare the peer that would
-  exempt it.
+  Lane's own head declares, and the declaration and the file that it names are judged in that
+  commit, so history that a merge brings can neither declare the peer that would exempt it nor
+  clear a gap of that declaration.
 - The commit-range gate of a proof and the merge now ask one function which declared peers the
   checkout configures.
 - Requirement texts: one scenario of "Merge continuation binds exact native state" changes in one
@@ -55,7 +56,9 @@ None.
 - Code: `src/ethos/adapters/repo/commit/integration.py` (the accepted history of the configured
   peers and its passing into the range judgement), `src/ethos/adapters/repo/merge/effect.py` (the
   continuation names that history), `src/ethos/adapters/mutation/lane_lifecycle/merge.py` (the
-  source rule), `src/ethos/adapters/gates/commit_ranges.py` (the shared reader of configured peers).
+  source rule), `src/ethos/adapters/gates/commit_ranges.py` (the shared reader of configured peers),
+  `src/ethos/repository/release/publication.py` (the topology takes the judge of a path that the
+  declaration names) and `src/ethos/adapters/repo/git.py` (that judge for a commit's tree).
 - Tests: one new module under `tests/unit/lanes/lifecycle/`.
 - Documents: DR-0039 and its index line, `docs/reference/integration-and-release.md`, the known
   defect entry, the changelog.

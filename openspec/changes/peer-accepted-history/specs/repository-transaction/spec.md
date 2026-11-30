@@ -108,10 +108,10 @@ Subsequent candidate integration SHALL independently observe and CAS its target.
 ### Requirement: A merge takes history that a declared publication peer accepted
 
 ETHOS SHALL let a Work Lane merge the accepted branch of a declared publication peer as the
-checkout last observed it, when the publication declaration that the Lane's head holds reads and
-has no gap and the checkout configures that peer's Git remote. A merge continuation SHALL NOT count
-as introduced any commit that such a branch already holds, and SHALL judge every other commit that
-the merge brings as an introduced commit.
+checkout last observed it, when the publication declaration that the Lane's head holds before the
+merge reads and has no gap in that commit and the checkout configures that peer's Git remote. A
+merge continuation SHALL NOT count as introduced any commit that such a branch already holds, and
+SHALL judge every other commit that the merge brings as an introduced commit.
 
 #### Scenario: The merged branch holds a commit without a trusted signature
 
@@ -131,19 +131,20 @@ the merge brings as an introduced commit.
 - **WHEN** the named source is a tracking ref of an undeclared remote, of another branch of a
   declared publication peer, or of a peer whose remote the checkout does not configure, or is any
   tracking ref while the publication declaration that the Lane's head holds does not read or has a
-  gap
+  gap in that commit
 - **THEN** the source is refused before any effect
 
 #### Scenario: That history is judged for a branch that lacks it
 
-- **WHEN** a head that holds one publication peer's accepted history is judged for another peer
-  whose accepted branch lacks it, or for a release branch that lacks it
+- **WHEN** a head that holds commits which one publication peer's accepted branch holds is judged
+  for another peer whose accepted branch lacks them, or for any peer's release branch that lacks
+  them
 - **THEN** that judgement counts those commits as introduced
 
-#### Scenario: The merged history changes the publication declaration
+#### Scenario: The merged history changes the declaration or a file that it names
 
-- **WHEN** a merge brings a commit without a trusted signature, and the history that it brings
-  changes the publication declaration so that a branch which holds that commit would be such a
-  branch
-- **THEN** the continuation judges by the declaration that the Lane's head held before the merge,
+- **WHEN** a merge brings a commit without a trusted signature that no such branch holds, and the
+  history that it brings changes the publication declaration, or a file that the declaration
+  names, so that a branch which holds that commit would be such a branch
+- **THEN** the continuation judges by the commit that was the Lane's head before the merge,
   refuses, names the commit and leaves the Lane ref unchanged

@@ -12,6 +12,7 @@ from ethos.adapters.repo.commit.provenance import lane_creation_boundary
 from ethos.adapters.repo.commit.record_markers import record_marker_gaps
 from ethos.adapters.repo.commit.signature import repaired_peer_ref_provenance
 from ethos.adapters.repo.git import committed_file_text
+from ethos.adapters.repo.git import committed_path_state
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import observe_commits
@@ -408,15 +409,19 @@ def configured_peer_remotes(root: Path, topology: Mapping[str, object]) -> list[
 def peer_accepted_refs(root: Path, lane_head: str) -> tuple[str, ...]:
     """Return each such peer's accepted-branch tracking ref, as the Lane's head declares the peers.
 
-    The declaration is the one that commit holds, so history that a merge brings cannot add the
-    peer that would exempt it. None unless that declaration reads and has no gap.
+    The declaration and the file that it names are the ones that commit holds, so history that a
+    merge brings can neither add the peer that would exempt it nor clear a gap. None unless that
+    declaration reads and has no gap; a Git process that fails is not read as a declaration.
     """
+    source = committed_file_text(root, lane_head, binding_path("release"))
     try:
-        source = committed_file_text(root, lane_head, binding_path("release"))
-        topology = publication_topology(root, release_config_from_text(source))
+        config = release_config_from_text(source)
         accepted = strict_branch_role_policy_from_release_text(source).accepted_branch
-    except (OSError, ValueError):
+    except ValueError:
         return ()
+    topology = publication_topology(
+        root, config, path_state=partial(committed_path_state, root, lane_head)
+    )
     if topology.get("required_gaps"):
         return ()
     return tuple(

@@ -48,17 +48,23 @@ gate now calls as well. A declared peer whose remote the checkout does not confi
 tracking ref that the checkout itself fetched, so its ref is not taken.
 
 **The Lane's head declares the peers.** `peer_accepted_refs` reads the publication declaration from
-the commit at the Lane's head, not from the worktree. While a merge is pending, the worktree holds
-the merge result, so a declaration read there can come from the history that the merge brings: an
-unsigned commit could name its own remote as a peer and exempt itself. The model review of this
-lane found that in the first form of the change, and a case of the test module reproduces it. A
-Lane that needs another peer commits the declaration first, as a change that is judged.
+the commit at the Lane's head, not from the worktree, and judges the file that a peer's
+`ci_surface` names in that commit's tree: `committed_path_state` is handed to
+`publication_topology`, whose other callers keep the worktree. While a merge is pending, the
+worktree holds the merge result, so a declaration read there can come from the history that the
+merge brings: an unsigned commit could name its own remote as a peer and exempt itself. The model
+review of this lane found that in the first form of the change. In the first repair it found that
+the named file was still looked for in the worktree, where merged history could bring it and clear
+a gap, or remove it and make a merge that was admitted at its start fail at its continuation.
+Cases of the test module hold both. A Lane that needs another peer commits the declaration first,
+as a change that is judged.
 
 **A declaration that does not read admits no peer ref.** `peer_accepted_refs` returns nothing while
-the publication topology reports a gap, when the release declaration does not parse and when
-reading it fails. The
-branch-role reader that the merge already uses treats an unparseable declaration as empty, so the
-continuation must not start to fail there: with no peer ref, the merge behaves as it does today.
+the publication topology reports a gap and when the release declaration does not parse; a
+declaration that the commit does not hold names no peer. The branch-role reader that the merge
+already uses treats an unparseable declaration as empty, so the continuation must not start to fail
+there: with no peer ref, the merge behaves as it does today. A Git process that cannot run is not
+read as a declaration: its error reaches the merge command, which reports the state as unknown.
 
 **Only the accepted branch.** The source rule admits `refs/remotes/<peer remote>/<accepted branch>`
 and no other tracking ref: a peer's release branch and its proposal branches are not history that
@@ -81,9 +87,16 @@ separate command for peer history (the refresh boundary already owns merges).
   at the latest. The merge is no weaker than the plain `git merge` that the hooks admit today.
 - **The declaration is read at the Lane's head.** A Lane that commits a changed declaration is
   judged by it from its next merge on; the push to the peer's accepted branch still refuses what
-  the peer does not hold. When an applied merge is acknowledged a second time, the head is the
-  merge commit, so the source rule then reads the merged declaration, as it already reads the
-  merged branch roles for a Work Lane source.
+  the peer does not hold. A changed declaration can also arrive inside the accepted history of a
+  peer: once that merge is applied, the Lane's head holds it, and a peer that it adds counts when
+  the checkout configures a Git remote of that name. When an applied merge is acknowledged a second
+  time, or its interrupted effect is previewed for recovery, the head is the merge commit, so the
+  source rule reads the merged declaration, as it already reads the merged branch roles for a Work
+  Lane source. No range is judged again on those two paths, so nothing is exempted there; when the
+  merged history removed the peer from the declaration, that acknowledgement is refused.
+- **A link is not a regular file in a commit's tree.** The worktree reading follows a symbolic link
+  to its file; the reading at a commit does not. A declaration whose CI file is a link admits no
+  peer ref.
 - **A branch that lacks the history.** A repository that merges the unsigned accepted history of
   one peer is refused where a branch that lacks it is judged: another peer's accepted branch, and a
   release branch that is behind, that of the same peer included. The proof's commit-range gate

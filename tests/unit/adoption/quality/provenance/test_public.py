@@ -9,10 +9,12 @@ import json
 import tarfile
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 import tomli_w
 
+import ethos.adapters.gates.javascript.behavior as javascript_behavior
 import tests
 import tools.ci.sessions as ci_sessions
 from ethos.adapters.gates.code_quality import behavior_report
@@ -306,6 +308,44 @@ def test_javascript_provenance_preserves_native_lexical_and_behavior_obligations
         str(argument).startswith(("--include=", "--exclude="))
         for argument in native["coverage_execution"]["argv"]
     )
+
+
+@pytest.mark.parametrize(
+    ("fault", "gap"),
+    [
+        ("idle", "javascript_generated_input_unexecuted:supply.js"),
+        ("changed", "javascript_native_coverage_input_changed"),
+    ],
+)
+def test_javascript_behavior_reads_the_raw_files_that_it_hashed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str, gap: str
+) -> None:
+    """Counters that all read zero name no run, and a raw file changed under c8 is a gap."""
+    repo = _javascript_supply_repository(tmp_path, kind="generated", role="snapshot", entered=True)
+    native = javascript_behavior.run_command
+    raws: list[Path] = []
+
+    def tampering(root: Path, command: tuple[str, ...], **options: Any) -> Any:
+        result = native(root, command, **options)
+        tested = "NODE_V8_COVERAGE" in options["env"]
+        if tested:
+            raws.append(Path(options["env"]["NODE_V8_COVERAGE"]))
+        if fault == "idle" and tested:
+            for path in raws[0].iterdir():
+                counts = json.loads(
+                    path.read_bytes(),
+                    object_hook=lambda item: item | {"count": 0} if "count" in item else item,
+                )
+                path.write_text(json.dumps(counts))
+        if fault == "changed" and "report" in command:
+            first = min(raws[0].iterdir())
+            first.write_bytes(first.read_bytes() + b"\n")
+        return result
+
+    monkeypatch.setattr(javascript_behavior, "run_command", tampering)
+    native_reports = behavior_report(repo, timeout_seconds=60)["native"]
+    assert isinstance(native_reports, list)
+    assert gap in native_reports[0]["required_gaps"], native_reports
 
 
 @pytest.mark.parametrize(

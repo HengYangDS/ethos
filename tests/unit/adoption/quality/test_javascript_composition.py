@@ -16,6 +16,15 @@ from ethos.contracts.plan import PlanNode
 from ethos.repository.policy.gates import gate_execution_identity
 from tests.support.governed_repository import committed_source_repo
 
+_ANSWER = {
+    "package.json": '{"type":"module"}\n',
+    "answer.mjs": "export const answer = 42;\n",
+    "answer.test.mjs": (
+        'import test from "node:test"; import {answer} from "./answer.mjs";\n'
+        'test("answer", () => { if (answer !== 42) throw Error(); });\n'
+    ),
+}
+
 
 @pytest.mark.parametrize("command", ["check", "test"])
 @pytest.mark.parametrize("outcome", ["pass", "warning", "failure"])
@@ -130,6 +139,29 @@ def test_native_attempt_source_refusal_is_a_gate_result(tmp_path: Path, conditio
             assert any(name.startswith("raw/") for name in archive.namelist())
 
 
+def test_an_outer_test_run_without_its_events_is_incomplete(tmp_path: Path) -> None:
+    """Raw files that name Node's test runner show tests whose events no journal kept."""
+    quiet = (
+        'import {spawnSync} from "node:child_process";\n'
+        'spawnSync(process.execPath, ["--test", "answer.test.mjs"],\n'
+        '  {env: {...process.env, NODE_OPTIONS: ""}, timeout: 10000});\n'
+    )
+    repo = committed_source_repo(tmp_path, {**_ANSWER, "quiet.mjs": quiet})
+    gate = Gate(
+        id="quiet",
+        kind="test",
+        command=("node", "quiet.mjs"),
+        verification_providers=("ethos.adapters.gates.code_quality:behavior_report",),
+        timeout_seconds=30,
+    )
+    node = PlanNode(id=gate.id, kind="check", command=gate_execution_identity(gate))
+    result = LocalGateRunner().run(node, gate, root=repo)
+    assert result.verdict == "block", result
+    assert result.verification is not None
+    native = result.verification["providers"][0]["report"]["native"][0]
+    assert native["required_gaps"] == ["javascript_native_events_incomplete"], native
+
+
 def test_native_timeout_retains_partial_output_and_owned_coverage(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -149,12 +181,7 @@ def test_native_timeout_retains_partial_output_and_owned_coverage(
     repo = committed_source_repo(
         tmp_path,
         {
-            "package.json": '{"type":"module"}\n',
-            "answer.mjs": "export const answer = 42;\n",
-            "answer.test.mjs": (
-                'import test from "node:test"; import {answer} from "./answer.mjs";\n'
-                'test("answer", () => { if (answer !== 42) throw Error(); });\n'
-            ),
+            **_ANSWER,
             "launcher.mjs": (
                 'import {writeFileSync} from "node:fs"; import {takeCoverage} from "node:v8";\n'
                 "await new Promise((resolve) => setTimeout(resolve, 1500));\n"

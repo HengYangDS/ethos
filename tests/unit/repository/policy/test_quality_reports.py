@@ -18,7 +18,6 @@ from ethos.repository.policy.quality_reports import coverage_stream_report
 from ethos.repository.policy.quality_reports import istanbul_coverage_report
 from ethos.repository.policy.quality_reports import junit_stream_report
 from ethos.repository.policy.quality_reports import node_event_report
-from ethos.repository.policy.quality_reports import node_script_ran
 from ethos.repository.policy.quality_reports import validate_node_precise_coverage
 
 if TYPE_CHECKING:
@@ -478,26 +477,38 @@ def test_a_floor_is_decided_as_coverage_decides_it(
     assert coverage_below_floor(percent, fail_under, precision) is below
 
 
-def _precise(count: object, start: int = 0) -> bytes:
+def _precise(**hot: object) -> bytes:
     idle = {"startOffset": 2, "endOffset": 4, "count": 0}
-    ranges = [{"startOffset": start, "endOffset": 9, "count": count}, idle]
-    function = {"functionName": "hot", "isBlockCoverage": True, "ranges": ranges}
-    script = {"scriptId": "1", "url": "file:///hot.mjs", "functions": [function]}
-    return json.dumps({"result": [script], "timestamp": 0.5}).encode()
+    cold = {"functionName": "cold", "isBlockCoverage": True, "ranges": [idle]}
+    ranges = [idle, {"startOffset": 0, "endOffset": 9, **hot}]
+    functions = [cold, {"functionName": "hot", "isBlockCoverage": True, "ranges": ranges}]
+    scripts = [
+        {"scriptId": "1", "url": "file:///hot.mjs", "functions": functions},
+        {"scriptId": "2", "url": "file:///idle.mjs", "functions": [cold]},
+    ]
+    return json.dumps({"result": scripts, "timestamp": 0.5}).encode()
 
 
 @pytest.mark.parametrize("count", [-2094967296, 0, 2161485506])
 def test_a_wrapped_native_counter_is_a_count(count: int) -> None:
     """V8 counts in 32 signed bits: 2,200,000,000 runs of a block are recorded below zero."""
-    payload = _precise(count)
-    validate_node_precise_coverage(payload)
-    assert node_script_ran(json.loads(payload)["result"][0]) is bool(count)
+    ran = (("file:///hot.mjs", bool(count)), ("file:///idle.mjs", False))
+    assert validate_node_precise_coverage(_precise(count=count)) == ran
 
 
 @pytest.mark.parametrize(
-    "payload", [_precise(1, start=-1), _precise(1, start=10), _precise(1.5), _precise(count=True)]
+    "hot",
+    [
+        {"count": 1, "startOffset": -1},
+        {"count": 1, "startOffset": 10},
+        {"count": 1.5},
+        {"count": 1.0},
+        {"count": True},
+        {"count": "1"},
+        {},
+    ],
 )
-def test_a_native_counter_file_keeps_its_shape(payload: bytes) -> None:
-    """Only a count may be below zero: offsets stay ordered and a count stays an integer."""
+def test_a_native_counter_file_keeps_its_shape(hot: dict[str, object]) -> None:
+    """Only a count may be below zero: offsets stay ordered and a count is a present integer."""
     with pytest.raises(ValueError, match=r"^javascript_native_coverage_invalid$"):
-        validate_node_precise_coverage(payload)
+        validate_node_precise_coverage(_precise(**hot))

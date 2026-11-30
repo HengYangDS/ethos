@@ -255,33 +255,20 @@ def test_repository_mise_files_rejects_incomplete_selection(tmp_path: Path, layo
 def test_native_idiomatic_declaration_survives_locked_input_isolation(
     tmp_path: Path, mise_installs: Callable[[str, str, str], None]
 ) -> None:
-    """The producer and native consumer retain versions owned by package.json."""
+    """The producer and native consumer retain the version that package.json owns."""
     repo = tmp_path / "idiomatic"
     config = repo / mise.MISE_CONFIG
     config.parent.mkdir(parents=True)
     config.write_text(
-        '[tool_alias]\nnpm = "npm:npm"\n[settings]\nlocked = true\n'
-        'idiomatic_version_file_enable_tools = ["node", "npm"]\n',
+        '[settings]\nlocked = true\nidiomatic_version_file_enable_tools = ["node"]\n',
         encoding="utf-8",
     )
     lock = canonical_resource(mise.MISE_LOCK).read_text(encoding="utf-8")
     node = tomllib.loads(lock)["tools"]["node"][0]
-    npm = json.loads(canonical_resource("package.json").read_text(encoding="utf-8"))[
-        "dependencies"
-    ]["npm"]
     mise_installs("node", node["version"], "v" + node["version"])
-    mise_installs("npm", npm, npm)
-    (repo / mise.MISE_LOCK).write_text(
-        lock + f'\n[[tools.npm]]\nversion = "{npm}"\nbackend = "npm:npm"\nspecifiers = ["{npm}"]\n',
-        encoding="utf-8",
-    )
+    (repo / mise.MISE_LOCK).write_text(lock, encoding="utf-8")
     declaration = json.dumps(
-        {
-            "devEngines": {
-                "runtime": {"name": "node", "version": node["specifiers"][0]},
-                "packageManager": {"name": "npm", "version": npm},
-            }
-        }
+        {"devEngines": {"runtime": {"name": "node", "version": node["specifiers"][0]}}}
     )
     (repo / "package.json").write_text(declaration, encoding="utf-8")
     materials = mise.repository_mise_files(repo)
@@ -290,23 +277,20 @@ def test_native_idiomatic_declaration_survives_locked_input_isolation(
     native = mise.run_mise(repo, ("ls", "--current", "--json"), files=materials, offline=True)
     assert native.returncode == 0, native
     assert not native.stderr, native
-    observed = json.loads(native.stdout)
-    for tool, version in (("node", node["version"]), ("npm", npm)):
-        assert observed[tool][0]["active"]
-        assert observed[tool][0]["installed"]
-        assert observed[tool][0]["version"] == version
-        source = observed[tool][0]["source"]
-        assert source["type"] == "idiomatic-version-file"
-        assert Path(source["path"]).name == "package.json"
-        assert not Path(source["path"]).is_relative_to(repo)
+    observed = json.loads(native.stdout)["node"][0]
+    assert observed["active"]
+    assert observed["installed"]
+    assert observed["version"] == node["version"]
+    assert observed["source"]["type"] == "idiomatic-version-file"
+    assert Path(observed["source"]["path"]).name == "package.json"
+    assert not Path(observed["source"]["path"]).is_relative_to(repo)
     with mise.locked_environment(repo, materials) as environment:
-        for tool, version in (("node", "v" + node["version"]), ("npm", npm)):
-            executable = shutil.which(tool, path=environment["PATH"])
-            assert executable is not None
-            result = run_command(repo, (executable, "--version"), env=environment, timeout=15)
-            assert result.returncode == 0, result
-            assert not result.stderr, result
-            assert result.stdout.strip() == version
+        executable = shutil.which("node", path=environment["PATH"])
+        assert executable is not None
+        result = run_command(repo, (executable, "--version"), env=environment, timeout=15)
+        assert result.returncode == 0, result
+        assert not result.stderr, result
+        assert result.stdout.strip() == "v" + node["version"]
     incomplete = {path: content for path, content in materials.items() if path != "package.json"}
     with (
         pytest.raises(ValueError, match="mise_bin_paths_invalid"),

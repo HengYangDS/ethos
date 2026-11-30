@@ -25,15 +25,15 @@ from ethos.repository.policy.quality.pytest import pytest_report
 if TYPE_CHECKING:
     from ethos.repository.policy.quality.pytest import PytestReport
 
-_NativeCount = Annotated[int, Field(strict=True, ge=0)]
+_NativeOffset = Annotated[int, Field(strict=True, ge=0)]
 
 
 class _PreciseCoverageRange(TypedDict):
     """One native execution counter over a JavaScript source range."""
 
-    startOffset: _NativeCount
-    endOffset: _NativeCount
-    count: _NativeCount
+    startOffset: _NativeOffset
+    endOffset: _NativeOffset
+    count: Annotated[int, Field(strict=True)]
 
 
 class _PreciseCoverageFunction(TypedDict):
@@ -76,6 +76,11 @@ def validate_node_precise_coverage(payload: bytes) -> None:
         for item in function["ranges"]
     ):
         refuse("javascript_native_coverage_invalid")
+
+
+def node_script_ran(script: _PreciseCoverageScript) -> bool:
+    """Read one validated script: V8 counts in 32 signed bits and wraps, so only zero is not run."""
+    return any(item["count"] for function in script["functions"] for item in function["ranges"])
 
 
 def unproven(axis: str, reason: str) -> dict[str, object]:

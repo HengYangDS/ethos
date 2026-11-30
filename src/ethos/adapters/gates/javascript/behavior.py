@@ -25,6 +25,7 @@ from ethos.adapters.repo.runtime.materialization.node_package_supply import prod
 from ethos.adapters.toolchain.mise import MISE_ENVIRONMENT_PREFIXES
 from ethos.repository.policy.quality_reports import istanbul_coverage_report
 from ethos.repository.policy.quality_reports import node_event_report
+from ethos.repository.policy.quality_reports import node_script_ran
 from ethos.repository.policy.quality_reports import validate_node_precise_coverage
 
 if TYPE_CHECKING:
@@ -199,10 +200,7 @@ def _observe_coverage(
         Path(unquote(urlparse(script["url"]).path)).resolve()
         for name in before
         for script in json.loads((raw / name).read_bytes())["result"]
-        if urlparse(script["url"]).scheme == "file"
-        and any(
-            item["count"] > 0 for function in script["functions"] for item in function["ranges"]
-        )
+        if urlparse(script["url"]).scheme == "file" and node_script_ran(script)
     }
     artifact_runtime = {
         subject.path

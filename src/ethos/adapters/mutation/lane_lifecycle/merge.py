@@ -17,6 +17,7 @@ from ethos.adapters.mutation.lane_lifecycle.merge_actions import merge_recovery_
 from ethos.adapters.openspec.governance import openspec_governance_report
 from ethos.adapters.openspec.selection import incoming_change_gaps
 from ethos.adapters.process import ProcessExecutionError
+from ethos.adapters.repo.commit.integration import peer_accepted_refs
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import run_git
@@ -190,9 +191,12 @@ def _context(
     policy = load_branch_role_policy(root)
     if source_ref is not None and (
         mode == "abort"
-        or not source_ref.startswith("refs/heads/")
         or run_git(root, "check-ref-format", source_ref, check=False, observation=True).returncode
-        or policy.role_for_branch(source_ref.removeprefix("refs/heads/")) != ROLE_WORK_LANE
+        or not (
+            policy.role_for_branch(source_ref.removeprefix("refs/heads/")) == ROLE_WORK_LANE
+            if source_ref.startswith("refs/heads/")
+            else source_ref in peer_accepted_refs(root)
+        )
     ):
         refuse("merge_source_ref_invalid")
     selected = ("continue" if observed.parents else "start") if mode == "inspect" else mode

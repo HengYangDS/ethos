@@ -13,6 +13,7 @@ from ethos.adapters.repo.attestation_set import record_attestation_once
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.commit.creation import create_git_commit
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
+from ethos.adapters.repo.commit.integration import peer_accepted_history
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_effect_attestation import validate_git_effect_attestation
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
@@ -419,6 +420,7 @@ def _continue(
         proposed_head=desired,
         remote_head=observed.head,
         remote_name="",
+        accepted_history=peer_accepted_history(root),
     )
     if admission["verdict"] != "pass":
         refuse(*cast("list[str]", admission["required_gaps"]))

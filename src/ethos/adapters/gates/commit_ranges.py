@@ -3,14 +3,13 @@
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
+from ethos.adapters.repo.commit.integration import configured_peer_remotes
 from ethos.adapters.repo.git import git_stdout
-from ethos.adapters.repo.git import run_git
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.verdict import close_verdict
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.release.configuration import release_config
 from ethos.repository.release.publication import publication_topology
-from ethos.repository.release.publication import topology_remotes
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -28,8 +27,7 @@ def commit_ranges_report(root: Path, *, current_head: str) -> dict[str, object]:
     # An invalid declaration names itself; it must not read as a checkout that publishes nowhere.
     if declaration := list(string_sequence(topology.get("required_gaps"), drop_empty=True)):
         return {"verdict": "block", "applicable": True, "targets": [], "required_gaps": declaration}
-    configured = set(run_git(root, "remote").stdout.split())
-    remotes = [name for name in topology_remotes(topology).values() if name in configured]
+    remotes = configured_peer_remotes(root, topology)
     if not remotes:
         return {
             "verdict": "pass",

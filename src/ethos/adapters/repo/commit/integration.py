@@ -20,9 +20,12 @@ from ethos.adapters.repo.trust_anchor.verification import verify_commit_trust
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_text
 from ethos.contracts.paradigm.declaration import binding_path
+from ethos.repository.release.configuration import release_config
 from ethos.repository.release.configuration import release_config_from_text
 from ethos.repository.release.publication import publication_ref_role
+from ethos.repository.release.publication import publication_topology
 from ethos.repository.release.publication import publication_transport_tags
+from ethos.repository.release.publication import topology_remotes
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -40,8 +43,13 @@ def commit_range_admission_report(
     remote_name: str,
     trusted_baseline: str = "",
     trusted_baseline_source: str = "",
+    accepted_history: tuple[str, ...] = (),
 ) -> dict[str, object]:
-    """Admit exact introduced objects under the trusted base and candidate policies."""
+    """Admit exact introduced objects under the trusted base and candidate policies.
+
+    Accepted history is what a declared peer's accepted branch already holds: the branch that
+    takes it introduces none of its commits.
+    """
     repo = root.resolve()
     native_zero = zero_oid(repo)
     report = partial(
@@ -93,6 +101,7 @@ def commit_range_admission_report(
             remote_name=remote_name,
             creation=remote_head == native_zero,
         ),
+        accepted_history=accepted_history,
     )
     result = admit(repair)
     if bridge_ref and result["required_gaps"]:
@@ -114,11 +123,13 @@ def _admitted_range(
     policy_ref: str,
     creation: bool,
     release_exclusion: str,
+    accepted_history: tuple[str, ...] = (),
 ) -> dict[str, object]:
     """Admit the introduced objects outside the baseline and every excluded prefix.
 
-    The excluded prefixes are a completed repair's old baseline and, for a new proposal ref, the
-    declared remote's release branch, which the report names as `release_exclusion`.
+    The excluded prefixes are a completed repair's old baseline, for a new proposal ref the declared
+    remote's release branch that the report names as `release_exclusion`, and the history a declared
+    peer already accepted.
     """
     report = partial(report, release_exclusion=release_exclusion)
     if repair is not None and repair["new"] == proposed_commit and not creation:
@@ -139,9 +150,11 @@ def _admitted_range(
         repo,
         proposed_commit=proposed_commit,
         baseline_commit=integration_baseline,
-        additional_baseline_commits=(*excluded, release_exclusion)
-        if release_exclusion
-        else excluded,
+        additional_baseline_commits=(
+            *excluded,
+            *((release_exclusion,) if release_exclusion else ()),
+            *accepted_history,
+        ),
     )
     gap = "" if revisions is not None else f"commit_range_unreadable:{baseline}:{proposed_commit}"
     incumbent_revision = policy_ref or integration_baseline
@@ -385,6 +398,31 @@ def _accepted_lane_birth(root: Path, proposed_commit: str) -> str:
     except ValueError:
         return ""
     return birth if accepted else ""
+
+
+def configured_peer_remotes(root: Path, topology: Mapping[str, object]) -> list[str]:
+    """Return the declared peers' Git remotes that this checkout configures."""
+    configured = set(run_git(root, "remote").stdout.split())
+    return [name for name in topology_remotes(topology).values() if name in configured]
+
+
+def peer_accepted_refs(root: Path) -> tuple[str, ...]:
+    """Return each such peer's accepted-branch tracking ref; none unless the declaration reads."""
+    try:
+        topology = publication_topology(root, release_config(root))
+    except ValueError:
+        return ()
+    if topology.get("required_gaps"):
+        return ()
+    accepted = load_branch_role_policy(root).accepted_branch
+    return tuple(
+        f"refs/remotes/{name}/{accepted}" for name in configured_peer_remotes(root, topology)
+    )
+
+
+def peer_accepted_history(root: Path) -> tuple[str, ...]:
+    """Return the commits at those refs: history that a declared peer already accepted."""
+    return tuple(head for ref in peer_accepted_refs(root) if (head := peel_commit(root, ref)))
 
 
 def peer_publication_baseline(

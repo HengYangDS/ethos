@@ -60,11 +60,12 @@ Cases of the test module hold both. A Lane that needs another peer commits the d
 as a change that is judged.
 
 **A declaration that does not read admits no peer ref.** `peer_accepted_refs` returns nothing while
-the publication topology reports a gap and when the release declaration does not parse; a
-declaration that the commit does not hold names no peer. The branch-role reader that the merge
-already uses treats an unparseable declaration as empty, so the continuation must not start to fail
-there: with no peer ref, the merge behaves as it does today. A Git process that cannot run is not
-read as a declaration: its error reaches the merge command, which reports the state as unknown.
+the publication topology reports a gap and when the release declaration does not decode as text or
+does not parse; a declaration that the commit does not hold names no peer. The branch-role reader
+that the merge already uses treats an unparseable declaration as empty, so the continuation must
+not start to fail there: with no peer ref, the merge behaves as it does today. A Git process that
+cannot run is not read as a declaration: its error reaches the merge command, which reports the
+state as unknown.
 
 **Only the accepted branch.** The source rule admits `refs/remotes/<peer remote>/<accepted branch>`
 and no other tracking ref: a peer's release branch and its proposal branches are not history that
@@ -96,7 +97,8 @@ separate command for peer history (the refresh boundary already owns merges).
   merged history removed the peer from the declaration, that acknowledgement is refused.
 - **A link is not a regular file in a commit's tree.** The worktree reading follows a symbolic link
   to its file; the reading at a commit does not. A declaration whose CI file is a link admits no
-  peer ref.
+  peer ref. For every other path the two readings agree: the commit is asked with literal
+  pathspecs, and a case of the test module compares them.
 - **A branch that lacks the history.** A repository that merges the unsigned accepted history of
   one peer is refused where a branch that lacks it is judged: another peer's accepted branch, and a
   release branch that is behind, that of the same peer included. The proof's commit-range gate

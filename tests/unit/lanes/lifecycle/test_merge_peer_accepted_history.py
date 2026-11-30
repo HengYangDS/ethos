@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -10,6 +11,8 @@ import pytest
 from ethos.adapters.gates.commit_ranges import commit_ranges_report
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
 from ethos.adapters.repo.commit.integration import peer_accepted_history
+from ethos.adapters.repo.git import committed_path_state
+from ethos.repository.release.publication import publication_topology
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import commit_fixture
@@ -122,6 +125,7 @@ def test_merge_source_is_only_a_configured_peers_accepted_branch(tmp_path, sourc
     [
         ('role = "public_distribution"', 'role = "not an identifier"'),
         ('ci_surface = ".gitlab-ci.yml"', 'ci_surface = "ci.yml"'),
+        ('ci_surface = ".gitlab-ci.yml"', 'ci_surface = "a\\u0000b"'),
         ("[", "not toml ["),
     ],
 )
@@ -142,6 +146,39 @@ def test_declaration_with_a_gap_in_its_commit_admits_no_peer_ref(tmp_path, old, 
     (work / "ci.yml").write_text("only the worktree holds this file\n")
     assert _refused_start(work, PEER) == ["merge_source_ref_invalid"]
     assert peer_accepted_history(work, head) == ()
+
+
+def test_declaration_that_is_not_text_admits_no_peer_ref(tmp_path):
+    """A committed declaration that does not decode names no peer and raises nothing."""
+    work = native_merge_fixture(tmp_path, pending=False)
+    release = work / ".ethos" / "release.toml"
+    release.write_bytes(b"\xff" + release.read_bytes())
+    assert peer_accepted_history(work, commit_fixture(work, "chore: break the declaration")) == ()
+
+
+def test_declared_file_is_judged_alike_in_a_commit_and_in_the_worktree(tmp_path):
+    """The commit's tree and the worktree agree on a declared path, a symbolic link excepted."""
+    work = native_merge_fixture(tmp_path, pending=False)
+    (work / "dir").mkdir()
+    for name in ("dir/in.yml", ":colon.yml", "sp ace.yml"):
+        (work / name).write_text("x\n")
+    (work / "link").symlink_to(".gitlab-ci.yml")
+    in_commit = partial(committed_path_state, work, commit_fixture(work, "test: add paths"))
+
+    def gaps(value: str, **judge: Any) -> list[str]:
+        peer = {"provider": "gitlab", "role": "public_distribution", "ci_surface": value}
+        peer["capabilities"] = ["repository", "ci_cd", "publication"]
+        return publication_topology(work, {"publication": {"peers": [peer]}}, **judge)[
+            "required_gaps"
+        ]
+
+    regular = [".gitlab-ci.yml", "./.gitlab-ci.yml", "dir/../.gitlab-ci.yml", "dir/in.yml"]
+    refused = ["dir", "dir/", ".", "no.yml", "../x", "/x", ".."]
+    values = [*regular, ":colon.yml", "sp ace.yml", *refused]
+    assert [gaps(value, path_state=in_commit) for value in values] == [gaps(v) for v in values]
+    assert [gaps(value) for value in (*regular, ":colon.yml", "sp ace.yml", "link")] == [[]] * 7
+    assert gaps("link", path_state=in_commit) != []
+    assert gaps("a\0b", path_state=in_commit) != []
 
 
 @pytest.mark.parametrize(

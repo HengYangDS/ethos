@@ -96,6 +96,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
   as the user's in OpenSpec 2.2: when it lists a tool, every OpenSpec skill package under the
   Skills root is OpenSpec's, now including one named `openspec`, a skill that 2.2 adds.
 
+### Fixed
+
+- The JavaScript behavior gate no longer refuses a raw coverage file that holds a negative count.
+  V8 counts the runs of a block in a signed 32-bit integer that wraps, so a block that ran `2**31`
+  times or more in one test process is recorded with a negative count, and the gate blocked such
+  a proof with `javascript_native_coverage_invalid`. A count is now any integer, and a script ran
+  when one of its counts is not zero. What stays: c8 reads the raw files as Node wrote them and
+  counts a branch whose count is negative as not covered, so its branch figure is one branch low
+  for each wrapped block, and never too high.
+
 ## [0.2.0-beta.12] - 2026-11-28
 
 ### Added

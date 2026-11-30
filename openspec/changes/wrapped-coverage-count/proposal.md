@@ -19,6 +19,9 @@ blocked the proof on that file alone.
   non-negative and ordered, and every one of the three stays a strict integer.
 - A script ran when one of its counts is not zero. The gate read "greater than zero"; the reading
   moves to the module that owns the file's shape, so the meaning of a count is stated once.
+- The gate parses each raw file once. It validated a file and then read and parsed it a second
+  time with another parser; now the validation returns what the gate reads, from the bytes that
+  the gate hashed.
 
 Not breaking: the gate refuses nothing that it admitted before.
 
@@ -39,7 +42,9 @@ None. No requirement changes, so `skip_specs: true` applies.
 ## Impact
 
 `src/ethos/repository/policy/quality_reports.py`,
-`src/ethos/adapters/gates/javascript/behavior.py`,
-`tests/unit/repository/policy/test_quality_reports.py` and `CHANGELOG.md`. A proof that held such a
+`src/ethos/adapters/gates/javascript/behavior.py`, `CHANGELOG.md` and three test modules:
+`tests/unit/repository/policy/test_quality_reports.py`,
+`tests/unit/adoption/quality/provenance/test_public.py` and
+`tests/unit/adoption/quality/test_javascript_composition.py`. A proof that held such a
 file passes this gate once the repository's runtime carries the Change, if c8's own thresholds
 hold with the lower branch figure.

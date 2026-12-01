@@ -14,9 +14,9 @@ whole tree, and three packages under `markdownlint-cli2`.
 
 The audit policy holds two acceptances, of the glob 13.0.6 and the minimatch 10.2.5 that npm 12.2.3
 bundles. Each binds the sha256 of the lock that it was written for, so neither applies to a moved
-lock, and each says that it ends at the next supply move after the move to OpenSpec 2.2.0. On
-2026-12-01 a third advisory, GHSA-qxr8-q827-836c, was published for glob from 13.0.5 through
-14.0.5. No record covers it.
+lock. The owner accepted both through 2026-12-16 and, at the move to OpenSpec 2.2.0, chose to carry
+them to the moved lock rather than remove them. On 2026-12-01 a third advisory,
+GHSA-qxr8-q827-836c, was published for glob from 13.0.5 through 14.0.5. No record covers it.
 
 The supply image also hashes the quality fixture's Python lock. The move that removed Windows
 support declared macOS and Linux as the environments of the repository's own lock, but not of the
@@ -34,8 +34,8 @@ pytest needs only on Windows.
 
 - Moving OpenSpec, ESLint or any other package. OpenSpec 2.2.0 is its latest release and keeps the
   pin.
-- A new acceptance for the copies that npm bundles. An acceptance is the owner's decision, and this
-  Change writes none.
+- An acceptance of the third advisory. An acceptance is the owner's decision, and this Change
+  writes no new one.
 - Changing the dependency gate or its rules.
 - A release. 0.2.0-beta.13 carries the override.
 
@@ -49,12 +49,14 @@ pytest needs only on Windows.
   under OpenSpec alone would leave the entry that the other two resolve free to stay at 7.0.6.
 - **The override has an exit condition.** When an OpenSpec release depends on cross-spawn 7.1.0 or
   later, the supply move that adopts it removes the override.
-- **The two acceptances are removed, not rebound.** Their own text ends them at this move, and a
-  record for the moved lock would be a new acceptance. They would also no longer do what they were
-  written for, to keep a newer npm release from stopping a release proof: with the third advisory
-  unrecorded, the audit blocks on glob 13.0.6 once a newer npm exists, with or without them.
-  Without a record the audit reports the three findings and passes while npm 12.2.3 is its
-  registry's latest release.
+- **The two acceptances follow the lock; only `lock_sha256` changes.** They accept an artifact,
+  the npm 12.2.3 whose integrity they bind, and this move does not touch npm. The owner's
+  acceptance carries one term, its expiry, and at the previous move of the lock the owner chose to
+  carry the records rather than remove them; this move does the same. Their rationale had named
+  the next supply move as an end, and now names the ends that hold: an npm that bundles fixed
+  copies, the owner's withdrawal, and the expiry. The third advisory gets no record. While npm
+  12.2.3 is its registry's latest release the audit reports that finding and passes; once a newer
+  npm exists it blocks on it.
 - **The fixture declares the repository's environments, and a test holds them equal.** The fixture
   stands for a governed repository, and ETHOS supports macOS and Linux only. Relocked with uv
   0.13.10 from the existing lock, it keeps every version and loses only colorama and the wheels of
@@ -69,10 +71,11 @@ pytest needs only on Windows.
 - [cross-spawn 7.1.2 changes how OpenSpec, ESLint or foreground-child start a process] → On macOS
   and Linux `parse.js` hands the command on unchanged. The OpenSpec tests, the lint gates and the
   JavaScript tests run in the proof.
-- [A newer npm release appears before a release proof] → The audit blocks on the three findings in
-  npm's bundle unless that npm bundles fixed copies. `dev` has carried this risk since the third
-  advisory. The remedy is a supply move to that npm, or an acceptance by the owner.
-- [The registry's latest npm cannot be observed during a proof] → The audit blocks that proof, as
-  it has on `dev` since the third advisory, and the proof is run again.
+- [A newer npm release appears before a release proof] → The audit blocks on the third finding in
+  npm's bundle unless that npm bundles a fixed glob; the two acceptances cover the other two for
+  the locked npm. `dev` has carried this risk since the third advisory. The remedy is a supply
+  move to that npm, or an acceptance by the owner.
+- [The registry's latest npm cannot be observed during a proof] → The audit blocks that proof on
+  the third finding, as it has on `dev` since the third advisory, and the proof is run again.
 - [Repositories run 0.2.0-beta.12, which locks cross-spawn 7.0.6] → The affected code runs only on
   Windows. The next release carries the override.

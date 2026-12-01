@@ -81,9 +81,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   they answered, was withdrawn, and the native audit no longer reports it. The acceptances of the
   glob 13.0.6 and minimatch 10.2.5 that npm bundles follow the lock to the OpenSpec move below and
   to the cross-spawn and tar overrides under Security, with the same expiry, 2026-12-17. Three
-  advisories of 2026-12-01 name copies in that bundle and have no acceptance, GHSA-qxr8-q827-836c
-  for that glob, GHSA-c859-jr93-m5j4 for that minimatch and GHSA-25mm-r35j-6hgm for its tar 7.5.22:
-  while npm 12.2.3 is the registry's latest, the audit reports them and does not block on them.
+  advisories of 2026-12-01 (UTC) name copies in that bundle and have no acceptance,
+  GHSA-qxr8-q827-836c for that glob, GHSA-c859-jr93-m5j4 for that minimatch and GHSA-25mm-r35j-6hgm
+  for its tar 7.5.22: while npm 12.2.3 is the registry's latest, the audit reports them and does not
+  block on them.
 - The package requires uv 0.13.10 or later (was 0.13.8), and the native tools that the product locks
   for every consumer take Grype 0.122.1 (was 0.122.0) and Vale 3.29.0 (was 3.27.0); each is its
   latest stable release. uv's Mise pin, its Python lock entry, the floor of its requirement and the
@@ -91,13 +92,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
   0.13.8 because the Windows executable of 0.13.9 carries no dependency data, and no Windows runtime
   remains. The hosted workflow's uv steps take the new pin.
 - The embedded OpenSpec CLI moves from 2.0.0 to 2.2.0, its latest stable release, in `package.json`
-  and the npm lock, which adds eight packages. An adopter sees two changes. A Change whose MODIFIED
-  requirement grows past 500 characters, which the full proof already refused at archive readiness
-  with `openspec_archived_requirement_invalid:<change>:<spec>:<requirement>`, is now refused earlier
-  by OpenSpec's own validation, with `openspec_validation_failed:change:<change>`, and
-  `ethos status` shows it before the proof. And `.agents/skills/.openspec-target` keeps no skill
-  as the user's in OpenSpec 2.2: when it lists a tool, every OpenSpec skill package under the
-  Skills root is OpenSpec's, now including one named `openspec`, a skill that 2.2 adds.
+  and the npm lock, which adds eight packages; the tar override under Security removes four of them
+  again. An adopter sees two changes. A Change whose MODIFIED requirement grows past 500 characters,
+  which the full proof already refused at archive readiness with
+  `openspec_archived_requirement_invalid:<change>:<spec>:<requirement>`, is now refused earlier by
+  OpenSpec's own validation, with `openspec_validation_failed:change:<change>`, and `ethos status`
+  shows it before the proof. And `.agents/skills/.openspec-target` keeps no skill as the user's in
+  OpenSpec 2.2: when it lists a tool, every OpenSpec skill package under the Skills root is
+  OpenSpec's, now including one named `openspec`, a skill that 2.2 adds.
 
 ### Fixed
 
@@ -136,11 +138,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   as invalid. Releases through 0.2.0-beta.12 lock 3.1.0, 3.1.1 or 3.1.2, each of which the
   advisory names.
 - The product npm lock moves tar from 7.5.24 to 8.0.4 by an override, because GHSA-25mm-r35j-6hgm
-  (high) names every tar from 7.5.22 to below 8.0.0: its synchronous extraction never completes
-  once an entry has failed. `skills` 1.8.1, which OpenSpec 2.2.0 pins, declares `tar ^7.5.22`, and
-  no release of either package leaves that range. `skills` extracts asynchronously, and with its
-  options tar 8.0.4 extracts a test archive as tar 7.5.24 does. No release locks tar 7.5.24: it
-  entered the lock with OpenSpec 2.2.0.
+  (high) names every tar from 7.5.22 to below 8.0.0: its synchronous extraction never completes once
+  an entry has failed. `skills` 1.8.1, which OpenSpec 2.2.0 pins, declares `tar ^7.5.22`, and so
+  does `skills` 1.9.1, its latest release. `skills` extracts asynchronously, and with its options
+  tar 8.0.4 extracts a test archive as tar 7.5.24 does. No release locks tar 7.5.24: it entered the
+  lock with OpenSpec 2.2.0. The npm that every release tag locks bundles tar 7.5.22, which the
+  advisory also names and an override cannot reach.
 
 ## [0.2.0-beta.12] - 2026-11-28
 

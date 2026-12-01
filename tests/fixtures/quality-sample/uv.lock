@@ -10,6 +10,9 @@ supported-markers = [
     "sys_platform == 'linux'",
 ]
 
+[options]
+prerelease-mode = "disallow"
+
 [[package]]
 name = "coverage"
 version = "7.17.3"

@@ -54,8 +54,8 @@ Non-Goals:
   Owner: this row's next slice, read at the cut of 0.2.0-beta.14.
 - Publication requests, superseded lane units and the verb's own plans and receipts as retirable
   kinds. The archived apply design left them to `record-retirement-kinds`, which no Change holds.
-  They are this row's remainder, read at the cut of 0.2.0-beta.14, and the row stays open until
-  they land.
+  DR-0035 names them a remainder that follows 0.2.0 and holds no row open; task 4.5 records the
+  deferral with its owner and its review date.
 - Scratch under the temporary root, and what a proof writes into a lane: `proof-output-scratch`.
 - Authorization by delegation: the row that lands the catalog's rule.
 - The reader `_consumer_state`. The Change `unsearchable-path-absence` owns it, under the

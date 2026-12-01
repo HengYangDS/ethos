@@ -76,8 +76,11 @@
       bullet names the command and says that it closes the known open defect of 0.2.0-beta.11. The
       unreleased entry holds no list of known open defects; the entry of 0.2.0-beta.11 is frozen and
       keeps its line.)
-- [ ] 3.3 Run every guard of the catalog: all of `tests/unit/cli` and `tests/architecture`,
+- [x] 3.3 Run every guard of the catalog: all of `tests/unit/cli` and `tests/architecture`,
       through the host queue. Done when both pass on the final tree.
+      (The full proof of `8854971bb` on 2026-12-02, under its host ticket, passes its 34 gates. Its
+      gate `unit-architecture` runs the whole suite, which holds both directories: 10,163 passed
+      and 1 skipped. That tree is the head of `dev` and holds all of this Change's code.)
 - [x] 3.4 List the tests that import a changed module and run them, then measure the three
       budget totals on the patch. Done when the report holds the list, each result line and the
       totals.
@@ -87,19 +90,37 @@
 
 ## 4. Lane, hosted and owner tasks
 
-- [ ] 4.1 The owner answers where the release lives and which values the two rows take. Done when
+- [x] 4.1 The owner answers where the release lives and which values the two rows take. Done when
       the answers are recorded and the design's decisions 1 and 7 say the same.
-- [ ] 4.2 Run the tests of tasks 1.1 to 1.4 and 2.1 on Python 3.12 and 3.13, and on the hosted
-      Windows leg. Done when each interpreter's result line is in the lane's record.
-- [ ] 4.3 On the releasing host, run the preview with the switch and compare its rows with the
+      (The repository owner decided on 2026-11-20 that the release stays under
+      `hook retire-supply` and left the two values to this design. Decision 1 places the release
+      there. Decision 7 keeps `status_bytes` as declared and sets `host_bytes` to 4 GiB, and the
+      paradigm declares 1,073,741,824 and 4,294,967,296 bytes.)
+- [x] 4.2 Run the tests of tasks 1.1 to 1.4 and 2.1 on Python 3.12 and 3.13. Done when each
+      interpreter's result line is in the lane's record. The hosted Windows leg that this task
+      also named is gone: DR-0038 removed Windows support.
+      (At `8854971bb` on 2026-12-02 the adapter modules `test_absent_consumers.py`,
+      `test_budget.py` and `test_legacy_supply.py` pass 34 cases on Python 3.12 and 34 on 3.13.
+      The command modules `test_hook_supply_release.py` and `test_hook_supply_retirement.py` pass
+      9 cases on each.)
+- [x] 4.3 On the releasing host, run the preview with the switch and compare its rows with the
       `absent` list of the cleanup's report. Done when the difference, if any, is explained by
       decision 2. The apply runs only on the owner's authorization.
+      (On 2026-12-02, by the runtime built from `8854971bb`, the preview plans 7 records of 5
+      consumer paths on 4 installations, which hold 2,650,702,064 bytes, within the host budget. It
+      names no unread and no kept record. The cleanup that ended that day's `hook install` reports
+      the same 5 paths as absent, so there is no difference. No apply was run.)
 - [ ] 4.4 Take the 48-hour observation on the frozen beta: three previews of each store, at the
       start, near 24 hours and after 48 hours, with at least one full proof and one lane
       retirement between the first and the last. Done when a session other than the authors' has
       read the three results against decision 9 and the candidate's acceptance cites them.
-- [ ] 4.5 Open the row for the kinds that the archived apply design left out, or record its
+- [x] 4.5 Open the row for the kinds that the archived apply design left out, or record its
       deferral with an owner and a review date. Done when one of the two exists.
+      (Deferred. DR-0035 names the three kinds a remainder that follows 0.2.0 and holds no row
+      open, and the design's Non-Goals say the same. Owner of the deferral: the
+      product-construction role. Next action: at the cut of 2026-12-03, put their place before or
+      after 0.2.0 to the repository owner, with the measured bytes of the records that no kind
+      retires today. Review date: 2026-12-05.)
 - [x] 4.6 Name each consumer that the cleanup keeps without reading it. The report lists a
       consumer only when it is absent; one that reads `unknown` (a path below a directory that
       may not be searched, a link that names nothing, a file left at the path) keeps its

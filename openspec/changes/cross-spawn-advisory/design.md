@@ -55,9 +55,10 @@ pytest needs only on Windows.
   remove them; this move does the same, so `lock_sha256` changes and the identity, the scope and
   the expiry do not. The rationale had named the next supply move as an end and said that the
   record changes the verdict. It now names the ends that hold, a move of the locked npm, the
-  owner's withdrawal and the expiry, and says that the third advisory still blocks where the two
-  records apply. The third advisory gets no record. While npm 12.2.3 is its registry's latest
-  release the audit reports that finding and passes; once a newer npm exists it blocks on it.
+  advisory's withdrawal, the expiry and the owner's withdrawal, and says that the third advisory
+  still blocks where the two records apply. The third advisory gets no record. While npm 12.2.3
+  is its registry's latest release the audit reports that finding and passes; once it no longer
+  is, the audit blocks on it.
 - **The fixture declares the repository's environments, and a test holds them equal.** The fixture
   stands for a governed repository, and ETHOS supports macOS and Linux only. Relocked with uv
   0.13.10 from the existing lock, it keeps every version and loses only colorama and the wheels of
@@ -72,10 +73,10 @@ pytest needs only on Windows.
 - [cross-spawn 7.1.2 changes how OpenSpec, ESLint or foreground-child start a process] → On macOS
   and Linux `parse.js` hands the command on unchanged. The OpenSpec tests, the lint gates and the
   JavaScript tests run in the proof.
-- [A newer npm release appears before a release proof] → The audit blocks on the third finding in
-  npm's bundle, whatever that npm bundles; the two acceptances cover the other two for the locked
-  npm. `dev` has carried this risk since the third advisory. The remedy is a supply move to that
-  npm, which ends the two records, or an acceptance by the owner.
+- [npm 12.2.3 stops being its registry's latest release before a release proof] → The audit blocks
+  on the third finding in npm's bundle, whatever the newer npm bundles; the two acceptances cover
+  the other two for the locked npm. `dev` has carried this risk since the third advisory. The
+  remedy is a supply move to that npm, which ends the two records, or an acceptance by the owner.
 - [The registry's latest npm cannot be observed during a proof] → The audit blocks that proof on
   the third finding, as it has on `dev` since the third advisory, and the proof is run again.
 - [Repositories run 0.2.0-beta.12, which locks cross-spawn 7.0.6] → The affected code runs only on

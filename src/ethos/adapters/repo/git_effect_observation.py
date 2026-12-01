@@ -17,6 +17,7 @@ from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_common_dir
+from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import resolve_revisions
 from ethos.adapters.repo.profile import accepted_line
@@ -103,19 +104,13 @@ def _lent_prestates(
     A head that replaces the line and does not continue it lends nothing.
     """
     line, accepted = accepted_line(root, head, environment=environment)
-    heads, update = [accepted], updates.get(line)
-    if update and update.desired in produced:
-        continues = run_git(
-            root,
-            "merge-base",
-            "--is-ancestor",
-            accepted,
-            update.desired,
-            check=False,
-            env=environment,
-        )
-        if continues.returncode == 0:
-            heads.append(update.desired)
+    heads, update = {accepted}, updates.get(line)
+    if (
+        update
+        and update.desired in produced
+        and is_ancestor(root, accepted, update.desired, environment=environment)
+    ):
+        heads.add(update.desired)
     return accepted, {
         revision
         for revision in candidates

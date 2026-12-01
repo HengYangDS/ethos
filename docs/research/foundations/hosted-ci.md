@@ -23,7 +23,7 @@ Security
 
 1. Commit `actions.lock` (`gh actions-lock`); enforce the Require-lockfile or SHA-pinning policy.
    Tags move; the lock covers transitive actions.
-   <https://github.blog/changelog/2026-10-28-github-actions-workflow-lockfiles-are-generally-available/>
+   <https://blog.github.com/changelog/2026-10-28-github-actions-workflow-lockfiles-are-generally-available/>
    (GA 2026-10-28).
 2. Top-level `permissions: contents: read`, widened per job; OIDC instead of stored secrets.
    <https://docs.github.com/en/actions/reference/security/secure-use> (undated).
@@ -32,7 +32,7 @@ Security
    <https://docs.astral.sh/uv/guides/integration/github/> (2026-11-03).
 4. Avoid `pull_request_target`; never check out fork code. Blocked by default in public repositories
    from 2026-12-02; checkout v7 refuses fork checkouts.
-   <https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/>
+   <https://blog.github.com/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/>
    (2026-11-02).
 5. Release environment: required reviewers, prevent self-review, tag-only refs, no admin bypass.
    <https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments>
@@ -41,7 +41,7 @@ Security
    for SLSA Build L3; attestation alone is L2; private repositories need Enterprise Cloud.
    <https://docs.github.com/en/actions/concepts/security/artifact-attestations> (undated).
 7. Immutable releases lock tags and assets and add a Sigstore release attestation.
-   <https://github.blog/changelog/2025-10-28-immutable-releases-are-now-generally-available/>
+   <https://blog.github.com/changelog/2025-10-28-immutable-releases-are-now-generally-available/>
    (GA 2025-10-28).
 8. PyPI Trusted Publishing with PEP 740 attestations on both forges.
    <https://docs.pypi.org/attestations/producing-attestations/> (undated).
@@ -107,7 +107,7 @@ Measurement
 26. Track queue time, p50 and p95, failure and re-run rates, minutes and DORA lead time: GitHub
     Performance Metrics plus REST jobs (`started_at` minus `created_at`, `run_attempt`); GitLab
     analytics plus the Jobs API `queued_duration`.
-    <https://github.blog/changelog/2025-03-14-actions-performance-metrics-are-generally-available-and-enterprise-level-metrics-are-in-public-preview/>
+    <https://blog.github.com/changelog/2025-03-14-actions-performance-metrics-are-generally-available-and-enterprise-level-metrics-are-in-public-preview/>
     (2025-03-14); <https://dora.dev/guides/dora-metrics/> (2026-01-05).
 
 Local-first parity

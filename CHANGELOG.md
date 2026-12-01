@@ -133,7 +133,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   because GHSA-3qgw-g8j9-rcg4 names 3.1.2: `Version.bump_build()` searched build metadata with a
   regular expression that backtracks without bound on a long identifier without a digit. ETHOS
   calls that function nowhere. With the move, a version text of more than 255 characters is refused
-  as invalid. 0.2.0-beta.11 and 0.2.0-beta.12 lock 3.1.2.
+  as invalid. Releases through 0.2.0-beta.12 lock 3.1.0, 3.1.1 or 3.1.2, each of which the
+  advisory names.
 - The product npm lock moves tar from 7.5.24 to 8.0.4 by an override, because GHSA-25mm-r35j-6hgm
   (high) names every tar from 7.5.22 to below 8.0.0: its synchronous extraction never completes
   once an entry has failed. `skills` 1.8.1, which OpenSpec 2.2.0 pins, declares `tar ^7.5.22`, and

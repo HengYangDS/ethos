@@ -22,8 +22,8 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Run OpenSpec and the one tar call of `skills` on tar 8.0.4. Done when OpenSpec 2.2.0
-      starts from an installation of the moved lock and the call extracts a fixture archive to the
-      files that tar 7.5.24 extracts.
+- [ ] 3.1 Run OpenSpec on tar 8.0.4, and `tar.x` with the options of the one tar call of `skills`.
+      Done when `openspec config list`, which loads tar, succeeds from an installation of the moved
+      lock and `tar.x` extracts a fixture archive to the files that tar 7.5.24 extracts.
 - [ ] 3.2 Run the pre-check at the lane head. Done when it passes; the full proof runs once, at the
       archived head, before the landing.

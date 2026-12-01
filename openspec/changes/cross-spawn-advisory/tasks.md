@@ -5,10 +5,10 @@
 - [ ] 1.1 Override cross-spawn with 7.1.2 in `package.json` and re-resolve the product lock with
       the locked npm. Done when the lock holds one `node_modules/cross-spawn` 7.1.2 with its
       registry integrity, no other lock entry changes, and `npm ci` accepts the lock.
-- [ ] 1.2 Remove the two acceptances from the audit policy and bring the known-defect entry for the
+- [ ] 1.2 Rebind the two acceptances to the moved lock and bring the known-defect entry for the
       copies that npm bundles up to date. Done when the dependency audit passes on the moved lock
-      with no unapproved finding, reports the findings in npm's bundle as unfixed upstream, and the
-      tests of the committed records pass.
+      with no unapproved finding, approves the two accepted findings, reports the third finding in
+      npm's bundle as unfixed upstream, and the tests of the committed records pass.
 - [ ] 1.3 Declare the repository's two environments in the quality fixture and relock it with the
       locked uv. Done when `uv lock --check` passes, the lock names no Windows wheel and no
       colorama, every other version is unchanged, and the fixture lock tests pass.

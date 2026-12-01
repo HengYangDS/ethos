@@ -14,11 +14,11 @@ the dependency gate blocks every full proof on `dev`, the release proof of 0.2.0
 - `package.json` overrides cross-spawn with 7.1.2 for the whole tree, and the product lock is
   re-resolved with the locked npm so that its one cross-spawn entry is 7.1.2. No other lock entry
   changes.
-- The audit policy loses its two acceptances, of the glob 13.0.6 and the minimatch 10.2.5 that npm
-  12.2.3 bundles. Each binds the lock that it was written for and names its own end, the next
-  supply move after the move to OpenSpec 2.2.0, which this is. The known-defect entry for the
-  bundled copies names the third advisory that glob 13.0.6 has had since 2026-12-01 and no longer
-  speaks of an acceptance.
+- The audit policy's two acceptances, of the glob 13.0.6 and the minimatch 10.2.5 that npm 12.2.3
+  bundles, follow the lock. Each binds the sha256 of the lock that it was written for, so each is
+  rebound to the moved lock, with the same artifact, scope and expiry. The known-defect entry for
+  the bundled copies names the third advisory that glob 13.0.6 has had since 2026-12-01, which no
+  record covers.
 - The quality fixture's Python lock declares the repository's two environments, macOS and Linux,
   as the repository's own lock has since Windows support was removed. It loses its 15 Windows
   wheels and colorama, which only Windows installs, and an architecture test holds the fixture's

@@ -78,9 +78,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   configuration is unchanged.
 - This repository's audit policy no longer accepts its two picomatch copies, the 4.0.5 that npm
   12.2.3 bundles and the 2.3.2 that markdownlint-cli2 reaches: GHSA-fc5q-39xc-vjpf, the advisory
-  they answered, was withdrawn, and the native audit no longer reports it. The acceptances of the
-  glob 13.0.6 and minimatch 10.2.5 that npm bundles follow the lock to the OpenSpec move below,
-  with the same expiry, 2026-12-17.
+  they answered, was withdrawn, and the native audit no longer reports it. Nor does it accept the
+  glob 13.0.6 and minimatch 10.2.5 that npm bundles any longer: those acceptances ended, as they
+  said they would, at the first supply move after the move to OpenSpec 2.2.0, the cross-spawn
+  override under Security. While npm 12.2.3 is the registry's latest, the audit reports the three
+  advisories that name these copies and does not block on them.
 - The package requires uv 0.13.10 or later (was 0.13.8), and the native tools that the product locks
   for every consumer take Grype 0.122.1 (was 0.122.0) and Vale 3.29.0 (was 3.27.0); each is its
   latest stable release. uv's Mise pin, its Python lock entry, the floor of its requirement and the
@@ -105,6 +107,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
   when one of its counts is not zero. What stays: c8 reads the raw files as Node wrote them and
   counts a branch whose count is negative as not covered, so its branch figure is one branch low
   for each wrapped block, and never too high.
+
+### Security
+
+- The product npm lock moves cross-spawn from 7.0.6 to 7.1.2 by an override, because
+  GHSA-ghv9-86vm-4v8m (critical) names 7.0.6: on Windows it let a command injection through when it
+  started a batch file. OpenSpec 2.2.0, its latest release, pins 7.0.6 exactly; ESLint and
+  foreground-child accept 7.1.2. ETHOS does not run on Windows, and on macOS and Linux the two
+  versions start a process the same way. Releases through 0.2.0-beta.12 lock 7.0.6.
 
 ## [0.2.0-beta.12] - 2026-11-28
 

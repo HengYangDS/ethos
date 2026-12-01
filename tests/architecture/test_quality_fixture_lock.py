@@ -26,3 +26,10 @@ def test_the_quality_fixture_locks_the_repository_versions() -> None:
         if fixture[name] != repository[name]
     }
     assert drift == {}
+
+
+def test_the_quality_fixture_resolves_for_the_repository_environments() -> None:
+    """A fixture lock that resolves for another platform holds wheels no supported host uses."""
+    declared = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    fixture = tomllib.loads(FIXTURE.read_text(encoding="utf-8"))
+    assert fixture.get("supported-markers") == declared["tool"]["uv"]["environments"]

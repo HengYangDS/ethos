@@ -16,31 +16,3 @@ timeout_seconds = 120
 # not blocking: every locked npm artifact that ships it (the bundling package for an
 # inBundle component) already is its registry latest release, or a Python advisory's
 # native fix versions name no newer stable release. Fixable or unobserved findings block.
-
-[[dispositions]]
-ecosystem = "npm"
-advisory_url = "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4"
-package = "glob"
-version = "13.0.6"
-integrity = "sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=="
-nodes = ["node_modules/npm/node_modules/glob"]
-lock_sha256 = "9b6b693eb6b4f7c6cad912dc60a714a75967682f305b5f24b2e5762aede2e9cc"
-scope = "production-release"
-owner = "ethos-quality-gate-governance"
-approval_ref = "user:2026-11-29:acceptance-rebind:npm-12.2.3-bundled-glob-13.0.6-GHSA-3g3m-2fjr-6pw4-production-release-through-2026-12-16"
-rationale = "Accepted by the owner on 2026-11-18, renewed on 2026-11-27, and rebound on 2026-11-29 to the lock of the move to OpenSpec 2.2.0, which lock_sha256 binds, so that a newer npm release before the tags of 2026-12-05 and 2026-12-12 does not stop the release chain. The advisory's range ends at glob 14.0.1 and later releases fix it, but no npm release bundles a fixed glob: npm 12.2.3, its registry's latest, bundles this copy, an override cannot reach inside the bundle, and the integrity is the bundling npm's. While npm 12.2.3 is observed as its registry's latest the audit would report this finding without the record and would not block; the record changes the verdict once a newer npm exists or when the registry's latest npm cannot be observed, and until then it moves the finding from the reported to the accepted ones. Remove it when the locked npm bundles a fixed release, or at the next supply move after the move to OpenSpec 2.2.0, whichever is first."
-expires_at = 2026-12-17T00:00:00+08:00
-
-[[dispositions]]
-ecosystem = "npm"
-advisory_url = "https://github.com/advisories/GHSA-g3hv-75wg-m249"
-package = "minimatch"
-version = "10.2.5"
-integrity = "sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=="
-nodes = ["node_modules/npm/node_modules/minimatch"]
-lock_sha256 = "9b6b693eb6b4f7c6cad912dc60a714a75967682f305b5f24b2e5762aede2e9cc"
-scope = "production-release"
-owner = "ethos-quality-gate-governance"
-approval_ref = "user:2026-11-29:acceptance-rebind:npm-12.2.3-bundled-minimatch-10.2.5-GHSA-g3hv-75wg-m249-production-release-through-2026-12-16"
-rationale = "Accepted by the owner on 2026-11-18, renewed on 2026-11-27, and rebound on 2026-11-29 to the lock of the move to OpenSpec 2.2.0, which lock_sha256 binds, so that a newer npm release before the tags of 2026-12-05 and 2026-12-12 does not stop the release chain. The advisory's range ends below minimatch 11.0.1 and later releases fix it, but no npm release bundles a fixed minimatch: npm 12.2.3, its registry's latest, bundles this copy, an override cannot reach inside the bundle, and the integrity is the bundling npm's. While npm 12.2.3 is observed as its registry's latest the audit would report this finding without the record and would not block; the record changes the verdict once a newer npm exists or when the registry's latest npm cannot be observed, and until then it moves the finding from the reported to the accepted ones. Remove it when the locked npm bundles a fixed release, or at the next supply move after the move to OpenSpec 2.2.0, whichever is first."
-expires_at = 2026-12-17T00:00:00+08:00

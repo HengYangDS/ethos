@@ -49,14 +49,15 @@ pytest needs only on Windows.
   under OpenSpec alone would leave the entry that the other two resolve free to stay at 7.0.6.
 - **The override has an exit condition.** When an OpenSpec release depends on cross-spawn 7.1.0 or
   later, the supply move that adopts it removes the override.
-- **The two acceptances follow the lock; only `lock_sha256` changes.** They accept an artifact,
-  the npm 12.2.3 whose integrity they bind, and this move does not touch npm. The owner's
-  acceptance carries one term, its expiry, and at the previous move of the lock the owner chose to
-  carry the records rather than remove them; this move does the same. Their rationale had named
-  the next supply move as an end, and now names the ends that hold: an npm that bundles fixed
-  copies, the owner's withdrawal, and the expiry. The third advisory gets no record. While npm
-  12.2.3 is its registry's latest release the audit reports that finding and passes; once a newer
-  npm exists it blocks on it.
+- **The two acceptances follow the lock.** They accept an artifact, the npm 12.2.3 whose integrity
+  they bind, and this move does not touch npm. The owner's acceptance carries one term, its
+  expiry, and at the previous move of the lock the owner chose to carry the records rather than
+  remove them; this move does the same, so `lock_sha256` changes and the identity, the scope and
+  the expiry do not. The rationale had named the next supply move as an end and said that the
+  record changes the verdict. It now names the ends that hold, a move of the locked npm, the
+  owner's withdrawal and the expiry, and says that the third advisory still blocks where the two
+  records apply. The third advisory gets no record. While npm 12.2.3 is its registry's latest
+  release the audit reports that finding and passes; once a newer npm exists it blocks on it.
 - **The fixture declares the repository's environments, and a test holds them equal.** The fixture
   stands for a governed repository, and ETHOS supports macOS and Linux only. Relocked with uv
   0.13.10 from the existing lock, it keeps every version and loses only colorama and the wheels of
@@ -72,9 +73,9 @@ pytest needs only on Windows.
   and Linux `parse.js` hands the command on unchanged. The OpenSpec tests, the lint gates and the
   JavaScript tests run in the proof.
 - [A newer npm release appears before a release proof] → The audit blocks on the third finding in
-  npm's bundle unless that npm bundles a fixed glob; the two acceptances cover the other two for
-  the locked npm. `dev` has carried this risk since the third advisory. The remedy is a supply
-  move to that npm, or an acceptance by the owner.
+  npm's bundle, whatever that npm bundles; the two acceptances cover the other two for the locked
+  npm. `dev` has carried this risk since the third advisory. The remedy is a supply move to that
+  npm, which ends the two records, or an acceptance by the owner.
 - [The registry's latest npm cannot be observed during a proof] → The audit blocks that proof on
   the third finding, as it has on `dev` since the third advisory, and the proof is run again.
 - [Repositories run 0.2.0-beta.12, which locks cross-spawn 7.0.6] → The affected code runs only on

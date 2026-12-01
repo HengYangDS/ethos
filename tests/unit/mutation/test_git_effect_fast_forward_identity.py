@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import NamedTuple
 
 import pytest
@@ -73,8 +74,10 @@ def _identity(repo: Path, revision: str) -> str:
     return repository_identities(repo, (revision,))[revision]
 
 
-def _closeout(case: _Diverged, *extra: str) -> tuple[str, ...]:
-    return ("land", "--closeout", *extra, "--expect-head", case.accepted, "--json")
+def _closeout(case: _Diverged, *extra: str) -> dict[str, Any]:
+    """Run one closeout that exits 0 and return the result as it was emitted."""
+    words = ("land", "--closeout", *extra, "--expect-head", case.accepted, "--json")
+    return run_ethos(*words, cwd=case.repo, full_payload=False)
 
 
 def test_the_effect_s_own_fast_forward_lends_the_accepted_identity(tmp_path: Path) -> None:
@@ -195,7 +198,7 @@ def test_closeout_takes_the_diverged_mirror_once_the_candidate_holds_it(
     ahead = git(case.candidate, "rev-parse", "HEAD")
     seed_executed_proof(case.candidate, ahead)
 
-    refused = run_ethos(*_closeout(case, "--candidate-head", ahead), cwd=case.repo)
+    refused = _closeout(case, "--candidate-head", ahead)
 
     assert refused["verdict"] == "block", refused
     assert "release_mirror_diverged" in json.dumps(refused)
@@ -205,9 +208,8 @@ def test_closeout_takes_the_diverged_mirror_once_the_candidate_holds_it(
     git(case.candidate, "merge", "-q", "-s", "ours", "-m", subject, case.release)
     merged = git(case.candidate, "rev-parse", "HEAD")
     seed_executed_proof(case.candidate, merged)
-    preview = run_ethos(*_closeout(case, "--candidate-head", merged), cwd=case.repo)
-    words = _closeout(case, "--apply", "--authorize", "--candidate-head", merged)
-    applied = run_ethos(*words, cwd=case.repo)
+    preview = _closeout(case, "--candidate-head", merged)
+    applied = _closeout(case, "--apply", "--authorize", "--candidate-head", merged)
 
     assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_closeout"), preview
     assert (applied["verdict"], applied["state"]) == ("pass", "accepted_validated"), applied

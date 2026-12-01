@@ -19,7 +19,7 @@ from ethos.adapters.repo.profile import accepted_line
 from ethos.adapters.repo.profile import repository_identities
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
-from tests.support.ethos_cli_runner import run_ethos_raw
+from tests.support.ethos_cli_runner import run_ethos
 from tests.support.git_effect import plan
 from tests.support.governed_repository import git
 from tests.support.governed_repository import start_adopted_candidate
@@ -73,10 +73,8 @@ def _identity(repo: Path, revision: str) -> str:
     return repository_identities(repo, (revision,))[revision]
 
 
-def _closeout(case: _Diverged, *extra: str) -> dict[str, object]:
-    words = ("land", "--closeout", *extra, "--expect-head", case.accepted, "--json")
-    done = run_ethos_raw(*words, cwd=case.repo)
-    return json.loads(done.stdout) | {"exit": done.returncode}
+def _closeout(case: _Diverged, *extra: str) -> tuple[str, ...]:
+    return ("land", "--closeout", *extra, "--expect-head", case.accepted, "--json")
 
 
 def test_the_effect_s_own_fast_forward_lends_the_accepted_identity(tmp_path: Path) -> None:
@@ -136,7 +134,12 @@ def test_a_declared_absent_pre_state_asks_no_identity_of_the_mirror(tmp_path: Pa
 
 
 def test_a_recorded_effect_is_read_by_the_accepted_head_of_its_reading(tmp_path: Path) -> None:
-    """Before it is applied the record is refused; once the refs stand there it is read."""
+    """A recorded reading produces nothing, so the effect's own update lends nothing to it.
+
+    The reading itself is as before this rule: refused until the accepted ref stands on the
+    head that descends from the pre-state, read afterwards. In a fixture every commit carries
+    one identity, so the answer does not show which head lent it.
+    """
     case = _diverged(tmp_path)
     merged = _commit(case.repo, case.accepted, case.accepted, case.release)
     effect = _moved(case, merged)
@@ -181,7 +184,10 @@ def test_a_legacy_accepted_name_is_the_line_that_fast_forwards(tmp_path: Path) -
 def test_closeout_takes_the_diverged_mirror_once_the_candidate_holds_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Without the release branch's history the mirror refuses; with it the closeout lands."""
+    """Without the release branch's history the mirror refuses; with it the closeout lands.
+
+    A preview observes, so the refused one exits 0 as the two passes do.
+    """
     monkeypatch.setenv("ETHOS_ACTOR", ACTOR)
     case = _diverged(tmp_path)
     (case.candidate / "README.md").write_text("# Next\n", encoding="utf-8")
@@ -189,7 +195,7 @@ def test_closeout_takes_the_diverged_mirror_once_the_candidate_holds_it(
     ahead = git(case.candidate, "rev-parse", "HEAD")
     seed_executed_proof(case.candidate, ahead)
 
-    refused = _closeout(case, "--candidate-head", ahead)
+    refused = run_ethos(*_closeout(case, "--candidate-head", ahead), cwd=case.repo)
 
     assert refused["verdict"] == "block", refused
     assert "release_mirror_diverged" in json.dumps(refused)
@@ -199,8 +205,9 @@ def test_closeout_takes_the_diverged_mirror_once_the_candidate_holds_it(
     git(case.candidate, "merge", "-q", "-s", "ours", "-m", subject, case.release)
     merged = git(case.candidate, "rev-parse", "HEAD")
     seed_executed_proof(case.candidate, merged)
-    preview = _closeout(case, "--candidate-head", merged)
-    applied = _closeout(case, "--apply", "--authorize", "--candidate-head", merged)
+    preview = run_ethos(*_closeout(case, "--candidate-head", merged), cwd=case.repo)
+    words = _closeout(case, "--apply", "--authorize", "--candidate-head", merged)
+    applied = run_ethos(*words, cwd=case.repo)
 
     assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_closeout"), preview
     assert (applied["verdict"], applied["state"]) == ("pass", "accepted_validated"), applied

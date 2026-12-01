@@ -88,8 +88,10 @@ creates it (the reference hook refuses the deletion, and a bypass is not a suppo
   without an identity transition a produced head of another identity is refused under either
   reading. The choice is stated here and in the function's own description.
 - **A plan that declares the repository pre-state absent** is a second path on which a pre-state
-  without an identity does not refuse; the retirement of a Work Lane's refs writes that policy.
-  It is unchanged, and a case of the test module shows what it answers for the release branch.
+  without an identity does not refuse. Only the retirement of a Work Lane's refs writes that
+  policy, and its effect deletes the one retired ref, so no operation of the product moves a
+  branch under it; the identity reading itself does not ask for a deletion. It is unchanged, and
+  a case of the test module shows what the reading answers for the release branch.
 - **The candidate then holds the release branch's history.** What that history contains, unsigned
   commits included, is judged where a merge and a publication judge it today, and enters the
   accepted branch with the closeout.

@@ -296,12 +296,14 @@ def repository_root(root: Path) -> Path:
     return Path(git_stdout_checked(root, "rev-parse", "--show-toplevel")).resolve()
 
 
-def is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
+def is_ancestor(
+    root: Path, ancestor: str, descendant: str, *, environment: Mapping[str, str] | None = None
+) -> bool:
     """Return whether ``ancestor`` reaches ``descendant`` in Git history."""
-    return (
-        run_git(root, "merge-base", "--is-ancestor", ancestor, descendant, check=False).returncode
-        == 0
+    asked = run_git(
+        root, "merge-base", "--is-ancestor", ancestor, descendant, check=False, env=environment
     )
+    return asked.returncode == 0
 
 
 def current_branch(root: Path) -> str:

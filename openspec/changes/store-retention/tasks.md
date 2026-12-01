@@ -118,9 +118,10 @@
       deferral with an owner and a review date. Done when one of the two exists.
       (Deferred. DR-0035 names the three kinds a remainder that follows 0.2.0 and holds no row
       open, and the design's Non-Goals say the same. Owner of the deferral: the
-      product-construction role. Next action: at the cut of 2026-12-03, put their place before or
-      after 0.2.0 to the repository owner, with the measured bytes of the records that no kind
-      retires today. Review date: 2026-12-05.)
+      product-construction role. Next action: ask the repository owner whether DR-0035 is amended
+      to place the three kinds before 0.2.0, and give with the question the measured bytes of the
+      records that no kind retires today. DR-0035 stands until that answer. Review date:
+      2026-12-05.)
 - [x] 4.6 Name each consumer that the cleanup keeps without reading it. The report lists a
       consumer only when it is absent; one that reads `unknown` (a path below a directory that
       may not be searched, a link that names nothing, a file left at the path) keeps its

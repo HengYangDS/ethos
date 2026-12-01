@@ -80,9 +80,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   12.2.3 bundles and the 2.3.2 that markdownlint-cli2 reaches: GHSA-fc5q-39xc-vjpf, the advisory
   they answered, was withdrawn, and the native audit no longer reports it. The acceptances of the
   glob 13.0.6 and minimatch 10.2.5 that npm bundles follow the lock to the OpenSpec move below and
-  to the cross-spawn override under Security, with the same expiry, 2026-12-17. A third advisory,
-  GHSA-qxr8-q827-836c, has named that glob since 2026-12-01 and has no acceptance: while npm 12.2.3
-  is the registry's latest, the audit reports it and does not block on it.
+  to the cross-spawn and tar overrides under Security, with the same expiry, 2026-12-17. Three
+  advisories of 2026-12-01 name copies in that bundle and have no acceptance, GHSA-qxr8-q827-836c
+  for that glob, GHSA-c859-jr93-m5j4 for that minimatch and GHSA-25mm-r35j-6hgm for its tar 7.5.22:
+  while npm 12.2.3 is the registry's latest, the audit reports them and does not block on them.
 - The package requires uv 0.13.10 or later (was 0.13.8), and the native tools that the product locks
   for every consumer take Grype 0.122.1 (was 0.122.0) and Vale 3.29.0 (was 3.27.0); each is its
   latest stable release. uv's Mise pin, its Python lock entry, the floor of its requirement and the
@@ -133,6 +134,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   regular expression that backtracks without bound on a long identifier without a digit. ETHOS
   calls that function nowhere. With the move, a version text of more than 255 characters is refused
   as invalid. 0.2.0-beta.11 and 0.2.0-beta.12 lock 3.1.2.
+- The product npm lock moves tar from 7.5.24 to 8.0.4 by an override, because GHSA-25mm-r35j-6hgm
+  (high) names every tar from 7.5.22 to below 8.0.0: its synchronous extraction never completes
+  once an entry has failed. `skills` 1.8.1, which OpenSpec 2.2.0 pins, declares `tar ^7.5.22`, and
+  no release of either package leaves that range. `skills` extracts asynchronously, and with its
+  options tar 8.0.4 extracts a test archive as tar 7.5.24 does. No release locks tar 7.5.24: it
+  entered the lock with OpenSpec 2.2.0.
 
 ## [0.2.0-beta.12] - 2026-11-28
 

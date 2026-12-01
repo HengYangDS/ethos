@@ -107,6 +107,19 @@ historical bindings are governed by the [distribution specification](openspec/sp
   when one of its counts is not zero. What stays: c8 reads the raw files as Node wrote them and
   counts a branch whose count is negative as not covered, so its branch figure is one branch low
   for each wrapped block, and never too high.
+- An accepted closeout no longer refuses a declared `accepted_ff` release mirror that stands at a
+  commit made before the adoption, beside the accepted line. The closeout moves the accepted
+  branch and the release branch to the candidate in one ref transaction; the identity of the
+  mirror's pre-state was asked of the accepted head before that transaction, which does not
+  descend from it, so the closeout blocked with `repository_historical_identity_invalid`. A
+  current effect that itself fast-forwards the accepted branch to a head that descends from such a
+  pre-state now reads it under the accepted identity, and every other revision of the effect still
+  has to agree with that identity. The candidate has to hold the release branch's history first;
+  without it the mirror policy answers `release_mirror_diverged`. What stays refused: a pre-state
+  whose history carried the profile, a history too shallow to show that it never did, and a
+  current effect that moves the mirror alone or moves both branches to a head that leaves the
+  accepted line. A Lane that merged release-branch history with unsigned commits still cannot
+  publish its proposal ref (known defect `proposal-ref-refused-for-merged-release-history`).
 
 ### Security
 

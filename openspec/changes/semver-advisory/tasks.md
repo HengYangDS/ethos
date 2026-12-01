@@ -7,8 +7,8 @@
       3.2.0, no other package's entry changes, the lock's options and markers are unchanged and
       `uv lock --check` passes.
 - [ ] 1.2 Rebuild the CI supply image from the moved lock and bind its digest and source commit in
-      `.config/ci/pipeline.cue`. Done when the GitLab projection is regenerated from the CI model
-      and the projection check passes.
+      `.config/ci/pipeline.cue`. Done when the GitLab projection is regenerated from the CI model,
+      the projection check passes and the architecture tests that read the binding pass.
 
 ## 2. Record
 
@@ -16,7 +16,7 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Run the dependency audit on the moved lock. Done when its decision is pass, with the two
-      approved findings that `dev` holds and no unapproved one.
+- [ ] 3.1 Run the dependency audit on the moved lock. Done when its Python check reports no
+      finding.
 - [ ] 3.2 Run the pre-check at the lane head. Done when it passes; the full proof runs once, at the
       archived head, before the landing.

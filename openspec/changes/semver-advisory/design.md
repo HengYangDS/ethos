@@ -24,7 +24,8 @@ lock.
 **Goals:**
 
 - The Python lock holds no `semver` release that the advisory affects.
-- The dependency gate passes on the moved lock, with no new record.
+- The Python audit of the dependency gate reports no finding on the moved lock, and this Change
+  writes no record.
 
 **Non-Goals:**
 
@@ -49,10 +50,14 @@ lock.
 
 ## Risks / Trade-offs
 
-- [`semver` 3.2.0 refuses a version text that 3.1.2 parsed] → Only a text of more than 255
-  characters. The changelog reader turns a `ValueError` from `Version.parse` into its refusal of an
-  invalid version, as it does for any malformed text. The release acceptance parses the product
-  version of the installed build, which the build identity holds in canonical form. The tests of
-  both readers and of the release identity run in the proof.
+- [`semver` 3.2.0 refuses a version text that 3.1.2 parsed] → 3.2.0 limits a version text to 255
+  characters and 3.1.2 has no limit; this Change found no other difference in parsing. The
+  changelog reader turns a `ValueError` from `Version.parse` into its refusal of an invalid
+  version, as it does for any malformed text. The release acceptance parses the product version of
+  the installed build, which the build identity holds in canonical form. The tests of both readers
+  and of the release identity run in the proof.
 - [Repositories run 0.2.0-beta.12, which locks `semver` 3.1.2] → The installed product holds the
   affected function and calls it nowhere. The next release carries the move.
+- [Another advisory blocks the gate before the proof] → GHSA-25mm-r35j-6hgm, published 19 minutes
+  after this one, names the tar of the npm lock. The Change `tar-advisory` answers it in the same
+  lane, and its move of the npm lock makes the image of this Change stale again.

@@ -141,7 +141,14 @@ def historical_identity_refusal() -> str:
 def accepted_line_head(
     root: Path, head: str | None = None, *, environment: Mapping[str, str] | None = None
 ) -> str:
-    """Resolve the accepted line's head, or '' when the repository names none.
+    """Resolve the accepted line's head, or '' when the repository names none."""
+    return accepted_line(root, head, environment=environment)[1]
+
+
+def accepted_line(
+    root: Path, head: str | None = None, *, environment: Mapping[str, str] | None = None
+) -> tuple[str, str]:
+    """Resolve the accepted line's ref and head, or two empty strings when none is named.
 
     The standard accepted ref answers when it exists. Before the accepted role is renamed it
     does not, and the table committed at `head` (the asking root's HEAD when none is given)
@@ -151,23 +158,24 @@ def accepted_line_head(
     """
     accepted = BranchRolePolicy().accepted_branch
     if standard := ref_head(root, f"refs/heads/{accepted}", environment=environment):
-        return standard
+        return f"refs/heads/{accepted}", standard
     if head is None:
         head = ref_head(root, "HEAD", environment=environment)
     if not head:
-        return ""
+        return "", ""
     table = run_git(
         root, "show", f"{head}:{binding_path('workspace')}", check=False, env=environment
     )
     if table.returncode:
-        return ""
+        return "", ""
     try:
         legacy = declared_role_names(table.stdout).get("accepted_branch", "")
     except (TypeError, ValueError):
-        return ""
+        return "", ""
     if not legacy or legacy == accepted:
-        return ""
-    return ref_head(root, f"refs/heads/{legacy}", environment=environment)
+        return "", ""
+    line = ref_head(root, f"refs/heads/{legacy}", environment=environment)
+    return (f"refs/heads/{legacy}", line) if line else ("", "")
 
 
 def adoption_classification(

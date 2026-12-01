@@ -19,7 +19,7 @@ from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import resolve_revisions
-from ethos.adapters.repo.profile import accepted_line_head
+from ethos.adapters.repo.profile import accepted_line
 from ethos.adapters.repo.profile import historical_identity_refusal
 from ethos.adapters.repo.profile import historical_repository_identity
 from ethos.adapters.repo.profile import predates_adoption
@@ -86,6 +86,46 @@ def _produced(effect: GitEffect) -> set[str]:
     return moved | {revision for revision, count in created.items() if count > deleted[revision]}
 
 
+def _lent_prestates(
+    root: Path,
+    candidates: set[str],
+    head: str,
+    updates: Mapping[str, GitRefUpdate],
+    produced: set[str],
+    *,
+    environment: Mapping[str, str] | None,
+) -> tuple[str, set[str]]:
+    """Return the accepted head and the pre-adoption pre-states on the accepted line.
+
+    The line is read at its head before the effect and, when the effect itself fast-forwards
+    the line's ref, also at the head that it produces there: a pre-state that the advanced
+    head descends from joins the line in the same transaction, as it would in a second one.
+    A head that replaces the line and does not continue it lends nothing.
+    """
+    line, accepted = accepted_line(root, head, environment=environment)
+    heads, update = [accepted], updates.get(line)
+    if update and update.desired in produced:
+        continues = run_git(
+            root,
+            "merge-base",
+            "--is-ancestor",
+            accepted,
+            update.desired,
+            check=False,
+            env=environment,
+        )
+        if continues.returncode == 0:
+            heads.append(update.desired)
+    return accepted, {
+        revision
+        for revision in candidates
+        if any(
+            predates_adoption(root, revision, accepted_head=line_head, environment=environment)
+            for line_head in heads
+        )
+    }
+
+
 def _effect_identities(
     root: Path,
     revisions: set[str],
@@ -93,6 +133,7 @@ def _effect_identities(
     expected: set[str],
     before: Mapping[str, object],
     *,
+    updates: Mapping[str, GitRefUpdate],
     environment: Mapping[str, str] | None,
     allow_absent_prestate: bool,
     recorded: bool,
@@ -124,12 +165,14 @@ def _effect_identities(
     except ValueError as error:
         if str(error) != historical_identity_refusal():
             raise
-        accepted = accepted_line_head(root, str(before["head"]), environment=environment)
-        lent = {
-            revision
-            for revision in expected - produced - _ZERO_OIDS - {str(before["head"])}
-            if predates_adoption(root, revision, accepted_head=accepted, environment=environment)
-        }
+        accepted, lent = _lent_prestates(
+            root,
+            expected - produced - _ZERO_OIDS - {str(before["head"])},
+            str(before["head"]),
+            updates,
+            produced,
+            environment=environment,
+        )
         if not lent:
             raise
         anchor = str(before["head"]) if recorded else accepted
@@ -185,6 +228,7 @@ def resolve_git_effect_repository(
         produced,
         expected,
         before,
+        updates=effect.updates,
         environment=environment,
         allow_absent_prestate=allow_absent_prestate,
         recorded=historical_identity,

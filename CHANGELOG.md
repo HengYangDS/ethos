@@ -128,6 +128,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   started a batch file. OpenSpec 2.2.0, its latest release, pins 7.0.6 exactly; ESLint and
   foreground-child accept 7.1.2. ETHOS does not run on Windows, and on macOS and Linux the two
   versions start a process the same way. Releases through 0.2.0-beta.12 lock 7.0.6.
+- The Python lock moves `semver` from 3.1.2 to 3.2.0, and `pyproject.toml` declares `semver>=3.2.0`,
+  because GHSA-3qgw-g8j9-rcg4 names 3.1.2: `Version.bump_build()` searched build metadata with a
+  regular expression that backtracks without bound on a long identifier without a digit. ETHOS
+  calls that function nowhere. With the move, a version text of more than 255 characters is refused
+  as invalid. 0.2.0-beta.11 and 0.2.0-beta.12 lock 3.1.2.
 
 ## [0.2.0-beta.12] - 2026-11-28
 

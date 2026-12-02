@@ -142,6 +142,14 @@ def test_a_maker_that_is_refused_before_it_opens_makes_no_root(
     # A refusal that both makers raise before they open their directory: nothing to observe.
     monkeypatch.setattr(native_attempts, "observe_quality_subjects", _refuse)
     monkeypatch.setattr(node_execution, "current_tracked_head", lambda _root: "")
+    # A live, weak-referenceable attempt, as the runner is, so that a root made here would really
+    # be made; the recorder shows whether either maker resolved it before its directory.
+    runner = LocalGateRunner()
+    asked: list[Path] = []
+
+    def attempt_root() -> Path:
+        asked.append(scratch.attempt_root(runner))
+        return asked[-1]
 
     with pytest.raises((ValueError, ProcessExecutionError)):
         native_attempts.native_attempt(
@@ -154,16 +162,17 @@ def test_a_maker_that_is_refused_before_it_opens_makes_no_root(
             ),
             ("tool",),
             timeout=30,
-            attempt_root=lambda: scratch.attempt_root(object()),
+            attempt_root=attempt_root,
         )
     with (
         pytest.raises(ProcessExecutionError),
         node_execution.command_observation(
-            repo, ("node", "--test"), "node", attempt_root=lambda: scratch.attempt_root(object())
+            repo, ("node", "--test"), "node", attempt_root=attempt_root
         ),
     ):
         pass
 
+    assert not asked, "a refused maker resolved its root before opening its directory"
     assert not list(made.glob("ethos-proof-scratch-*"))
 
 

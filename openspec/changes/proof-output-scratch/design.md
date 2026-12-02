@@ -107,12 +107,11 @@ Non-Goals:
      the command prints it, in the check document. A launcher that wants files names a root with
      `ETHOS_NATIVE_OUTPUT_DIR`, as hosted jobs do today.
 4. **A proof reports what its attempt left in the lane.**
-   - **Rests on:** `DR-0035` (docs/decisions/dr-0035-release-candidate-gate-scope.md), which keeps
-     this row's parts as "the reader, the footprint report, the registry's move": the reader and
-     the footprint report are what this decision and decision 1 build, and the registry's move is
-     the following row that decision 1's non-goals name. Also DR-0029: a rule reports for a
-     release before it can block; the count that 21
-     of 25 declarations do not show their outputs, so only an observation can; the study of
+   - **Rests on:** `DR-0035`, which keeps this row's parts as "the reader, the footprint report,
+     the registry's move": the reader and the footprint report are what this decision and
+     decision 1 build, and the registry's move is the following row that decision 1's non-goals
+     name. Also DR-0029: a rule reports for a release before it can block; the count that 21 of
+     25 declarations do not show their outputs, so only an observation can; the study of
      `residue-class`, in which a lane's retirement fails on what a proof left.
    - **Considered:** (a) a listing around every gate, which attributes each path exactly and
      costs two listings a gate; a focused proof of one gate attributes exactly without it; (b)

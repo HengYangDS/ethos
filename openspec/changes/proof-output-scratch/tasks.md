@@ -96,13 +96,25 @@
 
 ## 5. Lane, hosted and owner tasks
 
-- [ ] 5.1 The owner answers whether every declared command receives the two variables of the
+- [x] 5.1 The owner answers whether every declared command receives the two variables of the
       plan's item 10. Done when the answer is recorded and decision 5 says the same.
-- [ ] 5.2 Run one full proof of ETHOS in a lane on the release that carries this Change and read
+      (The plan's items were accepted as recommended by the owner on 2026-11-21
+      (owner-words D-10); the design's decision 5 says the same. Record:
+      due/store-retention-and-scratch-open-tasks.md.)
+- [x] 5.2 Run one full proof of ETHOS in a lane on the release that carries this Change and read
       its report. Done when the homes that the report names equal the table of writers in the
       design's context, or the difference is recorded.
+      (The full proof of the landing head `ec3456aad` passed on 2026-12-03, 02:07 to 02:51, 33
+      gates, 0 failed (proof/p7-ec3456aad.out). Difference recorded: the footprint report names
+      `build/evidence` and `build/artifacts` against the four writers of the design's context.
+      Record: due/store-retention-and-scratch-open-tasks.md.)
 - [ ] 5.3 Run the tests of tasks 1.1 to 3.2 on Python 3.12 and 3.13 and on the hosted Windows
       leg. Done when each result line is in the lane's record.
+      (Python 3.12 and 3.13 are recorded: the hosted per-push jobs of GitHub run 46946060752 for
+      the landing head passed. The hosted Windows leg does not exist in the repository's current
+      CI — Windows was dropped fleet-wide by the owner's words of 2026-11-25 (owner-words G-8) —
+      so that half stays unproven under DR-0021's triage with its owner, and this task stays
+      unticked. Record: due/store-retention-and-scratch-open-tasks.md.)
 - [ ] 5.4 Open the row that moves ETHOS's own sessions and registry to `{scratch}`, for the
       release after the one that reads the placeholder. Done when its Change holds a proposal
       that names the 25 lines of `tools/ci` and the upload steps that keep their paths.

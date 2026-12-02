@@ -28,6 +28,7 @@ from ethos.repository.policy.quality_reports import node_event_report
 from ethos.repository.policy.quality_reports import validate_node_precise_coverage
 
 if TYPE_CHECKING:
+    import ethos.adapters.gates.scratch as scratch
     from ethos.adapters.gates.verification import NativeExecution
     from ethos.repository.policy.code_subjects import CodeSubject
 
@@ -270,7 +271,7 @@ def behavior_observation(
     native: dict[str, str],
     *,
     timeout_seconds: float | None = None,
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> dict[str, object]:
     """Test once, measure that raw attempt once, then conserve evidence and retire scratch."""
     deadline = monotonic() + timeout_seconds if timeout_seconds is not None else None

@@ -15,13 +15,13 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 from markdown_it import MarkdownIt
 
 import ethos.adapters.gates.native.inputs as native_inputs
+import ethos.adapters.gates.scratch as scratch
 from ethos.adapters.gates.formatting import PostimageRefusalError
 from ethos.adapters.gates.formatting import source_postimages
 from ethos.adapters.gates.native.inputs import native_configurations
@@ -304,14 +304,13 @@ def _link_observation_failure(
 
 def _markdown_files(root: Path) -> list[str]:
     """Use the common authored-input join while preserving absent-path filtering."""
-    return [
-        path
-        for path in native_inputs.authored_source_files(root, "*.md")
-        if path.endswith(".md") and (root / path).is_file()
-    ]
+    paths = native_inputs.authored_source_files(root, "*.md")
+    return [path for path in paths if path.endswith(".md") and (root / path).is_file()]
 
 
-def prose_report(root: Path, *, attempt_root: Path | None = None) -> dict[str, object]:
+def prose_report(
+    root: Path, *, attempt_root: scratch.ScratchRoot | None = None
+) -> dict[str, object]:
     """Run native spelling and Vale on exact copies without ambient policy or source writes.
 
     Authored text that Git classifies as binary is refused before any native tool reads it.
@@ -384,10 +383,10 @@ def _copied_prose_report(
     tool: str,
     command: list[str],
     spelling: bool = False,
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> dict[str, object]:
     """Run a prose consumer on exact copies and enforce its output and no-write contract."""
-    with TemporaryDirectory(prefix="ethos-native-prose-", dir=attempt_root) as temporary:
+    with scratch.temporary(attempt_root, "ethos-native-prose-") as temporary:
         work = Path(temporary)
         for relative, content in sources.items():
             target = work / relative
@@ -411,7 +410,11 @@ def _copied_prose_report(
 
 
 def _vale_reports(
-    root: Path, files: list[str], sources: dict[str, bytes], *, attempt_root: Path | None = None
+    root: Path,
+    files: list[str],
+    sources: dict[str, bytes],
+    *,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> list[dict[str, object]]:
     """Run the shipped Vale policy, then any repository policy, on exact copies."""
     configs = native_configurations(root, "vale", ".config/checks/vale/vale.ini")

@@ -129,6 +129,50 @@ def test_two_attempts_of_one_gate_have_equal_identities(tmp_path: Path) -> None:
     assert first.stdout != second.stdout
 
 
+def test_a_maker_that_is_refused_before_it_opens_makes_no_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A gate refused before its maker reaches the directory makes no root, as decision 1 asks."""
+    repo = init_git_repo(tmp_path / "repo")
+    # Every temporary directory is made under this root, so its listing shows whether a root was
+    # made however the product makes one.
+    made = tmp_path / "temporary"
+    made.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(made))
+    # A refusal that both makers raise before they open their directory: nothing to observe.
+    monkeypatch.setattr(native_attempts, "observe_quality_subjects", _refuse)
+    monkeypatch.setattr(node_execution, "current_tracked_head", lambda _root: "")
+
+    with pytest.raises((ValueError, ProcessExecutionError)):
+        native_attempts.native_attempt(
+            repo,
+            Gate(
+                id="native",
+                kind="test",
+                command=("tool",),
+                native_outputs=({"path": "report.xml", "format": "junit-xml"},),
+            ),
+            ("tool",),
+            timeout=30,
+            attempt_root=lambda: scratch.attempt_root(object()),
+        )
+    with (
+        pytest.raises(ProcessExecutionError),
+        node_execution.command_observation(
+            repo, ("node", "--test"), "node", attempt_root=lambda: scratch.attempt_root(object())
+        ),
+    ):
+        pass
+
+    assert not list(made.glob("ethos-proof-scratch-*"))
+
+
+def _refuse(*_words: object, **_options: object) -> tuple[str, tuple[CodeSubject, ...]]:
+    """Stand in for a source observation that refuses its gate before any maker runs."""
+    message = "source_head_missing"
+    raise ValueError(message)
+
+
 def test_a_command_without_the_placeholder_is_launched_as_before(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -228,7 +272,9 @@ def test_the_gate_schema_admits_a_command_that_names_the_scratch() -> None:
 # drive each through its public entry point, with every tool, Git read and report reader
 # replaced. A drive given the attempt's root passes it as the maker's parent; a drive given none
 # passes nothing, so the maker keeps the temporary root.
-def _prose(repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Path | None) -> None:
+def _prose(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Callable[[], Path] | None
+) -> None:
     policy = repo / "codespell.toml"
     policy.write_text('[tool.codespell]\nbuiltin = "clear"\n', encoding="utf-8")
     (repo / "guide.md").write_text("# Guide\n", encoding="utf-8")
@@ -239,7 +285,8 @@ def _prose(repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Path | 
         "authored_text_report",
         lambda _root, _files: {"required_gaps": []},
     )
-    monkeypatch.setattr(gate_tool, "_vale_reports", lambda _root, _files, _sources, **_words: [])
+    # The real Vale leg runs, so its forwarding of the root is exercised; only its tool is faked.
+    monkeypatch.setattr(gate_tool, "resolve_native_tool", lambda _name: Path("/vale"))
     monkeypatch.setattr(
         gate_tool,
         "quality_tool_report",
@@ -256,7 +303,7 @@ def _prose(repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Path | 
 
 
 def _vale_configuration(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Path | None
+    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Callable[[], Path] | None
 ) -> None:
     styles = (repo / "docs" / "styles").resolve()
     monkeypatch.setattr(
@@ -285,7 +332,7 @@ def _vale_configuration(
 
 
 def _node_command(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Path | None
+    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Callable[[], Path] | None
 ) -> None:
     monkeypatch.setattr(node_execution, "run_git", lambda _root, *_words, **_options: completed())
     monkeypatch.setattr(node_execution, "current_tracked_head", lambda _root: "head")
@@ -296,7 +343,9 @@ def _node_command(
         pass
 
 
-def _go_coverage(repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Path | None) -> None:
+def _go_coverage(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Callable[[], Path] | None
+) -> None:
     (repo / "go.mod").write_text("module example\n", encoding="utf-8")
     subjects = (
         CodeSubject(path="main.go", language="go", is_test=False),
@@ -326,7 +375,9 @@ def _go_coverage(repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: P
     code_quality.behavior_report(repo, attempt_root=attempt_root)
 
 
-def _native_gate(repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Path | None) -> None:
+def _native_gate(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Callable[[], Path] | None
+) -> None:
     monkeypatch.setattr(
         native_attempts, "observe_quality_subjects", lambda _root, **_words: ("tree", ())
     )
@@ -340,7 +391,7 @@ def _native_gate(repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: P
 
 
 def _python_behavior(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Path | None
+    repo: Path, monkeypatch: pytest.MonkeyPatch, *, attempt_root: Callable[[], Path] | None
 ) -> None:
     monkeypatch.setattr(
         python_quality, "observe_quality_subjects", lambda _root, **_words: ("tree", ())
@@ -380,25 +431,20 @@ def test_each_scratch_maker_takes_the_attempt_root_or_the_temporary_root(
         made.append(directory)
         return directory
 
-    # Each maker calls the name it imported, so the recorder replaces it in each module.
+    # `TemporaryDirectory` resolves `mkdtemp` inside `tempfile`; `python_quality` binds the name
+    # itself, so that module needs the recorder too.
     real = tempfile.mkdtemp
-    for module in (
-        tempfile,
-        gate_tool,
-        gate_configuration,
-        node_execution,
-        code_quality,
-        native_attempts,
-        python_quality,
-    ):
-        monkeypatch.setattr(module, "mkdtemp", recording, raising=False)
+    for module in (tempfile, python_quality):
+        monkeypatch.setattr(module, "mkdtemp", recording)
     repo = init_git_repo(tmp_path / "repo")
     runner = LocalGateRunner()
     attempt_root = Path(scratch.bind_scratch(runner, ("tool", "{scratch}"))[1]).parent
     # Only the maker's own directories are recorded; the fixture made its own above.
     made.clear()
 
-    _MAKERS[maker](repo, monkeypatch, attempt_root=attempt_root if parent == "attempt" else None)
+    _MAKERS[maker](
+        repo, monkeypatch, attempt_root=(lambda: attempt_root) if parent == "attempt" else None
+    )
 
     assert made, "the maker made no directory"
     expected = attempt_root if parent == "attempt" else Path(tempfile.gettempdir())

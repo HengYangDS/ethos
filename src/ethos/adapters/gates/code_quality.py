@@ -8,9 +8,9 @@ import shutil
 import subprocess
 from contextlib import ExitStack
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
+import ethos.adapters.gates.scratch as scratch
 from ethos.adapters.gates.javascript.analysis import static_observation
 from ethos.adapters.gates.javascript.behavior import behavior_observation
 from ethos.adapters.gates.native.evidence import native_report
@@ -182,7 +182,7 @@ def _go_behavior(
     root: Path,
     subjects: tuple[CodeSubject, ...],
     native: dict[str, str],
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> dict[str, object]:
     """Require an executed test and coverage of each production Go file."""
     if not (root / "go.mod").is_file() or not any(
@@ -193,7 +193,7 @@ def _go_behavior(
     if not production:
         refuse("go_behavior_source_missing")
     source_paths = _go_package_sources(root, production, native)
-    with TemporaryDirectory(prefix="ethos-go-coverage-", dir=attempt_root) as directory:
+    with scratch.temporary(attempt_root, "ethos-go-coverage-") as directory:
         coverage = Path(directory) / "coverage.out"
         arguments = ("test", "-json", "-coverpkg=./...", f"-coverprofile={coverage}", "-count=1")
         result = _run_go(root, (*arguments, "./..."), native)
@@ -297,7 +297,7 @@ def _python_observation(
     execution: NativeExecution | None,
     timeout_seconds: float | None = None,
     *,
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> dict[str, object]:
     """Bind a native Python result to the exact scope selected by the common classifier."""
     report = (
@@ -363,7 +363,7 @@ def _report(
     *,
     execution: NativeExecution | None = None,
     timeout_seconds: float | None = None,
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> dict[str, object]:
     try:
         if execution is not None and execution.evidence is not None:
@@ -459,7 +459,7 @@ def behavior_report(
     *,
     execution: NativeExecution | None = None,
     timeout_seconds: float | None = None,
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> dict[str, object]:
     """Require non-vacuous native tests for every observed code language."""
     return _report(

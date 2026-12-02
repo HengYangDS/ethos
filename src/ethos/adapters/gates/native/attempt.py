@@ -10,13 +10,14 @@ import subprocess
 from dataclasses import replace
 from pathlib import Path
 from stat import S_ISREG
-from tempfile import TemporaryDirectory
 from time import monotonic
 from typing import TYPE_CHECKING
 from zipfile import ZIP_DEFLATED
 from zipfile import ZipFile
 
 from ethos.adapters.gates.native.python import PythonRuntime
+from ethos.adapters.gates.scratch import ScratchRoot
+from ethos.adapters.gates.scratch import temporary
 from ethos.adapters.gates.verification import NativeEvidence
 from ethos.adapters.gates.verification import NativeExecution
 from ethos.adapters.process import run_command
@@ -121,7 +122,7 @@ def native_attempt(
     env: Mapping[str, str] | None = None,
     remove_env: tuple[str, ...] = (),
     scratch: str = "",
-    attempt_root: Path | None = None,
+    attempt_root: ScratchRoot | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], NativeEvidence]:
     """Bind reports before the sole launch; never select ambient or latest evidence."""
     tree, subjects = observe_quality_subjects(root)
@@ -135,8 +136,8 @@ def native_attempt(
         if any(output.format == "python-runtime-json" for output in gate.native_outputs)
         else None
     )
-    with TemporaryDirectory(prefix="ethos-native-gate-", dir=attempt_root) as temporary:
-        directory = Path(temporary)
+    with temporary(attempt_root, "ethos-native-gate-") as output_directory:
+        directory = Path(output_directory)
         argv = tuple(item.replace("{native_output}", str(directory)) for item in command)
         outputs: list[tuple[NativeOutput, bytes]] = []
         gaps: list[str] = []
@@ -216,7 +217,7 @@ def gate_attempt(
     env: Mapping[str, str] | None = None,
     remove_env: tuple[str, ...] = (),
     scratch: str = "",
-    attempt_root: Path | None = None,
+    attempt_root: ScratchRoot | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], NativeEvidence | None]:
     """Run one gate command; declared native outputs come from that same attempt."""
     if gate.native_outputs:

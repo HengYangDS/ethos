@@ -121,6 +121,7 @@ def native_attempt(
     env: Mapping[str, str] | None = None,
     remove_env: tuple[str, ...] = (),
     scratch: str = "",
+    attempt_root: Path | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], NativeEvidence]:
     """Bind reports before the sole launch; never select ambient or latest evidence."""
     tree, subjects = observe_quality_subjects(root)
@@ -134,7 +135,7 @@ def native_attempt(
         if any(output.format == "python-runtime-json" for output in gate.native_outputs)
         else None
     )
-    with TemporaryDirectory(prefix="ethos-native-gate-") as temporary:
+    with TemporaryDirectory(prefix="ethos-native-gate-", dir=attempt_root) as temporary:
         directory = Path(temporary)
         argv = tuple(item.replace("{native_output}", str(directory)) for item in command)
         outputs: list[tuple[NativeOutput, bytes]] = []
@@ -215,11 +216,19 @@ def gate_attempt(
     env: Mapping[str, str] | None = None,
     remove_env: tuple[str, ...] = (),
     scratch: str = "",
+    attempt_root: Path | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], NativeEvidence | None]:
     """Run one gate command; declared native outputs come from that same attempt."""
     if gate.native_outputs:
         return native_attempt(
-            root, gate, command, timeout=timeout, env=env, remove_env=remove_env, scratch=scratch
+            root,
+            gate,
+            command,
+            timeout=timeout,
+            env=env,
+            remove_env=remove_env,
+            scratch=scratch,
+            attempt_root=attempt_root,
         )
     # A gate without declared outputs gets no output root, so an enclosing attempt's root and
     # observer stay with that attempt.

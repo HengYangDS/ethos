@@ -80,32 +80,25 @@ def quality_tool_report(
     # Fixed gate command (list form, no shell, no external input).
     try:
         completed = run_command(
-            cwd or root,
-            tuple(command),
-            remove_env=("NODE_OPTIONS", "NODE_PATH"),
+            cwd or root, tuple(command), remove_env=("NODE_OPTIONS", "NODE_PATH")
         )
     except (OSError, ProcessExecutionError, subprocess.TimeoutExpired) as error:
+        timed_out = error if isinstance(error, subprocess.TimeoutExpired) else None
         return {
             **report,
             "verdict": "unknown",
             "state": "tool_error",
             "error": f"{type(error).__name__}: {error}",
             "exit_code": None,
-            "stdout": stream_text(error.stdout)
-            if isinstance(error, subprocess.TimeoutExpired)
-            else "",
-            "stderr": stream_text(error.stderr)
-            if isinstance(error, subprocess.TimeoutExpired)
-            else "",
+            "stdout": stream_text(timed_out.stdout if timed_out else None),
+            "stderr": stream_text(timed_out.stderr if timed_out else None),
             "required_gaps": [f"quality_tool_execution_unknown:{gate_id}"],
         }
-    gaps = [] if completed.returncode == 0 else [f"quality_gate_failed:{gate_id}"]
+    verdict = "pass" if completed.returncode == 0 else "block"
+    gaps = [] if verdict == "pass" else [f"quality_gate_failed:{gate_id}"]
     return {
         **report,
-        "verdict": close_verdict(
-            "pass" if completed.returncode == 0 else "block",
-            required_gaps=tuple(gaps),
-        ),
+        "verdict": close_verdict(verdict, required_gaps=tuple(gaps)),
         "state": "passed" if completed.returncode == 0 else "failed",
         "exit_code": completed.returncode,
         "stdout": completed.stdout,
@@ -318,7 +311,7 @@ def _markdown_files(root: Path) -> list[str]:
     ]
 
 
-def prose_report(root: Path) -> dict[str, object]:
+def prose_report(root: Path, *, attempt_root: Path | None = None) -> dict[str, object]:
     """Run native spelling and Vale on exact copies without ambient policy or source writes.
 
     Authored text that Git classifies as binary is refused before any native tool reads it.
@@ -359,10 +352,11 @@ def prose_report(root: Path) -> dict[str, object]:
                     *files,
                 ],
                 spelling=True,
+                attempt_root=attempt_root,
             )
             for ordinal, config in enumerate(configs)
         ]
-        native.extend(_vale_reports(root, files, sources))
+        native.extend(_vale_reports(root, files, sources, attempt_root=attempt_root))
         return _native_report("prose", files, native)
     except (GitExecutionError, subprocess.CalledProcessError) as error:
         return quality_inventory_failure(root, "prose", error)
@@ -390,9 +384,10 @@ def _copied_prose_report(
     tool: str,
     command: list[str],
     spelling: bool = False,
+    attempt_root: Path | None = None,
 ) -> dict[str, object]:
     """Run a prose consumer on exact copies and enforce its output and no-write contract."""
-    with TemporaryDirectory(prefix="ethos-native-prose-") as temporary:
+    with TemporaryDirectory(prefix="ethos-native-prose-", dir=attempt_root) as temporary:
         work = Path(temporary)
         for relative, content in sources.items():
             target = work / relative
@@ -416,7 +411,7 @@ def _copied_prose_report(
 
 
 def _vale_reports(
-    root: Path, files: list[str], sources: dict[str, bytes]
+    root: Path, files: list[str], sources: dict[str, bytes], *, attempt_root: Path | None = None
 ) -> list[dict[str, object]]:
     """Run the shipped Vale policy, then any repository policy, on exact copies."""
     configs = native_configurations(root, "vale", ".config/checks/vale/vale.ini")
@@ -437,6 +432,7 @@ def _vale_reports(
                 "--",
                 *files,
             ],
+            attempt_root=attempt_root,
         )
         if ordinal == 0 and controls:
             result.update(verdict="block", state="unproven")

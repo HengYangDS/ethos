@@ -20,8 +20,22 @@ from ethos.adapters.gates.host_work import work_owner
 from ethos.adapters.repo.runtime.filesystem import remove_owned_path
 
 PLACEHOLDER = "{scratch}"
-_DIRECTORIES: WeakKeyDictionary[object, str] = WeakKeyDictionary()
+_ROOTS: WeakKeyDictionary[object, Path] = WeakKeyDictionary()
 _LOCK = Lock()
+
+
+def attempt_root(attempt: object) -> Path:
+    """Return the scratch root of one attempt, made and marked when it is first asked for."""
+    with _LOCK:
+        root = _ROOTS.get(attempt)
+        if root is None:
+            _ROOTS[attempt] = root = Path(mkdtemp(prefix="ethos-proof-scratch-"))
+            finalize(attempt, remove_owned_path, root)
+            (root / "commands").mkdir()
+        if not work_owner(root):
+            # A scratch first named before the run held its ticket is marked once it does.
+            mark_ticket_scratch(root, operation="proof.scratch")
+    return root
 
 
 def bind_scratch(attempt: object, command: tuple[str, ...]) -> tuple[tuple[str, ...], str]:
@@ -31,16 +45,7 @@ def bind_scratch(attempt: object, command: tuple[str, ...]) -> tuple[tuple[str, 
     """
     if not any(PLACEHOLDER in part for part in command):
         return command, ""
-    with _LOCK:
-        directory = _DIRECTORIES.get(attempt)
-        if directory is None:
-            root = Path(mkdtemp(prefix="ethos-proof-scratch-"))
-            finalize(attempt, remove_owned_path, root)
-            (root / "commands").mkdir()
-            _DIRECTORIES[attempt] = directory = str(root / "commands")
-        if not work_owner(made := Path(directory).parent):
-            # A scratch first named before the run held its ticket is marked once it does.
-            mark_ticket_scratch(made, operation="proof.scratch")
+    directory = str(attempt_root(attempt) / "commands")
     return with_scratch(command, directory), directory
 
 

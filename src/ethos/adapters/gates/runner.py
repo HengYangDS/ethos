@@ -31,6 +31,7 @@ from ethos.adapters.gates.javascript.execution import prepare_command
 from ethos.adapters.gates.javascript.execution import retain_attempt
 from ethos.adapters.gates.native.attempt import gate_attempt
 from ethos.adapters.gates.native.attempt import gate_execution
+from ethos.adapters.gates.scratch import attempt_root
 from ethos.adapters.gates.scratch import bind_scratch
 from ethos.adapters.gates.verification import assert_provider_execution_source
 from ethos.adapters.gates.verification import classify_action_result
@@ -148,7 +149,7 @@ class LocalGateRunner:
                 ),
             )
         if gate.providers:
-            return _run_providers(node, gate, root, candidate=self.candidate)
+            return _run_providers(node, gate, root, self, candidate=self.candidate)
         command, scratch = bind_scratch(self, gate.command)
         invoked = Path(command[0])
         executable = (
@@ -167,7 +168,11 @@ class LocalGateRunner:
         node_attempt = None
         if set(provider_spellings("provider.code-behavior")).intersection(
             gate.verification_providers
-        ) and (preparation := prepare_command(root, execution_command)):
+        ) and (
+            preparation := prepare_command(
+                root, execution_command, attempt_root=partial(attempt_root, self)
+            )
+        ):
             node_attempt = attempt_scope.enter_context(preparation)
         try:
             completed, native_evidence = gate_attempt(
@@ -180,6 +185,10 @@ class LocalGateRunner:
                 if node_attempt is not None
                 else (),
                 scratch=scratch,
+                # Only a maker this launch uses takes the root; a run that starts none makes none.
+                attempt_root=(
+                    attempt_root(self) if node_attempt is not None or gate.native_outputs else None
+                ),
             )
         except subprocess.TimeoutExpired as exc:
             stdout, stderr = stream_text(exc.stdout), stream_text(exc.stderr)
@@ -299,6 +308,7 @@ class LocalGateRunner:
                 root,
                 timeout_seconds=max(0, deadline - monotonic()),
                 execution=replace(native, node_attempt=node_attempt),
+                attempt_root=partial(attempt_root, self),
             )
             verdict = reduce_verdicts(execution.verdict, verdict)
             verification = {
@@ -515,7 +525,9 @@ def gate_timeout(gate: Gate) -> tuple[float, str]:
     return seconds("gate"), parameter_source("timeout", "gate_seconds")
 
 
-def _run_providers(node: PlanNode, gate: Gate, root: Path, *, candidate: bool) -> ActionRunResult:
+def _run_providers(
+    node: PlanNode, gate: Gate, root: Path, runner: LocalGateRunner, *, candidate: bool
+) -> ActionRunResult:
     with watching(root, gate.id, ("provider", *gate.providers)):
         reports, verdict, diagnostics = provider_reports(
             gate.id,
@@ -523,6 +535,7 @@ def _run_providers(node: PlanNode, gate: Gate, root: Path, *, candidate: bool) -
             root,
             timeout_seconds=gate_timeout(gate)[0],
             candidate=candidate,
+            attempt_root=partial(attempt_root, runner),
         )
     payload = {"verdict": verdict, "gate": gate.id, "providers": reports}
     return ActionRunResult(

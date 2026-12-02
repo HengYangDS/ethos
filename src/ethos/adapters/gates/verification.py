@@ -7,6 +7,7 @@ import inspect
 import json
 import subprocess
 import traceback
+from collections.abc import Callable
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -147,8 +148,13 @@ def provider_reports(
     execution: NativeExecution | None = None,
     timeout_seconds: float | None = None,
     candidate: bool = False,
+    attempt_root: Callable[[], Path] | None = None,
 ) -> tuple[list[dict[str, object]], Verdict, tuple[dict[str, Any], ...]]:
-    """Execute the same product-owned provider contract for either gate form."""
+    """Execute the same product-owned provider contract for either gate form.
+
+    `attempt_root` makes or returns the attempt's root; only a provider that declares the
+    parameter asks for it, so a run whose providers declare none makes no root.
+    """
     reports: list[dict[str, object]] = []
     diagnostics: list[dict[str, Any]] = []
     verdicts: list[Verdict] = []
@@ -164,6 +170,7 @@ def provider_reports(
                     execution=execution,
                     timeout_seconds=remaining,
                     candidate=candidate,
+                    attempt_root=attempt_root,
                 )
                 # A report that cannot be recorded fails its own provider, not the proof.
                 json.dumps(report, allow_nan=False)
@@ -320,11 +327,14 @@ def _provider_report(
     execution: NativeExecution | None = None,
     timeout_seconds: float | None = None,
     candidate: bool = False,
+    attempt_root: Callable[[], Path] | None = None,
 ) -> Mapping[str, object]:
     module_name, _, attribute = provider_target(reference).partition(":")
     provider = getattr(importlib.import_module(module_name), attribute)
     parameters = inspect.signature(provider).parameters
     kwargs: dict[str, object] = {}
+    if "attempt_root" in parameters:
+        kwargs["attempt_root"] = attempt_root() if attempt_root is not None else None
     if "candidate" in parameters:
         kwargs["candidate"] = candidate
     if "current_head" in parameters:

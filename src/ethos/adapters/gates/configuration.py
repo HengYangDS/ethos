@@ -222,10 +222,14 @@ def _vale_vocabulary_directories(configuration: object) -> dict[str, Path]:
 
 
 def _vale_section_vocabulary_failures(
-    root: Path, executable: Path, name: str, directory: Path
+    root: Path,
+    executable: Path,
+    name: str,
+    directory: Path,
+    attempt_root: Path | None = None,
 ) -> list[str]:
     """Compile section-only terms with native Vale; its empty-input default skips them."""
-    with TemporaryDirectory(prefix="ethos-vale-configuration-") as temporary:
+    with TemporaryDirectory(prefix="ethos-vale-configuration-", dir=attempt_root) as temporary:
         config = Path(temporary) / "vale.ini"
         parser = _ValeConfigParser(interpolation=None)
         parser.read_dict(
@@ -253,7 +257,11 @@ def _vale_section_vocabulary_failures(
 
 
 def _vale_failures(
-    root: Path, vocabularies: tuple[Path, ...], configurations: tuple[Path, ...]
+    root: Path,
+    vocabularies: tuple[Path, ...],
+    configurations: tuple[Path, ...],
+    *,
+    attempt_root: Path | None = None,
 ) -> list[str]:
     """Compile consumed native vocabulary without mutation or ambient supply."""
     if not vocabularies and VALE_CONFIG not in configurations:
@@ -283,13 +291,17 @@ def _vale_failures(
             failure
             for name, directory in directories.items()
             if name not in (configuration["Vocab"] or [])
-            for failure in _vale_section_vocabulary_failures(root, executable, name, directory)
+            for failure in _vale_section_vocabulary_failures(
+                root, executable, name, directory, attempt_root=attempt_root
+            )
         ]
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         return [f"Vale configuration validation failed: {error}"]
 
 
-def configuration_report(root: Path, *, paths: tuple[str, ...] = ()) -> dict[str, object]:
+def configuration_report(
+    root: Path, *, paths: tuple[str, ...] = (), attempt_root: Path | None = None
+) -> dict[str, object]:
     """Check native configuration without source tooling, writes or ambient policy."""
     candidates: dict[str, tuple[Path, ...]] = {}
     try:
@@ -299,7 +311,7 @@ def configuration_report(root: Path, *, paths: tuple[str, ...] = ()) -> dict[str
             *_json_failures(root, candidates["json"]),
             *_yaml_failures(root, candidates["yaml"]),
             *_ini_failures(root, candidates["ini"]),
-            *_vale_failures(root, candidates["vale"], candidates["ini"]),
+            *_vale_failures(root, candidates["vale"], candidates["ini"], attempt_root=attempt_root),
         )
         format_paths = tuple(
             path.as_posix() for kind in ("toml", "json", "yaml") for path in candidates[kind]

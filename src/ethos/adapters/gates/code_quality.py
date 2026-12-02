@@ -179,7 +179,10 @@ def _go_zero_statement_source(root: Path, path: str, output: Path, native: dict[
 
 
 def _go_behavior(
-    root: Path, subjects: tuple[CodeSubject, ...], native: dict[str, str]
+    root: Path,
+    subjects: tuple[CodeSubject, ...],
+    native: dict[str, str],
+    attempt_root: Path | None = None,
 ) -> dict[str, object]:
     """Require an executed test and coverage of each production Go file."""
     if not (root / "go.mod").is_file() or not any(
@@ -190,7 +193,7 @@ def _go_behavior(
     if not production:
         refuse("go_behavior_source_missing")
     source_paths = _go_package_sources(root, production, native)
-    with TemporaryDirectory(prefix="ethos-go-coverage-") as directory:
+    with TemporaryDirectory(prefix="ethos-go-coverage-", dir=attempt_root) as directory:
         coverage = Path(directory) / "coverage.out"
         arguments = ("test", "-json", "-coverpkg=./...", f"-coverprofile={coverage}", "-count=1")
         result = _run_go(root, (*arguments, "./..."), native)
@@ -293,10 +296,14 @@ def _python_observation(
     axis: str,
     execution: NativeExecution | None,
     timeout_seconds: float | None = None,
+    *,
+    attempt_root: Path | None = None,
 ) -> dict[str, object]:
     """Bind a native Python result to the exact scope selected by the common classifier."""
     report = (
-        python_behavior_report(root, execution=execution, timeout_seconds=timeout_seconds)
+        python_behavior_report(
+            root, execution=execution, timeout_seconds=timeout_seconds, attempt_root=attempt_root
+        )
         if axis == "behavior"
         else python_static_report(root, execution=execution)
     )
@@ -356,6 +363,7 @@ def _report(
     *,
     execution: NativeExecution | None = None,
     timeout_seconds: float | None = None,
+    attempt_root: Path | None = None,
 ) -> dict[str, object]:
     try:
         if execution is not None and execution.evidence is not None:
@@ -382,12 +390,17 @@ def _report(
                 if language == "python":
                     native.append(
                         _python_observation(
-                            root, language_subjects, axis, execution, timeout_seconds
+                            root,
+                            language_subjects,
+                            axis,
+                            execution,
+                            timeout_seconds,
+                            attempt_root=attempt_root,
                         )
                     )
                 elif language == "go":
                     native.append(
-                        _go_behavior(root, language_subjects, tool_environment)
+                        _go_behavior(root, language_subjects, tool_environment, attempt_root)
                         if axis == "behavior"
                         else _go_static(root, authored, tool_environment)
                     )
@@ -400,6 +413,7 @@ def _report(
                             _executable(root, "node"),
                             tool_environment,
                             timeout_seconds=timeout_seconds,
+                            attempt_root=attempt_root,
                         )
                         if axis == "behavior"
                         else static_observation(
@@ -441,10 +455,20 @@ def _report(
 
 
 def behavior_report(
-    root: Path, *, execution: NativeExecution | None = None, timeout_seconds: float | None = None
+    root: Path,
+    *,
+    execution: NativeExecution | None = None,
+    timeout_seconds: float | None = None,
+    attempt_root: Path | None = None,
 ) -> dict[str, object]:
     """Require non-vacuous native tests for every observed code language."""
-    return _report(root, "behavior", execution=execution, timeout_seconds=timeout_seconds)
+    return _report(
+        root,
+        "behavior",
+        execution=execution,
+        timeout_seconds=timeout_seconds,
+        attempt_root=attempt_root,
+    )
 
 
 def static_report(root: Path, *, execution: NativeExecution | None = None) -> dict[str, object]:

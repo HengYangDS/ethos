@@ -9,12 +9,25 @@
       (At `c2270d5d9` `test_the_commands_of_one_attempt_share_a_marked_scratch_outside_the_lane`
       passes, and `test_the_scratch_of_a_failing_gate_ends_with_its_runner` shows the same end after
       a gate that fails (the lead's review).)
-- [ ] 1.2 Give each of the six scratch makers under `src/ethos/adapters/gates` the attempt's root
+- [x] 1.2 Give each of the six scratch makers under `src/ethos/adapters/gates` the attempt's root
       as its parent when it runs in a proof, and the temporary root otherwise. Done when one
       parametrized test over the six finds each directory inside the root during an attempt and
       under the temporary root outside one, and was seen failing first.
-- [ ] 1.3 Keep the access-time renewal and the owner mark of the behavior probe's directory as
+      (Seen failing first at the restored base: 12 of 12 cases, each `TypeError: <maker>() got an
+      unexpected keyword argument 'attempt_root'` (drafts/proof-output-scratch/
+      task-1-2-seen-failing-first.txt). After the code: `test_scratch.py` 23 pass,
+      `tests/unit/adapters/gates` 553 pass, the 1914 cases of the modules that import the
+      changed ones pass under one host ticket (16 min 37 s). `attempt_root` arrives through
+      `verification.provider_reports`, which hands it only to a provider that declares it, and
+      through `runner._run` for the two makers that are not providers; the runner makes the root
+      only when a launch uses a maker, so a gate that starts none makes none. Effective lines:
+      tool.py 496, runner.py 494, code_quality.py 413, verification.py 330,
+      configuration.py 306, python_quality.py 428 — each under 500.)
+- [x] 1.3 Keep the access-time renewal and the owner mark of the behavior probe's directory as
       they are. Done when the existing tests of both pass without an edit.
+      (`refresh_access_times` and `mark_ticket_scratch` are unchanged; at the head of task 1.2,
+      `tests/unit/adoption/quality/test_python_evidence.py` and `tests/unit/gates/test_host_work.py`
+      pass 43 cases with no test edited.)
 
 ## 2. The placeholder
 

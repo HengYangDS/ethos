@@ -26,6 +26,7 @@ from ethos.adapters.store.content_addressed import write_content_addressed
 from ethos.adapters.store.state.schema import local_state_root
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Generator
     from collections.abc import Mapping
     from contextlib import AbstractContextManager
@@ -86,7 +87,9 @@ class NodeAttempt:
 
 
 @contextmanager
-def command_observation(root: Path, command: tuple[str, ...], node: str) -> Generator[NodeAttempt]:
+def command_observation(
+    root: Path, command: tuple[str, ...], node: str, *, attempt_root: Path | None = None
+) -> Generator[NodeAttempt]:
     """Bind fresh committed source and retire only this invocation's temporary input."""
     head = current_tracked_head(root)
     tree = current_tree(root, head) if head else ""
@@ -98,7 +101,7 @@ def command_observation(root: Path, command: tuple[str, ...], node: str) -> Gene
             command=command,
             cwd=str(root),
         )
-    with TemporaryDirectory(prefix="ethos-node-command-") as name:
+    with TemporaryDirectory(prefix="ethos-node-command-", dir=attempt_root) as name:
         output = Path(name)
         (output / "raw").mkdir()
         yield NodeAttempt(root.resolve(), tree, command, node, output)
@@ -125,7 +128,7 @@ def command_observation(root: Path, command: tuple[str, ...], node: str) -> Gene
 
 
 def prepare_command(
-    root: Path, command: tuple[str, ...]
+    root: Path, command: tuple[str, ...], *, attempt_root: Callable[[], Path] | None = None
 ) -> AbstractContextManager[NodeAttempt] | None:
     """Select Node custody for a native executable without changing gate identity."""
     if not command or Path(command[0]).name != "node":
@@ -142,7 +145,12 @@ def prepare_command(
             command=command,
             cwd=str(root),
         ) from error
-    return command_observation(root, command, str(Path(node).resolve()))
+    return command_observation(
+        root,
+        command,
+        str(Path(node).resolve()),
+        attempt_root=attempt_root() if attempt_root is not None else None,
+    )
 
 
 def native_recipe(

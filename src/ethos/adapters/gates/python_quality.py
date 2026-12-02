@@ -449,6 +449,7 @@ def behavior_report(
     execution: NativeExecution | None = None,
     timeout_seconds: float | None = None,
     leg: bool = False,
+    attempt_root: Path | None = None,
 ) -> dict[str, object]:
     """Run locked pytest within its gate's bound; verify fresh JUnit and source coverage.
 
@@ -468,7 +469,7 @@ def behavior_report(
         source, tests = _behavior_scope(root, subjects)
         # Coverage may measure any committed Python subject; only product source owes coverage.
         bindable = tuple(subject.path for subject in subjects)
-        output = Path(mkdtemp(prefix="ethos-python-quality-"))
+        output = Path(mkdtemp(prefix="ethos-python-quality-", dir=attempt_root))
         try:
             mark_ticket_scratch(output, operation="provider.python-behavior")
             evidence = _behavior_evidence(

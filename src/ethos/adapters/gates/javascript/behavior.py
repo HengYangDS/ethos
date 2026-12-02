@@ -270,6 +270,7 @@ def behavior_observation(
     native: dict[str, str],
     *,
     timeout_seconds: float | None = None,
+    attempt_root: Path | None = None,
 ) -> dict[str, object]:
     """Test once, measure that raw attempt once, then conserve evidence and retire scratch."""
     deadline = monotonic() + timeout_seconds if timeout_seconds is not None else None
@@ -299,7 +300,9 @@ def behavior_observation(
         attempt = (
             execution.node_attempt
             if execution is not None
-            else scope.enter_context(command_observation(root, command, node))
+            else scope.enter_context(
+                command_observation(root, command, node, attempt_root=attempt_root)
+            )
         )
         if attempt is None:
             message = "javascript_native_coverage_custody_unavailable"

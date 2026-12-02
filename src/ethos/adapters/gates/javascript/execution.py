@@ -26,7 +26,6 @@ from ethos.adapters.store.content_addressed import write_content_addressed
 from ethos.adapters.store.state.schema import local_state_root
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from collections.abc import Generator
     from collections.abc import Mapping
     from contextlib import AbstractContextManager
@@ -132,7 +131,7 @@ def command_observation(
 
 
 def prepare_command(
-    root: Path, command: tuple[str, ...], *, attempt_root: Callable[[], Path] | None = None
+    root: Path, command: tuple[str, ...], *, attempt_root: scratch.ScratchRoot | None = None
 ) -> AbstractContextManager[NodeAttempt] | None:
     """Select Node custody for a native executable without changing gate identity."""
     if not command or Path(command[0]).name != "node":

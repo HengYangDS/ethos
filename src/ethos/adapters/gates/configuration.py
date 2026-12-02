@@ -7,12 +7,12 @@ import json
 import subprocess
 import tomllib
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import override
 
 import yamllint.config as yamllint_config
 import yamllint.linter as yamllint_linter
 
+import ethos.adapters.gates.scratch as scratch
 from ethos.adapters.gates.formatting import source_format_report
 from ethos.adapters.gates.native.inputs import authored_source_files
 from ethos.adapters.gates.native.inputs import format_ownership
@@ -226,10 +226,10 @@ def _vale_section_vocabulary_failures(
     executable: Path,
     name: str,
     directory: Path,
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> list[str]:
     """Compile section-only terms with native Vale; its empty-input default skips them."""
-    with TemporaryDirectory(prefix="ethos-vale-configuration-", dir=attempt_root) as temporary:
+    with scratch.temporary(attempt_root, "ethos-vale-configuration-") as temporary:
         config = Path(temporary) / "vale.ini"
         parser = _ValeConfigParser(interpolation=None)
         parser.read_dict(
@@ -261,7 +261,7 @@ def _vale_failures(
     vocabularies: tuple[Path, ...],
     configurations: tuple[Path, ...],
     *,
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> list[str]:
     """Compile consumed native vocabulary without mutation or ambient supply."""
     if not vocabularies and VALE_CONFIG not in configurations:
@@ -300,7 +300,7 @@ def _vale_failures(
 
 
 def configuration_report(
-    root: Path, *, paths: tuple[str, ...] = (), attempt_root: Path | None = None
+    root: Path, *, paths: tuple[str, ...] = (), attempt_root: scratch.ScratchRoot | None = None
 ) -> dict[str, object]:
     """Check native configuration without source tooling, writes or ambient policy."""
     candidates: dict[str, tuple[Path, ...]] = {}

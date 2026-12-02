@@ -23,6 +23,7 @@ from packaging.specifiers import InvalidSpecifier
 from packaging.specifiers import SpecifierSet
 from uv import find_uv_bin
 
+import ethos.adapters.gates.scratch as scratch
 from ethos.adapters.gates.host_work import mark_ticket_scratch
 from ethos.adapters.gates.native.evidence import native_report
 from ethos.adapters.gates.python_target import compatibility_target
@@ -449,7 +450,7 @@ def behavior_report(
     execution: NativeExecution | None = None,
     timeout_seconds: float | None = None,
     leg: bool = False,
-    attempt_root: Path | None = None,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> dict[str, object]:
     """Run locked pytest within its gate's bound; verify fresh JUnit and source coverage.
 
@@ -469,7 +470,7 @@ def behavior_report(
         source, tests = _behavior_scope(root, subjects)
         # Coverage may measure any committed Python subject; only product source owes coverage.
         bindable = tuple(subject.path for subject in subjects)
-        output = Path(mkdtemp(prefix="ethos-python-quality-", dir=attempt_root))
+        output = Path(mkdtemp(prefix="ethos-python-quality-", dir=scratch.root_of(attempt_root)))
         try:
             mark_ticket_scratch(output, operation="provider.python-behavior")
             evidence = _behavior_evidence(

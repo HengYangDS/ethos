@@ -334,7 +334,9 @@ def _provider_report(
     parameters = inspect.signature(provider).parameters
     kwargs: dict[str, object] = {}
     if "attempt_root" in parameters:
-        kwargs["attempt_root"] = attempt_root() if attempt_root is not None else None
+        # The provider calls it where it opens its directory: declaring the parameter is not a
+        # reason to make a root, and most runs of a prose or configuration gate make none.
+        kwargs["attempt_root"] = attempt_root
     if "candidate" in parameters:
         kwargs["candidate"] = candidate
     if "current_head" in parameters:

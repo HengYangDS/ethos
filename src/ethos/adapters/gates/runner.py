@@ -185,10 +185,9 @@ class LocalGateRunner:
                 if node_attempt is not None
                 else (),
                 scratch=scratch,
-                # Only a maker this launch uses takes the root; a run that starts none makes none.
-                attempt_root=(
-                    attempt_root(self) if node_attempt is not None or gate.native_outputs else None
-                ),
+                # A maker resolves it where it opens its directory, so a run that starts none
+                # makes none.
+                attempt_root=partial(attempt_root, self),
             )
         except subprocess.TimeoutExpired as exc:
             stdout, stderr = stream_text(exc.stdout), stream_text(exc.stderr)

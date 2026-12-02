@@ -12,11 +12,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from stat import S_ISREG
-from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 from zipfile import ZIP_DEFLATED
 from zipfile import ZipFile
 
+import ethos.adapters.gates.scratch as scratch
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.gate_policy import observe_quality_subjects
 from ethos.adapters.repo.git import current_tracked_head
@@ -88,7 +88,11 @@ class NodeAttempt:
 
 @contextmanager
 def command_observation(
-    root: Path, command: tuple[str, ...], node: str, *, attempt_root: Path | None = None
+    root: Path,
+    command: tuple[str, ...],
+    node: str,
+    *,
+    attempt_root: scratch.ScratchRoot | None = None,
 ) -> Generator[NodeAttempt]:
     """Bind fresh committed source and retire only this invocation's temporary input."""
     head = current_tracked_head(root)
@@ -101,7 +105,7 @@ def command_observation(
             command=command,
             cwd=str(root),
         )
-    with TemporaryDirectory(prefix="ethos-node-command-", dir=attempt_root) as name:
+    with scratch.temporary(attempt_root, "ethos-node-command-") as name:
         output = Path(name)
         (output / "raw").mkdir()
         yield NodeAttempt(root.resolve(), tree, command, node, output)
@@ -145,12 +149,7 @@ def prepare_command(
             command=command,
             cwd=str(root),
         ) from error
-    return command_observation(
-        root,
-        command,
-        str(Path(node).resolve()),
-        attempt_root=attempt_root() if attempt_root is not None else None,
-    )
+    return command_observation(root, command, str(Path(node).resolve()), attempt_root=attempt_root)
 
 
 def native_recipe(

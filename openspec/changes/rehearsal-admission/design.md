@@ -42,7 +42,8 @@ Read at the base:
 DR-0026 asks that tag admission require the rehearsal's receipt. DR-0029 adds R14: a rule that
 can block has a declared state, read through one function, and a release refuses only what an
 earlier release reported; its law freeze admits no new rule from the tag of 0.2.0-beta.11 to
-0.2.0 outside named exceptions.
+0.2.0 outside named exceptions. DR-0035 places this Change: the rule reports, and the ETHOS
+binding opts in once its pin reads the key.
 
 ## Goals / Non-Goals
 

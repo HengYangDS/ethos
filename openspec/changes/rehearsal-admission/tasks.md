@@ -48,7 +48,7 @@
 - [ ] 5.1 Lane: apply the patch after `release-rehearsal`, and run the pre-check, readiness and
       the full proof at the committed head, with all of `tests/unit/cli` and
       `tests/architecture`. Done when each passes.
-- [ ] 5.2 Hosted run: with a signed-in CLI, run `ethos publish --observe-hosted --json` in a
+- [x] 5.2 Hosted run: with a signed-in CLI, run `ethos publish --observe-hosted --json` in a
       checkout that opts in, once at a head whose rehearsal passed and once at a head whose
       rehearsal failed. Done when each state is the forge's, or the reader's keys are corrected
       to the JSON that the CLI prints.

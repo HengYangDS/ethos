@@ -13,16 +13,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ethos.contracts.branch.roles import (
-    RELEASE_KEYS,
-    RELEASE_REHEARSAL_KEY,
-    RELEASE_UPGRADE_FROM_KEY,
-)
+from ethos.contracts.branch.roles import RELEASE_KEYS
+from ethos.contracts.branch.roles import RELEASE_REHEARSAL_KEY
+from ethos.contracts.branch.roles import RELEASE_UPGRADE_FROM_KEY
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.release.predecessors import recorded
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Iterator
+    from collections.abc import Mapping
 
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
 

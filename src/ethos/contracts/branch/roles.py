@@ -12,11 +12,14 @@ there.
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from dataclasses import field
 from typing import TYPE_CHECKING
 
-from ethos.contracts.paradigm.declaration import binding_path, load_repository_paradigm
-from ethos.contracts.plan import GitEffect, GitRefUpdate
+from ethos.contracts.paradigm.declaration import binding_path
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.contracts.plan import GitEffect
+from ethos.contracts.plan import GitRefUpdate
 
 if TYPE_CHECKING:
     from pathlib import Path

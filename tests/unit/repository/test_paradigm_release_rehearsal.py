@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap
-from tests.support.paradigm import CONFORMING, paradigm_report
+from tests.support.paradigm import CONFORMING
+from tests.support.paradigm import paradigm_report
 
 if TYPE_CHECKING:
     from pathlib import Path

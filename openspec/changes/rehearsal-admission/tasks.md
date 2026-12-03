@@ -11,12 +11,12 @@
 
 ## 2. The reader
 
-- [ ] 2.1 Test the reader on recorded answers of the forge's CLI: the newest rehearsal passed, a
+- [x] 2.1 Test the reader on recorded answers of the forge's CLI: the newest rehearsal passed, a
       newer one failed after an older pass, no dispatched run, a dispatched run without the
       verdict job, a skipped verdict job, a running dispatch, a second attempt, a full page, a row
       of another commit, an unknown word and a refused call. Done when the cases fail for the
       missing module.
-- [ ] 2.2 Write the reader beside `hosted_runs.py`, on the shared resolver and bounded listing.
+- [x] 2.2 Write the reader beside `hosted_runs.py`, on the shared resolver and bounded listing.
       Done when 2.1 passes, the table counts one listing and one job read for each dispatched
       run inspected, and the hosted reader's tests pass unchanged.
 

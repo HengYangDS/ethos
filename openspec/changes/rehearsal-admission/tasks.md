@@ -2,10 +2,10 @@
 
 ## 1. The opt-in
 
-- [ ] 1.1 Test the key's reader and the paradigm's report: a table that names a declared CI peer,
+- [x] 1.1 Test the key's reader and the paradigm's report: a table that names a declared CI peer,
       a peer without `ci_cd`, an undeclared peer, a second key, a value that is no table, and no
       table. Done when the cases fail for the missing key.
-- [ ] 1.2 Admit `rehearsal` to the release table's key set, add its pure reader beside the
+- [x] 1.2 Admit `rehearsal` to the release table's key set, add its pure reader beside the
       reader of the recorded predecessors, and report an invalid table under `release-binding`.
       Done when 1.1 passes and the repair of another unread key keeps a valid table.
 

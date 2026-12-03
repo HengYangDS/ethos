@@ -12,14 +12,11 @@ there.
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass
-from dataclasses import field
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ethos.contracts.paradigm.declaration import binding_path
-from ethos.contracts.paradigm.declaration import load_repository_paradigm
-from ethos.contracts.plan import GitEffect
-from ethos.contracts.plan import GitRefUpdate
+from ethos.contracts.paradigm.declaration import binding_path, load_repository_paradigm
+from ethos.contracts.plan import GitEffect, GitRefUpdate
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -38,11 +35,12 @@ LIFECYCLE_COMMIT_ROLES = frozenset({ROLE_ACCEPTED_ROOT, ROLE_CANDIDATE, ROLE_WOR
 RELEASE_MIRROR_INDEPENDENT = "independent"
 RELEASE_MIRROR_ACCEPTED_FF = "accepted_ff"
 _RELEASE_MIRRORS = frozenset({RELEASE_MIRROR_INDEPENDENT, RELEASE_MIRROR_ACCEPTED_FF})
-# The release binding's `[release]` table declares the release mirror and the releases that a
-# release upgrades from, and nothing else.
+# The release binding's `[release]` table declares the release mirror, the releases that a
+# release upgrades from, and the release rehearsal's CI peer, and nothing else.
 RELEASE_MIRROR_KEY = "mirror"
 RELEASE_UPGRADE_FROM_KEY = "upgrade_from"
-RELEASE_KEYS = frozenset({RELEASE_MIRROR_KEY, RELEASE_UPGRADE_FROM_KEY})
+RELEASE_REHEARSAL_KEY = "rehearsal"
+RELEASE_KEYS = frozenset({RELEASE_MIRROR_KEY, RELEASE_UPGRADE_FROM_KEY, RELEASE_REHEARSAL_KEY})
 _STRICT_RELEASE_TABLE_ERROR = "release must be a table"
 _STRICT_RELEASE_MIRROR_ERROR = "release mirror is invalid"
 _DUPLICATE_RELEASE_MIRROR_ERROR = "release mirror is declared twice"
@@ -58,7 +56,11 @@ ROLE_NAME_FIELDS = (
 )
 SIBLING_WORKTREE_FIELD = "canonical_sibling_worktrees"
 RELEASE_MIRROR_FIELD = "release_mirror"
-RETIRED_BRANCH_ROLE_FIELDS = (*ROLE_NAME_FIELDS, SIBLING_WORKTREE_FIELD, RELEASE_MIRROR_FIELD)
+RETIRED_BRANCH_ROLE_FIELDS = (
+    *ROLE_NAME_FIELDS,
+    SIBLING_WORKTREE_FIELD,
+    RELEASE_MIRROR_FIELD,
+)
 PROTECTED_WRITE_ROLES = frozenset(
     {
         ROLE_RELEASE_ROOT,
@@ -105,7 +107,10 @@ class BranchRolePolicy:
 
     def is_topic_branch(self, branch: str) -> bool:
         """Identify a named local topic independently of authoring permission."""
-        return bool(branch) and self.role_for_branch(branch) in {ROLE_WORK_LANE, ROLE_OTHER}
+        return bool(branch) and self.role_for_branch(branch) in {
+            ROLE_WORK_LANE,
+            ROLE_OTHER,
+        }
 
     def proposal_branch_for_source(self, branch: str) -> str:
         if not self.work_branch_prefix or not branch.startswith(self.work_branch_prefix):

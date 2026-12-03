@@ -45,7 +45,7 @@
 
 ## 5. Lane, hosted run and owner
 
-- [ ] 5.1 Lane: apply the patch after `release-rehearsal`, and run the pre-check, readiness and
+- [x] 5.1 Lane: apply the patch after `release-rehearsal`, and run the pre-check, readiness and
       the full proof at the committed head, with all of `tests/unit/cli` and
       `tests/architecture`. Done when each passes.
 - [x] 5.2 Hosted run: with a signed-in CLI, run `ethos publish --observe-hosted --json` in a

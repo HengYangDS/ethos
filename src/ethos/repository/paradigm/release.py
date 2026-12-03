@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from ethos.contracts.branch.roles import RELEASE_KEYS
 from ethos.contracts.branch.roles import RELEASE_REHEARSAL_KEY
 from ethos.contracts.branch.roles import RELEASE_UPGRADE_FROM_KEY
+from ethos.normalization.coercion import string_sequence
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.release.predecessors import recorded
 
@@ -27,34 +28,20 @@ if TYPE_CHECKING:
 
 
 def _ci_peer_ids(declared: Mapping[str, object]) -> frozenset[str]:
-    """Return the ids of publication peers that declare the ci_cd capability.
-
-    The release binding is raw TOML: a peer exposes ci_cd either as a string in a
-    ``capabilities`` list (the normalized form) or as a ``ci_cd`` subtable (the TOML-native
-    form ``[publication.peers.ci_cd]``).  Both forms are admitted.
-    """
+    """Return the ids of publication peers whose capabilities declare `ci_cd`."""
     publication = declared.get("publication")
     if not isinstance(publication, dict):
         return frozenset()
     peers = publication.get("peers")
     if not isinstance(peers, list):
         return frozenset()
-    ids: list[str] = []
-    for peer in peers:
-        if not isinstance(peer, dict):
-            continue
-        peer_id = peer.get("id")
-        if not isinstance(peer_id, str):
-            continue
-        # Normalized form: capabilities = ["ci_cd", ...]
-        capabilities = peer.get("capabilities")
-        if isinstance(capabilities, list) and "ci_cd" in capabilities:
-            ids.append(peer_id)
-            continue
-        # TOML subtable form: [publication.peers.ci_cd]
-        if isinstance(peer.get("ci_cd"), dict):
-            ids.append(peer_id)
-    return frozenset(ids)
+    return frozenset(
+        str(peer["id"])
+        for peer in peers
+        if isinstance(peer, dict)
+        and isinstance(peer.get("id"), str)
+        and "ci_cd" in string_sequence(peer.get("capabilities"))
+    )
 
 
 def _rehearsal_gaps(
@@ -66,6 +53,14 @@ def _rehearsal_gaps(
             "release-binding",
             f"{carrier}:release.{RELEASE_REHEARSAL_KEY}",
             f"replace rehearsal with a table: [release.{RELEASE_REHEARSAL_KEY}]",
+        )
+        return
+    unread = sorted(key for key in rehearsal if key != "peer")
+    if unread:
+        yield ParadigmGap(
+            "release-binding",
+            f"{carrier}:release.{RELEASE_REHEARSAL_KEY}",
+            f"remove {', '.join(unread)}; [release.{RELEASE_REHEARSAL_KEY}] reads only peer",
         )
         return
     peer = rehearsal.get("peer")

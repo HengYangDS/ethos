@@ -12,16 +12,18 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 _BINDING = ".ethos/release.toml"
+_CARRIER = f"{_BINDING}:release.rehearsal"
 _CI_PEER_ID = "github"
 _RELEASE_BASE = '[protected_refs]\ntags = ["v*"]\n\n'
 _PEER_WITH_CI = (
     '[[publication.peers]]\nid = "github"\nprovider = "github"\ngit_remote = "github"\n'
     'forge_repository = "https://github.test/team/repo"\n'
-    '[publication.peers.ci_cd]\njobs = ["quality gates"]\n\n'
+    'capabilities = ["ci_cd"]\n\n'
 )
 _PEER_WITHOUT_CI = (
     '[[publication.peers]]\nid = "github"\nprovider = "github"\ngit_remote = "github"\n'
-    'forge_repository = "https://github.test/team/repo"\n\n'
+    'forge_repository = "https://github.test/team/repo"\n'
+    'capabilities = ["publication"]\n\n'
 )
 
 
@@ -50,9 +52,8 @@ def test_rehearsal_key_with_peer_missing_ci_cd_is_a_gap(tmp_path: Path) -> None:
         + f'[release]\n[release.rehearsal]\npeer = "{_CI_PEER_ID}"\n'
     )
     gaps = _gaps(tmp_path, release)
-    assert len(gaps) == 1
+    assert [gap.carrier for gap in gaps] == [_CARRIER]
     assert gaps[0].obligation == "release-binding"
-    assert "rehearsal" in gaps[0].carrier
 
 
 def test_rehearsal_key_with_undeclared_peer_is_a_gap(tmp_path: Path) -> None:
@@ -61,8 +62,7 @@ def test_rehearsal_key_with_undeclared_peer_is_a_gap(tmp_path: Path) -> None:
         _RELEASE_BASE + _PEER_WITH_CI + '[release]\n[release.rehearsal]\npeer = "unknown-peer"\n'
     )
     gaps = _gaps(tmp_path, release)
-    assert len(gaps) == 1
-    assert "rehearsal" in gaps[0].carrier
+    assert [gap.carrier for gap in gaps] == [_CARRIER]
 
 
 def test_second_unrecognized_key_in_release_table_is_still_a_gap(
@@ -82,7 +82,7 @@ def test_rehearsal_value_that_is_not_a_table_is_a_gap(tmp_path: Path) -> None:
     """A scalar `rehearsal` value is refused; only a table is valid."""
     release = _RELEASE_BASE + _PEER_WITH_CI + f'[release]\nrehearsal = "{_CI_PEER_ID}"\n'
     gaps = _gaps(tmp_path, release)
-    assert any("rehearsal" in gap.carrier for gap in gaps)
+    assert [gap.carrier for gap in gaps] == [_CARRIER]
 
 
 def test_missing_release_table_produces_no_rehearsal_gap(tmp_path: Path) -> None:
@@ -96,4 +96,15 @@ def test_rehearsal_key_missing_peer_field_is_a_gap(tmp_path: Path) -> None:
     """A `[release.rehearsal]` table without a `peer` field is refused."""
     release = _RELEASE_BASE + _PEER_WITH_CI + "[release]\n[release.rehearsal]\n"
     gaps = _gaps(tmp_path, release)
-    assert any("rehearsal" in gap.carrier for gap in gaps)
+    assert [gap.carrier for gap in gaps] == [_CARRIER]
+
+
+def test_rehearsal_table_with_another_key_is_a_gap(tmp_path: Path) -> None:
+    """A `[release.rehearsal]` table reads only `peer`; another key is refused and left."""
+    release = (
+        _RELEASE_BASE
+        + _PEER_WITH_CI
+        + f'[release]\n[release.rehearsal]\npeer = "{_CI_PEER_ID}"\njobs = ["x"]\n'
+    )
+    gaps = _gaps(tmp_path, release)
+    assert [gap.carrier for gap in gaps] == [_CARRIER]

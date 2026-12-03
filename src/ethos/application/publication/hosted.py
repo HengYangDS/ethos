@@ -104,16 +104,24 @@ def _rehearsal_member(
     declared: Mapping[str, object],
     remotes: list[dict[str, object]],
 ) -> dict[str, object] | None:
-    """Read the rehearsal of the peer the binding names; a binding that names none has none."""
+    """Read the named peer's rehearsal; a table whose peer does not resolve states `unknown`."""
     release = declared.get("release")
-    entry = release.get(RELEASE_REHEARSAL_KEY) if isinstance(release, dict) else None
-    peer_id = entry.get("peer") if isinstance(entry, dict) else None
+    if not isinstance(release, Mapping) or RELEASE_REHEARSAL_KEY not in release:
+        return None
+    entry = release[RELEASE_REHEARSAL_KEY]
+    peer_id = entry.get("peer") if isinstance(entry, Mapping) else None
     peer = next(
         (peer for peer in remotes if isinstance(peer_id, str) and peer.get("id") == peer_id),
         None,
     )
     if peer is None:
-        return None
+        return {
+            "peer": peer_id if isinstance(peer_id, str) else None,
+            "state": "unknown",
+            "run": None,
+            "attempt": None,
+            "gap": f"{REHEARSAL_GAP}:unknown",
+        }
     read = observe_release_rehearsal(root, str(peer["git_remote"]), str(peer["provider"]), head)
     member = {
         "peer": peer_id,

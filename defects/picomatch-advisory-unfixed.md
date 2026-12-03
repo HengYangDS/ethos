@@ -2,7 +2,7 @@
 title = "Three shipped picomatch copies carry an advisory that no picomatch release fixes"
 state = "closed"
 since = "v0.2.0-beta.11"
-fixed_in = ""
+fixed_in = "v0.2.0-beta.13"
 workaround = "none"
 +++
 

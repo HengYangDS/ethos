@@ -27,7 +27,7 @@
       probe of the release branch, no provider command runs for one; in every case the verdict,
       the required gaps and the next action equal those of the same head without the member.
       Done when the cases fail for the missing member.
-- [ ] 3.2 Add the member to `hosted_observation` behind one argument and pass it from the two
+- [x] 3.2 Add the member to `hosted_observation` behind one argument and pass it from the two
       callers. Done when 3.1 passes, a clean entry of two CI peers with the member stays under
       the inline bound, and the publication operation module stays under 500 effective lines.
 - [ ] 3.3 Register `release_rehearsal_unproven` with its meaning and repair, and list the rule in

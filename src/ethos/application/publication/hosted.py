@@ -2,7 +2,9 @@
 
 A CI peer is a declared publication peer with the `ci_cd` capability. Each peer is read on its
 own, so two peers that disagree stay two facts, and a repository that declares no CI peer has no
-hosted plane to observe. The observation is read each time and stored nowhere.
+hosted plane to observe. The observation is read each time and stored nowhere. With `rehearsal`,
+the binding's rehearsal peer is read too, and the observation carries its member; the member is
+no entry of `observation_gaps`, so no verdict, gap or next action moves with it.
 """
 
 from __future__ import annotations
@@ -11,6 +13,8 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.mutation.publication.hosted_runs import observe_hosted_runs
+from ethos.adapters.mutation.publication.rehearsal import observe_release_rehearsal
+from ethos.contracts.branch.roles import RELEASE_REHEARSAL_KEY
 from ethos.contracts.codes.gaps import repair_for
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.release.configuration import release_config
@@ -32,6 +36,8 @@ HOSTED_GAPS = {
 OPEN_HOSTED_GAPS = frozenset({"hosted_run_unknown", "hosted_run_running"})
 # The step for a publication declaration that cannot be observed and names no repair.
 _DECLARATION = "repair the publication declaration, then observe again"
+# The rule that names a rehearsal whose state is not a pass; it reports and moves no verdict.
+REHEARSAL_GAP = "release_rehearsal_unproven"
 
 
 def _state(observed: Mapping[str, object]) -> str:
@@ -40,12 +46,17 @@ def _state(observed: Mapping[str, object]) -> str:
     return state if state == "passed" or state in HOSTED_GAPS else "unknown"
 
 
-def hosted_observation(root: Path, head: str) -> dict[str, object]:
-    """Read each CI peer's runs of one exact commit and name every peer that did not pass."""
+def hosted_observation(root: Path, head: str, *, rehearsal: bool = False) -> dict[str, object]:
+    """Read each CI peer's runs of one exact commit and name every peer that did not pass.
+
+    With `rehearsal`, the rehearsal member is read from the peer the binding names, when it
+    names one; the member states its own gap and leaves the observation's facts untouched.
+    """
     try:
-        topology = publication_topology(root, release_config(root))
+        declared = release_config(root)
+        topology = publication_topology(root, declared)
     except ValueError as error:
-        topology = {"required_gaps": [str(error)]}
+        topology, declared = {"required_gaps": [str(error)]}, {}
     invalid = string_sequence(topology["required_gaps"])
     if invalid:
         # The topology's own repair comes first, then the first repair that the registry holds
@@ -55,16 +66,17 @@ def hosted_observation(root: Path, head: str) -> dict[str, object]:
         step = str(topology.get("next_action") or "") or registered or _DECLARATION
         observed = {"head": head, "state": "topology_invalid", "peers": {}}
         return {**observed, "observation_gaps": invalid, "next_action": step}
+    remotes = cast("list[dict[str, object]]", topology["remotes"])
     peers = {
         str(peer["id"]): observe_hosted_runs(
             root, str(peer["git_remote"]), str(peer["provider"]), head
         )
-        for peer in cast("list[dict[str, object]]", topology["remotes"])
+        for peer in remotes
         if "ci_cd" in string_sequence(peer["capabilities"])
     }
     states = {peer: _state(observed) for peer, observed in peers.items()}
     found = set(states.values())
-    return {
+    observation: dict[str, object] = {
         "head": head,
         "state": next((state for state in HOSTED_GAPS if state in found), "passed")
         if peers
@@ -78,3 +90,33 @@ def hosted_observation(root: Path, head: str) -> dict[str, object]:
             if read == state
         ],
     }
+    member = _rehearsal_member(root, head, declared, remotes) if rehearsal else None
+    return observation if member is None else {**observation, "rehearsal": member}
+
+
+def _rehearsal_member(
+    root: Path,
+    head: str,
+    declared: Mapping[str, object],
+    remotes: list[dict[str, object]],
+) -> dict[str, object] | None:
+    """Read the rehearsal of the peer the binding names; a binding that names none has none."""
+    release = declared.get("release")
+    entry = release.get(RELEASE_REHEARSAL_KEY) if isinstance(release, dict) else None
+    peer_id = entry.get("peer") if isinstance(entry, dict) else None
+    peer = next(
+        (peer for peer in remotes if isinstance(peer_id, str) and peer.get("id") == peer_id),
+        None,
+    )
+    if peer is None:
+        return None
+    read = observe_release_rehearsal(root, str(peer["git_remote"]), str(peer["provider"]), head)
+    member = {
+        "peer": peer_id,
+        "state": read["state"],
+        "run": read["run"],
+        "attempt": read["attempt"],
+    }
+    if read["state"] != "passed":
+        member["gap"] = f"{REHEARSAL_GAP}:{read['state']}"
+    return member

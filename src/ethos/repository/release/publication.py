@@ -29,12 +29,14 @@ _ALLOWED_CAPABILITIES = frozenset((*_REQUIRED_CAPABILITIES, "ci_cd"))
 PROPOSAL_REF = "proposal_ref"
 LEGACY_ROLE_REF = "legacy_role_ref"
 _BRANCH_PUBLICATION_ROLES = frozenset((ROLE_ACCEPTED_ROOT, PROPOSAL_REF, ROLE_RELEASE_ROOT))
-_RELEASE_PUBLICATION = "release_publication"
+ROLE_RELEASE_PUBLICATION = "release_publication"
 _TRANSPORT_PUBLICATION = "object_transport"
 _REVIEW_OBJECT_ROLES = frozenset((PROPOSAL_REF, LEGACY_ROLE_REF, _TRANSPORT_PUBLICATION))
 # The roles of a release ref: the release branch and a release tag.
-RELEASE_REF_ROLES = frozenset((ROLE_RELEASE_ROOT, _RELEASE_PUBLICATION))
-_REPOSITORY_PROOF_ROLES = frozenset((ROLE_ACCEPTED_ROOT, ROLE_RELEASE_ROOT, _RELEASE_PUBLICATION))
+RELEASE_REF_ROLES = frozenset((ROLE_RELEASE_ROOT, ROLE_RELEASE_PUBLICATION))
+_REPOSITORY_PROOF_ROLES = frozenset(
+    (ROLE_ACCEPTED_ROOT, ROLE_RELEASE_ROOT, ROLE_RELEASE_PUBLICATION)
+)
 
 
 def publication_proof_selection(role: str) -> str:
@@ -64,7 +66,7 @@ def publication_ref_role(
     if target_ref.startswith("refs/tags/"):
         tag = target_ref.removeprefix("refs/tags/")
         if any(fnmatchcase(tag, pattern) for pattern in release_tags):
-            return "tag", _RELEASE_PUBLICATION, True
+            return "tag", ROLE_RELEASE_PUBLICATION, True
         allowed = any(fnmatchcase(tag, pattern) for pattern in transport_tags)
         return "tag", _TRANSPORT_PUBLICATION if allowed else ROLE_OTHER, allowed
     return "unknown", ROLE_OTHER, False
@@ -335,7 +337,7 @@ def _topology(
         "next_action": "ethos lane repair-paradigm --apply --json" if retired else "",
         "ref_admission": {
             "branch_roles": sorted(_BRANCH_PUBLICATION_ROLES),
-            "tag_role": _RELEASE_PUBLICATION,
+            "tag_role": ROLE_RELEASE_PUBLICATION,
             "allowed_effect": "git.ref.compare-and-swap",
         },
         "remotes": list(peers),

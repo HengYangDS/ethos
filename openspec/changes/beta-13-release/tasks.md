@@ -60,10 +60,16 @@
 
 - [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review covers
       every changed path of the lane and each of its comments has a verdict.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
       reads a path the lane changes. Done when none reports a finding on the committed head.
-- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate that it runs on the committed head.
+      Evidence: at `e2990c8a0` (tree `34cd4ee8`) the static checks passed at 12:49, and the full
+      pre-check under its own host ticket (queued 12:50:12, admitted 12:53:32, released 13:02:22)
+      ran 110 of 521 test files: 1,713 passed, 1 skipped, no finding.
+- [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
+      every gate that it runs on the committed head. Evidence: at `e2990c8a0` the tier's 27 gates
+      passed one at a time as light work (13:00:07 to 13:02:51), and `ethos prove --readiness
+      --execute` under its own ticket (admitted 13:03:23, released 13:04:17) passed 28 gates with
+      6 not run and no gap.
 
 ## Workflow follow-up
 

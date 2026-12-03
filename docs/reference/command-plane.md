@@ -55,6 +55,14 @@ first names the peer that decided, and the next action is its repair. An unknown
 own next action under `data.hosted_observation.peers`: the query that failed, or a step by hand.
 A repository that declares no CI peer has no hosted plane: the result passes in the state
 `no_ci_peer`, and `summary.ci_peers` is 0. The observation is read each time and recorded nowhere.
+A release binding that names a rehearsal peer under `[release.rehearsal]` states that peer's
+rehearsal of the same head under `data.hosted_observation.rehearsal`, at the explicit observation
+and at the probe of a release tag: the newest dispatched run of the commit that ran the release
+rehearsal's verdict job, its state (`passed`, `failed`, `running`, `missing` or `unknown`), its run
+and attempt, and the gap `release_rehearsal_unproven:<state>` for every state but `passed`. A
+binding that names none costs no forge read, and the landing preview, the probe of the release
+branch and an apply carry no member. The member is a report: no verdict, required gap or next
+action of the observation changes with it.
 `ethos land --json` states the same observation of the lane head under `data.hosted_observation`,
 and so does the probe of the release branch or a release tag for its proof head. Neither refuses
 anything for it; an apply does not read it.

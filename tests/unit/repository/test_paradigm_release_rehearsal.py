@@ -32,7 +32,10 @@ def _gaps(root: Path, release_toml: str) -> list[ParadigmGap]:
     report = paradigm_report(root, {**CONFORMING, _BINDING: release_toml})
     raw_gaps = report["gaps"]
     assert isinstance(raw_gaps, list)
-    gaps = [ParadigmGap(**gap) for gap in raw_gaps]  # type: ignore[misc]
+    gaps = [
+        ParadigmGap(str(gap["obligation"]), str(gap["carrier"]), str(gap["repair"]))
+        for gap in raw_gaps
+    ]
     return [gap for gap in gaps if gap.obligation == "release-binding"]
 
 

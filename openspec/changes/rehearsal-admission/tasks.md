@@ -36,7 +36,7 @@
 
 ## 4. Documents and budgets
 
-- [ ] 4.1 State the member in the reference's sections on the hosted observation, add the
+- [x] 4.1 State the member in the reference's sections on the hosted observation, add the
       changelog entry, and restate the release table's key-set requirement once
       `release-predecessors` is archived. Done when Prettier, the documentation registry, the
       carried-page tests and `openspec validate rehearsal-admission --strict` pass.

@@ -12,6 +12,19 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- `ethos publish --observe-hosted --json` states a head's release rehearsal when
+  `.ethos/release.toml` names one under `[release.rehearsal]`: the newest dispatched run of that
+  commit on that peer that ran the `release rehearsal` verdict job, under
+  `data.hosted_observation.rehearsal`, with its state (`passed`, `failed`, `running`, `missing`
+  or `unknown`), its run and attempt, and the gap `release_rehearsal_unproven:<state>` for every
+  state but `passed`. The probe of a release tag states it too; the landing preview, the probe of
+  the release branch and an apply read none. The paradigm reports a table that names no declared
+  `ci_cd` peer, or holds a key other than `peer`, as `release-binding`. The rule
+  `release_rehearsal_unproven` is listed as reporting, so the member moves no verdict, required
+  gap or next action.
+
 ## [0.2.0-beta.13] - 2026-12-05
 
 ### Added

@@ -40,7 +40,7 @@
       changelog entry, and restate the release table's key-set requirement once
       `release-predecessors` is archived. Done when Prettier, the documentation registry, the
       carried-page tests and `openspec validate rehearsal-admission --strict` pass.
-- [ ] 4.2 Measure the source budget on the patch. Done when the report states product, tests and
+- [x] 4.2 Measure the source budget on the patch. Done when the report states product, tests and
       tools against the planned 200, 170 and 0.
 
 ## 5. Lane, hosted run and owner

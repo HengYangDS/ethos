@@ -30,7 +30,7 @@
 - [x] 3.2 Add the member to `hosted_observation` behind one argument and pass it from the two
       callers. Done when 3.1 passes, a clean entry of two CI peers with the member stays under
       the inline bound, and the publication operation module stays under 500 effective lines.
-- [ ] 3.3 Register `release_rehearsal_unproven` with its meaning and repair, and list the rule in
+- [x] 3.3 Register `release_rehearsal_unproven` with its meaning and repair, and list the rule in
       the paradigm's reporting list. Done when the gap registry's test passes and a test shows
       that the probe's refusing branch does not run while the name is listed.
 

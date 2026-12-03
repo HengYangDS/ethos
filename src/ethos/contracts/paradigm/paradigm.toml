@@ -15,6 +15,7 @@ retained_roots = ["docs/archive/", "evidence/"]
 # that reported it, with its repair. An obligation shipped through beta.10 and absent here is armed.
 reporting = [
   "identifier-source",
+  "release-rehearsal",
   "package-docstring",
   "retained-step-platform",
   "staged-openspec-tree",

@@ -6,6 +6,9 @@ import json
 import subprocess
 from typing import TYPE_CHECKING
 
+from ethos.application.publication.hosted import REHEARSAL_OBLIGATION
+from ethos.contracts.codes.gaps import repair_for
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.ethos_cli_runner import full_result
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import adopt_and_commit
@@ -260,3 +263,14 @@ def test_a_release_tag_probe_states_the_rehearsal_and_moves_nothing(
         "release_rehearsal_unproven:missing",
     )
     assert _settled(missing) == _settled(before)
+
+
+def test_the_rehearsal_rule_is_listed_as_reporting_and_refuses_nothing() -> None:
+    """The rule sits in the paradigm's reporting list: armed is false and its gap has a repair.
+
+    The probe's refusing branch is gated on `armed`, so while the name is listed it cannot run;
+    the tag-probe cases above pin that no verdict, gap or next action moves with the member.
+    """
+    paradigm = load_repository_paradigm()
+    assert not paradigm.armed(REHEARSAL_OBLIGATION)
+    assert repair_for("release_rehearsal_unproven")

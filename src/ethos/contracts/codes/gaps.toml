@@ -1331,6 +1331,7 @@ release_package_store_invalid = { owner = "adapters.repo" }
 release_qualification_missing = { owner = "adapters.repo" }
 release_ref_move_no_ref_intent = { owner = "adapters.admission" }
 release_ref_prestate_stale = { owner = "adapters.mutation" }
+release_rehearsal_unproven = { owner = "application.publication", detail = "the value that follows the colon", meaning = "The observed head's release rehearsal is not proven by a passing dispatch.", repair = "dispatch the rehearsal of the head, then observe again" }
 release_request_actor_mismatch = { owner = "adapters.mutation" }
 release_request_binding_invalid = { owner = "adapters.mutation" }
 release_request_collision = { owner = "adapters.mutation" }

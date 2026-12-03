@@ -186,6 +186,29 @@ def test_a_refused_answer_states_unknown_with_its_gap(
     assert "authentication" not in str(observation)
 
 
+def test_a_table_naming_an_unresolvable_peer_states_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A table whose peer this binding does not declare states unknown and reads no forge."""
+    repo, head = _repository(tmp_path)
+    binding = repo / ".ethos/release.toml"
+    binding.write_text(
+        binding.read_text(encoding="utf-8") + '\n[release.rehearsal]\npeer = "nowhere"\n',
+        encoding="utf-8",
+    )
+    commands = recorded_forge(monkeypatch, _passed_answers(head))
+    member = _observe(repo)["data"]["hosted_observation"]["rehearsal"]
+    assert (member["peer"], member["state"], member["run"], member["attempt"]) == (
+        "nowhere",
+        "unknown",
+        None,
+        None,
+    )
+    assert member["gap"] == "release_rehearsal_unproven:unknown"
+    # No peer to read: the observation costs the two CI peers' listings and nothing more.
+    assert len(commands) == 2
+
+
 def test_without_the_opt_in_no_command_runs_for_a_rehearsal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

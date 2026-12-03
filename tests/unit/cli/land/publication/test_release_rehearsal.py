@@ -215,6 +215,24 @@ def test_a_row_of_another_commit_is_unknown(
     )
 
 
+def test_a_row_without_a_usable_creation_time_is_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A row whose creation time is absent or not ISO 8601 cannot order the head's runs."""
+    row = run_row("passed")
+    del row["createdAt"]
+    observed = _observe(tmp_path, monkeypatch, ([row], [job_row("passed")]))
+    assert (observed["state"], observed["reason"]) == (
+        "unknown",
+        "provider_answer_unusable",
+    )
+    observed = _observe(tmp_path, monkeypatch, ([run_row("passed", created="yesterday")], []))
+    assert (observed["state"], observed["reason"]) == (
+        "unknown",
+        "provider_answer_unusable",
+    )
+
+
 def test_an_unknown_word_is_unknown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A status or conclusion outside the reader's table states nothing."""
     observed = _observe(tmp_path, monkeypatch, ([run_row("reviewing")], []))

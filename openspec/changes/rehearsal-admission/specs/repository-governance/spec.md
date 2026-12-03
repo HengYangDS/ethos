@@ -5,8 +5,8 @@
 Where the release binding names a rehearsal peer, the explicit hosted observation SHALL state the
 rehearsal of the observed head: the newest dispatched run of that commit on that peer that ran
 the rehearsal's verdict job, with that job's conclusion as its state. An answer that cannot be
-used SHALL be `unknown`, never a pass. The reading SHALL record nothing, SHALL mint no authority
-and SHALL NOT change the observation's verdict, gaps or next action.
+used SHALL be `unknown`, never a pass. The reading SHALL record nothing, mint no authority and
+change no verdict, gaps or next action.
 
 #### Scenario: The newest rehearsal passed
 
@@ -43,6 +43,13 @@ and SHALL NOT change the observation's verdict, gaps or next action.
 
 - **WHEN** the release binding declares no rehearsal table
 - **THEN** the observation carries no rehearsal and no provider command runs for one.
+
+#### Scenario: The table names no declared peer
+
+- **WHEN** the binding's rehearsal table names no peer, names one this binding does not declare,
+  or is not a table
+- **THEN** the rehearsal's state is `unknown` and it carries `release_rehearsal_unproven:unknown`
+- **AND** no provider command runs for it.
 
 ### Requirement: The probe of a release tag reports its head's rehearsal
 

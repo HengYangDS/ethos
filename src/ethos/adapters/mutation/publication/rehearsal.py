@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ethos.adapters.mutation.publication.forge import forge_web_repository
@@ -114,31 +115,53 @@ def _rows(root: Path, remote: str, provider: str, head: str) -> _Listed | _Unrea
     return _Listed(url, rows)
 
 
+def _newest_first(
+    rows: list[dict[str, object]], dispatch: object
+) -> list[dict[str, object]] | _Unread:
+    """Return the dispatched rows newest first, or name why their order cannot be read."""
+    dispatched = [row for row in rows if row.get("event") == dispatch]
+    # The newest dispatch decides, so a dispatch whose creation time cannot be read states
+    # nothing rather than sorting last and letting an older run answer for the head.
+    if any(_created(row) is None for row in dispatched):
+        return _UNUSABLE, _BY_HAND[_UNUSABLE]
+    dispatched.sort(key=lambda row: str(row.get("createdAt")), reverse=True)
+    return dispatched
+
+
+def _verdict_state(root: Path, provider: str, url: str, run: str) -> str | _Unread | None:
+    """Read the run's verdict job: its state, None when it ran no rehearsal, or why unread."""
+    command = tuple(part.format(url=url, run=run) for part in _READERS[provider][1].split())
+    jobs = provider_rows(root, provider, command, url, key="jobs")
+    if jobs is None:
+        return "provider_query_failed", shlex.join(command)
+    verdict = next((job for job in jobs if _is_verdict(job)), None)
+    if verdict is None or _state(verdict) == "skipped":
+        return None
+    state = _state(verdict)
+    return (state) if state != "unknown" else (_UNUSABLE, _BY_HAND[_UNUSABLE])
+
+
 def _rehearsal(
     root: Path, provider: str, url: str, rows: list[dict[str, object]]
 ) -> dict[str, object] | _Unread:
     """Inspect dispatched runs newest first until one ran the verdict job; its verdict decides."""
-    _listing, reading, identity, _commit, dispatch = _READERS[provider]
-    dispatched = [row for row in rows if row.get("event") == dispatch]
-    dispatched.sort(key=lambda row: str(row.get("createdAt") or ""), reverse=True)
-    for row in dispatched:
+    _listing, _reading, identity, _commit, dispatch = _READERS[provider]
+    newest = _newest_first(rows, dispatch)
+    if isinstance(newest, tuple):
+        return newest
+    for row in newest:
         run, attempt = str(row[identity]), row.get("attempt")
         state = _state(row)
         if state == "unknown":
             return _UNUSABLE, _BY_HAND[_UNUSABLE]
         if state == "running":
             return {"state": "running", "run": run, "attempt": attempt}
-        command = tuple(part.format(url=url, run=run) for part in reading.split())
-        jobs = provider_rows(root, provider, command, url, key="jobs")
-        if jobs is None:
-            return "provider_query_failed", shlex.join(command)
-        verdict = next((job for job in jobs if _is_verdict(job)), None)
-        if verdict is None or _state(verdict) == "skipped":
+        verdict = _verdict_state(root, provider, url, run)
+        if isinstance(verdict, tuple):
+            return verdict
+        if verdict is None:
             continue
-        verdict_state = _state(verdict)
-        if verdict_state == "unknown":
-            return _UNUSABLE, _BY_HAND[_UNUSABLE]
-        return {"state": verdict_state, "run": run, "attempt": attempt}
+        return {"state": verdict, "run": run, "attempt": attempt}
     return {"state": "missing", "run": None, "attempt": None}
 
 
@@ -150,6 +173,17 @@ def _unknown(nothing: dict[str, object], reason: str, action: str) -> dict[str, 
 def _is_verdict(job: dict[str, object]) -> bool:
     """Return whether a job row names the rehearsal's verdict job."""
     return str(job.get("name") or "") in _VERDICT
+
+
+def _created(row: dict[str, object]) -> datetime | None:
+    """Return a row's creation time, or None when it states none or not as ISO 8601."""
+    value = row.get("createdAt")
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 def _word(row: dict[str, object]) -> str:

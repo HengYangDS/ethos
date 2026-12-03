@@ -25,7 +25,25 @@ historical bindings are governed by the [distribution specification](openspec/sp
   commit. A rehearsal publishes, tags and lands nothing. `nox -s release_journey` takes
   `--rehearse <directory>` in place of `--tag`: the subject is the build leg's archive, admitted
   only by the digest that the run's checksum file lists for its published name and that the run's
-  Mise declaration carries, and its class in the journey's receipt is `rehearsed`.
+  Mise declaration carries, and its class in the journey's receipt is `rehearsed`. The rehearsal
+  refuses by name an untrusted head, a version that has a tag, an invalid changelog entry and a
+  dirty or stale checkout.
+- A repository adopted with only its release branch can create its accepted branch while the hook
+  is armed. The reference-transaction hook admits that one creation when the branch is absent from
+  the ref store of the checkout's own repository, the new value is the release head, the checkout
+  is clean at that commit, no candidate branch exists, the head carries a readable policy source,
+  and each declared remote has only Git's default fetch refspec and no tracking ref of the branch.
+  A condition that cannot be read refuses, an entry that Git cannot resolve counts as present, and
+  a caller that sets `GIT_COMMON_DIR` is refused. On such a release root `ethos status` names the
+  creation as the next step, after a fetch where a remote is configured; before, it stopped at
+  `candidate_branch_missing`. The creation needs no proof and writes no record; the first landing
+  onto the branch is proved as every landing is.
+- The preview of `ethos hook retire-supply --release-absent` names in `data.unread` each record
+  whose consumer path is neither a directory nor absent, with the reason: `unanswered` for a place
+  the host does not let it look at, `dangling_link`, or `not_a_directory`. Such a record stays and
+  is never planned. The cleanup that ends `ethos hook install` names such a consumer in `unread`
+  too, and one whose selection it could not read as `selection_unread`. The entry of
+  0.2.0-beta.12 stated these lines, which that release does not have.
 
 ### Changed
 
@@ -81,8 +99,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - This repository's audit policy no longer accepts its two picomatch copies, the 4.0.5 that npm
   12.2.3 bundles and the 2.3.2 that markdownlint-cli2 reaches: GHSA-fc5q-39xc-vjpf, the advisory
   they answered, was withdrawn, and the native audit no longer reports it. The acceptances of the
-  glob 13.0.6 and minimatch 10.2.5 that npm bundles follow the lock to the OpenSpec move below and
-  to the cross-spawn and tar overrides under Security, with the same expiry, 2026-12-17. Three
+  glob 13.0.6 and minimatch 10.2.5 that npm bundles, which expired at the start of 2026-12-03 in
+  0.2.0-beta.12, are renewed through 2026-12-16 and follow the lock to the OpenSpec move below and
+  to the cross-spawn and tar overrides under Security. Three
   advisories of 2026-12-01 (UTC) name copies in that bundle and have no acceptance,
   GHSA-qxr8-q827-836c for that glob, GHSA-c859-jr93-m5j4 for that minimatch and GHSA-25mm-r35j-6hgm
   for its tar 7.5.22: while npm 12.2.3 is the registry's latest, the audit reports them and does not
@@ -102,9 +121,56 @@ historical bindings are governed by the [distribution specification](openspec/sp
   shows it before the proof. And `.agents/skills/.openspec-target` keeps no skill as the user's in
   OpenSpec 2.2: when it lists a tool, every OpenSpec skill package under the Skills root is
   OpenSpec's, now including one named `openspec`, a skill that 2.2 adds.
+- On macOS and Linux, a trust-anchor file or directory whose permissions ETHOS cannot restrict to
+  the current user is refused with `git_object_trust_anchor_protection_failed:<reason>`; before,
+  the operating system's error was raised as it came.
+- During a proof, each gate that makes a scratch directory of its own makes it inside the scratch
+  root of its run of gates, which carries the owner mark where the run declares an actor and holds
+  a host ticket, and which is removed when the run ends. Outside a proof the directory is still
+  made under the temporary root. Before, six gate adapters made theirs directly under the host's
+  temporary root, named by a product prefix and by no owner.
+- The gap code `schema_retired` leaves with its only producer: the schema check no longer refuses
+  a repository that holds the retired `system/schemas/kernel/capability-profile.schema.json`.
+- The product design contract states that rules bind roles: legislator, author, verifier and
+  approver are roles that a person, an agent or a team may hold, a record states each role's
+  holder or that there is none, and keeping author and approver apart is a target. It also names
+  the release binding, `.ethos/release.toml`, as the map from branch names to roles, with
+  `work/*`, `proposal/*`, `dev` and `main` as the default names. The product still reads no such
+  map, and the names stay fixed (known defect `contract-maps-branch-names-product-fixes-them`).
+- 0.2.0-beta.13 upgrades directly from 0.2.0-beta.12. `ethos lane upgrade-from` reads 14 subjects
+  on the releasing host, and every one has selected that release: 12 pin it on their accepted
+  branch and 2 select it alone. 6 consumer records could not be read. The release binding records
+  the set under `[release.upgrade_from]`. The hosted journey upgrades from 0.2.0-beta.12 on macOS
+  arm64, Linux x64 and Linux arm64. The release keeps result schema 3.
+- The paradigm's reporting list holds four obligations: `identifier-source`, `package-docstring`,
+  `staged-openspec-tree` and `retained-step-platform`, which enters with this release. No
+  obligation was armed. One gap code enters, `host_platform_unsupported`, with the removal of
+  Windows; six leave, the five named with that removal and `schema_retired`. As in the previous
+  entry, no total of obligations is printed.
+- Not qualified by this beta:
+  - a receipted rollback from a declared pin and a pin followed across landings, each reported by
+    the journey as `not_qualified`;
+  - interruption recovery and uninstall while a consumer runs, which the journey reports as
+    `not_qualified`;
+  - GitLab-hosted CI and GitLab publication, which are not 0.2.0 preconditions, and the Homebrew
+    channel, which 0.2.0 does not qualify.
+- Known open defects are kept in `defects/`, one file each, with the earliest release known to
+  have the defect and its workaround: 76 are open at this release's head, 14 of them entered since
+  0.2.0-beta.12. Four close with this release: `closeout-refuses-pre-adoption-release-mirror`,
+  `retag-preview-ready-on-unborn-checkout` and `picomatch-advisory-unfixed` by the changes stated
+  here, and `host-leave-refused-while-a-reader-has-the-file-open-on-windows` with Windows.
 
 ### Fixed
 
+- `ethos land --retag` re-creates a release tag from the accepted branch's head as well as from its
+  mapped commit: a tag is planned when the asking checkout's head is the mapped commit, or is the
+  accepted branch's head with the mapped commit among its ancestors. Any other checkout, an unborn
+  one included, is refused with `release_retag_checkout_unrelated` at the preview as at the apply;
+  this closes the known defect `retag-preview-ready-on-unborn-checkout`, whose preview answered
+  `ready_to_retag`. A batch of tags on different commits is planned and applied under one plan
+  digest and bound to the head it was asked from, so a checkout moved during the batch stops the
+  next tag before its ref moves. A batch that a refusal stops reports its moved tags under
+  `planned`, each with its receipt, and the rest under `refused` with the refusal's gaps.
 - The JavaScript behavior gate no longer refuses a raw coverage file that holds a negative count.
   V8 counts the runs of a block in a signed 32-bit integer that wraps, so a block that ran `2**31`
   times or more in one test process is recorded with a negative count, and the gate blocked such
@@ -199,11 +265,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   accepted and has no effect, a known defect of this release. A repository at a scanned root that
   names an installation is recorded as its consumer first, so a moved repository keeps what it
   selects. This closes the known open defect of 0.2.0-beta.11 that no command releases an absent
-  consumer. Without the switch the command plans and applies what it did. A record whose consumer
-  path is neither a directory nor absent stays, and the preview names it in `data.unread` with the
-  reason: `unanswered` for a place the host does not let it look at, `dangling_link`, or
-  `not_a_directory`. The cleanup of `ethos hook install` names such a consumer in `unread` too,
-  and one whose selection it could not read as `selection_unread`.
+  consumer. Without the switch the command plans and applies what it did.
 - `ethos prove --execute` reports what its gates left in the lane as `data.footprint`: the files
   and bytes that appeared or changed under the evidence and artifact homes of the artifact
   topology, the new names under `build/runtime/work`, and each new nontracked root, read before

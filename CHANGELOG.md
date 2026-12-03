@@ -124,11 +124,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - On macOS and Linux, a trust-anchor file or directory whose permissions ETHOS cannot restrict to
   the current user is refused with `git_object_trust_anchor_protection_failed:<reason>`; before,
   the operating system's error was raised as it came.
-- During a proof, each gate that makes a scratch directory of its own makes it inside the scratch
-  root of its run of gates, which carries the owner mark where the run declares an actor and holds
-  a host ticket, and which is removed when the run ends. Outside a proof the directory is still
-  made under the temporary root. Before, six gate adapters made theirs directly under the host's
-  temporary root, named by a product prefix and by no owner.
+- In a run of gates, each gate that makes a scratch directory of its own makes it inside the
+  run's scratch root, which carries the owner mark where the run declares an actor and holds a host
+  ticket, and which ends with the run's runner, or with the process at the latest. Outside a run of
+  gates the directory is still made under the temporary root. Before, six gate adapters made theirs
+  directly under the host's temporary root, named by a product prefix and by no owner.
 - The gap code `schema_retired` leaves with its only producer: the schema check no longer refuses
   a repository that holds the retired `system/schemas/kernel/capability-profile.schema.json`.
 - The product design contract states that rules bind roles: legislator, author, verifier and
@@ -147,6 +147,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   obligation was armed. One gap code enters, `host_platform_unsupported`, with the removal of
   Windows; six leave, the five named with that removal and `schema_retired`. As in the previous
   entry, no total of obligations is printed.
+- The release gate's rows by state at this release's base (`dev` at `1018883ab`): of 43 rows, 20
+  have landed, 3 have their first slice landed, 4 are active, 1 is drafted and 15 are open, and
+  `residue-class` left 0.2.0 under DR-0035 on 2026-12-03. Of the nine rows of this beta,
+  `release-rehearsal` landed; `fast-tier`, `gate-environment` and `rollback-after-repair` landed
+  their first slice; `store-retention`, `proof-output-scratch` and `rehearsal-admission` are
+  active; `release-provenance` is open.
 - Not qualified by this beta:
   - a receipted rollback from a declared pin and a pin followed across landings, each reported by
     the journey as `not_qualified`;
@@ -155,8 +161,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   - GitLab-hosted CI and GitLab publication, which are not 0.2.0 preconditions, and the Homebrew
     channel, which 0.2.0 does not qualify.
 - Known open defects are kept in `defects/`, one file each, with the earliest release known to
-  have the defect and its workaround: 76 are open at this release's head, 14 of them entered since
-  0.2.0-beta.12. Four close with this release: `closeout-refuses-pre-adoption-release-mirror`,
+  have the defect and its workaround: 76 are open at this release's head. 13 entered since
+  0.2.0-beta.12, and one open entry was narrowed to macOS and Linux under a new name. Four close
+  with this release: `closeout-refuses-pre-adoption-release-mirror`,
   `retag-preview-ready-on-unborn-checkout` and `picomatch-advisory-unfixed` by the changes stated
   here, and `host-leave-refused-while-a-reader-has-the-file-open-on-windows` with Windows.
 

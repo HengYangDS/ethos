@@ -16,6 +16,13 @@
       recorded here; the line of the previous entry for a change made after its tag stands in this
       entry; and the entry states the law by state, the result of the copies run and where the known
       open defects are kept with their count at the lane head.
+      The census's five uncertain findings: `fast-forward-prestate-identity` is left out, since
+      the entry states its closeout repair under Fixed and its task states belong to that Change
+      (design, Non-Goals); the gate scratch makers are stated under Changed; the entries added to
+      and closed in `defects/` are stated by count and by name; the removal of `schema_retired`
+      is stated under Changed; of the rehearsal's further refusals and options, the refusals are
+      stated and `--download-prefix` and `--version-file` are left out, since they are inputs
+      that ETHOS's own workflow passes to its asset assembly and no user sets.
 - [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head against the committed `[release.upgrade_from]`, and the entry names the
       release with that command's counts of subjects and of unread records. Evidence: lane
@@ -34,7 +41,7 @@
 - [x] 1.5 Read the second reader's nine findings against `dev` and the existing entries (design
       decision 3). Done when each that still stands is an entry under `defects/` with its `since`,
       each that does not is struck with the reading that showed it, and the repair of the gate
-      scratch makers that landed in `ec3456aad` is stated in the entry. Evidence: lane commit
+      scratch makers that landed with `ec3456aad` is stated in the entry. Evidence: lane commit
       `cbe89cecd`. Three readers read the nine against `dev` at `1018883ab` on 2026-12-03. Seven
       stand and are entries: the retirement of a landed lane that holds a nontracked path, the
       signature repair of a lane's own commit, the install smoke's leftover wheel, a caught
@@ -45,7 +52,9 @@
       The refusal of `ethos lane project --apply` in a copy is the write admission's runtime
       binding (`adapters/repo/runtime/binding.py`), which a candidate that the copy does not
       select cannot meet; the copies run applies the preview's patch. The scratch makers' line
-      is under Changed.
+      is under Changed; their code is in `08e37ec28`, `594ea6e30` and `86f60f47b`. The review of
+      2026-12-03 found the install smoke's entry overstated (it refuses a leftover wheel and
+      never installs it); the entry now states the refusal.
 
 ## 2. Acceptance
 

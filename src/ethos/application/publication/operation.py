@@ -19,6 +19,7 @@ from ethos.adapters.mutation.publication.retirement import proposal_retirement_f
 from ethos.adapters.repo.git import current_head
 from ethos.application.publication.hosted import OPEN_HOSTED_GAPS
 from ethos.application.publication.hosted import hosted_observation
+from ethos.application.publication.hosted import refuse_unproven_rehearsal
 from ethos.application.publication.inspection import blocked_publication_action
 from ethos.application.publication.inspection import observe_publication
 from ethos.application.publication.inspection import publication_readiness_result
@@ -295,7 +296,8 @@ def _release_observation(
         return result
     rehearsal = ROLE_RELEASE_PUBLICATION in roles
     observed = hosted_observation(root, context.proof_head, rehearsal=rehearsal)
-    return result.replace(data={**result.data, "hosted_observation": observed})
+    result = result.replace(data={**result.data, "hosted_observation": observed})
+    return refuse_unproven_rehearsal(result, observed) if rehearsal else result
 
 
 def _publication_result(

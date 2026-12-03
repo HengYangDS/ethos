@@ -9,6 +9,7 @@ no entry of `observation_gaps`, so no verdict, gap or next action moves with it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import cast
 
@@ -16,13 +17,15 @@ from ethos.adapters.mutation.publication.hosted_runs import observe_hosted_runs
 from ethos.adapters.mutation.publication.rehearsal import observe_release_rehearsal
 from ethos.contracts.branch.roles import RELEASE_REHEARSAL_KEY
 from ethos.contracts.codes.gaps import repair_for
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.release.configuration import release_config
 from ethos.repository.release.publication import publication_topology
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from pathlib import Path
+
+    from ethos.result import EthosResult
 
 # The gap that names each peer state other than a pass, in the order that decides the whole
 # observation: a peer that failed or holds no run decides it, and one that is not readable or
@@ -36,8 +39,9 @@ HOSTED_GAPS = {
 OPEN_HOSTED_GAPS = frozenset({"hosted_run_unknown", "hosted_run_running"})
 # The step for a publication declaration that cannot be observed and names no repair.
 _DECLARATION = "repair the publication declaration, then observe again"
-# The rule that names a rehearsal whose state is not a pass; it reports and moves no verdict.
+# The rule that names a rehearsal whose state is not a pass, and the obligation that arms it.
 REHEARSAL_GAP = "release_rehearsal_unproven"
+REHEARSAL_OBLIGATION = "release-rehearsal"
 
 
 def _state(observed: Mapping[str, object]) -> str:
@@ -120,3 +124,17 @@ def _rehearsal_member(
     if read["state"] != "passed":
         member["gap"] = f"{REHEARSAL_GAP}:{read['state']}"
     return member
+
+
+def refuse_unproven_rehearsal(result: EthosResult, observed: Mapping[str, object]) -> EthosResult:
+    """Refuse a non-passing rehearsal only while the rule is armed; listed, it reports."""
+    member = observed.get("rehearsal")
+    if not isinstance(member, Mapping) or member.get("state") == "passed":
+        return result
+    if not load_repository_paradigm().armed(REHEARSAL_OBLIGATION):
+        return result
+    return result.replace(
+        verdict="block",
+        required_gaps=(*result.required_gaps, str(member.get("gap") or "")),
+        next_action=repair_for(REHEARSAL_GAP),
+    )

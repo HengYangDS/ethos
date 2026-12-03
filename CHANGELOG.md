@@ -12,6 +12,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0-beta.13] - 2026-12-05
+
 ### Added
 
 - The hosted workflow rehearses a release before its tag. A dispatch with `rehearse_head` set to

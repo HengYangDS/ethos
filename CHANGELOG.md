@@ -126,9 +126,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   the operating system's error was raised as it came.
 - In a run of gates, each gate that makes a scratch directory of its own makes it inside the
   run's scratch root, which carries the owner mark where the run declares an actor and holds a host
-  ticket, and which ends with the run's runner, or with the process at the latest. Outside a run of
-  gates the directory is still made under the temporary root. Before, six gate adapters made theirs
-  directly under the host's temporary root, named by a product prefix and by no owner.
+  ticket, and which is removed with the run's runner, or when the process exits at the latest.
+  Outside a run of gates the directory is still made under the temporary root. Before, six gate
+  adapters made theirs directly under the host's temporary root, named by a product prefix and by
+  no owner.
 - The gap code `schema_retired` leaves with its only producer: the schema check no longer refuses
   a repository that holds the retired `system/schemas/kernel/capability-profile.schema.json`.
 - The product design contract states that rules bind roles: legislator, author, verifier and
@@ -146,25 +147,28 @@ historical bindings are governed by the [distribution specification](openspec/sp
   the governed trees that the releasing host reads, by a reader other than its authors. 14 trees
   were read; that count is the reader's own and was not reconciled with the 14 subjects tree by
   tree. The proof previews of all 14 equal those under 0.2.0-beta.12 in verdict, state, gate count
-  and gap codes; only the plan digest differs. A full proof passed on 12. One tree was previewed
-  only, as it has no accepted branch, and one was not proved, as a drafted Change on its own `dev`
-  gives five gaps that 0.2.0-beta.12 reports the same. 11 of the 12 full proofs ran the candidate
-  from its source environment rather than the built runtime; the reader found no gate in those
-  copies that reads the observer wheel, and did not read the tools that their gates call outside
-  the copy. One full proof failed once on a timing assertion under host load (0.561 s against a
-  limit of 0.55 s) and passed when repeated. New required gaps against 0.2.0-beta.12: 0, for every
-  code. New refusals: 0.
+  and gap codes; only the plan digest differs. A full proof passed on 12. Of the other two, one has
+  no accepted branch and was read by an evidence preview only, and one, whose own `dev` holds a
+  drafted Change, previews five gaps, the same five that 0.2.0-beta.12 reports. 11 of the 12 full
+  proofs ran the candidate from its source environment rather than the built runtime. In those
+  copies the reader found no gate that declares `python-runtime-json` and no file that reads the
+  observer wheel's environment variable, and so judged that they do not need the wheel; it did not
+  read the tools that their gates call outside the copy. One full proof failed once on a timing
+  assertion (0.561 s against a limit of 0.55 s) while the host's load was about 8 to 9, and passed
+  when repeated; the cause was not established. Two other runs stopped on the reader's own launch
+  environment, which the reader then corrected. New required gaps against 0.2.0-beta.12: 0, for
+  every code. New refusals: 0.
 - The paradigm's reporting list holds four obligations: `identifier-source`, `package-docstring`,
   `staged-openspec-tree` and `retained-step-platform`, which enters with this release. No
   obligation was armed. One gap code enters, `host_platform_unsupported`, with the removal of
   Windows; six leave, the five named with that removal and `schema_retired`. As in the previous
   entry, no total of obligations is printed.
 - The release gate's rows by state at this release's base (`dev` at `1018883ab`): of 43 rows, 20
-  have landed, 3 have their first slice landed, 4 are active, 1 is drafted and 15 are open, and
-  `residue-class` left 0.2.0 under DR-0035 on 2026-12-03. Of the nine rows of this beta,
-  `release-rehearsal` landed; `fast-tier`, `gate-environment` and `rollback-after-repair` landed
-  their first slice; `store-retention`, `proof-output-scratch` and `rehearsal-admission` are
-  active; `release-provenance` is open.
+  have landed, 3 have their first slice landed, 4 are active, 1 is drafted and 15 are open. Of the
+  nine rows of this beta, `release-rehearsal` landed; `fast-tier`, `gate-environment` and
+  `rollback-after-repair` landed their first slice; `store-retention`, `proof-output-scratch` and
+  `rehearsal-admission` are active; `release-provenance` is open; and `residue-class` left 0.2.0
+  under DR-0035 on 2026-12-03.
 - Not qualified by this beta:
   - a receipted rollback from a declared pin and a pin followed across landings, each reported by
     the journey as `not_qualified`;
@@ -173,7 +177,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   - GitLab-hosted CI and GitLab publication, which are not 0.2.0 preconditions, and the Homebrew
     channel, which 0.2.0 does not qualify.
 - Known open defects are kept in `defects/`, one file each, with the earliest release known to
-  have the defect and its workaround: 76 are open at this release's head. 13 entered since
+  have the defect and its workaround: 76 are open at this release's head, 13 of them entered since
   0.2.0-beta.12, and one open entry was narrowed to macOS and Linux under a new name. Four close
   with this release: `closeout-refuses-pre-adoption-release-mirror`,
   `retag-preview-ready-on-unborn-checkout` and `picomatch-advisory-unfixed` by the changes stated

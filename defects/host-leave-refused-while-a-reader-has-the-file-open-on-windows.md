@@ -2,7 +2,7 @@
 title = "On Windows a finished host-queue run can report `host_admission_unavailable`"
 state = "closed"
 since = "v0.2.0-beta.11"
-fixed_in = ""
+fixed_in = "v0.2.0-beta.13"
 workaround = "Read the command's own output for its result; the place is free."
 +++
 

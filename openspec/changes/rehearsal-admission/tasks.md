@@ -22,7 +22,7 @@
 
 ## 3. The observation and the rule
 
-- [ ] 3.1 Test the observation: with the opt-in, the explicit observation and the probe of a
+- [x] 3.1 Test the observation: with the opt-in, the explicit observation and the probe of a
       release tag carry the rehearsal member; without it, and at the landing preview and the
       probe of the release branch, no provider command runs for one; in every case the verdict,
       the required gaps and the next action equal those of the same head without the member.

@@ -140,6 +140,10 @@ def test_no_rehearsal_run_states_missing_with_its_gap(
     recorded_forge(monkeypatch, answers)
     before = _observe(repo)
     repo, head = _repository(tmp_path / "opted", opt_in=True)
+    answers = {
+        "gitlab": ([run_row("gitlab", "passed", head=head)], []),
+        "github": ([run_row("github", "passed", head=head)], []),
+    }
     recorded_forge(monkeypatch, answers)
     after = _observe(repo)
     member = after["data"]["hosted_observation"]["rehearsal"]

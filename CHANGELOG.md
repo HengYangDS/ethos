@@ -142,6 +142,18 @@ historical bindings are governed by the [distribution specification](openspec/sp
   branch and 2 select it alone. 6 consumer records could not be read. The release binding records
   the set under `[release.upgrade_from]`. The hosted journey upgrades from 0.2.0-beta.12 on macOS
   arm64, Linux x64 and Linux arm64. The release keeps result schema 3.
+- Before the tag, the candidate of this release (`1018883ab`) was proved on disposable copies of
+  the governed trees that the releasing host reads, by a reader other than its authors. 14 trees
+  were read; that count is the reader's own and was not reconciled with the 14 subjects tree by
+  tree. The proof previews of all 14 equal those under 0.2.0-beta.12 in verdict, state, gate count
+  and gap codes; only the plan digest differs. A full proof passed on 12. One tree was previewed
+  only, as it has no accepted branch, and one was not proved, as a drafted Change on its own `dev`
+  gives five gaps that 0.2.0-beta.12 reports the same. 11 of the 12 full proofs ran the candidate
+  from its source environment rather than the built runtime; the reader found no gate in those
+  copies that reads the observer wheel, and did not read the tools that their gates call outside
+  the copy. One full proof failed once on a timing assertion under host load (0.561 s against a
+  limit of 0.55 s) and passed when repeated. New required gaps against 0.2.0-beta.12: 0, for every
+  code. New refusals: 0.
 - The paradigm's reporting list holds four obligations: `identifier-source`, `package-docstring`,
   `staged-openspec-tree` and `retained-step-platform`, which enters with this release. No
   obligation was armed. One gap code enters, `host_platform_unsupported`, with the removal of

@@ -2,8 +2,13 @@
 
 ## 1. Release entry
 
-- [ ] 1.1 Move the product version to 0.2.0-beta.13. Done when the lane's `ethos --version` reports
-      0.2.0-beta.13 and the tests that read the version or the changelog pass.
+- [x] 1.1 Move the product version to 0.2.0-beta.13. Done when the lane's `ethos --version` reports
+      0.2.0-beta.13 and the tests that read the version or the changelog pass. Evidence: lane
+      commit `978b87aa8`; at `cbe89cecd` the lane's own source, `python -m ethos.cli --version`,
+      reports `ethos 0.2.0-beta.13` (the `ethos` console re-executes in the runtime that the
+      repository selects, built from `dev`); the test files that read `VERSION`, the changelog or
+      `defects/` passed: `test_changelog.py`, `test_policy_attestation.py`, `test_pin.py`,
+      `test_markdown_length.py` and `test_paradigm_conventions.py`, 188 tests (2026-12-03).
 - [ ] 1.2 Turn `[Unreleased]` into the `0.2.0-beta.13` entry, completed from the census of
       2026-12-03 (design decision 2). Done when `changelog_errors` reports nothing with
       0.2.0-beta.13 as its release target; the entry states each of the census's six missing or
@@ -11,17 +16,36 @@
       recorded here; the line of the previous entry for a change made after its tag stands in this
       entry; and the entry states the law by state, the result of the copies run and where the known
       open defects are kept with their count at the lane head.
-- [ ] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
+- [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head against the committed `[release.upgrade_from]`, and the entry names the
-      release with that command's counts of subjects and of unread records.
-- [ ] 1.4 Fill the release's fields in the closed known-defect entries. Done when every entry whose
+      release with that command's counts of subjects and of unread records. Evidence: lane
+      commit `10a75ffa7` records 0.2.0-beta.12 as `attested-main`. At `cbe89cecd` the command
+      passed from the lane's source: the record equals the derived set, from 14 subjects (12
+      pin the release and 2 select it alone) with 6 records unread, as the entry prints. The
+      test of ETHOS's own binding passed with the record and failed with the previous one on the
+      missing 0.2.0-beta.12; the binding was restored after that run.
+- [x] 1.4 Fill the release's fields in the closed known-defect entries. Done when every entry whose
       state is `closed` holds a `fixed_in`, the four closed since the previous tag hold
       `fixed_in = "v0.2.0-beta.13"`, no entry holds an empty `since`, and a reading of every entry
-      by the reading rules of the `known-defect-entries` design names none as malformed.
-- [ ] 1.5 Read the second reader's nine findings against `dev` and the existing entries (design
+      by the reading rules of the `known-defect-entries` design names none as malformed. Evidence:
+      lane commit `7e953ad3c`. At `cbe89cecd` a script of the reading rules reads 88 entries, 76
+      open and 12 closed, none malformed and none with an empty `since`; 8 closed entries hold
+      `v0.2.0-beta.12` and 4 hold `v0.2.0-beta.13`, the tag this Change prepares.
+- [x] 1.5 Read the second reader's nine findings against `dev` and the existing entries (design
       decision 3). Done when each that still stands is an entry under `defects/` with its `since`,
       each that does not is struck with the reading that showed it, and the repair of the gate
-      scratch makers that landed in `ec3456aad` is stated in the entry.
+      scratch makers that landed in `ec3456aad` is stated in the entry. Evidence: lane commit
+      `cbe89cecd`. Three readers read the nine against `dev` at `1018883ab` on 2026-12-03. Seven
+      stand and are entries: the retirement of a landed lane that holds a nontracked path, the
+      signature repair of a lane's own commit, the install smoke's leftover wheel, a caught
+      refusal without a gap code, the staged refusal of a specification-tree repair, the
+      900-second requirement and the `pythonpath` ruling. Two are struck. The interrupted test
+      run recorded as passed came from the release lane's own tools: every command gate records
+      its exit status and passes only on 0 (`adapters/gates/tool.py`, `contracts/verdict.py`).
+      The refusal of `ethos lane project --apply` in a copy is the write admission's runtime
+      binding (`adapters/repo/runtime/binding.py`), which a candidate that the copy does not
+      select cannot meet; the copies run applies the preview's patch. The scratch makers' line
+      is under Changed.
 
 ## 2. Acceptance
 

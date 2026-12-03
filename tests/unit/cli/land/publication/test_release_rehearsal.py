@@ -6,7 +6,7 @@ import json
 import subprocess
 from typing import TYPE_CHECKING
 
-from ethos.adapters import process
+import ethos.adapters.process as process
 from ethos.adapters.mutation.publication.rehearsal import observe_release_rehearsal
 from tests.support.governed_repository import git
 

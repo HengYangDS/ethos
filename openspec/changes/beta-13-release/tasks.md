@@ -68,18 +68,19 @@
       every changed path of the lane between them; each comment has its verdict in the triage
       files `beta-13/drafts/beta-13-release/review-2.1-triage.md` and `review-2.1-delta-triage.md`
       of the session's work directory, and the commit after `f17bcc4a1` applies the accepted ones.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
       reads a path the lane changes. Done when none reports a finding on the committed head.
-      Evidence so far: at `e2990c8a0` (tree `34cd4ee8`) the static checks passed at 12:49, and the
-      full pre-check under its own host ticket (queued 12:50:12, admitted 12:53:32, released
-      13:02:22) ran 110 of 521 test files: 1,713 passed, 1 skipped, no finding. The lane head has
-      moved since (`CHANGELOG.md`, `defects/`, this file); run again on the head that closes 1.2
-      and 2.1.
-- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate that it runs on the committed head. Evidence so far: at `e2990c8a0` the tier's 27
-      gates passed one at a time as light work (13:00:07 to 13:02:51), and `ethos prove
-      --readiness --execute` under its own ticket (admitted 13:03:23, released 13:04:17) passed 28
-      gates with 6 not run and no gap; run again on the head that closes 1.2 and 2.1.
+      Evidence: at `a205337ca` (tree `70ae6740`), the head that closes 1.2 and 2.1, the static
+      checks passed before the queue, and the pre-check under host ticket `b13c2` (queued 13:53:20,
+      admitted 13:53:21) ran 110 of 521 test files: 1,713 passed, 1 skipped, no finding (ended
+      14:01:46). An earlier run at `e2990c8a0` passed with the same counts.
+- [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
+      every gate that it runs on the committed head. Evidence: at `a205337ca` the tier's 27 gates
+      passed one at a time as light work (13:51:05 to 13:53:04), and `ethos prove --readiness
+      --execute` in the same ticket after the pre-check (14:01:47 to 14:02:42, released 14:02:42)
+      passed 28 gates with 6 not run and no gap. The 28th is `code-static`, which runs only in the
+      tier: alone, the product refuses its plan before any gate runs
+      (`quality_obligation_unproven:behavior`, read 2026-11-30).
 
 ## Workflow follow-up
 

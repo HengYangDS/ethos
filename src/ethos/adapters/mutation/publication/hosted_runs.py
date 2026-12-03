@@ -115,7 +115,7 @@ def _run(
 ) -> dict[str, object] | _Unread:
     """Project one run of the commit; its jobs are read only when it failed or still runs."""
     _listing, reading, identity, commit = _READERS[provider]
-    run, state = str(row.get(identity) or ""), _state(row)
+    run, state = str(row.get(identity) or ""), run_state(row)
     if not run or row.get(commit) != head or state == "unknown":
         return _UNUSABLE
     jobs: list[dict[str, object]] | None = []
@@ -126,22 +126,22 @@ def _run(
     if jobs is None:
         return "provider_query_failed", command
     listed = [job for job in map(_job, jobs) if job["state"] not in _QUIET]
-    return {"id": run, "state": state, "conclusion": _word(row), "jobs": listed}
+    return {"id": run, "state": state, "conclusion": run_word(row), "jobs": listed}
 
 
-def _word(row: dict[str, object]) -> str:
+def run_word(row: dict[str, object]) -> str:
     """Return the provider's word for a row: its conclusion once it has one, else its status."""
     return str(row.get("conclusion") or row.get("status") or "")
 
 
-def _state(row: dict[str, object]) -> str:
+def run_state(row: dict[str, object]) -> str:
     """Return what a row's word means, or `unknown` for a word outside the table."""
-    return _STATES.get(_word(row), "unknown")
+    return _STATES.get(run_word(row), "unknown")
 
 
 def _job(job: dict[str, object]) -> dict[str, object]:
     """Project one job; a failed job that the provider marks as allowed to fail is told apart."""
-    state = _state(job)
+    state = run_state(job)
     if state == "failed" and job.get("allow_failure") is True:
         state = "allowed_failure"
-    return {"name": str(job.get("name") or ""), "state": state, "conclusion": _word(job)}
+    return {"name": str(job.get("name") or ""), "state": state, "conclusion": run_word(job)}

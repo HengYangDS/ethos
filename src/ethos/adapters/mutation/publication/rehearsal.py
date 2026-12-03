@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from ethos.adapters.mutation.publication.forge import forge_web_repository
 from ethos.adapters.mutation.publication.forge import provider_rows
+from ethos.adapters.mutation.publication.hosted_runs import run_state
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -42,16 +43,6 @@ _READERS = {
 _PAGE = 100
 # The verdict job's display name and its workflow identifier, either of which names it.
 _VERDICT = frozenset({"release rehearsal", "release-rehearsal"})
-# The provider words that mean each state of a run or a job; any other word states nothing.
-_WORDS = {
-    "passed": "success",
-    "skipped": "skipped neutral",
-    "failed": "failure failed cancelled canceled canceling timed_out action_required stale"
-    " startup_failure",
-    "running": "queued in_progress requested waiting pending created running"
-    " waiting_for_resource preparing manual scheduled",
-}
-_STATES = {word: state for state, words in _WORDS.items() for word in words.split()}
 _UNUSABLE = "provider_answer_unusable"
 # What a person can do where no query of the reader answers.
 _BY_HAND = {
@@ -135,9 +126,9 @@ def _verdict_state(root: Path, provider: str, url: str, run: str) -> str | _Unre
     if jobs is None:
         return "provider_query_failed", shlex.join(command)
     verdict = next((job for job in jobs if _is_verdict(job)), None)
-    if verdict is None or _state(verdict) == "skipped":
+    if verdict is None or run_state(verdict) == "skipped":
         return None
-    state = _state(verdict)
+    state = run_state(verdict)
     return (state) if state != "unknown" else (_UNUSABLE, _BY_HAND[_UNUSABLE])
 
 
@@ -151,7 +142,7 @@ def _rehearsal(
         return newest
     for row in newest:
         run, attempt = str(row[identity]), row.get("attempt")
-        state = _state(row)
+        state = run_state(row)
         if state == "unknown":
             return _UNUSABLE, _BY_HAND[_UNUSABLE]
         if state == "running":
@@ -184,13 +175,3 @@ def _created(row: dict[str, object]) -> datetime | None:
         return datetime.fromisoformat(value)
     except ValueError:
         return None
-
-
-def _word(row: dict[str, object]) -> str:
-    """Return the provider's word for a row: its conclusion once it has one, else its status."""
-    return str(row.get("conclusion") or row.get("status") or "")
-
-
-def _state(row: dict[str, object]) -> str:
-    """Return what a row's word means, or `unknown` for a word outside the table."""
-    return _STATES.get(_word(row), "unknown")

@@ -9,20 +9,24 @@
       repository selects, built from `dev`); the test files that read `VERSION`, the changelog or
       `defects/` passed: `test_changelog.py`, `test_policy_attestation.py`, `test_pin.py`,
       `test_markdown_length.py` and `test_paradigm_conventions.py`, 188 tests (2026-12-03).
-- [ ] 1.2 Turn `[Unreleased]` into the `0.2.0-beta.13` entry, completed from the census of
+- [x] 1.2 Turn `[Unreleased]` into the `0.2.0-beta.13` entry, completed from the census of
       2026-12-03 (design decision 2). Done when `changelog_errors` reports nothing with
       0.2.0-beta.13 as its release target; the entry states each of the census's six missing or
       misplaced changes; each of its five uncertain findings is stated or left out with its reason
       recorded here; the line of the previous entry for a change made after its tag stands in this
       entry; and the entry states the law by state, the result of the copies run and where the known
       open defects are kept with their count at the lane head.
-      The census's five uncertain findings: `fast-forward-prestate-identity` is left out, since
-      the entry states its closeout repair under Fixed and its task states belong to that Change
-      (design, Non-Goals); the gate scratch makers are stated under Changed; the entries added to
-      and closed in `defects/` are stated by count and by name; the removal of `schema_retired`
-      is stated under Changed; of the rehearsal's further refusals and options, the refusals are
-      stated and `--download-prefix` and `--version-file` are left out, since they are inputs
-      that ETHOS's own workflow passes to its asset assembly and no user sets.
+      The census's five uncertain findings: `fast-forward-prestate-identity` has no line of its
+      own, since the entry states its closeout repair under Fixed and its task states belong to
+      that Change (design, Non-Goals); the gate scratch makers are stated under Changed; the
+      entries added to `defects/` are stated by count, and those closed in it by count and by
+      name; the removal of `schema_retired` is stated under Changed; of the rehearsal's further
+      refusals and options, the refusals are stated and `--download-prefix` and `--version-file`
+      are left out, since they are inputs that ETHOS's own workflow passes to its asset assembly
+      and no user sets. Evidence: at the lane head that closes this task, `changelog_errors` with
+      0.2.0-beta.13 as its target returns nothing, and `test_changelog.py` with
+      `test_markdown_length.py` passes, 69 tests (2026-12-03 13:46); the copies run is stated from
+      the reader's report of 13:34 (lane commit `f17bcc4a1`, revised after the second review).
 - [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head against the committed `[release.upgrade_from]`, and the entry names the
       release with that command's counts of subjects and of unread records. Evidence: lane
@@ -53,23 +57,29 @@
       binding (`adapters/repo/runtime/binding.py`), which a candidate that the copy does not
       select cannot meet; the copies run applies the preview's patch. The scratch makers' line
       is under Changed; their code is in `08e37ec28`, `594ea6e30` and `86f60f47b`. The review of
-      2026-12-03 found the install smoke's entry overstated (it refuses a leftover wheel and
-      never installs it); the entry now states the refusal.
+      2026-12-03 found the install smoke's entry overstated (it compares a leftover wheel's build
+      identity with the head's and refuses it); the entry now states the refusal.
 
 ## 2. Acceptance
 
-- [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review covers
-      every changed path of the lane and each of its comments has a verdict.
-- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+- [x] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review covers
+      every changed path of the lane and each of its comments has a verdict. Evidence: two fresh
+      reviewers, `1018883ab..a240618eb` (six comments) and `a240618eb..f17bcc4a1` (ten comments),
+      every changed path of the lane between them; each comment has its verdict in the triage
+      files `beta-13/drafts/beta-13-release/review-2.1-triage.md` and `review-2.1-delta-triage.md`
+      of the session's work directory, and the commit after `f17bcc4a1` applies the accepted ones.
+- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
       reads a path the lane changes. Done when none reports a finding on the committed head.
-      Evidence: at `e2990c8a0` (tree `34cd4ee8`) the static checks passed at 12:49, and the full
-      pre-check under its own host ticket (queued 12:50:12, admitted 12:53:32, released 13:02:22)
-      ran 110 of 521 test files: 1,713 passed, 1 skipped, no finding.
-- [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate that it runs on the committed head. Evidence: at `e2990c8a0` the tier's 27 gates
-      passed one at a time as light work (13:00:07 to 13:02:51), and `ethos prove --readiness
-      --execute` under its own ticket (admitted 13:03:23, released 13:04:17) passed 28 gates with
-      6 not run and no gap.
+      Evidence so far: at `e2990c8a0` (tree `34cd4ee8`) the static checks passed at 12:49, and the
+      full pre-check under its own host ticket (queued 12:50:12, admitted 12:53:32, released
+      13:02:22) ran 110 of 521 test files: 1,713 passed, 1 skipped, no finding. The lane head has
+      moved since (`CHANGELOG.md`, `defects/`, this file); run again on the head that closes 1.2
+      and 2.1.
+- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
+      every gate that it runs on the committed head. Evidence so far: at `e2990c8a0` the tier's 27
+      gates passed one at a time as light work (13:00:07 to 13:02:51), and `ethos prove
+      --readiness --execute` under its own ticket (admitted 13:03:23, released 13:04:17) passed 28
+      gates with 6 not run and no gap; run again on the head that closes 1.2 and 2.1.
 
 ## Workflow follow-up
 

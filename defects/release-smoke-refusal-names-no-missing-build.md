@@ -1,5 +1,5 @@
 +++
-title = "Without the release build of its head, the release install smoke refuses a leftover wheel and does not name the missing build"
+title = "Without the head's release build, the install smoke refuses and names no missing build"
 state = "open"
 since = "v0.2.0-beta.1"
 fixed_in = ""

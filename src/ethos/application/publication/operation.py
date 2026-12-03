@@ -34,6 +34,7 @@ from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_mapping
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.release.publication import RELEASE_REF_ROLES
+from ethos.repository.release.publication import ROLE_RELEASE_PUBLICATION
 from ethos.repository.release.publication import select_publication_peers
 from ethos.result import EthosResult
 
@@ -144,7 +145,7 @@ def observe_hosted(root: Path, request: PublishRequest) -> EthosResult:
             state="blocked",
             required_gaps=("expect_head_mismatch",),
         )
-    observation = hosted_observation(root, head)
+    observation = hosted_observation(root, head, rehearsal=True)
     gaps = tuple(string_sequence(observation["observation_gaps"]))
     undecided = all(gap_code(gap) in OPEN_HOSTED_GAPS for gap in gaps)
     again = ("ethos", "publish", "--observe-hosted", "--expect-head", head)
@@ -292,7 +293,8 @@ def _release_observation(
     roles = {str(admission["role"]) for admission in context.ref_admissions.values()}
     if not request.probe_remote or request.retire or refused or not RELEASE_REF_ROLES & roles:
         return result
-    observed = hosted_observation(root, context.proof_head)
+    rehearsal = ROLE_RELEASE_PUBLICATION in roles
+    observed = hosted_observation(root, context.proof_head, rehearsal=rehearsal)
     return result.replace(data={**result.data, "hosted_observation": observed})
 
 

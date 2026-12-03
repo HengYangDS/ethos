@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from typing import TYPE_CHECKING
 
@@ -27,10 +28,12 @@ _OPT_IN = '\n[release.rehearsal]\npeer = "github"\n'
 
 
 def _dispatched(
-    state: str, run: int = 7, created: str = "2026-12-03T10:00:00Z"
+    state: str, run: int = 7, created: str = "2026-12-03T10:00:00Z", head: str = ""
 ) -> dict[str, object]:
-    """Return one dispatched run row of HEAD, with the event, time and attempt an opt-in reads."""
-    row = run_row("github", state, run=run)
+    """Return one dispatched run row of the head, with the fields an opt-in reads."""
+    row = (
+        run_row("github", state, run=run, head=head) if head else run_row("github", state, run=run)
+    )
     return {**row, "event": "workflow_dispatch", "createdAt": created, "attempt": 1}
 
 
@@ -61,7 +64,7 @@ def _passed_answers(head: str) -> dict[str, object]:
     """Answer each peer with one passed run; github's run is a dispatch with a passing verdict."""
     return {
         "gitlab": ([run_row("gitlab", "passed", head=head)], []),
-        "github": ([_dispatched("passed")], [_verdict("passed")]),
+        "github": ([_dispatched("passed", head=head)], [_verdict("passed")]),
     }
 
 
@@ -89,6 +92,8 @@ def test_the_explicit_observation_states_a_passed_rehearsal(
         1,
     )
     assert "gap" not in member
+    # A clean entry of two CI peers with the member stays inline.
+    assert len(json.dumps(after["data"]["hosted_observation"], indent=2)) < 1024
     # The rehearsal cost its own listing and one read of the verdict job's run.
     assert len(commands) == 4
     # Nothing moves: the verdict, the required gaps and the next action are the same facts.
@@ -101,8 +106,8 @@ def test_a_newer_failed_rehearsal_names_its_gap(
     """The newest dispatch decides whatever an older one said, and a failure carries its gap."""
     repo, head = _repository(tmp_path, opt_in=True)
     rows = [
-        _dispatched("failed", run=9, created="2026-12-03T12:00:00Z"),
-        _dispatched("passed", run=8, created="2026-12-03T10:00:00Z"),
+        _dispatched("failed", run=9, created="2026-12-03T12:00:00Z", head=head),
+        _dispatched("passed", run=8, created="2026-12-03T10:00:00Z", head=head),
     ]
     recorded_forge(
         monkeypatch,
@@ -149,7 +154,7 @@ def test_a_running_rehearsal_states_running_with_its_gap(
         monkeypatch,
         {
             "gitlab": ([run_row("gitlab", "passed", head=head)], []),
-            "github": ([_dispatched("running", run=9)], []),
+            "github": ([_dispatched("running", run=9, head=head)], []),
         },
     )
     member = _observe(repo)["data"]["hosted_observation"]["rehearsal"]
@@ -234,6 +239,8 @@ def test_a_release_tag_probe_states_the_rehearsal_and_moves_nothing(
     member = after["data"]["hosted_observation"]["rehearsal"]
     assert (member["peer"], member["state"], member["run"]) == ("github", "passed", "7")
     assert "gap" not in member
+    # A clean entry of two CI peers with the member stays inline.
+    assert len(json.dumps(after["data"]["hosted_observation"], indent=2)) < 1024
     # The rehearsal cost its own listing and one read of the verdict job's run.
     assert len(commands) == 4
     # Nothing moves: the verdict, the required gaps and the next action are the same facts.

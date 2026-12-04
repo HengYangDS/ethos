@@ -2,12 +2,16 @@
 
 from datetime import UTC
 from datetime import datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import NamedTuple
 
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.semantic import canonical_json_digest
-from ethos.contracts.value import JsonObject
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from ethos.contracts.value import JsonObject
 
 
 class NativeEffect(NamedTuple):

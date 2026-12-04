@@ -58,7 +58,11 @@ Non-Goals:
 4. **The 940 future imports leave.** 3.14 evaluates annotations lazily by default (PEP 649/749);
    the import only opts into the same behavior through the old machinery. No module reads
    `__annotations__` directly (measured 0), so no string-annotation consumer exists. The full
-   suite and the type check are the proof.
+   suite and the type check are the proof. The typing-only-import rules then defer imports that
+   only annotations name, and two readers still evaluate annotations when they build: Pydantic
+   reads every model's field types, and Typer reads every console command's annotations. The Ruff
+   carrier therefore names each internal model root beside `pydantic.BaseModel`, and the console's
+   `app.command` decorator, as runtime-evaluated, so the sweep cannot defer a type either reads.
 5. **`itertools.batched` at the two measured sites.** `git_attributes.py` walks `fields` in
    threes and `trust_anchor/verification.py` slices 128 revisions at a time; both express
    "consecutive chunks" that `batched` states directly. Their module tests prove unchanged output,

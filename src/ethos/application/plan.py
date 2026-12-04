@@ -2,7 +2,7 @@
 
 from datetime import UTC
 from datetime import datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
@@ -18,7 +18,6 @@ from ethos.application.catalog import invoke
 from ethos.application.land.closeout import closeout_command_from_status
 from ethos.assistants.skills.portfolio import skill_portfolio_report
 from ethos.contracts.gate_providers import provider_spellings
-from ethos.contracts.operations.plan import PlanRequest
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.contracts.plan import compile_plan
@@ -31,6 +30,11 @@ from ethos.repository.policy.rules.compile import compile_rules
 from ethos.repository.policy.rules.config import path_matches
 from ethos.repository.profile import INVALID_PROFILE_ERROR
 from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from ethos.contracts.operations.plan import PlanRequest
 
 
 def plan_repository(root: Path, *, changed: bool = False, change: str | None = None) -> EthosResult:

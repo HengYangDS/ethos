@@ -1,12 +1,10 @@
 """Publish accepted forward work after exact historical identity replacement."""
 
 import json
-from collections.abc import Generator
-from collections.abc import Iterable
 from contextlib import contextmanager
 from contextlib import redirect_stderr
 from io import StringIO
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -31,6 +29,11 @@ from tests.unit.cli.land.publication.support import branch_publication
 from tests.unit.cli.land.publication.support import configure_signature_publication
 from tests.unit.cli.land.publication.support import proposal_ref
 from tests.unit.cli.land.publication.support import publication_peers
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+    from collections.abc import Iterable
+    from pathlib import Path
 
 SIGNATURE_PREDICATE = "effect:commit-signature"
 

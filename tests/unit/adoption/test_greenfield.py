@@ -3,9 +3,9 @@
 import json
 import subprocess
 import sys
-from collections.abc import Iterable
 from hashlib import sha256
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -16,7 +16,6 @@ import ethos.cli as product_cli
 from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.adapters.repo.runtime.filesystem import runtime_executable
 from ethos.application.adoption import adopt_repository
-from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.repair import RepairPlan
 from ethos.repository.paradigm.report import repository_paradigm_report
 from tests.support.fixture_signer import fixture_signer_inputs
@@ -24,6 +23,11 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import starter_request
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from ethos.repository.paradigm.gap import ParadigmGap
 
 _PURPOSE = "Steward a new project with verifiable changes."
 

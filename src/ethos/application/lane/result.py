@@ -4,12 +4,15 @@ Every lane command, whether a catalog half or a command still outside the catalo
 report here, so a lane result reads the same way whichever command produced it.
 """
 
-from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_sequence
 from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def _public_state(report: Mapping[str, object], verdict: Verdict, passed: str) -> str:

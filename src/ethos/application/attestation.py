@@ -7,6 +7,7 @@ none authorizes an effect, and an input the set refuses is a gapped result, not 
 import hashlib
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.actor import process_actor
@@ -16,13 +17,15 @@ from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.attestation_set import release_attestation
 from ethos.adapters.store.custody import custody_digests
 from ethos.adapters.store.custody import require_custody
-from ethos.contracts.operations.attestation import QueryRequest
-from ethos.contracts.operations.attestation import RecordRequest
-from ethos.contracts.operations.attestation import ReleaseRequest
 from ethos.contracts.outcome import require
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.semantic import validate_attestation_selector
 from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from ethos.contracts.operations.attestation import QueryRequest
+    from ethos.contracts.operations.attestation import RecordRequest
+    from ethos.contracts.operations.attestation import ReleaseRequest
 
 _NEXT_ACTIONS = {
     "attestation_member_too_large": (

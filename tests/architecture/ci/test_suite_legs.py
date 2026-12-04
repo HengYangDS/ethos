@@ -1,4 +1,4 @@
-"""The suite runs once per release on every operating system and architecture at the one supported Python version."""
+"""The suite runs once per release on every system and architecture at one Python version."""
 
 import re
 import tomllib

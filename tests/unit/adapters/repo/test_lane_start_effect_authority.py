@@ -2,7 +2,7 @@
 
 from datetime import UTC
 from datetime import datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -16,6 +16,9 @@ from ethos.contracts.semantic import Facts
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_test_profile
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ZERO_OID = "0" * 40
 HOLDER = "agent:test:lane-start"

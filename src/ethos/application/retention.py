@@ -12,12 +12,9 @@ import shlex
 import sys
 import time
 import tomllib
-from collections.abc import Generator
-from collections.abc import Sequence
 from contextlib import contextmanager
 from pathlib import Path
-
-from filelock import FileLock
+from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
@@ -44,12 +41,19 @@ from ethos.adapters.store.retention.tombstones import restore_all
 from ethos.adapters.store.retention.writers import writer_roots
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.branch.roles import load_branch_role_policy
-from ethos.contracts.operations.hook import RetireRecordsRequest
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.parameters import parameter_resolution
 from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+    from collections.abc import Sequence
+
+    from filelock import FileLock
+
+    from ethos.contracts.operations.hook import RetireRecordsRequest
 
 _COMMAND = "hook retire-records"
 _NANOSECONDS = 1_000_000_000

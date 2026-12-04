@@ -6,7 +6,7 @@ left and, once it passes, points at the lane's status.
 """
 
 import shlex
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import export_cross_host_handoff
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import import_cross_host_handoff
@@ -24,18 +24,22 @@ from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
-from ethos.contracts.operations.handoff import ExportRequest
-from ethos.contracts.operations.handoff import ImportRequest
-from ethos.contracts.operations.handoff import RevokeSourceRequest
-from ethos.contracts.operations.handoff import TransferRequest
-from ethos.contracts.operations.lease import ReacquireRequest
-from ethos.contracts.operations.lease import RenewRequest
-from ethos.contracts.operations.lease import ResumeRequest
-from ethos.contracts.operations.lease import TakeoverRequest
 from ethos.contracts.semantic import Attestation
 from ethos.normalization.coercion import integer
 from ethos.normalization.coercion import object_sequence
-from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from ethos.contracts.operations.handoff import ExportRequest
+    from ethos.contracts.operations.handoff import ImportRequest
+    from ethos.contracts.operations.handoff import RevokeSourceRequest
+    from ethos.contracts.operations.handoff import TransferRequest
+    from ethos.contracts.operations.lease import ReacquireRequest
+    from ethos.contracts.operations.lease import RenewRequest
+    from ethos.contracts.operations.lease import ResumeRequest
+    from ethos.contracts.operations.lease import TakeoverRequest
+    from ethos.result import EthosResult
 
 # The coordinates of a Lease generation, in the order its apply request names them.
 _COORDINATES = ("generation", "expires_at", "branch", "holder_ref")

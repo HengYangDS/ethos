@@ -9,7 +9,6 @@ value.
 """
 
 import re
-from itertools import starmap
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import run_git
@@ -59,7 +58,7 @@ def _hunk_gaps(removed: list[str], added: list[str]) -> Iterator[str]:
             continue
         index, spans = paired
         pool.pop(index)
-        if any(starmap(unkeyed, zip(MARKER.findall(line), spans, strict=False))):
+        if any(map(unkeyed, MARKER.findall(line), spans, strict=False)):
             yield "record_marker_unkeyed"
 
 

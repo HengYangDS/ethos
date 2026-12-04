@@ -195,7 +195,7 @@ def verify_git_object_trust(
             arguments = inputs.arguments(Path(directory))
             gaps, statuses, matches = [], [], []
             object_gaps: dict[str, list[str]] = {}
-            for selected in itertools.batched(revisions, 128):
+            for selected in itertools.batched(revisions, 128, strict=False):
                 completed = run_git(
                     root,
                     *arguments,

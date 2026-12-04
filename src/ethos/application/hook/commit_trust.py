@@ -10,15 +10,18 @@ import os
 import shlex
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.runtime.filesystem import remove_owned_path
 from ethos.adapters.repo.trust_anchor.filesystem import protect_for_current_identity
 from ethos.adapters.repo.trust_anchor.verification import trust_anchor
-from ethos.contracts.operations.hook import BindTrustRequest
 from ethos.contracts.outcome import outcome_of
 from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from ethos.contracts.operations.hook import BindTrustRequest
 
 _ANCHOR = "ETHOS_COMMIT_TRUST_ANCHOR"
 _MATERIAL = "ETHOS_COMMIT_ALLOWED_SIGNERS"

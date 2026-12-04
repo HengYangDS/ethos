@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import cast
 
 import ethos.adapters.repo.git as git
@@ -35,7 +36,6 @@ from ethos.application.publication.hosted import hosted_observation
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.operations.land import LandRequest
-from ethos.contracts.proof.plan import AcceptancePurpose
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import reduce_verdicts
@@ -44,6 +44,9 @@ from ethos.normalization.coercion import string_mapping
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.context import repository_context
 from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from ethos.contracts.proof.plan import AcceptancePurpose
 
 # One land operation's body, which `_landing` runs inside its request's Change.
 type LandImplementation = Callable[[Path, LandRequest], EthosResult]

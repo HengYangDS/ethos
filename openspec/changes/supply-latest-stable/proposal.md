@@ -54,12 +54,17 @@ None.
 
 ### Modified Capabilities
 
-None. The supply moves within the tools' declared ranges and the product's behavior is unchanged,
+None. Each direct pin and its declared floor moves to the version the resolver writes (the
+repository's dependency-hygiene rule binds the two), and the product's behavior is unchanged,
 so `skip_specs: true` applies.
 
 ## Impact
 
-`package.json`, `package-lock.json`, `uv.lock`, `.config/mise/config.toml`,
-`.config/mise/mise.lock`, `.config/checks/dependency-vulnerabilities/policy.toml`, `CHANGELOG.md`,
-and this Change. The release head moves, so the 0.2.0-beta.13 release-day chain re-seals at this
-Change's landing; that work is the Workflow follow-up of `tasks.md`.
+`package.json`, `package-lock.json`, `uv.lock`, `pyproject.toml`, `.config/mise/config.toml`,
+`.config/mise/mise.lock`, `.config/checks/dependency-vulnerabilities/policy.toml`,
+`.config/ci/pipeline.cue`, `.config/ci/verification.cue`, `.config/ci/supply/Dockerfile`, `.github/workflows/ci.yml`,
+`.gitlab-ci.yml`, `tools/ci/delivery/acceptance/effect.py`,
+`tests/architecture/test_ci_provider_projections.py`, the two `tests/fixtures/quality-sample`
+lock inputs, `CHANGELOG.md`, and this Change. The release head moves, so the 0.2.0-beta.13
+release-day chain re-seals at this Change's landing; that work is the Workflow follow-up of
+`tasks.md`.

@@ -1,7 +1,5 @@
 """Recognize official OpenSpec archive roots and exact Git relocations."""
 
-from __future__ import annotations
-
 import hashlib
 
 from ethos.normalization.coercion import repository_path_matches

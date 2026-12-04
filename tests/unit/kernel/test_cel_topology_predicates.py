@@ -1,7 +1,5 @@
 """CEL topology predicate regression and property tests."""
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 from typing import cast

@@ -1,7 +1,5 @@
 """A gate's input key, the record and comparison of its results, and what its providers open."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import sys

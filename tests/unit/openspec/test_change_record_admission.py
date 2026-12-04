@@ -1,7 +1,5 @@
 """Prewrite admits a Change's declared `rebuild.toml` and refuses another Change's."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.gates.native.inputs import format_ownership

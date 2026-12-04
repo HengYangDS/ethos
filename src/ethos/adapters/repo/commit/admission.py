@@ -1,7 +1,5 @@
 """Observe and admit prospective and existing repository commits."""
 
-from __future__ import annotations
-
 import re
 from typing import TYPE_CHECKING
 from typing import cast
@@ -73,7 +71,7 @@ def commit_message_report(
     path = message_file if message_file.is_absolute() else root / message_file
     try:
         message = _SCISSORS.split(path.read_text(encoding="utf-8"), maxsplit=1)[0]
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         return _blocked("commit_message_unreadable")
     candidate = _indexed_commit_policy(root, index_env=index_env)
     head = peel_commit(root, "HEAD")

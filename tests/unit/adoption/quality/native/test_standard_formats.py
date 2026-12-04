@@ -1,7 +1,5 @@
 """Judge tool-neutral native reports for any language without replaying the tools."""
 
-from __future__ import annotations
-
 import json
 import sys
 import tomllib

@@ -1,7 +1,5 @@
 """A closed, unaccepted proposal retires only while an owned retainer keeps its exact tip."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from typing import TYPE_CHECKING

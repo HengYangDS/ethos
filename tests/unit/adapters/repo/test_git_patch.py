@@ -1,7 +1,5 @@
 """A built patch applies to exactly each postimage, and a read patch names what Git names."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

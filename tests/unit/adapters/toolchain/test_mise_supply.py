@@ -1,7 +1,5 @@
 """Locked supply is complete, and each declared tool's executable comes from that tool."""
 
-from __future__ import annotations
-
 import json
 import re
 import subprocess

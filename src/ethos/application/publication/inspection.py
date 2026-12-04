@@ -1,7 +1,5 @@
 """Observe publication admission and report local readiness without remote effects."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import cast

@@ -1,7 +1,5 @@
 """Quality subjects bind committed roles and one valid committed tree."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

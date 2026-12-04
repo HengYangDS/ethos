@@ -1,7 +1,5 @@
 """`ethos lane redact private-addresses` previews, applies and verifies, never printing a value."""
 
-from __future__ import annotations
-
 import hashlib
 import io
 import json

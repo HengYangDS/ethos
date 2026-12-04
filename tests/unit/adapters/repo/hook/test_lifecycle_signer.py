@@ -1,7 +1,5 @@
 """Status reports the local signer of lifecycle commits, blocking only where ETHOS commits."""
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 

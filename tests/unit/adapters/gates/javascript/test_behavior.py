@@ -1,7 +1,5 @@
 """Keep one native JavaScript test attempt and its failures as conserved evidence."""
 
-from __future__ import annotations
-
 import json
 import shlex
 import subprocess

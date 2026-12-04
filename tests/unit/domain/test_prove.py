@@ -1,7 +1,5 @@
 """Validate prove-stage payloads."""
 
-from __future__ import annotations
-
 import ethos.domain.prove as prove
 
 

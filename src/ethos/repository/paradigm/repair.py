@@ -5,8 +5,6 @@ that need judgment, and carriers a repair cannot change without guessing, stay
 report-only with the report's canonical repair.
 """
 
-from __future__ import annotations
-
 import re
 import tomllib
 from typing import TYPE_CHECKING
@@ -105,7 +103,7 @@ def paradigm_repair_plan(
         if handler is not None and path not in original and path not in unreadable:
             try:
                 original[path] = working[path] = carrier_text(root, path)
-            except (OSError, UnicodeError):
+            except OSError, UnicodeError:
                 unreadable.add(path)
         repair = (
             handler(paradigm, gap, working[path])
@@ -513,7 +511,7 @@ def with_bare_entry(current: str | None, release: str) -> str | None:
                 elif held[key] != value:
                     return None
         return planned if planned and declared_pin(planned) == declared_pin(entry) else None
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 

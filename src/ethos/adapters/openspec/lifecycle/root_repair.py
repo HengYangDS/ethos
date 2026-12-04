@@ -1,7 +1,5 @@
 """Bind supporting-file relocation to exact native scope and preserved references."""
 
-from __future__ import annotations
-
 from pathlib import PurePosixPath
 from stat import S_IMODE
 from stat import S_ISREG

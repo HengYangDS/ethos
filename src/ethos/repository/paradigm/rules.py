@@ -7,8 +7,6 @@ declaration that no reader consults; the repair deletes a table as it deletes an
 table, and a bare value stays reported.
 """
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 

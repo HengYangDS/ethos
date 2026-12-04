@@ -1,7 +1,5 @@
 """One package-owned declaration of native Git hook launcher bytes."""
 
-from __future__ import annotations
-
 import hashlib
 import re
 import stat

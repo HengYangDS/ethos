@@ -1,7 +1,5 @@
 """Pure package-acceptance evidence contract."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

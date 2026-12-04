@@ -9,8 +9,6 @@ References: https://docs.python.org/3.12/library/sys.html and
 https://git-scm.com/docs/gitglossary.
 """
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

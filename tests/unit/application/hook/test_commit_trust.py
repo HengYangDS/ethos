@@ -1,7 +1,5 @@
 """`ethos hook bind-trust` binds the one commit trust input an operator supplies, or nothing."""
 
-from __future__ import annotations
-
 import tempfile
 from pathlib import Path
 from unittest.mock import Mock

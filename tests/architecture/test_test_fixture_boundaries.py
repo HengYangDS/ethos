@@ -1,7 +1,5 @@
 """Keep runtime fixtures source-bound without copying the dependency tree."""
 
-from __future__ import annotations
-
 import hashlib
 import subprocess
 import sys

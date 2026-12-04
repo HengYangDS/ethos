@@ -8,8 +8,6 @@ one. Prettier writes the separator after a spread item but keeps a stray one aft
 which makes the whole list loose in CommonMark; this rule removes it.
 """
 
-from __future__ import annotations
-
 import re
 from itertools import pairwise
 from typing import TYPE_CHECKING

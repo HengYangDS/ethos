@@ -1,7 +1,5 @@
 """Each journey stage runs in one fresh environment; the offline one installs verified bytes."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os

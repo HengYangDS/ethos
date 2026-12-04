@@ -1,7 +1,5 @@
 """Native verification tools use digest-bound, non-privileged, bounded supply."""
 
-from __future__ import annotations
-
 import hashlib
 import io
 import json

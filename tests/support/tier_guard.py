@@ -9,8 +9,6 @@ other case only on a connection beyond loopback. Child processes, and reads a ca
 for a later case, are outside its view.
 """
 
-from __future__ import annotations
-
 import inspect
 import ipaddress
 import os

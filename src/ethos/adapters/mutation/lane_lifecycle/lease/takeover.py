@@ -1,7 +1,5 @@
 """Accepted authorization and recovery for exact local Lease takeover."""
 
-from __future__ import annotations
-
 import sqlite3
 from datetime import UTC
 from datetime import datetime

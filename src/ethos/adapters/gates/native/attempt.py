@@ -1,7 +1,5 @@
 """Capture declared native output once, preserving source and failed receipts."""
 
-from __future__ import annotations
-
 import hashlib
 import io
 import json

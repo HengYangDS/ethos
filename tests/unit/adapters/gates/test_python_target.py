@@ -1,7 +1,5 @@
 """The product's Python static check judges code against the version its repository supports."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import shutil

@@ -1,7 +1,5 @@
 """Recover one accepted signature through existing native and Git effect owners."""
 
-from __future__ import annotations
-
 import shlex
 import subprocess
 from collections.abc import Mapping

@@ -1,7 +1,5 @@
 """Bind gate identities to selected source, runtime and profile semantics."""
 
-from __future__ import annotations
-
 import json
 import tomllib
 from typing import TYPE_CHECKING

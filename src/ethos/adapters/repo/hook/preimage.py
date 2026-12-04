@@ -11,8 +11,6 @@ An exit writes a durable receipt before its first effect and marks it applied af
 so a re-run resumes it, and status reports it as a fact or as incomplete.
 """
 
-from __future__ import annotations
-
 import json
 from contextlib import suppress
 from datetime import UTC

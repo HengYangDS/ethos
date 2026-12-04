@@ -1,7 +1,5 @@
 """Final task completion stays admissible after archive relocation rewrites its links."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

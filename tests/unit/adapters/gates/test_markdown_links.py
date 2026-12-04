@@ -1,7 +1,5 @@
 """Local links describe delivered source, not incidental host files."""
 
-from __future__ import annotations
-
 import base64
 import csv
 import hashlib

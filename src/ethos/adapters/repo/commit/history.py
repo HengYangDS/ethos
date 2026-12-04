@@ -1,7 +1,5 @@
 """Validate and materialize bounded Git history attribution/signature repairs."""
 
-from __future__ import annotations
-
 import hashlib
 import tempfile
 from collections.abc import Mapping

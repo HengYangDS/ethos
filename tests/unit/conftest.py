@@ -1,7 +1,5 @@
 """Share the unresolved native merge from which Change selection tests start."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

@@ -1,7 +1,5 @@
 """Read bounded regular content through one stable no-follow descriptor chain."""
 
-from __future__ import annotations
-
 import os
 import stat
 from collections import defaultdict

@@ -1,7 +1,5 @@
 """A supply image is current while its manifest inputs equal their bytes at its build commit."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

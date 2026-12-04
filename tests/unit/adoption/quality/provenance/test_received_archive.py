@@ -1,7 +1,5 @@
 """Verify committed received archives without extracting or relabelling their entries."""
 
-from __future__ import annotations
-
 import hashlib
 import importlib
 import io

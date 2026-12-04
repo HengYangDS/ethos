@@ -1,7 +1,5 @@
 """Resolve native tool supply from exact mise inputs without executing project hooks."""
 
-from __future__ import annotations
-
 import json
 import os
 import shlex
@@ -210,7 +208,7 @@ def _declares(root: Path, config: str) -> bool:
     selected = [path for path, _lock in _LAYOUTS if (root / path).is_file()]
     try:
         return len(selected) == 1 and _mise_input(root, selected[0]) == config
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
 
 
@@ -234,7 +232,7 @@ def _root_trusted(root: Path, executable: Path | None) -> bool:
         return not shown.returncode and any(
             path.is_absolute() and path.resolve() == root for path in paths
         )
-    except (OSError, RuntimeError, ValueError):
+    except OSError, RuntimeError, ValueError:
         return False
 
 
@@ -450,7 +448,7 @@ def mise_version(executable: Path | None = None) -> tuple[int, ...] | None:
             env={"MISE_DISABLE_UPDATE_WARNING": "1"},
         )
         return tuple(int(part) for part in shown.stdout.split()[0].split("."))
-    except (OSError, RuntimeError, ValueError, IndexError):
+    except OSError, RuntimeError, ValueError, IndexError:
         return None
 
 

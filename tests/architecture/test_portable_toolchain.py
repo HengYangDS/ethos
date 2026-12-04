@@ -1,7 +1,5 @@
 """Require selected project executables without ambient PATH substitution."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

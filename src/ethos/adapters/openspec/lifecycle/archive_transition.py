@@ -1,7 +1,5 @@
 """Recognize the official OpenSpec Change-to-archive transition."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import Any
@@ -149,7 +147,7 @@ def _attested_archive(
             current_postconditions=False,
         )
         commitment = Commitment.model_validate(dict(plan.commitment))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     resolved_head, distance, chain = resolved
     return AttestedArchive(

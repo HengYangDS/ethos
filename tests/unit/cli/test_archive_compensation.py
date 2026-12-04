@@ -1,7 +1,5 @@
 """Exercise how an archive compensates when an admitted native effect fails or is refused."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

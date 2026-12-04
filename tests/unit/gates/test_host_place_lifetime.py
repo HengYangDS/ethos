@@ -1,7 +1,5 @@
 """A place in the host queue lasts exactly while its lock is held, by its holder or its work."""
 
-from __future__ import annotations
-
 import os
 import signal
 import subprocess

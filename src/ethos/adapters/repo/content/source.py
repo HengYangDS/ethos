@@ -1,7 +1,5 @@
 """Observe one committed delivery and its unchanged live source members."""
 
-from __future__ import annotations
-
 import os
 import posixpath
 import stat

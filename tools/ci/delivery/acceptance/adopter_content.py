@@ -1,7 +1,5 @@
 """Authored files of the signed adopted-repository fixture."""
 
-from __future__ import annotations
-
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 
 _RELEASE = load_repository_paradigm().release

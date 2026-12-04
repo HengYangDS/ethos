@@ -1,7 +1,5 @@
 """A rollback cannot select a runtime that refuses the root's repaired declaration."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

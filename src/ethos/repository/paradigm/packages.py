@@ -4,8 +4,6 @@ The docstring's text is the package's purpose, which only its authors know, so a
 report-only. An empty or unparsable marker has no docstring.
 """
 
-from __future__ import annotations
-
 import ast
 from typing import TYPE_CHECKING
 

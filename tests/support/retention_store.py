@@ -1,7 +1,5 @@
 """Build fixture Git-common stores for the record retirement preview."""
 
-from __future__ import annotations
-
 import hashlib
 import io
 import json

@@ -1,7 +1,5 @@
 """Observe the complete destructive preimage of one reviewed linked worktree."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import stat

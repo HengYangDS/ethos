@@ -1,7 +1,5 @@
 """The tier guard reports what each case crosses without changing any outcome."""
 
-from __future__ import annotations
-
 import os
 import subprocess
 import sys

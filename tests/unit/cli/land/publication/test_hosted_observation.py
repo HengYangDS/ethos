@@ -1,7 +1,5 @@
 """One hosted observation covers every CI peer: the command gates on it, the landing states it."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from typing import TYPE_CHECKING

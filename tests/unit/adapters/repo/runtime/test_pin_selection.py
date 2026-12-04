@@ -1,7 +1,5 @@
 """A transition follows the accepted pin forward only; a lane's receipt holds a departure."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

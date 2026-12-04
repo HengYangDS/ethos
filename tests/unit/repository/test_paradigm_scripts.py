@@ -1,7 +1,5 @@
 """Tracked shell and PowerShell scripts conform only as recorded official generator output."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

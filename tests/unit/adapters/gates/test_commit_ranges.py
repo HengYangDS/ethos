@@ -1,7 +1,5 @@
 """The full proof judges the commits that the checkout's next publications will carry."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

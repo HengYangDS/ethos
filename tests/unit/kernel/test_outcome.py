@@ -1,7 +1,5 @@
 """Results compose their parts without losing a cause or a verdict class."""
 
-from __future__ import annotations
-
 import errno
 
 from ethos.adapters.process import ProcessExecutionError

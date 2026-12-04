@@ -1,7 +1,5 @@
 """Reusable immutable value annotations for portable contracts."""
 
-from __future__ import annotations
-
 import math
 from collections.abc import Mapping
 from types import MappingProxyType

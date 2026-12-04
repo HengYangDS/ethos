@@ -1,7 +1,5 @@
 """Hosted uv setup installs the uv that the repository's Mise configuration declares."""
 
-from __future__ import annotations
-
 import re
 import tomllib
 from typing import TYPE_CHECKING

@@ -1,7 +1,5 @@
 """Project a lock-current Python environment into an immutable runtime image."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import subprocess

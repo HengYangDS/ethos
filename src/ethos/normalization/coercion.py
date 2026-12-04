@@ -1,7 +1,5 @@
 """Pure normalizers for dynamic values crossing typed boundaries."""
 
-from __future__ import annotations
-
 import fnmatch
 from collections.abc import Mapping
 

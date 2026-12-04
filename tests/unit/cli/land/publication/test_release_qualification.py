@@ -1,7 +1,5 @@
 """A release tag is judged by the proof its release record bound, never by a later policy."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 

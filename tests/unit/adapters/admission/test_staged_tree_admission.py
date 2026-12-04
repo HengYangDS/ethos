@@ -7,8 +7,6 @@ history are read at the lane. The staged tree's answer stands when it passes. Wh
 which carries the staged tree's gaps as reported; armed, the staged tree alone decides.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

@@ -1,7 +1,5 @@
 """Resolve current Work Lane authoring authority from the minimal Lease relation."""
 
-from __future__ import annotations
-
 import shlex
 from dataclasses import dataclass
 from typing import TYPE_CHECKING

@@ -1,7 +1,5 @@
 """Receipt-backed execution of one monotonic Work Lane retirement."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import sqlite3
@@ -515,7 +513,7 @@ def apply_operation(
                 progress_receipt = (
                     persist_progress(control_root, request, progress) if apply else {}
                 )
-            except (GitExecutionError, OSError, RuntimeError, TypeError, ValueError):
+            except GitExecutionError, OSError, RuntimeError, TypeError, ValueError:
                 return report(None, failure=failure)
         return report(
             progress,

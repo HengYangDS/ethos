@@ -1,7 +1,5 @@
 """Project human-readable decisions without losing failed output delivery."""
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess

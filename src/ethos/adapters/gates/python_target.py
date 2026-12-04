@@ -10,8 +10,6 @@ declarations, and nested declarations that give checked code another target, are
 import-sorting values the root configurations declare are the repository's own as well.
 """
 
-from __future__ import annotations
-
 import json
 import posixpath
 import re
@@ -104,7 +102,7 @@ def carrier_target(root: Path, paths: tuple[str, ...]) -> str | None:
     view = _Tree(paths, lambda path: (root / path).read_bytes())
     try:
         chained = _chain(view, ruff, ruff.carrier, view.document(ruff.carrier))
-    except (ValueError, OSError):
+    except ValueError, OSError:
         return None
     return None if chained is None else f"py3{chained[0]}"
 

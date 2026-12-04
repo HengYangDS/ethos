@@ -1,7 +1,5 @@
 """Native type diagnostics cannot become green through prose or a zero exit alone."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import sys

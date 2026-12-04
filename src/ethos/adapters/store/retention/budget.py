@@ -8,8 +8,6 @@ says. A place that cannot be read is counted and skipped; every reading asks the
 entry's own status, which answers alike on every supported interpreter.
 """
 
-from __future__ import annotations
-
 import os
 import stat
 from datetime import UTC
@@ -27,7 +25,7 @@ def _status(path: Path, unread: list[OSError]) -> os.stat_result | None:
     """Return an entry's own status; nothing at the path is None, another failure is counted."""
     try:
         return path.lstat()
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         return None
     except OSError as error:
         unread.append(error)

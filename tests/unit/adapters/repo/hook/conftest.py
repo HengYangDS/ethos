@@ -1,7 +1,5 @@
 """Share the empty repository in which the staged commit admission tests run `pre-commit`."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

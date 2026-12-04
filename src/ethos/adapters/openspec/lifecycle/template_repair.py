@@ -6,8 +6,6 @@ then the only writable paths, which lets the drift be repaired without bypassing
 other check.
 """
 
-from __future__ import annotations
-
 import contextlib
 from pathlib import Path
 

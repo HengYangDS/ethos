@@ -1,7 +1,5 @@
 """Every set update that adds members also removes the members whose lifetime ended."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta

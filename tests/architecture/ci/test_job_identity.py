@@ -1,7 +1,5 @@
 """Keep each hosted job's name a function of its matrix coordinates on both forges."""
 
-from __future__ import annotations
-
 import re
 import tomllib
 from typing import TYPE_CHECKING

@@ -1,7 +1,5 @@
 """Observe exact accepted release subjects and their native version materials."""
 
-from __future__ import annotations
-
 import json
 import shlex
 import tomllib

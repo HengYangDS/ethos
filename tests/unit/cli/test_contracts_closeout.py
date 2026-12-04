@@ -1,7 +1,5 @@
 """Public accepted closeout preserves exact proof, intent and Git coordinates."""
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 

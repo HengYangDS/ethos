@@ -1,7 +1,5 @@
 """Custody bytes survive a deletion that races a record binding the same digest."""
 
-from __future__ import annotations
-
 import threading
 from datetime import UTC
 from datetime import datetime

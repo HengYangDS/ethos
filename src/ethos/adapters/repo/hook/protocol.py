@@ -1,7 +1,5 @@
 """Native Git hook protocol with demand-driven admission and no CLI dependency."""
 
-from __future__ import annotations
-
 import contextlib
 import json
 import os
@@ -44,7 +42,7 @@ def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]
                 allow_nan=False,
                 default=lambda value: import_module("ethos.contracts.value").mutable_json(value),
             )
-        except (TypeError, ValueError, RecursionError):
+        except TypeError, ValueError, RecursionError:
             output = json.dumps(blocked_report(name, "hook_report_not_json_native"), sort_keys=True)
         sys.stderr.write(output + "\n")
         return 1

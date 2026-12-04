@@ -1,7 +1,5 @@
 """Construct one relocatable Python image for an immutable ETHOS runtime."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import subprocess

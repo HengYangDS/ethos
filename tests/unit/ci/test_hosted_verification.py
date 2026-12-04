@@ -1,7 +1,5 @@
 """The hosted receipt owner cannot turn stale or partial output into proof."""
 
-from __future__ import annotations
-
 import json
 import os
 import sys

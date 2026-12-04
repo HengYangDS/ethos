@@ -1,7 +1,5 @@
 """A hosted release is admitted by its signed tag and published from the archives it qualified."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import re

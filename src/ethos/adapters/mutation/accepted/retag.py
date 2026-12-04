@@ -1,7 +1,5 @@
 """Re-create a repaired release tag on its replacement commit, as its original, with a receipt."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import shlex
@@ -150,7 +148,7 @@ def mapped_retag_move(root: Path, *, ref: str, old: str, new: str) -> bool:
     request = Path(git_common_dir(root)) / "ethos/requests/release-retag" / tag / "plan.json"
     try:
         planned = json.loads(request.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
     if not ref.startswith("refs/tags/") or not isinstance(planned, dict):
         return False

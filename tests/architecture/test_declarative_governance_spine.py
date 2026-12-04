@@ -1,7 +1,5 @@
 """Runtime proof that declarative gate providers compile to one execution path."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

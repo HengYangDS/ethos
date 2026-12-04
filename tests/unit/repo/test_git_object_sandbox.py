@@ -1,7 +1,5 @@
 """Keep candidate Git objects and temporary execution out of the source repository."""
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 from uuid import uuid4

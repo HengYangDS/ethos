@@ -1,7 +1,5 @@
 """Consume official Nox, pytest, Cobertura and Ruff SARIF results without replay."""
 
-from __future__ import annotations
-
 import json
 import sys
 from dataclasses import replace

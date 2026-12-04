@@ -1,7 +1,5 @@
 """The credited ledger of gate efficacy: each credited (gate, role) has a passing marked test."""
 
-from __future__ import annotations
-
 import os
 import subprocess
 import sys

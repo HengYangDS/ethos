@@ -1,7 +1,5 @@
 """Validate, with the checkout's own policy, the commits that its next publications will carry."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.commit.integration import commit_range_admission_report

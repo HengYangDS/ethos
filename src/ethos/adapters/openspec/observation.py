@@ -1,7 +1,5 @@
 """Git observations for deterministic OpenSpec repository policy."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.openspec.configuration import official_config_report

@@ -1,7 +1,5 @@
 """Native Markdown links used by documentation registry navigation."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt

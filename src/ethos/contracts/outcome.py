@@ -1,7 +1,5 @@
 """Compose one decision from its parts without losing a part's cause or verdict class."""
 
-from __future__ import annotations
-
 import errno
 from collections.abc import Mapping
 from dataclasses import dataclass

@@ -1,7 +1,5 @@
 """Identify source-code subjects before native quality evidence is selected."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING

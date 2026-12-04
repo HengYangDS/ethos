@@ -1,7 +1,5 @@
 """Preserve official OpenSpec result meaning in lifecycle observations."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import Any
 from typing import NamedTuple

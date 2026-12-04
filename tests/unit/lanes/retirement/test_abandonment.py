@@ -1,7 +1,5 @@
 """Verify reviewed retirement preserves content and recovers exact effects."""
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

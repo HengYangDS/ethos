@@ -1,7 +1,5 @@
 """Build and observe native Git patch identities without applying source effects."""
 
-from __future__ import annotations
-
 import ast
 import difflib
 import json
@@ -84,7 +82,7 @@ def unified_patch_changes(root: Path, patch: str) -> tuple[list[dict[str, object
         elif current is not None:
             try:
                 _update_patch_change(current, line)
-            except (ValueError, TypeError, SyntaxError):
+            except ValueError, TypeError, SyntaxError:
                 return changes, "prewrite_patch_invalid"
     if not changes or len(changes) != len(paths) or any(not change["path"] for change in changes):
         return changes, "prewrite_patch_invalid"

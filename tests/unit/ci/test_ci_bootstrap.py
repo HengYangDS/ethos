@@ -1,7 +1,5 @@
 """Verify CI fixture supply and the locked npm launcher."""
 
-from __future__ import annotations
-
 import shlex
 import shutil
 import tomllib

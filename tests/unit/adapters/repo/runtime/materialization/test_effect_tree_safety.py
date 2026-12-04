@@ -1,7 +1,5 @@
 """Runtime tree mutation refuses links that reach outside the generated tree."""
 
-from __future__ import annotations
-
 import os
 import stat
 from typing import TYPE_CHECKING

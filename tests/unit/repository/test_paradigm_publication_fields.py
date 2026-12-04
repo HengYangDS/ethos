@@ -1,7 +1,5 @@
 """Retired publication fields are reported and removed from carrier text alone."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap

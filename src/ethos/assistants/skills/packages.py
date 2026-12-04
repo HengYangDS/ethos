@@ -1,7 +1,5 @@
 """Validate immutable skill package contents and their interpreter-owned schema."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import re
@@ -242,7 +240,7 @@ def _schema_validation_gaps(skill_id: str, manifest: dict[str, Any]) -> list[str
     try:
         schema = load_schema("skill-package-manifest.schema.json")
         errors = Draft202012Validator(schema).iter_errors(manifest)
-    except (OSError, json.JSONDecodeError, SchemaError):
+    except OSError, json.JSONDecodeError, SchemaError:
         return [f"skill_package_manifest_schema_invalid:{skill_id}"]
     gaps = [
         _schema_gap(skill_id, schema, error)

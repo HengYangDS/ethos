@@ -1,7 +1,5 @@
 """Push admission evaluates the remote Git names and never assumes one."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import cast
 

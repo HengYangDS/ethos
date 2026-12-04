@@ -1,7 +1,5 @@
 """Each committed audit record names an artifact of the committed lock and ends on its day."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import tomllib

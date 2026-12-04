@@ -1,7 +1,5 @@
 """Declared record roots: gates judge every record file; the format repair keeps older ones."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

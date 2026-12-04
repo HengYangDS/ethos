@@ -1,7 +1,5 @@
 """Minimal exact-CAS coverage for the four-field Lane Lease relation."""
 
-from __future__ import annotations
-
 import sqlite3
 from contextlib import closing
 from datetime import UTC

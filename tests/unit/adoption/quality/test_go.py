@@ -1,7 +1,5 @@
 """Prove native Go quality against exact package, coverage, and source identities."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from pathlib import Path

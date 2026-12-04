@@ -12,8 +12,6 @@ name its published file and digest. It uses only the standard library, so the pu
 runs it with uv's Python and without the project environment.
 """
 
-from __future__ import annotations
-
 import argparse
 import hashlib
 import json

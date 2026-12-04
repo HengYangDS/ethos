@@ -1,7 +1,5 @@
 """Atomically materialize and post-observe immutable runtime generations."""
 
-from __future__ import annotations
-
 import os
 import shlex
 import shutil
@@ -349,7 +347,7 @@ def _compatible_invoking_runtime(
         ):
             require_runtime_selection_scope(common, invoking)
             return invoking
-    except (OSError, ValueError):
+    except OSError, ValueError:
         pass
     return None
 

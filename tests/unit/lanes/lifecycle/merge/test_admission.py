@@ -1,7 +1,5 @@
 """Native merge admission reuses observations only within one exact boundary."""
 
-from __future__ import annotations
-
 import ethos.adapters.mutation.lane_lifecycle.merge as merge_admission
 import ethos.adapters.repo.runtime.binding as runtime_binding_owner
 from tests.support.ethos_cli_runner import run_ethos

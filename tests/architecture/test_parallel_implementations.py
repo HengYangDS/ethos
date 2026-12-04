@@ -1,7 +1,5 @@
 """One behavior has one implementation: no two source, tool or test function bodies are the same."""
 
-from __future__ import annotations
-
 import ast
 import re
 import sys

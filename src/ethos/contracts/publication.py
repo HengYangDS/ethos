@@ -1,7 +1,5 @@
 """Typed exact-object publication effects for remote Git refs."""
 
-from __future__ import annotations
-
 from typing import Literal
 from typing import Self
 

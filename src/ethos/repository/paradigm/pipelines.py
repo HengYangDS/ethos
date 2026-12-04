@@ -5,8 +5,6 @@ and each Forge's files are generated from it; the repository's `check` verb owns
 drift comparison, so the paradigm requires only the model's presence.
 """
 
-from __future__ import annotations
-
 import fnmatch
 import posixpath
 from typing import TYPE_CHECKING

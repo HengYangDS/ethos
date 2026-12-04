@@ -1,7 +1,5 @@
 """Derive the sole executable continuation of one Work Lane retirement."""
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 
@@ -138,7 +136,7 @@ def retirement_continuation(
     if progress is not None and gaps & RECEIPT_INVALIDATING_GAPS:
         try:
             return fresh_retirement_command(root, request, progress)
-        except (GitExecutionError, OSError, RuntimeError, ValueError):
+        except GitExecutionError, OSError, RuntimeError, ValueError:
             return lane_status_command(root)
     if "retirement_operation_state_drift" in gaps:
         return lane_status_command(root)

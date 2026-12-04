@@ -1,7 +1,5 @@
 """Select the canonical package build identity for one repository runtime."""
 
-from __future__ import annotations
-
 import subprocess
 from pathlib import Path
 from typing import NamedTuple
@@ -71,7 +69,7 @@ def expected_runtime_build(root: Path, *, installed_runtime: Path | None = None)
     try:
         repo = repository_root(root)
         profile = load_repository_profile(repo).declaration
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
+    except OSError, RuntimeError, ValueError, subprocess.CalledProcessError:
         return RuntimeBuild(_invoking_build(include_overlay=True), source_authority, invoking=True)
     if profile is None or profile.profile_id != "ethos":
         if installed_runtime is not None:

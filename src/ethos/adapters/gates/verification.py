@@ -1,7 +1,5 @@
 """Invoke product-owned gate verifiers against one exact native observation."""
 
-from __future__ import annotations
-
 import importlib
 import inspect
 import json
@@ -372,7 +370,7 @@ def assert_provider_execution_source(root: Path, gates: tuple[Gate, ...]) -> Non
         head = current_tracked_head(root)
         if head == identity.source_commit and current_tree(root, head) == identity.source_tree:
             return
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+    except OSError, RuntimeError, ValueError, subprocess.SubprocessError:
         pass
     gate_id, reference = bound[0]
     message = f"gate_provider_source_mismatch:{gate_id}:{reference}"

@@ -1,7 +1,5 @@
 """Generated artifact topology audit."""
 
-from __future__ import annotations
-
 from os import walk
 from pathlib import Path
 from typing import Any

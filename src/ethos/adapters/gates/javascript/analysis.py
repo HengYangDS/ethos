@@ -1,7 +1,5 @@
 """Inspect selected JavaScript with product-pinned native ESLint, never candidate config."""
 
-from __future__ import annotations
-
 import json
 import tomllib
 from pathlib import Path

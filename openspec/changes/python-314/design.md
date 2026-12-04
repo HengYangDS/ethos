@@ -1,0 +1,109 @@
+# Design
+
+## Context
+
+Every reading below was taken in the `work/20261204-python-314` lane at base
+`67e87340b41c9c1d1de0b9638b3efa3778ff6ce5` (the beta.13 tag's peeled commit) on 2026-12-05.
+
+| Fact | Reading |
+| --- | --- |
+| Declared line | `pyproject.toml:6` `requires-python = ">=3.12,<3.15"` |
+| CI matrix | `.config/ci/pipeline.cue:248` `let pythons = ["3.12", "3.13", "3.14"]`; Linux x64 rows at `:272` (3.12) and `:273` (3.13) |
+| Formatter target | `.config/checks/ruff/ruff.toml:3` `target-version = "py312"` |
+| Future imports | 940 exact lines `from __future__ import annotations` across `src/`, `tests/`, `tools/` (`rg -c '^from __future__ import annotations$'`, 940 files, 940 lines) |
+| Annotation reads | `rg __annotations__ src tools` → 0 |
+| Chunk loops | `src/ethos/adapters/repo/git_attributes.py:165` (fields in threes); `src/ethos/adapters/repo/trust_anchor/verification.py:199` (chunks of 128) |
+| Feature sites | `uuid4(` 9; `zstd` 1 (an inert Node tar option in `archive.mjs`); `os.walk` 7; `asyncio` 4 (one delivery tool); `zip(x[1:])` 1 |
+| 3.14 constructors | the locked interpreter 3.14.10 provides `uuid6`, `uuid7`, `uuid8` |
+| Spec obligations | `openspec/specs/quality/spec.md` "One aggregate check reports the per-push jobs" (scenario at 3.12/3.13) and "Suite legs repeat the test suite once for a release" (3.12 and 3.13) |
+| Adopter defect | `src/ethos/repository/paradigm/report.py` `_owner_file_gaps`: `carrier != path` gates the move gap, so a path equal to its own canonical carrier falls into the `configuration-carrier` refusal |
+
+## Goals / Non-Goals
+
+Goals:
+
+- One supported interpreter line, `>=3.14,<3.15`, declared and enforced where the repository
+  already declares and runs it.
+- Every 3.14 feature the product can use decided once, with the measured verdict recorded.
+- The beta.13 adopter defect fixed with a regression.
+
+Non-Goals:
+
+- Any change to what the paradigm demands of managed repositories' Python versions.
+- Re-creating the beta.13 release-day records; beta.14 gets its own.
+
+## Decisions
+
+1. **One interpreter line: `>=3.14,<3.15`.**
+   - **Rests on:** the owner's words of 2026-12-05 (3.12 and 3.13 leave; do not constrain managed
+     repositories). They replace the 2026-11-26 rule that ETHOS supports 3.12–3.14 because its
+     observer runs in consumers' interpreters; a later owner word governs.
+   - **Considered:** keeping 3.12–3.13 so consumers need not upgrade, which the owner weighed and
+     declined.
+   - **Chosen because:** the owner chose it; the consequence — ETHOS installs under 3.14 from this
+     release on — is stated in the proposal rather than softened.
+2. **One CI Python.** The conformance matrix becomes one leg per platform at `3.14`; the two
+   Linux x64 rows for 3.12 and 3.13 leave, and with them the two-tier selection expression, since
+   one supported version leaves no fuller tier. Both projections are regenerated from
+   `pipeline.cue`, not edited. Job names derive from matrix coordinates (quality spec, "Hosted
+   check names are stable identities"), so the removed legs' names vanish; the tiers, aggregate and
+   suite-leg requirements restate accordingly in the delta.
+3. **`py314` in ETHOS's carrier only.** `_expected_settings` merges `formatter.settings`, the
+   paradigm's `declared` defaults, then any same-typed non-empty declaration the repository makes
+   (`report.py:_expected_settings`). So the paradigm's `target-version = "py312"` fills only an
+   absent setting; a repository that declares its own keeps it, and managed repositories are not
+   constrained. The paradigm contract is not edited. The Python library starter moves its
+   `uv init --python` to `3.14`, which fixes the floor of a newly generated repository only, and
+   the starter's adoption test pins it.
+4. **The 940 future imports leave.** 3.14 evaluates annotations lazily by default (PEP 649/749);
+   the import only opts into the same behavior through the old machinery. No module reads
+   `__annotations__` directly (measured 0), so no string-annotation consumer exists. The full
+   suite and the type check are the proof.
+5. **`itertools.batched` at the two measured sites.** `git_attributes.py` walks `fields` in
+   threes and `trust_anchor/verification.py` slices 128 revisions at a time; both express
+   "consecutive chunks" that `batched` states directly. Their module tests prove unchanged output,
+   including a trailing partial chunk.
+6. **Each remaining 3.14 feature gets a recorded verdict.**
+   - PEP 750 template strings: **declined**. A Template serves a processor that escapes per target
+     syntax; product code composes no runtime Markdown or HTML (the Markdown modules read carriers;
+     human-facing output is JSON through the serializer, or authored Markdown). Reconsider when a
+     renderer composes runtime values.
+   - PEP 784 `compression.zstd`: **declined**. The only occurrence is an inert Node tar option in
+     an `.mjs` archive adapter; product Python has no compression seam.
+   - Free-threaded build: **declined**. The locked interpreter is the standard build, and heavy
+     work is subprocess- and host-queue bound.
+   - Subinterpreters (PEP 734): **declined**. No one-process isolation need is shown.
+   - `uuid.uuid7`: **declined here.** The 3.14.10 interpreter has it, and 9 `uuid4` sites exist,
+     but those identifiers are evidence-facing formats with their own owner; moving the format
+     belongs to a Change that owns it.
+   - `annotationlib`: **not applicable** (no direct annotation introspection). asyncio 3.14
+     improvements: **not applicable** (asyncio appears only in one delivery tool).
+7. **A path that is its own canonical carrier is admitted.** In `_owner_file_gaps`, when
+   `carrier == path` the file already sits where the paradigm would move it, so nothing is
+   yielded. A carrier elsewhere still yields `configuration-owner`; a foreign file in a tool
+   directory still yields `configuration-carrier`. The regression names all three.
+8. **The documents follow the one line.** `verification.md`'s delivery-test row and
+   `release-and-publication.md`'s note move to 3.14; the `pipeline.cue` duration comment is
+   rewritten for the one leg it now describes.
+
+## Risks / Trade-offs
+
+- The sweep is mechanical but wide; a missed dependency on eagerly evaluated annotations would
+  surface at annotation use, not import. The measurement (no `__annotations__` readers) and the
+  full suite bound it.
+- Hosted capacity shrinks with the two legs; the matrix keeps both operating systems and both
+  architectures (quality gates on Linux arm64, local proof on macOS arm64, one Linux x64 leg).
+- `uv lock` under the new line re-resolves; since the removed legs already ran this lock on
+  3.14, no package should move, and the dependency gates confirm or name any that does.
+- Consumers on 3.12 or 3.13 cannot install this release; the owner accepted that consequence of
+  the one line.
+
+## Migration Plan
+
+One landing. The release head moves to beta.14, pulled forward from 2026-12-12; the release-day
+records are created fresh at the landing. No data or evidence format changes; the carrier fix
+only admits what the rule always meant.
+
+## Open Questions
+
+None.

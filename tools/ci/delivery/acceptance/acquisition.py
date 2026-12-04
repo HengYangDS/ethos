@@ -9,8 +9,6 @@ must each be refused. The stage ends by writing the manifest of the archives it 
 is the only input of the offline qualification.
 """
 
-from __future__ import annotations
-
 import json
 import re
 import shutil

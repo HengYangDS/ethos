@@ -1,7 +1,5 @@
 """A reviewed retirement keeps its nodes in one content-addressed manifest its request binds."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 from pathlib import Path

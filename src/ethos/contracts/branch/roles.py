@@ -9,8 +9,6 @@ paradigm's name, and historical repair evidence still reads a mirror an earlier 
 there.
 """
 
-from __future__ import annotations
-
 import tomllib
 from dataclasses import dataclass
 from dataclasses import field

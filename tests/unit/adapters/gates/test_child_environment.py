@@ -1,7 +1,5 @@
 """A result states what its declared commands inherit: names, classes and counts, no value."""
 
-from __future__ import annotations
-
 import json
 import os
 import sys

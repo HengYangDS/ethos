@@ -1,7 +1,5 @@
 """The census counts trailers and peer identity forms by ref class, with no record and no key."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

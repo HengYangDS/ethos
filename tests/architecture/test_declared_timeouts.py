@@ -1,7 +1,5 @@
 """Product code takes every wait from a declared parameter, never from a literal."""
 
-from __future__ import annotations
-
 import ast
 from pathlib import Path
 from typing import TYPE_CHECKING

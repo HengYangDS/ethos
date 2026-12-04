@@ -1,7 +1,5 @@
 """Test-owned native audit transport, materials and explicit fixture decisions."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import platform

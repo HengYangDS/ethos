@@ -1,7 +1,5 @@
 """The patch workspace is a repository of its own and reports what Git does with a patch."""
 
-from __future__ import annotations
-
 import os
 import tempfile
 from typing import TYPE_CHECKING

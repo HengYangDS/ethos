@@ -1,7 +1,5 @@
 """Compose versioned starter bytes against authored Git history without effects."""
 
-from __future__ import annotations
-
 import hashlib
 import subprocess
 import tomllib

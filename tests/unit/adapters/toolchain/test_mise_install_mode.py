@@ -1,7 +1,5 @@
 """An install leaves safe mode only for a root that native mise reports as trusted."""
 
-from __future__ import annotations
-
 import inspect
 import subprocess
 from pathlib import Path

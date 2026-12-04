@@ -6,8 +6,6 @@ gate has already run when its key is made, its verdict is compared with the earl
 that key, and the run is recorded. No value of an environment variable is read.
 """
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os
@@ -147,7 +145,7 @@ def earlier_results(store: Path) -> dict[tuple[str, str], list[dict[str, object]
             record = json.loads(path.read_bytes())
             rows = record["results"] if record["schema"] == 1 else ()
             keyed = [((str(row["gate"]), str(row["key"])), row, record["tree"]) for row in rows]
-        except (OSError, ValueError, LookupError, TypeError):
+        except OSError, ValueError, LookupError, TypeError:
             continue
         for key, row, tree in keyed:
             found.setdefault(key, []).append({**row, "tree": tree})

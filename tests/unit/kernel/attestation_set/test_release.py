@@ -1,7 +1,5 @@
 """Explicit release removes one open-predicate member and the custody bytes it alone bound."""
 
-from __future__ import annotations
-
 import hashlib
 from datetime import UTC
 from datetime import datetime

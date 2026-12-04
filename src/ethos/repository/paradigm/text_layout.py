@@ -5,8 +5,6 @@ is kept from each run, and a non-empty text ends with one newline. Content lines
 a `.gitignore` pattern can end in an escaped space.
 """
 
-from __future__ import annotations
-
 
 def canonical_text(text: str) -> str:
     """Return the text in its canonical layout; an empty text stays empty."""

@@ -1,7 +1,5 @@
 """A successful cutover must preserve exact predecessor supply before reclamation."""
 
-from __future__ import annotations
-
 import json
 import shlex
 import shutil

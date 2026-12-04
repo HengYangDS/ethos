@@ -1,7 +1,5 @@
 """Bind acceptance purpose to unchanged quality floors and native audit evidence."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

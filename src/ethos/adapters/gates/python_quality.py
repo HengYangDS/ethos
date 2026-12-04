@@ -1,7 +1,5 @@
 """Product-owned native Python quality adapters for adopted repositories."""
 
-from __future__ import annotations
-
 import json
 import os
 import platform
@@ -203,7 +201,7 @@ def _interpreter_pin(root: Path) -> tuple[str, ...]:
     """
     try:
         project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+    except OSError, UnicodeError, tomllib.TOMLDecodeError:
         return ()
     section = project.get("project")
     declared = section.get("requires-python") if isinstance(section, dict) else None
@@ -262,7 +260,7 @@ def _coverage_floor(root: Path) -> tuple[float, int] | None:
     try:
         report = tomllib.loads(carrier.read_text(encoding="utf-8"))["tool"]["coverage"]["report"]
         return float(report["fail_under"]), int(report.get("precision", 0))
-    except (OSError, KeyError, TypeError, ValueError, tomllib.TOMLDecodeError):
+    except OSError, KeyError, TypeError, ValueError, tomllib.TOMLDecodeError:
         return None
 
 

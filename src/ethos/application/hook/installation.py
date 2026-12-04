@@ -78,7 +78,7 @@ def install_hook_runtime(root: Path, request: InstallRequest) -> EthosResult:
         if state_failure:
             try:
                 runtime["state_schema"] = state_schema_report(root)
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 runtime["state_schema"] = {
                     "expected_state": "current",
                     "observed_state": "unavailable",

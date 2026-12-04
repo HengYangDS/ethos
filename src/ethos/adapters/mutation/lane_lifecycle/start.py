@@ -1,7 +1,5 @@
 """Start one owned Work Lane from the exact candidate object."""
 
-from __future__ import annotations
-
 import os
 import re
 import shlex
@@ -239,7 +237,7 @@ def _rollback_start(
     if worktree_created:
         try:
             remove_worktree(repo, target, branch=branch, head=head, force=False)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return ["lane_start_worktree_cleanup_failed"]
     if lease is not None:
         try:
@@ -254,7 +252,7 @@ def _rollback_start(
                     apply=True,
                 ),
             )
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return ["lane_start_lease_cleanup_failed"]
     if ref_created:
         try:
@@ -266,7 +264,7 @@ def _rollback_start(
                 candidate_head=candidate_head,
                 holder_ref=holder_ref,
             )
-        except (OSError, ValueError):
+        except OSError, ValueError:
             gaps.append("lane_start_ref_cleanup_failed")
     return gaps
 

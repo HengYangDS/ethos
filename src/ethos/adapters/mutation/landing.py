@@ -1,7 +1,5 @@
 """Git effects for Work Lane landing and accepted-root closeout."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import NamedTuple

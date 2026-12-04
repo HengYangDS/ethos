@@ -1,7 +1,5 @@
 """Run and inventory one selected native repository starter."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import stat
@@ -61,7 +59,7 @@ def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, s
         "--no-python-downloads",
         "--no-config",
         "--python",
-        "3.12",
+        "3.14",
         ".",
     )
     try:

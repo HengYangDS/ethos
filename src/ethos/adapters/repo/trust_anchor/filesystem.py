@@ -1,7 +1,5 @@
 """Observe and establish trust-anchor protection through the host's permission bits."""
 
-from __future__ import annotations
-
 import stat
 from typing import TYPE_CHECKING
 

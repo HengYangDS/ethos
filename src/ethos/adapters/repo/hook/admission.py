@@ -1,7 +1,5 @@
 """Fresh native hook admission through the existing repository policy owners."""
 
-from __future__ import annotations
-
 import json
 import os
 import posixpath
@@ -388,7 +386,7 @@ def _prepared_reference_report(
     branch = ref_name.removeprefix("refs/heads/")
     try:
         policy = ref_policy.resolve_ref_move_policy(root, ref_name, old_value, new_value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return blocked_report("reference-transaction", "ref_move_policy_unavailable", branch=branch)
     protected = branch == policy.accepted_branch or (
         branch == policy.release_branch and policy.release_mirror == RELEASE_MIRROR_ACCEPTED_FF

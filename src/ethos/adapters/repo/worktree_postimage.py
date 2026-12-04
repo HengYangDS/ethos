@@ -1,7 +1,5 @@
 """Observe a working tree through an isolated Git index and object store."""
 
-from __future__ import annotations
-
 import subprocess
 import tempfile
 from contextlib import contextmanager

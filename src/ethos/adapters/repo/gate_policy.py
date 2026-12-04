@@ -1,7 +1,5 @@
 """Repository material observation for deterministic gate policy compilation."""
 
-from __future__ import annotations
-
 import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -155,7 +153,7 @@ def _resolve_policies(
             source_contracts=contracts,
             source_materials=materials,
         )
-    except (ValueError, UnicodeError):
+    except ValueError, UnicodeError:
         expanded = ()  # Final native binding reports the invalid source relationship.
     materials.update(
         _materials(
@@ -191,7 +189,7 @@ def _builds_running_product(root: Path, tree_ref: str | None) -> bool:
     try:
         project = tomllib.loads((_material(root, tree_ref, "pyproject.toml") or b"").decode())
         return canonicalize_name(project["project"]["name"]) == canonicalize_name(ethos.__name__)
-    except (KeyError, TypeError, UnicodeError, tomllib.TOMLDecodeError):
+    except KeyError, TypeError, UnicodeError, tomllib.TOMLDecodeError:
         return False
 
 
@@ -368,7 +366,7 @@ def _material(root: Path, tree_ref: str | None, relative: str) -> bytes | None:
             if path == packaged_resource(resource):
                 try:
                     path = require_packaged_resource(resource)
-                except (OSError, ValueError):
+                except OSError, ValueError:
                     return None
         else:
             path = package / name
@@ -384,7 +382,7 @@ def _material(root: Path, tree_ref: str | None, relative: str) -> bytes | None:
     try:
         resolved = path.resolve(strict=True)
         resolved.relative_to(root.resolve())
-    except (OSError, RuntimeError, ValueError):
+    except OSError, RuntimeError, ValueError:
         return None
     return resolved.read_bytes() if resolved.is_file() else None
 

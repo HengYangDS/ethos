@@ -1,7 +1,5 @@
 """Public native history-repair integration preserves originals and rejects drift."""
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess

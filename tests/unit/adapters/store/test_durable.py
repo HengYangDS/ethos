@@ -1,7 +1,5 @@
 """A durable replacement reaches the disk before it is reported."""
 
-from __future__ import annotations
-
 import os
 from typing import TYPE_CHECKING
 

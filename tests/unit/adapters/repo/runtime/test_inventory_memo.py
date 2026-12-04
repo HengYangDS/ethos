@@ -1,7 +1,5 @@
 """A runtime payload inventory reuses digests only for files whose exact state is unchanged."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import time

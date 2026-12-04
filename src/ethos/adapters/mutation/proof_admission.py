@@ -1,7 +1,5 @@
 """Admit proof Attestations for one exact local repository query."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from collections.abc import Mapping
@@ -101,7 +99,7 @@ def predecessor_policy_gaps(root: Path, head: str, proof: Attestation) -> list[s
         )
     except subprocess.TimeoutExpired:
         return ["predecessor_policy_probe_timeout"]
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return ["predecessor_policy_probe_unavailable"]
     predecessor, gaps = _predecessor_plan(completed.stdout, head)
     if predecessor is None or gaps:
@@ -123,7 +121,7 @@ def _predecessor_plan(stdout: str, head: str) -> tuple[TransitionPlan | None, li
         report = json.loads(stdout)
         # A plan over the result budget sits in the detail that the bound names.
         report = expand_result(report) if isinstance(report, dict) else report
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None, ["predecessor_policy_probe_invalid"]
     data = report.get("data") if isinstance(report, dict) else None
     binding = data.get("expected_head") if isinstance(data, dict) else None
@@ -145,7 +143,7 @@ def _predecessor_plan(stdout: str, head: str) -> tuple[TransitionPlan | None, li
         return None, gaps
     try:
         predecessor = TransitionPlan.model_validate(data.get("transition_plan"))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None, ["predecessor_policy_probe_invalid"]
     return predecessor, list(predecessor.required_gaps)
 

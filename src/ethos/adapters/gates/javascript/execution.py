@@ -1,7 +1,5 @@
 """Own one source-bound Node observation around a declared native command."""
 
-from __future__ import annotations
-
 import glob
 import hashlib
 import io

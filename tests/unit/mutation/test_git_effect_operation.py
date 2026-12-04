@@ -1,7 +1,5 @@
 """Name the ref when a candidate integration matches no declared branch role."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

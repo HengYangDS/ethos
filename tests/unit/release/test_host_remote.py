@@ -1,7 +1,5 @@
 """Resolve the host profile's Git remote from the declared publication peers."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

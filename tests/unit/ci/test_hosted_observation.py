@@ -1,7 +1,5 @@
 """Hosted observation records the host peer's remote without assuming its name."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

@@ -1,7 +1,5 @@
 """Imports, executables, commands, and runtime inputs from Python syntax."""
 
-from __future__ import annotations
-
 import ast
 import re
 import warnings

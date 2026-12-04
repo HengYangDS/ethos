@@ -6,8 +6,6 @@ leave the process: they form the feed whose scan over the originals gives each e
 witness, and the checks below name an entry by its list and index, never by its value.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from dataclasses import field

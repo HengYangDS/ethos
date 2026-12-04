@@ -6,8 +6,6 @@ variables, and the check is inert outside such a job. `status` names a protected
 `disabled`, or a mode it cannot read, as advisories only.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.admission.peer_identity_push import added_literals

@@ -1,7 +1,5 @@
 """The peer feed reads a protected release peer's identity from local Git state only."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

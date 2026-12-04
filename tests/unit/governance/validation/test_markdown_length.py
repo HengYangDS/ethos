@@ -1,7 +1,5 @@
 """Current Markdown length observes source ownership instead of file suffix alone."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

@@ -1,7 +1,5 @@
 """Build-isolation-safe observation of one source build identity."""
 
-from __future__ import annotations
-
 import tempfile
 from pathlib import Path
 from time import monotonic

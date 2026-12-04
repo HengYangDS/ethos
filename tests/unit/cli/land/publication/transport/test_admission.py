@@ -1,7 +1,5 @@
 """Signed input transport keeps destination policy, exact source and peer custody."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

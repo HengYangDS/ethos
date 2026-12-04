@@ -12,8 +12,6 @@ text. Each job a record lists must still carry that text; review, not the paradi
 judges whether the record's evidence shows the glue is necessary.
 """
 
-from __future__ import annotations
-
 import hashlib
 import posixpath
 import re

@@ -9,8 +9,6 @@ occurrences of its entries, each entry keyed by its own pre-image. Nothing here 
 printing: callers report forms and positions.
 """
 
-from __future__ import annotations
-
 import hashlib
 import hmac
 import re

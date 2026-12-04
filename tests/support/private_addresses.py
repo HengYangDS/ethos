@@ -4,8 +4,6 @@ Tracked text names no private-class literal, so each private fixture is joined w
 private ones are neutral examples of their class, never a real peer's address.
 """
 
-from __future__ import annotations
-
 
 def ipv4(*octets: int) -> str:
     """Join octets when used, so tracked text names no literal of a private class."""

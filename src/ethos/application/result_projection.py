@@ -5,8 +5,6 @@ Cyclopts, so it imports neither the console nor a surface. A bounded result writ
 detail to the store of the repository that its caller anchors it to.
 """
 
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 
@@ -85,6 +83,6 @@ def _runtime_artifacts() -> tuple[str, str]:
         return "", ""
     try:
         selected = require_selected_runtime(runtime, carrier=True)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return "", ""
     return selected.digest, selected.wheel_sha256

@@ -1,7 +1,5 @@
 """Bind complete subject inputs and a separate installed product for audit tests."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

@@ -1,7 +1,5 @@
 """Lease and handoff operations run one exact request and project the Lease it leaves."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 

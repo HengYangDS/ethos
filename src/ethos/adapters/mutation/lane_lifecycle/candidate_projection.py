@@ -1,7 +1,5 @@
 """Create and synchronize the local candidate branch projection."""
 
-from __future__ import annotations
-
 import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -96,7 +94,7 @@ def _candidate_target(requested: Path) -> tuple[Path, str, str]:
     """Keep the requested leaf distinct from its physical parent and collisions."""
     try:
         parent = requested.parent.resolve(strict=True)
-    except (OSError, RuntimeError):
+    except OSError, RuntimeError:
         parent = requested.parent
     target = parent / requested.name
     if not parent.is_dir():

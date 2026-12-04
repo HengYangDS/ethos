@@ -1,7 +1,5 @@
 """Hosted focused-gate execution without Work Lane mutation authority."""
 
-from __future__ import annotations
-
 import json
 import sys
 from functools import partial

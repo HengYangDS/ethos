@@ -8,8 +8,6 @@ selects another release with `--reason` leaves a receipt in the Git common direc
 accepted pin and the lane's ref last, the receipt holds the runtime it names.
 """
 
-from __future__ import annotations
-
 import json
 import platform
 import shlex
@@ -68,7 +66,7 @@ def follow_accepted_pin(repo: Path, *, settle: bool = False) -> PinSelection:
     common = Path(git.git_common_dir(repo))
     try:
         current = current_runtime(common)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         current = None
     try:
         selection = _selection(repo, common, current, pin.declared_pin(config), settle=settle)
@@ -180,7 +178,7 @@ def _installed(repo: Path, tool: str) -> Path | None:
         found = run_mise(
             repo, ("where", tool), files={MISE_CONFIG: "", MISE_LOCK: ""}, offline=True
         )
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     install = found.stdout.strip()
     if found.returncode or not install:

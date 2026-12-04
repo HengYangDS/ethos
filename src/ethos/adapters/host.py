@@ -1,7 +1,5 @@
 """The hosts ETHOS runs on: macOS and Linux."""
 
-from __future__ import annotations
-
 import platform
 
 from ethos.contracts.outcome import refuse

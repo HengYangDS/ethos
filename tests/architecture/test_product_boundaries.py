@@ -1,7 +1,5 @@
 """Executable product boundaries not duplicated by policy and schema gates."""
 
-from __future__ import annotations
-
 import ast
 from pathlib import Path
 

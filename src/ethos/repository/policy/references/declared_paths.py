@@ -1,7 +1,5 @@
 """Hold each declared repository path to the content it names at the current head."""
 
-from __future__ import annotations
-
 import posixpath
 import tomllib
 from typing import TYPE_CHECKING

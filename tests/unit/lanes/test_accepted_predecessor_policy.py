@@ -1,7 +1,5 @@
 """Accepted closeout reads the incumbent's committed branch-role settings."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

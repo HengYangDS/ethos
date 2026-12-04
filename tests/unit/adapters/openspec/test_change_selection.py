@@ -1,7 +1,5 @@
 """Official entity selection preserves Change identity through archived closeout."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from unittest.mock import Mock
 

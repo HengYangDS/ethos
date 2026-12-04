@@ -1,7 +1,5 @@
 """JavaScript static quality: lexical correctness and declared execution environments."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from typing import TYPE_CHECKING

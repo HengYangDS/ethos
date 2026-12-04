@@ -1,7 +1,5 @@
 """Bounded retirement of one absorbed, unbound Work Lane ref."""
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 from typing import cast

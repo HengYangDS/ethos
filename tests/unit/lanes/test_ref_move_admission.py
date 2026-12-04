@@ -1,7 +1,5 @@
 """Claim-preserving matrix for Work Lane ref intent, lease, and policy."""
 
-from __future__ import annotations
-
 import shutil
 from typing import TYPE_CHECKING
 

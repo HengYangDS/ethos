@@ -1,7 +1,5 @@
 """Installed acceptance observes and retires one complete runtime lifecycle."""
 
-from __future__ import annotations
-
 import json
 import shlex
 import sys

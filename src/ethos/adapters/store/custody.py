@@ -1,7 +1,5 @@
 """Git-common content-addressed custody of evidence bytes bound by Attestation members."""
 
-from __future__ import annotations
-
 import hashlib
 import re
 from typing import TYPE_CHECKING

@@ -1,7 +1,5 @@
 """Compile release declarations and separate generic roles from product conformance."""
 
-from __future__ import annotations
-
 import tomllib
 from functools import cache
 from typing import TYPE_CHECKING
@@ -47,7 +45,7 @@ def _toml(path: Path) -> dict[str, Any]:
 def _optional_toml(path: Path) -> dict[str, Any] | None:
     try:
         return _toml(path)
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+    except OSError, UnicodeDecodeError, tomllib.TOMLDecodeError:
         return None
 
 

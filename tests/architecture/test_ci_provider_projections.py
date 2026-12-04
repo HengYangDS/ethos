@@ -1,7 +1,5 @@
 """Hosted projections retain native policy and evidence transport boundaries."""
 
-from __future__ import annotations
-
 import json
 import os
 import re

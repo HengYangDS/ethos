@@ -1,7 +1,5 @@
 """Bind every control replacement test to one configured verification provider."""
 
-from __future__ import annotations
-
 import pytest
 
 import ethos.adapters.admission.evidence.external as evidence

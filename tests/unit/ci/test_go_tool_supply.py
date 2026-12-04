@@ -1,7 +1,5 @@
 """Verify the locked Go and Node toolchains used by native quality checks."""
 
-from __future__ import annotations
-
 import os
 import sys
 from typing import TYPE_CHECKING

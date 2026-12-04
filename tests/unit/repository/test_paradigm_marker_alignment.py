@@ -1,7 +1,5 @@
 """A keyless reader pairs a marker line with the removed line it reproduces."""
 
-from __future__ import annotations
-
 import hashlib
 
 import pytest

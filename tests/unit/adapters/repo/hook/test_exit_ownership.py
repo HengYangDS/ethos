@@ -1,7 +1,5 @@
 """An exit changes only the keys ETHOS still owns, and its plan names everything it changes."""
 
-from __future__ import annotations
-
 import json
 import shlex
 from typing import TYPE_CHECKING

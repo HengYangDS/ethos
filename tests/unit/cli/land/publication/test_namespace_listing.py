@@ -1,7 +1,5 @@
 """One bounded observer lists a peer's exact refs or its namespaces, never echoing its stderr."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from types import SimpleNamespace

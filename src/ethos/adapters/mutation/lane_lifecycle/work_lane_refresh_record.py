@@ -1,7 +1,5 @@
 """Persist one Work Lane's in-flight refresh so an interrupted rewrite can be restored."""
 
-from __future__ import annotations
-
 import os
 from typing import TYPE_CHECKING
 from typing import Annotated

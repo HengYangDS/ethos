@@ -1,7 +1,5 @@
 """A release publishes every declared platform and refuses an undeclared one."""
 
-from __future__ import annotations
-
 import shlex
 from pathlib import Path
 

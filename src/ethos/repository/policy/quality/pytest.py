@@ -1,7 +1,5 @@
 """Interpret official pytest report events before checking their JUnit projection."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import PurePosixPath

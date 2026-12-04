@@ -7,8 +7,6 @@ writer of its kind, so safety rests on the mtime refresh, the tombstones, the re
 check and the custody compare.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import stat
@@ -179,7 +177,7 @@ class Apply:
             commands = process_commands(self.repo, exclude_pid=os.getpid())
             roots = running_writers(commands, self.writer_roots())
             writers = tuple(path.as_posix() for path in roots)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             writers = ("unknown",)
         self.writers.update(writers)
         if writers:

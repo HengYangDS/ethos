@@ -1,7 +1,5 @@
 """Interpret native test reports without granting repository proof authority."""
 
-from __future__ import annotations
-
 import json
 import re
 from collections import Counter

@@ -1,7 +1,5 @@
 """The toolchain owner, its locked resolution and the common verbs."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

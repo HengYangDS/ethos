@@ -1,7 +1,5 @@
 """Observe product references carried by Markdown documents."""
 
-from __future__ import annotations
-
 import re
 from typing import TYPE_CHECKING
 

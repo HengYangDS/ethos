@@ -1,7 +1,5 @@
 """`ethos lane upgrade-from` derives a release's predecessors from the host's recorded subjects."""
 
-from __future__ import annotations
-
 import errno
 import json
 import shutil

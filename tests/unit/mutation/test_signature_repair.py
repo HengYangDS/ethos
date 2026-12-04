@@ -1,7 +1,5 @@
 """Native signature-repair admission, recovery and selected-ref invariants."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import sys

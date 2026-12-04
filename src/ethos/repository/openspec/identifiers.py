@@ -1,7 +1,5 @@
 """Canonical official OpenSpec Change identifier and root grammar."""
 
-from __future__ import annotations
-
 import re
 from datetime import date
 

@@ -1,7 +1,5 @@
 """Adoption plans the invoking release's Mise pin, and the exit removes only that key."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

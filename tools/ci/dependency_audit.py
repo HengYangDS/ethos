@@ -1,7 +1,5 @@
 """Audit both native dependency locks without conflating unavailable and clean evidence."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os
@@ -210,7 +208,7 @@ def _upstream(
     try:
         owners = sorted(npm_upstream_owners(lock_source, subjects)) if subjects else []
         runtime = input_resolution.resolve_node_runtime() if owners else None
-    except (KeyError, TypeError, ValueError, OSError, RuntimeError):
+    except KeyError, TypeError, ValueError, OSError, RuntimeError:
         return observation
     if runtime is None:
         return observation
@@ -221,7 +219,7 @@ def _upstream(
                 root, (*command, "--json"), timeout=timeout, remove_env_prefixes=("GIT_",)
             )
             value = json.loads(completed.stdout) if completed.returncode == 0 else None
-        except (OSError, ValueError, ProcessExecutionError, subprocess.TimeoutExpired):
+        except OSError, ValueError, ProcessExecutionError, subprocess.TimeoutExpired:
             value = None
         if isinstance(value, list) and len(value) == 1:
             value = value[0]

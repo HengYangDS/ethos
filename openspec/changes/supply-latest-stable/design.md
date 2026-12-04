@@ -93,7 +93,7 @@ Non-Goals:
    - **Chosen because:** it is the newest stable and the identity surface is version-driven.
 7. **Rebind the dependency dispositions to the moved lock.**
    - **Rests on:** the owner's 2026-11-29 choice carried in the policy's own rationale; each
-     earlier move (openspec 2.2.0, cross-spawn, tar, dompurify) rebound `lock_sha256` and added
+     earlier move (`openspec` 2.2.0, cross-spawn, tar, dompurify) rebound `lock_sha256` and added
      one history line.
    - **Chosen because:** the records' artifact, scope, approval and expiry do not change.
 

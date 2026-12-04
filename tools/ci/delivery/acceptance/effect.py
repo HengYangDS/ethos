@@ -53,8 +53,6 @@ from tools.ci.toolchain.environment import ProjectRuntime
 from tools.ci.toolchain.native import supply_tool
 
 if TYPE_CHECKING:
-    from concurrent.futures import Future
-
     from ethos.adapters.repo.runtime.selection import SelectedRuntime
     from ethos.adapters.repo.runtime.transition import PackageArtifact
     from ethos.repository.release.identity import BuildIdentity
@@ -296,20 +294,16 @@ def observe_package(
     # Formation owns only the repositories it creates, so it runs beside the other
     # installed-console stages; the lifecycle waits for it before retiring the console.
     with ThreadPoolExecutor(max_workers=1) as formation_pool, command_scope():
-        # Ty cannot solve the result type through the generic Context.run.
-        formation_run = cast(
-            "Future[dict[str, object]]",
-            formation_pool.submit(
-                copy_context().run,
-                adopter_fixture.prove_formation,
-                installed_ethos,
-                WORK,
-                origin=origin,
-                build=build,
-                wheel_sha256=wheel_sha256,
-                environment=package_environment,
-                run=run_native,
-            ),
+        formation_run = formation_pool.submit(
+            copy_context().run,
+            adopter_fixture.prove_formation,
+            installed_ethos,
+            WORK,
+            origin=origin,
+            build=build,
+            wheel_sha256=wheel_sha256,
+            environment=package_environment,
+            run=run_native,
         )
         with observe_stage("host_independence"):
             independent_host = observe_independent_command_plane(

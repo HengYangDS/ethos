@@ -16,7 +16,7 @@ _inputs: {
 	}
 	mise: {tools: {node: string, uv: string, ...}, ...}
 }
-#Gate: {id: string, depends_on: *[] | [...string], timeout_seconds: *0 | int, ...}
+#Gate:    {id: string, depends_on: *[] | [...string], timeout_seconds: *0 | int, ...}
 _gateIDs: [for gate in _inputs.gate_registry.gates {gate.id}]
 let githubView = github
 let gitlabView = gitlab
@@ -44,7 +44,7 @@ let gitlabImageSource = "e4931dc8db8e766445bf15e6fb3ef688f8bcf6bb"
 let commitScopedRules = [{
 	if: "$CI_COMMIT_BRANCH == \"main\""
 	changes: {
-		paths: ["**/*"]
+		paths:      ["**/*"]
 		compare_to: "refs/heads/dev"
 	}
 }, {
@@ -234,11 +234,11 @@ let artifactRetentionDays = 14
 // The gates whose commands a job class runs; the full set is the registry's own.
 let conformanceGates = ["build", "local-install-smoke", "javascript-tests", "release-sbom"]
 let classGates = {
-	admission: ["commit-ranges"]
+	admission:   ["commit-ranges"]
 	conformance: conformanceGates
 	release:     conformanceGates
 	fullSet:     _inputs.gate_registry.proof_sets.full
-	suite: [suiteGate]
+	suite:       [suiteGate]
 	observation: ["external-links", "javascript-tests"]
 }
 
@@ -347,7 +347,7 @@ let releaseLegJob = {
 		strategy: {
 			"fail-fast": false
 			matrix: {
-				host: [for leg in releaseLegs {leg.host}]
+				host:    [for leg in releaseLegs {leg.host}]
 				include: releaseLegs
 			}
 		}
@@ -385,9 +385,9 @@ let releaseLegJob = {
 
 compiled: {
 	checks: {
-		uniqueGates: true & list.UniqueItems(_gateIDs)
+		uniqueGates:        true & list.UniqueItems(_gateIDs)
 		uniqueReleaseHosts: true & list.UniqueItems([for leg in releaseLegs {leg.host}])
-		uniqueFull: true & list.UniqueItems(_inputs.gate_registry.proof_sets.full)
+		uniqueFull:         true & list.UniqueItems(_inputs.gate_registry.proof_sets.full)
 		for id in _inputs.gate_registry.proof_sets.full {
 			"full:\(id)": true & list.Contains(_gateIDs, id)
 		}
@@ -685,9 +685,9 @@ github: {
 		// One aggregate reports the per-push jobs under a stable name, so a forge requires one
 		// check. Its result is a host observation: a runner holds no repository proof.
 		"hosted-checks": {
-			name:      "hosted checks"
-			"runs-on": "ubuntu-latest"
-			needs: [for job, _ in requiredJobs {job}]
+			name:              "hosted checks"
+			"runs-on":         "ubuntu-latest"
+			needs:             [for job, _ in requiredJobs {job}]
 			if:                "${{ always() && (github.event_name != 'workflow_dispatch' || (\(regularRun))) }}"
 			"timeout-minutes": timeoutMinutes.aggregate
 			steps: [{
@@ -703,7 +703,7 @@ github: {
 		// The signed tag admits each build: a runner holds no repository proof. The wheel carries
 		// its platform's Node and Vale, so every platform builds and qualifies its own wheel and
 		// retains it beside the archive its release smoke built.
-		"release-platforms": (releaseLegJob & {label: "release", condition: releaseRun, source: releaseTagRef, arguments: releaseArguments, admission: "its signed tag"}).out
+		"release-platforms":   (releaseLegJob & {label: "release", condition: releaseRun, source: releaseTagRef, arguments: releaseArguments, admission: "its signed tag"}).out
 		"rehearsal-platforms": (releaseLegJob & {label: "rehearsal", condition: rehearsalLeg, source: githubSourceSHA, arguments: rehearsalArguments, admission: "the rehearsed head"}).out
 		"release-publish": {
 			name:              "release publication"
@@ -793,7 +793,7 @@ github: {
 			strategy: {
 				"fail-fast": false
 				matrix: {
-					host: [for leg in journeyLegs {leg.host}]
+					host:    [for leg in journeyLegs {leg.host}]
 					include: journeyLegs
 				}
 			}
@@ -874,7 +874,7 @@ github: {
 			strategy: {
 				"fail-fast": false
 				matrix: {
-					host: [for leg in journeyLegs {leg.host}]
+					host:    [for leg in journeyLegs {leg.host}]
 					include: journeyLegs
 				}
 			}
@@ -908,9 +908,9 @@ github: {
 		// The rehearsal's one verdict and its receipt, written whether the legs passed or not, so a
 		// failed rehearsal is as readable as a passed one. A runner holds no repository proof.
 		"release-rehearsal": {
-			name:      "release rehearsal"
-			"runs-on": "ubuntu-latest"
-			needs: ["hosted-checks", "rehearsal-platforms", "rehearsal-assets", "rehearsal-journey"]
+			name:              "release rehearsal"
+			"runs-on":         "ubuntu-latest"
+			needs:             ["hosted-checks", "rehearsal-platforms", "rehearsal-assets", "rehearsal-journey"]
 			if:                "${{ always() && (\(rehearsalRun)) }}"
 			"timeout-minutes": timeoutMinutes.aggregate
 			// One expression over the needed jobs: a leg that skips by a wrong condition, or a
@@ -1034,7 +1034,7 @@ gitlab: {
 		stage:         "verify"
 		timeout:       "\(timeoutMinutes.conformance) minutes"
 		rules:         conformanceRules
-		script: ["\(offlineRun) python -m nox -s host_conformance"]
+		script:        ["\(offlineRun) python -m nox -s host_conformance"]
 		artifacts: {
 			when:      "always"
 			expire_in: "\(artifactRetentionDays) days"
@@ -1093,11 +1093,11 @@ gitlab: {
 		rules:         fullSetRules
 		allow_failure: true
 		before_script: gitlabBootstrap
-		script: ["\(offlineRun) python -m nox -s external_links"]
+		script:        ["\(offlineRun) python -m nox -s external_links"]
 		artifacts: {
 			when:      "always"
 			expire_in: "\(artifactRetentionDays) days"
-			paths: ["build/evidence/quality/external-links/report.json"]
+			paths:     ["build/evidence/quality/external-links/report.json"]
 		}
 	}
 	"ethos:npm": {

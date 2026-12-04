@@ -34,6 +34,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `CHANGELOG.md`. The paradigm report names a changelog whose preamble lacks the sentence or links
   a versioned Keep a Changelog or Semantic Versioning page; the obligation reports and does not
   block, so a repository fixes its own file. ETHOS's own preamble now carries the sentence.
+- The paradigm declares one opening paragraph for every governed `AGENTS.md`: use the installed
+  ETHOS product, follow the status result and its guidance, keep OpenSpec as the intent owner, and
+  obtain a lane decision before writing. The paradigm report names an entry whose opening — the
+  text before its first level-two heading — lacks the paragraph; the obligation reports and does
+  not block, and a repository keeps its own heading and local sections around it. A formed
+  repository's entry holds the paragraph because `ethos adopt create` writes it, and ETHOS's own
+  entry now opens with it.
 
 ### Changed
 

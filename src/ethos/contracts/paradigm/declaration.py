@@ -34,6 +34,8 @@ class RootCatalog(BaseModel):
 
     entry_documents: FrozenTuple[str]
     required_documents: FrozenTuple[str]
+    # The one paragraph every governed entry opens with; a repository derives it, never composes it.
+    agents_entry: str = Field(min_length=1)
     protocol_files: FrozenTuple[str]
     forge_entries: FrozenTuple[str]
     governance_roots: FrozenTuple[str]

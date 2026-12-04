@@ -37,18 +37,14 @@ _FIRST_VERSION = "0.1.0-alpha.0\n"
 
 
 def _first_changelog() -> str:
-    """Return the blueprint a formed repository starts from: title, declared sentence, Unreleased."""
+    """Return the blueprint a formed repository starts from: title, sentence, Unreleased."""
     release = load_repository_paradigm().release
     return f"# Changelog\n\n{release.changelog_preamble}\n\n## [Unreleased]\n"
 
 
-_AGENT_ENTRY = """# Agent Entry
-
-Use the installed ETHOS product: run `ethos status --root . --json` and follow
-its current result. Read the reported `agent_guidance.path` for version-matched
-operation guidance. OpenSpec owns accepted Change intent; this file grants no
-mutation authority.
-"""
+def _agent_entry() -> str:
+    """Return the entry blueprint a formed repository starts from: title and paragraph."""
+    return f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n"
 
 
 def _write_version_identity(candidate: Path) -> None:
@@ -128,7 +124,8 @@ def formation_plan(
                 (candidate / "README.md").write_text(
                     f"# {target.name}\n\n{purpose.strip()}\n", encoding="utf-8", newline="\n"
                 )
-                (candidate / "AGENTS.md").write_text(_AGENT_ENTRY, encoding="utf-8", newline="\n")
+                entry_file = candidate / "AGENTS.md"
+                entry_file.write_text(_agent_entry(), encoding="utf-8", newline="\n")
                 _write_version_identity(candidate)
                 write_paradigm_carriers(candidate)
                 outputs, starter_outputs, gaps, starter_gap, detail = compose_conforming_starter(

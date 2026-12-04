@@ -69,6 +69,7 @@ def _carrier_text(relative: str) -> str:
 BASE_FILES = {
     ".gitignore": "",
     **{document: f"# {Path(document).stem.title()}\n" for document in ROOT_DOCUMENTS},
+    "AGENTS.md": f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n",
     RELEASE.version_file: "0.1.0\n",
     RELEASE.changelog: "# Changelog\n\n## [Unreleased]\n",
     ".gitattributes": "* text=auto eol=lf\n",

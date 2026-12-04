@@ -96,14 +96,25 @@ Non-Goals:
      earlier move (`openspec` 2.2.0, cross-spawn, tar, dompurify) rebound `lock_sha256` and added
      one history line.
    - **Chosen because:** the records' artifact, scope, approval and expiry do not change.
+8. **Fix the cue 0.18 alias syntax instead of holding cue at 0.17.1.**
+   - **Rests on:** the full proof read on 2026-12-04: cue 0.18.0's language version rejects the
+     old-style label alias (`[Name=string]`) in `.config/ci/verification.cue` at five sites, and
+     each alias is unused (its body never names it). Dropped, the model compiles under 0.18.0,
+     the architecture module passes (30 tests), and the fail-injection fixture derives the version
+     it injects from `.config/mise/config.toml` instead of a literal.
+   - **Considered:** the Risk 2 fallback, holding cue at 0.17.1 with the reason recorded, which
+     keeps the supply behind latest stable for a five-line syntax migration.
+   - **Chosen because:** the migration changes no exported document, and the fallback would
+     re-open the supply question the owner asked to close.
 
 ## Risks / Trade-offs
 
 - `eslint` 10.16.0 and `glob` 15.0.0 reach the gates through the npm seed; a gate failure names
   the consumer, and the plan is to hold that override back rather than patch consumers.
 - `cue` 0.18.0 is a major and this repository's CI pipeline is declared in `.config/ci/pipeline.cue`;
-  the pipeline gates run `cue` at its locked version and will show a semantic change. A failure
-  there holds cue at 0.17.1 with the reason recorded.
+  the pipeline gates run `cue` at its locked version and show a semantic change. Resolved by
+  decision 8: the old-style aliases are gone and the install smoke proves the generated model
+  compiles at the new language version. The fallback is no longer needed and is not exercised.
 - The npm lock move changes `lock_sha256`; the audit's accepted records must be rebound in the
   same commit, or the dependency gate blocks on the bundled npm findings as unapproved.
 - The release head moves, so the 0.2.0-beta.13 release-day records must be re-read at the new

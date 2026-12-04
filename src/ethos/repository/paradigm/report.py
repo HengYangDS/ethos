@@ -36,7 +36,7 @@ from ethos.repository.paradigm.size import code_size_gaps
 from ethos.repository.paradigm.toolchain import toolchain_gaps
 from ethos.repository.paradigm.workspace import workspace_gaps
 from ethos.repository.registry.docs.registry import verified_originals
-from ethos.repository.release.changelog import changelog_errors
+from ethos.repository.release.changelog import changelog_errors, preamble_errors
 from ethos.repository.release.publication import RETIRED_PEER_FIELDS
 from ethos.repository.release.publication import RETIRED_PUBLICATION_FIELDS
 
@@ -537,6 +537,9 @@ def _changelog_gaps(conventions: ReleaseConventions, text: str | None) -> Iterat
             conventions.changelog,
             f"correct {conventions.changelog}: {', '.join(errors)}",
         )
+    if preamble_errors(text):
+        repair = f"write {conventions.changelog} preamble as: {conventions.changelog_preamble}"
+        yield ParadigmGap("changelog-preamble", conventions.changelog, repair)
 
 
 def _expected_settings(formatter: FormatterBinding, declared: object) -> dict[str, object]:

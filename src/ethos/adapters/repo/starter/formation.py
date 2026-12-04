@@ -32,9 +32,16 @@ from ethos.repository.paradigm.parameters import seconds
 from ethos.repository.release.resources import GUIDANCE_RESOURCE
 from ethos.repository.release.resources import packaged_resource
 
-# A formed repository starts at a SemVer prerelease, and its changelog at an Unreleased section.
+# A formed repository starts at a SemVer prerelease, and its changelog from the declared blueprint.
 _FIRST_VERSION = "0.1.0-alpha.0\n"
-_FIRST_CHANGELOG = "# Changelog\n\n## [Unreleased]\n"
+
+
+def _first_changelog() -> str:
+    """Return the blueprint a formed repository starts from: title, declared sentence, Unreleased."""
+    release = load_repository_paradigm().release
+    return f"# Changelog\n\n{release.changelog_preamble}\n\n## [Unreleased]\n"
+
+
 _AGENT_ENTRY = """# Agent Entry
 
 Use the installed ETHOS product: run `ethos status --root . --json` and follow
@@ -48,7 +55,7 @@ def _write_version_identity(candidate: Path) -> None:
     """Author a formed repository's first version and changelog, named by the paradigm."""
     release = load_repository_paradigm().release
     (candidate / release.version_file).write_text(_FIRST_VERSION, encoding="utf-8", newline="\n")
-    (candidate / release.changelog).write_text(_FIRST_CHANGELOG, encoding="utf-8", newline="\n")
+    (candidate / release.changelog).write_text(_first_changelog(), encoding="utf-8", newline="\n")
 
 
 def formation_plan(

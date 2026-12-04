@@ -59,8 +59,10 @@
       probe or at the tag's creation, and whether DR-0026's sentence on tag admission is met by
       the first. Done when the ruling is recorded.
 - [ ] 5.5 Owner: name the release that arms the rule, no earlier than the release after the one
-      that first reports it, and whether the law freeze admits it before 0.2.0. Done when the
-      ruling is recorded and a successor Change is opened or the candidate's record waives it.
+      that first reports it, and whether the law freeze admits it before 0.2.0. Ruling recorded
+      2026-12-04: the freeze does not admit arming before 0.2.0; the rule arms at the first
+      release after 0.2.0. Done when a successor Change is opened or the candidate's record
+      waives it.
 
 ## Workflow follow-up
 

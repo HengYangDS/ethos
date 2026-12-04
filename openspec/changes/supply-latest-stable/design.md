@@ -27,7 +27,9 @@ Readings:
 | Mise | `cue` 0.17.1 | 0.18.0 | resolved by Mise under 24h |
 
 Python: 19 unique packages behind the newest release the lock's `exclude-newer` admits, among them
-`cryptography` 50.0.2 → 51.0.0, `uvicorn` 0.54.0 → 0.55.0 and `ruff` 0.17.5 → 0.17.6.
+`cryptography` 50.0.2 → 51.0.0, `uvicorn` 0.54.0 → 0.55.0 and `ruff` 0.17.5 → 0.17.6. The re-resolved
+lock moves 31 packages in all: those 19 and 12 transitives that their dependents' moves admit.
+`fastmcp` 4.2.6 no longer requires `authlib`, so `authlib` 1.9.9 leaves the lock.
 
 ## Goals / Non-Goals
 
@@ -106,6 +108,29 @@ Non-Goals:
      keeps the supply behind latest stable for a five-line syntax migration.
    - **Chosen because:** the migration changes no exported document, and the fallback would
      re-open the supply question the owner asked to close.
+9. **The declared floors move with the lock; that is the repository's own rule, not a hand choice.**
+   - **Rests on:** `tools/ci/dependency_hygiene.py` (`declaration_gaps()`) reports
+     `direct_dependency_lock_mismatch` whenever a declared `name>=version` differs from the version
+     `uv.lock` resolves, so the resolver's moves force each moved package's floor to its resolved
+     version. Fifteen floors in `pyproject.toml` (runtime dependencies, the dev group and the
+     build-system requirements) moved for that reason.
+   - **Considered:** leaving the floors behind, which the dependency-hygiene gate refuses and which
+     would ship a package whose declared range admits versions its own lock never tested.
+   - **Chosen because:** one version per package is the policy's own statement; the floors bind
+     consumers of the ETHOS package, whose observer runs in their interpreters, so they must state
+     what the lock proves. `ty` crosses its major (0.0.105 → 1.0.0) as a development type checker
+     that the shipped package does not include; `CHANGELOG.md` names it.
+10. **The supply image's base uv is the locked uv.**
+    - **Rests on:** the closeout review read `.config/ci/supply/Dockerfile:2` pinning
+      `ghcr.io/astral-sh/uv:0.13.10-python3.14-trixie-slim` while `.config/mise/config.toml` pins
+      uv 0.13.12; the image runs its own `uv sync` in the build and the offline smoke, and the
+      GitHub legs run `setup-uv` 0.13.12 independently of the image, so both readers see one tool.
+    - **Considered:** holding the base at 0.13.10 until a later refresh, which leaves the
+      repository declaring two uv versions for one product.
+    - **Chosen because:** the image is part of the supply this Change moves; the base now reads
+      uv 0.13.12 with the tag's index digest `sha256:43543ac0…`, and the platform's `supply_image`
+      workflow, which builds only on `dev` or `proposal/*`, rebuilds and rebinds the published
+      image after this lands, as every earlier image move did.
 
 ## Risks / Trade-offs
 

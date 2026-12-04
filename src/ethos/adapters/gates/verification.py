@@ -5,6 +5,7 @@ import inspect
 import json
 import subprocess
 import traceback
+from annotationlib import Format
 from collections.abc import Callable
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -329,7 +330,10 @@ def _provider_report(
 ) -> Mapping[str, object]:
     module_name, _, attribute = provider_target(reference).partition(":")
     provider = getattr(importlib.import_module(module_name), attribute)
-    parameters = inspect.signature(provider).parameters
+    # A provider declares only the parameters this router may pass. Its annotations are read as
+    # forward references: a name imported only for type checking is unresolved at run time, and
+    # evaluating it would refuse a provider that Python 3.14 loads and runs perfectly well.
+    parameters = inspect.signature(provider, annotation_format=Format.FORWARDREF).parameters
     kwargs: dict[str, object] = {}
     if "attempt_root" in parameters:
         # The provider calls it where it opens its directory: declaring the parameter is not a

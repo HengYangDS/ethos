@@ -15,6 +15,10 @@ from ethos.contracts.plan import PlanNode
 if TYPE_CHECKING:
     from pathlib import Path
 
+    class DeferredExecution:
+        """A type this module never defines at run time, as a checker-only import would be."""
+
+
 NODES = (
     PlanNode(id="crash", kind="check", command=("crash",)),
     PlanNode(id="dependent", kind="check", command=("dependent",), depends_on=("crash",)),
@@ -53,7 +57,11 @@ def test_a_crashing_gate_refuses_itself_and_the_graph_runs_on(
 
     crash = results["crash"]
     (cause,) = crash.diagnostics
-    assert (crash.verdict, crash.exit_code, cause["kind"]) == ("block", 1, "gate_runner_error")
+    assert (crash.verdict, crash.exit_code, cause["kind"]) == (
+        "block",
+        1,
+        "gate_runner_error",
+    )
     assert cause["required_gaps"] == ["gate_runner_error:crash"]
     assert cause["error"].startswith(type(error).__name__)
     assert cause["frame"].endswith(" in run")
@@ -90,7 +98,10 @@ def test_a_failing_preview_reads_as_blocked_not_planned(tmp_path: Path) -> None:
     results = _graph(_crashing(KeyError("lost"), gate_runner.DryRunRunner), tmp_path)
 
     assert (results["crash"].verdict, results["crash"].exit_code) == ("block", 1)
-    assert (results["independent"].verdict, results["independent"].exit_code) == ("pass", 0)
+    assert (results["independent"].verdict, results["independent"].exit_code) == (
+        "pass",
+        0,
+    )
 
 
 def test_an_interrupt_still_stops_the_whole_run(tmp_path: Path) -> None:
@@ -109,7 +120,9 @@ def test_a_provider_decision_keeps_its_class(
 
     monkeypatch.setattr(gate_verification, "provider_target", str)
     monkeypatch.setattr(
-        gate_verification.importlib, "import_module", lambda _: SimpleNamespace(report=report)
+        gate_verification.importlib,
+        "import_module",
+        lambda _: SimpleNamespace(report=report),
     )
     gate = Gate(id="lookup", kind="test", providers=("ethos.test:report",))
     node = PlanNode(id=gate.id, kind="check", command=gate_runner.gate_execution_identity(gate))
@@ -121,3 +134,27 @@ def test_a_provider_decision_keeps_its_class(
         "gate_provider_error:lookup:ethos.test:report",
         "git_process_timed_out",
     ]
+
+
+def _annotated(_root: Path, execution: DeferredExecution | None = None) -> dict[str, object]:
+    """Stand in for a provider whose annotation names a type the module imports only to check."""
+    del execution
+    return {"verdict": "pass"}
+
+
+def test_a_provider_annotated_with_a_checker_only_name_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python 3.14 defers annotations, so a signature read must not refuse a provider that runs."""
+    monkeypatch.setattr(gate_verification, "provider_target", str)
+    monkeypatch.setattr(
+        gate_verification.importlib,
+        "import_module",
+        lambda _: SimpleNamespace(report=_annotated),
+    )
+    gate = Gate(id="typed", kind="test", providers=("ethos.test:report",))
+    node = PlanNode(id=gate.id, kind="check", command=gate_runner.gate_execution_identity(gate))
+
+    result = gate_runner.LocalGateRunner().run(node, gate, root=tmp_path)
+
+    assert result.verdict == "pass"

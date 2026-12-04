@@ -34,6 +34,8 @@ _UNTARGETED = {_CARRIER: "line-length = 100\n"}
 
 _EXCEPT = 'quote = "a"\ntry:\n    pass\nexcept {}:\n    pass\n'
 _PY314 = 'line-length = 100\ntarget-version = "py314"\n'
+# Below the shipped target, so an external base still makes only the shipped render disagree.
+_PY312 = 'line-length = 100\ntarget-version = "py312"\n'
 _CONFLICT = "native_formatter_policy_conflict"
 
 
@@ -48,10 +50,10 @@ _CONFLICT = "native_formatter_policy_conflict"
 def test_the_carrier_target_settles_a_render_only_the_shipped_target_disagrees_on(
     tmp_path: Path, carrier: str, expected: str
 ) -> None:
-    """Ruff writes an except tuple bare from 3.14 on, so a py314 carrier decides that file."""
+    """Ruff writes an except tuple bare from 3.14 on, so the carrier's target decides that file."""
     repo = init_git_repo(tmp_path / "repo")
     base = tmp_path / "base.toml"
-    base.write_text(_PY314)
+    base.write_text(_PY312)
     write_tree(repo, {_CARRIER: carrier.format(base=base.as_posix())})
     source = _EXCEPT.format("(ValueError, TypeError)").encode()
     if expected == _CONFLICT:

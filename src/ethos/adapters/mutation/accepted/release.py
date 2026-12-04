@@ -382,6 +382,11 @@ def promote_release(
         base=base,
     )
     data: dict[str, object] = {"source": head, "previous": previous, "tag": tag}
+    # A selection that names a tag, or whose release ref does not already equal accepted, is the
+    # only one that changes anything: `_Selection.effect` reserves an update for exactly that, and
+    # an aligned accepted mirror is an assertion. One read decides the request, the effect and the
+    # word the result reports.
+    names_change = bool(tag or previous != head)
     try:
         require(
             all(
@@ -395,7 +400,7 @@ def promote_release(
             "release_request_unsafe",
         )
         lock = nullcontext()
-        if apply and authorized and (tag or previous != head):
+        if apply and authorized and names_change:
             lock_path = selection.stored.parent / ".lock"
             lock_path.parent.mkdir(parents=True, exist_ok=True)
             lock = FileLock(lock_path, mode=0o600, blocking=False, preserve_lock_file=True)
@@ -420,7 +425,7 @@ def promote_release(
                 plan is not None or not tag or not ref_head(root, f"refs/tags/{tag}"),
                 "release_tag_already_exists",
             )
-            if apply and (tag or previous != head):
+            if apply and names_change:
                 plan = plan or _prepare_plan(selection, accepted, proof)
                 data.update(_execute(selection, plan, paths, accepted, proof))
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError, Timeout) as error:
@@ -468,8 +473,8 @@ def promote_release(
         }
     return {
         "verdict": "pass",
-        "state": "released" if apply else "ready_to_release",
+        "state": (("released" if apply else "ready_to_release") if names_change else "unchanged"),
         "required_gaps": [],
-        "next_action": "" if apply else selection.command(),
+        "next_action": "" if apply or not names_change else selection.command(),
         "data": data,
     }

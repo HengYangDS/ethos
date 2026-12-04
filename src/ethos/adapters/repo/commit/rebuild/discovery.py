@@ -9,8 +9,6 @@ prefixes exactly one rewritten commit or tag; it is counted by where it stands a
 never by value, and a token that prefixes two refuses. Every count is keyed by its gap's name.
 """
 
-from __future__ import annotations
-
 import re
 from bisect import bisect_left
 from collections import Counter

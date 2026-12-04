@@ -1,7 +1,5 @@
 """Require the selected Change to archive into strictly valid accepted specifications."""
 
-from __future__ import annotations
-
 import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING

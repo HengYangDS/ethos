@@ -1,7 +1,5 @@
 """Each published runtime archive declares its components in two inventories bound to its bytes."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import tomllib

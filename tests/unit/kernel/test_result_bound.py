@@ -1,7 +1,5 @@
 """Every command's result fits its budget; failing steps stay inline; nothing refuses for size."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os

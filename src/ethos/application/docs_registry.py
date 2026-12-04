@@ -1,7 +1,5 @@
 """The docs-registry gate's provider: document metadata, and examples against the catalog."""
 
-from __future__ import annotations
-
 from itertools import takewhile
 from pathlib import Path
 

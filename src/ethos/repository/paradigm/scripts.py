@@ -5,8 +5,6 @@ It conforms only as the output that a catalogued official generator recorded wit
 version and SHA-256, so every other script is replaced by native commands or tasks.
 """
 
-from __future__ import annotations
-
 import hashlib
 import posixpath
 import tomllib

@@ -1,7 +1,5 @@
 """Observed Python identity contracts for runtime materialization."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import subprocess

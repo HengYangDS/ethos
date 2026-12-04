@@ -1,7 +1,5 @@
 """Findings without a stable upstream fix are reported; fixable or unobserved ones still block."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

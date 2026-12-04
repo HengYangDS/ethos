@@ -1,7 +1,5 @@
 """Documentation registry health checks."""
 
-from __future__ import annotations
-
 import re
 import shlex
 from pathlib import Path
@@ -191,7 +189,7 @@ def current_document_length_gaps(
             continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeError):
+        except OSError, UnicodeError:
             gaps.append(f"docs_source_unavailable:{relative}")
             continue
         if relative == RELEASE_HISTORY_FILE or relative not in paths:
@@ -282,7 +280,7 @@ def readme_role_gaps(
             continue
         try:
             text = (root / relative).read_text(encoding="utf-8")
-        except (OSError, UnicodeError):
+        except OSError, UnicodeError:
             continue  # The length check reports an unreadable source.
         count = sum(bool(line.strip()) for line in text.splitlines())
         if count > _INDEX_NONBLANK_LINES:

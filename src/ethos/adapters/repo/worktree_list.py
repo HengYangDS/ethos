@@ -8,8 +8,6 @@ carries Git's reason. With `-z` Git writes a lock reason unquoted, where the new
 as `core.quotePath` does (git-worktree(1), "Porcelain Format" and the `-z` option).
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import Any
 

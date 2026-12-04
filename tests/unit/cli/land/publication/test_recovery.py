@@ -1,7 +1,5 @@
 """Publication replay, currentness and partial-effect recovery."""
 
-from __future__ import annotations
-
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock

@@ -1,7 +1,5 @@
 """Complete native OpenSpec reports retain identity, findings and caller scope."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from copy import deepcopy

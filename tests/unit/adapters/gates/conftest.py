@@ -1,7 +1,5 @@
 """Share the owned Work Lane in which the source formatting tests format."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

@@ -1,7 +1,5 @@
 """Qualify the public quality floor with real locked native Python checks."""
 
-from __future__ import annotations
-
 import json
 import sys
 import tomllib

@@ -1,7 +1,5 @@
 """Independent verification admission for governance-control replacement."""
 
-from __future__ import annotations
-
 import hashlib
 from collections.abc import Mapping
 from typing import TYPE_CHECKING

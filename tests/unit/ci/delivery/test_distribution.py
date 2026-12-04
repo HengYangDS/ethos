@@ -1,7 +1,5 @@
 """A runtime archive puts only its ETHOS console on a package manager's PATH."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

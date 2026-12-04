@@ -1,7 +1,5 @@
 """Locked native supply belongs to the installed product, not a CI-only module."""
 
-from __future__ import annotations
-
 import base64
 import csv
 import hashlib

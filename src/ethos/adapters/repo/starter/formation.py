@@ -1,7 +1,5 @@
 """Compile and publish an explicitly selected greenfield foundation."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os
@@ -76,7 +74,7 @@ def formation_plan(
     try:
         parent = requested.parent.resolve(strict=True)
         parent_info = parent.stat()
-    except (OSError, RuntimeError):
+    except OSError, RuntimeError:
         return _unavailable(requested, "formation_parent_unsafe")
     target = parent / requested.name
     author = author_name.strip() or os.environ.get("GIT_AUTHOR_NAME", "").strip()
@@ -247,7 +245,7 @@ def _publish(
     try:
         current_parent = requested_parent.resolve(strict=True)
         info = current_parent.stat()
-    except (OSError, RuntimeError):
+    except OSError, RuntimeError:
         return _refuse(report, "formation_parent_changed")
     if (
         current_parent != target.parent

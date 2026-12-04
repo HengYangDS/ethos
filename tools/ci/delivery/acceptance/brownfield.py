@@ -1,7 +1,5 @@
 """Installed brownfield adoption conformance without source-checkout authority."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import shutil

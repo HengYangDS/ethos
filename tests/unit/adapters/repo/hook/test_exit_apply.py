@@ -1,7 +1,5 @@
 """An exit applies its previewed plan in a fenced order, or leaves the repository as it was."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import shlex

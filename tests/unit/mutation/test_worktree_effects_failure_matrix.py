@@ -1,7 +1,5 @@
 """Reject worktree collisions, stale refs and ambiguous native observations."""
 
-from __future__ import annotations
-
 from functools import partial
 from types import SimpleNamespace
 

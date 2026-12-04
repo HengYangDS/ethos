@@ -1,7 +1,5 @@
 """Committed repository profile observation adapter."""
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 from typing import NamedTuple
@@ -170,7 +168,7 @@ def accepted_line(
         return "", ""
     try:
         legacy = declared_role_names(table.stdout).get("accepted_branch", "")
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return "", ""
     if not legacy or legacy == accepted:
         return "", ""
@@ -265,7 +263,7 @@ def historical_verification_policy(
     result = run_git(root, "show", f"{tree_ref}:{binding_path('profile')}", check=False, text=False)
     try:
         policy = tomllib.loads(result.stdout.decode("utf-8")).get("independent_verification", {})
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+    except UnicodeDecodeError, tomllib.TOMLDecodeError:
         policy = None
     actions = policy.get("actions", {}) if isinstance(policy, dict) else {}
     owner = actions.get(action, policy) if isinstance(actions, dict) else None

@@ -1,7 +1,5 @@
 """Arrivals enter the host queue one at a time, and no read mistakes a probe for a holder."""
 
-from __future__ import annotations
-
 import fcntl
 import os
 import select

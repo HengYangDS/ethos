@@ -1,7 +1,5 @@
 """Exercise typed native compiler inputs without a second source authority."""
 
-from __future__ import annotations
-
 import json
 import tomllib
 from pathlib import Path

@@ -1,7 +1,5 @@
 """Distinguish final OpenSpec task completion from archive content tampering."""
 
-from __future__ import annotations
-
 import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.archive.command as archive_command

@@ -1,7 +1,5 @@
 """Direct deterministic owned-source measurement."""
 
-from __future__ import annotations
-
 import configparser
 import fnmatch
 import json
@@ -325,7 +323,7 @@ def _relative(root: Path, location: object) -> str | None:
     path = Path(location)
     try:
         return (path if path.is_absolute() else root / path).resolve().relative_to(root).as_posix()
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 

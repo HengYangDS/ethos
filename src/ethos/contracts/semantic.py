@@ -1,7 +1,5 @@
 """Transient Commitment/Facts and persistent Attestation semantic envelopes."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 from collections.abc import Mapping

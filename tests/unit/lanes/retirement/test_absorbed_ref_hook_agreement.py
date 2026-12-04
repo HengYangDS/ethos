@@ -1,7 +1,5 @@
 """An absorbed-ref retirement preview blocks where the prepared hook would refuse its deletion."""
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 

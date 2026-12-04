@@ -4,8 +4,6 @@ The shipped Taplo policy owns that layout. It keeps every array open, one elemen
 trailing comma, as `tomli_w` writes it, so the policy's indent is the one setting read here.
 """
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 

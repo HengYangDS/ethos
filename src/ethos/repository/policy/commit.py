@@ -5,8 +5,6 @@ fixes the signature, so a binding that still declares a signing field restates i
 paradigm report names that field and no reader consults its value.
 """
 
-from __future__ import annotations
-
 import re
 import tomllib
 from dataclasses import dataclass

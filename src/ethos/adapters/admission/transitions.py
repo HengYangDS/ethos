@@ -1,7 +1,5 @@
 """Lease-bound Work Lane ref-transition admission."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_actor

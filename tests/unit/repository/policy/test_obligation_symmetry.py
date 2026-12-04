@@ -1,7 +1,5 @@
 """A repository's obligations are one function of its authored carriers and declared values."""
 
-from __future__ import annotations
-
 import hashlib
 from pathlib import Path
 

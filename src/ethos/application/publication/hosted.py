@@ -5,8 +5,6 @@ own, so two peers that disagree stay two facts, and a repository that declares n
 hosted plane to observe. The observation is read each time and stored nowhere.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import cast
 

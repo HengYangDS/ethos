@@ -1,7 +1,5 @@
 """Native quality inputs refuse unreadable owners and linked configuration instead of guessing."""
 
-from __future__ import annotations
-
 import os
 import shutil
 import subprocess

@@ -1,7 +1,5 @@
 """Product, distribution, source, and package build identity."""
 
-from __future__ import annotations
-
 import json
 import zipfile
 from collections.abc import Mapping
@@ -175,7 +173,7 @@ def _json_object(path: Path, label: str) -> dict[str, object]:
         value = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(value, dict):
             return value
-    except (OSError, TypeError, UnicodeError, ValueError):
+    except OSError, TypeError, UnicodeError, ValueError:
         pass
     gap = f"package_version_projection_invalid:{label}"
     raise refusal(gap)

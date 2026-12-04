@@ -1,7 +1,5 @@
 """Architecture boundaries not already owned by declarative repository gates."""
 
-from __future__ import annotations
-
 import hashlib
 import re
 import shutil

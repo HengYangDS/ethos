@@ -1,7 +1,5 @@
 """Qualify fail-closed native Mise selection without ambient-tool fallback."""
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

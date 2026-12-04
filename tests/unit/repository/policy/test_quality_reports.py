@@ -1,7 +1,5 @@
 """Reject native report shapes that cannot support a quality claim."""
 
-from __future__ import annotations
-
 import json
 import sys
 from typing import TYPE_CHECKING

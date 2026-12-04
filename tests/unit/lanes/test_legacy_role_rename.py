@@ -1,7 +1,5 @@
 """Accepted closeout renames legacy role refs to the names the paradigm fixes."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

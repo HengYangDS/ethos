@@ -1,7 +1,5 @@
 """Admit immutable accepted release and runtime identities."""
 
-from __future__ import annotations
-
 import hashlib
 from collections.abc import Mapping
 from typing import TYPE_CHECKING

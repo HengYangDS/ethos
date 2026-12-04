@@ -1,7 +1,5 @@
 """Carrier cleanup transaction for failed cross-host handoff imports."""
 
-from __future__ import annotations
-
 import os
 import sqlite3
 import subprocess
@@ -57,7 +55,7 @@ def compensate_failed_import(
             )
             revoke_lease_from_connection(connection, request=binding)
             connection.commit()
-    except (OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError):
+    except OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError:
         msg = "handoff_import_compensation_failed"
         raise ValueError(msg) from None
 

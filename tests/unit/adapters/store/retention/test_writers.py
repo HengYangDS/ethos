@@ -1,7 +1,5 @@
 """A batch defers only while a process runs one of the repository's other ETHOS interpreters."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.runtime.host_store import record_consumer

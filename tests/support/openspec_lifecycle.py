@@ -1,7 +1,5 @@
 """Semantic fixtures for OpenSpec lifecycle state-transition tests."""
 
-from __future__ import annotations
-
 import difflib
 import json
 import shlex

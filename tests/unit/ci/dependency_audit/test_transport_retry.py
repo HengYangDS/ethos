@@ -1,7 +1,5 @@
 """Only a failed npm advisory request is observed again; every attempt stays in the receipt."""
 
-from __future__ import annotations
-
 import json
 
 import pytest

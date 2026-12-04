@@ -4,8 +4,6 @@ The impure execution layer: shells out to a formatter/linter binary. Domain/surf
 receive the structured report and stay free of subprocess concerns.
 """
 
-from __future__ import annotations
-
 import glob
 import json
 import os

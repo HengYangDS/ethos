@@ -1,7 +1,5 @@
 """Public Work Lane admission, creation, and exact resource compensation."""
 
-from __future__ import annotations
-
 import sqlite3
 from collections import Counter
 from contextlib import closing

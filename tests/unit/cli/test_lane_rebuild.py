@@ -1,7 +1,5 @@
 """`ethos lane repair-signature` selects the census and rebuild readiness before its old modes."""
 
-from __future__ import annotations
-
 import io
 import json
 import sys

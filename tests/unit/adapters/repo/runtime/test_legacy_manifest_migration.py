@@ -1,7 +1,5 @@
 """Legacy runtime migration remains observation-only and exact."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import platform

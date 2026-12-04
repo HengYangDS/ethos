@@ -1,7 +1,5 @@
 """Build deterministic portable distributions from an already verified runtime."""
 
-from __future__ import annotations
-
 import gzip
 import hashlib
 import io

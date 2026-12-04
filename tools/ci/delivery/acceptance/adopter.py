@@ -1,7 +1,5 @@
 """Signed adopted-repository fixture for package delivery proof."""
 
-from __future__ import annotations
-
 import hashlib
 import shutil
 from collections.abc import Callable

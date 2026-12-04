@@ -1,7 +1,5 @@
 """Hexadecimal identities, checked one way: SHA-256 digests and Git object IDs."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

@@ -1,7 +1,5 @@
 """An executed exact-source run keys its gates, compares their verdicts and records the run."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

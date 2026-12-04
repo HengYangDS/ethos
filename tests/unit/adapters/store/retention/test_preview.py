@@ -1,7 +1,5 @@
 """The record retirement preview plans unnamed old records and writes nothing else."""
 
-from __future__ import annotations
-
 import base64
 import json
 import sys

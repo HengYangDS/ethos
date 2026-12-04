@@ -1,7 +1,5 @@
 """Apply exact carrier text edits through the existing Work Lane effect boundary."""
 
-from __future__ import annotations
-
 import stat
 import subprocess
 import tempfile
@@ -360,7 +358,7 @@ def _finish(
     for edit in edits:
         try:
             image = _read_image(root, edit.path)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             effects[edit.path] = "unknown"
             gaps.append(f"carrier_edit_postimage_unavailable:{edit.path}")
             continue
@@ -378,7 +376,7 @@ def _finish(
             gaps.append(f"carrier_edit_postimage_mismatch:{edit.path}")
     try:
         preservation: dict[str, bool | None] = dict(_preservation(git_before, _git_state(root)))
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except OSError, ValueError, subprocess.SubprocessError:
         preservation = dict.fromkeys(git_before)
     gaps.extend(
         f"carrier_edit_git_state_{'unavailable' if unchanged is None else 'changed'}:{name}"

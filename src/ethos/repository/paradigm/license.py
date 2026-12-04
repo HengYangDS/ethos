@@ -9,8 +9,6 @@ title may precede it. A license outside the SPDX list is the repository's own te
 its package metadata names by a `LicenseRef-` identifier.
 """
 
-from __future__ import annotations
-
 import json
 import posixpath
 import re
@@ -98,7 +96,7 @@ def _license_owner(manifest: str, source: str | None) -> object:
         if manifest == "pyproject.toml":
             return tomllib.loads(source).get("project")
         payload = json.loads(source)
-    except (json.JSONDecodeError, tomllib.TOMLDecodeError):
+    except json.JSONDecodeError, tomllib.TOMLDecodeError:
         return None
     if manifest == "package-lock.json" and isinstance(payload, dict):
         packages = payload.get("packages")
@@ -133,7 +131,7 @@ def _links_grant(root: Path, conventions: LicenseConventions, tracked: frozenset
     entry = conventions.entry
     try:
         links = markdown_links(root / entry) if entry in tracked else []
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         links = []
     for _line, target in links:
         parts = urlsplit(target)

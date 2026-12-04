@@ -5,8 +5,6 @@ exact create/delete transaction. Admission re-derives the relation from committe
 role declarations, current refs and, for a topic, fresh linked-worktree coordination.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -170,7 +168,7 @@ def legacy_role_ref_protected(repo: Path, ref_name: str, old_value: str, new_val
     for head in (old_value, _protecting_table_head(repo)):
         try:
             renames |= legacy_role_renames(repo, head)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
     if ref_name not in renames:
         return False
@@ -208,7 +206,7 @@ def _rename_shape_gaps(repo: Path, intents: tuple[tuple[str, str, str], ...]) ->
                 target.removeprefix("refs/heads/"),
             )
             expected = topics
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return ["legacy_role_rename_policy_unavailable"]
     if (
         not expected

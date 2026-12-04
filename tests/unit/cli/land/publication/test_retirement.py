@@ -1,7 +1,5 @@
 """Public proposal retirement preserves accepted content and exact peer state."""
 
-from __future__ import annotations
-
 import json
 import shlex
 import subprocess

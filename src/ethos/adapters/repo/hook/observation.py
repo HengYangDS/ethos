@@ -1,7 +1,5 @@
 """Observe installed hook currentness, policy enforcement and declaration read failures."""
 
-from __future__ import annotations
-
 import os
 import shlex
 import sys
@@ -109,7 +107,7 @@ def _rollback_guidance(
     """
     try:
         rollback = named_runtime(common, "ROLLBACK")
-    except (OSError, UnicodeError, ValueError):
+    except OSError, UnicodeError, ValueError:
         return {}
     if selected is None or rollback is None:
         return {}
@@ -160,7 +158,7 @@ def hook_runtime_binding(
     else:
         try:
             matches = selected_runtime_path(common) == selected_runtime.root
-        except (OSError, ValueError):
+        except OSError, ValueError:
             matches = False
         selected, selection_gap = (selected_runtime, "") if matches else (None, "runtime_manifest")
     contract, contract_gap, observation = _hook_contract(selected)
@@ -374,7 +372,7 @@ def _launcher_gap(
         return f"write_admission_not_armed:{name}_launcher_missing"
     try:
         current = launcher.read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         current = ""
     valid = current == (expected if expected is not None else hook_launcher(name))
     return "" if valid else f"write_admission_not_armed:{name}_launcher_drift"
@@ -507,7 +505,7 @@ def _expected_build(
         expected = runtime_authority.expected_runtime_build(repo)
     except GitExecutionError:
         raise
-    except (OSError, RuntimeError, ValueError):
+    except OSError, RuntimeError, ValueError:
         if runtime_authority.accepted_version_migration_pending(repo):
             return None, ""
         return None, "runtime_expected_build_unavailable"
@@ -522,7 +520,7 @@ def _expected_source(repo: Path, selected: BuildIdentity | None) -> tuple[str, s
         return runtime_authority.expected_runtime_source(repo)
     except GitExecutionError:
         raise
-    except (OSError, RuntimeError, ValueError):
+    except OSError, RuntimeError, ValueError:
         return None
 
 

@@ -26,8 +26,6 @@ push/protected/target-role-governs|fixture||p|dev|base|c1|block|=accepted_closeo
 push/work-lane/remote-publication-blocks|independent|W|p|work/x|base|work|block|=publication_ref_unavailable:branch:work_lane:refs/heads/work/x
 """
 
-from __future__ import annotations
-
 import json
 import subprocess
 from datetime import UTC

@@ -1,7 +1,5 @@
 """The mark of a test that needs a directory which its owner cannot search."""
 
-from __future__ import annotations
-
 import os
 
 import pytest

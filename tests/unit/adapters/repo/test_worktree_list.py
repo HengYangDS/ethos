@@ -1,7 +1,5 @@
 """Read each Git worktree record whole, from the NUL-terminated listing to lane status."""
 
-from __future__ import annotations
-
 import shutil
 from types import SimpleNamespace
 from typing import TYPE_CHECKING

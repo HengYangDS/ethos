@@ -8,8 +8,6 @@ plain or empty-key digest of what it replaced all refuse. Gaps name the revision
 value.
 """
 
-from __future__ import annotations
-
 import re
 from itertools import starmap
 from typing import TYPE_CHECKING

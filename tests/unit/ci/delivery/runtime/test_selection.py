@@ -1,7 +1,5 @@
 """Installed package identity follows the selected runtime, not guessed placement."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock

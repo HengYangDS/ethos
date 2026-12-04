@@ -22,8 +22,6 @@ that it starts joins its admission instead of waiting for itself; a copied token
 once its ticket's lock is free.
 """
 
-from __future__ import annotations
-
 import fcntl
 import json
 import math
@@ -423,7 +421,7 @@ def same_repository(holder: str, reader: Path) -> bool:
         return False
     try:
         own, theirs = git_common_dir(Path(holder)), git_common_dir(reader)
-    except (OSError, ValueError, ProcessExecutionError):
+    except OSError, ValueError, ProcessExecutionError:
         return False
     return bool(own) and own == theirs
 

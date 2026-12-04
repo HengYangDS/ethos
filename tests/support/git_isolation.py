@@ -1,7 +1,5 @@
 """The Git settings that keep every test repository inert and independent of the host."""
 
-from __future__ import annotations
-
 import os
 import subprocess
 from typing import TYPE_CHECKING

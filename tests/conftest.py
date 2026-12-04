@@ -16,8 +16,6 @@ objects. Native OpenSpec telemetry and update checks are disabled for raw proces
 probes as well as the public adapter, so background requests cannot delay exit.
 """
 
-from __future__ import annotations
-
 import os
 import shutil
 import sys

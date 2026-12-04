@@ -1,7 +1,5 @@
 """Repository paradigm contract loading and declaration boundaries."""
 
-from __future__ import annotations
-
 import tomllib
 from importlib import resources
 

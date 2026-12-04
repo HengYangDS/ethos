@@ -1,7 +1,5 @@
 """A fake clock for bounded waits: each sleep advances it by its own duration."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import override
 

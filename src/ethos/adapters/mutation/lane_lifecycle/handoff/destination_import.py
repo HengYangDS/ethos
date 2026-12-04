@@ -1,7 +1,5 @@
 """Destination transaction for cross-host Work Lane handoff imports."""
 
-from __future__ import annotations
-
 import os
 import sqlite3
 import subprocess
@@ -95,7 +93,7 @@ def apply_handoff_import(
                 head=head,
                 repository_id=repository_identity(destination),
             )
-        except (OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError):
+        except OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError:
             if compensate_on_failure:
                 lease = lease or _recover_import_lease(
                     observe_lease(state_database(destination), branch), target_holder_ref

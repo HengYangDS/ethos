@@ -7,8 +7,6 @@ read. Both must name the archive and its digest, and hold every component that t
 owners declare: the bundled Go tools, uv, Node and each shipped Python distribution.
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import re

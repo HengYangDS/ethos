@@ -39,13 +39,13 @@ See also: [ETHOS source distribution specification](../../openspec/specs/distrib
    dispatch at any other commit fails it. A rehearsal publishes nothing, tags nothing and lands
    nothing. Rehearse again when the release head moves.
 3. **Publish the branches.** Publish `dev`, then `main`, to each declared peer with `ethos publish --probe-remote --ref <ref> --peer <id> --expect-head <HEAD> --json`, followed by the receipt action it returns.
-4. **Qualify the release head, then tag.** A push runs only the push tier of host conformance, and
-   GitLab verifies a published ref by admission and conformance alone, so qualify the release head
-   on both Forges before its tag. On GitHub, dispatch `ETHOS CI` on the release lane's proposal ref
-   with `qualify_head` set to that head: every supported platform and Python version runs, and
-   `hosted checks` reports the result. The same run repeats the test suite on Linux x64 at Python
-   3.12 and 3.13, which `hosted checks` needs. On GitLab, start a `web` or `api` pipeline on the
-   same ref
+4. **Qualify the release head, then tag.** A push runs both host conformance legs but no suite
+   leg, and GitLab verifies a published ref by admission and conformance alone, so qualify the
+   release head on both Forges before its tag. On GitHub, dispatch `ETHOS CI` on the release
+   lane's proposal ref with `qualify_head` set to that head: host conformance runs on every
+   supported platform and `hosted checks` reports the result. The same run repeats the test suite
+   on Linux x64 at Python 3.14, which `hosted checks` needs. On GitLab, start a `web` or `api`
+   pipeline on the same ref
    with the variable `ETHOS_QUALIFY_HEAD` set to that head: the full gate set runs. A run at any
    other commit qualifies nothing: GitHub's run fails, and GitLab creates no pipeline. When both
    runs pass (the practised order; the distribution specification states what each stage requires),

@@ -1,7 +1,5 @@
 """Continue a lane retirement request written before its reviewed nodes moved to a manifest."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 
@@ -32,11 +30,11 @@ def inline_continuation(root: Path, path: str, sha256: str) -> str:
         view = RetirementOperation.model_validate(
             {**payload, "reviewed_content": {**reviewed, "manifest": reference}}
         )
-    except (OSError, TypeError, ValueError):
+    except OSError, TypeError, ValueError:
         return ""
     control = Path(view.control_root)
     try:
         progress = reduce_progress(view, observe_operation(control, view))
         return fresh_retirement_command(control, view, progress)
-    except (GitExecutionError, OSError, RuntimeError, ValueError):
+    except GitExecutionError, OSError, RuntimeError, ValueError:
         return lane_status_command(control)

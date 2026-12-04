@@ -4,8 +4,6 @@ The impure IO shell for Git: every function shells out to `git`. Product domain
 code stays pure and is fed these facts by the surface/orchestration layer.
 """
 
-from __future__ import annotations
-
 import os
 import shutil
 import subprocess
@@ -457,7 +455,7 @@ def remote_tracking_sync(root: Path, branch: str, remote: str) -> dict[str, obje
     try:
         behind_text, ahead_text = counts.split()[:2]
         behind, ahead = int(behind_text), int(ahead_text)
-    except (IndexError, ValueError):
+    except IndexError, ValueError:
         behind = ahead = 0
     state = (
         "diverged"

@@ -5,8 +5,6 @@ tracked lock; npm owns them otherwise when the Node module applies. uv and Go ru
 tasks, so a repository without either owner adds mise.
 """
 
-from __future__ import annotations
-
 import json
 import tomllib
 from typing import TYPE_CHECKING

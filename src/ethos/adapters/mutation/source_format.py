@@ -1,7 +1,5 @@
 """Admit and apply one complete native source-format patch against exact preimages."""
 
-from __future__ import annotations
-
 import stat
 import subprocess
 from typing import TYPE_CHECKING

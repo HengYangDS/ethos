@@ -1,7 +1,5 @@
 """Verify trust-anchor protection by permission bits and reject foreign write permissions."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

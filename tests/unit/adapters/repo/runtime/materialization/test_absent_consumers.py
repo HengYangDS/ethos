@@ -1,7 +1,5 @@
 """A consumer whose repository path is absent is released only through a previewed plan."""
 
-from __future__ import annotations
-
 import shutil
 from typing import TYPE_CHECKING
 

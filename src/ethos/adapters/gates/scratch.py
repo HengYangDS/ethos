@@ -7,8 +7,6 @@ with the runner, or with the process at the latest. A command that does not name
 as it is declared, and nothing is made.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory

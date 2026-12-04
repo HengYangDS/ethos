@@ -7,8 +7,6 @@ either scanned or named as not scanned; none is silently clean. The report never
 release: enforcement belongs to the dependency acceptance policy.
 """
 
-from __future__ import annotations
-
 import argparse
 import hashlib
 import json

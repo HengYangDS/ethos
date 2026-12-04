@@ -5,8 +5,6 @@ timeout state, and never the peer's stderr, which can echo a private host or pat
 returns states and records nothing; the commands with write authority record what they observe.
 """
 
-from __future__ import annotations
-
 import subprocess
 from dataclasses import dataclass
 from dataclasses import field

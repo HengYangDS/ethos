@@ -1,7 +1,5 @@
 """Observe one exact Ruff launch from the Nox session child that owns its environment."""
 
-from __future__ import annotations
-
 import argparse
 import hashlib
 import json

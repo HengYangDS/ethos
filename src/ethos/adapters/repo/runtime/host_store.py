@@ -1,7 +1,5 @@
 """The user-owned host root of installed runtime supply and the state derived from it."""
 
-from __future__ import annotations
-
 import contextlib
 import hashlib
 import os
@@ -49,7 +47,7 @@ def installation_consumers(installation: Path) -> dict[Path, Path | None] | None
             continue
         try:
             text = record.read_text(encoding="utf-8") if not record.is_symlink() else ""
-        except (OSError, UnicodeError):
+        except OSError, UnicodeError:
             text = ""
         common = Path(text.removesuffix("\n"))
         consumers[record] = common if text.endswith("\n") and common.is_absolute() else None

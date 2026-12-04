@@ -1,7 +1,5 @@
 """One effective-line definition: a token that is not whitespace, a comment or documentation."""
 
-from __future__ import annotations
-
 import pytest
 
 from ethos.measure import effective_code_lines_for_source

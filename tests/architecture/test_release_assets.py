@@ -1,7 +1,5 @@
 """Release and quality execution preserve declared inputs and proof boundaries."""
 
-from __future__ import annotations
-
 import json
 import os
 import re

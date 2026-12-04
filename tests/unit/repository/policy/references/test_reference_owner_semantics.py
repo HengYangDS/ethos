@@ -1,7 +1,5 @@
 """Reference identities keep their native kinds: commands, executables, imports and terms."""
 
-from __future__ import annotations
-
 import difflib
 from typing import TYPE_CHECKING
 

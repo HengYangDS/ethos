@@ -1,7 +1,5 @@
 """Require typed native source contracts rather than unchecked artifact labels."""
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 

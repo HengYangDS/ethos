@@ -1,7 +1,5 @@
 """Archive one completed OpenSpec Change through the common Git effect executor."""
 
-from __future__ import annotations
-
 import os
 from datetime import UTC
 from datetime import datetime

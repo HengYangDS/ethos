@@ -1,7 +1,5 @@
 """Public human and machine renderings of the invoking build identity."""
 
-from __future__ import annotations
-
 import json
 import sys
 from collections.abc import Mapping

@@ -1,7 +1,5 @@
 """Declare patterns that identify host-specific leakage on the product surface."""
 
-from __future__ import annotations
-
 import re
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm

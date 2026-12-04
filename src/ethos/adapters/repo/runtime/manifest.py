@@ -1,7 +1,5 @@
 """Canonical identity model for one immutable Python runtime carrier."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os

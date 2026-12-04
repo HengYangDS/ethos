@@ -1,7 +1,5 @@
 """Admit native ref effects and optional write-capable tool requests."""
 
-from __future__ import annotations
-
 from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -184,7 +182,7 @@ def ref_move_admission_report(
     repo = root.resolve()
     try:
         policy = resolve_ref_move_policy(repo, ref_name, old_value, new_value)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         branch = ref_name.removeprefix("refs/heads/")
         return {
             "verdict": "block",

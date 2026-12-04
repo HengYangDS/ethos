@@ -1,7 +1,5 @@
 """Execute native document proof while refusing code hidden behind a document profile."""
 
-from __future__ import annotations
-
 import json
 import tomllib
 from typing import TYPE_CHECKING

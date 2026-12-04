@@ -1,7 +1,5 @@
 """Prepare exact native formatter postimages without writing repository source."""
 
-from __future__ import annotations
-
 import json
 import os
 import stat

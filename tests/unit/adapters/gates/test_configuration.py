@@ -1,7 +1,5 @@
 """Native formatting and semantic configuration validation share exact authored inputs."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

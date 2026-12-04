@@ -1,7 +1,5 @@
 """Public result recording and query preserve immutable identity and idempotence."""
 
-from __future__ import annotations
-
 import hashlib
 from datetime import UTC
 from datetime import datetime

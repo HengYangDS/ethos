@@ -1,7 +1,5 @@
 """Offline wheel-install smoke owned by the repository Nox graph."""
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

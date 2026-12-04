@@ -1,7 +1,5 @@
 """Typed declarations for ETHOS-owned OpenSpec companion configuration."""
 
-from __future__ import annotations
-
 from pathlib import PurePosixPath
 from typing import Annotated
 

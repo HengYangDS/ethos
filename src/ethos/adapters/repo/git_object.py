@@ -1,7 +1,5 @@
 """Observe and verify exact local Git objects through Git and OpenSSH."""
 
-from __future__ import annotations
-
 import hashlib
 from contextlib import suppress
 from typing import TYPE_CHECKING

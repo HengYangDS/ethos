@@ -1,7 +1,5 @@
 """Active proposals and designs follow the templates the official CLI resolves."""
 
-from __future__ import annotations
-
 import shutil
 from pathlib import Path
 

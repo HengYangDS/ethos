@@ -9,8 +9,6 @@ push of many refs never waits on an unreachable peer more than once.
 The build of the running product is likewise fixed once its code is executing.
 """
 
-from __future__ import annotations
-
 import re
 import subprocess
 from contextlib import contextmanager

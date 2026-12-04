@@ -1,7 +1,5 @@
 """Canonicalize repository-owned text projected by an OpenSpec archive."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING

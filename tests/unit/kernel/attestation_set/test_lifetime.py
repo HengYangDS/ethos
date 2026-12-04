@@ -1,7 +1,5 @@
 """Each Attestation has one lifetime that ends only on positive evidence."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta

@@ -1,7 +1,5 @@
 """A peer's forge web repository resolves from local connection metadata only."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

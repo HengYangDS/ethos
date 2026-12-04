@@ -1,7 +1,5 @@
 """Keep generated starter changes subordinate to authored Git history."""
 
-from __future__ import annotations
-
 import hashlib
 import subprocess
 from typing import TYPE_CHECKING

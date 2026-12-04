@@ -1,7 +1,5 @@
 """The journey's rollback after the declaration repair records what the product decided."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from unittest.mock import Mock
 

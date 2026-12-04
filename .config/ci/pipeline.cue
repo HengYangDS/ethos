@@ -213,7 +213,8 @@ let concurrencyGroup = "(\(proposalPush) || github.event_name == 'pull_request')
 // takes the full set's minutes, which are the 120 of the gate whose suite it repeats and the
 // leg's setup margin, and stays provisional too. Its first samples are of run 43991840423 on
 // 2026-11-17: Python 3.12 38.0 and Python 3.13 35.9, beside 38.7 for the quality gates job of
-// that run. Over the dispatched runs of 2026-11-16
+// that run; those legs have since left the matrix, and the one Linux x64 leg at Python 3.14 has
+// no sample yet. Over the dispatched runs of 2026-11-16
 // and 2026-11-17 the two Linux legs passed 12 times, longest 60.8.
 let timeoutMinutes = {
 	admission:   25
@@ -242,23 +243,22 @@ let classGates = {
 	observation: ["external-links", "javascript-tests"]
 }
 
-// Host conformance runs in tiers. A leg is named by its platform id and Python version; the
-// runner label that provides the platform may change without renaming the job. A push or pull
-// request runs the push tier, and a batch-head dispatch or the drift schedule runs every leg.
-let pythons = ["3.12", "3.13", "3.14"]
-let pushLegs = list.Concat([[for version in pythons {
-	{platform: "linux-x64", runner: "ubuntu-latest", python: version, timeout: timeoutMinutes.conformance}
-}], [{platform: "macos-arm64", runner: "macos-latest", python: pythons[0], timeout: timeoutMinutes.conformance}]])
-let fullLegs = list.Concat([pushLegs, [for version in pythons if version != pythons[0] {
-	{platform: "macos-arm64", runner: "macos-latest", python: version, timeout: timeoutMinutes.conformance}
-}]])
-let conformanceTier = "${{ fromJSON((\(fullRun)) && '\(json.Marshal(fullLegs))' || '\(json.Marshal(pushLegs))') }}"
+// Host conformance runs one leg per operating system and architecture at the one supported Python
+// version. A leg is named by its platform id and Python version; the runner label that provides
+// the platform may change without renaming the job. A push, a pull request, a batch-head dispatch
+// and the drift schedule all run these same legs, so there is no fuller tier to add.
+let conformanceLegs = [
+	{platform: "linux-x64", runner: "ubuntu-latest", python: "3.14", timeout: timeoutMinutes.conformance},
+	{platform: "macos-arm64", runner: "macos-latest", python: "3.14", timeout: timeoutMinutes.conformance},
+]
+let conformanceTier = "${{ fromJSON('\(json.Marshal(conformanceLegs))') }}"
 
-// The suite runs once per release on both operating systems, both architectures and each supported
-// Python version. The quality job runs it on Linux arm64 and the local proof on macOS arm64, both
-// at the locked Python; a batch-head dispatch or the drift schedule adds these legs. A leg repeats
-// the suite of the test gate through the shipped probe, on its own interpreter and within that
-// gate's deadline, and records coverage without deciding the floor. Every leg blocks the aggregate.
+// The suite runs once per release on both operating systems and both architectures at the one
+// supported Python version. The quality job runs it on Linux arm64 and the local proof on macOS
+// arm64, both at the locked Python; a batch-head dispatch or the drift schedule adds the Linux x64
+// leg. A leg repeats the suite of the test gate through the shipped probe, on its own interpreter
+// and within that gate's deadline, and records coverage without deciding the floor. Every leg
+// blocks the aggregate.
 let suiteGate = "unit-architecture"
 let suiteDeadline = [for gate in _inputs.gate_registry.gates if gate.id == suiteGate {gate.timeout_seconds}][0]
 
@@ -268,12 +268,11 @@ let suiteDeadline = [for gate in _inputs.gate_registry.gates if gate.id == suite
 // the leg's own deadline reports before its job's.
 let suiteSetupSeconds = 600
 let suiteRun = "(\(commitRun)) && (\(fullRun))"
-let suiteLegs = [for leg in [
-	{platform: "linux-x64", runner: "ubuntu-latest", python: "3.12"},
-	{platform: "linux-x64", runner: "ubuntu-latest", python: "3.13"},
-] {
-	leg
-	job: "suite-\(leg.platform)-py\(strings.Replace(leg.python, ".", "", -1))"
+let suiteLegs = [{
+	platform: "linux-x64"
+	runner:   "ubuntu-latest"
+	python:   "3.14"
+	job:      "suite-linux-x64-py314"
 }]
 
 // Each release leg qualifies the one host platform it declares, on the runner that provides it.

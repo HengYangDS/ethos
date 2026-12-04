@@ -1,7 +1,5 @@
 """Observe execution authority and actual schema provenance for tracked writes."""
 
-from __future__ import annotations
-
 import subprocess
 import sys
 from pathlib import Path
@@ -26,7 +24,7 @@ def runner_source_root(module_path: Path) -> Path:
     """Resolve the Git checkout that supplied a source runner, when present."""
     try:
         candidate = repository_root(module_path.parent)
-    except (FileNotFoundError, RuntimeError, subprocess.CalledProcessError):
+    except FileNotFoundError, RuntimeError, subprocess.CalledProcessError:
         candidate = module_path.parent
     if candidate != module_path.parent:
         try:
@@ -83,7 +81,7 @@ def runtime_binding(
             declared_external_runner = (
                 matches and native_source and selected.build == selected_identity
             )
-        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError):
+        except OSError, RuntimeError, ValueError, subprocess.CalledProcessError:
             runner_matches_common_runtime = False
     if (
         not runner_matches_audit_root

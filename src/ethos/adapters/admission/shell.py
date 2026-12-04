@@ -1,7 +1,5 @@
 """Classify shell and Git observations without authorizing hidden mutations."""
 
-from __future__ import annotations
-
 import shlex
 
 from ethos.contracts.admission import ethos_command_is_readonly

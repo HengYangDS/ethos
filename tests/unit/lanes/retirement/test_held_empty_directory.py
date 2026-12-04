@@ -1,7 +1,5 @@
 """A process holding an empty directory open does not keep reviewed retirement content in use."""
 
-from __future__ import annotations
-
 import json
 import select
 import subprocess

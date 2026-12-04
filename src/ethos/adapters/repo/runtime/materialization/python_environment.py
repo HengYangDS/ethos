@@ -1,7 +1,5 @@
 """Observed Python and dependency-lock inputs for runtime materialization."""
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess
@@ -98,7 +96,7 @@ def python_image_source_capable(source: Path, facts: Mapping[str, str]) -> bool:
         return _copyable_python_tree(home / "lib" / f"python{major_minor}") and all(
             _copyable_python_file(path) for path in files if path.is_file()
         )
-    except (KeyError, OSError, RuntimeError, ValueError):
+    except KeyError, OSError, RuntimeError, ValueError:
         return False
 
 
@@ -178,7 +176,7 @@ def _admitted_python_image_source(
             or not python_image_source_capable(source, source_facts)
         ):
             return None
-    except (KeyError, OSError, ValueError):
+    except KeyError, OSError, ValueError:
         return None
     return source_facts
 
@@ -222,7 +220,7 @@ def _installed_python_candidates(
             cwd=directory,
         )
         rows = json.loads(completed.stdout)
-    except (OSError, TypeError, ValueError):
+    except OSError, TypeError, ValueError:
         return ()
     if completed.returncode or not isinstance(rows, list):
         return ()

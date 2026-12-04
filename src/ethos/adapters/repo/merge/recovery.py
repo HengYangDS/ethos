@@ -1,7 +1,5 @@
 """Preserve only a native merge's exact destructive preimage and result."""
 
-from __future__ import annotations
-
 import base64
 import hashlib
 from stat import S_ISLNK

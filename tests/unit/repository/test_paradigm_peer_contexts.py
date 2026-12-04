@@ -1,7 +1,5 @@
 """Closed contexts carry stable names, and each matches what it matched before it was named."""
 
-from __future__ import annotations
-
 import pytest
 
 from ethos.repository.paradigm.peer_identity import CONTEXTS

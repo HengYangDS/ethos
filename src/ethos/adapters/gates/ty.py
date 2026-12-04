@@ -1,7 +1,5 @@
 """Type-check gate adapter that fails closed for unavailable or invalid results."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from typing import TYPE_CHECKING

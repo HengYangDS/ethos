@@ -1,7 +1,5 @@
 """Every Python process that ETHOS starts runs isolated and in UTF-8 mode."""
 
-from __future__ import annotations
-
 import subprocess
 import sys
 

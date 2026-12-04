@@ -1,7 +1,5 @@
 """Own bounded Git object composition without changing source refs or files."""
 
-from __future__ import annotations
-
 import os
 import subprocess
 import tempfile

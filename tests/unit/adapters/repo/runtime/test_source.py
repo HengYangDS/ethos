@@ -1,7 +1,5 @@
 """Tests for source build identity observation boundaries."""
 
-from __future__ import annotations
-
 import subprocess
 from itertools import pairwise
 from pathlib import Path

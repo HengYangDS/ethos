@@ -1,7 +1,5 @@
 """Project proof scope, executed checks, and compact context for readers."""
 
-from __future__ import annotations
-
 from typing import cast
 
 from ethos.contracts.verdict import report_verdict

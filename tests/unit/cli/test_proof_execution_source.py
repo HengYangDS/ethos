@@ -1,7 +1,5 @@
 """Real proof execution must describe the checkout and index actually checked."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import tomllib

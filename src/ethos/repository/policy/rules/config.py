@@ -1,7 +1,5 @@
 """Rules configuration: parse rules.toml and validate the active profile stack."""
 
-from __future__ import annotations
-
 import fnmatch
 import tomllib
 from typing import TYPE_CHECKING

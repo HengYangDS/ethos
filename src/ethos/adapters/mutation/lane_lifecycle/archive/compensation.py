@@ -1,7 +1,5 @@
 """Compensate an unlanded OpenSpec archive through one exact Git effect."""
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 

@@ -1,7 +1,5 @@
 """Read tool-neutral LCOV and SARIF reports without granting proof authority."""
 
-from __future__ import annotations
-
 import json
 from collections.abc import Iterator
 from collections.abc import Mapping

@@ -1,7 +1,5 @@
 """A release tag on a repaired commit is re-created on its replacement, as its original."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from contextlib import nullcontext

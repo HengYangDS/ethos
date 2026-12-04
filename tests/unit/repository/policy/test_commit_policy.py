@@ -1,7 +1,5 @@
 """Compile the commit policy once: the paradigm's grammar and SSH signature everywhere."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

@@ -1,7 +1,5 @@
 """Publication values bind selected objects, independent targets and exact CAS."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 

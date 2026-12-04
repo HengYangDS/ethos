@@ -1,7 +1,5 @@
 """Report the quality floor a control replacement changes without implicit providers."""
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 

@@ -1,8 +1,7 @@
 """Verify native Git signatures against one immutable, still-current trust input set."""
 
-from __future__ import annotations
-
 import hashlib
+import itertools
 import re
 import shlex
 import subprocess
@@ -196,8 +195,7 @@ def verify_git_object_trust(
             arguments = inputs.arguments(Path(directory))
             gaps, statuses, matches = [], [], []
             object_gaps: dict[str, list[str]] = {}
-            for start in range(0, len(revisions), 128):
-                selected = revisions[start : start + 128]
+            for selected in itertools.batched(revisions, 128):
                 completed = run_git(
                     root,
                     *arguments,

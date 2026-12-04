@@ -1,7 +1,5 @@
 """Native open-file observation, its uninspectable boundary and its bounded rescan."""
 
-from __future__ import annotations
-
 import subprocess
 import sys
 from typing import TYPE_CHECKING

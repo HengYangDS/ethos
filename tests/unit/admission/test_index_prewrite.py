@@ -1,7 +1,5 @@
 """Qualify exact index previews through native Git, intent and staged custody."""
 
-from __future__ import annotations
-
 import hashlib
 from pathlib import Path
 

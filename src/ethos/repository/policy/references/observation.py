@@ -1,7 +1,5 @@
 """Observe typed product references across repository carriers."""
 
-from __future__ import annotations
-
 import importlib.metadata
 import inspect
 import json
@@ -65,7 +63,7 @@ def observe_repository_references(root: Path) -> RepositoryReferenceObservation:
         relative = path.relative_to(root).as_posix()
         try:
             files[relative] = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError):
+        except OSError, UnicodeError:
             unreadable_paths.append(relative)
     return RepositoryReferenceObservation(
         files=files,
@@ -92,7 +90,7 @@ def installed_distribution_modules(root: Path) -> dict[str, tuple[str, ...]]:
                 file.parts[0] if len(file.parts) > 1 else inspect.getmodulename(file.name) or ""
                 for file in distribution.files or ()
             ]
-        except (OSError, TypeError, UnicodeError, ValueError):
+        except OSError, TypeError, UnicodeError, ValueError:
             continue
         if isinstance(name, str):
             modules[canonicalize_name(name)].update(

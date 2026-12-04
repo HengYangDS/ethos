@@ -11,8 +11,6 @@ and history that the walk cannot see. It records nothing, not even an observed a
 report names refs, lists and indices, never a value; a Git failure reports its fixed code alone.
 """
 
-from __future__ import annotations
-
 from os.path import relpath
 from pathlib import Path
 from typing import TYPE_CHECKING

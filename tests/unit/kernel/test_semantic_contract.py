@@ -1,7 +1,5 @@
 """Validate semantic values, canonical encodings and packaged golden vectors."""
 
-from __future__ import annotations
-
 import json
 from datetime import UTC
 from datetime import datetime

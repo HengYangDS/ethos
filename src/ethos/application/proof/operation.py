@@ -1,7 +1,5 @@
 """Plan, run and attest one repository proof as an application operation."""
 
-from __future__ import annotations
-
 import json
 import os
 import sys

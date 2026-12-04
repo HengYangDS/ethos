@@ -1,7 +1,5 @@
 """Load immutable repository profiles with strict roots and policy boundaries."""
 
-from __future__ import annotations
-
 import re
 import tomllib
 from collections.abc import Mapping
@@ -334,7 +332,7 @@ def load_repository_profile(root: Path) -> RepositoryProfile:
         exists, text = True, resolved.read_text(encoding="utf-8") if resolved.is_file() else ""
     except FileNotFoundError:
         exists, text = path.is_symlink(), ""
-    except (OSError, RuntimeError, UnicodeDecodeError, ValueError):
+    except OSError, RuntimeError, UnicodeDecodeError, ValueError:
         exists, text = path.exists() or path.is_symlink(), ""
     return repository_profile_from_text(repo, exists=exists, text=text)
 

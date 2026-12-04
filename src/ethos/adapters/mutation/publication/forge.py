@@ -7,8 +7,6 @@ scp-like remote stays unresolved, and a refused value is never repeated. The pro
 authenticated CLI then answers one bounded query about that repository.
 """
 
-from __future__ import annotations
-
 import json
 import shlex
 import subprocess
@@ -65,7 +63,7 @@ def provider_rows(
     try:
         run = process.run_command(root, command, stdin="", timeout=seconds("tool"), env=environment)
         rows = None if run.returncode else json.loads(run.stdout)
-    except (ValueError, OSError, subprocess.TimeoutExpired):
+    except ValueError, OSError, subprocess.TimeoutExpired:
         return None
     if key:
         rows = rows.get(key) if isinstance(rows, dict) else None

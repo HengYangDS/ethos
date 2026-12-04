@@ -4,8 +4,6 @@ The journey's owner replaces this process's own environment, so a child receives
 environment whether it inherits it or is handed it.
 """
 
-from __future__ import annotations
-
 import os
 import shutil
 import tempfile

@@ -1,7 +1,5 @@
 """Observe exact native quality inputs and mandatory configuration without formatting."""
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 
@@ -205,7 +203,7 @@ def paradigm_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
     """
     try:
         carriers = _carriers(root, canonical_resource(POLICY_PATH.as_posix()))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         carriers = ()
     return received_paths(root, paths) | declared_paths(paths, carriers)
 

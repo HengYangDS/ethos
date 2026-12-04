@@ -10,8 +10,6 @@ refusal can be read, or a step by hand where no query of the reader answers. A r
 states and records nothing.
 """
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 

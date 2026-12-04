@@ -1,7 +1,5 @@
 """Exercise archive admission and preservation against explicit Git and clock inputs."""
 
-from __future__ import annotations
-
 from dataclasses import replace
 from datetime import UTC
 from datetime import datetime

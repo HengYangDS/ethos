@@ -1,7 +1,5 @@
 """Observe one source-bound build output shared by tests and install acceptance."""
 
-from __future__ import annotations
-
 import hashlib
 from pathlib import Path
 

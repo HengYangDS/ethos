@@ -1,7 +1,5 @@
 """Retained runtime upgrade preserves independent native repository state."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import shutil

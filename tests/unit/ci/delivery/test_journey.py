@@ -1,7 +1,5 @@
 """A published prerelease is qualified on the adopter journey from its release assets alone."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os

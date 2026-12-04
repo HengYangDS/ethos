@@ -1,7 +1,5 @@
 """Share real CLI, SDK and MCP conformance between source and installed acceptance."""
 
-from __future__ import annotations
-
 import asyncio
 import hashlib
 import json

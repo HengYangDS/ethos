@@ -1,7 +1,5 @@
 """Compile, execute, and recognize the exact OpenSpec archive Git effect."""
 
-from __future__ import annotations
-
 import shlex
 from collections.abc import Mapping
 from pathlib import PurePosixPath
@@ -206,7 +204,7 @@ def commit_archive_postimage(
             staged_paths=staged_paths,
             projection_restore=projection_restore,
         )
-    except (OSError, TypeError, ValueError):
+    except OSError, TypeError, ValueError:
         restore_failure_boundary()
         raise
     native = openspec_validation_report(root)
@@ -266,7 +264,7 @@ def commit_archive_postimage(
             apply=True,
             result=result,
         )
-    except (OSError, TypeError, ValueError):
+    except OSError, TypeError, ValueError:
         if current_tracked_head(root) == previous_head:
             restore_failure_boundary()
         raise

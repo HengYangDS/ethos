@@ -1,7 +1,5 @@
 """Release steps run before a release, and tools/ci gets native tools the same way on every host."""
 
-from __future__ import annotations
-
 import json
 import os
 import re

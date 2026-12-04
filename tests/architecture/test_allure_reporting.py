@@ -1,7 +1,5 @@
 """Hosted verification renders human and Agent Allure views from one test attempt."""
 
-from __future__ import annotations
-
 import json
 import sys
 from pathlib import Path

@@ -1,7 +1,5 @@
 """Local publication readiness and peer observations never imply a remote effect."""
 
-from __future__ import annotations
-
 import tomllib
 from pathlib import Path
 

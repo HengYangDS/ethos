@@ -1,7 +1,5 @@
 """Exact history repair preserves source bytes and validates every rewritten edge."""
 
-from __future__ import annotations
-
 import pytest
 
 import ethos.adapters.mutation.accepted.signature as repair

@@ -1,7 +1,5 @@
 """Admit exact review and accepted ref updates through shared Git observations."""
 
-from __future__ import annotations
-
 import shlex
 from collections.abc import Mapping
 from dataclasses import asdict

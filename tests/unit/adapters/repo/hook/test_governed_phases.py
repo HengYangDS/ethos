@@ -1,7 +1,5 @@
 """Only a reference transaction's prepared state starts the runtime or reaches ETHOS state."""
 
-from __future__ import annotations
-
 import hashlib
 import subprocess
 import tomllib

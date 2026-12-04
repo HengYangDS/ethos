@@ -1,7 +1,5 @@
 """Historical identity replay keeps old evidence bound without accepting old policy."""
 
-from __future__ import annotations
-
 import cProfile
 from datetime import UTC
 from datetime import datetime

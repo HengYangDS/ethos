@@ -8,8 +8,6 @@ not parse selects no importer. A name is matched as text, so a path of one word 
 each test that holds it.
 """
 
-from __future__ import annotations
-
 import posixpath
 import tomllib
 from typing import TYPE_CHECKING
@@ -38,7 +36,7 @@ def carried_paths(manifest: str) -> tuple[str, ...]:
     document = tomllib.loads(manifest)
     try:
         table = document["tool"]["hatch"]["build"]["targets"]["wheel"][_CARRIED_TABLE]
-    except (KeyError, TypeError):
+    except KeyError, TypeError:
         return ()
     return tuple(table) if isinstance(table, dict) else ()
 

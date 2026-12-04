@@ -1,7 +1,5 @@
 """Public source-purpose journeys use audit/quality doubles and real Git effects."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import platform

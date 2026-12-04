@@ -5,8 +5,6 @@ is the declared fallback. A result that lacks one continues to an instruction th
 a result whose actor is not the holder continues to the handoff, never to the holder's name.
 """
 
-from __future__ import annotations
-
 import os
 import shlex
 from typing import TYPE_CHECKING

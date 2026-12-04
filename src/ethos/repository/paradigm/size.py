@@ -6,8 +6,6 @@ The ceiling itself is the `size` group's declared parameter, which a repository 
 by the rule in `ethos.repository.paradigm.parameters`.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.measure import effective_code_lines_for_source
@@ -37,7 +35,7 @@ def code_size_gaps(
             continue
         try:
             effective = effective_lines(language, carrier.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, SyntaxError, ValueError):
+        except OSError, UnicodeError, SyntaxError, ValueError:
             repair = f"make {path} readable UTF-8 {language.id} source so it can be measured"
             gaps.append(ParadigmGap("code-size", path, repair))
             continue

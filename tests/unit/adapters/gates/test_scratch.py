@@ -1,7 +1,5 @@
 """A declared command names the scratch directory of its attempt with `{scratch}`."""
 
-from __future__ import annotations
-
 import gc
 import json
 import sys

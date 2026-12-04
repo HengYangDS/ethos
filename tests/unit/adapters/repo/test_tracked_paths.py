@@ -1,7 +1,5 @@
 """Tracked path observation without Git path quoting."""
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 

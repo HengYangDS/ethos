@@ -1,7 +1,5 @@
 """Positive product-reference ownership compiled from native declarations."""
 
-from __future__ import annotations
-
 import posixpath
 import re
 import tomllib

@@ -1,7 +1,5 @@
 """Exact Lane Lease identity and retirement effects."""
 
-from __future__ import annotations
-
 import sqlite3
 from contextlib import closing
 from typing import TYPE_CHECKING

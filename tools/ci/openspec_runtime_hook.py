@@ -1,7 +1,5 @@
 """Hatch hook for the lock-bound, production-only OpenSpec runtime."""
 
-from __future__ import annotations
-
 import sys
 import tempfile
 from contextlib import contextmanager

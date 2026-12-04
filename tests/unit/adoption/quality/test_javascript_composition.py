@@ -1,7 +1,5 @@
 """Native launcher composition preserves one test attempt and both outcomes."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import time

@@ -1,7 +1,5 @@
 """Git-common hook activation owns linked configuration and bounded maintenance."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

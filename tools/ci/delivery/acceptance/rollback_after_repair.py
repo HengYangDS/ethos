@@ -7,8 +7,6 @@ the repaired declaration is selected, and the selection then returns to the succ
 refuses it must leave the selector, the hooks and every retained byte as they were.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import TYPE_CHECKING
 

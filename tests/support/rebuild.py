@@ -3,8 +3,6 @@
 The peer's host and namespace are reserved names, so no fixture holds a private-class literal.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.peer_identity import entry_digest

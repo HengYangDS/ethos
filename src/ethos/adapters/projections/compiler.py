@@ -1,7 +1,5 @@
 """Native compilers for source-bound generated repository projections."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.projections.cue import compile_projections

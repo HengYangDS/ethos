@@ -1,7 +1,5 @@
 """Native Markdown lint consumes exact source and preserves formatter-owned layout."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt

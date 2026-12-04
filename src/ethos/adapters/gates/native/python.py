@@ -1,7 +1,5 @@
 """Qualify optional native Python producer reports under exact attempt custody."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os
@@ -125,7 +123,7 @@ class RuffInvocation(BaseModel):
                 and "--verbose" in arguments
                 and f"Using user-specified configuration file at: {config}" in self.stderr
             )
-        except (ValueError, IndexError, OSError):
+        except ValueError, IndexError, OSError:
             valid = False
         else:
             if valid and not required <= subjects:

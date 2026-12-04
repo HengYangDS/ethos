@@ -1,7 +1,5 @@
 """One failing provider or gate refuses only itself; every other gate keeps its evidence."""
 
-from __future__ import annotations
-
 import subprocess
 from types import SimpleNamespace
 from typing import TYPE_CHECKING

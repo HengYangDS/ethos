@@ -5,8 +5,6 @@ each artifact's rules in its OpenSpec configuration begin with the paradigm's co
 rules; the repository's own rules follow them.
 """
 
-from __future__ import annotations
-
 import re
 import textwrap
 from typing import TYPE_CHECKING

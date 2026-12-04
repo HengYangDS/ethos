@@ -4,8 +4,6 @@ While its planning is partial, a Change may also write the one Change-local reco
 paradigm declares beside its official artifacts.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
@@ -154,7 +152,7 @@ def _tracked_task_repair(
         ):
             return None
         bound = tuple(path.relative_to(root.resolve()).as_posix() for path in files)
-    except (OSError, RuntimeError, ValueError):
+    except OSError, RuntimeError, ValueError:
         return None
     return (
         change,

@@ -1,7 +1,5 @@
 """Reusable scenarios for immutable runtime and hook contract tests."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import platform

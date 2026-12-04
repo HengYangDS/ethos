@@ -1,7 +1,5 @@
 """Observe accepted contribution identity through native history and rewrite evidence."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import cast
 

@@ -1,7 +1,5 @@
 """GitLab admits every pushed ref and keeps its full set for what GitHub does not verify."""
 
-from __future__ import annotations
-
 MAIN = '$CI_COMMIT_BRANCH == "main"'
 SCHEDULE = {"if": '$CI_PIPELINE_SOURCE == "schedule"'}
 MAIN_DIFFERS = {"if": MAIN, "changes": {"paths": ["**/*"], "compare_to": "refs/heads/dev"}}

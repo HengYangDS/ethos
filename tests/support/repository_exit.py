@@ -1,7 +1,5 @@
 """Shared repository-exit setup: an adopted repository, its exit state, and an exact apply."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import Any
 

@@ -5,8 +5,6 @@ owns those runs: which files a repository's Prettier ignore file excludes, and w
 rest every configuration's check leaves unchanged.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -214,7 +212,7 @@ def _checked_paths(
     """Return the paths of one chunk that its native check run leaves unchanged."""
     try:
         completed = native_run(root, command)
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except OSError, ValueError, subprocess.SubprocessError:
         return set()
     if owner == "taplo":
         # Taplo exits cleanly when it collects no file, so its run vouches only for a chunk it

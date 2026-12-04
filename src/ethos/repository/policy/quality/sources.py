@@ -1,7 +1,5 @@
 """Resolve native source relationships once for policy binding and byte observation."""
 
-from __future__ import annotations
-
 import json
 import posixpath
 import tomllib

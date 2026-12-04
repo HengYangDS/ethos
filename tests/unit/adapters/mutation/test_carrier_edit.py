@@ -1,7 +1,5 @@
 """Exercise exact carrier effects with native Git patches and unchanged authoring state."""
 
-from __future__ import annotations
-
 from dataclasses import replace
 from typing import TYPE_CHECKING
 

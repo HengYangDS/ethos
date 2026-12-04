@@ -1,7 +1,5 @@
 """Expose retirement drift and require exact archived contribution evidence."""
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 from typing import Literal

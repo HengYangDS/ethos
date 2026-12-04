@@ -1,7 +1,5 @@
 """A retired record waits under a tombstone that the next run restores or the apply unlinks."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

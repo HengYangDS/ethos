@@ -1,7 +1,5 @@
 """Publication reads of a release: its proof head, recorded qualification and source baseline."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import cast
 

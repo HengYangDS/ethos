@@ -1,7 +1,5 @@
 """Exact patch materialization and source/producer effect admission."""
 
-from __future__ import annotations
-
 import dataclasses
 import shlex
 from typing import TYPE_CHECKING
@@ -106,7 +104,7 @@ def patch_admission(
             # The paths of a patch are the ones that Git changed, a move's source among them.
             patch_paths = sorted(effects)
             reason = gaps[0] if gaps else ""
-        except (OSError, UnicodeError, ValueError):
+        except OSError, UnicodeError, ValueError:
             reason = "prewrite_patch_postimage_failed"
         else:
             if not reason:
@@ -166,7 +164,7 @@ def profile_repair_scope(
             prior_id = historical_repository_identity(
                 root, tree_ref=str(report.get("baseline_head") or "")
             )
-        except (OSError, ValueError):
+        except OSError, ValueError:
             reason = "profile_repair_identity_unavailable"
         else:
             reason = (

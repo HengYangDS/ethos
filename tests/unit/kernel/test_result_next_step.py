@@ -1,7 +1,5 @@
 """A result's next step is data: argv, effects, authorization and binding, never text to parse."""
 
-from __future__ import annotations
-
 import json
 import shlex
 

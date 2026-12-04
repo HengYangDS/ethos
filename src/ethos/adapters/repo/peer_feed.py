@@ -9,8 +9,6 @@ an invalid publication declaration by its own gaps, a declared peer whose remote
 feed of nothing. Values never leave the process: callers report counts, forms and positions.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING

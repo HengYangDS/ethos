@@ -4,8 +4,6 @@ Documents under the profile docs root begin with plain YAML front matter, and a
 repository that keeps decision records names each with the shared grammar.
 """
 
-from __future__ import annotations
-
 import posixpath
 import re
 from typing import TYPE_CHECKING

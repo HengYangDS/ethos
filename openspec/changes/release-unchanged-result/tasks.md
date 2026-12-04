@@ -2,21 +2,21 @@
 
 ## 1. Result word and continuation
 
-- [ ] 1.1 Name the request's own condition — a tag is named, or the release ref does not already
+- [x] 1.1 Name the request's own condition — a tag is named, or the release ref does not already
       equal accepted — once in `promote_release`, and read it at the request lock, at the effect
       gate and at the final result. Done when the expression appears once in the module.
-- [ ] 1.2 Report `unchanged` with no next action for a selection that names no change, in the
+- [x] 1.2 Report `unchanged` with no next action for a selection that names no change, in the
       preview and the apply alike, and keep `ready_to_release` and `released` for a selection that
       names one. Done when the accepted scenario's three result clauses pass.
 
 ## 2. Proof
 
-- [ ] 2.1 Add one regression that runs `accepted_ff` with `previous == head` and no `--tag`, in the
+- [x] 2.1 Add one regression that runs `accepted_ff` with `previous == head` and no `--tag`, in the
       preview and the apply, and asserts `unchanged` with no continuation, no ref move and no new
       effect Attestation. Done when it fails on the base and passes with 1.1 and 1.2.
-- [ ] 2.2 Record the known defect in `defects/release-unchanged-reports-released.md` with
-      `state = "open"`, its `since` release and its workaround. Done when the repository hygiene
-      gate reads the entry.
+- [x] 2.2 Record the known defect in `defects/release-unchanged-reports-released.md` with
+      `state = "open"`, its `since` release and its workaround. No gate reads `defects/`, so the
+      completion is that the entry is tracked and Prettier accepts it.
 - [ ] 2.3 Pass the focused release tests, the OpenSpec validation and the repository gates at the
       committed head. Done when each passes.
 

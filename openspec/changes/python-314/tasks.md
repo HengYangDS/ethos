@@ -15,7 +15,7 @@
       describes the one suite leg that remains.
 - [x] 2.2 Both provider projections are regenerated from `pipeline.cue` and
       `check-templates --json` reports `verdict: pass` with both `projection_matches_source`.
-      The binding names the supply image rebuilt from the lane's head, 257f36c49.
+      The binding names the supply image rebuilt from the lane's head, 69cbe272d.
 - [x] 2.3 `tests/architecture/ci/test_suite_legs.py` and
       `tests/architecture/ci/test_hosted_economy.py` name the one suite leg; those modules pass.
 

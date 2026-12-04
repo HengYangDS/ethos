@@ -235,6 +235,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   tar 8.0.4 extracts a test archive as tar 7.5.24 does. No release locks tar 7.5.24: it entered the
   lock with OpenSpec 2.2.0. The npm that every release tag locks bundles tar 7.5.22, which the
   advisory also names and an override cannot reach.
+- The product npm lock moves `dompurify` from 3.4.18 to 3.5.1 by an override, because
+  GHSA-hrxw-jjj6-2g2j (high) names releases below 3.5.0. The advisory appeared after the
+  dependency gate last passed, at `b0d2c79e` on 2026-11-30, and the finding, which a stable
+  release fixes, would stop the release audit at the tag. `@allurereport/web-commons`, which the
+  Allure report tooling brings in, declares `dompurify ^3.4.17` and accepts 3.5.1. Releases
+  through 0.2.0-beta.12 lock 3.4.18, which the advisory names.
 
 ## [0.2.0-beta.12] - 2026-11-28
 

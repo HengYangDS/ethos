@@ -143,7 +143,24 @@ known-first-party = ["ethos"]
 convention = "google"
 
 [lint.flake8-type-checking]
-runtime-evaluated-base-classes = ["pydantic.BaseModel"]
+# Pydantic reads a model's field annotations when the class is built. A model that inherits its
+# root from another module reads as an ordinary class here, so every internal model root is named
+# beside `BaseModel`; a name missing from this list lets the sweep defer a field type it needs.
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "ethos.adapters.store.retention.plan._Record",
+    "ethos.contracts.operations.declaration.CommandRequest",
+    "ethos.contracts.plan._PlanModel",
+    "ethos.contracts.rules._RuleModel",
+    "ethos.contracts.semantic._CanonicalSemanticModel",
+    "ethos.contracts.semantic._SemanticModel",
+    "ethos.contracts.skill.activation._ActivationModel",
+    "ethos.repository.policy.quality.source_budget._Contract",
+    "ethos.repository.profile._ProfileModel",
+    "ethos.repository.rebuild_record._Strict",
+]
+# Typer builds a command's parameters from its annotations when the decorator applies them.
+runtime-evaluated-decorators = ["ethos.surface.cli.application.app.command"]
 
 [lint.flake8-tidy-imports]
 ban-relative-imports = "all"

@@ -5,8 +5,7 @@ result with the report's own verdict and gaps; only a report that does not pass 
 """
 
 import os
-from collections.abc import Callable
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ethos.adapters.admission.git_admission import hook_admission_report
 from ethos.adapters.admission.git_admission import ref_move_admission_report
@@ -16,14 +15,19 @@ from ethos.adapters.admission.transitions import work_lane_ref_transition_report
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
 from ethos.application.peer_identity import peer_identity_backstop
 from ethos.contracts.admission import HookAdmissionRequest
-from ethos.contracts.operations.hook import AdmitRequest
-from ethos.contracts.operations.hook import CommitRangeRequest
-from ethos.contracts.operations.hook import RefTransactionRequest
-from ethos.contracts.operations.hook import RefUpdateRequest
 from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_sequence
 from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+    from ethos.contracts.operations.hook import AdmitRequest
+    from ethos.contracts.operations.hook import CommitRangeRequest
+    from ethos.contracts.operations.hook import RefTransactionRequest
+    from ethos.contracts.operations.hook import RefUpdateRequest
 
 _LANE_PREWRITE_ACTION = "ethos lane prewrite <path>"
 

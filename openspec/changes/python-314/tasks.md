@@ -30,8 +30,9 @@
 
 - [x] 4.1 `from __future__ import annotations` is removed from all 940 modules, and
       `rg -c '^from __future__ import annotations$' src tests tools` reports no file; the ruff,
-      type and structure gates pass on the swept tree. The sweep is done; the full gate set is
-      proven by the full proof this Change queues at this head.
+      type and structure gates pass on the swept tree. The Ruff carrier names every internal
+      Pydantic model root and the console's `app.command` decorator as runtime-evaluated, so no
+      field type or command annotation is deferred.
 
 ## 5. The 3.14 features the product can use
 
@@ -44,8 +45,9 @@
 
 ## 6. The adopter defect
 
-- [x] 6.1 `_owner_file_gaps` yields no gap for a path equal to its own canonical carrier; the
-      regression cites carrier-equal, carrier-elsewhere and foreign-file cases and passes.
+- [x] 6.1 A path equal to its own canonical carrier yields no owner gap through
+      `paradigm_path_gaps`; the regression cites carrier-equal, carrier-elsewhere and
+      foreign-file cases and passes.
 
 ## 7. The record
 

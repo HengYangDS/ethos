@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import Any
 from typing import ClassVar
 from typing import Literal
@@ -20,11 +21,13 @@ from pydantic import model_validator
 from ethos.contracts.next_step import NextInput
 from ethos.contracts.next_step import NextStep
 from ethos.contracts.next_step import derive_next_step
-from ethos.contracts.outcome import Outcome
 from ethos.contracts.value import FrozenTuple
 from ethos.contracts.value import JsonObject
 from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import require_closed_verdict
+
+if TYPE_CHECKING:
+    from ethos.contracts.outcome import Outcome
 
 # Every command's JSON result is bounded; a command declares a budget only to differ.
 DEFAULT_PAYLOAD_BUDGET = 16 * 1024

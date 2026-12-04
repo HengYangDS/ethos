@@ -1,13 +1,16 @@
 """Derive repository context from the selected explicit adoption profile."""
 
 import hashlib
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ethos.repository.profile import INVALID_PROFILE_ERROR
 from ethos.repository.profile import load_repository_profile
 from ethos.repository.release.resources import GUIDANCE_RESOURCE
 from ethos.repository.release.resources import canonical_resource
 from ethos.repository.release.resources import packaged_resource
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def repository_context(root: Path) -> dict[str, object]:

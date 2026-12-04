@@ -161,7 +161,7 @@ def _native_attributes(
     if completed.returncode or fields.pop() != b"" or len(fields) != 3 * len(names) * len(paths):
         return None
     observed: dict[str, dict[bytes, bytes]] = {}
-    for path_field, name_field, value_field in itertools.batched(fields, 3):
+    for path_field, name_field, value_field in itertools.batched(fields, 3, strict=False):
         observed.setdefault(_text(path_field), {})[name_field] = value_field
     if any(set(values) != set(names) for values in observed.values()):
         return None

@@ -2,7 +2,7 @@
 
 import json
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
 import pytest
@@ -15,6 +15,9 @@ from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_normalize_projected_specs_formats_only_canonical_markdown(tmp_path: Path) -> None:

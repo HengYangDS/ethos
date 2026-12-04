@@ -5,6 +5,7 @@ effect and projects the adapter's report through `lane_result`.
 """
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import cast
 
 import ethos.domain.prove as prove_domain
@@ -20,17 +21,19 @@ from ethos.adapters.mutation.worktree.detached_cleanup import housekeeping_workt
 from ethos.adapters.repo.status.workspace import workspace_status
 from ethos.application.land.closeout import closeout_command_from_status
 from ethos.application.lane.result import lane_result
-from ethos.contracts.operations.lane import ArchiveChangeRequest
-from ethos.contracts.operations.lane import CandidateRequest
-from ethos.contracts.operations.lane import HousekeepingRequest
-from ethos.contracts.operations.lane import RefreshBaseRequest
-from ethos.contracts.operations.lane import StartRequest
-from ethos.contracts.operations.lane import StatusRequest
 from ethos.contracts.verdict import reduce_verdicts
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import object_sequence
 from ethos.normalization.coercion import string_sequence
-from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from ethos.contracts.operations.lane import ArchiveChangeRequest
+    from ethos.contracts.operations.lane import CandidateRequest
+    from ethos.contracts.operations.lane import HousekeepingRequest
+    from ethos.contracts.operations.lane import RefreshBaseRequest
+    from ethos.contracts.operations.lane import StartRequest
+    from ethos.contracts.operations.lane import StatusRequest
+    from ethos.result import EthosResult
 
 _CANDIDATE = ("branch", "head", "path")
 # The fields only a materialization reads.

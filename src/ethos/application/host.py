@@ -5,7 +5,7 @@ exit of `host run` exits with; a run the queue does not admit is a gap like any 
 lists the declaration, the load and every live ticket, and prints no repository path.
 """
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_actor
 from ethos.adapters.gates.host_admission import host_queue
@@ -14,9 +14,13 @@ from ethos.adapters.gates.host_work import claim_work_directory
 from ethos.adapters.gates.proof_slot import effective_load_limit
 from ethos.adapters.gates.proof_slot import host_load
 from ethos.contracts.codes.gaps import repair_for
-from ethos.contracts.operations.host import RunRequest
-from ethos.contracts.operations.host import StatusRequest
 from ethos.result import EthosResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from ethos.contracts.operations.host import RunRequest
+    from ethos.contracts.operations.host import StatusRequest
 
 
 def run_host_command(root: Path, request: RunRequest) -> EthosResult:

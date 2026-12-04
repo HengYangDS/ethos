@@ -2,9 +2,11 @@
 
 import inspect
 import re
+from annotationlib import Format
 from importlib import import_module
 from itertools import product
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import Literal
 from typing import get_args
 from typing import get_origin
@@ -32,12 +34,15 @@ from ethos.contracts.admission import StepEffect
 from ethos.contracts.operations.catalog import COMMANDS
 from ethos.contracts.operations.catalog import GROUPS
 from ethos.contracts.operations.catalog import select_argv
-from ethos.contracts.operations.declaration import Command
-from ethos.contracts.operations.declaration import CommandRequest
-from ethos.contracts.operations.declaration import Operation
+from ethos.contracts.proof.plan import AcceptancePurpose
 from ethos.result import EthosResult
 from ethos.surface.cli.application import app
 from ethos.surface.cli.catalog import register
+
+if TYPE_CHECKING:
+    from ethos.contracts.operations.declaration import Command
+    from ethos.contracts.operations.declaration import CommandRequest
+    from ethos.contracts.operations.declaration import Operation
 
 # Assignments of a command's selectors that select no operation, pinned so a change is reviewed;
 # a command not named here has none.
@@ -62,6 +67,22 @@ _SDK = {
     "publish": publish_repository,
     "adopt": adopt_repository,
 }
+
+
+def _resolved_hints(function: object, request: type) -> dict[str, object]:
+    """Resolve a postponed signature whose type-only names live in a checking block."""
+    return get_type_hints(
+        function,
+        localns={
+            "Path": Path,
+            "EthosResult": EthosResult,
+            "AcceptancePurpose": AcceptancePurpose,
+            request.__name__: request,
+        },
+        format=Format.FORWARDREF,
+    )
+
+
 # What hook activation hands `hook install`, by class: a binding, or the refusal it raises.
 _BOUND = {"hooks_path": "hooks", "python": "python", "current": True, "required_gaps": []}
 _GAPPED = _BOUND | {"required_gaps": ["hook_runtime_cleanup_deferred"]}
@@ -222,17 +243,21 @@ def test_an_argv_selects_its_declared_form_and_nothing_else(argv: str, operation
 def test_each_root_operation_keeps_its_request_signature() -> None:
     """The SDK and MCP signatures take exactly the request fields with the same defaults."""
     for name, function in _SDK.items():
-        parameters = dict(inspect.signature(function).parameters)
+        parameters = dict(
+            inspect.signature(function, annotation_format=Format.FORWARDREF).parameters
+        )
         parameters.pop("root")
         fields = COMMANDS[name].request.model_fields
         assert {key: item.default for key, item in parameters.items()} == {
             key: info.default for key, info in fields.items()
         }
-        hints = get_type_hints(function, localns={"Path": Path})
+        hints = _resolved_hints(function, COMMANDS[name].request)
         assert {key: hints[key] for key in parameters} == {
             key: info.annotation for key, info in fields.items()
         }
-    proof = inspect.signature(prove_repository).parameters["request"]
+    proof = inspect.signature(prove_repository, annotation_format=Format.FORWARDREF).parameters[
+        "request"
+    ]
     assert proof.default == COMMANDS["prove"].request()
 
 
@@ -254,9 +279,10 @@ def test_each_operation_maps_to_one_implementation_of_its_command() -> None:
             module, _separator, function = (own or shared or "").partition(":")
             assert module.startswith("ethos.application.")
             implementation = getattr(import_module(module), function)
-            parameters = list(inspect.signature(implementation).parameters)
-            # `prove` postpones its annotations and imports `Path` for type checking only.
-            hints = get_type_hints(implementation, localns={"Path": Path})
+            parameters = list(
+                inspect.signature(implementation, annotation_format=Format.FORWARDREF).parameters
+            )
+            hints = _resolved_hints(implementation, command.request)
             assert (len(parameters), hints[parameters[1]]) == (2, command.request)
             assert "root" not in command.request.model_fields
             fenced = f"src/{module.replace('.', '/')}.py".startswith(CONTROL_PREFIXES)

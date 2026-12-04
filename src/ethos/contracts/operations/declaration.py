@@ -6,9 +6,9 @@ field that operation does not take refuses, so every transport refuses the same 
 field that many requests take is one `Annotated` type, and each request lists the fields it takes.
 """
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
+from typing import TYPE_CHECKING
 from typing import Annotated
 from typing import Any
 from typing import Literal
@@ -18,8 +18,11 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
-from ethos.contracts.admission import StepAuthorization
-from ethos.contracts.admission import StepEffect
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from ethos.contracts.admission import StepAuthorization
+    from ethos.contracts.admission import StepEffect
 
 # A boolean selector is `true` or `false`; any other selector is `set` or `unset`.
 Predicate = Literal["true", "false", "set", "unset"]

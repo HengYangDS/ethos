@@ -1,11 +1,14 @@
 """Release declaration and role consistency independent of product packaging."""
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 import ethos.repository.release.configuration as configuration
 from ethos.contracts.branch.roles import BranchRolePolicy
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _release(root: Path, source: str) -> None:

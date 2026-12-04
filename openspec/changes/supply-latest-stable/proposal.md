@@ -2,8 +2,9 @@
 
 ## Why
 
-The owner asked on 2026-12-04 「ethos 的工具供应链全面升下最新稳定版吧」 and 「openspec 有新版本，其他也是」,
-and confirmed the same day that an exact pin kept for a reason moves to the latest stable once that
+The owner asked on 2026-12-04 that the whole ETHOS tool supply move to the latest stable
+release, OpenSpec with the rest, and confirmed the same day that an exact pin kept for a reason
+moves to the latest stable once that
 reason is lifted. Four movement groups are behind the newest admitted release (every candidate
 older than the 24-hour release-age bound):
 

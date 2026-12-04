@@ -420,6 +420,24 @@ print(release.promote_release(root=Path(repo),head=head,previous=old,tag='v1.2.3
     assert not list((Path(git_common_dir(repo)) / "ethos/requests/release").glob("*.signing"))
 
 
+def test_aligned_tagless_release_reports_unchanged_without_a_continuation(
+    tmp_path: Path,
+) -> None:
+    """A selection that names no change reads as a validation, not as a release."""
+    repo, _main, _old, head = accepted_release_fixture(tmp_path, release_mirror="accepted_ff")
+    refs = git(repo, "show-ref")
+
+    preview = release_cli(repo, head, head, tag="")
+    applied = release_cli(repo, head, head, "--apply", "--authorize", tag="")
+
+    assert (preview["verdict"], preview["state"]) == ("pass", "unchanged"), preview
+    assert (applied["verdict"], applied["state"]) == ("pass", "unchanged"), applied
+    assert preview["next_action"] == "" and applied["next_action"] == ""
+    assert preview["next"]["kind"] == applied["next"]["kind"] == "done"
+    assert "attestation" not in applied["data"]
+    assert git(repo, "show-ref") == refs
+
+
 @pytest.mark.parametrize(
     "gap", ["authorization", "dirty", "source", "main", "tag", "proof", "path"]
 )

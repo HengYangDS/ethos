@@ -8,6 +8,7 @@ date: 2026-11-17
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0028
+  updated_by: DR-0040
 ---
 
 # DR-0033: The Test Ceiling Moves to 115,000 for the Built Slices That Wait

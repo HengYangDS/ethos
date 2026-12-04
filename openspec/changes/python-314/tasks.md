@@ -30,9 +30,9 @@
 
 - [x] 4.1 `from __future__ import annotations` is removed from all 940 modules, and
       `rg -c '^from __future__ import annotations$' src tests tools` reports no file; the ruff,
-      type and structure gates pass on the swept tree. The Ruff carrier names every internal
-      Pydantic model root and the console's `app.command` decorator as runtime-evaluated, so no
-      field type or command annotation is deferred.
+      type and structure gates pass on the swept tree. The Ruff carrier exempts the `application`,
+      `contracts` and `surface` layers and the `NativeEffect` module from the typing-only-import
+      rules, and `tests/architecture/test_runtime_annotations.py` passes.
 
 ## 5. The 3.14 features the product can use
 

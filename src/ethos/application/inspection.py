@@ -1,8 +1,9 @@
 """Compose transport-independent repository observations and continuations."""
 
+from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
-from typing import TYPE_CHECKING
+from pathlib import Path
 from typing import cast
 
 from ethos.adapters.admission.current.resolution import CurrentScope
@@ -26,6 +27,7 @@ from ethos.contracts.branch.roles import LIFECYCLE_COMMIT_ROLES
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
 from ethos.contracts.branch.roles import ROLE_RELEASE_ROOT
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
+from ethos.contracts.operations.status import StatusRequest
 from ethos.contracts.outcome import Outcome
 from ethos.contracts.verdict import report_verdict
 from ethos.domain.prove import workspace_status_validation
@@ -33,12 +35,6 @@ from ethos.domain.prove import workspace_status_validation_gaps
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.context import repository_context
 from ethos.result import EthosResult
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-    from pathlib import Path
-
-    from ethos.contracts.operations.status import StatusRequest
 
 # Under two hours left, the Lease outlasts no loaded full proof, so status points at its renewal.
 _RENEWAL_THRESHOLD_SECONDS = 2 * 60 * 60

@@ -10,8 +10,11 @@ declarations as data. Only the commands under the invoked word are built.
 
 import inspect
 import sys
+from collections.abc import Callable
+from collections.abc import Mapping
+from collections.abc import Sequence
 from importlib import import_module
-from typing import TYPE_CHECKING
+from pathlib import Path
 from typing import Annotated
 from typing import Any
 from typing import cast
@@ -39,12 +42,6 @@ from ethos.surface.cli.application import app
 from ethos.surface.cli.output import JsonFlag
 from ethos.surface.cli.output import emit
 from ethos.surface.cli.root_binding import RootOption
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-    from collections.abc import Mapping
-    from collections.abc import Sequence
-    from pathlib import Path
 
 _KEYWORD = inspect.Parameter.KEYWORD_ONLY
 _ACTOR = Annotated[str, Parameter(name=ACTOR_INPUT.flag, help=ACTOR_INPUT.description)]

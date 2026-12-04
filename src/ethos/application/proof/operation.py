@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from contextlib import nullcontext
 from dataclasses import asdict
+from pathlib import Path
 from time import monotonic
 from typing import TYPE_CHECKING
 from typing import cast
@@ -58,7 +59,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Generator
     from contextlib import AbstractContextManager
-    from pathlib import Path
 
     from ethos.adapters.gates.footprint import LaneObservation
     from ethos.adapters.gates.proof_slot import SlotAdmission

@@ -8,7 +8,6 @@ accepted identity binds the release's checksum file; the wheel and the Attestati
 
 import shlex
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from semver import Version
 
@@ -22,6 +21,7 @@ from ethos.adapters.repo.runtime.transition import admit_explicit_release
 from ethos.adapters.repo.runtime.transition import materialize_explicit_release
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.codes.gaps import repair_for
+from ethos.contracts.operations.release import AcceptRequest
 from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
@@ -31,9 +31,6 @@ from ethos.repository.release.identity import BuildIdentity
 from ethos.repository.release.identity import build_identity
 from ethos.repository.release.identity import is_release_build
 from ethos.result import EthosResult
-
-if TYPE_CHECKING:
-    from ethos.contracts.operations.release import AcceptRequest
 
 _COMMAND = "release accept"
 

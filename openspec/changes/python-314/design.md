@@ -58,11 +58,17 @@ Non-Goals:
 4. **The 940 future imports leave.** 3.14 evaluates annotations lazily by default (PEP 649/749);
    the import only opts into the same behavior through the old machinery. No module reads
    `__annotations__` directly (measured 0), so no string-annotation consumer exists. The full
-   suite and the type check are the proof. The typing-only-import rules then defer imports that
-   only annotations name, and two readers still evaluate annotations when they build: Pydantic
-   reads every model's field types, and Typer reads every console command's annotations. The Ruff
-   carrier therefore names each internal model root beside `pydantic.BaseModel`, and the console's
-   `app.command` decorator, as runtime-evaluated, so the sweep cannot defer a type either reads.
+   suite and the type check are the proof. 51 product modules never carried the import, because
+   their annotations are read at runtime: Pydantic builds the request and result models, Cyclopts
+   and the MCP server build commands and tools from operation signatures, and one `TypeAdapter`
+   validates `NativeEffect`. Under `py312` Ruff left such a module's imports alone; under `py314`
+   it treats every annotation as deferred and offers, as an unsafe fix, to move them into
+   type-checking blocks. The Ruff carrier therefore exempts the `application`, `contracts` and
+   `surface` layers and the `NativeEffect` module from the typing-only-import rules, and their
+   imports stay where they were. `proof/operation.py` imports `Path` at runtime like the other
+   implementations, so the catalog test reads every signature without a special case, and
+   `tests/architecture/test_runtime_annotations.py` requires every model and module-level adapter
+   to build its schema.
 5. **`itertools.batched` at the two measured sites.** `git_attributes.py` walks `fields` in
    threes and `trust_anchor/verification.py` slices 128 revisions at a time; both express
    "consecutive chunks" that `batched` states directly. Their module tests prove unchanged output,

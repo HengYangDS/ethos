@@ -118,6 +118,14 @@ ignore = ["D101", "D102", "D103", "D105", "D106", "D107", "S603", "S607"]
 "src/ethos/adapters/gates/runner.py" = ["BLE001"]
 # While its obligation reports, no fault of the staged evaluation may change an admission.
 "src/ethos/adapters/admission/staged_tree.py" = ["BLE001"]
+# Annotations in these layers are runtime contracts: Pydantic builds the request and result models,
+# the console and the MCP server build commands and tools from operation signatures, and the
+# catalog reads each implementation's request type. The names they use stay runtime imports.
+"src/ethos/application/**" = ["TC001", "TC002", "TC003"]
+"src/ethos/contracts/**" = ["TC001", "TC002", "TC003"]
+"src/ethos/surface/**" = ["TC001", "TC002", "TC003"]
+# `commit/rewrite.py` validates `NativeEffect` through a `TypeAdapter`, which reads its field types.
+"src/ethos/adapters/repo/native_effect_attestation.py" = ["TC001", "TC002", "TC003"]
 # Pydantic's `Field` factories and the JSON schema bundle are typed `Any` by their libraries.
 "src/ethos/contracts/operations/declaration.py" = ["ANN401"]
 "src/ethos/repository/policy/schema.py" = ["ANN401"]
@@ -143,24 +151,7 @@ known-first-party = ["ethos"]
 convention = "google"
 
 [lint.flake8-type-checking]
-# Pydantic reads a model's field annotations when the class is built. A model that inherits its
-# root from another module reads as an ordinary class here, so every internal model root is named
-# beside `BaseModel`; a name missing from this list lets the sweep defer a field type it needs.
-runtime-evaluated-base-classes = [
-    "pydantic.BaseModel",
-    "ethos.adapters.store.retention.plan._Record",
-    "ethos.contracts.operations.declaration.CommandRequest",
-    "ethos.contracts.plan._PlanModel",
-    "ethos.contracts.rules._RuleModel",
-    "ethos.contracts.semantic._CanonicalSemanticModel",
-    "ethos.contracts.semantic._SemanticModel",
-    "ethos.contracts.skill.activation._ActivationModel",
-    "ethos.repository.policy.quality.source_budget._Contract",
-    "ethos.repository.profile._ProfileModel",
-    "ethos.repository.rebuild_record._Strict",
-]
-# Typer builds a command's parameters from its annotations when the decorator applies them.
-runtime-evaluated-decorators = ["ethos.surface.cli.application.app.command"]
+runtime-evaluated-base-classes = ["pydantic.BaseModel"]
 
 [lint.flake8-tidy-imports]
 ban-relative-imports = "all"

@@ -1,16 +1,13 @@
 """The gaps that block one publication request before its remote effect."""
 
-from typing import TYPE_CHECKING
+from collections.abc import Mapping
+from pathlib import Path
 
 import ethos.adapters.repo.git as git
 from ethos.adapters.admission.publication import push_admission_report
 from ethos.adapters.repo.git_object import zero_oid
 from ethos.normalization.coercion import string_mapping
 from ethos.normalization.coercion import string_sequence
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-    from pathlib import Path
 
 
 def _remote_ref_observation(

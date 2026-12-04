@@ -5,8 +5,9 @@ them, so a step names the operation it runs and carries that operation's effects
 command is keyed by its path of up to three words, and `GROUPS` declares each prefix of a path.
 """
 
+from collections.abc import Iterator
+from collections.abc import Sequence
 from itertools import takewhile
-from typing import TYPE_CHECKING
 from typing import get_origin
 
 from ethos.contracts.operations.adopt import ADOPT
@@ -27,10 +28,6 @@ from ethos.contracts.operations.publish import PUBLISH
 from ethos.contracts.operations.release import ACCEPT
 from ethos.contracts.operations.retire import RETIRE
 from ethos.contracts.operations.status import STATUS
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-    from collections.abc import Sequence
 
 _ROOTS = (STATUS, PLAN, PROVE, LAND, PUBLISH, ADOPT)
 _LEAVES = (*ATTESTATION, *HOST, *HOOK, *LANE, *LANE_REPAIR, *RETIRE, *LEASE, *HANDOFF, ACCEPT)

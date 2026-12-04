@@ -73,7 +73,8 @@ def test_brownfield_public_adopt_remains_two_binding_only(tmp_path: Path) -> Non
     assert status["verdict"] == "block"
     assert "candidate_branch_missing" in status["required_gaps"]
     assert "lane candidate" not in status["next_action"]
-    assert (root / "AGENTS.md").read_text(encoding="utf-8") == "# Agents\n"
+    entry = f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n"
+    assert (root / "AGENTS.md").read_text(encoding="utf-8") == entry
 
 
 def test_greenfield_preview_has_no_target_effect(tmp_path: Path) -> None:
@@ -240,7 +241,7 @@ def test_greenfield_apply_forms_one_author_attributed_repository(
         assert path.is_file()
         assert sha256(path.read_bytes()).hexdigest() == row["content_sha256"]
     guidance = (target / "AGENTS.md").read_text(encoding="utf-8")
-    assert "ethos status --root . --json" in guidance
+    assert guidance == f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n"
     # A formed repository starts with its version identity and passes its own paradigm.
     assert (target / "VERSION").read_text(encoding="utf-8") == "0.1.0-alpha.0\n"
     changelog = (target / "CHANGELOG.md").read_text(encoding="utf-8")

@@ -14,6 +14,7 @@ retained_roots = ["docs/archive/", "evidence/"]
 # obligation first shipped after beta.10 enters here, and one leaves only in a release after one
 # that reported it, with its repair. An obligation shipped through beta.10 and absent here is armed.
 reporting = [
+  "agents-entry",
   "changelog-preamble",
   "identifier-source",
   "release-rehearsal",
@@ -45,6 +46,10 @@ entry_documents = [
   "VERSION",
 ]
 required_documents = ["AGENTS.md", "CONTRIBUTING.md", "README.md"]
+# The one paragraph every governed agent entry opens with: the reading path ETHOS supplies, the
+# intent owner, and the same write-admission rule everywhere. A repository prepends it; its own
+# heading and local sections stay its own.
+agents_entry = 'Use the installed ETHOS product. Run `ethos status --json` in the target worktree and follow its current result; the version-matched guidance it reports under `governance_context.agent_guidance.path` is the operating contract. OpenSpec owns accepted Change intent and its task progress. Before changing tracked files, obtain a passing current `ethos lane prewrite` decision for the exact root and paths. This file grants no mutation authority, and no host state, projection or visible Work Lane does.'
 protocol_files = [".editorconfig", ".gitattributes", ".gitignore"]
 forge_entries = [".github", ".gitlab", ".gitlab-ci.yml"]
 governance_roots = [".agents", ".config", ".ethos", "openspec"]

@@ -20,6 +20,11 @@ class ParadigmGap(NamedTuple):
         return f"repository_paradigm_{self.obligation.replace('-', '_')}:{self.carrier}"
 
 
+def words(text: str) -> str:
+    """Compare as words, so a paragraph wrapped across lines equals an unwrapped one."""
+    return " ".join(text.split())
+
+
 def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
     """Read one tracked carrier as UTF-8 text, or return None when it is absent or unreadable."""
     if path not in tracked:

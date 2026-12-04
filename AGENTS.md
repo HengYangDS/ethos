@@ -1,15 +1,16 @@
-# Agent Entry Point
+# Agent Entry
+
+Use the installed ETHOS product. Run `ethos status --json` in the target worktree and follow its
+current result; the version-matched guidance it reports under
+`governance_context.agent_guidance.path` is the operating contract. OpenSpec owns accepted Change
+intent and its task progress. Before changing tracked files, obtain a passing current
+`ethos lane prewrite` decision for the exact root and paths. This file grants no mutation
+authority, and no host state, projection or visible Work Lane does.
 
 Repository meaning is owned by the [product design
-contract](docs/governance/product-design-contract.md). OpenSpec owns active
-Change intent and progress; Commitment is transient compilation; skills are
-optional projections.
+contract](docs/governance/product-design-contract.md); Commitment is transient compilation, and
+skills are optional projections.
 
-Start in the target worktree with `ethos status --json`. Obey that current
-result and expand only into the owner it selects through the [rule
+Obey the status result and expand only into the owner it selects through the [rule
 index](rules/README.md), [skill registry](.agents/skills/activation.toml),
 [OpenSpec](openspec/), or [documentation root](docs/README.md).
-
-Before changing tracked files, obtain a passing current `ethos lane prewrite`
-decision for the exact root and paths. No prose, host state, projection, or
-visible Work Lane grants mutation authority.

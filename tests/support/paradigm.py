@@ -34,7 +34,7 @@ MIT_GRANT = (
 )
 LINKED_README = "# Sample\n\nReleased under the [MIT License](LICENSE).\n"
 CONFORMING = {
-    "AGENTS.md": "# Agents\n",
+    "AGENTS.md": f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n",
     "CONTRIBUTING.md": "# Contributing\n",
     "README.md": "# Sample\n",
     ".gitattributes": "* text=auto eol=lf\n",

@@ -526,8 +526,12 @@ def test_cue_compiler_consumes_exact_locked_supply(tmp_path, fault, error, ci_ma
     if fault == "missing-lock":
         files.pop(compiler["supply"]["lock"])
     elif fault in {"version-drift", "native-version"}:
-        files[compiler["supply"]["config"]] = files[compiler["supply"]["config"]].replace(
-            'cue = "0.17.1"', 'cue = "0.17.0"'
+        supply_config = files[compiler["supply"]["config"]]
+        declared = re.search(r'^cue = "([^"]+)"', supply_config, flags=re.MULTILINE)
+        assert declared is not None
+        drifted = "0.0.1" if declared.group(1) != "0.0.1" else "0.0.2"
+        files[compiler["supply"]["config"]] = supply_config.replace(
+            declared.group(0), f'cue = "{drifted}"'
         )
     elif fault == "project-hook":
         files[compiler["supply"]["config"]] += '\n[hooks]\nenter = "touch FORBIDDEN"\n'

@@ -22,15 +22,15 @@ import "strings"
 		gitlab?: {
 			offline_candidate_variable: *"ETHOS_OFFLINE_CANDIDATE" | string & =~"^[A-Za-z_][A-Za-z0-9_]*$"
 			stages: *["verify"] | ["verify", ...string]
-			variables: *{} | {[Name=string & =~"^[A-Za-z_][A-Za-z0-9_]*$"]: string}
-			runners: [Name=string]: {
+			variables: *{} | {[string & =~"^[A-Za-z_][A-Za-z0-9_]*$"]: string}
+			runners: [string]: {
 				system: "linux" | "macos"
 				review_tags: [string, ...string]
 				protected_tags: [string, ...string]
 				image?:          string & =~"@sha256:[0-9a-f]{64}$"
 				resource_group?: string & !=""
 				preparation: *[] | [...string & !=""]
-				variables: *{} | {[Name=string & =~"^[A-Za-z_][A-Za-z0-9_]*$"]: string}
+				variables: *{} | {[string & =~"^[A-Za-z_][A-Za-z0-9_]*$"]: string}
 			}
 		}
 	}
@@ -92,14 +92,14 @@ import "strings"
 				}
 				permissions: contents: "read"
 				jobs: {
-					[Name=string]: _
+					[string]: _
 					verify: githubJob & {"timeout-minutes": policy.timeout_minutes}
 				}
 			}
 		}
 		if policy.gitlab != _|_ {
 			gitlab: {
-				[Name=string]: _
+				[string]: _
 				workflow: rules: [{
 					if: "\(offlineCandidate) && $CI_COMMIT_REF_PROTECTED == \"true\" && ($CI_COMMIT_BRANCH == \"\(policy.accepted_branch)\" || $CI_COMMIT_BRANCH == \"\(policy.release_branch)\") && ($CI_PIPELINE_SOURCE == \"api\" || $CI_PIPELINE_SOURCE == \"web\")"
 				}, {if: offlineCandidate, when: "never"}, {if: "$CI_PIPELINE_SOURCE == \"merge_request_event\""}, {

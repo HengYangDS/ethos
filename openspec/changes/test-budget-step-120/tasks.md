@@ -15,6 +15,6 @@
       DR-0040's figures match it or are corrected to it.
 - [x] 2.2 Pass the source-budget gate with the new ceiling. Done when the lane's report passes
       with no gap.
-- [ ] 2.3 Pass the pre-check and readiness at the committed head. Done when each passes.
+- [x] 2.3 Pass the pre-check and readiness at the committed head. Done when each passes.
 - [ ] 2.4 Queue the full proof at the committed head under one host ticket and record its result.
       Done when the proof passes.

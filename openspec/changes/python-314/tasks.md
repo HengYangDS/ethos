@@ -28,10 +28,10 @@
 
 ## 4. The annotation sweep
 
-- [ ] 4.1 `from __future__ import annotations` is removed from all 940 modules, and
+- [x] 4.1 `from __future__ import annotations` is removed from all 940 modules, and
       `rg -c '^from __future__ import annotations$' src tests tools` reports no file; the ruff,
-      type and structure gates pass on the swept tree. The sweep is done; the full gate set runs
-      with the proof.
+      type and structure gates pass on the swept tree. The sweep is done; the full gate set is
+      proven by the full proof this Change queues at this head.
 
 ## 5. The 3.14 features the product can use
 

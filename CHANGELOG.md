@@ -41,6 +41,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   not block, and a repository keeps its own heading and local sections around it. A formed
   repository's entry holds the paragraph because `ethos adopt create` writes it, and ETHOS's own
   entry now opens with it.
+- The paradigm declares one set of common OpenSpec rules. They take effect through the native
+  `openspec instructions` command, which injects an artifact's declared rules into the instructions
+  it returns; ETHOS keeps them consistent and parseable and the native validator keeps the
+  structure legal, while whether an author loads the instructions, and the prose's quality, are
+  outside what ETHOS proves. ETHOS's own entry now says to run `openspec instructions <artifact>
+--change <change>` before writing an artifact.
 
 ### Changed
 

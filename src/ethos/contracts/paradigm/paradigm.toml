@@ -415,7 +415,10 @@ signature = "ssh"
 
 # A repository that tracks OpenSpec artifacts selects the spec-driven schema, and each
 # artifact's rules in openspec/config.yaml begin with these common rules; its own rules
-# follow them.
+# follow them. The rules take effect through the native `openspec instructions` command,
+# which injects an artifact's declared rules into the instructions it returns. ETHOS keeps
+# them consistent and parseable, and the native validator keeps the structure legal; that an
+# author loads the instructions, and the prose's quality, ETHOS does not prove.
 [openspec]
 artifact_schema = "spec-driven"
 # The one Change-local record that ETHOS reads in a Change's directory beside the official

@@ -27,7 +27,7 @@ variables:
   UV_PYTHON_INSTALL_DIR: /opt/ethos-supply/python
   NPM_CONFIG_CACHE: /opt/ethos-supply/npm-cache
   ETHOS_CI_SUPPLY_MANIFEST: /opt/ethos-supply/input.sha256
-  ETHOS_CI_SUPPLY_SOURCE: 6956ea70fa74492f8b1b4e2c066c717f1eb52526
+  ETHOS_CI_SUPPLY_SOURCE: 4e5cdb25e1f1cfe4eca3de27149517512f310145
   FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
 default:
   tags:
@@ -44,7 +44,7 @@ default:
       - api_failure
       - scheduler_failure
 ethos:commit-policy:
-  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:ff1f3c0249a364df8dc40f3c1abc4cd643ae5380301dde6b44331cd6dc83abc5
+  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:2da73b9031e7aedcf783dcbb5581dc42f34d73a24bb984db34e1c300be949a40
   before_script:
     - sha256sum --check --quiet "$ETHOS_CI_SUPPLY_MANIFEST"
     - uv sync --locked --offline --no-install-project --group dev
@@ -78,7 +78,7 @@ ethos:commit-policy:
     - uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${ETHOS_COMMIT_TARGET_REF}" --proposed-head "${ETHOS_COMMIT_PROPOSED_HEAD}" --remote-head "${ETHOS_COMMIT_REMOTE_HEAD}" --remote origin --root . --json
     - uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --check peer-identity --target-ref "${ETHOS_COMMIT_TARGET_REF}" --proposed-head "${ETHOS_COMMIT_PROPOSED_HEAD}" --remote-head "${ETHOS_COMMIT_REMOTE_HEAD}" --remote origin --root . --json
 ethos:host-conformance:
-  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:ff1f3c0249a364df8dc40f3c1abc4cd643ae5380301dde6b44331cd6dc83abc5
+  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:2da73b9031e7aedcf783dcbb5581dc42f34d73a24bb984db34e1c300be949a40
   before_script:
     - sha256sum --check --quiet "$ETHOS_CI_SUPPLY_MANIFEST"
     - uv sync --locked --offline --no-install-project --group dev
@@ -108,7 +108,7 @@ ethos:host-conformance:
       - build/evidence/local-install/smoke.json
       - build/evidence/local-install/smoke.events.jsonl
 ethos:verify:
-  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:ff1f3c0249a364df8dc40f3c1abc4cd643ae5380301dde6b44331cd6dc83abc5
+  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:2da73b9031e7aedcf783dcbb5581dc42f34d73a24bb984db34e1c300be949a40
   before_script:
     - sha256sum --check --quiet "$ETHOS_CI_SUPPLY_MANIFEST"
     - uv sync --locked --offline --no-install-project --group dev
@@ -150,7 +150,7 @@ ethos:verify:
         coverage_format: cobertura
         path: build/evidence/quality/tests/coverage/coverage.xml
 ethos:external-links:
-  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:ff1f3c0249a364df8dc40f3c1abc4cd643ae5380301dde6b44331cd6dc83abc5
+  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:2da73b9031e7aedcf783dcbb5581dc42f34d73a24bb984db34e1c300be949a40
   stage: verify
   timeout: 25 minutes
   rules:
@@ -194,7 +194,7 @@ ethos:npm:
     - when: on_success
   variables:
     NODE_VERSION: 26.14.0
-  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:ff1f3c0249a364df8dc40f3c1abc4cd643ae5380301dde6b44331cd6dc83abc5
+  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:2da73b9031e7aedcf783dcbb5581dc42f34d73a24bb984db34e1c300be949a40
   before_script:
     - sha256sum --check --quiet "$ETHOS_CI_SUPPLY_MANIFEST"
     - uv sync --locked --offline --no-install-project --group dev

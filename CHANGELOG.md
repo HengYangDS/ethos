@@ -12,6 +12,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Changed
+
+- The tool supply moves to the newest stable release older than the 24-hour bound: npm pins
+  openspec 2.3.0, eslint 10.16.0, globals 17.15.0, markdownlint-cli2 0.24.2 and prettier 3.10.2,
+  the glob override 15.0.0 and minimatch 11.0.10, 31 Python lock packages (including cryptography
+  51.0.0, uvicorn 0.55.0 and ty 1.0.0), and Mise's node 26.14.0, uv 0.13.12 and cue 0.18.0. The
+  cross-spawn override stays 7.1.2 because 8.0.0 is an ES module its consumers call as a CommonJS
+  function; tar stays 8.0.4 until 8.1.2 leaves the bound on 2026-12-04T20:35Z; python stays 3.14.10,
+  inside the supported 3.12–3.14 line.
+
 ## [0.2.0-beta.13] - 2026-12-05
 
 ### Added

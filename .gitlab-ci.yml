@@ -193,7 +193,7 @@ ethos:npm:
       when: never
     - when: on_success
   variables:
-    NODE_VERSION: 26.13.1
+    NODE_VERSION: 26.14.0
   image: ghcr.io/hengyangds/ethos-ci-supply@sha256:677419f48d23453c9df8a39d445ee49c6e573f4c18f89bbc54a80a8cf3303511
   before_script:
     - sha256sum --check --quiet "$ETHOS_CI_SUPPLY_MANIFEST"

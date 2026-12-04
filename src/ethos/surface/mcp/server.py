@@ -1,9 +1,10 @@
 """Project native application operations through a root-bound MCP transport."""
 
 import math
+from collections.abc import Callable
 from functools import partial
 from functools import wraps
-from typing import TYPE_CHECKING
+from pathlib import Path
 from typing import Any
 from typing import override
 
@@ -26,12 +27,7 @@ from ethos.application.plan import plan_repository
 from ethos.application.publication.operation import publish_repository
 from ethos.application.result_projection import with_runtime
 from ethos.repository.paradigm.parameters import seconds
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-    from pathlib import Path
-
-    from ethos.result import EthosResult
+from ethos.result import EthosResult
 
 
 class _BoundCalls(Middleware):

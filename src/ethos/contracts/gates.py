@@ -2,9 +2,9 @@
 
 import re
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING
 from typing import Literal
 from typing import Self
 
@@ -20,9 +20,6 @@ from ethos.contracts.plan import TransitionPlan
 from ethos.contracts.value import FrozenMapping
 from ethos.contracts.value import FrozenTuple
 from ethos.repository.release.resources import canonical_resource
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
 
 DECLARATION_PATH = Path("system/gates.toml")
 _DUPLICATE_GATE_ID = "duplicate gate id"

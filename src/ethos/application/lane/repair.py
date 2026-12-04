@@ -7,7 +7,6 @@ and projects that owner's report through `lane_result`.
 import hashlib
 import shlex
 from pathlib import Path
-from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.mutation.accepted.signature import repair_signature
@@ -24,21 +23,19 @@ from ethos.application.catalog import standard_input
 from ethos.application.lane.result import lane_result
 from ethos.application.redaction import redact_private_addresses
 from ethos.contracts.codes.gaps import repair_for
+from ethos.contracts.operations.lane_repair import FormatRequest
+from ethos.contracts.operations.lane_repair import ProjectRequest
+from ethos.contracts.operations.lane_repair import RedactRequest
+from ethos.contracts.operations.lane_repair import RepairParadigmRequest
+from ethos.contracts.operations.lane_repair import RepairSignatureRequest
+from ethos.contracts.operations.lane_repair import TrustCommitSignerRequest
+from ethos.contracts.operations.lane_repair import UpgradeFromRequest
 from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
 from ethos.contracts.semantic import parse_semantic_json
 from ethos.repository.release.identity import is_release_build
-
-if TYPE_CHECKING:
-    from ethos.contracts.operations.lane_repair import FormatRequest
-    from ethos.contracts.operations.lane_repair import ProjectRequest
-    from ethos.contracts.operations.lane_repair import RedactRequest
-    from ethos.contracts.operations.lane_repair import RepairParadigmRequest
-    from ethos.contracts.operations.lane_repair import RepairSignatureRequest
-    from ethos.contracts.operations.lane_repair import TrustCommitSignerRequest
-    from ethos.contracts.operations.lane_repair import UpgradeFromRequest
-    from ethos.result import EthosResult
+from ethos.result import EthosResult
 
 _REDACTED = ("count", "outside_roots", "changed_paths", "generation")
 _AGAIN = "repair the reported gap, then run this command again"

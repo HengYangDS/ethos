@@ -13,20 +13,16 @@ from collections.abc import Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from importlib import import_module
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 from pydantic import ValidationError
 
 from ethos.adapters.actor import invocation_actor
 from ethos.application.invocation import application_result
 from ethos.contracts.operations.catalog import COMMANDS
+from ethos.contracts.operations.declaration import CommandRequest
+from ethos.contracts.operations.declaration import Operation
 from ethos.result import EthosResult
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from ethos.contracts.operations.declaration import CommandRequest
-    from ethos.contracts.operations.declaration import Operation
 
 _LAND = "ethos.application.land.operation"
 _PUBLISH = "ethos.application.publication.operation"

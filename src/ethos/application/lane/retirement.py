@@ -5,7 +5,7 @@ and projects that owner's report through `lane_result`. An abandonment or a reco
 immutable receipt, so both report the effects it completed and the effects that remain.
 """
 
-from typing import TYPE_CHECKING
+from pathlib import Path
 from typing import Literal
 from typing import cast
 
@@ -14,19 +14,15 @@ from ethos.adapters.mutation.lane_retirement.absorbed import retire_absorbed_ref
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
 from ethos.adapters.mutation.lane_retirement.operation import execute_retirement_operation
 from ethos.application.lane.result import lane_result
+from ethos.contracts.operations.retire import AbandonRequest
+from ethos.contracts.operations.retire import AbsorbedRefRequest
+from ethos.contracts.operations.retire import LandedRequest
+from ethos.contracts.operations.retire import RecoverRequest
+from ethos.contracts.operations.retire import SupersededRequest
 from ethos.contracts.retirement import LinkedRetirementRequest
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_sequence
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from ethos.contracts.operations.retire import AbandonRequest
-    from ethos.contracts.operations.retire import AbsorbedRefRequest
-    from ethos.contracts.operations.retire import LandedRequest
-    from ethos.contracts.operations.retire import RecoverRequest
-    from ethos.contracts.operations.retire import SupersededRequest
-    from ethos.result import EthosResult
+from ethos.result import EthosResult
 
 # An abandonment applies only through the receipt that its derivation keeps.
 _RECEIPT_REQUIRED: dict[str, object] = {

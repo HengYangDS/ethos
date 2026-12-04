@@ -2,7 +2,6 @@
 
 import shlex
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import ethos.adapters.repo.git as git
 from ethos.adapters.mutation.decision import request_gaps
@@ -13,14 +12,12 @@ from ethos.adapters.repo.starter.evolution import plan_starter_evolution
 from ethos.adapters.repo.starter.formation import formation_plan
 from ethos.adapters.toolchain.mise import MISE_CONFIG
 from ethos.application.catalog import invoke
+from ethos.contracts.operations.adopt import AdoptRequest
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import object_sequence
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.release.identity import is_release_build
 from ethos.result import EthosResult
-
-if TYPE_CHECKING:
-    from ethos.contracts.operations.adopt import AdoptRequest
 
 _FORMATION_REPAIR_ACTIONS = {
     "formation_starter_unavailable": "Choose a supported starter (foundation or python-library)",

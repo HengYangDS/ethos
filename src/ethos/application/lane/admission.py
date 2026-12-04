@@ -1,17 +1,14 @@
 """Work Lane write admission: whether exact paths may be written, without writing them."""
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from ethos.adapters.admission.paths import has_invalid_path_character
 from ethos.adapters.admission.prewrite import prewrite_guard
 from ethos.adapters.openspec.selection import selected_change
 from ethos.application.catalog import standard_input
 from ethos.application.lane.result import lane_result
-
-if TYPE_CHECKING:
-    from ethos.contracts.operations.lane import PrewriteRequest
-    from ethos.result import EthosResult
+from ethos.contracts.operations.lane import PrewriteRequest
+from ethos.result import EthosResult
 
 
 def admit_lane_write(root: Path, request: PrewriteRequest) -> EthosResult:

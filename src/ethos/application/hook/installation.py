@@ -6,8 +6,8 @@ pinned before their consumers were recorded.
 """
 
 import shlex
+from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
 from typing import Any
 
 from filelock import Timeout
@@ -24,14 +24,10 @@ from ethos.adapters.repo.runtime.retirement import operational_reference_paths
 from ethos.adapters.store.retention.budget import budget_row
 from ethos.adapters.store.retention.budget import tree_bytes
 from ethos.adapters.store.state.schema import state_schema_report
+from ethos.contracts.operations.hook import InstallRequest
+from ethos.contracts.operations.hook import RetireSupplyRequest
 from ethos.repository.paradigm.parameters import parameter
 from ethos.result import EthosResult
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-    from ethos.contracts.operations.hook import InstallRequest
-    from ethos.contracts.operations.hook import RetireSupplyRequest
 
 _DAY_SECONDS = 24 * 3600
 

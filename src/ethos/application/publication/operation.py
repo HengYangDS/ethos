@@ -27,6 +27,7 @@ from ethos.contracts.admission import MutationSubject
 from ethos.contracts.codes.gaps import gap_code
 from ethos.contracts.codes.gaps import repair_for
 from ethos.contracts.operations.publish import PublishRequest
+from ethos.contracts.publication import PublicationEffect
 from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import reduce_verdicts
 from ethos.contracts.verdict import report_verdict
@@ -39,7 +40,6 @@ from ethos.result import EthosResult
 if TYPE_CHECKING:
     from ethos.application.publication.inspection import PublicationContext
     from ethos.contracts.plan import TransitionPlan
-    from ethos.contracts.publication import PublicationEffect
 from ethos.application.catalog import invoke
 from ethos.application.invocation import profile_failure_result
 from ethos.application.publication.request_gaps import publication_admission_gaps

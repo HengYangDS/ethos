@@ -5,6 +5,9 @@ requires-python = ">=3.12,<3.15"
 
 [tool.uv]
 prerelease = "disallow"
+# The repository's release age, declared here as well so that `uv sync --locked` in the supply
+# image recomputes the same relative cutoff the lock records instead of refusing the lock.
+exclude-newer = "24 hours"
 environments = ["sys_platform == 'darwin'", "sys_platform == 'linux'"]
 
 [dependency-groups]

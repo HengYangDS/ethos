@@ -26,6 +26,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   cue 0.18.0's language version rejects, so the common model compiles unchanged at the new
   version; the drift fixture in `tests/architecture/test_ci_provider_projections.py` now derives
   its injected version from `.config/mise/config.toml` instead of a literal.
+- The quality fixture declares the repository's 24-hour release age in its `[tool.uv]`, so its
+  lock records the relative cutoff that `uv sync --locked` in the supply image recomputes; a lock
+  recorded from a command-line cutoff made the image build refuse it.
 
 ## [0.2.0-beta.13] - 2026-12-05
 

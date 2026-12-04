@@ -197,9 +197,11 @@ class EthosResult(BaseModel):
 def apply_payload_budget(result: EthosResult, *, root: Path | Callable[[], Path]) -> EthosResult:
     """Bound a result while keeping what an agent needs to act, never refusing for its size.
 
-    The wire fields always stay. `data` keeps the command's own small entries and the scalar
-    fields of larger mappings. `bound` names the full result's detail artifact, each failing
-    step's id, exit code and first output lines, and what was shortened, moved or left out.
+    The wire fields always stay. `data` keeps the command's own small entries and, for a larger
+    mapping, its scalar fields and any native process failure's excerpt: the failure's identity
+    and first output lines, counting the rest. `bound` names the full result's detail artifact,
+    each failing step's id, exit code and first output lines, and what was shortened, moved or
+    left out.
     """
     limit = PAYLOAD_BUDGETS.get(result.command, DEFAULT_PAYLOAD_BUDGET)
     payload = result.to_json().encode()
@@ -218,16 +220,18 @@ def apply_payload_budget(result: EthosResult, *, root: Path | Callable[[], Path]
         "moved": [],
     }
     # Small entries are how the next call binds (a receipt, a lane path, a plan digest); they stay.
-    # A larger mapping keeps its scalar fields, which name its state; the rest moves to detail.
+    # A larger entry keeps its scalar fields and any native failure's excerpt; the rest moves.
     kept: dict[str, Any] = {}
     for key, value in result.data.items():
         if _size(value) <= _INLINE_ENTRY_BYTES:
             kept[key] = value
-        elif (scalars := _scalars(value)) and _size(scalars) <= _INLINE_ENTRY_BYTES:
-            kept[key] = scalars
-            bound["partial"].append(key)
-        else:
+            continue
+        entry = _bounded_entry(value)
+        if entry is None:
             bound["moved"].append(key)
+        else:
+            kept[key] = entry
+            bound["partial"].append(key)
 
     def build(gaps: tuple[str, ...]) -> EthosResult:
         return result.replace(required_gaps=gaps, data=kept, bound=bound)
@@ -336,6 +340,53 @@ def _scalars(value: object) -> dict[str, Any]:
     return {
         key: item for key, item in value.items() if not isinstance(item, Mapping | list | tuple)
     }
+
+
+_FAILURE_IDENTITY = ("code", "reason", "command", "cwd", "cause")
+
+
+def _failure_excerpt(value: object) -> dict[str, Any] | None:
+    """Keep a native failure's identity and first output lines, counting the rest.
+
+    A native failure is the mapping `ProcessExecutionError.evidence` writes: it names a code and
+    a reason. Its output is stderr when the command wrote any, else stdout; the excerpt keeps the
+    first `_INLINE_LINES` of the stream it read, and how many lines it left behind.
+    """
+    if not isinstance(value, Mapping):
+        return None
+    code, reason = value.get("code"), value.get("reason")
+    if not (isinstance(code, str) and code and isinstance(reason, str) and reason):
+        return None
+    excerpt = {field: value[field] for field in _FAILURE_IDENTITY if field in value}
+    observation = value.get("observation")
+    if isinstance(observation, Mapping):
+        for stream in ("stderr", "stdout"):
+            text = observation.get(stream)
+            if isinstance(text, str) and text:
+                lines = text.splitlines()
+                excerpt["output"] = lines[:_INLINE_LINES]
+                excerpt["omitted_lines"] = max(0, len(lines) - _INLINE_LINES)
+                excerpt["stream"] = stream
+                break
+    return excerpt
+
+
+def _bounded_entry(value: object) -> dict[str, Any] | None:
+    """Return the entry a bounded result keeps for one data value, or None to move it.
+
+    A mapping keeps its scalar fields, which name its state. When it is a native process failure,
+    or carries one under `process_failure`, it also keeps that failure's excerpt, so a reader
+    learns why it failed; the excerpt stays even when it takes the entry past its inline size.
+    """
+    if not isinstance(value, Mapping):
+        return None
+    if (excerpt := _failure_excerpt(value)) is not None:
+        return excerpt
+    entry = _scalars(value)
+    if (excerpt := _failure_excerpt(value.get("process_failure"))) is not None:
+        entry["process_failure"] = excerpt
+        return entry
+    return entry if entry and _size(entry) <= _INLINE_ENTRY_BYTES else None
 
 
 def _inline_step(check: Mapping[str, Any]) -> dict[str, Any]:

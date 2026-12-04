@@ -2,8 +2,8 @@
 
 All notable ETHOS changes are recorded here.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and product versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
+[Semantic Versioning](https://semver.org/).
 Commit subjects follow Conventional Commits; they do not replace curated release notes.
 
 Historical entries preserve recorded changes and dates; they do not by themselves
@@ -29,6 +29,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   and one that holds a key other than `peer`. The obligation `release-rehearsal` is listed as
   reporting, so the gap `release_rehearsal_unproven` moves no verdict, required gap or next
   action.
+- The paradigm declares one changelog preamble sentence, and every governed changelog derives it
+  instead of composing its own. `ethos adopt create` writes it into a formed repository's
+  `CHANGELOG.md`. The paradigm report names a changelog whose preamble lacks the sentence or links
+  a versioned Keep a Changelog or Semantic Versioning page; the obligation reports and does not
+  block, so a repository fixes its own file. ETHOS's own preamble now carries the sentence.
 
 ### Changed
 

@@ -145,6 +145,9 @@ class ReleaseConventions(BaseModel):
     tag_pattern: str
     changelog: str
     changelog_heading: str
+    # The one preamble sentence a governed changelog carries: both conventions named, both links
+    # unversioned. A repository derives it; it does not compose its own.
+    changelog_preamble: str = Field(min_length=1)
 
 
 class Parameter(BaseModel):

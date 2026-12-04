@@ -50,7 +50,10 @@ CONFORMING = {
     ".ethos/profile.toml": 'profile_id = "sample"\n',
     # Every governed repository keeps a version identity, whether or not it tags releases.
     "VERSION": "0.1.0\n",
-    "CHANGELOG.md": "# Changelog\n\n## [Unreleased]\n",
+    "CHANGELOG.md": (
+        f"# Changelog\n\n{load_repository_paradigm().release.changelog_preamble}\n\n"
+        "## [Unreleased]\n"
+    ),
     "cmd/sample/main.go": "package main\n",
     "content/intro.md": "# Intro\n",
     "docs/decisions/README.md": "---\nsubject: sample:decisions\n---\n\n# Decisions\n",

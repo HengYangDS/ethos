@@ -5,8 +5,10 @@ from typing import TYPE_CHECKING
 import pytest
 
 from ethos.adapters.repo.release import committed_release_version
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.adapters.repo.release import release_tag_policy
 from ethos.repository.release.changelog import changelog_errors
+from ethos.repository.release.changelog import preamble_errors
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
@@ -158,3 +160,41 @@ def test_native_release_version_rejects_malformed_source(tmp_path: Path, source:
     head = commit_fixture(repo, "test: record malformed version text")
     with pytest.raises(ValueError, match="release_version_source_invalid:VERSION"):
         committed_release_version(repo, head)
+
+
+_DECLARED = load_repository_paradigm().release.changelog_preamble
+
+
+def test_preamble_accepts_the_declared_sentence_whatever_wraps_it() -> None:
+    """A repository derives the sentence; its own sentences around it stay allowed."""
+    wrapped = _DECLARED.replace(" and versions follow", "\nand versions follow")
+    text = (
+        "# Changelog\n\nThis repository records its own release rules here.\n\n"
+        f"{wrapped}\n\nFurther local guidance follows.\n\n## [Unreleased]\n"
+    )
+    assert preamble_errors(text) == ()
+
+
+def test_preamble_reports_a_versioned_convention_link() -> None:
+    """Naming a format version in the preamble restates a fact the paradigm owns."""
+    text = (
+        "# Changelog\n\nThe format follows "
+        "[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow "
+        "[Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\n## [Unreleased]\n"
+    )
+    assert preamble_errors(text) == ("release_changelog_preamble_names_version",)
+
+
+def test_preamble_reports_a_missing_declared_sentence() -> None:
+    """Every compliant wording is the declared one, not a paraphrase of it."""
+    text = "# Changelog\n\nAll notable changes are recorded here.\n\n## [Unreleased]\n"
+    assert preamble_errors(text) == ("release_changelog_preamble_sentence_missing",)
+
+
+def test_preamble_leaves_released_entries_as_written() -> None:
+    """The rule stops at the first entry heading, so history is never rewritten."""
+    text = (
+        f"# Changelog\n\n{_DECLARED}\n\n## [1.2.3] - 2026-10-16\n\n### Fixed\n\n"
+        "- This file follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/).\n"
+    )
+    assert preamble_errors(text) == ()

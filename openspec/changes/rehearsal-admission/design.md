@@ -181,6 +181,9 @@ Non-Goals:
      arms, the refusal sits at the release tag's publication probe. That placement does not by
      itself meet DR-0026's sentence on tag admission, since a tag that the probe refuses
      already exists; the check at the tag's creation, with decision 6's record, follows 0.2.0.
+     He decided the second on 2026-12-04 too: DR-0029's law freeze does not admit the arming
+     before 0.2.0, and the rule arms at the first release after 0.2.0. The successor Change
+     carries that arming.
 8. **The product-boundary check on the product's own binding waits for the arming Change.**
    - **Rests on:** the plan's last clause; decision 4's last sentence: the product's binding
      cannot declare the table in the landing that first reads it.

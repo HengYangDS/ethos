@@ -39,6 +39,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The quality fixture declares the repository's 24-hour release age in its `[tool.uv]`, so its
   lock records the relative cutoff that `uv sync --locked` in the supply image recomputes; a lock
   recorded from a command-line cutoff made the image build refuse it.
+- The gate router reads a provider's signature as forward references, so a provider whose
+  annotation names a type imported only for type checking still runs under Python 3.14's lazy
+  annotations; the fixture repositories seed the paradigm's formatter carriers at the paradigm's
+  declared target instead of ETHOS's own, so a fixture that declares Python 3.12 no longer meets
+  a py314 carrier from its own tree.
 
 ## [0.2.0-beta.13] - 2026-12-05
 

@@ -266,3 +266,55 @@ def test_stale_detail_that_cannot_be_removed_stays_without_failing(tmp_path: Pat
         stale.parent.chmod(0o700)
     assert stale.exists()
     assert Path(bounded.bound["detail"]["path"]).is_file()
+
+
+def test_an_entry_carrying_a_native_failure_keeps_why_it_failed(tmp_path: Path) -> None:
+    """A bounded entry keeps the native failure's identity and first lines, not only its name."""
+    stderr = "\n".join(
+        json.dumps({"gaps": [f"write_admission_not_armed:runtime_build_stale:{index}"]})
+        for index in range(200)
+    )
+    failure = {
+        "code": "git_effect_cas_rejected",
+        "reason": "native_exit_nonzero",
+        "command": ["git", "update-ref", "--stdin"],
+        "cwd": "/repo",
+        "cause": "",
+        "observation": {"returncode": 1, "stdout": "", "stderr": stderr},
+    }
+    result = EthosResult(
+        command="land",
+        verdict="block",
+        state="gapped",
+        required_gaps=("accepted_atomic_update_rejected",),
+        data={
+            "accepted_update": {
+                "state": "blocked",
+                "verdict": {"verdict": "block"},
+                "process_failure": failure,
+            },
+            "process_failure": failure,
+            "evidence": "x" * 40_000,
+        },
+    )
+
+    bounded = apply_payload_budget(result, root=tmp_path)
+
+    excerpts = (bounded.data["accepted_update"]["process_failure"], bounded.data["process_failure"])
+    for excerpt in excerpts:
+        assert (excerpt["code"], excerpt["reason"]) == (
+            "git_effect_cas_rejected",
+            "native_exit_nonzero",
+        )
+        assert len(excerpt["output"]) == 20
+        assert "write_admission_not_armed:runtime_build_stale:0" in excerpt["output"][0]
+        assert excerpt["omitted_lines"] == 180
+    payload = json.loads(bounded.to_json())
+    wire = (
+        payload["data"]["accepted_update"]["process_failure"],
+        payload["data"]["process_failure"],
+    )
+    assert [entry["command"] for entry in wire] == [["git", "update-ref", "--stdin"]] * 2
+    assert len(bounded.to_json().encode()) <= 16 * 1024
+    full = expand_result(payload)
+    assert full["data"]["accepted_update"]["process_failure"]["observation"]["stderr"] == stderr

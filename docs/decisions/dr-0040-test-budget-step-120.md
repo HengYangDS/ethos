@@ -27,8 +27,8 @@ DR-0033 asked for a review when the tests reach 113,000 line-equivalents. On 202
 source-budget measure reads 114,388 of 115,000 at `6b5482cfe` (dev), and 612 are free. Two lanes
 wait to land, each measured on its own head the same day: `rehearsal-admission` reads 114,956, 44
 free, and `peer-accepted-history` adds 317 over its base of 113,850. Their additions together are
-885 against 612 free. The `ethos forge` lane opens on 2026-12-04 and measures its tests when they
-are built. The rows proposed for the 12-12 batch, stacked with the three waiting lane diffs on
+885 against 612 free. The forge CLI lane opens on 2026-12-04 and measures its tests when they are
+built. The rows proposed for the 12-12 batch, stacked with the three waiting lane diffs on
 2026-12-01, read 115,227, 227 over the ceiling.
 
 DR-0010 allows one 5,000 step only after the growing owner retires proved duplication and

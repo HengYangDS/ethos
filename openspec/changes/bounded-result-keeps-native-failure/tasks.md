@@ -20,7 +20,7 @@
 
 ## 3. Record
 
-- [ ] 3.1 Record the defect in `defects/bounded-result-drops-native-failure.md` with
+- [x] 3.1 Record the defect in `defects/bounded-result-drops-native-failure.md` with
       `state = "open"`, `since = "v0.2.0-alpha.5"` and its workaround. No gate reads `defects/`,
       so completion is that the entry is tracked and Prettier accepts it.
 

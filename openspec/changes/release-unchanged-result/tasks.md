@@ -18,7 +18,8 @@
       `state = "open"`, its `since` release and its workaround. No gate reads `defects/`, so the
       completion is that the entry is tracked and Prettier accepts it.
 - [ ] 2.3 Pass the focused release tests, the OpenSpec validation and the repository gates at the
-      committed head. Done when each passes.
+      committed head. Done when each passes. At 03a397f48 the release tests pass whole (45)
+      and OpenSpec passes (66 items); the gate set runs with the landing after the beta.13 tag.
 
 ## Workflow follow-up
 

@@ -34,10 +34,10 @@ let bindTrust = "python -B -I -m ethos.cli hook bind-trust --apply --root . --js
 let nativeNpm = "python -B -m tools.ci.toolchain.npm"
 let supplyDockerfile = ".config/ci/supply/Dockerfile"
 let supplyImage = "ghcr.io/hengyangds/ethos-ci-supply:${{ github.sha }}"
-let gitlabImage = "ghcr.io/hengyangds/ethos-ci-supply@sha256:2da73b9031e7aedcf783dcbb5581dc42f34d73a24bb984db34e1c300be949a40"
+let gitlabImage = "ghcr.io/hengyangds/ethos-ci-supply@sha256:57d1114c7de3cbb0c9d921802a185ceb8830a87a3110c5a781aeb43f1e095eef"
 
 // The commit the bound image was built from; the CI projection check compares its manifest inputs.
-let gitlabImageSource = "4e5cdb25e1f1cfe4eca3de27149517512f310145"
+let gitlabImageSource = "257f36c4939ec5a00523513e43de2b45075c6544"
 
 // Commit-scoped GitLab jobs verify a commit once: a main push at dev's commit leaves them to
 // the dev pipeline of the same commit, while commit-policy still admits every pushed ref.

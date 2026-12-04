@@ -13,9 +13,9 @@
 - [x] 2.1 `.config/ci/pipeline.cue` declares one conformance leg per platform at `3.14`, drops the
       two Linux x64 rows for 3.12 and 3.13 and the tier expression, and its duration comment
       describes the one suite leg that remains.
-- [ ] 2.2 Both provider projections are regenerated from `pipeline.cue` and
+- [x] 2.2 Both provider projections are regenerated from `pipeline.cue` and
       `check-templates --json` reports `verdict: pass` with both `projection_matches_source`.
-      Pending the supply image rebuilt from the lane's proposal ref, which the check also gates.
+      The binding names the supply image rebuilt from the lane's head, 257f36c49.
 - [x] 2.3 `tests/architecture/ci/test_suite_legs.py` and
       `tests/architecture/ci/test_hosted_economy.py` name the one suite leg; those modules pass.
 

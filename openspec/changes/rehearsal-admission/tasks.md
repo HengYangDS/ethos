@@ -55,7 +55,7 @@
 - [ ] 5.3 Lane: declare `[release.rehearsal]` in the product's release binding, in a lane whose
       selected runtime contains this Change. Done when the paradigm passes there and the probe
       of the next release tag carries the rehearsal.
-- [ ] 5.4 Owner: decide where the refusal sits when it arms, at the release tag's publication
+- [x] 5.4 Owner: decide where the refusal sits when it arms, at the release tag's publication
       probe or at the tag's creation, and whether DR-0026's sentence on tag admission is met by
       the first. Done when the ruling is recorded.
 - [ ] 5.5 Owner: name the release that arms the rule, no earlier than the release after the one

@@ -177,7 +177,10 @@ Non-Goals:
      more release that reports at that place before it refuses there.
    - **Applies to:** the owner's two decisions that the tasks name, read again at the cut of
      0.2.0-beta.14. The first release that carries the rule states the rehearsal at its own
-     tag's probe and refuses nothing.
+     tag's probe and refuses nothing. The owner decided the first on 2026-12-04: when the rule
+     arms, the refusal sits at the release tag's publication probe. That placement does not by
+     itself meet DR-0026's sentence on tag admission, since a tag that the probe refuses
+     already exists; the check at the tag's creation, with decision 6's record, follows 0.2.0.
 8. **The product-boundary check on the product's own binding waits for the arming Change.**
    - **Rests on:** the plan's last clause; decision 4's last sentence: the product's binding
      cannot declare the table in the landing that first reads it.

@@ -8,21 +8,26 @@
 - [x] 1.2 Register the Ruff observer's audit hook on the first `run_ruff`, once per process,
   instead of at import. Done when importing the module adds no audit hook and two launches in one
   process each record one. Done: `f94a73cba`; `test_importing_the_ruff_observer_adds_no_audit_hook`
-  counts 0 at import, then one hook and one launch per launch through `main`.
+  counts 0 at import, then one hook and one launch per launch through `main`; a review found the
+  cache guard was not single-execution, so the check and the set now happen under one lock and the
+  record is an event.
 
 ## 2. Observer wheel
 
 - [x] 2.1 Add the function that derives the observer wheel from the verified engine wheel (the
-  seven entries, stored, sorted, fixed times and modes; `METADATA`, `WHEEL`, `RECORD`), cached by
-  digest under `observers/<sha256>/` beside `packages/`. Done when two builds give the same digest
-  and the wheel's entries equal the engine wheel's bytes. Done: `f4e92907b`; two builds give one
-  digest and the entries equal the engine wheel's bytes.
+  seven entries, stored, sorted, fixed times, modes and creator; `METADATA`, `WHEEL`, `RECORD`),
+  cached by digest under `observers/<sha256>/` beside `packages/`. Done when two builds give the
+  same digest and the wheel's entries equal the engine wheel's bytes. Done: `f4e92907b`; two
+  builds give one digest, the entries equal the engine wheel's bytes, and every member records
+  creator 3. A review widened the source's refusal to every unreadable class (decode, encryption,
+  unsupported or corrupt compression) and asked for the fixed creator.
 - [x] 2.2 Make `invoking_runtime_requirement` name the observer wheel. Done when the attempt's
   requirement names a `py3-none-any` wheel with `Requires-Python: >=3.9`, a changed engine wheel
   still refuses before launch, and `selected_runtime_wheel` still finds exactly one wheel under
   `packages/<sha>/`. Done: `f4e92907b`; `test_invoking_runtime_names_the_observer_wheel_it_derives`
-  covers name, refusal and one wheel, and a verified wheel whose entries cannot be read refuses as
-  missing provenance rather than raising.
+  covers name, refusal and one wheel, and a verified wheel whose entries cannot be read refuses
+  with the derivation's own code `observer_wheel_source_invalid`, not as missing provenance; the
+  requirement's exact form, `%2B` included, stays asserted.
 - [x] 2.3 Install the observer wheel into an environment of an interpreter older than 3.14 found on
   the host (3.12 or 3.9) and run `python -B -I -m ethos.domain.quality.nox run` with one Ruff argv.
   Done when the run records that interpreter; the test is skipped with its reason where no such

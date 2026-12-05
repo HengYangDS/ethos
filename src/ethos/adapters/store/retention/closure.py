@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from ethos.adapters.store.retention.kinds import StoreItem
 
 # Owners of these trees keep their own retention; the verb neither reads nor retires them.
-_UNSCANNED = frozenset({"runtime", "packages", "hooks", "tool-cache", "cache"})
+_UNSCANNED = frozenset({"runtime", "packages", "observers", "hooks", "tool-cache", "cache"})
 _OWN_RECORDS = ("requests/record-retirement", "receipts/record-retirement")
 
 

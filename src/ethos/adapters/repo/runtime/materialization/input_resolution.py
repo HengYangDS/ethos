@@ -186,11 +186,16 @@ def invoking_runtime_requirement() -> str | None:
     selected = selected_runtime_source(Path(__file__))
     if selected is None:
         return None
-    store = selected.root.parent.parent / "observers"
+    store = _runtime_store(selected) / "observers"
     try:
         wheel = selected_runtime_wheel(selected)
-        observer, digest = observer_wheel(wheel, store)
     except (OSError, ValueError) as error:
+        refuse("hook_runtime_wheel_provenance_missing", cause=error)
+    try:
+        observer, digest = observer_wheel(wheel, store)
+    except ValueError as error:
+        refuse(str(error), cause=error)
+    except OSError as error:
         refuse("hook_runtime_wheel_provenance_missing", cause=error)
     return f"ethos @ {observer.as_uri()}#sha256={digest}"
 
@@ -200,9 +205,14 @@ def _managed_runtime_wheel(source: Path) -> Path | None:
     return None if selected is None else selected_runtime_wheel(selected)
 
 
+def _runtime_store(selected: SelectedRuntime) -> Path:
+    """Return the store holding one runtime's derived package and observer caches."""
+    return selected.root.parent.parent
+
+
 def selected_runtime_wheel(selected: SelectedRuntime) -> Path:
     """Return the exact wheel an installed runtime was built from, or refuse without it."""
-    package_root = selected.root.parent.parent / "packages" / selected.wheel_sha256
+    package_root = _runtime_store(selected) / "packages" / selected.wheel_sha256
     if package_root.is_symlink() or not package_root.is_dir():
         refuse("hook_runtime_wheel_provenance_missing")
     wheels = tuple(

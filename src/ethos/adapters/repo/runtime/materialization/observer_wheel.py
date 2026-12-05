@@ -11,6 +11,7 @@ import base64
 import hashlib
 import io
 import zipfile
+import zlib
 from typing import TYPE_CHECKING
 
 from ethos.adapters.store.content_addressed import write_content_addressed
@@ -32,9 +33,11 @@ OBSERVER_ENTRIES = (
 # The observer's own interpreter line; Ruff keeps the two modules at this target.
 OBSERVER_REQUIRES_PYTHON = ">=3.9"
 _TAG = "py3-none-any"
-# A fixed time and mode, and no compression, so the bytes depend on neither clock nor zlib.
+# A fixed time, mode and creator, and no compression, so the bytes depend on neither clock,
+# host platform nor zlib.
 _TIME = (1980, 1, 1, 0, 0, 0)
 _MODE = 0o644 << 16
+_UNIX = 3
 
 
 def observer_wheel(engine_wheel: Path, store: Path) -> tuple[Path, str]:
@@ -57,7 +60,14 @@ def observer_wheel_bytes(engine: bytes) -> tuple[str, bytes]:
         with zipfile.ZipFile(io.BytesIO(engine)) as source:
             version = _version(source)
             entries = [(entry, source.read(entry)) for entry in OBSERVER_ENTRIES]
-    except (KeyError, zipfile.BadZipFile) as error:
+    except (
+        KeyError,
+        UnicodeDecodeError,
+        RuntimeError,
+        NotImplementedError,
+        zipfile.BadZipFile,
+        zlib.error,
+    ) as error:
         msg = "observer_wheel_source_invalid"
         raise ValueError(msg) from error
     info = f"ethos-{version}.dist-info"
@@ -68,6 +78,7 @@ def observer_wheel_bytes(engine: bytes) -> tuple[str, bytes]:
     with zipfile.ZipFile(buffer, "w") as target:
         for path, data in entries:
             member = zipfile.ZipInfo(path, date_time=_TIME)
+            member.create_system = _UNIX
             member.compress_type = zipfile.ZIP_STORED
             member.external_attr = _MODE
             target.writestr(member, data)

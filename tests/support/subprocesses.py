@@ -42,7 +42,7 @@ def ready_descendant(monkeypatch, before_communication):
             nonlocal connection
             if connection is None:
                 connection = resources.enter_context(listener.accept()[0])
-                connection.settimeout(2)
+                connection.settimeout(seconds("tool"))
                 assert connection.recv(1) == b"R"
                 before_communication(process, kwargs)
             return communicate(process, *args, **kwargs)

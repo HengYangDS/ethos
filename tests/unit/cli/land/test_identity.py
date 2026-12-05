@@ -247,7 +247,8 @@ def _exercise_transition(
     _assert_identity_statement(root, statement, before, head)
     if verify_controls:
         repeated = run_ethos(*effect_args, cwd=root)
-        assert repeated["data"].get(key, repeated["data"])["attestation"]["id"] == statement["id"]
+        replay = repeated["data"].get(key, repeated["data"])
+        assert replay["attestation"]["id"] == statement["id"]
         wrong = list(effect_args)
         wrong[wrong.index("--expect-head") + 1] = "0" * len(head)
         assert run_ethos_blocked(*wrong, cwd=root)["verdict"] == "block"

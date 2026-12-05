@@ -40,6 +40,8 @@ _INLINE_ENTRY_BYTES = 1024
 _EXCERPT_FIELD_CHARS = 160
 _EXCERPT_LINE_CHARS = 240
 _EXCERPT_BYTES = 6 * 1024
+# One field's list keeps at most this many entries, so a bounded field stays bounded.
+_EXCERPT_ITEMS = 32
 _ARTIFACT_HOME = Path("payloads")
 # Detail is a convenience copy of a result, not a receipt; a week covers any continuation.
 _DETAIL_RETENTION_SECONDS = 7 * 24 * 3600
@@ -386,8 +388,12 @@ _FAILURE_IDENTITY = ("code", "reason", "command", "cwd", "cause")
 
 
 def _capped(value: object) -> object:
-    """Shorten a string so one unbounded value cannot push its entry out of the result."""
-    return value[:_EXCERPT_FIELD_CHARS] if isinstance(value, str) else value
+    """Shorten a field so one unbounded value cannot push its entry out of the result."""
+    if isinstance(value, str):
+        return value[:_EXCERPT_FIELD_CHARS]
+    if isinstance(value, list | tuple):
+        return [_capped(item) for item in value[:_EXCERPT_ITEMS]]
+    return value
 
 
 def _failure_excerpt(value: object) -> dict[str, Any] | None:

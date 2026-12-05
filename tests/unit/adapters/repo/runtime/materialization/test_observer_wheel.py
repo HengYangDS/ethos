@@ -183,10 +183,16 @@ def _without_metadata() -> bytes:
     return buffer.getvalue()
 
 
+def _first_central_record(engine: bytes) -> int:
+    """Return the first central directory record's offset, read from the directory's own trailer."""
+    trailer = engine.rfind(b"PK\x05\x06")
+    return int.from_bytes(engine[trailer + 16 : trailer + 20], "little")
+
+
 def _with_encrypted_flag(engine: bytes) -> bytes:
     """Set the encryption flag of the first member in its local and central headers."""
     data = bytearray(engine)
-    central = data.find(b"PK\x01\x02")
+    central = _first_central_record(engine)
     for offset in (6, central + 8):
         data[offset] |= 1
     return bytes(data)
@@ -195,7 +201,7 @@ def _with_encrypted_flag(engine: bytes) -> bytes:
 def _with_unsupported_method(engine: bytes) -> bytes:
     """Name a compression method this interpreter lacks in the first member's two headers."""
     data = bytearray(engine)
-    central = data.find(b"PK\x01\x02")
+    central = _first_central_record(engine)
     data[8:10] = (99).to_bytes(2, "little")
     data[central + 10 : central + 12] = (99).to_bytes(2, "little")
     return bytes(data)

@@ -17,6 +17,9 @@
       and passes with 1.1.
 - [x] 2.2 The existing budget regressions — small entries, scalar reduction, moved entries,
       truncation and detail retention — pass unchanged. Done when they pass whole.
+- [x] 2.3 Cap each kept identity field and line, read stdout when stderr is only whitespace, and
+      give up ordinary entries before excerpts. Done when four tests cover the caps, the stream
+      fallback, a failure entry's own fields, and an excerpt surviving the trim order.
 
 ## 3. Record
 

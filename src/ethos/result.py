@@ -35,6 +35,11 @@ DEFAULT_PAYLOAD_BUDGET = 16 * 1024
 PAYLOAD_BUDGETS = {"status": DEFAULT_PAYLOAD_BUDGET, "plan": 32 * 1024, "help": 48 * 1024}
 _INLINE_LINES = 20
 _INLINE_ENTRY_BYTES = 1024
+# An excerpt must stay small enough that the stream's length cannot decide, by itself, whether a
+# failure's identity stays inline.
+_EXCERPT_FIELD_CHARS = 160
+_EXCERPT_LINE_CHARS = 240
+_EXCERPT_BYTES = 6 * 1024
 _ARTIFACT_HOME = Path("payloads")
 # Detail is a convenience copy of a result, not a receipt; a week covers any continuation.
 _DETAIL_RETENTION_SECONDS = 7 * 24 * 3600
@@ -236,21 +241,31 @@ def apply_payload_budget(result: EthosResult, *, root: Path | Callable[[], Path]
     def build(gaps: tuple[str, ...]) -> EthosResult:
         return result.replace(required_gaps=gaps, data=kept, bound=bound)
 
-    bounded = build(result.required_gaps)
-    while len(bounded.to_json().encode()) > limit and bound["failing"]:
-        bound["failing"] = bound["failing"][:-1]
-        bound["omitted_failing"] += 1
-        bounded = build(result.required_gaps)
-    while len(bounded.to_json().encode()) > limit and kept:
-        largest = max(kept, key=lambda key: _size(kept[key]))
-        kept.pop(largest)
-        bound["partial"] = [key for key in bound["partial"] if key != largest]
-        bound["moved"] = sorted({*bound["moved"], largest})
-        bounded = build(result.required_gaps)
+    def move(key: str) -> None:
+        kept.pop(key)
+        bound["partial"] = [item for item in bound["partial"] if item != key]
+        bound["moved"] = sorted({*bound["moved"], key})
+
+    excerpts = {key for key in kept if _carries_failure(result.data[key])}
     gaps = result.required_gaps
-    while len(bounded.to_json().encode()) > limit and len(gaps) > 1:
-        gaps = gaps[: max(1, len(gaps) // 2)]
-        bound["omitted_gaps"] = len(result.required_gaps) - len(gaps)
+    bounded = build(gaps)
+    # A reader rebuilds an ordinary entry from the detail artifact; a failure's excerpt is why the
+    # command failed, so the budget gives up ordinary entries, then excerpts, then the failing
+    # steps' hints, and truncates the gap list only once nothing else can go.
+    while len(bounded.to_json().encode()) > limit:
+        ordinary = [key for key in kept if key not in excerpts]
+        if ordinary:
+            move(max(ordinary, key=lambda key: _size(kept[key])))
+        elif kept:
+            move(max(kept, key=lambda key: _size(kept[key])))
+        elif bound["failing"]:
+            bound["failing"] = bound["failing"][:-1]
+            bound["omitted_failing"] += 1
+        elif len(gaps) > 1:
+            gaps = gaps[: max(1, len(gaps) // 2)]
+            bound["omitted_gaps"] = len(result.required_gaps) - len(gaps)
+        else:
+            break
         bounded = build(gaps)
     return bounded
 
@@ -345,30 +360,56 @@ def _scalars(value: object) -> dict[str, Any]:
 _FAILURE_IDENTITY = ("code", "reason", "command", "cwd", "cause")
 
 
+def _capped(value: object) -> object:
+    """Shorten a string so one unbounded value cannot push its entry out of the result."""
+    return value[:_EXCERPT_FIELD_CHARS] if isinstance(value, str) else value
+
+
 def _failure_excerpt(value: object) -> dict[str, Any] | None:
     """Keep a native failure's identity and first output lines, counting the rest.
 
     A native failure is the mapping `ProcessExecutionError.evidence` writes: it names a code and
     a reason. Its output is stderr when the command wrote any, else stdout; the excerpt keeps the
-    first `_INLINE_LINES` of the stream it read, and how many lines it left behind.
+    first `_INLINE_LINES` lines of that stream, each capped, and how many lines it left behind.
+    The identity fields are capped too, so the excerpt stays bounded whatever the command wrote.
     """
     if not isinstance(value, Mapping):
         return None
     code, reason = value.get("code"), value.get("reason")
     if not (isinstance(code, str) and code and isinstance(reason, str) and reason):
         return None
-    excerpt = {field: value[field] for field in _FAILURE_IDENTITY if field in value}
+    excerpt: dict[str, Any] = {
+        field: _capped(value[field]) for field in _FAILURE_IDENTITY if field in value
+    }
+    lines: list[str] = []
+    stream: str | None = None
     observation = value.get("observation")
     if isinstance(observation, Mapping):
-        for stream in ("stderr", "stdout"):
-            text = observation.get(stream)
-            if isinstance(text, str) and text:
-                lines = text.splitlines()
-                excerpt["output"] = lines[:_INLINE_LINES]
-                excerpt["omitted_lines"] = max(0, len(lines) - _INLINE_LINES)
-                excerpt["stream"] = stream
+        for name in ("stderr", "stdout"):
+            text = observation.get(name)
+            if isinstance(text, str) and text.strip():
+                lines = [line[:_EXCERPT_LINE_CHARS] for line in text.splitlines()]
+                stream = name
                 break
+    kept = lines[:_INLINE_LINES]
+    omitted = len(lines) - len(kept)
+    while kept:
+        candidate = {**excerpt, "output": kept, "omitted_lines": omitted, "stream": stream}
+        if _size(candidate) <= _EXCERPT_BYTES:
+            break
+        kept.pop()
+        omitted += 1
+    excerpt["output"] = kept
+    excerpt["omitted_lines"] = omitted
+    excerpt["stream"] = stream
     return excerpt
+
+
+def _carries_failure(value: object) -> bool:
+    """Name whether a bounded entry keeps a failure, whose excerpt the budget gives up last."""
+    return _failure_excerpt(value) is not None or (
+        isinstance(value, Mapping) and _failure_excerpt(value.get("process_failure")) is not None
+    )
 
 
 def _bounded_entry(value: object) -> dict[str, Any] | None:
@@ -381,7 +422,11 @@ def _bounded_entry(value: object) -> dict[str, Any] | None:
     if not isinstance(value, Mapping):
         return None
     if (excerpt := _failure_excerpt(value)) is not None:
-        return excerpt
+        entry = {key: _capped(item) for key, item in _scalars(value).items()}
+        entry.update(excerpt)
+        if (nested := _failure_excerpt(value.get("process_failure"))) is not None:
+            entry["process_failure"] = nested
+        return entry
     entry = _scalars(value)
     if (excerpt := _failure_excerpt(value.get("process_failure"))) is not None:
         entry["process_failure"] = excerpt

@@ -25,6 +25,9 @@ preview is the same defect one step earlier: it hands back an apply that cannot 
 - `land --release` reports `unchanged` for an aligned tagless selection, in the preview and in the
   apply alike, and hands back no apply continuation. A selection that names a tag, or whose release
   ref actually moves, keeps `ready_to_release` and `released`.
+- A repeat of a released request is the same defect one step later: the stored plan made it report
+  `released` and apply again. When a tagless selection's release ref already names the requested
+  object, ETHOS reads that ref and reports `unchanged`, applying nothing.
 - The one predicate already in the code, `tag or previous != head`, decides both: it already gates
   the effect at the request's two other reads. This change names it once instead of restating it.
 

@@ -8,6 +8,14 @@
 - [x] 1.2 Report `unchanged` with no next action for a selection that names no change, in the
       preview and the apply alike, and keep `ready_to_release` and `released` for a selection that
       names one. Done when the accepted scenario's three result clauses pass.
+- [x] 1.3 Read the observed release ref: a tagless selection whose ref already names the requested
+      object reports `unchanged` and applies nothing, even when a stored plan exists. Done when a
+      repeat of a released request reports `unchanged`, writes no attestation and leaves every ref
+      where it was.
+- [x] 1.4 Hold the request's condition once, as `_Selection.changes_ref` and `reserves_update`, and
+      read those at the lock, the effect, the evidence guard and the result. Done when neither
+      `effect` nor `promote_release` restates it; the mirror precondition in `_observe` stays a
+      separate fact.
 
 ## 2. Proof
 

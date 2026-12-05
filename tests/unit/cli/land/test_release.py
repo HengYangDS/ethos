@@ -432,10 +432,43 @@ def test_aligned_tagless_release_reports_unchanged_without_a_continuation(
 
     assert (preview["verdict"], preview["state"]) == ("pass", "unchanged"), preview
     assert (applied["verdict"], applied["state"]) == ("pass", "unchanged"), applied
-    assert preview["next_action"] == "" and applied["next_action"] == ""
+    assert preview["next_action"] == ""
+    assert applied["next_action"] == ""
     assert preview["next"]["kind"] == applied["next"]["kind"] == "done"
     assert "attestation" not in applied["data"]
     assert git(repo, "show-ref") == refs
+
+
+def test_a_repeated_tagless_release_reports_the_effect_already_held(tmp_path: Path) -> None:
+    """A repeat of a released request reads the ref, reports unchanged and applies nothing."""
+    repo, _main, old, head = accepted_release_fixture(tmp_path, release_mirror="independent")
+
+    first = release_cli(repo, head, old, "--apply", "--authorize", tag="")
+    assert (first["verdict"], first["state"]) == ("pass", "released"), first
+    refs = git(repo, "show-ref")
+
+    preview = release_cli(repo, head, old, tag="")
+    repeat = release_cli(repo, head, old, "--apply", "--authorize", tag="")
+
+    assert (preview["verdict"], preview["state"]) == ("pass", "unchanged"), preview
+    assert "transition_plan" not in preview["data"]
+    assert (repeat["verdict"], repeat["state"]) == ("pass", "unchanged"), repeat
+    assert repeat["next_action"] == ""
+    assert repeat["next"]["kind"] == "done"
+    assert "attestation" not in repeat["data"]
+    assert git(repo, "show-ref") == refs
+
+
+def test_a_tagged_aligned_release_keeps_the_tag_effect_state(tmp_path: Path) -> None:
+    """A tag is an update even when the release ref already equals the requested object."""
+    repo, _main, _old, head = accepted_release_fixture(tmp_path, release_mirror="accepted_ff")
+
+    preview = release_cli(repo, head, head, tag="v1.2.3")
+    applied = release_cli(repo, head, head, "--apply", "--authorize", tag="v1.2.3")
+
+    assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
+    assert (applied["verdict"], applied["state"]) == ("pass", "released"), applied
+    assert applied["data"]["tag_oid"] == git(repo, "rev-parse", "refs/tags/v1.2.3")
 
 
 @pytest.mark.parametrize(

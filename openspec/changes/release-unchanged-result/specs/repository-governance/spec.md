@@ -38,6 +38,8 @@ An existing package version SHALL NOT require a parallel VERSION carrier.
   a reader is not told that content was released
 - **AND** a selection that names a tag, or whose release ref does not already equal
   accepted, still reports `ready_to_release` before the effect and `released` after it
+- **AND** a repeat of a released tagless request, whose effect the release ref already
+  holds, reports `unchanged` as well and applies nothing
 
 #### Scenario: Interrupted or repeated release
 

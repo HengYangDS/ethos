@@ -103,6 +103,16 @@ class _Selection:
             identity_transition=self.identity_transition,
         )
 
+    @property
+    def changes_ref(self) -> bool:
+        """Name whether the release ref itself moves; base mode asserts it instead."""
+        return not self.base and self.previous != self.head
+
+    @property
+    def reserves_update(self) -> bool:
+        """Name whether this selection asks for any update: a ref move or a new tag."""
+        return self.changes_ref or bool(self.tag)
+
     def effect(
         self, accepted_ref: str, tag_oid: str = "", *, include_tag: bool = True
     ) -> GitEffect:
@@ -122,12 +132,10 @@ class _Selection:
             else {accepted_ref: self.head}
         )
         updates = {}
-        if self.base:
-            assertions[self.ref] = self.previous
-        elif self.previous == self.head:
-            assertions[self.ref] = self.head
-        else:
+        if self.changes_ref:
             updates[self.ref] = GitRefUpdate(expected=self.previous, desired=self.head)
+        else:
+            assertions[self.ref] = self.previous if self.base else self.head
         if self.tag and include_tag:
             updates[f"refs/tags/{self.tag}"] = GitRefUpdate(
                 expected=zero_oid(self.root), desired=tag_oid
@@ -212,7 +220,11 @@ def _observe(
     require(not gap, "release_" + gap)
     version = release_tag_policy(root, head, selection.tag) if selection.tag else {}
     preview = None
-    if not apply and (plan is not None or (not selection.base and selection.previous != head)):
+    if (
+        not apply
+        and (plan is not None or selection.changes_ref)
+        and (selection.base or observed != head or selection.tag)
+    ):
         preview = plan or _compile_plan(
             selection,
             selection.effect(f"refs/heads/{policy.accepted_branch}", include_tag=False),
@@ -382,11 +394,11 @@ def promote_release(
         base=base,
     )
     data: dict[str, object] = {"source": head, "previous": previous, "tag": tag}
-    # A selection that names a tag, or whose release ref does not already equal accepted, is the
-    # only one that changes anything: `_Selection.effect` reserves an update for exactly that, and
-    # an aligned accepted mirror is an assertion. One read decides the request, the effect and the
-    # word the result reports.
-    names_change = bool(tag or previous != head)
+    # One predicate decides the lock, the effect and the word the result reports: a tag, or a
+    # release ref that does not already equal the requested object. The ref read below then
+    # decides whether that effect is still to apply or is already held.
+    names_change = selection.reserves_update
+    held = False
     try:
         require(
             all(
@@ -409,6 +421,9 @@ def promote_release(
             accepted, proof, observed, paths, version, preview = _observe(
                 selection, apply=apply, authorized=authorized, plan=plan
             )
+            # A tagless selection whose release ref already names the requested object has its
+            # effect held: a repeat of a released request reports that, and applies nothing.
+            held = names_change and not selection.tag and observed == head
             data.update(
                 accepted=accepted, version=version, release_ref=selection.ref, observed=observed
             )
@@ -418,14 +433,14 @@ def promote_release(
                     preview_scope="branch-and-existing-effects" if plan else "branch-only",
                 )
             require(
-                plan is not None or observed != head or previous == head,
+                plan is not None or observed != head or not selection.changes_ref,
                 "release_effect_evidence_missing",
             )
             require(
                 plan is not None or not tag or not ref_head(root, f"refs/tags/{tag}"),
                 "release_tag_already_exists",
             )
-            if apply and names_change:
+            if apply and names_change and not held:
                 plan = plan or _prepare_plan(selection, accepted, proof)
                 data.update(_execute(selection, plan, paths, accepted, proof))
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError, Timeout) as error:
@@ -471,10 +486,13 @@ def promote_release(
             "next_action": action,
             "data": data,
         }
+    state = (
+        ("released" if apply else "ready_to_release") if names_change and not held else "unchanged"
+    )
     return {
         "verdict": "pass",
-        "state": (("released" if apply else "ready_to_release") if names_change else "unchanged"),
+        "state": state,
         "required_gaps": [],
-        "next_action": "" if apply or not names_change else selection.command(),
+        "next_action": "" if apply or not names_change or held else selection.command(),
         "data": data,
     }

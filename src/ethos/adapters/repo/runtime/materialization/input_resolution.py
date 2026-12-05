@@ -193,10 +193,8 @@ def invoking_runtime_requirement() -> str | None:
         refuse("hook_runtime_wheel_provenance_missing", cause=error)
     try:
         observer, digest = observer_wheel(wheel, store)
-    except ValueError as error:
-        refuse(str(error), cause=error)
     except OSError as error:
-        refuse("hook_runtime_wheel_provenance_missing", cause=error)
+        refuse("observer_wheel_unavailable", cause=error)
     return f"ethos @ {observer.as_uri()}#sha256={digest}"
 
 

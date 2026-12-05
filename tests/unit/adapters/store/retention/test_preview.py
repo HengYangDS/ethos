@@ -75,6 +75,21 @@ def test_the_preview_plans_only_unnamed_old_records(repo: Path) -> None:
     assert old.exists()
 
 
+def test_the_derived_observer_cache_is_neither_read_nor_planned(repo: Path) -> None:
+    """A stored observer wheel is derived state; decoding it as a carrier refuses the preview."""
+    store = local_state_root(repo)
+    observer = store / "observers" / ("f" * 64) / "ethos-0.2.0-py3-none-any.whl"
+    observer.parent.mkdir(parents=True)
+    observer.write_bytes(b"PK\x03\x04 a stored wheel, not a record")
+
+    result = retention.preview_record_retirement(repo)
+
+    assert result.verdict == "pass", result
+    assert _plan(result)["items"] == []
+    assert not result.data["unowned"]
+    assert observer.exists()
+
+
 def test_a_live_member_keeps_the_record_it_names(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -15,6 +15,7 @@ import zlib
 from typing import TYPE_CHECKING
 
 from ethos.adapters.store.content_addressed import write_content_addressed
+from ethos.contracts.outcome import refusal
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -38,15 +39,20 @@ _TAG = "py3-none-any"
 _TIME = (1980, 1, 1, 0, 0, 0)
 _MODE = 0o644 << 16
 _UNIX = 3
+# The general-purpose flag a member carries when its bytes are encrypted.
+_ENCRYPTED = 0x1
+_SOURCE_INVALID = "observer_wheel_source_invalid"
+_COLLISION = "observer_wheel_collision"
 
 
 def observer_wheel(engine_wheel: Path, store: Path) -> tuple[Path, str]:
     """Return the observer wheel derived from `engine_wheel`, stored by digest, and its digest."""
     name, payload = observer_wheel_bytes(engine_wheel.read_bytes())
     digest = hashlib.sha256(payload).hexdigest()
-    path = write_content_addressed(
-        store / digest / name, payload, collision="observer_wheel_collision"
-    )
+    try:
+        path = write_content_addressed(store / digest / name, payload, collision=_COLLISION)
+    except ValueError as error:
+        raise refusal(_COLLISION) from error
     return path, digest
 
 
@@ -54,22 +60,21 @@ def observer_wheel_bytes(engine: bytes) -> tuple[str, bytes]:
     """Pack the observer entries of one engine wheel into the observer's wheel file.
 
     Bytes that are not one readable engine wheel holding the observer entries are
-    refused by the same code as a wheel whose metadata is not the engine's.
+    refused by one code: an absent or undecodable header, an encrypted member, a
+    compression this interpreter does not implement and a corrupt stream alike.
     """
     try:
         with zipfile.ZipFile(io.BytesIO(engine)) as source:
             version = _version(source)
-            entries = [(entry, source.read(entry)) for entry in OBSERVER_ENTRIES]
+            entries = [(entry, _entry_bytes(source, entry)) for entry in OBSERVER_ENTRIES]
     except (
         KeyError,
         UnicodeDecodeError,
-        RuntimeError,
         NotImplementedError,
         zipfile.BadZipFile,
         zlib.error,
     ) as error:
-        msg = "observer_wheel_source_invalid"
-        raise ValueError(msg) from error
+        raise refusal(_SOURCE_INVALID) from error
     info = f"ethos-{version}.dist-info"
     entries += [(f"{info}/METADATA", _metadata(version)), (f"{info}/WHEEL", _wheel())]
     record = "".join(f"{path},{_record_digest(data)},{len(data)}\n" for path, data in entries)
@@ -85,6 +90,13 @@ def observer_wheel_bytes(engine: bytes) -> tuple[str, bytes]:
     return f"ethos-{version}-{_TAG}.whl", buffer.getvalue()
 
 
+def _entry_bytes(source: zipfile.ZipFile, entry: str) -> bytes:
+    """Read one member, refusing one this derivation cannot read."""
+    if source.getinfo(entry).flag_bits & _ENCRYPTED:
+        raise refusal(_SOURCE_INVALID)
+    return source.read(entry)
+
+
 def _version(source: zipfile.ZipFile) -> str:
     """Read the engine wheel's normalized version from its own metadata header."""
     names = [
@@ -93,16 +105,14 @@ def _version(source: zipfile.ZipFile) -> str:
         if name.count("/") == 1 and name.endswith(".dist-info/METADATA")
     ]
     if len(names) != 1:
-        msg = "observer_wheel_source_invalid"
-        raise ValueError(msg)
+        raise refusal(_SOURCE_INVALID)
     header = source.read(names[0]).decode("utf-8").split("\n\n", 1)[0]
     fields: dict[str, str] = {}
     for line in header.splitlines():
         key, _, value = line.partition(": ")
         fields.setdefault(key, value)
     if fields.get("Name") != "ethos" or not fields.get("Version"):
-        msg = "observer_wheel_source_invalid"
-        raise ValueError(msg)
+        raise refusal(_SOURCE_INVALID)
     return fields["Version"]
 
 

@@ -22,7 +22,9 @@ if TYPE_CHECKING:
 
     from ethos.adapters.store.retention.kinds import StoreItem
 
-# Owners of these trees keep their own retention; the verb neither reads nor retires them.
+# These trees are derived or foreign state the retention verb neither reads nor retires:
+# `runtime`, `packages` and `hooks` have their own reclaimers; `observers/` has none yet
+# (design decision 4 of change observer-decoupling).
 _UNSCANNED = frozenset({"runtime", "packages", "observers", "hooks", "tool-cache", "cache"})
 _OWN_RECORDS = ("requests/record-retirement", "receipts/record-retirement")
 

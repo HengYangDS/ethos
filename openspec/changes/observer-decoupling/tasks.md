@@ -50,8 +50,13 @@
 
 ## 4. Consumer acceptance
 
-- [ ] 4.1 Run `openai-responses-proxy`'s `python-quality` gate in a disposable copy of that
+- [x] 4.1 Run `openai-responses-proxy`'s `python-quality` gate in a disposable copy of that
   repository with a candidate runtime built from this lane's head. Done when the gate passes and
   its attempt receipt names the observer wheel's digest. That repository declares Python 3.14
   since 2026-12-05, so this proves the consumer's tree and gate pass; an interpreter older than the
-  engine's is proved by task 2.3's 3.12 install-and-run test.
+  engine's is proved by task 2.3's 3.12 install-and-run test. Done: the copy at
+  `build/runtime/work/consumer-proxy/openai-responses-proxy` proved under a runtime installed from
+  head `4af56d81b` (installation `e2247294`, `source_commit` equal to that head) on 2026-12-06;
+  all 10 gates passed, `python-quality` included, and its attempt's evidence zip `4bb8eef2` carries
+  `observer_requirement` naming the derived wheel with `sha256=d4c23e62`, whose file hash under
+  the runtime's `ethos/observers/d4c23e62/` equals that digest.

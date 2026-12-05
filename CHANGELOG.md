@@ -48,7 +48,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   modules drop `from __future__ import annotations`, which 3.14's lazy annotations make redundant.
   A consumer of the distribution installs this release under Python 3.14, and the repositories
   ETHOS manages keep their own declared versions. The observer that a native attempt supplies for
-  a Python runtime report is this wheel, so it installs only into a session on Python 3.14.
+  a Python runtime report is an observer wheel derived from this one, with its own interpreter
+  line, so a session keeps the version its repository declares.
 - The format check and the pre-commit hook lay a repository's Python out at the repository's own
   Ruff target, and at the paradigm's declared default where the repository declares none; the
   target of the shipped settings, now `py314`, decides no other repository's layout.
@@ -69,6 +70,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
   annotations; the fixture repositories seed the paradigm's formatter carriers at the paradigm's
   declared target instead of ETHOS's own, so a fixture that declares Python 3.12 no longer meets
   a py314 carrier from its own tree.
+
+### Fixed
+
+- The observer a native attempt supplies for a Python runtime report is now a wheel derived from
+  the invoking runtime's verified wheel: it holds only the Ruff and pytest observer modules and
+  declares `Requires-Python: >=3.9`, so a session child on Python 3.9 to 3.13 installs and runs it.
+  Its bytes are packed deterministically and stored by digest under `observers/<sha256>/` beside
+  the package store; a managed repository changes nothing.
+- The prewrite admits the removal of one empty regular placeholder from `openspec/specs/`, so a
+  repository whose canonical specs root holds a `.gitkeep` can take its first change; a member
+  with content, a directory, a symlink or any other path in the same patch derives no repair.
 
 ## [0.2.0-beta.13] - 2026-12-05
 

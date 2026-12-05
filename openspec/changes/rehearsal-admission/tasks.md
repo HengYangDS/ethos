@@ -58,14 +58,18 @@
 - [x] 5.4 Owner: decide where the refusal sits when it arms, at the release tag's publication
       probe or at the tag's creation, and whether DR-0026's sentence on tag admission is met by
       the first. Done when the ruling is recorded.
-- [ ] 5.5 Owner: name the release that arms the rule, no earlier than the release after the one
+- [x] 5.5 Owner: name the release that arms the rule, no earlier than the release after the one
       that first reports it, and whether the law freeze admits it before 0.2.0. Ruling recorded
       2026-12-04: the freeze does not admit arming before 0.2.0; the rule arms at the first
       release after 0.2.0. Done when a successor Change is opened or the candidate's record
-      waives it.
+      waives it. Evidence: the draft Change `release-rehearsal-arming`, opened in this lane on
+      2026-12-05, states the ruling in its proposal.
 
 ## Workflow follow-up
 
+- Task 5.3 is carried by the release Change of 0.2.0-beta.14, the first lane after this landing:
+  it declares the table in the product's binding, and the probe of that tag shows the rehearsal.
+  This Change is archived after that reading.
 - The successor Change carries the arming: the Breaking entry for a repository that opts in, the
   repair, and, where the owner places the refusal at the tag's creation, the command, the
   `release:rehearsal` record and its lifetime that decision 6 of the design states.

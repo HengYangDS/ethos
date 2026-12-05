@@ -2,14 +2,33 @@
 
 ## Context
 
-See the [proposal](proposal.md) and DR-0040, the record that task 1.2 of this Change writes.
-DR-0028 and DR-0033 took the previous test steps the same way. The three ceilings were read on
-2026-12-04 with the source-budget measure at `6b5482cfe` (dev): the product is 84,615 of 90,000,
-the tests 114,388 of 115,000, and the tools 8,847 of 10,000. The two waiting lane heads were read
-the same day: `rehearsal-admission` at 114,956, and `peer-accepted-history` at 114,167 against a
-base of 113,850, which puts its own addition at 317. The stacked reading of 2026-12-01
-(`stack-1212-with-lanes-20261201.out`) put the three proposed 12-12 rows with the three waiting
-lane diffs at 115,227, 227 over.
+See the [proposal](proposal.md) and DR-0039, the record that task 1.2 of this Change writes.
+DR-0028 and DR-0033 took the previous test steps the same way. Each figure is a reading of the
+source-budget measure in line-equivalents:
+
+| Tree | Tests | Product | Tools | Read on |
+| --- | --- | --- | --- | --- |
+| `441f5ba45`, the parent of the cleanup | 114,708 | 84,980 | 8,910 | 2026-12-05 |
+| `ec70b6696`, the cleanup | 114,308 | 84,911 | 8,910 | 2026-12-05 |
+| `1018883ab`, the head of `dev` on 2026-12-03 | 114,388 | 84,615 | 8,847 | 2026-12-03 |
+| the same with the three 12-12 rows stacked | 115,329 | 85,559 | 8,847 | 2026-12-03 |
+| the same with `peer-accepted-history` on top | 115,647 | 85,625 | 8,847 | 2026-12-03 |
+| `6b5482cfe`, the head of `dev` on 2026-12-04 | 114,388 | 84,615 | 8,847 | 2026-12-04 |
+| the head of `rehearsal-admission` | 114,956 | not read | not read | 2026-12-04 |
+| this lane on `5e1958eed`, the landing head | 114,218 | 84,370 | 8,824 | 2026-12-05 |
+
+The three 12-12 rows are the release age, the forge templates and the first release of the list
+spacing. The other readings:
+
+- The coverage reading of 2026-11-25 on `dev` at `3c6260017`: 9,788 tests, of which 2,089 run a
+  product arc that no other test runs; 102 files in which no test does; 61 of them import the
+  product and hold 5,966 line-equivalents, 5.2 percent of the tests. The sample review read the
+  seven largest of the 61 (310 cases, 1,787 physical lines): one removable test of 15 lines, one
+  undecided of 16, no duplicate.
+- The scouting sweep of 2026-12-03 at `1018883ab`: four same-shape test groups, about 32 lines;
+  ten repeated statement runs worth a helper, about 94 lines as an upper bound; and about 216
+  lines of tests that assert one behavior twice and of superseded paths, estimated by judgment.
+  All are physical lines, and none is proved safe to cut.
 
 ## Goals / Non-Goals
 
@@ -20,54 +39,58 @@ Goals:
 
 Non-Goals:
 
-- A product or tools step. The product stands at 84,615 of 90,000 and the tools at 8,847 of
-  10,000.
-- The scouting sweep's removals. Its mechanical part measures about 126 lines, unproved to be
-  safe to cut, and its judgement part (about 216 lines) is planned after the tag.
+- A product or tools step. The table gives both readings.
+- The sweep's removals. They stay input of the next review.
 - The work of the lanes and rows that the space is for.
 
 ## Decisions
 
-1. **One step of 5,000, alone and first in the order of landings.**
+1. **One step of 5,000, in a lane of its own, before the lanes that need the room.**
    - **Rests on:** DR-0010's rule of one reviewed step; DR-0028's finding on a step inside a
-     row; the rehearsal lane's head reading 114,956 of 115,000 on 2026-12-04.
-   - **Considered:** the step inside the rehearsal lane, whose head already sits 44 short of the
-     ceiling; two steps at once.
+     row; the readings above. Either waiting lane fits alone in the 612 that were free on
+     2026-12-04; the second to land does not, and the three rows do not.
+   - **Considered:** the step inside the rehearsal lane; two steps at once.
    - **Chosen because:** a step inside a row puts the budget decision in that row and leaves the
-     others without space, and the lane that lands first needs the room at its own landing.
+     others without space.
    - **Applies to:** the test ceiling only, from 115,000 to 120,000.
-2. **The removal that DR-0010 asks for precedes this Change and lands beside it.**
-   - **Rests on:** the cleanup patch `ec70b6696` of 2026-11-27 (99 files of product and tests:
-     redundant code and parallel implementations), landed by the owner's decision D-41 and
-     shipping with 0.2.0-beta.13; the scouting sweep of 2026-12-03 at `1018883ab`.
+2. **The removal that DR-0010 asks for precedes this Change.**
+   - **Rests on:** the cleanup `ec70b6696` of 2026-11-28 (93 files; the tests from 114,708 to
+     114,308), which the owner placed in the batch of 0.2.0-beta.13 on 2026-11-27; the coverage
+     reading of 2026-11-25 and its sample review; the scouting sweep of 2026-12-03.
    - **Considered:** landing the sweep's mechanical part in this Change.
-   - **Chosen because:** the mechanical part is about 126 lines, a percent of the step, and its
-     same-shape groups and repeated runs still need a test run to prove each cut; the judgement
-     part needs the whole suite's coverage and its review is planned after the tag. The removal
-     that the growing owner owed was made and landed before this record.
-   - **Applies to:** the record's "removed first" section. This Change cuts no test.
-3. **The necessity is stated from measured lane heads and the stacked row reading, not from
-   estimates of unbuilt work.**
-   - **Rests on:** 885 test line-equivalents measured on two lane heads against 612 free; the
-     stacked reading of 2026-12-01 at 227 over; the forge lane's tests not yet measured.
+   - **Chosen because:** its about 126 lines are unproved, and each cut needs a test run to prove
+     it. Proved in full they would not change the result: with the 216 lines of judgment and a
+     review of assertions near one percent of 5,966, removal stays under 450, where the measured
+     work is 1,215 over the free space.
+   - **Applies to:** the record's parts on the review, the removal and the second search. This
+     Change cuts no test.
+3. **The necessity is stated from measured heads and stacked patches, not from estimates of
+   unbuilt work.**
+   - **Rests on:** 1,827 line-equivalents (568, 941 and 318) against 612 free on 2026-12-04, and
+     against 782 free at the landing head.
    - **Considered:** adding an estimate of the forge lane's tests.
-   - **Chosen because:** the two measured heads alone already exceed the free space, so the
-     step's necessity does not rest on an estimate.
-   - **Applies to:** the figure in DR-0040. It is no budget for any lane, and each lane is
+   - **Chosen because:** the measured work alone exceeds the free space by more than removal can
+     return.
+   - **Applies to:** the figures in DR-0039. They are no budget for any lane, and each lane is
      measured again when it enters.
-4. **The record is DR-0040.**
-   - **Rests on:** DR-0031's one-form rule; DR-0039 is held by the peer lane's record
-     `docs/decisions/dr-0039-peer-accepted-history-in-a-merge.md`, authored on 2026-11-30 in
-     that lane and landing with the 12-12 batch.
-   - **Considered:** taking DR-0039 and renumbering the peer record at its landing.
-   - **Chosen because:** a number is assigned when a record is authored; renumbering an accepted
-     record in another lane would edit work this lane does not own.
-   - **Applies to:** `docs/decisions/README.md` and the relations of both records.
+4. **The record is DR-0039.**
+   - **Rests on:** the Docs Registry: a record takes the highest number in the directory plus
+     one when it is committed in its lane, no number is reserved, and of two lanes that take one
+     number the one that lands second takes the next. `dev` holds DR-0038 as its highest.
+   - **Considered:** DR-0040, with an index row that says why 0039 has no file. This Change first
+     took that form, because the lane `peer-accepted-history` committed a record under 0039 on
+     2026-11-30 and has not landed.
+   - **Chosen because:** that form reserves a number for a lane that has not landed, which the
+     registry rules out. This lane lands first and takes 0039; the peer lane takes the next
+     number at its landing.
+   - **Applies to:** the record's file name and identity, `docs/decisions/README.md`, and the
+     marks in DR-0033.
 
 ## Risks / Trade-offs
 
-- The space is shared: a lane that grows takes from the others. DR-0040 names the revisit point
+- The space is shared: a lane that grows takes from the others. DR-0039 names the revisit point
   at 118,000.
-- The step is not expected to hold 0.2.0 and beyond: the forge lane, the 12-12 rows and later
-  batches follow.
-- The scouting sweep's judgement part is unproved; the next review reads coverage by test.
+- The step is not expected to hold 0.2.0 and what follows it; DR-0039 says so.
+- The sweep's lines and the review of assertions are unproved; the next review starts from them.
+- The lane waited a day behind the supply refresh and the move to Python 3.14. Its readings were
+  taken again at the landing head, and the record states both.

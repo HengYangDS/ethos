@@ -5,16 +5,22 @@
 - [x] 1.1 Set the test ceiling to 120,000 in `.config/checks/format-selection/policy.toml`, and
       read the enforced ceilings back. Done when the source-budget measure reports `python_tests`
       120000 with no gap at this head.
-- [x] 1.2 Record the necessity review in DR-0040 in the form, mark DR-0033, index the record in
+- [x] 1.2 Record the necessity review in DR-0039 in the decision-record form of the Docs Registry,
+      mark DR-0033 in its front matter and at its step and its revisit point, index the record in
       `docs/decisions/README.md`, and mark DR-0033's row. Done when the decision registry reports
       no gap and Prettier and Vale accept the records, the index and this Change.
 
 ## 2. Lane only
 
-- [x] 2.1 Measure the three ceilings at the lane head. Done when the reading states them and
-      DR-0040's figures match it or are corrected to it.
+- [x] 2.1 Measure the three ceilings at the lane head. Done when the design's table states the
+      reading with its commit and day, and DR-0039's figures match it.
 - [x] 2.2 Pass the source-budget gate with the new ceiling. Done when the lane's report passes
       with no gap.
 - [x] 2.3 Pass the pre-check and readiness at the committed head. Done when each passes.
-- [ ] 2.4 Queue the full proof at the committed head under one host ticket and record its result.
-      Done when the proof passes.
+
+## Workflow follow-up
+
+- The lane's full proof runs on the archived head, alone in its host ticket, and the landing admits
+  it. It is no task box: a box that only the proof can tick would keep the Change from its archive.
+- The lane `peer-accepted-history` renumbers its record from 0039 to the next free number when it
+  lands, by the Docs Registry's rule for two lanes that took one number.

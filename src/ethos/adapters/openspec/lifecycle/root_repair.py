@@ -42,24 +42,10 @@ def _template_relocation(
     if proposal is None:
         return {}
     source, destination, configuration = proposal
-    profile = load_repository_profile(root)
-    policy = profile.declaration.openspec if profile.declaration is not None else None
-    gaps = accepted_spec_root_gaps(root / "openspec/specs", policy=policy)
-    repaired_gap = f"openspec_specs_root_entry_unexpected:{PurePosixPath(source).name}"
+    gaps, repaired_gap = _repaired_specs_root_gap(root, source)
     if repaired_gap not in gaps:
         return {}
-    paths = run_git(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z").stdout
-    files, documents = {}, {}
-    for path in filter(None, paths.split("\0")):
-        candidate = root / path
-        if not candidate.exists() and not candidate.is_symlink():
-            continue
-        regular = S_ISREG(candidate.lstat().st_mode) and candidate.resolve().is_relative_to(
-            root.resolve()
-        )
-        files[path] = "100644" if regular else "120000"
-        if regular and candidate.suffix == ".md":
-            documents[path] = candidate.read_text(encoding="utf-8")
+    files, documents = _tree_with_documents(root)
     if source not in documents:
         return {}
     after_files = {path: mode for path, mode in files.items() if path != source}
@@ -72,13 +58,9 @@ def _template_relocation(
         moves={source: destination},
         reference_targets=(source,),
     )
-    expected: dict[str, str | None] = {source: None, destination: relocated.pop(destination)}
-    expected.update({path: text for path, text in relocated.items() if text != documents[path]})
-    if dict(postimages) != expected or any(
-        S_IMODE((postimage_root / path).lstat().st_mode)
-        != S_IMODE((root / (source if path == destination else path)).lstat().st_mode)
-        for path, text in expected.items()
-        if text is not None
+    expected = _expected_relocation(source, destination, documents, relocated)
+    if dict(postimages) != expected or not _postimage_modes_preserved(
+        root, postimage_root, source=source, destination=destination, expected=expected
     ):
         return {}
     # Native shape checks root members independently. This exact move removes one
@@ -112,10 +94,7 @@ def _placeholder_removal(root: Path, postimages: Mapping[str, str | None]) -> di
         or member.stat().st_size
     ):
         return {}
-    profile = load_repository_profile(root)
-    policy = profile.declaration.openspec if profile.declaration is not None else None
-    gaps = accepted_spec_root_gaps(root / "openspec/specs", policy=policy)
-    repaired_gap = f"openspec_specs_root_entry_unexpected:{PurePosixPath(source).name}"
+    gaps, repaired_gap = _repaired_specs_root_gap(root, source)
     if repaired_gap not in gaps:
         return {}
     return {
@@ -127,6 +106,58 @@ def _placeholder_removal(root: Path, postimages: Mapping[str, str | None]) -> di
         "configuration_digest": official_config_report(root)["input_digest"],
         "evidence_boundary": "exact_empty_placeholder_removal_and_unchanged_root_members",
     }
+
+
+def _repaired_specs_root_gap(root: Path, source: str) -> tuple[list[str], str]:
+    """Return every accepted specs-root gap and the one this member's repair would remove."""
+    profile = load_repository_profile(root)
+    policy = profile.declaration.openspec if profile.declaration is not None else None
+    gaps = accepted_spec_root_gaps(root / "openspec/specs", policy=policy)
+    return gaps, f"openspec_specs_root_entry_unexpected:{PurePosixPath(source).name}"
+
+
+def _tree_with_documents(root: Path) -> tuple[dict[str, str], dict[str, str]]:
+    """Read every tracked or untracked member's Git mode and every Markdown member's text."""
+    paths = run_git(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z").stdout
+    files: dict[str, str] = {}
+    documents: dict[str, str] = {}
+    for path in filter(None, paths.split("\0")):
+        candidate = root / path
+        if not candidate.exists() and not candidate.is_symlink():
+            continue
+        regular = S_ISREG(candidate.lstat().st_mode) and candidate.resolve().is_relative_to(
+            root.resolve()
+        )
+        files[path] = "100644" if regular else "120000"
+        if regular and candidate.suffix == ".md":
+            documents[path] = candidate.read_text(encoding="utf-8")
+    return files, documents
+
+
+def _expected_relocation(
+    source: str, destination: str, documents: Mapping[str, str], relocated: dict[str, str]
+) -> dict[str, str | None]:
+    """Return the exact postimage the recognized move would leave behind."""
+    expected: dict[str, str | None] = {source: None, destination: relocated.pop(destination)}
+    expected.update({path: text for path, text in relocated.items() if text != documents[path]})
+    return expected
+
+
+def _postimage_modes_preserved(
+    root: Path,
+    postimage_root: Path,
+    *,
+    source: str,
+    destination: str,
+    expected: Mapping[str, str | None],
+) -> bool:
+    """Return whether every written postimage keeps the mode of the member it replaces."""
+    return all(
+        S_IMODE((postimage_root / path).lstat().st_mode)
+        == S_IMODE((root / (source if path == destination else path)).lstat().st_mode)
+        for path, text in expected.items()
+        if text is not None
+    )
 
 
 def _relocation_proposal(

@@ -1,6 +1,7 @@
 """Rebuild readiness reports by count and fixed gap and refuses what an apply could not carry."""
 
 import json
+import os
 import subprocess
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
@@ -34,6 +35,37 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 def _keyed(oid: str) -> str:
     return f'{{ digest = "{digest(rebuild_image("oid", oid))}" }}'
+
+
+def _commit_tree_probe(github: Path) -> str:
+    """Commit an empty tree on the bare peer; name the ambient Git state when it refuses.
+
+    Diagnostic: a proof run reports exit 128 here while the same call passes outside it.
+    The failure prints the command's own stderr and every ambient GIT_ variable so the
+    cause is read rather than guessed. Remove once the cause is understood.
+    """
+    try:
+        return git(
+            github,
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=P",
+            "-c",
+            "user.email=p@example.com",
+            "commit-tree",
+            EMPTY_TREE,
+            "-m",
+            "x",
+        )
+    except subprocess.CalledProcessError as refused:
+        ambient = {key: value for key, value in os.environ.items() if key.startswith("GIT_")}
+        pytest.fail(
+            f"commit-tree refused with exit {refused.returncode}: "
+            f"stdout={refused.stdout!r} stderr={refused.stderr!r} ambient={ambient!r}",
+            pytrace=False,
+        )
+        raise
 
 
 def _declared(ref: str, disposition: str, oid: str, gitlab: str = '"absent"') -> str:
@@ -70,19 +102,7 @@ def test_readiness_reports_by_count_and_index_and_writes_nothing(tmp_path: Path)
     git(repo, "tag", "v0", root)
     git(repo, "push", "-q", "--no-verify", "gitlab", "v0", f"{base}:refs/merge-requests/1/head")
     github = tmp_path / "github.git"
-    stray = git(
-        github,
-        "-c",
-        "commit.gpgsign=false",
-        "-c",
-        "user.name=P",
-        "-c",
-        "user.email=p@example.com",
-        "commit-tree",
-        EMPTY_TREE,
-        "-m",
-        "x",
-    )
+    stray = _commit_tree_probe(github)
     git(github, "update-ref", "refs/pull/2/head", stray)
     tag = _declared("refs/tags/v0", "retire", root, gitlab=_keyed(root))
     _land(repo, base, refs=tag, base=_keyed(base))

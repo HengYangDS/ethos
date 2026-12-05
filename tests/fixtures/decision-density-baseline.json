@@ -48,7 +48,7 @@
   "src/ethos/adapters/mutation/accepted/promotion.py::_candidate_promotion": 16,
   "src/ethos/adapters/mutation/accepted/promotion.py::current_acceptance": 18,
   "src/ethos/adapters/mutation/accepted/release.py::_observe": 20,
-  "src/ethos/adapters/mutation/accepted/release.py::promote_release": 37,
+  "src/ethos/adapters/mutation/accepted/release.py::promote_release": 34,
   "src/ethos/adapters/mutation/carrier_edit.py::_finish": 42,
   "src/ethos/adapters/mutation/carrier_edit.py::_native_patch": 16,
   "src/ethos/adapters/mutation/decision.py::evaluate_mutation": 19,

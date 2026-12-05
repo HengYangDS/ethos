@@ -23,7 +23,7 @@ from ethos.adapters.gates.native.inputs import kept_record_files
 from ethos.adapters.gates.native.inputs import native_configurations
 from ethos.adapters.gates.native.inputs import native_repository_configuration
 from ethos.adapters.gates.native.inputs import quality_inventory_failure
-from ethos.adapters.gates.python_target import carrier_target
+from ethos.adapters.gates.python_target import layout_target
 from ethos.adapters.process import command_outcome
 from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.runtime.filesystem import runtime_scripts
@@ -223,33 +223,27 @@ def _ruff(root: Path, relative: str, content: bytes, files: tuple[str, ...] | No
     configurations = native_configurations(
         root, "ruff", ".config/checks/ruff/ruff.toml", files=listing
     )
-
-    def ruff(*target: str) -> tuple[bytes, ...]:
-        return tuple(
-            _run(
-                root,
-                (
-                    str(find_ruff_bin()),
-                    "format",
-                    "--no-cache",
-                    "--no-respect-gitignore",
-                    "--config",
-                    config,
-                    *target,
-                    "--stdin-filename",
-                    relative,
-                    "-",
-                ),
-                content,
-            )
-            for config in configurations
+    # The repository's own Python version lays out its code; the shipped target is ETHOS's own.
+    target = layout_target(root, listing)
+    rendered = tuple(
+        _run(
+            root,
+            (
+                str(find_ruff_bin()),
+                "format",
+                "--no-cache",
+                "--no-respect-gitignore",
+                "--config",
+                config,
+                *(("--target-version", target) if target else ()),
+                "--stdin-filename",
+                relative,
+                "-",
+            ),
+            content,
         )
-
-    rendered = ruff()
-    if any(value != rendered[0] for value in rendered[1:]):
-        # The repository's own target decides where only the shipped target renders otherwise.
-        target = carrier_target(root, listing)
-        rendered = ruff("--target-version", target) if target else rendered
+        for config in configurations
+    )
     if any(value != rendered[0] for value in rendered[1:]):
         message = f"native_formatter_policy_conflict:{relative}"
         raise ValueError(message)

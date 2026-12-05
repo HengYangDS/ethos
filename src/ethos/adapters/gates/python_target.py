@@ -90,21 +90,26 @@ def _committed(root: Path, tree: str) -> _Tree:
     return _Tree(listing.stdout.decode(errors="surrogateescape").split("\0"), read)
 
 
-def carrier_target(root: Path, paths: tuple[str, ...]) -> str | None:
-    """Return the target-version the working tree's paradigm carrier declares, if it can be read.
+def layout_target(root: Path, paths: tuple[str, ...]) -> str | None:
+    """Return the Python version a working tree's code is laid out for, if it can be read.
 
-    A format run asks only after the shipped and the repository's settings rendered a file
-    differently, so a declaration this reader cannot follow leaves that refusal as it was.
+    The tree's own paradigm carrier decides. A tree whose carrier declares no target-version, or
+    that has no carrier, is laid out at the paradigm's declared default, so the target of the
+    shipped settings, which is ETHOS's own, decides no other tree's layout. A declaration this
+    reader cannot follow returns None, and a disagreement between the renders stays refused.
     """
-    ruff = next(tool for tool in load_repository_paradigm().tool if tool.id == "ruff")
+    paradigm = load_repository_paradigm()
+    ruff = next(tool for tool in paradigm.tool if tool.id == "ruff")
+    declared = next(binding for binding in paradigm.formatter if binding.tool == "ruff").declared
+    default = str(declared["target-version"])
     if ruff.carrier not in paths:
-        return None
+        return default
     view = _Tree(paths, lambda path: (root / path).read_bytes())
     try:
         chained = _chain(view, ruff, ruff.carrier, view.document(ruff.carrier))
     except ValueError, OSError:
         return None
-    return None if chained is None else f"py3{chained[0]}"
+    return default if chained is None else f"py3{chained[0]}"
 
 
 def compatibility_target(root: Path, tree: str, paths: tuple[str, ...]) -> PythonTarget:

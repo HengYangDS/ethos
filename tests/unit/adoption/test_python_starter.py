@@ -48,7 +48,7 @@ def test_python_library_starter_uses_pinned_native_generator(
     assert applied.verdict == "pass"
     pyproject = (target / "pyproject.toml").read_text()
     assert "A verifiable Python library." in pyproject
-    assert 'requires-python = ">=3.14"' in pyproject
+    assert 'requires-python = ">=3.12"' in pyproject
     assert (target / "src/new_project/__init__.py").is_file()
     assert git(target, "status", "--porcelain") == ""
     records = [

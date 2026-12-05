@@ -41,7 +41,7 @@ name: ETHOS CI
         type: string
         default: ""
       qualify_head:
-        description: Qualify this exact commit, the head of the dispatching ref, on every platform and Python version
+        description: Qualify this exact commit, the head of the dispatching ref, on every platform
         required: false
         type: string
         default: ""

@@ -19,6 +19,7 @@ from ethos.adapters.repo.runtime.materialization.node_package_supply import prod
 from ethos.adapters.repo.runtime.materialization.node_package_supply import (
     resolve_node_package_supply,
 )
+from ethos.adapters.repo.runtime.materialization.observer_wheel import observer_wheel
 from ethos.adapters.repo.runtime.materialization.python_environment import observe_python_facts
 from ethos.adapters.repo.runtime.materialization.python_environment import same_python_path
 from ethos.adapters.repo.runtime.selection import SelectedRuntime
@@ -176,10 +177,11 @@ def run_runtime_tool(
 
 
 def invoking_runtime_requirement() -> str | None:
-    """Name the invoking immutable runtime's exact wheel as one hashed direct reference.
+    """Name the observer wheel derived from the invoking immutable runtime's verified wheel.
 
     A source checkout has no immutable wheel and names none. A selected runtime
     whose package wheel is absent or changed refuses instead of naming another.
+    The observer wheel is stored by digest beside the package store, never in it.
     """
     selected = selected_runtime_source(Path(__file__))
     if selected is None:
@@ -188,7 +190,9 @@ def invoking_runtime_requirement() -> str | None:
         wheel = selected_runtime_wheel(selected)
     except OSError as error:
         refuse("hook_runtime_wheel_provenance_missing", cause=error)
-    return f"ethos @ {wheel.as_uri()}#sha256={selected.wheel_sha256}"
+    store = selected.root.parent.parent / "observers"
+    observer, digest = observer_wheel(wheel, store)
+    return f"ethos @ {observer.as_uri()}#sha256={digest}"
 
 
 def _managed_runtime_wheel(source: Path) -> Path | None:

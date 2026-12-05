@@ -74,3 +74,6 @@ table's key set in `src/ethos/contracts/branch/roles.py` with its reader and the
 `docs/reference/command-plane.md`; `CHANGELOG.md`; their tests. No command, operation or request
 field is added. A release tag's probe and an explicit observation make one more listing, and one
 read of a run's jobs for each dispatched run they inspect, only where the binding opts in.
+
+DR-0039 records that the format-selection policy's ceiling for Python tests moves from 115,000 to
+120,000 line-equivalents; that decision lands in the base of this Change.

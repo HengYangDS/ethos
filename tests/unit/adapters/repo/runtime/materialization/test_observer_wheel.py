@@ -129,11 +129,12 @@ def test_a_corrupt_compression_stream_refuses() -> None:
         observer_wheel_bytes(_with_scrambled_first_member(buffer.getvalue()))
 
 
-def test_an_encrypted_member_refuses() -> None:
+@pytest.mark.parametrize("member", ["ethos/__init__.py", "ethos-0.2.0b14.dist-info/METADATA"])
+def test_an_encrypted_member_refuses(member: str) -> None:
     """A member flagged encrypted is refused before any read asks for a password."""
     engine = engine_wheel_bytes("0.2.0b14")
     with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
-        observer_wheel_bytes(_with_encrypted_flag(engine))
+        observer_wheel_bytes(_with_encrypted_flag(engine, member))
 
 
 def test_the_stored_observer_wheel_is_named_by_its_digest(tmp_path: Path) -> None:
@@ -183,26 +184,39 @@ def _without_metadata() -> bytes:
     return buffer.getvalue()
 
 
-def _first_central_record(engine: bytes) -> int:
-    """Return the first central directory record's offset, read from the directory's own trailer."""
+def _central_records(engine: bytes) -> dict[str, tuple[int, int]]:
+    """Return each member's local and central header offsets, read from the archive's records."""
     trailer = engine.rfind(b"PK\x05\x06")
-    return int.from_bytes(engine[trailer + 16 : trailer + 20], "little")
+    offset = int.from_bytes(engine[trailer + 16 : trailer + 20], "little")
+    count = int.from_bytes(engine[trailer + 10 : trailer + 12], "little")
+    records: dict[str, tuple[int, int]] = {}
+    for _record in range(count):
+        name = int.from_bytes(engine[offset + 28 : offset + 30], "little")
+        extra = int.from_bytes(engine[offset + 30 : offset + 32], "little")
+        comment = int.from_bytes(engine[offset + 32 : offset + 34], "little")
+        member = engine[offset + 46 : offset + 46 + name].decode()
+        local = int.from_bytes(engine[offset + 42 : offset + 46], "little")
+        records[member] = (local, offset)
+        offset += 46 + name + extra + comment
+    return records
 
 
-def _with_encrypted_flag(engine: bytes) -> bytes:
-    """Set the encryption flag of the first member in its local and central headers."""
+def _with_encrypted_flag(engine: bytes, member: str) -> bytes:
+    """Set the encryption flag of one member in its local and central headers."""
     data = bytearray(engine)
-    central = _first_central_record(engine)
-    for offset in (6, central + 8):
-        data[offset] |= 1
+    local, central = _central_records(engine)[member]
+    for offset in (local + 6, central + 8):
+        data[offset : offset + 2] = (
+            int.from_bytes(data[offset : offset + 2], "little") | 1
+        ).to_bytes(2, "little")
     return bytes(data)
 
 
 def _with_unsupported_method(engine: bytes) -> bytes:
     """Name a compression method this interpreter lacks in the first member's two headers."""
     data = bytearray(engine)
-    central = _first_central_record(engine)
-    data[8:10] = (99).to_bytes(2, "little")
+    local, central = _central_records(engine)["ethos/__init__.py"]
+    data[local + 8 : local + 10] = (99).to_bytes(2, "little")
     data[central + 10 : central + 12] = (99).to_bytes(2, "little")
     return bytes(data)
 

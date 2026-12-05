@@ -66,7 +66,7 @@ def observer_wheel_bytes(engine: bytes) -> tuple[str, bytes]:
     try:
         with zipfile.ZipFile(io.BytesIO(engine)) as source:
             version = _version(source)
-            entries = [(entry, _entry_bytes(source, entry)) for entry in OBSERVER_ENTRIES]
+            entries = [(entry, _read(source, entry)) for entry in OBSERVER_ENTRIES]
     except (
         KeyError,
         UnicodeDecodeError,
@@ -90,11 +90,11 @@ def observer_wheel_bytes(engine: bytes) -> tuple[str, bytes]:
     return f"ethos-{version}-{_TAG}.whl", buffer.getvalue()
 
 
-def _entry_bytes(source: zipfile.ZipFile, entry: str) -> bytes:
+def _read(source: zipfile.ZipFile, name: str) -> bytes:
     """Read one member, refusing one this derivation cannot read."""
-    if source.getinfo(entry).flag_bits & _ENCRYPTED:
+    if source.getinfo(name).flag_bits & _ENCRYPTED:
         raise refusal(_SOURCE_INVALID)
-    return source.read(entry)
+    return source.read(name)
 
 
 def _version(source: zipfile.ZipFile) -> str:
@@ -106,7 +106,7 @@ def _version(source: zipfile.ZipFile) -> str:
     ]
     if len(names) != 1:
         raise refusal(_SOURCE_INVALID)
-    header = source.read(names[0]).decode("utf-8").split("\n\n", 1)[0]
+    header = _read(source, names[0]).decode("utf-8").split("\n\n", 1)[0]
     fields: dict[str, str] = {}
     for line in header.splitlines():
         key, _, value = line.partition(": ")

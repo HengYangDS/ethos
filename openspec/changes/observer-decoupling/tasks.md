@@ -21,7 +21,9 @@
   builds give one digest, the entries equal the engine wheel's bytes, and every member records
   creator 3. A review widened the source's refusal to every unreadable class (decode, encryption,
   unsupported or corrupt compression) and asked for the fixed creator; a later one pinned each of
-  those classes by a test and pins the creator under a host whose default is 0.
+  those classes by a test and pins the creator under a host whose default is 0; the last one found
+  that the metadata header was read past the encryption guard, so every member read now goes
+  through the one guarded reader and the header's case is tested.
 - [x] 2.2 Make `invoking_runtime_requirement` name the observer wheel. Done when the attempt's
   requirement names a `py3-none-any` wheel with `Requires-Python: >=3.9`, a changed engine wheel
   still refuses before launch, and `selected_runtime_wheel` still finds exactly one wheel under

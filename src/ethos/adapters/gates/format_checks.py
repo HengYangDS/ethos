@@ -17,6 +17,7 @@ from ruff import find_ruff_bin
 
 from ethos.adapters.gates.native.inputs import native_configurations
 from ethos.adapters.gates.native.inputs import native_repository_configuration
+from ethos.adapters.gates.python_target import layout_option
 from ethos.adapters.process import run_command
 from ethos.adapters.process import stream_text
 from ethos.adapters.repo.runtime.materialization.input_resolution import resolve_node_runtime
@@ -140,6 +141,7 @@ def _native_checks(
             )
         )
     if owner == "ruff":
+        target = layout_option(root, files)
         return tuple(
             (
                 str(find_ruff_bin()),
@@ -149,6 +151,7 @@ def _native_checks(
                 "--no-respect-gitignore",
                 "--config",
                 config,
+                *target,
                 "--",
             )
             for config in native_configurations(

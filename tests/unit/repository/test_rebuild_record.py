@@ -1,7 +1,5 @@
 """Version 1 of the rebuild record parses whole, or refuses by a fixed gap that repeats no value."""
 
-from __future__ import annotations
-
 from collections.abc import MutableMapping
 
 import pytest

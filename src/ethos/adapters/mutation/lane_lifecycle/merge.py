@@ -1,7 +1,5 @@
 """Admit native merge continuation from fresh authority and exact repository state."""
 
-from __future__ import annotations
-
 import shlex
 from dataclasses import dataclass
 from pathlib import Path

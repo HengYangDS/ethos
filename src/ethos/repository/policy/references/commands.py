@@ -1,7 +1,5 @@
 """Shell command references for product-binding closure extraction."""
 
-from __future__ import annotations
-
 import re
 import shlex
 from dataclasses import dataclass

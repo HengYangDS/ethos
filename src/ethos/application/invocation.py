@@ -4,8 +4,6 @@ The invocation is also the one producer of a step's `inputs`: a result that cont
 actor's instruction names the actor's flag as the value only the agent can choose.
 """
 
-from __future__ import annotations
-
 import shlex
 from functools import wraps
 from pathlib import Path

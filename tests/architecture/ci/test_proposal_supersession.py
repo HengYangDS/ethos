@@ -1,7 +1,5 @@
 """A newer push supersedes the earlier run of its proposal or request; no other run is cancelled."""
 
-from __future__ import annotations
-
 from typing import Any
 
 import yaml

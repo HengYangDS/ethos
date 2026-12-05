@@ -1,7 +1,5 @@
 """Missing coordination can be reacquired without altering retained work."""
 
-from __future__ import annotations
-
 import shlex
 import sqlite3
 import tomllib

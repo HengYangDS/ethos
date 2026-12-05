@@ -1,7 +1,5 @@
 """Resolve concrete Python import targets to their defining owners and enforce visibility."""
 
-from __future__ import annotations
-
 import ast
 import symtable
 from contextlib import suppress
@@ -57,7 +55,7 @@ def private_import_findings(
             elif isinstance(node, ast.ImportFrom):
                 try:
                     origin = resolve_name("." * node.level + (node.module or ""), package)
-                except (ImportError, ValueError):
+                except ImportError, ValueError:
                     findings.append({"gap": f"module_layout_import_unresolved:{rel}:{node.lineno}"})
                     continue
                 targets = (

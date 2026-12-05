@@ -1,7 +1,5 @@
 """A suite leg repeats the suite through the shipped probe and fails with it."""
 
-from __future__ import annotations
-
 import os
 import sys
 from contextlib import contextmanager

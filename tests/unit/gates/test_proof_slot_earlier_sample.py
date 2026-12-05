@@ -1,7 +1,5 @@
 """A calm load sample from before the readiness gates is the first of the two that admit a proof."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

@@ -1,7 +1,5 @@
 """Resolve immutable wheel, project, interpreter, and build-tool inputs."""
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

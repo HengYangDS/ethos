@@ -10,7 +10,7 @@ import "strings"
 		release_branch:  string & =~"^[a-z][a-z0-9-]*$"
 		report_path:     *"build/evidence/ci/verification.json" | string & =~"^build/evidence/ci/[a-z0-9-]+[.]json$"
 		timeout_minutes: int & >=1 & <=120
-		evidence_paths: *[] | [...string & =~"^build/evidence/[a-zA-Z0-9][a-zA-Z0-9._/-]*$" & !~"(^|/)[.][.](/|$)"]
+		evidence_paths:  *[] | [...string & =~"^build/evidence/[a-zA-Z0-9][a-zA-Z0-9._/-]*$" & !~"(^|/)[.][.](/|$)"]
 		supply: {
 			mise_version: string & =~"^[0-9]{4}[.][0-9]+[.][0-9]+$"
 			checks: {
@@ -21,16 +21,16 @@ import "strings"
 		github?: runners: [string, ...string]
 		gitlab?: {
 			offline_candidate_variable: *"ETHOS_OFFLINE_CANDIDATE" | string & =~"^[A-Za-z_][A-Za-z0-9_]*$"
-			stages: *["verify"] | ["verify", ...string]
-			variables: *{} | {[Name=string & =~"^[A-Za-z_][A-Za-z0-9_]*$"]: string}
-			runners: [Name=string]: {
-				system: "linux" | "macos"
-				review_tags: [string, ...string]
-				protected_tags: [string, ...string]
+			stages:                     *["verify"] | ["verify", ...string]
+			variables:                  *{} | {[string & =~"^[A-Za-z_][A-Za-z0-9_]*$"]: string}
+			runners: [string]: {
+				system:          "linux" | "macos"
+				review_tags:     [string, ...string]
+				protected_tags:  [string, ...string]
 				image?:          string & =~"@sha256:[0-9a-f]{64}$"
 				resource_group?: string & !=""
-				preparation: *[] | [...string & !=""]
-				variables: *{} | {[Name=string & =~"^[A-Za-z_][A-Za-z0-9_]*$"]: string}
+				preparation:     *[] | [...string & !=""]
+				variables:       *{} | {[string & =~"^[A-Za-z_][A-Za-z0-9_]*$"]: string}
 			}
 		}
 	}
@@ -51,7 +51,7 @@ import "strings"
 	let githubJob = {
 		"runs-on":         "${{ matrix.os }}"
 		"timeout-minutes": int
-		strategy: {"fail-fast": false, matrix: os: policy.github.runners}
+		strategy:          {"fail-fast": false, matrix: os: policy.github.runners}
 		steps: [{
 			uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 			with: {
@@ -92,14 +92,14 @@ import "strings"
 				}
 				permissions: contents: "read"
 				jobs: {
-					[Name=string]: _
-					verify: githubJob & {"timeout-minutes": policy.timeout_minutes}
+					[string]: _
+					verify:   githubJob & {"timeout-minutes": policy.timeout_minutes}
 				}
 			}
 		}
 		if policy.gitlab != _|_ {
 			gitlab: {
-				[Name=string]: _
+				[string]: _
 				workflow: rules: [{
 					if: "\(offlineCandidate) && $CI_COMMIT_REF_PROTECTED == \"true\" && ($CI_COMMIT_BRANCH == \"\(policy.accepted_branch)\" || $CI_COMMIT_BRANCH == \"\(policy.release_branch)\") && ($CI_PIPELINE_SOURCE == \"api\" || $CI_PIPELINE_SOURCE == \"web\")"
 				}, {if: offlineCandidate, when: "never"}, {if: "$CI_PIPELINE_SOURCE == \"merge_request_event\""}, {
@@ -120,15 +120,18 @@ import "strings"
 							if runner.resource_group != _|_ {resource_group: runner.resource_group}
 							if trust == "review" {rules: reviewRules}
 							if trust == "protected" {rules: sourceRules}
+
 							// Kept in a comprehension: its place among a job's keys in every generated file
 							// follows from that, and a tracked file must still equal the model's output.
-							if true {before_script: [
-								for command in runner.preparation {command},
-								"mise install --locked --jobs=1",
-								for command in policy.supply.checks.gitlab {command},
-								"mkdir -p build/evidence/ci",
-							]}
-							script: [invocation]
+							if true {
+								before_script: [
+									for command in runner.preparation {command},
+									"mise install --locked --jobs=1",
+									for command in policy.supply.checks.gitlab {command},
+									"mkdir -p build/evidence/ci",
+								]
+							}
+							script:    [invocation]
 							artifacts: {when: "always", paths: evidence, expire_in: "\(artifactRetentionDays) days"}
 						}
 					}

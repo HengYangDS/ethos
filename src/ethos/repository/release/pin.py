@@ -4,8 +4,6 @@ Pure functions over text; standard library and `packaging` only, so every layer 
 path may import it.
 """
 
-from __future__ import annotations
-
 import re
 import tomllib
 from typing import Any

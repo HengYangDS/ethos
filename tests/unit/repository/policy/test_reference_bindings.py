@@ -1,7 +1,5 @@
 """Observe Python references through import binding, lexical scope and program point."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

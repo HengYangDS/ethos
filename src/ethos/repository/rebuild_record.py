@@ -8,8 +8,6 @@ prefixes. An original is named by ID only when it is signed, else by the keyed d
 names a field or an index, never a value.
 """
 
-from __future__ import annotations
-
 import tomllib
 from typing import Annotated
 from typing import Literal

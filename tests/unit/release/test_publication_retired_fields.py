@@ -1,7 +1,5 @@
 """The publication declaration names peers only; retired fields refuse until repaired."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

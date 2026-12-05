@@ -1,7 +1,5 @@
 """One blank-line rule for Markdown list items, decided from the CommonMark structure."""
 
-from __future__ import annotations
-
 import pytest
 from markdown_it import MarkdownIt
 

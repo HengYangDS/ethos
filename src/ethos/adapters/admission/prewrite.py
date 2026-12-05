@@ -1,7 +1,5 @@
 """Fresh repository write admission over authority, origin and exact effects."""
 
-from __future__ import annotations
-
 import dataclasses
 from pathlib import Path
 from typing import TYPE_CHECKING

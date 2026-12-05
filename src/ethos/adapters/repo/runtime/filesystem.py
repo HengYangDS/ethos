@@ -1,7 +1,5 @@
 """Filesystem boundary checks for content-addressed runtime generations."""
 
-from __future__ import annotations
-
 import os
 import shutil
 import stat

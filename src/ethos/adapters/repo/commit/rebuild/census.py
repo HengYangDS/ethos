@@ -6,8 +6,6 @@ trailers. Each class of refs counts every object its refs reach once, by form on
 written; a feed the clone cannot know leaves the counts `unknown`, with the feed's own gaps.
 """
 
-from __future__ import annotations
-
 from collections import Counter
 from typing import TYPE_CHECKING
 

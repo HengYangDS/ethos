@@ -1,7 +1,5 @@
 """Rebuild readiness reports by count and fixed gap and refuses what an apply could not carry."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from types import SimpleNamespace

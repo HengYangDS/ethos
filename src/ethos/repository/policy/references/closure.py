@@ -1,7 +1,5 @@
 """Close observed product references against positive native ownership."""
 
-from __future__ import annotations
-
 import fnmatch
 import posixpath
 import re

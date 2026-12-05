@@ -1,7 +1,5 @@
 """Within one application invocation, Git reads one immutable object once."""
 
-from __future__ import annotations
-
 import sys
 from contextlib import nullcontext
 from types import SimpleNamespace

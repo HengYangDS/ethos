@@ -1,7 +1,5 @@
 """Shared owned divergent-lane setup for retirement observation and recovery cases."""
 
-from __future__ import annotations
-
 import pytest
 
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease

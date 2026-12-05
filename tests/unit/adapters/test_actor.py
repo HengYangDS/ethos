@@ -1,7 +1,5 @@
 """One owner reads the process actor, strips it, and supplies the local default."""
 
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 

@@ -1,7 +1,5 @@
 """The quality fixture's sessions run in the repository's environment, so both locks agree."""
 
-from __future__ import annotations
-
 import tomllib
 from pathlib import Path
 

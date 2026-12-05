@@ -1,7 +1,5 @@
 """Reverse candidate CAS requires the prior destination's own fresh proof."""
 
-from __future__ import annotations
-
 import json
 from subprocess import CompletedProcess
 from typing import TYPE_CHECKING

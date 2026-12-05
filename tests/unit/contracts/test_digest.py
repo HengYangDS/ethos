@@ -1,7 +1,5 @@
 """Hexadecimal identities are checked one way: lowercase digits of the declared lengths."""
 
-from __future__ import annotations
-
 import pytest
 
 from ethos.contracts.digest import is_object_id

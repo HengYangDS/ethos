@@ -1,7 +1,5 @@
 """Bind active Change artifacts to the templates the official OpenSpec CLI resolves."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import Any
 
@@ -108,5 +106,5 @@ def _markdown(path: Path, *, root: Path | None) -> str | None:
         if not resolved.is_file() or resolved.stat().st_size > _MAX_MARKDOWN_BYTES:
             return None
         return resolved.read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         return None

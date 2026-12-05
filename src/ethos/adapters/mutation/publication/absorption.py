@@ -4,8 +4,6 @@ The names only lead to the existing retirement probe, which observes every fact 
 deletion, so this listing grants nothing.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import ethos.adapters.repo.git as git
@@ -62,5 +60,5 @@ def absorbed_proposals(
 def _preserved(root: Path, tip: str, head: str) -> bool:
     try:
         return report_verdict(accepted_contribution(root, tip, head)) == "pass"
-    except (git.GitExecutionError, OSError, ValueError):
+    except git.GitExecutionError, OSError, ValueError:
         return False

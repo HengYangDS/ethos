@@ -1,7 +1,5 @@
 """Expose official OpenSpec artifacts from one exact Git tree."""
 
-from __future__ import annotations
-
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path

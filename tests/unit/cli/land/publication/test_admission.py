@@ -1,7 +1,5 @@
 """Source, role and introduced-range admission through public publication surfaces."""
 
-from __future__ import annotations
-
 import hashlib
 import subprocess
 from pathlib import Path

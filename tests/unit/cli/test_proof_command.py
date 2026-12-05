@@ -1,7 +1,5 @@
 """Preserve proof resolution failures and reuse one resolved repository context."""
 
-from __future__ import annotations
-
 from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime

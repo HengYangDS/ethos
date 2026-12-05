@@ -1,7 +1,5 @@
 """Proof is an application operation: it returns the result that `ethos prove` renders."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

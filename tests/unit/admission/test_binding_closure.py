@@ -1,7 +1,5 @@
 """Trace native declarations and cross-carrier references without inventing owners."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

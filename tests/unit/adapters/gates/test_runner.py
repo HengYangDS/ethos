@@ -1,7 +1,5 @@
 """Native gate execution preserves declared identity and provider verdicts."""
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess

@@ -1,7 +1,5 @@
 """Official OpenSpec projection is the sole input to Commitment compilation."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import shutil

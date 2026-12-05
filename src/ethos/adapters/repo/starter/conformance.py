@@ -4,8 +4,6 @@ Formation authors only the carriers that no paradigm repair writes, applies the 
 repairs, and checks the composed candidate with Git's line endings, as its first proof will.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import run_git

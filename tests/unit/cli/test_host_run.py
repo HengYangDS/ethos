@@ -1,7 +1,5 @@
 """`ethos host run` admits one heavy command host-wide and returns its exit status unchanged."""
 
-from __future__ import annotations
-
 import json
 import os
 import sys

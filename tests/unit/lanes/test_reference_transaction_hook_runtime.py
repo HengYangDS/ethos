@@ -1,7 +1,5 @@
 """Installed reference-transaction runtime and fail-closed integration."""
 
-from __future__ import annotations
-
 import io
 import json
 import os

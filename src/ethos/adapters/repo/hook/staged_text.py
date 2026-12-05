@@ -6,8 +6,6 @@ docstring once that obligation is armed. A commit is refused for the bytes that 
 paradigm would refuse.
 """
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 

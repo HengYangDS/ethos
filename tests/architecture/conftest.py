@@ -1,7 +1,5 @@
 """Read the hosted CI projections and the inputs they compile from once per architecture module."""
 
-from __future__ import annotations
-
 import tomllib
 from pathlib import Path
 from typing import Any

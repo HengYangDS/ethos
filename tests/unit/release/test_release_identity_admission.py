@@ -1,7 +1,5 @@
 """Admit exact release identities and reject conflicts or unsafe package stores."""
 
-from __future__ import annotations
-
 import hashlib
 from datetime import UTC
 from datetime import datetime

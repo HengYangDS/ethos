@@ -1,7 +1,5 @@
 """Native complete-scope observation, cancellation and freshness."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

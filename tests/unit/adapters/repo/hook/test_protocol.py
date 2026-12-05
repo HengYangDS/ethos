@@ -1,7 +1,5 @@
 """Native hook protocol must not initialize unused authority or command dispatch."""
 
-from __future__ import annotations
-
 import json
 import platform
 import subprocess

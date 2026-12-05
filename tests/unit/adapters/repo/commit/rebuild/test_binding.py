@@ -1,7 +1,5 @@
 """A rebuild record binds to its repository, its key and its originals, or refuses by fixed gap."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

@@ -1,7 +1,5 @@
 """Generation lifetime follows operational dependencies, not historical text."""
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess

@@ -1,7 +1,5 @@
 """Admit commits only through the exact staged native policy closure."""
 
-from __future__ import annotations
-
 import subprocess
 from io import StringIO
 from types import SimpleNamespace

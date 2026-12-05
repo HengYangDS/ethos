@@ -1,7 +1,5 @@
 """One offline acceptance effect owns package lifecycle execution and its receipt."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os

@@ -1,7 +1,5 @@
 """Activate and retire Git-common hook/runtime generations."""
 
-from __future__ import annotations
-
 import shutil
 import sqlite3
 import sys
@@ -349,7 +347,7 @@ def materialize_hook_launchers(generations: Path) -> Path:
         try:
             staging.rename(target)
             require_hook_projection(target, contract)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             if target.is_dir():
                 shutil.rmtree(target)
             if had_target and backup.is_dir():

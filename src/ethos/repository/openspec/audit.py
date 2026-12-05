@@ -1,7 +1,5 @@
 """Audit official intent carriers and reject invalid shapes or lost obligations."""
 
-from __future__ import annotations
-
 import json
 import re
 import tomllib
@@ -236,7 +234,7 @@ def _regular_repository_file(root: Path, path: Path) -> bool:
             if current.is_symlink():
                 return False
         return path.is_file() and path.resolve().is_relative_to(root.resolve())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
 
 
@@ -254,7 +252,7 @@ def _valid_metadata(path: Path) -> bool:
             else yaml.safe_load(text)
         )
         return isinstance(payload, dict) and bool(payload)
-    except (OSError, UnicodeError, ValueError, yaml.YAMLError):
+    except OSError, UnicodeError, ValueError, yaml.YAMLError:
         return False
 
 

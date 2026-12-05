@@ -1,7 +1,5 @@
 """Select exact accepted release refs through the existing native Git transaction."""
 
-from __future__ import annotations
-
 import json
 import shlex
 import shutil

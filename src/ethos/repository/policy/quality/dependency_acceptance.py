@@ -1,7 +1,5 @@
 """Interpret exact native findings and bounded permission without executing an audit."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import sys
@@ -337,7 +335,7 @@ def interpret_native_audit(
     try:
         raw = json.loads(output)
         dependencies, findings = (_python_counts if ecosystem == "python" else _npm_counts)(raw)
-    except (KeyError, TypeError, ValueError, AttributeError):
+    except KeyError, TypeError, ValueError, AttributeError:
         if ecosystem == "npm" and exit_code and _npm_advisory_request_failed(output):
             return "unknown", "advisory_request_failed", {}
         return "unknown", "native_output_invalid", {}

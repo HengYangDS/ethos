@@ -1,7 +1,5 @@
 """Landing binds the intent that its admitted proof carries."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import Any
 

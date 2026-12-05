@@ -1,7 +1,5 @@
 """Keep native Node identity, bytes, platform and extraction within one contract."""
 
-from __future__ import annotations
-
 import hashlib
 import io
 import platform

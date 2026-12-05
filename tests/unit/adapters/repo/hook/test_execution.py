@@ -1,7 +1,5 @@
 """Tests for the concrete semantic owner named by this module path."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import shutil
@@ -316,11 +314,13 @@ def test_pre_commit_requires_only_selected_capabilities_to_prove_clean(
 ) -> None:
     """Native hook checks exact index bytes and preserves unselected working content.
 
-    Without a tracked Ruff carrier, the shipped Ruff settings check the staged Python.
+    Without a tracked Ruff carrier, the shipped Ruff settings check the staged Python at the
+    paradigm's default target, where an except tuple keeps its parentheses.
     """
     staged = repo / "change.py"
     valid = capability in {"staged-valid", "absent-valid"}
-    staged.write_text("VALUE = 1\n" if valid else "VALUE=1\n")
+    clean = "try:\n    pass\nexcept (ValueError, TypeError):\n    pass\n"
+    staged.write_text(clean if valid else "VALUE=1\n")
     assert git_process(repo, "add", "change.py").returncode == 0
     monkeypatch.setattr(hook_runtime, "current_runtime", lambda _common: None)
     monkeypatch.setattr(

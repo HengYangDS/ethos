@@ -1,7 +1,5 @@
 """File-based adapters for optional external identity and enforcement receipts."""
 
-from __future__ import annotations
-
 import json
 import os
 import shutil
@@ -44,7 +42,7 @@ _SYSTEM_PROVIDER_CONFIGS = (
 def _read_mapping(path: Path, gap: str) -> tuple[dict[str, Any], str]:
     try:
         payload = json.loads(path.resolve().read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         return {}, gap
     if not isinstance(payload, dict):
         return {}, gap
@@ -104,7 +102,7 @@ def _is_protected_from_current_identity(path: Path) -> bool:
                 remaining = list(destination.parts[1:])
                 continue
             current = node
-    except (OSError, ValueError, NotImplementedError):
+    except OSError, ValueError, NotImplementedError:
         return False
     return True
 
@@ -211,7 +209,7 @@ def verify_independent_receipt_signature(
                 check=False,
                 timeout=seconds("probe"),
             )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         return False
     return completed.returncode == 0
 

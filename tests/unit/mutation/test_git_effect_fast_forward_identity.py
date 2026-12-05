@@ -5,8 +5,6 @@ joins that line in the effect that fast-forwards the accepted branch over it. Ev
 pre-state keeps the refusal, and a recorded effect is read by the accepted head of its reading.
 """
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 from typing import Any

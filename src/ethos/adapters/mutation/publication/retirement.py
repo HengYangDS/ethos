@@ -5,8 +5,6 @@ a closed review, that still reaches the exact tip. Landing resets the candidate 
 candidate retains nothing.
 """
 
-from __future__ import annotations
-
 import json
 import shlex
 import subprocess
@@ -170,7 +168,7 @@ def observe_proposal_review(
         result.update(
             verdict="block" if rows else "pass", state="open" if rows else "closed", reviews=rows
         )
-    except (ValueError, OSError, subprocess.TimeoutExpired):
+    except ValueError, OSError, subprocess.TimeoutExpired:
         pass
     return result
 
@@ -299,7 +297,7 @@ def _retirement_role(root: Path, policy: BranchRolePolicy, target_ref: str, old:
     try:
         text = committed_file_text(root, old, binding_path("workspace"))
         names, prefix = legacy_role_names(text), legacy_proposal_prefix(text)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return role
     branch = target_ref.removeprefix("refs/heads/")
     legacy = branch in names.values() or bool(prefix and branch.startswith(prefix))

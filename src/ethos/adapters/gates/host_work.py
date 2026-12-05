@@ -8,8 +8,6 @@ mark that can be read has an unknown owner: no run takes it over, and no reader 
 residue.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -37,7 +35,7 @@ def work_owner(directory: Path) -> str:
     """The owner that a work directory's mark declares; empty when no mark can be read."""
     try:
         marked = json.loads((directory / MARK).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return ""
     owner = marked.get("owner") if isinstance(marked, dict) else None
     return owner if isinstance(owner, str) else ""

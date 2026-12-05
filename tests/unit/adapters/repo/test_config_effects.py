@@ -1,7 +1,5 @@
 """Tests for the concrete semantic owner named by this module path."""
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 from typing import Any

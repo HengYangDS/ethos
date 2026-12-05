@@ -1,7 +1,5 @@
 """Pre-state revisions keep their historical identity; produced revisions meet today's schema."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

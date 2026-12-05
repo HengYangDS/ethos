@@ -130,7 +130,7 @@ def admit_ref_transaction(root: Path, request: RefTransactionRequest) -> EthosRe
     branch = ref.removeprefix("refs/heads/")
     try:
         policy = resolve_ref_move_policy(root, ref, old, new)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         report: dict[str, object] = {
             "verdict": "block",
             "state": "blocked",

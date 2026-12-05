@@ -10,8 +10,6 @@ those trailers. A gitlink has no bytes to read, and text keeps every byte throug
 scanned bytes: each commit's and tag's header and each tree's entry names.
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING

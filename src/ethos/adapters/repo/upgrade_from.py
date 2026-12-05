@@ -17,8 +17,6 @@ time. No repository's path leaves this module. The subjects are ordered by their
 that no bump dates come last, in the order in which their records are read.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from packaging.version import Version
@@ -82,7 +80,7 @@ def read_subjects(root: Path) -> tuple[list[predecessors.Subject], int, int]:
     for common in sorted(item for item in commons if item.as_posix() != own):
         try:
             found = _subject(common)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             found = []
         subjects += found
         unread += not found
@@ -96,7 +94,7 @@ def _selection(common: Path) -> str | None:
         if named_runtime(common, "CURRENT") is None:
             return ""
         build = current_runtime(common).build
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     development = Version(build.distribution_version).is_devrelease
     return build.distribution_version if development else build.product_version

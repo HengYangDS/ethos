@@ -1,12 +1,11 @@
 """Invoke product-owned gate verifiers against one exact native observation."""
 
-from __future__ import annotations
-
 import importlib
 import inspect
 import json
 import subprocess
 import traceback
+from annotationlib import Format
 from collections.abc import Callable
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -331,7 +330,10 @@ def _provider_report(
 ) -> Mapping[str, object]:
     module_name, _, attribute = provider_target(reference).partition(":")
     provider = getattr(importlib.import_module(module_name), attribute)
-    parameters = inspect.signature(provider).parameters
+    # A provider declares only the parameters this router may pass. Its annotations are read as
+    # forward references: a name imported only for type checking is unresolved at run time, and
+    # evaluating it would refuse a provider that Python 3.14 loads and runs perfectly well.
+    parameters = inspect.signature(provider, annotation_format=Format.FORWARDREF).parameters
     kwargs: dict[str, object] = {}
     if "attempt_root" in parameters:
         # The provider calls it where it opens its directory: declaring the parameter is not a
@@ -372,7 +374,7 @@ def assert_provider_execution_source(root: Path, gates: tuple[Gate, ...]) -> Non
         head = current_tracked_head(root)
         if head == identity.source_commit and current_tree(root, head) == identity.source_tree:
             return
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+    except OSError, RuntimeError, ValueError, subprocess.SubprocessError:
         pass
     gate_id, reference = bound[0]
     message = f"gate_provider_source_mismatch:{gate_id}:{reference}"

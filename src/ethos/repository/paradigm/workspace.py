@@ -7,8 +7,6 @@ no reader consults. Each gap names the declaration and its removal; an accepted
 fast-forward mirror instead names its move to the release binding.
 """
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 

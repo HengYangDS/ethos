@@ -1,7 +1,5 @@
 """The TOML that ETHOS writes into a governed repository takes the shipped Taplo layout."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

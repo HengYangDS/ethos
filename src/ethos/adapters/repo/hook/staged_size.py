@@ -4,8 +4,6 @@ The measure and the resolved ceiling are the paradigm report's, so a commit is r
 bytes that readiness would refuse later.
 """
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 

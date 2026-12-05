@@ -1,7 +1,5 @@
 """Formed-repository acceptance binds observations to the installed effect."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

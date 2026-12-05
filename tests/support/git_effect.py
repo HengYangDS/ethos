@@ -1,7 +1,5 @@
 """Native repository, CAS and proof inputs for Git effect boundary tests."""
 
-from __future__ import annotations
-
 import hashlib
 from datetime import UTC
 from datetime import datetime

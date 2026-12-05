@@ -1,7 +1,5 @@
 """Retirement receipts bind exact repository, reviewed content and request identity."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import pathlib

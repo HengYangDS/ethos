@@ -1,7 +1,5 @@
 """The armed reference-transaction hook admits the first accepted branch and nothing beside it."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

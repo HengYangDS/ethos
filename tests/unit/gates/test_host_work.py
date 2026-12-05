@@ -1,7 +1,5 @@
 """A holder of a host ticket marks the scratch root it makes with its owner."""
 
-from __future__ import annotations
-
 import errno
 import os
 from contextlib import nullcontext

@@ -1,7 +1,5 @@
 """Observe exact native producer and locked upstream bytes without accepting labels."""
 
-from __future__ import annotations
-
 import base64
 import hashlib
 import io

@@ -9,10 +9,10 @@ minimum_release_age = "24h"
 not_found_system_fallback = false
 idiomatic_version_file_enable_tools = []
 [tools]
-node = "26.13.1"
+node = "26.14.0"
 python = "3.14.10"
-uv = "0.13.10"
-cue = "0.17.1"
+uv = "0.13.12"
+cue = "0.18.0"
 go = "1.27.4"
 "github:rhysd/actionlint" = "1.7.12"
 "github:boyter/scc" = "4.1.0"

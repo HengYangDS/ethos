@@ -1,7 +1,5 @@
 """Exercise starter evolution planning, provenance, and public admission."""
 
-from __future__ import annotations
-
 import subprocess
 from types import SimpleNamespace
 from typing import TYPE_CHECKING

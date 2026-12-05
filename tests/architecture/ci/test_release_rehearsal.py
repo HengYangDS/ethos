@@ -1,7 +1,5 @@
 """A rehearsal builds, assembles and qualifies a release head before its tag, and writes nothing."""
 
-from __future__ import annotations
-
 from typing import Any
 
 from tests.architecture.ci.test_github_commit_scope import REGULAR

@@ -1,7 +1,5 @@
 """Installed production supply exercises each declared native formatter."""
 
-from __future__ import annotations
-
 import shutil
 import sys
 from pathlib import Path

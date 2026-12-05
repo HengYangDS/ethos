@@ -1,7 +1,5 @@
 """Run and inventory one selected native repository starter."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import stat

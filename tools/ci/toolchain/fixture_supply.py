@@ -1,7 +1,5 @@
 """Provision tracked Python test fixtures before offline quality execution."""
 
-from __future__ import annotations
-
 import os
 import sys
 from pathlib import Path

@@ -1,7 +1,5 @@
 """Admission and synchronization of worktrees bound to mutated Git refs."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from ethos.adapters.repo.dirty.change_provenance import working_content_changed

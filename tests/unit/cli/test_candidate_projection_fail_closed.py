@@ -1,7 +1,5 @@
 """Keep candidate bootstrap, recovery and exact CAS projections truthful."""
 
-from __future__ import annotations
-
 import json
 import shlex
 import subprocess

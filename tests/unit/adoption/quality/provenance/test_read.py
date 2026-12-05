@@ -1,7 +1,5 @@
 """Bind public integrity reads to finite regular inputs, never path spelling."""
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 

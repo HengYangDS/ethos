@@ -1,7 +1,5 @@
 """Select shared native tool policy without competing legacy directory owners."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm

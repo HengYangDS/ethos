@@ -1,7 +1,5 @@
 """Materialize declared verification tools in a rootless, identity-bound cache."""
 
-from __future__ import annotations
-
 import argparse
 import hashlib
 import os

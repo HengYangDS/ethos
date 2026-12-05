@@ -1,7 +1,5 @@
 """Shared state constructors for lifecycle contract matrices."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta

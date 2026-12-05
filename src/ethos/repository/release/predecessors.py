@@ -11,8 +11,6 @@ that a subject inside the window pins or has selected.
 names no repository and holds no count of them. Pure functions; the adapter reads the facts.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 

@@ -1,7 +1,5 @@
 """Plan native adoption bindings and compensate failed file effects."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import stat
@@ -289,7 +287,7 @@ def _current_binding(root: Path, target: Path) -> tuple[str | None, bool, bool]:
         return None, True, False
     try:
         parent.resolve(strict=False).relative_to(repo)
-    except (OSError, RuntimeError, ValueError):
+    except OSError, RuntimeError, ValueError:
         return None, parent.exists() or parent.is_symlink(), False
     try:
         mode = target.lstat().st_mode
@@ -297,7 +295,7 @@ def _current_binding(root: Path, target: Path) -> tuple[str | None, bool, bool]:
             return target.read_bytes().decode("utf-8"), True, True
     except FileNotFoundError:
         return None, False, True
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return None, True, False
     return None, True, False
 

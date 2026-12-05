@@ -1,7 +1,5 @@
 """Every host stages mise from the official executable whose digest the repository binds."""
 
-from __future__ import annotations
-
 import hashlib
 import sys
 from pathlib import Path

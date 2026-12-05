@@ -1,7 +1,5 @@
 """Execute native merge projections around the existing exact Git CAS owner."""
 
-from __future__ import annotations
-
 import hashlib
 from collections.abc import Mapping
 from datetime import UTC

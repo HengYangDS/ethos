@@ -1,7 +1,5 @@
 """Enumerate a repository's product surface: the active text files that policy reads."""
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 
@@ -94,7 +92,7 @@ def declared_product_surface_roots(root: Path) -> tuple[str, ...]:
     path = root / "system/surfaces.toml"
     try:
         payload = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
+    except OSError, tomllib.TOMLDecodeError:
         payload = {}
     declared = payload.get("surface", [])
     carriers = (

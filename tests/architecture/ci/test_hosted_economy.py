@@ -1,29 +1,20 @@
-"""Hosted CI runs host conformance in tiers and bounds each job's time, credentials and access."""
-
-from __future__ import annotations
+"""Hosted CI runs every host conformance leg and bounds each job's time, credentials and access."""
 
 import json
 import re
 
 import yaml
 
-PUSH = ["linux-x64 3.12", "linux-x64 3.13", "linux-x64 3.14", "macos-arm64 3.12"]
-MACOS = ["macos-arm64 3.13", "macos-arm64 3.14"]
+LEGS = ["linux-x64 3.14", "macos-arm64 3.14"]
 
 
-def test_a_push_runs_the_push_tier_and_only_a_dispatch_or_schedule_runs_more(github) -> None:
+def test_every_event_runs_each_conformance_leg(github) -> None:
     selection = github["jobs"]["host-conformance"]["strategy"]["matrix"]["include"]
-    tiers = [
-        ["{platform} {python}".format_map(leg) for leg in json.loads(tier)]
-        for tier in re.findall(r"'(\[.*?\])'", selection)
-    ]
-    assert tiers == [PUSH + MACOS, PUSH]
-    # A batch head, a rehearsed head or the drift schedule runs every leg.
-    assert re.sub(r"'\[.*?\]'", "TIER", selection) == (
-        "${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.qualify_head != '')"
-        " || (github.event_name == 'workflow_dispatch' && inputs.rehearse_head != '')"
-        " || github.event_name == 'schedule') && TIER || TIER) }}"
-    )
+    # One supported Python version leaves no fuller tier: a push, a pull request, a batch head, a
+    # rehearsed head and the drift schedule all run these same legs.
+    match = re.fullmatch(r"\$\{\{ fromJSON\('(\[.*\])'\) \}\}", selection)
+    assert match is not None, selection
+    assert ["{platform} {python}".format_map(leg) for leg in json.loads(match.group(1))] == LEGS
     assert github["on"]["schedule"] == [{"cron": "0 19 * * 6"}]
     inputs = github["on"]["workflow_dispatch"]["inputs"]
     assert {name: value["type"] for name, value in inputs.items()} == {

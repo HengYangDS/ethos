@@ -1,7 +1,5 @@
 """The canonical-text owner acts in `lane format` and in the source-format gate."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.gates.formatting import source_format_report

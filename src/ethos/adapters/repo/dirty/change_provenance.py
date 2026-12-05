@@ -1,7 +1,5 @@
 """Bind dirty Git content to exact snapshots without following unsafe inputs."""
 
-from __future__ import annotations
-
 import hashlib
 import subprocess
 from itertools import islice

@@ -1,7 +1,5 @@
 """Custody keeps exact evidence bytes outside the Attestation set until their release."""
 
-from __future__ import annotations
-
 import hashlib
 from datetime import UTC
 from datetime import datetime

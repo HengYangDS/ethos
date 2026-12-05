@@ -1,7 +1,5 @@
 """Lock-current dependency-byte supply contracts for immutable runtimes."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os

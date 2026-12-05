@@ -1,7 +1,5 @@
 """Hosted host conformance keeps the stage timings its package acceptance writes."""
 
-from __future__ import annotations
-
 import yaml
 
 import tools.ci.ci_projection as owner

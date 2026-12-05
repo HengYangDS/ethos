@@ -4,8 +4,6 @@ ETHOS does not confine a declared command: its child receives the launch environ
 first match on the launch path. This owner reports that, and holds no variable's value.
 """
 
-from __future__ import annotations
-
 import os
 import re
 import subprocess

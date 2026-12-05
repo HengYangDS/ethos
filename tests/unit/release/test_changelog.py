@@ -1,7 +1,5 @@
 """The shared release floor validates parsed entries, not heading-shaped text."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

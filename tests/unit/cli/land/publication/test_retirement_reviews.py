@@ -1,7 +1,5 @@
 """Provider-specific review observations cannot fabricate deletion authority."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from typing import TYPE_CHECKING

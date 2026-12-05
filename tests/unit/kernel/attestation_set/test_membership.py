@@ -1,7 +1,5 @@
 """Real Git boundaries for canonical Attestation set preservation and selection."""
 
-from __future__ import annotations
-
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC
 from datetime import datetime

@@ -1,7 +1,5 @@
 """A proof's result reports what its gates left in the lane, and the report decides nothing."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

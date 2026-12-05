@@ -1,7 +1,5 @@
 """A store's bytes are reported against its declared budget, and a budget refuses nothing."""
 
-from __future__ import annotations
-
 import os
 from datetime import datetime
 from pathlib import Path

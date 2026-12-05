@@ -1,7 +1,5 @@
 """Public OpenSpec governance edge reports."""
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

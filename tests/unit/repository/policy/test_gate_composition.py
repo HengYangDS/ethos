@@ -1,7 +1,5 @@
 """Applicable shared proof and native configuration compose through one product owner."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

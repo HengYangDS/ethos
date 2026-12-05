@@ -8,8 +8,6 @@ an affected commit, and one whose object this repository lacks is unknown. The l
 nothing, and a failed one names the peer and its fixed gap, never the peer's stderr.
 """
 
-from __future__ import annotations
-
 from fnmatch import fnmatchcase
 from typing import TYPE_CHECKING
 

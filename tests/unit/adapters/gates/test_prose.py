@@ -1,7 +1,5 @@
 """Common prose policy is enforced by the native Vale consumer."""
 
-from __future__ import annotations
-
 import json
 import sys
 from typing import TYPE_CHECKING

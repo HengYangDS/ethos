@@ -7,8 +7,6 @@ advertisement is `unknown`, and a feed the clone cannot know refuses before any 
 read. Gaps carry forms and positions, never a value.
 """
 
-from __future__ import annotations
-
 import re
 from typing import TYPE_CHECKING
 from typing import Literal

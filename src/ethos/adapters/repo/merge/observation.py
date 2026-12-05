@@ -1,7 +1,5 @@
 """Observe exact native merge state without inventing persistent workflow state."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 from dataclasses import dataclass

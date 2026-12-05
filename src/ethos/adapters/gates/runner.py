@@ -1,7 +1,5 @@
 """Dependency-ready execution with bounded readers and exclusive writers."""
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

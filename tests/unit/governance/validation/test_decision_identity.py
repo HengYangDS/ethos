@@ -1,7 +1,5 @@
 """Decision identity is a portable Docs Registry obligation, not a second index."""
 
-from __future__ import annotations
-
 import json
 import re
 from typing import TYPE_CHECKING

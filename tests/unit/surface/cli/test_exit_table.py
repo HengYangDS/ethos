@@ -1,7 +1,5 @@
 """The declared process exit table, every CLI exit by kind, and help's copy of the table."""
 
-from __future__ import annotations
-
 import ast
 import json
 import sys

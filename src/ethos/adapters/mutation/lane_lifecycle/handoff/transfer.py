@@ -1,7 +1,5 @@
 """Cross-host Work Lane handoff command orchestration."""
 
-from __future__ import annotations
-
 import hashlib
 import sqlite3
 import subprocess

@@ -1,7 +1,5 @@
 """Compile current facts into exact CAS authority without reusable permissions."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from unittest.mock import Mock
 

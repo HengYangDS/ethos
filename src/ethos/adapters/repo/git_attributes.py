@@ -1,7 +1,6 @@
 """Native Git attribute and text observations of a repository's paths."""
 
-from __future__ import annotations
-
+import itertools
 import os
 from pathlib import PurePosixPath
 from tempfile import TemporaryDirectory
@@ -162,9 +161,8 @@ def _native_attributes(
     if completed.returncode or fields.pop() != b"" or len(fields) != 3 * len(names) * len(paths):
         return None
     observed: dict[str, dict[bytes, bytes]] = {}
-    for index in range(0, len(fields), 3):
-        path = _text(fields[index])
-        observed.setdefault(path, {})[fields[index + 1]] = fields[index + 2]
+    for path_field, name_field, value_field in itertools.batched(fields, 3, strict=False):
+        observed.setdefault(_text(path_field), {})[name_field] = value_field
     if any(set(values) != set(names) for values in observed.values()):
         return None
     return observed

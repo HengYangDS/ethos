@@ -1,7 +1,5 @@
 """`ethos hook retire-supply` previews legacy host installations and retires an approved plan."""
 
-from __future__ import annotations
-
 import os
 import shlex
 import time

@@ -1,7 +1,5 @@
 """Every ETHOS reader of another ETHOS process's JSON result expands a bounded result first."""
 
-from __future__ import annotations
-
 import ast
 from pathlib import Path
 

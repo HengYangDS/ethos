@@ -1,7 +1,5 @@
 """ETHOS's content scans refuse private-class addresses by structure and never read history."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import subprocess

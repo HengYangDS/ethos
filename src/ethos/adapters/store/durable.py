@@ -1,7 +1,5 @@
 """Replace one small file durably: its bytes and its directory entry reach the disk first."""
 
-from __future__ import annotations
-
 import os
 import tempfile
 from pathlib import Path

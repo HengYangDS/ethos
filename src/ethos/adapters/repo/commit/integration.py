@@ -1,7 +1,5 @@
 """Admit exact Git integration ranges and proven history-repair replacements."""
 
-from __future__ import annotations
-
 from functools import partial
 from typing import TYPE_CHECKING
 from typing import cast

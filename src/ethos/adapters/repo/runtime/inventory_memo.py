@@ -13,8 +13,6 @@ that group and others cannot write, because another account sharing the data hom
 plant them.
 """
 
-from __future__ import annotations
-
 import contextlib
 import hashlib
 import json

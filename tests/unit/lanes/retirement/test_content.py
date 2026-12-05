@@ -1,7 +1,5 @@
 """Reviewed retirement inventory rejects foreign, replaced and unobservable content."""
 
-from __future__ import annotations
-
 import json
 import os
 import select

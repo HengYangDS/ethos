@@ -1,7 +1,5 @@
 """Aggregators reduce their parts through one outcome: a part's cause and class reach the top."""
 
-from __future__ import annotations
-
 from types import SimpleNamespace
 
 from filelock import Timeout

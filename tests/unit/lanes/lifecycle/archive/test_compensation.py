@@ -1,7 +1,5 @@
 """Return an archive whose proof failed to its exact pre-archive head."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING

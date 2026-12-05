@@ -15,8 +15,6 @@ manifest lies, and each admission is recorded with it. A declared key that no ma
 carries, and a matched manifest that does not parse, are gaps.
 """
 
-from __future__ import annotations
-
 import json
 import posixpath
 import re
@@ -214,7 +212,7 @@ def _read(
     try:
         text = (root / manifest).read_text(encoding="utf-8")
         document = (json if manifest.endswith(".json") else tomllib).loads(text)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         repair = f"restore {manifest} as readable TOML or JSON"
         names.gaps.append(ParadigmGap(_SOURCE, manifest, repair))
         return

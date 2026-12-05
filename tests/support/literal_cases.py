@@ -1,7 +1,5 @@
 """Typed loader for pure literal test-case projections."""
 
-from __future__ import annotations
-
 import hashlib
 from functools import cache
 from pathlib import Path
@@ -46,7 +44,7 @@ def _decode(value: object) -> object:
     values = [_decode(item) for item in items]
     try:
         return {"tuple": tuple, "list": list, "set": set}[value["type"]](values)
-    except (KeyError, TypeError):
+    except KeyError, TypeError:
         message = "literal_case_shape_invalid"
         raise ValueError(message) from None
 

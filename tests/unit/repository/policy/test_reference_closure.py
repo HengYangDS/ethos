@@ -1,7 +1,5 @@
 """Repository semantic-reference closure tests."""
 
-from __future__ import annotations
-
 import hashlib
 from collections.abc import Mapping
 from pathlib import Path

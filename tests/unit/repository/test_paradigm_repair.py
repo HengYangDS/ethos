@@ -1,7 +1,5 @@
 """Deterministic repairs derived from repository paradigm gaps."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

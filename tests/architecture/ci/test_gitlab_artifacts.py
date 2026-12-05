@@ -1,7 +1,5 @@
 """Hosted artifacts expire after one retention; GitLab archives evidence, never build output."""
 
-from __future__ import annotations
-
 from typing import Any
 
 

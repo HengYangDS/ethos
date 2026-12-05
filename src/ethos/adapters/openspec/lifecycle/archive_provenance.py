@@ -1,7 +1,5 @@
 """Resolve archived intent through verified native history transformations."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import Any

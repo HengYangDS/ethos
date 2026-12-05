@@ -1,7 +1,5 @@
 """The hosted reader states what a peer's forge answered for one exact commit, and no more."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from typing import TYPE_CHECKING

@@ -1,7 +1,5 @@
 """One grammar names private peer identity: its forms, keyed markers and numbers."""
 
-from __future__ import annotations
-
 import hashlib
 import hmac
 

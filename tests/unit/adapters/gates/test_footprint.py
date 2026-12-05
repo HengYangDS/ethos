@@ -1,7 +1,5 @@
 """A proof reports what its attempt left in the lane, as the difference of two observations."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.gates.footprint import footprint_report

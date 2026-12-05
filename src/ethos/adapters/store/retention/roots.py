@@ -3,8 +3,6 @@
 The scan over-approximates: any 64-hex run is a digest, and a mistaken match only keeps a record.
 """
 
-from __future__ import annotations
-
 import base64
 import binascii
 import io
@@ -85,7 +83,7 @@ def _base64_runs(chunk: bytes) -> list[bytes]:
         run = match.group()
         try:
             decoded.append(base64.b64decode(run + b"=" * (-len(run) % 4)))
-        except (binascii.Error, ValueError):
+        except binascii.Error, ValueError:
             continue
     return decoded
 

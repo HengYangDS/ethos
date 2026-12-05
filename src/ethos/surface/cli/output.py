@@ -4,8 +4,6 @@ A result exits 0 or, when its verdict is enforced and does not pass, 1; a usage 
 and a result that cannot be delivered exits 3.
 """
 
-from __future__ import annotations
-
 import os
 import sys
 from contextlib import suppress
@@ -76,19 +74,19 @@ def _write_frame(stream: TextIO, frame: str) -> None:
         delivery_gap = "output_closed"
     except BlockingIOError:
         delivery_gap = "output_backpressure"
-    except (OSError, ValueError):
+    except OSError, ValueError:
         delivery_gap = "output_unavailable"
     if delivery_gap:
         try:
             with Path(os.devnull).open("w", encoding="utf-8") as sink:
                 os.dup2(sink.fileno(), stream.fileno())
-        except (AttributeError, OSError, ValueError):
+        except AttributeError, OSError, ValueError:
             pass
         if stream is not sys.stderr:
             try:
                 sys.stderr.write(f"ethos: {delivery_gap}\n")
                 sys.stderr.flush()
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 pass
         # An undelivered result is not the command's verdict; it exits apart from every verdict.
         raise SystemExit(EXIT_CODES["undelivered"].status)

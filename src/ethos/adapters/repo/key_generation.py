@@ -7,8 +7,6 @@ read. The redaction verb, rebuild readiness and the rebuild apply hold a supplie
 generation, so one repository keeps one key unless a redaction rotates.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY

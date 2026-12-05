@@ -1,7 +1,5 @@
 """Native workflow checks preserve Actions meaning and finite shell input."""
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess

@@ -1,7 +1,5 @@
 """Gate failure, declaration and dependency execution boundaries."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import sys

@@ -13,8 +13,6 @@ or package gate runs. A Work Lane that falls behind its candidate meanwhile coul
 so its proof also ends there.
 """
 
-from __future__ import annotations
-
 import json
 import math
 import os

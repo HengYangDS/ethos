@@ -1,7 +1,5 @@
 """Detect alias facades and compatibility shells without owned behavior."""
 
-from __future__ import annotations
-
 import ast
 from typing import TYPE_CHECKING
 from typing import Any

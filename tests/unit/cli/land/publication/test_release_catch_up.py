@@ -1,7 +1,5 @@
 """A declared peer that missed a release later receives the exact attested tag."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from unittest.mock import patch
 

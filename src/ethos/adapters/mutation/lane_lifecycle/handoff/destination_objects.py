@@ -1,7 +1,5 @@
 """Quarantined Git-object verification and installation for handoff imports."""
 
-from __future__ import annotations
-
 import os
 import tempfile
 from contextlib import contextmanager

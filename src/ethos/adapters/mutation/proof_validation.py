@@ -1,7 +1,5 @@
 """Validate proof execution results against one carried TransitionPlan closure."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import Any

@@ -1,7 +1,5 @@
 """Closed verdict algebra shared by every decision boundary."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import Literal
 

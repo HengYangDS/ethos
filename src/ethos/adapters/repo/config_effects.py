@@ -1,7 +1,5 @@
 """Apply and attest exact repository-local Git configuration effects."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import run_git

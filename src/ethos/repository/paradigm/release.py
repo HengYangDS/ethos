@@ -9,8 +9,6 @@ consults, whether or not the binding protects release tags. A record of predeces
 reader refuses is reported under the same obligation, as the key was before it had a reader.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.contracts.branch.roles import RELEASE_KEYS

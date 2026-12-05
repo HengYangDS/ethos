@@ -1,7 +1,5 @@
 """An advisory service that resets connections for minutes is ridden out, then named."""
 
-from __future__ import annotations
-
 import json
 import tomllib
 from pathlib import Path

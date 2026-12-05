@@ -4,8 +4,6 @@ Every writer names its file by the SHA-256 of its bytes, so a file whose name is
 or whose form matches no writer is another producer's and stays.
 """
 
-from __future__ import annotations
-
 import hashlib
 import io
 import json
@@ -93,7 +91,7 @@ def owned_places(store: Path) -> tuple[tuple[Path, ...], tuple[OSError, ...]]:
     try:
         if _real(store, operations):
             units = sorted(operations.iterdir())
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         # It went between its status and its listing: nothing is there, as `_real` reads it.
         units = []
     except OSError as error:
@@ -120,7 +118,7 @@ def _real(store: Path, directory: Path) -> bool:
             for path in (directory, *directory.parents)
             if path.is_relative_to(store) and path != store
         )
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         return False
 
 

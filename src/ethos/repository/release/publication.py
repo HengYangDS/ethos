@@ -1,7 +1,5 @@
 """Compile one explicit repository-native publication topology."""
 
-from __future__ import annotations
-
 import re
 from collections.abc import Mapping
 from fnmatch import fnmatchcase

@@ -1,7 +1,5 @@
 """Typed access to the single locked project execution closure."""
 
-from __future__ import annotations
-
 import sys
 from dataclasses import dataclass
 from importlib import import_module

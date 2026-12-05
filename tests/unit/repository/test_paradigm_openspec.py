@@ -1,7 +1,5 @@
 """OpenSpec conventions of the repository paradigm and their deterministic repairs."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

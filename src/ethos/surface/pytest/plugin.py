@@ -1,7 +1,5 @@
 """Capture the running pytest session through its supported hooks."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import sys

@@ -1,7 +1,5 @@
 """Portable decision rationale under the existing Docs Registry contract."""
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 from pathlib import PurePosixPath

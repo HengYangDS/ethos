@@ -5,8 +5,6 @@ owns those runs: which files a repository's Prettier ignore file excludes, and w
 rest every configuration's check leaves unchanged.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -19,6 +17,7 @@ from ruff import find_ruff_bin
 
 from ethos.adapters.gates.native.inputs import native_configurations
 from ethos.adapters.gates.native.inputs import native_repository_configuration
+from ethos.adapters.gates.python_target import layout_option
 from ethos.adapters.process import run_command
 from ethos.adapters.process import stream_text
 from ethos.adapters.repo.runtime.materialization.input_resolution import resolve_node_runtime
@@ -142,6 +141,7 @@ def _native_checks(
             )
         )
     if owner == "ruff":
+        target = layout_option(root, files)
         return tuple(
             (
                 str(find_ruff_bin()),
@@ -151,6 +151,7 @@ def _native_checks(
                 "--no-respect-gitignore",
                 "--config",
                 config,
+                *target,
                 "--",
             )
             for config in native_configurations(
@@ -214,7 +215,7 @@ def _checked_paths(
     """Return the paths of one chunk that its native check run leaves unchanged."""
     try:
         completed = native_run(root, command)
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except OSError, ValueError, subprocess.SubprocessError:
         return set()
     if owner == "taplo":
         # Taplo exits cleanly when it collects no file, so its run vouches only for a chunk it

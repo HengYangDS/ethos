@@ -1,7 +1,5 @@
 """Prepare and admit complete native projection patches from one unchanged input closure."""
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 

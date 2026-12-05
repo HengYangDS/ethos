@@ -1,7 +1,5 @@
 """Behavioral contracts for dependency-ready proof execution."""
 
-from __future__ import annotations
-
 import json
 import threading
 from contextlib import contextmanager

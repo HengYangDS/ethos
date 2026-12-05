@@ -1,7 +1,5 @@
 """Documentation registry metadata and taxonomy vocabulary."""
 
-from __future__ import annotations
-
 import re
 import tomllib
 from collections.abc import Mapping

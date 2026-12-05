@@ -1,7 +1,5 @@
 """Exercise native Git object identity, trust and bounded recovery failures."""
 
-from __future__ import annotations
-
 import hashlib
 import shlex
 import subprocess

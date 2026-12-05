@@ -1,7 +1,5 @@
 """Repository-authored names and the multi-Forge pipeline model."""
 
-from __future__ import annotations
-
 from itertools import starmap
 from typing import TYPE_CHECKING
 

@@ -1,7 +1,5 @@
 """Public lifecycle projections preserve native command inputs and boundary reports."""
 
-from __future__ import annotations
-
 import io
 import json
 import os

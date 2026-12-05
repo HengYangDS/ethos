@@ -1,7 +1,5 @@
 """Keep authored Markdown consumers repairable after official archive."""
 
-from __future__ import annotations
-
 from io import StringIO
 
 from ethos.adapters.openspec.governance import openspec_governance_report

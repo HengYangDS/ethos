@@ -1,7 +1,5 @@
 """Qualify the native mise boundary: disposable resolution state and native execution policy."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import tomllib

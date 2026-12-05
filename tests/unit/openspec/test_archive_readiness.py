@@ -1,7 +1,5 @@
 """Proof requires the selected Change to archive into strictly valid specifications."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

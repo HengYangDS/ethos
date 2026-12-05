@@ -1,7 +1,5 @@
 """Bind native producer capture to the exact pytest session and Ruff launch."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

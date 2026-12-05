@@ -12,8 +12,6 @@ structure, standalone string expressions, statement semicolons and a comma direc
 closing bracket are removed. A reformat that keeps the syntax tree cannot move it.
 """
 
-from __future__ import annotations
-
 import ast
 import io
 import tokenize

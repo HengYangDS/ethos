@@ -1,7 +1,5 @@
 """The selected set carries bounded claims; file bytes belong to custody evidence."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

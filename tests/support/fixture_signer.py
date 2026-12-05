@@ -7,8 +7,6 @@ an untrusted signer, nobody yet. Every anchor lives outside every fixture reposi
 anchor must, and the process signer goes when the process ends.
 """
 
-from __future__ import annotations
-
 import atexit
 import functools
 import shutil

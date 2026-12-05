@@ -1,7 +1,5 @@
 """The first accepted branch is one shape: created at the release head, from nothing."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

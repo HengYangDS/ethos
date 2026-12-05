@@ -1,7 +1,5 @@
 """Grype joins the product's native supply through its platform-scoped Mise declaration."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import platform

@@ -1,7 +1,5 @@
 """`ethos prove --readiness` runs the full plan's readiness tier alone and proves nothing more."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from types import SimpleNamespace
 

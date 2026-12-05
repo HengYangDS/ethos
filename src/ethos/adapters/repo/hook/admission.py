@@ -1,7 +1,5 @@
 """Fresh native hook admission through the existing repository policy owners."""
 
-from __future__ import annotations
-
 import json
 import os
 import posixpath
@@ -290,11 +288,15 @@ def _check_staged_python_format(
         return
     carrier = tools.NATIVE_TOOL_LOCATIONS["ruff"]
     # A repository's own carrier keeps the shipped width and declares its target; without one
-    # the shipped settings apply directly.
+    # the shipped settings apply at the paradigm's default target, never at ETHOS's own.
     policy = (
-        carrier
+        (carrier,)
         if (configuration / carrier).is_file()
-        else str(import_module("ethos.repository.release.resources").shipped_resource(carrier))
+        else (
+            str(import_module("ethos.repository.release.resources").shipped_resource(carrier)),
+            "--target-version",
+            import_module("ethos.adapters.gates.python_target").default_target(),
+        )
     )
     try:
         executable = Path(import_module("ruff").find_ruff_bin())
@@ -319,7 +321,7 @@ def _check_staged_python_format(
                     "format",
                     "--no-cache",
                     "--config",
-                    policy,
+                    *policy,
                     "--check",
                     "--stdin-filename",
                     path,
@@ -388,7 +390,7 @@ def _prepared_reference_report(
     branch = ref_name.removeprefix("refs/heads/")
     try:
         policy = ref_policy.resolve_ref_move_policy(root, ref_name, old_value, new_value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return blocked_report("reference-transaction", "ref_move_policy_unavailable", branch=branch)
     protected = branch == policy.accepted_branch or (
         branch == policy.release_branch and policy.release_mirror == RELEASE_MIRROR_ACCEPTED_FF

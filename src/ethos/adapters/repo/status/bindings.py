@@ -1,7 +1,5 @@
 """Project live branch, worktree and lease bindings into repository status."""
 
-from __future__ import annotations
-
 import shlex
 import subprocess
 from dataclasses import dataclass
@@ -34,7 +32,7 @@ def has_changed_paths(root: Path) -> bool:
     """Return whether tracked, untracked, or unreadable state is present."""
     try:
         return bool(git_stdout_checked(root, "status", "--porcelain", "--untracked-files=all"))
-    except (OSError, subprocess.CalledProcessError):
+    except OSError, subprocess.CalledProcessError:
         return True
 
 

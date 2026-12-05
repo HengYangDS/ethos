@@ -1,7 +1,5 @@
 """Native OpenSpec result boundaries and public lifecycle projections."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

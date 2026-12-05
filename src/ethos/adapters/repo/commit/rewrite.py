@@ -1,7 +1,5 @@
 """Verify native commit rewrites and their conserved contribution relationships."""
 
-from __future__ import annotations
-
 import subprocess
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
@@ -180,7 +178,7 @@ def validated_refresh_edge(
         require(native.after.get("head") == update.desired, _INVALID)
         require(candidate_head == native.after.get("candidate_head"), _INVALID)
         require(candidate_heads == (candidate_head,), _INVALID)
-    except (AttributeError, KeyError, TypeError, ValueError):
+    except AttributeError, KeyError, TypeError, ValueError:
         return None
     return RewriteEdge(
         previous=str(update.expected),

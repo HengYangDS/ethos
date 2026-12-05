@@ -4,8 +4,6 @@
 the first `npm ci`; every other invocation uses the npm that package-lock.json owns.
 """
 
-from __future__ import annotations
-
 import os
 import subprocess
 import sys

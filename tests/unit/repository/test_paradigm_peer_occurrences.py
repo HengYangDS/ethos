@@ -1,7 +1,5 @@
 """Each scan result is one occurrence of one entry, keyed by that entry kind's own pre-image."""
 
-from __future__ import annotations
-
 import hashlib
 import hmac
 

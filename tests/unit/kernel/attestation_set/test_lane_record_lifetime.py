@@ -1,7 +1,5 @@
 """A retired lane's records end together once no reader can still select any of its commits."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta

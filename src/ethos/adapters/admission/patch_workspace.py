@@ -1,7 +1,5 @@
 """Apply a prewrite patch to copies of its preimages, in a workspace that is its own repository."""
 
-from __future__ import annotations
-
 import shutil
 import stat
 import tempfile

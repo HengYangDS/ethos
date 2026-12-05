@@ -1,6 +1,6 @@
 """Exercise the reviewed SSH signer that signs a formed repository's initial commit."""
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -8,6 +8,9 @@ import ethos.adapters.repo.starter.formation as formation_effect
 from ethos.application.adoption import adopt_repository
 from ethos.contracts.outcome import refusal
 from tests.support.fixture_signer import fixture_signer_inputs
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_greenfield_unverified_initial_commit_publishes_nothing(

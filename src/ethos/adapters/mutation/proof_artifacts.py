@@ -1,7 +1,5 @@
 """Content-addressed storage and validation for proof Attestation artifacts."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 from collections.abc import Mapping

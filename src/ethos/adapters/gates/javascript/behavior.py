@@ -1,7 +1,5 @@
 """Compose one native Node attempt with its own c8 measurement and evidence custody."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

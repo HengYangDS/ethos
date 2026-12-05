@@ -1,7 +1,5 @@
 """A repository's exit restores what ETHOS replaced, and is previewed before any effect."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import sys

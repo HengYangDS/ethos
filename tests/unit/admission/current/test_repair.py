@@ -1,7 +1,5 @@
 """Bounded repair admission follows exact official validation evidence."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:

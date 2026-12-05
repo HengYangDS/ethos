@@ -1,7 +1,5 @@
 """Quality-gate implementations consumed by the typed registry."""
 
-from __future__ import annotations
-
 import argparse
 import json
 import logging

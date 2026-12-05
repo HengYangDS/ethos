@@ -1,7 +1,5 @@
 """Bounded external identity and hosted-enforcement evidence contracts."""
 
-from __future__ import annotations
-
 import hashlib
 
 from pydantic import AwareDatetime

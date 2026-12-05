@@ -1,7 +1,5 @@
 """Model a host on which the user's own decisions, not CI detection, set native mise trust."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.process import run_command

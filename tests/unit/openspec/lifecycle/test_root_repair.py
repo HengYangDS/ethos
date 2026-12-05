@@ -1,7 +1,5 @@
 """Exact supporting-template relocation repairs its own OpenSpec admission gap."""
 
-from __future__ import annotations
-
 import shutil
 from difflib import unified_diff
 from pathlib import Path

@@ -1,7 +1,5 @@
 """Public integration crosses identity through explicit, independently bound effects."""
 
-from __future__ import annotations
-
 import tomllib
 from datetime import UTC
 from datetime import datetime

@@ -1,7 +1,5 @@
 """Compose applicable shared proof floors with repository-native increments."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from ethos.contracts.gate_providers import provider_id

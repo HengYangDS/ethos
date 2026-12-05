@@ -1,7 +1,5 @@
 """`ethos hook retire-supply --release-absent` previews and releases absent consumers."""
 
-from __future__ import annotations
-
 import os
 import shlex
 from pathlib import Path

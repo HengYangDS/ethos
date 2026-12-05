@@ -1,7 +1,5 @@
 """Installed supply must outlive its package-manager carrier."""
 
-from __future__ import annotations
-
 import os
 import shutil
 import stat

@@ -1,7 +1,5 @@
 """Share the governed repository in which the record retirement preview and apply run."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

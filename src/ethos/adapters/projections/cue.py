@@ -1,7 +1,5 @@
 """Native CUE projection compilation over caller-selected immutable materials."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import tomllib

@@ -1,7 +1,5 @@
 """Authorize the repository's lifecycle signer into its trust anchor."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import shlex

@@ -1,7 +1,5 @@
 """Package-only runtime activation and identity acceptance."""
 
-from __future__ import annotations
-
 import hashlib
 import shlex
 import shutil

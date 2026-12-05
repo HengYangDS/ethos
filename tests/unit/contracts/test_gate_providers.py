@@ -1,7 +1,5 @@
 """The gate provider catalog resolves an ID and a legacy name to one callable."""
 
-from __future__ import annotations
-
 import importlib
 from typing import TYPE_CHECKING
 

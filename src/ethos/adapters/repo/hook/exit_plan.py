@@ -11,8 +11,6 @@ also names the Mise pin that adoption wrote and the configuration text without i
 it keeps that file.
 """
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os
@@ -111,7 +109,7 @@ def _blockers(
     )
     try:
         references = process_reference_paths(repo, exclude_pid=os.getpid())
-    except (OSError, ValueError, subprocess.TimeoutExpired):
+    except OSError, ValueError, subprocess.TimeoutExpired:
         return [*gaps, "adoption_exit_runtime_use_unknown"]
     if any(reference.is_relative_to(path) for reference in references for path in owned):
         gaps.append("adoption_exit_runtime_in_use")
@@ -259,7 +257,7 @@ def _pin(repo: Path) -> dict[str, str] | None:
     try:
         text = (repo / MISE_CONFIG).read_text(encoding="utf-8")
         pin = declared_pin(text)
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         return None
     except (OSError, ValueError) as error:
         return {"path": MISE_CONFIG, "kept": str(error) or type(error).__name__}

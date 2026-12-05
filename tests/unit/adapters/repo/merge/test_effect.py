@@ -3,7 +3,7 @@
 import shlex
 from datetime import UTC
 from datetime import datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -23,6 +23,9 @@ from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_test_profile
 from tests.support.openspec_lifecycle import native_merge_fixture
 from tests.support.runtime_scenarios import git_process
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _pending(tmp_path: Path) -> Path:

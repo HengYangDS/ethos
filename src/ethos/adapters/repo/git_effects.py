@@ -1,7 +1,5 @@
 """Execute and attest exact Git ref effects."""
 
-from __future__ import annotations
-
 import os
 import shutil
 from collections.abc import Mapping
@@ -354,7 +352,7 @@ def _claim_effect_intents(
                 claimed[-1] = current
             else:
                 claimed.append(current)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         if phase == "prepared":
             _abort_effect_intents(root, effect, claimed)
         raise

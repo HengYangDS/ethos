@@ -1,7 +1,5 @@
 """Read the gate registry ETHOS's own profile names, beside the shared packaged registry."""
 
-from __future__ import annotations
-
 import tomllib
 from pathlib import Path
 

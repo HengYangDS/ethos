@@ -1,7 +1,5 @@
 """Every result names the build that produced it, so an agent knows which runtime answered."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

@@ -1,7 +1,5 @@
 """One release leg's upload as `release_assets` reads it: wheel, archive, evidence, inventories."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 from typing import TYPE_CHECKING

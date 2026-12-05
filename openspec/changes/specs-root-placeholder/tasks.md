@@ -6,7 +6,11 @@
   path, a second deleted path or a symlink is refused
   (`tests/unit/openspec/lifecycle/test_root_repair.py`). Done: `5239b46a3`; the removal alone
   passes and names the gap; the other shapes refuse, and a configuration observation that did not
-  read `pass` derives no repair.
+  read `pass` derives no repair. A later reader found two checks that could not act: a strict-subset
+  test that no input can falsify, and an `S_ISREG` lstat test the `is_symlink`/`is_file` pair above
+  it already covers for every member it could see; both were deleted. The symlink refusal is pinned
+  by `is_symlink` alone, and the apply side needs no second guard: `git apply` refuses a deletion
+  whose path became a link with `wrong type` (executed 2026-12-06 on a scratch repository).
 
 ## 2. Records
 

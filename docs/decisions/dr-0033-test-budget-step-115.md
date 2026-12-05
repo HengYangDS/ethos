@@ -8,6 +8,7 @@ date: 2026-11-17
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0028
+  updated_by: DR-0039
 ---
 
 # DR-0033: The Test Ceiling Moves to 115,000 for the Built Slices That Wait
@@ -51,7 +52,8 @@ for that removal first. The owner decided on 2026-11-17 that the ceiling takes t
   coverage by test from one run of the whole suite. The larger reduction stays structural, as
   DR-0019 and DR-0028 found: a Git port with an in-memory adapter that replaces patch-based tests,
   which is 0.3.0 work.
-- **The step.** The test ceiling moves one step, from 110,000 to 115,000 line-equivalents.
+- **The step.** The test ceiling moves one step, from 110,000 to 115,000 line-equivalents. (Replaced
+  by [DR-0039](dr-0039-test-budget-step-120.md).)
 
 ## Alternatives Rejected
 
@@ -84,4 +86,4 @@ Measurements: the gate's reading at that head before and after the removal, the 
 tests, and the preparation reports of the four built slices, as the `test-budget-step-115` tasks
 record them. Revisit when the tests reach 113,000, when the next beta after 0.2.0-beta.11 is
 tagged, or when the 0.3.0 reduction lands, whichever comes first. That review reads coverage by
-test.
+test. (Replaced by [DR-0039](dr-0039-test-budget-step-120.md).)

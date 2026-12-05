@@ -8,11 +8,14 @@ import urllib.request
 import venv
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import unquote
+from urllib.parse import urlsplit
 
 import pytest
 
 import ethos.adapters.repo.runtime.materialization.input_resolution as runtime_inputs
 from ethos.adapters.repo.runtime.materialization.input_resolution import resolve_node_runtime
+from tests.support.observer_wheel import engine_wheel_bytes
 
 
 def _completed(code: int, stdout: str = "", stderr: str = ""):
@@ -94,8 +97,10 @@ def test_source_runtime_uses_the_locked_product_npm_not_the_bootstrap_bundle(
     assert runtime.npm != bootstrap
 
 
-def _managed_runtime_case(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[Path, Path]:
-    wheel_sha256 = hashlib.sha256(b"wheel").hexdigest()
+def _managed_runtime_case(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, wheel: bytes = b"wheel"
+) -> tuple[Path, Path]:
+    wheel_sha256 = hashlib.sha256(wheel).hexdigest()
     runtime = tmp_path / "repo.git/ethos/runtime" / ("a" * 64)
     source = runtime / "python/lib/python3.14/site-packages"
     source.mkdir(parents=True)
@@ -216,23 +221,29 @@ def test_managed_runtime_requires_one_exact_wheel(tmp_path, monkeypatch, content
             runtime_inputs.resolve_runtime_wheel(source, tmp_path / "unused")
 
 
-def test_invoking_runtime_names_its_exact_wheel_as_one_hashed_requirement(
+def test_invoking_runtime_names_the_observer_wheel_it_derives(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Only a selected runtime holding its exact package wheel names a requirement."""
+    """Only a selected runtime holding its exact package wheel names the derived observer."""
     assert runtime_inputs.invoking_runtime_requirement() is None
-    source, package_root = _managed_runtime_case(monkeypatch, tmp_path)
+    engine = engine_wheel_bytes("0.2.0+local")
+    source, package_root = _managed_runtime_case(monkeypatch, tmp_path, engine)
     monkeypatch.setattr(runtime_inputs, "__file__", str(source / "ethos/input_resolution.py"))
     with pytest.raises(ValueError, match=r"^hook_runtime_wheel_provenance_missing$"):
         runtime_inputs.invoking_runtime_requirement()
     package_root.mkdir(parents=True)
-    wheel = package_root / "ethos-0.2.0+local-py3-none-any.whl"
-    wheel.write_bytes(b"wheel")
-    digest = hashlib.sha256(b"wheel").hexdigest()
+    (package_root / "ethos-0.2.0+local-cp314-cp314-macosx_14_0_arm64.whl").write_bytes(engine)
     requirement = runtime_inputs.invoking_runtime_requirement()
-    assert requirement == f"ethos @ {wheel.as_uri()}#sha256={digest}"
-    assert requirement.startswith("ethos @ file:///")
-    assert "ethos-0.2.0%2Blocal-py3-none-any.whl#sha256=" in requirement
+    assert requirement is not None
+    assert requirement == runtime_inputs.invoking_runtime_requirement()
+    location, _, digest = requirement.removeprefix("ethos @ ").partition("#sha256=")
+    observer = Path(unquote(urlsplit(location).path))
+    assert observer.name == "ethos-0.2.0+local-py3-none-any.whl"
+    assert observer.parent == tmp_path / "repo.git/ethos/observers" / digest
+    assert hashlib.sha256(observer.read_bytes()).hexdigest() == digest
+    assert [path.name for path in package_root.iterdir()] == [
+        "ethos-0.2.0+local-cp314-cp314-macosx_14_0_arm64.whl"
+    ]
 
     def unreadable(_path: Path) -> str:
         raise PermissionError

@@ -1,7 +1,5 @@
 """Profile repair is admitted through one exact owned public mutation boundary."""
 
-from __future__ import annotations
-
 import json
 from difflib import unified_diff
 from typing import TYPE_CHECKING

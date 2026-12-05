@@ -1,7 +1,5 @@
 """The existing build is the single package supply for installation and release."""
 
-from __future__ import annotations
-
 import hashlib
 import zipfile
 from typing import TYPE_CHECKING

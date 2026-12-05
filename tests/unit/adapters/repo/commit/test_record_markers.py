@@ -1,7 +1,5 @@
 """A marker edit under a record root is admitted only when it reproduces the line it replaced."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

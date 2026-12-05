@@ -5,8 +5,6 @@ repository proof. A failed tool supply precedes proof, and stale evidence from a
 earlier run is removed before either can be read.
 """
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os
@@ -239,7 +237,7 @@ def _probe_report(checks: list[Any]) -> dict[str, Any]:
     for check in checks:
         try:
             providers = json.loads(check["stdout"])["providers"]
-        except (KeyError, TypeError, ValueError):
+        except KeyError, TypeError, ValueError:
             continue
         for item in providers if isinstance(providers, list) else ():
             if isinstance(item, dict) and item.get("provider") == PROBE:

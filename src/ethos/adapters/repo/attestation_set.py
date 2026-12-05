@@ -1,7 +1,5 @@
 """Deterministic Git-native set of canonical Attestation values."""
 
-from __future__ import annotations
-
 import hashlib
 import subprocess
 import tempfile

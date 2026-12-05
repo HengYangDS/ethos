@@ -1,7 +1,5 @@
 """Re-derive signature-only repair evidence from its trusted native prestate."""
 
-from __future__ import annotations
-
 import hashlib
 import subprocess
 from collections.abc import Mapping

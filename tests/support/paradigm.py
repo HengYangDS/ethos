@@ -1,7 +1,5 @@
 """A conforming repository tree and a report helper for repository paradigm tests."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import yaml

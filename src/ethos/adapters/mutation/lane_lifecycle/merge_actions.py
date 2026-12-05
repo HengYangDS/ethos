@@ -1,7 +1,5 @@
 """The exact merge refresh request and the recovery each merge gap names."""
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 

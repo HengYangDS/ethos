@@ -8,8 +8,6 @@ repository's resolution to the invocation; adapters read a value with `parameter
 to the declared default where no repository is bound.
 """
 
-from __future__ import annotations
-
 import tomllib
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -124,7 +122,7 @@ def repository_resolution(root: Path) -> ParameterResolution:
     paradigm = _paradigm()
     try:
         rules = (root / paradigm.binding.path("rules")).read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         rules = None
     return parameter_resolution(rules, paradigm)
 

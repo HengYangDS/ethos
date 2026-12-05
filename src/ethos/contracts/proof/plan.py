@@ -1,7 +1,5 @@
 """Algebraic invariants for proof TransitionPlan closures."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING

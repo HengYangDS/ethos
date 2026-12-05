@@ -1,7 +1,5 @@
 """The report of one Work Lane refresh, its continuation and the exact refresh request."""
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 from typing import cast

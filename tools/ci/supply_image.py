@@ -7,8 +7,6 @@ matches that commit, so an input whose working-tree bytes differ from its bytes 
 the bound image is stale, and every GitLab job would refuse the head.
 """
 
-from __future__ import annotations
-
 import hashlib
 import re
 import shlex

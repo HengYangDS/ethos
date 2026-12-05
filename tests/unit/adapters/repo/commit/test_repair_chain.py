@@ -1,7 +1,5 @@
 """Resolve original peer objects through consecutive, completed native repairs."""
 
-from __future__ import annotations
-
 import pytest
 
 import ethos.adapters.repo.commit.signature as signature

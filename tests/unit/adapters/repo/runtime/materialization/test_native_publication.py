@@ -1,7 +1,5 @@
 """Publishing a qualified native payload fails when the host refuses to move its executable."""
 
-from __future__ import annotations
-
 import hashlib
 import io
 import platform

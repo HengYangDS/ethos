@@ -1,7 +1,5 @@
 """Refresh one clean Work Lane onto the current candidate base."""
 
-from __future__ import annotations
-
 import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -274,7 +272,7 @@ def _restore_original_work_lane(root: Path, branch: str, head: str) -> list[str]
         _detach_at(root, head)
         _attach_work_lane(root, branch, head)
         clear_pending_refresh(root)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return ["refresh_base_worktree_restore_failed"]
     return []
 

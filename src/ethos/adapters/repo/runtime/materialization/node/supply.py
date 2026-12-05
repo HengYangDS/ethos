@@ -1,7 +1,5 @@
 """Bind native Node build inputs to the existing exact Mise tool lock."""
 
-from __future__ import annotations
-
 import hashlib
 import os
 import platform

@@ -1,7 +1,5 @@
 """The Markdown list rule that `pre-commit` admits on staged index blobs."""
 
-from __future__ import annotations
-
 from io import StringIO
 from typing import TYPE_CHECKING
 

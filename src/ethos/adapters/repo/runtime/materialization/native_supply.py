@@ -1,7 +1,5 @@
 """Read locked native release identities and verified executable bytes for every consumer."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os

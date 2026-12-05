@@ -1,7 +1,5 @@
 """Public declaration validation and source-readiness dependencies."""
 
-from __future__ import annotations
-
 import hashlib
 import sys
 import tomllib

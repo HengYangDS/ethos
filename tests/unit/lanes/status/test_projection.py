@@ -1,7 +1,5 @@
 """Work Lane status projects only fresh topology and the minimal Lease relation."""
 
-from __future__ import annotations
-
 import shlex
 import subprocess
 from typing import TYPE_CHECKING

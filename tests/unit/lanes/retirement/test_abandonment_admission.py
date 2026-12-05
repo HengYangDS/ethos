@@ -1,7 +1,5 @@
 """Verify abandonment previews, current authority, and pre-effect refusals."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

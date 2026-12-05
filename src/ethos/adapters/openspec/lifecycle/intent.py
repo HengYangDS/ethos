@@ -1,7 +1,5 @@
 """Preserve official intent sources and project syntax without certifying understanding."""
 
-from __future__ import annotations
-
 import hashlib
 from collections import Counter
 from pathlib import Path

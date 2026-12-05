@@ -1,7 +1,5 @@
 """The record retirement preview classifies only its writers' exact records."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.gates.input_key import record_results

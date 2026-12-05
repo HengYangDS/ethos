@@ -1,7 +1,5 @@
 """Observe the files that inspectable processes hold open, through the native lsof."""
 
-from __future__ import annotations
-
 import os
 import re
 import shutil

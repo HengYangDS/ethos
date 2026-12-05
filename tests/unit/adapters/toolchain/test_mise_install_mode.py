@@ -1,9 +1,8 @@
 """An install leaves safe mode only for a root that native mise reports as trusted."""
 
-from __future__ import annotations
-
 import inspect
 import subprocess
+from annotationlib import Format
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -108,7 +107,8 @@ def test_the_install_entry_takes_the_roots_own_declarations_or_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The entry has no parameter for declarations or a mode, and starts nothing without a lock."""
-    assert list(inspect.signature(mise_install.install_locked).parameters) == [
+    signature = inspect.signature(mise_install.install_locked, annotation_format=Format.FORWARDREF)
+    assert list(signature.parameters) == [
         "root",
         "tools",
         "executable",

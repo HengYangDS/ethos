@@ -1,7 +1,5 @@
 """Validate rule models and deterministic matching without redundant projections."""
 
-from __future__ import annotations
-
 import json
 import sys
 import tomllib

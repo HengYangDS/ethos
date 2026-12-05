@@ -1,7 +1,5 @@
 """Freshly admit and execute independent peer publication effects."""
 
-from __future__ import annotations
-
 import subprocess
 from collections.abc import Mapping
 from time import monotonic

@@ -1,7 +1,5 @@
 """Select official intent using explicit choice and native contribution provenance."""
 
-from __future__ import annotations
-
 import os
 from typing import TYPE_CHECKING
 

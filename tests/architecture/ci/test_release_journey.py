@@ -1,7 +1,5 @@
 """A release run qualifies its published prerelease on the adopter journey on each declared host."""
 
-from __future__ import annotations
-
 from typing import Any
 
 TAG = "${{ inputs.release_tag || inputs.journey_tag }}"

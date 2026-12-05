@@ -1,7 +1,5 @@
 """A proof cites its plan by digest: the journey of one lane with many changed paths."""
 
-from __future__ import annotations
-
 import hashlib
 from functools import partial
 from typing import TYPE_CHECKING

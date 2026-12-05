@@ -1,7 +1,5 @@
 """Resolve retirement targets and require evidence of retained lane contributions."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Literal
@@ -62,7 +60,7 @@ def retirement_target(
             lane["unreviewed_content"] = unreviewed_content(Path(str(lane["path"])))
             if lane["unreviewed_content"]:
                 gaps.append("retirement_content_review_required")
-        except (OSError, RuntimeError, ValueError):
+        except OSError, RuntimeError, ValueError:
             gaps.append("retirement_content_observation_unavailable")
         lane.update(required_gaps=gaps, retire_ready=not gaps)
     if lanes or mode == "landed":

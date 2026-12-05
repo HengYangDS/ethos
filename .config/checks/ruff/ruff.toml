@@ -1,6 +1,6 @@
 cache-dir = "build/runtime/tool-cache/ruff"
 line-length = 100
-target-version = "py312"
+target-version = "py314"
 
 [format]
 quote-style = "double"
@@ -118,6 +118,14 @@ ignore = ["D101", "D102", "D103", "D105", "D106", "D107", "S603", "S607"]
 "src/ethos/adapters/gates/runner.py" = ["BLE001"]
 # While its obligation reports, no fault of the staged evaluation may change an admission.
 "src/ethos/adapters/admission/staged_tree.py" = ["BLE001"]
+# Annotations in these layers are runtime contracts: Pydantic builds the request and result models,
+# the console and the MCP server build commands and tools from operation signatures, and the
+# catalog reads each implementation's request type. The names they use stay runtime imports.
+"src/ethos/application/**" = ["TC001", "TC002", "TC003"]
+"src/ethos/contracts/**" = ["TC001", "TC002", "TC003"]
+"src/ethos/surface/**" = ["TC001", "TC002", "TC003"]
+# `commit/rewrite.py` validates `NativeEffect` through a `TypeAdapter`, which reads its field types.
+"src/ethos/adapters/repo/native_effect_attestation.py" = ["TC001", "TC002", "TC003"]
 # Pydantic's `Field` factories and the JSON schema bundle are typed `Any` by their libraries.
 "src/ethos/contracts/operations/declaration.py" = ["ANN401"]
 "src/ethos/repository/policy/schema.py" = ["ANN401"]

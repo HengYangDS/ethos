@@ -1,7 +1,5 @@
 """The shell and command-wrapper vocabulary that command references are read with."""
 
-from __future__ import annotations
-
 # The options that take a value for each prefix command that runs the command after it.
 PREFIX_OPTIONS = {
     "nice": frozenset({"-n", "--adjustment"}),

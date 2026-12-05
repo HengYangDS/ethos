@@ -1,7 +1,5 @@
 """A tracked license grant is a recognized standard text, linked and consistently declared."""
 
-from __future__ import annotations
-
 import json
 import re
 from typing import TYPE_CHECKING

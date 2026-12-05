@@ -1,7 +1,5 @@
 """Compiled-policy core: assemble a deterministic RuleSet from config and starter rules."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -138,7 +136,7 @@ def _gate_policy(root: Path, *, gate_ids: tuple[str, ...]) -> ResolvedGatePolicy
         try:
             if not path.is_symlink() and path.resolve(strict=True).is_relative_to(profile.root):
                 registry_source = path.read_bytes()
-        except (OSError, RuntimeError, ValueError):
+        except OSError, RuntimeError, ValueError:
             pass  # The native resolver rejects an unavailable declared registry.
     return compile_gate_policy(
         profile=profile, gate_registry_source=registry_source, gate_ids=gate_ids

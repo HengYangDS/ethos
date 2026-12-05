@@ -1,7 +1,5 @@
 """Regression coverage for documentation command validation."""
 
-from __future__ import annotations
-
 import errno
 from typing import TYPE_CHECKING
 

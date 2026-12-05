@@ -1,7 +1,5 @@
 """A full proof runs alone on its repository and starts only when host load leaves room."""
 
-from __future__ import annotations
-
 import json
 import os
 import re

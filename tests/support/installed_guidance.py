@@ -1,7 +1,5 @@
 """Installed-package fixtures shared by delivery acceptance tests."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

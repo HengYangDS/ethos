@@ -1,7 +1,7 @@
 """Status audit composition tests."""
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -14,6 +14,9 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_paradigm_toolchain
 from tests.support.paradigm import PARADIGM_OPENSPEC_CONFIG
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_product_source_audit_does_not_observe_local_hook_runtime(

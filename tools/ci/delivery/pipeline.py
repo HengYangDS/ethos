@@ -1,7 +1,5 @@
 """Build and package-conformance effects for the locked project runtime."""
 
-from __future__ import annotations
-
 import argparse
 import io
 import re

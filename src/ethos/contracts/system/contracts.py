@@ -6,8 +6,6 @@ lives in ethos-contracts, the layer permitted TOML IO; the kernel stays a pure
 leaf, so the contract-name list is owned here.
 """
 
-from __future__ import annotations
-
 import json
 import tomllib
 from typing import TYPE_CHECKING

@@ -1,7 +1,5 @@
 """Restore refused and interrupted Work Lane refreshes on a real repository."""
 
-from __future__ import annotations
-
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 

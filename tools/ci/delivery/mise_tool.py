@@ -1,7 +1,5 @@
 """Install one declared ETHOS tool as adopters do: a locked Mise tool and its console."""
 
-from __future__ import annotations
-
 import shlex
 from contextlib import suppress
 from pathlib import Path

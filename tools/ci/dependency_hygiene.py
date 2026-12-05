@@ -1,7 +1,5 @@
 """Dependency declaration evidence for the sole Python distribution."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 import tomllib
@@ -194,7 +192,7 @@ def _observe(command: tuple[str, ...]) -> tuple[dict[str, object], str, str, lis
         findings = TypeAdapter(list[dict[str, object]]).validate_json(
             OUTPUT.read_bytes(), strict=True
         )
-    except (OSError, ValueError):
+    except OSError, ValueError:
         verdict, state, gaps = (
             "unknown",
             "unobservable",

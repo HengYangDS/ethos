@@ -1,7 +1,5 @@
 """Read one proof Attestation by its own record: its integrity, never a later runtime's policy."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -99,7 +97,7 @@ def recorded_proof(
         return (), ["release_qualification_missing"]
     try:
         bound = Attestation.model_validate(mutable_json(embedded))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return (), ["release_qualification_unverified"]
     gaps = proof_query_gaps(bound) or (
         [] if proof_current_at(bound, datetime.now(UTC)) else ["unknown_required_fact"]

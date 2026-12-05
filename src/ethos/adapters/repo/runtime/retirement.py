@@ -1,7 +1,5 @@
 """Reclaim immutable generations from fresh operational dependencies."""
 
-from __future__ import annotations
-
 import errno
 import os
 import re
@@ -199,7 +197,7 @@ def _native_path(path: Path, *, directory: bool = False) -> Path | None:
     try:
         try:
             os.lstat(path)
-        except (FileNotFoundError, NotADirectoryError, PermissionError, ValueError):
+        except FileNotFoundError, NotADirectoryError, PermissionError, ValueError:
             return None
         if not directory or stat.S_ISDIR(Path(path).stat().st_mode):
             return path.resolve(strict=True)
@@ -250,7 +248,7 @@ def _reclamation_unproven(path: Path, common: Path) -> bool:
             manifest = load_runtime_manifest_bytes((path / "manifest.json").read_bytes())
             if manifest.repository_private:
                 return not require_selected_runtime(path).repository_private
-        except (OSError, TypeError, UnicodeError, ValueError):
+        except OSError, TypeError, UnicodeError, ValueError:
             pass
     return True
 
@@ -263,7 +261,7 @@ def _generation_wheels(common: Path, generations: set[Path]) -> frozenset[str] |
             continue
         try:
             manifest = load_runtime_manifest_bytes((path / "manifest.json").read_bytes())
-        except (OSError, TypeError, UnicodeError, ValueError):
+        except OSError, TypeError, UnicodeError, ValueError:
             return None
         wheels.add(manifest.wheel_sha256)
     return frozenset(wheels)

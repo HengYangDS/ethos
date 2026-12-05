@@ -1,7 +1,5 @@
 """Preview or apply deterministic paradigm repairs inside one Work Lane."""
 
-from __future__ import annotations
-
 import difflib
 import re
 import shlex
@@ -145,7 +143,7 @@ def _upgrade(repo: Path, tracked: tuple[str, ...], release: str | None) -> _Upgr
     # as the plan does. A file that cannot be read is no absent selection: its move stays reported.
     try:
         selection = carrier_text(repo, MISE_CONFIG)
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         return _Upgrade(gaps=(pin_unread(MISE_CONFIG),), command=_PIN_APPLY)
     if ahead := pin_ahead(selection, release):
         return _Upgrade(_refused(repo, ahead))

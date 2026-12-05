@@ -5,8 +5,6 @@ it and only then unlinks it, so a crash at any point leaves the record or a tomb
 next preview or apply restores without replacing a name a writer has written again.
 """
 
-from __future__ import annotations
-
 import os
 import re
 from typing import TYPE_CHECKING

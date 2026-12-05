@@ -1,7 +1,5 @@
 """Observe and classify exact write paths without authorizing repository effects."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.adapters.admission.patch_admission import projection_preimages

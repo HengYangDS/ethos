@@ -1,7 +1,5 @@
 """Reject escaping patch preimages and expose materialization failures."""
 
-from __future__ import annotations
-
 import difflib
 from functools import partial
 from typing import TYPE_CHECKING

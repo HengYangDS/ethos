@@ -1,7 +1,5 @@
 """Accepted-root promotion effects for a proven candidate revision."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import cast
 

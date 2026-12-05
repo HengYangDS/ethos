@@ -1,7 +1,5 @@
 """Derive exact abandonment of divergent history or explicitly reviewed content."""
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING

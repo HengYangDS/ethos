@@ -1,7 +1,5 @@
 """One declared hang bound owns every test's upper time limit."""
 
-from __future__ import annotations
-
 import ast
 import math
 import tomllib

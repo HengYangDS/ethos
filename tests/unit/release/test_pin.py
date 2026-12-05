@@ -1,7 +1,5 @@
 """One exact GitHub pin names an ETHOS release: its declared forms, lock entries and class."""
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 

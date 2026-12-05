@@ -1,7 +1,5 @@
 """Compile acceptance Commitment values from official OpenSpec projections."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import re

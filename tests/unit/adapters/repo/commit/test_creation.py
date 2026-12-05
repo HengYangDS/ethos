@@ -1,7 +1,5 @@
 """Verify policy-bound native commit creation and signature-only replacement."""
 
-from __future__ import annotations
-
 import shlex
 import subprocess
 import sys

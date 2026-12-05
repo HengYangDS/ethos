@@ -1,7 +1,5 @@
 """Construct policy-bound native checks, proof plans and isolated evidence."""
 
-from __future__ import annotations
-
 import os
 import sys
 import tomllib

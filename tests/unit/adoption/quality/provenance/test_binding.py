@@ -1,7 +1,5 @@
 """Bind native artifact materials and the actual product helper to gate identity."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import tomllib

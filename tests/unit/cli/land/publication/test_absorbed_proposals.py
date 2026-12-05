@@ -1,7 +1,5 @@
 """An accepted publication names the proposals it absorbed and their exact retirement."""
 
-from __future__ import annotations
-
 import shlex
 import subprocess
 from typing import TYPE_CHECKING

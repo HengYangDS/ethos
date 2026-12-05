@@ -6,8 +6,6 @@ refusal names restoring the predecessor's declaration in a lane, where the lane'
 the accepted tip, so a stale lane cannot stand for the accepted declaration.
 """
 
-from __future__ import annotations
-
 import json
 import shlex
 import subprocess

@@ -9,8 +9,6 @@ The binder needs Git's symbolic-ref transactions (Git 2.46), which every rename
 checks before it moves a ref.
 """
 
-from __future__ import annotations
-
 import shlex
 from dataclasses import asdict
 from dataclasses import dataclass
@@ -352,7 +350,7 @@ def rename_legacy_roles(
         declared = declared_role_names(
             committed_file_text(root, current_head, binding_path("workspace"))
         )
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     standard = BranchRolePolicy()
     accepted = declared.get("accepted_branch", standard.accepted_branch)
@@ -486,11 +484,11 @@ def _declared_renames(root: Path) -> dict[str, str]:
     if not text:
         try:
             text = (root / workspace).read_text(encoding="utf-8")
-        except (OSError, UnicodeError):
+        except OSError, UnicodeError:
             return {}
     try:
         declared = declared_role_names(text)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return {}
     standard = BranchRolePolicy()
     return {

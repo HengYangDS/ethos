@@ -1,7 +1,5 @@
 """Resolve native command vocabulary without laundering unknown subcommands."""
 
-from __future__ import annotations
-
 import shlex
 
 import pytest

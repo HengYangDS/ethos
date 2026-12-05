@@ -1,7 +1,5 @@
 """Repository-locked official OpenSpec command and JSON contracts."""
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess
@@ -39,7 +37,7 @@ _LOCK = _SOURCE_ROOT / "package-lock.json"
 def _json_object(path: Path) -> dict[str, Any]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         return {}
     return payload if isinstance(payload, dict) else {}
 
@@ -419,7 +417,7 @@ def run_json_batch(
         raise ValueError(stderr.strip())
     try:
         rows = _batch_rows(output, commands)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         rows, gap = [], gap or "openspec_batch_invalid"
     if (
         (code == 0 and len(rows) != len(commands))

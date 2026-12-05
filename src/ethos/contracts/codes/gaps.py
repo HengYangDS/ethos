@@ -1,7 +1,5 @@
 """The registered gap vocabulary as data, read without a model or a transport dependency."""
 
-from __future__ import annotations
-
 import re
 import tomllib
 from functools import lru_cache

@@ -1,7 +1,5 @@
 """An explicit `--change` binds one invocation over the inherited `ETHOS_CHANGE`."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from tests.support.ethos_cli_runner import result_data

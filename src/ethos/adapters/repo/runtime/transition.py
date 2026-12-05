@@ -1,7 +1,5 @@
 """Execute admitted immutable release and runtime identity transitions."""
 
-from __future__ import annotations
-
 import hashlib
 from datetime import UTC
 from datetime import datetime

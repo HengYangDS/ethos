@@ -1,7 +1,5 @@
 """Finite native output preserves bytes, text translation and failure custody."""
 
-from __future__ import annotations
-
 import locale
 import os
 import signal

@@ -1,7 +1,5 @@
 """Compile and persist exact remote publication requests without granting authority."""
 
-from __future__ import annotations
-
 import hashlib
 from collections.abc import Mapping
 from datetime import UTC

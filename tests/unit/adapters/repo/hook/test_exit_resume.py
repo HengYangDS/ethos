@@ -1,7 +1,5 @@
 """An interrupted exit resumes from its receipt, and a later adoption starts afresh."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

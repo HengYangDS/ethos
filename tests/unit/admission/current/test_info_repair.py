@@ -1,7 +1,5 @@
 """Canonical INFO repair admission for active and archived OpenSpec intent."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

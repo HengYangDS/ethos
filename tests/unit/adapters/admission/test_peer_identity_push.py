@@ -1,7 +1,5 @@
 """A push refuses a protected peer's identity that it adds beyond the peer's advertisement."""
 
-from __future__ import annotations
-
 import json
 from typing import TYPE_CHECKING
 

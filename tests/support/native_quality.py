@@ -1,7 +1,5 @@
 """Native Nox producer fixtures for public quality-gate tests."""
 
-from __future__ import annotations
-
 import sys
 import tomllib
 from pathlib import Path

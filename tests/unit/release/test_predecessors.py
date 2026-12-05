@@ -1,7 +1,5 @@
 """A release records what it upgrades from; the set is derived from the subjects in the window."""
 
-from __future__ import annotations
-
 import pytest
 
 import ethos.repository.release.predecessors as predecessors

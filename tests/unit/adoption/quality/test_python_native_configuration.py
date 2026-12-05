@@ -1,7 +1,5 @@
 """Run the Python behavior probe under the repository's native test configuration."""
 
-from __future__ import annotations
-
 import sys
 import tempfile
 from contextlib import nullcontext

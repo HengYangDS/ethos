@@ -1,7 +1,5 @@
 """Cognitive complexity has one owner: no function grows past the threshold or its pinned score."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

@@ -1,7 +1,5 @@
 """Native accepted release selection preserves source, trust and exact ref effects."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from contextlib import redirect_stderr

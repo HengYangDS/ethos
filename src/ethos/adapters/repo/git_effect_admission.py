@@ -1,7 +1,5 @@
 """Read-only authority and live-state admission for exact Git effects."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import cast

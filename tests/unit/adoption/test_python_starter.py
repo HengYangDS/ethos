@@ -1,7 +1,5 @@
 """Qualify native Python starter generation under one formation owner."""
 
-from __future__ import annotations
-
 import os
 import subprocess
 from contextlib import nullcontext
@@ -48,7 +46,9 @@ def test_python_library_starter_uses_pinned_native_generator(
     applied = apply_reviewed_adoption(target, request, preview)
 
     assert applied.verdict == "pass"
-    assert "A verifiable Python library." in (target / "pyproject.toml").read_text()
+    pyproject = (target / "pyproject.toml").read_text()
+    assert "A verifiable Python library." in pyproject
+    assert 'requires-python = ">=3.12"' in pyproject
     assert (target / "src/new_project/__init__.py").is_file()
     assert git(target, "status", "--porcelain") == ""
     records = [

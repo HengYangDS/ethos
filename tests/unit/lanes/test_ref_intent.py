@@ -1,7 +1,5 @@
 """Exact ref-intent transaction and proof-bound effect tests."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

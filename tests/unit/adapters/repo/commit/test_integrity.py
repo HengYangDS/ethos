@@ -1,7 +1,5 @@
 """Native commit integrity rejects misleading identity and signature projections."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 from typing import cast

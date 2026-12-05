@@ -1,7 +1,5 @@
 """Share verified native tool bytes across one repository's Git worktrees."""
 
-from __future__ import annotations
-
 import hashlib
 import io
 import platform

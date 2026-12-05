@@ -1,7 +1,5 @@
 """Exact four-coordinate SQLite Lane Lease transitions."""
 
-from __future__ import annotations
-
 import sqlite3
 from contextlib import closing
 from datetime import UTC

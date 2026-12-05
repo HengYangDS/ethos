@@ -1,7 +1,5 @@
 """Hook activation, compensation, generation reuse and live-consumer-safe cleanup."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import sqlite3

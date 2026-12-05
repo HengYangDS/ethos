@@ -1,7 +1,5 @@
 """Generated-artifact producer entrypoint policy."""
 
-from __future__ import annotations
-
 import re
 import tomllib
 from operator import itemgetter

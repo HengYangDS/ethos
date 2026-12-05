@@ -5,8 +5,6 @@ repository profile. Their retirement and their rename read the accepted head's d
 shared history, never an identity that such a commit cannot have.
 """
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

@@ -1,7 +1,5 @@
 """Source-budget policy contracts and baseline comparison."""
 
-from __future__ import annotations
-
 import math
 import tomllib
 from pathlib import Path
@@ -231,5 +229,5 @@ def _policy_contract(payload: dict[str, object]) -> Policy | None:
             carriers=_raw_carriers(payload),
             tokens_per_line=_ratios(source.get("tokens_per_line", {})),
         )
-    except (TypeError, ValidationError, ValueError):
+    except TypeError, ValidationError, ValueError:
         return None

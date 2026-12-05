@@ -11,8 +11,6 @@ looks the same as a removed one. The report names those absent consumers. Retent
 nothing in a consumer without ETHOS state.
 """
 
-from __future__ import annotations
-
 import contextlib
 import hashlib
 import json
@@ -106,10 +104,10 @@ def _place(consumer: Path) -> str:
         # interpreter. A file left at the path does not say what stood there.
         if not stat.S_ISDIR(consumer.stat().st_mode):
             return "not_a_directory"
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         # Gone, unless a link that names nothing stands there: it does not say it either.
         return "dangling_link" if consumer.is_symlink() else "absent"
-    except (OSError, ValueError):
+    except OSError, ValueError:
         # A directory that may not be searched, or a record whose path no host can be asked
         # about, such as one with a null character.
         return "unanswered"
@@ -131,7 +129,7 @@ def _consumer_reading(consumer: Path | None, installation: Path) -> tuple[_Consu
         lock = runtime_selection_lock(consumer) if (consumer / "ethos").is_dir() else None
         with lock.acquire(blocking=False) if lock is not None else contextlib.nullcontext():
             named = [named_runtime(consumer, name) for name in ("CURRENT", "ROLLBACK")]
-    except (OSError, UnicodeError, ValueError):
+    except OSError, UnicodeError, ValueError:
         return "unknown", "selection_unread"
     needs = any(path and path.is_relative_to(installation) for path in named)
     return ("needs" if needs else "released"), ""
@@ -231,9 +229,9 @@ def path_absent(path: Path) -> bool | None:
     """
     try:
         os.lstat(path)
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         return True
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     return False
 
@@ -242,7 +240,7 @@ def _directory(path: Path) -> bool:
     """Say whether a path is a directory and no link; an unseen place is none."""
     try:
         return stat.S_ISDIR(os.lstat(path).st_mode)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
 
 
@@ -250,7 +248,7 @@ def _store_there(store: Path) -> bool:
     """Say whether a store is a directory; one the host cannot look at refuses, not being absent."""
     try:
         os.lstat(store)
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         return False
     except (OSError, ValueError) as error:
         raise ValueError(str(error).strip() or type(error).__name__) from error

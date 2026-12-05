@@ -1,7 +1,5 @@
 """One canonical layout for authored text that no native formatter owns."""
 
-from __future__ import annotations
-
 import pytest
 
 from ethos.repository.paradigm.text_layout import canonical_text

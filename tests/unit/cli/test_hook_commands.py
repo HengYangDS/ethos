@@ -1,7 +1,5 @@
 """The hook commands' halves: report projection, installation and its executable recovery."""
 
-from __future__ import annotations
-
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 

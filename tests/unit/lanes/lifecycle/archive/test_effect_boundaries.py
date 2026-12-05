@@ -1,7 +1,5 @@
 """Bind archive execution to selected intent and report recoverable failures."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from types import SimpleNamespace

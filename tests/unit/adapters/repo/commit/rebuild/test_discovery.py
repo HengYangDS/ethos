@@ -1,7 +1,5 @@
 """Readiness's quote counter and in-memory transform, over synthetic originals."""
 
-from __future__ import annotations
-
 from ethos.adapters.repo.commit.rebuild.discovery import quoted_ids
 from ethos.adapters.repo.commit.rebuild.discovery import transformed
 from ethos.adapters.repo.commit.rebuild.originals import History

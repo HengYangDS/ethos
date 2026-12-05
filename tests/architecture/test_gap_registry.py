@@ -1,7 +1,5 @@
 """Two-way static checks that the gap registry and the sources agree."""
 
-from __future__ import annotations
-
 import ast
 from operator import itemgetter
 from pathlib import Path

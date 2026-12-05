@@ -6,8 +6,6 @@ while the profile lacks one of them, the only gap is the profile's, and the tabl
 once the profile holds every root, so no repair drops a root on the way.
 """
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 

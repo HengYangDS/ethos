@@ -1,7 +1,5 @@
 """A rebuild's originals are walked once, so counts and witnesses agree over a whole history."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

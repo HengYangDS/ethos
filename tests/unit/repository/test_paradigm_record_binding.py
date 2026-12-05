@@ -1,7 +1,5 @@
 """`[artifacts]` in `rules.toml` moves into the profile's record roots before the table retires."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

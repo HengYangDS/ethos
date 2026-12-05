@@ -1,7 +1,5 @@
 """Select immutable installed supply without sharing repository state."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import platform
@@ -161,7 +159,7 @@ def named_runtime(common: Path, name: str) -> Path | None:
     selector = common / "ethos/runtime" / name
     try:
         linked = stat.S_ISLNK(selector.lstat().st_mode)
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         return None
     if linked:
         raise ValueError(name)
@@ -183,7 +181,7 @@ def rollback_gap(runtime: Path, required: BuildIdentity | None) -> str:
     """
     try:
         held = load_runtime_manifest_bytes((runtime / "manifest.json").read_bytes())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return _MANIFEST_INVALID if runtime.is_dir() else _CURRENT_TARGET_INVALID
     return _MANIFEST_INVALID if required is not None and held.build != required else ""
 
@@ -318,7 +316,7 @@ def legacy_runtime_migration_source(common: Path) -> tuple[str, str] | None:
         }
         source = (str(payload["source_commit"]), str(payload["source_tree"]))
         valid_source = all(is_object_id(value) for value in source)
-    except (KeyError, OSError, TypeError, UnicodeError, ValueError):
+    except KeyError, OSError, TypeError, UnicodeError, ValueError:
         return None
     return source if observed == files and valid_source else None
 

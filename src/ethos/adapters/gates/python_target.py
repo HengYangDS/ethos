@@ -10,8 +10,6 @@ declarations, and nested declarations that give checked code another target, are
 import-sorting values the root configurations declare are the repository's own as well.
 """
 
-from __future__ import annotations
-
 import json
 import posixpath
 import re
@@ -92,21 +90,29 @@ def _committed(root: Path, tree: str) -> _Tree:
     return _Tree(listing.stdout.decode(errors="surrogateescape").split("\0"), read)
 
 
-def carrier_target(root: Path, paths: tuple[str, ...]) -> str | None:
-    """Return the target-version the working tree's paradigm carrier declares, if it can be read.
+def default_target() -> str:
+    """Return the paradigm's declared default target, the layout of a tree that declares none."""
+    formatters = load_repository_paradigm().formatter
+    return str(next(item for item in formatters if item.tool == "ruff").declared["target-version"])
 
-    A format run asks only after the shipped and the repository's settings rendered a file
-    differently, so a declaration this reader cannot follow leaves that refusal as it was.
+
+def layout_option(root: Path, paths: tuple[str, ...]) -> tuple[str, ...]:
+    """Return the Ruff option that lays a working tree's Python out at the tree's own target.
+
+    The tree's own paradigm carrier decides. A tree whose carrier declares no target-version, or
+    that has no carrier, is laid out at the paradigm's declared default, so the target of the
+    shipped settings, which is ETHOS's own, decides no other tree's layout. A declaration this
+    reader cannot follow yields no option, and a disagreement between the renders stays refused.
     """
     ruff = next(tool for tool in load_repository_paradigm().tool if tool.id == "ruff")
     if ruff.carrier not in paths:
-        return None
+        return ("--target-version", default_target())
     view = _Tree(paths, lambda path: (root / path).read_bytes())
     try:
         chained = _chain(view, ruff, ruff.carrier, view.document(ruff.carrier))
-    except (ValueError, OSError):
-        return None
-    return None if chained is None else f"py3{chained[0]}"
+    except ValueError, OSError:
+        return ()
+    return ("--target-version", default_target() if chained is None else f"py3{chained[0]}")
 
 
 def compatibility_target(root: Path, tree: str, paths: tuple[str, ...]) -> PythonTarget:

@@ -1,7 +1,5 @@
 """Native check runs vouch for clean files; every other file still renders alone."""
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 from typing import Any

@@ -1,7 +1,5 @@
 """Bind captured native audit evidence to exact sources before fresh acceptance."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os
@@ -191,7 +189,7 @@ def dependency_acceptance_gaps(
             return []
         try:
             declared = resolve_committed_gate_declaration(root, head)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return ["proof_dependency_acceptance_audit_missing"]
         return (
             ["proof_dependency_acceptance_audit_missing"]

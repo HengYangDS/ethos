@@ -10,8 +10,6 @@ is a fixed gap that names a ref, a field or an index, never a value, and nothing
 Readiness reads the whole binding, gaps included; an apply needs a binding without gaps.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Literal

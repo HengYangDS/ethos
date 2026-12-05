@@ -1,7 +1,5 @@
 """Preserve official OpenSpec validation meaning for gates and exact repair."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from pathlib import PurePosixPath
 from stat import S_ISREG
@@ -166,7 +164,7 @@ def validation_result_gaps(result: dict[str, Any]) -> list[str]:
             and isinstance(observed.get("path"), str)
             and Path(observed["path"]).resolve() == Path(expected).resolve()
         )
-    except (OSError, ValueError):
+    except OSError, ValueError:
         same_root = False
     if not same_root and "openspec_validation_unreadable" not in gaps:
         gaps.append("openspec_validation_root_mismatch")

@@ -1,7 +1,5 @@
 """Public surfaces preserve current authority before downstream repair actions."""
 
-from __future__ import annotations
-
 import shlex
 from typing import TYPE_CHECKING
 

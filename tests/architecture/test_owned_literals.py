@@ -1,7 +1,5 @@
 """Product code builds every declared name and carrier path from the paradigm declaration."""
 
-from __future__ import annotations
-
 import ast
 from pathlib import Path
 

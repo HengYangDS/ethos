@@ -1,7 +1,5 @@
 """Generic proof Attestation issuance, persistence, and admission."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime

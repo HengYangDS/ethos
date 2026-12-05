@@ -7,8 +7,6 @@ working tree, under the lane's prewrite and an exact head compare. A verify re-d
 and number of a head from its base and records the Attestation `redaction:private-peer`.
 """
 
-from __future__ import annotations
-
 import hashlib
 from datetime import UTC
 from datetime import datetime

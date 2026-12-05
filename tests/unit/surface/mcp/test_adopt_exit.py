@@ -1,7 +1,5 @@
 """MCP previews and applies a repository's exit through the one adopt operation."""
 
-from __future__ import annotations
-
 import asyncio
 from typing import TYPE_CHECKING
 

@@ -3,8 +3,6 @@
 Neither reader runs mise or consults trust; the native boundary in `mise.py` owns both.
 """
 
-from __future__ import annotations
-
 import tomllib
 from typing import TYPE_CHECKING
 

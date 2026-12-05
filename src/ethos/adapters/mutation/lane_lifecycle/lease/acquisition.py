@@ -1,7 +1,5 @@
 """Exact missing-to-owned coordination without retained-content mutation."""
 
-from __future__ import annotations
-
 import shlex
 import sqlite3
 import subprocess

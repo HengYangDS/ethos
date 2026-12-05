@@ -1,7 +1,5 @@
 """Public source integration, proof and exact-authority acceptance cases."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

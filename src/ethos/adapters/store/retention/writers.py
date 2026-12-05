@@ -6,8 +6,6 @@ counts, and the path after it only when that first path is a shell or a Python i
 shell or editor that merely names an environment does not defer.
 """
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING

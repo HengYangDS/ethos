@@ -1,7 +1,5 @@
 """Observe native references while preserving unknown syntax and declaration ownership."""
 
-from __future__ import annotations
-
 import ast
 from collections import Counter
 from typing import TYPE_CHECKING

@@ -1,7 +1,5 @@
 """Issue and validate typed evidence for exact Git ref effects."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
@@ -177,7 +175,7 @@ def validate_git_effect_attestation(
     state = str(process.get("state") or "")
     try:
         datetime.fromisoformat(str(observed_at["after"]))
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         raise ValueError(_CONTENT_MISMATCH) from None
     now = datetime.now(UTC)
     if (attestation.valid_from and now < attestation.valid_from) or (
@@ -276,7 +274,7 @@ def compensated(
     try:
         updates = git_effect_from_plan(plan_from_attestation(attestation)).updates
         completed = _observed_time(attestation, "after")
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
     restored = {ref: update.expected for ref, update in updates.items()}
     for candidate in attestations:
@@ -294,7 +292,7 @@ def compensated(
                 plan=plan,
                 current_postconditions=False,
             )
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
         return True
     return False

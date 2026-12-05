@@ -1,7 +1,5 @@
 """Strict policy resolution for protected and legacy ref transitions."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import Literal
 from typing import cast
@@ -236,7 +234,7 @@ def first_accepted_branch_step(repo: Path, head: str) -> str:
     accepted = f"refs/heads/{BranchRolePolicy().accepted_branch}"
     try:
         policy = resolve_ref_move_policy(repo, accepted, "0" * len(head), head, claim=False)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return ""
     if not first_accepted_branch(repo, policy, accepted, "0" * len(head), head):
         return ""
@@ -358,7 +356,7 @@ def prepared_deletion_gaps(repo: Path, ref_name: str, old_value: str) -> list[st
         return ["legacy_role_ref_protected"]
     try:
         resolve_ref_move_policy(repo, ref_name, old_value, zero, claim=False)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return ["ref_move_policy_unavailable"]
     return []
 
@@ -385,5 +383,5 @@ def _strict_ref_policy(repo: Path, revision: str) -> BranchRolePolicy | None:
     try:
         release = committed_file_text(repo, revision, binding_path("release"))
         return strict_branch_role_policy_from_release_text(release) if release else None
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None

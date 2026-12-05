@@ -9,8 +9,6 @@ appeared and all was read. A write inside a root that Git lists whole, such as a
 or a tool cache, is not seen.
 """
 
-from __future__ import annotations
-
 import os
 from collections import Counter
 from dataclasses import dataclass
@@ -73,7 +71,7 @@ def _names(directory: Path) -> frozenset[str]:
     """Return the names directly in a directory; none where the host says there is no entry."""
     try:
         return frozenset(path.name for path in directory.iterdir())
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError, NotADirectoryError:
         return frozenset()
 
 

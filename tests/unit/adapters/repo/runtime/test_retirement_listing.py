@@ -1,7 +1,5 @@
 """Process listings retain generations through native path identity, not command text."""
 
-from __future__ import annotations
-
 import errno
 import json
 import os

@@ -1,7 +1,5 @@
 """Separate reusable image inputs from checkout-owned CI implementation."""
 
-from __future__ import annotations
-
 import hashlib
 import shlex
 import shutil

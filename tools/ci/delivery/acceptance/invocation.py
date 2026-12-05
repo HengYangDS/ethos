@@ -1,7 +1,5 @@
 """Installed ETHOS command invocation for package acceptance."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import shlex
@@ -133,7 +131,7 @@ def require_installed_guidance(status_json: str, origin: str) -> None:
             and observed == expected
             and guidance["sha256"] == hashlib.sha256(expected.read_bytes()).hexdigest()
         )
-    except (KeyError, OSError, TypeError, ValueError):
+    except KeyError, OSError, TypeError, ValueError:
         valid = False
     if not valid:
         message = "installed_agent_guidance_invalid"

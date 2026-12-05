@@ -1,7 +1,5 @@
 """Construct skill-package fixtures with their declared capability metadata."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.assistants.skills.packages import compute_skill_package_digest

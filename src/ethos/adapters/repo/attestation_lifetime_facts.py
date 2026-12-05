@@ -1,7 +1,5 @@
 """Observe the repository facts that can end Attestation lifetimes, or report them unobservable."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING

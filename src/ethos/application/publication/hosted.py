@@ -7,8 +7,6 @@ the binding's rehearsal peer is read too, and the observation carries its member
 no entry of `observation_gaps`, so no verdict, gap or next action moves with it.
 """
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import cast

@@ -1,7 +1,5 @@
 """Restricted CEL evaluation for immutable declaration facts."""
 
-from __future__ import annotations
-
 from functools import lru_cache
 
 from cel_expr_python import cel

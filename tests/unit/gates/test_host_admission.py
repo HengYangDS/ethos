@@ -1,7 +1,5 @@
 """Heavy local work is admitted host-wide, in arrival order, by tickets whose holders live."""
 
-from __future__ import annotations
-
 import json
 import math
 import os

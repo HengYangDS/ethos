@@ -12,8 +12,6 @@ rollback then runs in its own host store. Each leg writes one receipt with the s
 beside it, whether the journey passes or fails.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import tempfile

@@ -1,7 +1,5 @@
 """Typed native package fields consumed by reference observation and declarations."""
 
-from __future__ import annotations
-
 import json
 import re
 import tomllib
@@ -61,7 +59,7 @@ class PythonManifest(BaseModel):
         """Parse once and reject malformed consumed fields without coercion."""
         try:
             return cls.model_validate(tomllib.loads(text))
-        except (tomllib.TOMLDecodeError, ValidationError):
+        except tomllib.TOMLDecodeError, ValidationError:
             return None
 
     def declarations(self, observed: dict[str, set[str]]) -> None:
@@ -131,7 +129,7 @@ class NodeManifest(BaseModel):
         """Validate scripts and declarations before any consumer iterates them."""
         try:
             return cls.model_validate(json.loads(text))
-        except (json.JSONDecodeError, ValidationError):
+        except json.JSONDecodeError, ValidationError:
             return None
 
     def declarations(self, observed: dict[str, set[str]]) -> None:

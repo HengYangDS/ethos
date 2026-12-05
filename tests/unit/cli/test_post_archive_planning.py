@@ -1,7 +1,5 @@
 """Plan from fresh post-archive state without reviving historical intent."""
 
-from __future__ import annotations
-
 from functools import partial
 from pathlib import Path
 

@@ -1,7 +1,5 @@
 """A proof keeps each failed gate's own cause and verdict class from execution to its result."""
 
-from __future__ import annotations
-
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import cast

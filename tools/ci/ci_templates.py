@@ -1,7 +1,5 @@
 """Check and render the hosted provider projections from their native CUE owner."""
 
-from __future__ import annotations
-
 import json
 import sys
 from importlib import import_module

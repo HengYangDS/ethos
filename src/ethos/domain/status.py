@@ -1,7 +1,5 @@
 """Compose common governance and explicitly invoked product conformance."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import ethos.repository.audit as repository_audit_module

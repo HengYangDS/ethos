@@ -1,7 +1,5 @@
 """Qualify native code quality through public adopter proof, not command success."""
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

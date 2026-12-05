@@ -1,7 +1,5 @@
 """Verify locked upstream bytes without executing or extracting upstream code."""
 
-from __future__ import annotations
-
 import base64
 import gzip
 import hashlib

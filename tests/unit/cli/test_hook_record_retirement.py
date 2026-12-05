@@ -1,7 +1,5 @@
 """`ethos hook retire-records` previews a plan and hands a person its destructive apply."""
 
-from __future__ import annotations
-
 import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING

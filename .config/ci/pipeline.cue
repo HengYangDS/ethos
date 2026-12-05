@@ -16,7 +16,7 @@ _inputs: {
 	}
 	mise: {tools: {node: string, uv: string, ...}, ...}
 }
-#Gate: {id: string, depends_on: *[] | [...string], timeout_seconds: *0 | int, ...}
+#Gate:    {id: string, depends_on: *[] | [...string], timeout_seconds: *0 | int, ...}
 _gateIDs: [for gate in _inputs.gate_registry.gates {gate.id}]
 let githubView = github
 let gitlabView = gitlab
@@ -34,17 +34,17 @@ let bindTrust = "python -B -I -m ethos.cli hook bind-trust --apply --root . --js
 let nativeNpm = "python -B -m tools.ci.toolchain.npm"
 let supplyDockerfile = ".config/ci/supply/Dockerfile"
 let supplyImage = "ghcr.io/hengyangds/ethos-ci-supply:${{ github.sha }}"
-let gitlabImage = "ghcr.io/hengyangds/ethos-ci-supply@sha256:677419f48d23453c9df8a39d445ee49c6e573f4c18f89bbc54a80a8cf3303511"
+let gitlabImage = "ghcr.io/hengyangds/ethos-ci-supply@sha256:678d2d4f8116bd6dd079dbede27b31e9995fc367acf47e62c585c7f29f9a8b3e"
 
 // The commit the bound image was built from; the CI projection check compares its manifest inputs.
-let gitlabImageSource = "e4931dc8db8e766445bf15e6fb3ef688f8bcf6bb"
+let gitlabImageSource = "69cbe272dea8254b736c4cfa0f4f941c24c9a0aa"
 
 // Commit-scoped GitLab jobs verify a commit once: a main push at dev's commit leaves them to
 // the dev pipeline of the same commit, while commit-policy still admits every pushed ref.
 let commitScopedRules = [{
 	if: "$CI_COMMIT_BRANCH == \"main\""
 	changes: {
-		paths: ["**/*"]
+		paths:      ["**/*"]
 		compare_to: "refs/heads/dev"
 	}
 }, {
@@ -140,9 +140,9 @@ let journeyRun = "github.event_name == 'workflow_dispatch' && inputs.journey_tag
 // A scan run reports one already published release's advisories again from its inventories.
 let scanRun = "github.event_name == 'workflow_dispatch' && inputs.scan_tag != ''"
 
-// A batch-head dispatch names the commit it qualifies on every platform and Python version before
-// the release lane tags it. A run at any other commit qualifies nothing: its commit-scoped jobs
-// are skipped and the aggregate fails.
+// A batch-head dispatch names the commit it qualifies on every platform before the release lane
+// tags it. A run at any other commit qualifies nothing: its commit-scoped jobs are skipped and
+// the aggregate fails.
 let qualifyRun = "github.event_name == 'workflow_dispatch' && inputs.qualify_head != ''"
 
 // A rehearsal dispatch names the commit whose release it rehearses before the tag. It
@@ -158,7 +158,7 @@ let headMatches = "(inputs.qualify_head == '' || inputs.qualify_head == github.s
 let rehearsalLeg = "\(regularRun) && \(rehearsalRun) && inputs.rehearse_head == github.sha"
 let rehearsalArguments = "--release --rehearse --expect-head ${{ github.sha }}"
 
-// The drift schedule runs every tier on the default branch. Saturday 19:00 UTC is provisional
+// The drift schedule runs every leg on the default branch. Saturday 19:00 UTC is provisional
 // until the owner confirms it.
 let driftSchedule = "0 19 * * 6"
 let fullRun = "(\(qualifyRun)) || (\(rehearsalRun)) || github.event_name == 'schedule'"
@@ -213,7 +213,8 @@ let concurrencyGroup = "(\(proposalPush) || github.event_name == 'pull_request')
 // takes the full set's minutes, which are the 120 of the gate whose suite it repeats and the
 // leg's setup margin, and stays provisional too. Its first samples are of run 43991840423 on
 // 2026-11-17: Python 3.12 38.0 and Python 3.13 35.9, beside 38.7 for the quality gates job of
-// that run. Over the dispatched runs of 2026-11-16
+// that run; those legs have since left the matrix, and the one Linux x64 leg at Python 3.14 has
+// no sample yet. Over the dispatched runs of 2026-11-16
 // and 2026-11-17 the two Linux legs passed 12 times, longest 60.8.
 let timeoutMinutes = {
 	admission:   25
@@ -234,31 +235,30 @@ let artifactRetentionDays = 14
 // The gates whose commands a job class runs; the full set is the registry's own.
 let conformanceGates = ["build", "local-install-smoke", "javascript-tests", "release-sbom"]
 let classGates = {
-	admission: ["commit-ranges"]
+	admission:   ["commit-ranges"]
 	conformance: conformanceGates
 	release:     conformanceGates
 	fullSet:     _inputs.gate_registry.proof_sets.full
-	suite: [suiteGate]
+	suite:       [suiteGate]
 	observation: ["external-links", "javascript-tests"]
 }
 
-// Host conformance runs in tiers. A leg is named by its platform id and Python version; the
-// runner label that provides the platform may change without renaming the job. A push or pull
-// request runs the push tier, and a batch-head dispatch or the drift schedule runs every leg.
-let pythons = ["3.12", "3.13", "3.14"]
-let pushLegs = list.Concat([[for version in pythons {
-	{platform: "linux-x64", runner: "ubuntu-latest", python: version, timeout: timeoutMinutes.conformance}
-}], [{platform: "macos-arm64", runner: "macos-latest", python: pythons[0], timeout: timeoutMinutes.conformance}]])
-let fullLegs = list.Concat([pushLegs, [for version in pythons if version != pythons[0] {
-	{platform: "macos-arm64", runner: "macos-latest", python: version, timeout: timeoutMinutes.conformance}
-}]])
-let conformanceTier = "${{ fromJSON((\(fullRun)) && '\(json.Marshal(fullLegs))' || '\(json.Marshal(pushLegs))') }}"
+// Host conformance runs one leg per operating system and architecture at the one supported Python
+// version. A leg is named by its platform id and Python version; the runner label that provides
+// the platform may change without renaming the job. A push, a pull request, a batch-head dispatch
+// and the drift schedule all run these same legs, so there is no fuller tier to add.
+let conformanceLegs = [
+	{platform: "linux-x64", runner: "ubuntu-latest", python: "3.14", timeout: timeoutMinutes.conformance},
+	{platform: "macos-arm64", runner: "macos-latest", python: "3.14", timeout: timeoutMinutes.conformance},
+]
+let conformanceMatrix = "${{ fromJSON('\(json.Marshal(conformanceLegs))') }}"
 
-// The suite runs once per release on both operating systems, both architectures and each supported
-// Python version. The quality job runs it on Linux arm64 and the local proof on macOS arm64, both
-// at the locked Python; a batch-head dispatch or the drift schedule adds these legs. A leg repeats
-// the suite of the test gate through the shipped probe, on its own interpreter and within that
-// gate's deadline, and records coverage without deciding the floor. Every leg blocks the aggregate.
+// The suite runs once per release on both operating systems and both architectures at the one
+// supported Python version. The quality job runs it on Linux arm64 and the local proof on macOS
+// arm64, both at the locked Python; a batch-head dispatch or the drift schedule adds the Linux x64
+// leg. A leg repeats the suite of the test gate through the shipped probe, on its own interpreter
+// and within that gate's deadline, and records coverage without deciding the floor. Every leg
+// blocks the aggregate.
 let suiteGate = "unit-architecture"
 let suiteDeadline = [for gate in _inputs.gate_registry.gates if gate.id == suiteGate {gate.timeout_seconds}][0]
 
@@ -268,12 +268,11 @@ let suiteDeadline = [for gate in _inputs.gate_registry.gates if gate.id == suite
 // the leg's own deadline reports before its job's.
 let suiteSetupSeconds = 600
 let suiteRun = "(\(commitRun)) && (\(fullRun))"
-let suiteLegs = [for leg in [
-	{platform: "linux-x64", runner: "ubuntu-latest", python: "3.12"},
-	{platform: "linux-x64", runner: "ubuntu-latest", python: "3.13"},
-] {
-	leg
-	job: "suite-\(leg.platform)-py\(strings.Replace(leg.python, ".", "", -1))"
+let suiteLegs = [{
+	platform: "linux-x64"
+	runner:   "ubuntu-latest"
+	python:   "3.14"
+	job:      "suite-linux-x64-py314"
 }]
 
 // Each release leg qualifies the one host platform it declares, on the runner that provides it.
@@ -347,7 +346,7 @@ let releaseLegJob = {
 		strategy: {
 			"fail-fast": false
 			matrix: {
-				host: [for leg in releaseLegs {leg.host}]
+				host:    [for leg in releaseLegs {leg.host}]
 				include: releaseLegs
 			}
 		}
@@ -385,9 +384,9 @@ let releaseLegJob = {
 
 compiled: {
 	checks: {
-		uniqueGates: true & list.UniqueItems(_gateIDs)
+		uniqueGates:        true & list.UniqueItems(_gateIDs)
 		uniqueReleaseHosts: true & list.UniqueItems([for leg in releaseLegs {leg.host}])
-		uniqueFull: true & list.UniqueItems(_inputs.gate_registry.proof_sets.full)
+		uniqueFull:         true & list.UniqueItems(_inputs.gate_registry.proof_sets.full)
 		for id in _inputs.gate_registry.proof_sets.full {
 			"full:\(id)": true & list.Contains(_gateIDs, id)
 		}
@@ -459,7 +458,7 @@ github: {
 				default:     ""
 			}
 			qualify_head: {
-				description: "Qualify this exact commit, the head of the dispatching ref, on every platform and Python version"
+				description: "Qualify this exact commit, the head of the dispatching ref, on every platform"
 				required:    false
 				type:        "string"
 				default:     ""
@@ -550,7 +549,7 @@ github: {
 			env: UV_PYTHON_INSTALL_DIR: "${{ github.workspace }}/build/runtime/python"
 			strategy: {
 				"fail-fast": false
-				matrix: include: conformanceTier
+				matrix: include: conformanceMatrix
 			}
 			steps: list.Concat([(githubHostSupplyAt & {checkout: githubSourceSHA, python: "${{ matrix.python }}"}).out, [{
 				name: "Execute wheel conformance"
@@ -685,9 +684,9 @@ github: {
 		// One aggregate reports the per-push jobs under a stable name, so a forge requires one
 		// check. Its result is a host observation: a runner holds no repository proof.
 		"hosted-checks": {
-			name:      "hosted checks"
-			"runs-on": "ubuntu-latest"
-			needs: [for job, _ in requiredJobs {job}]
+			name:              "hosted checks"
+			"runs-on":         "ubuntu-latest"
+			needs:             [for job, _ in requiredJobs {job}]
 			if:                "${{ always() && (github.event_name != 'workflow_dispatch' || (\(regularRun))) }}"
 			"timeout-minutes": timeoutMinutes.aggregate
 			steps: [{
@@ -703,7 +702,7 @@ github: {
 		// The signed tag admits each build: a runner holds no repository proof. The wheel carries
 		// its platform's Node and Vale, so every platform builds and qualifies its own wheel and
 		// retains it beside the archive its release smoke built.
-		"release-platforms": (releaseLegJob & {label: "release", condition: releaseRun, source: releaseTagRef, arguments: releaseArguments, admission: "its signed tag"}).out
+		"release-platforms":   (releaseLegJob & {label: "release", condition: releaseRun, source: releaseTagRef, arguments: releaseArguments, admission: "its signed tag"}).out
 		"rehearsal-platforms": (releaseLegJob & {label: "rehearsal", condition: rehearsalLeg, source: githubSourceSHA, arguments: rehearsalArguments, admission: "the rehearsed head"}).out
 		"release-publish": {
 			name:              "release publication"
@@ -793,7 +792,7 @@ github: {
 			strategy: {
 				"fail-fast": false
 				matrix: {
-					host: [for leg in journeyLegs {leg.host}]
+					host:    [for leg in journeyLegs {leg.host}]
 					include: journeyLegs
 				}
 			}
@@ -874,7 +873,7 @@ github: {
 			strategy: {
 				"fail-fast": false
 				matrix: {
-					host: [for leg in journeyLegs {leg.host}]
+					host:    [for leg in journeyLegs {leg.host}]
 					include: journeyLegs
 				}
 			}
@@ -908,9 +907,9 @@ github: {
 		// The rehearsal's one verdict and its receipt, written whether the legs passed or not, so a
 		// failed rehearsal is as readable as a passed one. A runner holds no repository proof.
 		"release-rehearsal": {
-			name:      "release rehearsal"
-			"runs-on": "ubuntu-latest"
-			needs: ["hosted-checks", "rehearsal-platforms", "rehearsal-assets", "rehearsal-journey"]
+			name:              "release rehearsal"
+			"runs-on":         "ubuntu-latest"
+			needs:             ["hosted-checks", "rehearsal-platforms", "rehearsal-assets", "rehearsal-journey"]
 			if:                "${{ always() && (\(rehearsalRun)) }}"
 			"timeout-minutes": timeoutMinutes.aggregate
 			// One expression over the needed jobs: a leg that skips by a wrong condition, or a
@@ -1034,7 +1033,7 @@ gitlab: {
 		stage:         "verify"
 		timeout:       "\(timeoutMinutes.conformance) minutes"
 		rules:         conformanceRules
-		script: ["\(offlineRun) python -m nox -s host_conformance"]
+		script:        ["\(offlineRun) python -m nox -s host_conformance"]
 		artifacts: {
 			when:      "always"
 			expire_in: "\(artifactRetentionDays) days"
@@ -1093,11 +1092,11 @@ gitlab: {
 		rules:         fullSetRules
 		allow_failure: true
 		before_script: gitlabBootstrap
-		script: ["\(offlineRun) python -m nox -s external_links"]
+		script:        ["\(offlineRun) python -m nox -s external_links"]
 		artifacts: {
 			when:      "always"
 			expire_in: "\(artifactRetentionDays) days"
-			paths: ["build/evidence/quality/external-links/report.json"]
+			paths:     ["build/evidence/quality/external-links/report.json"]
 		}
 	}
 	"ethos:npm": {

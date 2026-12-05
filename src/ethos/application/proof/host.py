@@ -1,7 +1,5 @@
 """Host-only gate observation without repository proof authority."""
 
-from __future__ import annotations
-
 import os
 from contextlib import ExitStack
 from dataclasses import asdict

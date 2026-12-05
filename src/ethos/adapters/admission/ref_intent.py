@@ -1,7 +1,5 @@
 """Short-lived exact authorization for one local Git ref transaction."""
 
-from __future__ import annotations
-
 import os
 import time
 from contextlib import contextmanager
@@ -351,7 +349,7 @@ def _remove_invalid(path: Path) -> None:
 def _read(path: Path) -> _RefIntent | None:
     try:
         return _RefIntent.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 

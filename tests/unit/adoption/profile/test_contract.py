@@ -1,7 +1,5 @@
 """Immutable profile declarations retain native proof roots and reject invalid selection."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

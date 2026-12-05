@@ -1,7 +1,5 @@
 """Compile declared carrier formatting ownership without granting mutation authority."""
 
-from __future__ import annotations
-
 import fnmatch
 import tomllib
 from pathlib import Path

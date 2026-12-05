@@ -1,7 +1,5 @@
 """Publication consumes tracked identity policy from the shared commit validator."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import cast
 

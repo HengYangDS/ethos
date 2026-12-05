@@ -1,7 +1,5 @@
 """Create repository commits through the compiled subject grammar and SSH signature."""
 
-from __future__ import annotations
-
 import os
 import shlex
 import shutil

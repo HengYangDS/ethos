@@ -1,7 +1,5 @@
 """Resolve current authority from exact paths, intent and artifact state."""
 
-from __future__ import annotations
-
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock

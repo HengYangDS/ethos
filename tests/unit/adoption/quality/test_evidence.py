@@ -1,7 +1,5 @@
 """Reject malformed, missing, or misattributed native quality evidence."""
 
-from __future__ import annotations
-
 import json
 import shlex
 import shutil

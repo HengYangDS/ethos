@@ -6,8 +6,6 @@ accepted tree. Each item that stays lends its own digests. A refresh decodes onl
 the last one, so a compare can repeat cheaply; a mistaken match only keeps a record.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING

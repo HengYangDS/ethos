@@ -1,7 +1,5 @@
 """Native package-manager declarations bind immutable public patch admission."""
 
-from __future__ import annotations
-
 import difflib
 import json
 import tomllib

@@ -1,6 +1,4 @@
-"""The suite runs once per release on every operating system, architecture and Python version."""
-
-from __future__ import annotations
+"""The suite runs once per release on every system and architecture at one Python version."""
 
 import re
 import tomllib
@@ -16,11 +14,10 @@ from tests.support.registries import repository_registry_path
 
 # Job name, runner and Python version; no leg may fail, and the aggregate's own test names the
 # legs it needs. With the quality job on Linux arm64 and the local proof on macOS arm64, both
-# at Python 3.14, these legs complete two operating systems, two architectures and three Python
-# versions.
+# at the one supported Python version, this leg completes two operating systems and both
+# architectures.
 LEGS = {
-    "suite-linux-x64-py312": ("suite linux-x64 / Python 3.12", "ubuntu-latest", "3.12"),
-    "suite-linux-x64-py313": ("suite linux-x64 / Python 3.13", "ubuntu-latest", "3.13"),
+    "suite-linux-x64-py314": ("suite linux-x64 / Python 3.14", "ubuntu-latest", "3.14"),
 }
 FULL = (
     "(github.event_name == 'workflow_dispatch' && inputs.qualify_head != '')"

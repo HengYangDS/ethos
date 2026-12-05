@@ -1,7 +1,5 @@
 """A host-store installation is retired only when no recorded consumer still needs it."""
 
-from __future__ import annotations
-
 import shutil
 from typing import TYPE_CHECKING
 

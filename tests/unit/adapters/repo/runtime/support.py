@@ -1,7 +1,5 @@
 """Shared fixtures for runtime generation retirement tests."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from ethos.adapters.repo.git import git_common_dir

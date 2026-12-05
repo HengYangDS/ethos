@@ -1,7 +1,5 @@
 """Exact artifact risk decisions preserve raw findings and purpose boundaries."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

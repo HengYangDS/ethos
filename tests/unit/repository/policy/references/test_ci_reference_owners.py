@@ -1,7 +1,5 @@
 """Generated CI references close through the adopter's own native owners."""
 
-from __future__ import annotations
-
 import difflib
 import hashlib
 from typing import TYPE_CHECKING

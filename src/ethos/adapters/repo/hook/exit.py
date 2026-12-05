@@ -10,8 +10,6 @@ applied, the Mise configuration loses the pin that the plan named; the applied r
 action names a configuration that the plan kept.
 """
 
-from __future__ import annotations
-
 import base64
 import hashlib
 import json

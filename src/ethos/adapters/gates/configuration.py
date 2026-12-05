@@ -1,7 +1,5 @@
 """Native configuration quality over authored inputs and mandatory installed policy."""
 
-from __future__ import annotations
-
 import configparser
 import json
 import subprocess

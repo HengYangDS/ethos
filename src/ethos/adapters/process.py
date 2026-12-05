@@ -1,7 +1,5 @@
 """Provider-neutral external process execution."""
 
-from __future__ import annotations
-
 import os
 import shutil
 import signal
@@ -415,9 +413,10 @@ def _finite_output(
 ) -> Generator[tuple[BinaryIO, BinaryIO | None]]:
     """Capture stdout, and stderr when enabled, in files; snapshot both before timeout cleanup.
 
-    A timeout reports the command's bound: CPython 3.12 reports the time that was left when no
-    stream is a pipe. The caller's wait stays one line after the child exists, with no `try`
-    of its own, whose first instruction no handler of the caller would cover.
+    A timeout reports the command's bound rather than what one stream captured, so the handler
+    below keeps the bound the caller gave and only fills in the captured output. The caller's
+    wait stays one line after the child exists, with no `try` of its own, whose first
+    instruction no handler of the caller would cover.
     """
     with ExitStack() as resources:
         output = resources.enter_context(TemporaryFile(mode="w+b"))

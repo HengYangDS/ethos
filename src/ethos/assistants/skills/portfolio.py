@@ -1,7 +1,5 @@
 """Validate the repository skill portfolio through one semantic owner."""
 
-from __future__ import annotations
-
 import tomllib
 from pathlib import Path
 from stat import S_ISDIR
@@ -32,7 +30,7 @@ def _load_activation(path: Path) -> tuple[dict[str, Any], list[str]]:
         return {}, [".agents/skills/activation.toml"]
     except tomllib.TOMLDecodeError:
         return {}, [".agents/skills/activation.toml:invalid_toml"]
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         return {}, [".agents/skills/activation.toml:unreadable"]
     validation = validate_schema_instance("skill-activation.schema.json", payload)
     if validation["verdict"] != "pass":

@@ -284,7 +284,7 @@ def project_publication(root: Path, request: PublishRequest) -> EthosResult:
 
 def _release_observation(
     root: Path,
-    context: "PublicationContext",
+    context: PublicationContext,
     request: PublishRequest,
     result: EthosResult,
     *,
@@ -302,7 +302,7 @@ def _release_observation(
 
 def _publication_result(
     repo: Path,
-    context: "PublicationContext",
+    context: PublicationContext,
     *,
     target_refs: tuple[str, ...],
     peer_ids: tuple[str, ...],
@@ -312,7 +312,7 @@ def _publication_result(
     authorize: bool,
     expect_head: str | None,
     request: dict[str, object],
-    plan: "TransitionPlan | None",
+    plan: TransitionPlan | None,
     effect: PublicationEffect | None,
     observations: dict[str, dict[str, object]],
     push_admission: dict[str, dict[str, object]],

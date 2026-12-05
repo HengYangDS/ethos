@@ -1,7 +1,5 @@
 """A change selects the tests that read it, from tracked text alone, and names what none reads."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

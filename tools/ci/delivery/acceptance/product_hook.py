@@ -7,8 +7,6 @@ and whose paths one Change covers. A release head has no active Change, so the l
 one beside its edit, and `ETHOS_CHANGE` selects it among any that the head carries.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import TYPE_CHECKING
 

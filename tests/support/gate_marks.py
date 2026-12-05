@@ -1,7 +1,5 @@
 """The `gate` marker: a marked test proves one gate's role and can never pass by skipping."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

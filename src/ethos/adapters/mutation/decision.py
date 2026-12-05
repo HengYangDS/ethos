@@ -1,7 +1,5 @@
 """Current-fact mutation admission and public decision projection."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import cast

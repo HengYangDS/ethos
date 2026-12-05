@@ -1,7 +1,5 @@
 """Exercise the first official Change through a formed project's installed Work Lane."""
 
-from __future__ import annotations
-
 import json
 import shutil
 import tempfile

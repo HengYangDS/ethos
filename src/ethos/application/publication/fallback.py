@@ -4,8 +4,6 @@ The proof runs the owner's declared gates, so it is the evidence a publish witho
 peer falls back to. Hosted CI status is never claimed.
 """
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 
 _TEXT = {

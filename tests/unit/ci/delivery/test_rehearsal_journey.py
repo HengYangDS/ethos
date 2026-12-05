@@ -1,7 +1,5 @@
 """A rehearsal's journey takes its subject from the run's own assembly, by the checksum file."""
 
-from __future__ import annotations
-
 import argparse
 import hashlib
 import json

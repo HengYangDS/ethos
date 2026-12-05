@@ -5,6 +5,7 @@ import re
 from importlib import import_module
 from itertools import product
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import Literal
 from typing import get_args
 from typing import get_origin
@@ -32,12 +33,14 @@ from ethos.contracts.admission import StepEffect
 from ethos.contracts.operations.catalog import COMMANDS
 from ethos.contracts.operations.catalog import GROUPS
 from ethos.contracts.operations.catalog import select_argv
-from ethos.contracts.operations.declaration import Command
-from ethos.contracts.operations.declaration import CommandRequest
-from ethos.contracts.operations.declaration import Operation
-from ethos.result import EthosResult
 from ethos.surface.cli.application import app
 from ethos.surface.cli.catalog import register
+
+if TYPE_CHECKING:
+    from ethos.contracts.operations.declaration import Command
+    from ethos.contracts.operations.declaration import CommandRequest
+    from ethos.contracts.operations.declaration import Operation
+    from ethos.result import EthosResult
 
 # Assignments of a command's selectors that select no operation, pinned so a change is reviewed;
 # a command not named here has none.
@@ -228,7 +231,7 @@ def test_each_root_operation_keeps_its_request_signature() -> None:
         assert {key: item.default for key, item in parameters.items()} == {
             key: info.default for key, info in fields.items()
         }
-        hints = get_type_hints(function, localns={"Path": Path})
+        hints = get_type_hints(function)
         assert {key: hints[key] for key in parameters} == {
             key: info.annotation for key, info in fields.items()
         }
@@ -255,8 +258,7 @@ def test_each_operation_maps_to_one_implementation_of_its_command() -> None:
             assert module.startswith("ethos.application.")
             implementation = getattr(import_module(module), function)
             parameters = list(inspect.signature(implementation).parameters)
-            # `prove` postpones its annotations and imports `Path` for type checking only.
-            hints = get_type_hints(implementation, localns={"Path": Path})
+            hints = get_type_hints(implementation)
             assert (len(parameters), hints[parameters[1]]) == (2, command.request)
             assert "root" not in command.request.model_fields
             fenced = f"src/{module.replace('.', '/')}.py".startswith(CONTROL_PREFIXES)

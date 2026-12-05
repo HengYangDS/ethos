@@ -1,7 +1,5 @@
 """Exercise authentic native artifacts and exact same-tree result composition."""
 
-from __future__ import annotations
-
 import copy
 import importlib
 import json

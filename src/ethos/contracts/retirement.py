@@ -1,7 +1,5 @@
 """Immutable contracts for resumable Work Lane retirement."""
 
-from __future__ import annotations
-
 import operator
 from pathlib import Path
 from pathlib import PurePosixPath

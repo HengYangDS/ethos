@@ -1,7 +1,5 @@
 """The gap record and tracked-carrier reader that every paradigm obligation shares."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 
@@ -28,5 +26,5 @@ def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
         return None
     try:
         return (root / path).read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         return None

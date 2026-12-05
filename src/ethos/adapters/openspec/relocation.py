@@ -1,7 +1,5 @@
 """Derive exact reference-preserving archive bytes from trusted Git source."""
 
-from __future__ import annotations
-
 import json
 import stat
 from pathlib import Path

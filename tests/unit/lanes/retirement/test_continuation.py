@@ -1,7 +1,5 @@
 """Continue retirement from current facts after an accepted advance invalidates its receipt."""
 
-from __future__ import annotations
-
 import json
 import shlex
 from pathlib import Path

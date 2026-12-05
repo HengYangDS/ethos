@@ -1,7 +1,5 @@
 """Failure boundaries build results from the decision an error carries, losing none of it."""
 
-from __future__ import annotations
-
 import json
 import sys
 

@@ -5,8 +5,6 @@ audit handoff. Publication, evidence freshness, intake projection, and trust
 closeout live in sibling semantic modules.
 """
 
-from __future__ import annotations
-
 import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING

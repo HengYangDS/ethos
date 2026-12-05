@@ -1,7 +1,5 @@
 """Construct governed Git repositories for product contract tests."""
 
-from __future__ import annotations
-
 import tomllib
 from dataclasses import dataclass
 from datetime import UTC
@@ -41,6 +39,31 @@ ROOT_DOCUMENTS = load_repository_paradigm().root.required_documents
 RELEASE = load_repository_paradigm().release
 # The Markdown documents every fixture repository starts with.
 BASE_MARKDOWN = (*ROOT_DOCUMENTS, RELEASE.changelog)
+
+
+def _carrier_text(relative: str) -> str:
+    """Seed a formatter carrier at the paradigm's declared default, not at ETHOS's own value.
+
+    ETHOS's carriers declare ETHOS's own tool settings; a fixture that copied one would declare
+    a Python target above the floor of the version it declares for itself. A governed
+    repository keeps its own declaration at the paradigm's default.
+    """
+    text = canonical_resource(relative).read_text(encoding="utf-8")
+    declared = {
+        binding.tool: binding.declared
+        for binding in load_repository_paradigm().formatter
+        if binding.declared
+    }.get(Path(relative).stem, {})
+    for key, value in declared.items():
+        assert "." not in key, "a carrier seed replaces top-level declared keys only"
+        current = tomllib.loads(text)[key]
+        assert isinstance(current, str)
+        updated = text.replace(f'{key} = "{current}"', f'{key} = "{value}"')
+        assert updated != text or current == value
+        text = updated
+    return text
+
+
 # What every fixture repository's first commit holds: the paradigm's root documents and version
 # identity, its line-ending rule, an EditorConfig and the canonical formatter carriers.
 BASE_FILES = {
@@ -53,7 +76,7 @@ BASE_FILES = {
         "root = true\n\n[*]\ncharset = utf-8\nend_of_line = lf\ninsert_final_newline = true\n"
     ),
     **{
-        relative: canonical_resource(relative).read_text(encoding="utf-8")
+        relative: _carrier_text(relative)
         for relative in (
             ".config/checks/prettier/prettier.toml",
             ".config/checks/taplo/taplo.toml",

@@ -1,7 +1,5 @@
 """Build a verified exported handoff between independent native repositories."""
 
-from __future__ import annotations
-
 import subprocess
 from datetime import UTC
 from datetime import datetime

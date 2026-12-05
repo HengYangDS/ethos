@@ -1,7 +1,5 @@
 """Owned removal changes only what it must and never an external inode (QS 2233-2253)."""
 
-from __future__ import annotations
-
 import os
 from typing import TYPE_CHECKING
 

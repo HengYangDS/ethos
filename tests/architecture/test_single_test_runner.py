@@ -1,7 +1,5 @@
 """ETHOS proves its Python suite only through the behavior probe it ships (V1)."""
 
-from __future__ import annotations
-
 import ast
 import inspect
 import itertools

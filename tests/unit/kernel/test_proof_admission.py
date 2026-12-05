@@ -1,7 +1,5 @@
 """Proof consumption binds exact live intent, evidence applicability and effect authority."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import subprocess

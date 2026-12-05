@@ -1,7 +1,5 @@
 """Attribute material changed paths to the selected official OpenSpec Change."""
 
-from __future__ import annotations
-
 import shlex
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING

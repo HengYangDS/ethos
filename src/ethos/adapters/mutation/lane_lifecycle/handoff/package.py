@@ -1,7 +1,5 @@
 """Content-addressed package effects for cross-host Work Lane handoff."""
 
-from __future__ import annotations
-
 import ctypes
 import errno
 import hashlib

@@ -1,7 +1,5 @@
 """Reference carrier dispatch and product-independence policy tests."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest

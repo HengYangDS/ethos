@@ -1,7 +1,5 @@
 """Fresh admission of a retained candidate index and worktree projection."""
 
-from __future__ import annotations
-
 import shlex
 from pathlib import Path
 from typing import cast

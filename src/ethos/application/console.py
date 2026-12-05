@@ -6,8 +6,6 @@ imports no Cyclopts. The console also owns the root a command resolved, whose st
 oversized detail of its result.
 """
 
-from __future__ import annotations
-
 import os
 import shlex
 import sys
@@ -169,7 +167,7 @@ def _contract_failure(command: str, argv: list[str], error: Exception) -> EthosR
     if gap.startswith("state_schema_"):
         try:
             schema = state_schema_report(repository_root(root))
-        except (GitExecutionError, OSError, ValueError):
+        except GitExecutionError, OSError, ValueError:
             schema = {
                 "expected_state": "current",
                 "observed_state": "unavailable",

@@ -9,8 +9,6 @@ other case only on a connection beyond loopback. Child processes, and reads a ca
 for a later case, are outside its view.
 """
 
-from __future__ import annotations
-
 import inspect
 import ipaddress
 import os
@@ -114,7 +112,7 @@ def pytest_configure() -> None:
 
 
 @pytest.hookimpl(wrapper=True)
-def pytest_runtest_setup() -> Generator[None, None, None]:
+def pytest_runtest_setup() -> Generator[None]:
     """Start the case's record before any of its fixtures is set up."""
     _CASES.append({})
     return (yield)
@@ -133,7 +131,7 @@ def pytest_fixture_setup(fixturedef: pytest.FixtureDef[object]) -> Generator[Non
 
 
 @pytest.hookimpl(wrapper=True)
-def pytest_runtest_teardown(item: pytest.Item) -> Generator[None, None, None]:
+def pytest_runtest_teardown(item: pytest.Item) -> Generator[None]:
     """Attach the case's crossings and whether they exceed its tier to its properties."""
     try:
         return (yield)

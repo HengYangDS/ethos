@@ -1,7 +1,5 @@
 """References follow their executor's grammar and the declarations that supply them."""
 
-from __future__ import annotations
-
 import difflib
 import hashlib
 import json

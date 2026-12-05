@@ -1,7 +1,5 @@
 """The plan an apply executes and the receipt each apply run leaves, both content-addressed."""
 
-from __future__ import annotations
-
 import hashlib
 from contextlib import suppress
 from typing import TYPE_CHECKING

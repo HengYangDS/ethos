@@ -1,7 +1,5 @@
 """Public origin and deletion admission over real repository preimages."""
 
-from __future__ import annotations
-
 import json
 from difflib import unified_diff
 from pathlib import Path

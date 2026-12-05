@@ -1,7 +1,5 @@
 """Materialize signature-repair repositories and their failure boundaries."""
 
-from __future__ import annotations
-
 import hashlib
 from typing import TYPE_CHECKING
 

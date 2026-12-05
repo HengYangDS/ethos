@@ -5,8 +5,6 @@ totals. Admission and removal read the nodes back by digest, and a terminal oper
 manifest once no request without a terminal receipt binds it.
 """
 
-from __future__ import annotations
-
 import hashlib
 import json
 from typing import TYPE_CHECKING

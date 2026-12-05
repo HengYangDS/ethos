@@ -1,7 +1,5 @@
 """The record retirement apply deletes only what its plan and a fresh scan both select."""
 
-from __future__ import annotations
-
 import json
 import os
 from contextlib import nullcontext

@@ -58,7 +58,7 @@ _NANOSECONDS = 1_000_000_000
 def _selected(root: Path) -> SelectedRuntime | None:
     try:
         return current_runtime(Path(git_common_dir(root)))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 

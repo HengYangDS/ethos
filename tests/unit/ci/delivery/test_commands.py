@@ -1,7 +1,5 @@
 """Installed command and SDK observations preserve explicit result boundaries."""
 
-from __future__ import annotations
-
 import importlib
 import json
 import sys

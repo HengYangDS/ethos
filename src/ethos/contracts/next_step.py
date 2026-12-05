@@ -6,8 +6,6 @@ argv takes its form, effects and authority from the catalog operation it selects
 a step's `inputs`, so they alone are carried: they name values and grant nothing.
 """
 
-from __future__ import annotations
-
 import shlex
 from typing import Literal
 

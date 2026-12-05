@@ -1,7 +1,5 @@
 """Bind native Node recipes to independently selected Git tests and same-attempt evidence."""
 
-from __future__ import annotations
-
 import glob
 import hashlib
 import json

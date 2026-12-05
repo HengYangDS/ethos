@@ -1,7 +1,5 @@
 """A typed Nox session double for the repository's own sessions."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import Literal
 from typing import NoReturn

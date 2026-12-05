@@ -1,7 +1,5 @@
 """Exact peer publication effects and transport parity."""
 
-from __future__ import annotations
-
 import asyncio
 import itertools
 from contextlib import redirect_stdout

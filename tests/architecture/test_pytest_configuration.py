@@ -1,7 +1,5 @@
 """ETHOS's native pytest and coverage configuration keeps the suite's obligations."""
 
-from __future__ import annotations
-
 import json
 import os
 import sys

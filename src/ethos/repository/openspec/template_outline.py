@@ -1,7 +1,5 @@
 """Compare official OpenSpec artifacts with the literal outline of their resolved templates."""
 
-from __future__ import annotations
-
 from typing import Literal
 from typing import NamedTuple
 

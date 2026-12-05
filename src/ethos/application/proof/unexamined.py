@@ -7,8 +7,6 @@ is named as unavailable and changes no verdict: a file that the parser cannot re
 base that Git does not resolve and a pipeline file that is gone each end one part, never the run.
 """
 
-from __future__ import annotations
-
 import subprocess
 from typing import TYPE_CHECKING
 

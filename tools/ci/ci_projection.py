@@ -1,7 +1,5 @@
 """CI provider checks consuming the single native projection relation owner."""
 
-from __future__ import annotations
-
 import json
 import re
 import subprocess

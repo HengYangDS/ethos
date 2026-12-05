@@ -1,6 +1,6 @@
 """Historical accepted bases authorize no new source without current release evidence."""
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import Mock
 from unittest.mock import patch
 
@@ -25,6 +25,9 @@ from tests.unit.cli.land.publication.support import maintenance_release_fixture
 from tests.unit.cli.land.publication.support import publication_peers
 from tests.unit.cli.land.publication.support import release_cli
 from tests.unit.cli.land.test_release import native_failed_result
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.mark.parametrize("release_mirror", ["independent", "accepted_ff"])

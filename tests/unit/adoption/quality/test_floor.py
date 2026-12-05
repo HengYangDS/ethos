@@ -1,7 +1,5 @@
 """Reject native gate success that proves no applicable quality property."""
 
-from __future__ import annotations
-
 import json
 import sys
 from datetime import UTC

@@ -3,28 +3,28 @@ name = "ethos"
 dynamic = ["version"]
 description = "Repository change trust protocol"
 readme = "README.md"
-requires-python = ">=3.12,<3.15"
+requires-python = ">=3.14,<3.15"
 dependencies = [
   "anyio>=4.16.0",
   "cel-expr-python>=0.1.4",
   "codespell>=2.4.3",
-  "cyclopts>=5.5.2",
-  "fastmcp>=4.2.1",
-  "filelock>=4.2.12",
+  "cyclopts>=5.7.0",
+  "fastmcp>=4.2.6",
+  "filelock>=4.3.2",
   "jsonschema>=4.26.0",
   "lychee-bin>=0.24.2",
   "markdown-it-py>=4.3.0",
   "mcp>=2.3.0",
-  "packaging>=26.3",
-  "platformdirs>=4.14.7",
-  "pydantic>=2.14.3",
+  "packaging>=26.4",
+  "platformdirs>=4.14.9",
+  "pydantic>=2.14.4",
   "pygments>=2.21.0",
-  "pyyaml>=6.0.3",
-  "ruff>=0.17.5",
+  "pyyaml>=6.0.4",
+  "ruff>=0.17.6",
   "shfmt-py>=4.2.0",
   "semver>=3.2.0",
   "tomli-w>=1.2.0",
-  "uv>=0.13.10",
+  "uv>=0.13.12",
   "yamllint>=1.38.0",
 ]
 
@@ -49,9 +49,9 @@ dev = [
   "deptry>=0.25.1",
   "editables>=0.6",
   "hatchling>=1.33.0",
-  "hypothesis>=6.170.15",
-  "import-linter>=2.16",
-  "mutmut>=3.8.1",
+  "hypothesis>=6.170.27",
+  "import-linter>=2.17",
+  "mutmut>=3.10.0",
   "nox>=2026.10.20",
   "pillow>=13.0.0",
   "pre-commit>=4.7.0",
@@ -61,12 +61,12 @@ dev = [
   "pytest-timeout>=2.4.0",
   "pytest-xdist>=3.8.0",
   "shellcheck-py>=0.11.0.1",
-  "ty>=0.0.105",
-  "uv>=0.13.10",
+  "ty>=1.0.0",
+  "uv>=0.13.12",
 ]
 
 [build-system]
-requires = ["editables>=0.6", "hatchling>=1.33.0", "pydantic>=2.14.3", "tomli-w>=1.2.0"]
+requires = ["editables>=0.6", "hatchling>=1.33.0", "pydantic>=2.14.4", "tomli-w>=1.2.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]

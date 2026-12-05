@@ -1,7 +1,5 @@
 """Digests that keep store records are read through every carrier that encodes them."""
 
-from __future__ import annotations
-
 import base64
 import gzip
 import io

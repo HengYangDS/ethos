@@ -1,7 +1,5 @@
 """The product's release tag needs a complete policy, and its installed release is accepted once."""
 
-from __future__ import annotations
-
 import errno
 import zipfile
 from pathlib import Path

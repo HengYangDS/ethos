@@ -1,7 +1,5 @@
 """Build control-plane replacement fixtures and their trusted verification receipts."""
 
-from __future__ import annotations
-
 import json
 from datetime import UTC
 from datetime import datetime

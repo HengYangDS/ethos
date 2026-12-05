@@ -1,7 +1,5 @@
 """Admit candidate acceptance against the incumbent branch policy."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from typing import cast
 
@@ -35,7 +33,7 @@ def candidate_to_accepted(
     current_head = run_git(root, "rev-parse", "HEAD").stdout.strip()
     try:
         policy = accepted_transition_policy(root, current_head)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return {
             "verdict": "block",
             "state": "blocked",

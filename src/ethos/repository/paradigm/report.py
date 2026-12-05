@@ -4,8 +4,6 @@ Every obligation is decided from the tracked path set and the tracked carriers i
 names. A gap carries its carrier, the violated obligation and the canonical repair.
 """
 
-from __future__ import annotations
-
 import json
 import posixpath
 import re
@@ -257,7 +255,9 @@ def _owner_file_gaps(
     if nested and len(parts) > 3:
         return
     carrier = paradigm.native_carrier(basename)
-    if carrier and carrier != path:
+    if carrier and carrier == path:
+        return
+    if carrier:
         yield ParadigmGap("configuration-owner", path, f"move {path} to {carrier}")
     else:
         yield ParadigmGap(
@@ -582,7 +582,7 @@ def _lower_bound(source: str, key: str) -> bool:
         specifier = _declared_setting(tomllib.loads(source), key)
         clauses = specifier.split(",") if isinstance(specifier, str) else []
         bounds = [Specifier(part) for part in clauses if part.strip().startswith(">=")]
-    except (tomllib.TOMLDecodeError, InvalidSpecifier):
+    except tomllib.TOMLDecodeError, InvalidSpecifier:
         return False
     return len(bounds) == 1
 

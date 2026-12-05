@@ -1,7 +1,5 @@
 """Resolve an archive transition from evidence-preserving history."""
 
-from __future__ import annotations
-
 from datetime import UTC
 from datetime import datetime
 from types import SimpleNamespace

@@ -88,6 +88,7 @@ def test_every_binding_carrier_is_built_from_the_declaration(role: BindingRole) 
         "duplicate-root-name",
         "duplicate-module",
         "unadmitted-document",
+        "agent-entry-unrequired",
         "scope",
         "duplicate-table",
         "tool-unknown-key",
@@ -118,6 +119,8 @@ def test_paradigm_declaration_fails_closed(mutation: str) -> None:
         modules.append(dict(modules[0]))
     elif mutation == "unadmitted-document":
         root["required_documents"] = ["CLAUDE.md"]
+    elif mutation == "agent-entry-unrequired":
+        root["agent_entry_document"] = "CLAUDE.md"
     elif mutation == "scope":
         modules[0] = {**modules[0], "lock_scope": "optional"}
     elif mutation == "duplicate-table":

@@ -2,11 +2,11 @@
 
 ### Requirement: The agent entry opens with the declared operating contract
 
-A governed repository's root `AGENTS.md` SHALL carry, in its opening — the text before its first
-`## ` heading — the one paragraph ETHOS declares, after whitespace normalization. The entry SHALL
-keep its own heading and local sections around that paragraph, and SHALL remain the repository's
-only agent entry. A repository ETHOS forms SHALL be written with the same paragraph. An absent
-`AGENTS.md` SHALL remain the missing-document obligation's.
+A governed repository's root `AGENTS.md` SHALL carry the one paragraph ETHOS declares in its
+opening, after whitespace normalization. The opening follows a leading level-one title and ends at
+the entry's first section heading; an entry with no heading opens at its first paragraph. The entry
+SHALL keep its heading and local sections and SHALL remain the repository's only agent entry. An
+absent `AGENTS.md` SHALL remain the missing-document obligation's.
 
 #### Scenario: The opening lacks the declared paragraph
 
@@ -23,11 +23,26 @@ only agent entry. A repository ETHOS forms SHALL be written with the same paragr
 
 #### Scenario: The paragraph follows the first local section
 
-- **WHEN** a governed entry carries the declared paragraph only after its first `## ` heading
+- **WHEN** a governed entry carries the declared paragraph only after its first section heading
 - **THEN** the paradigm reports the `agents-entry` gap
+
+#### Scenario: A headingless entry adds text above the paragraph
+
+- **WHEN** a governed entry has no heading and the declared paragraph follows other text
+- **THEN** the paradigm reports the `agents-entry` gap
+
+#### Scenario: The paragraph is wrapped across lines
+
+- **WHEN** a governed entry wraps the declared paragraph across several lines
+- **THEN** the paradigm reports no `agents-entry` gap
+
+### Requirement: A formed repository carries the declared paragraph
+
+`ethos adopt create` SHALL write the entry document the paradigm declares, opening with the
+declared paragraph.
 
 #### Scenario: A formed repository carries the blueprint
 
 - **WHEN** `ethos adopt create` forms a repository under the product profile
-- **THEN** the `AGENTS.md` it writes opens with the declared paragraph
+- **THEN** the entry document it writes opens with the declared paragraph
 - **AND** the formed repository reports no `agents-entry` gap

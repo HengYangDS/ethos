@@ -36,6 +36,8 @@ class RootCatalog(BaseModel):
     required_documents: FrozenTuple[str]
     # The one paragraph every governed entry opens with; a repository derives it, never composes it.
     agents_entry: str = Field(min_length=1)
+    # The entry document that carries the paragraph; a reader takes its name from here.
+    agent_entry_document: str = Field(min_length=1)
     protocol_files: FrozenTuple[str]
     forge_entries: FrozenTuple[str]
     governance_roots: FrozenTuple[str]
@@ -45,6 +47,9 @@ class RootCatalog(BaseModel):
         """Keep every required document inside the admitted entry documents."""
         if not set(self.required_documents) <= set(self.entry_documents):
             message = "required paradigm documents must be admitted entry documents"
+            raise ValueError(message)
+        if self.agent_entry_document not in self.required_documents:
+            message = "the agent entry document must be a required paradigm document"
             raise ValueError(message)
         return self
 

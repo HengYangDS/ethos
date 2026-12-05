@@ -124,7 +124,7 @@ def formation_plan(
                 (candidate / "README.md").write_text(
                     f"# {target.name}\n\n{purpose.strip()}\n", encoding="utf-8", newline="\n"
                 )
-                entry_file = candidate / "AGENTS.md"
+                entry_file = candidate / load_repository_paradigm().root.agent_entry_document
                 entry_file.write_text(_agent_entry(), encoding="utf-8", newline="\n")
                 _write_version_identity(candidate)
                 write_paradigm_carriers(candidate)

@@ -8,6 +8,8 @@ from markdown_it import MarkdownIt
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from markdown_it.token import Token
+
 
 class ParadigmGap(NamedTuple):
     """One paradigm gap with its carrier, violated obligation and canonical repair."""
@@ -36,23 +38,31 @@ def document_opening(text: str) -> str:
     inside a fenced block is not a boundary, and text added at the bottom of a long file is never
     part of its opening.
     """
-    tokens = MarkdownIt().parse(text)
-    lines = text.splitlines()
-    start = 0
-    if tokens and tokens[0].type == "heading_open" and tokens[0].tag == "h1":
-        start = tokens[0].map[1] if tokens[0].map else 0
-        tokens = tokens[1:]
-        while tokens and tokens[0].type in {"inline", "heading_close"}:
-            tokens = tokens[1:]
-    for token in tokens:
-        if token.type != "heading_open":
-            continue
-        return "\n".join(lines[start : token.map[0]]) if token.map else ""
+    start, tokens = _after_title(MarkdownIt().parse(text))
+    stop = _opening_end(tokens)
+    return "" if stop is None else "\n".join(text.splitlines()[start:stop])
+
+
+def _after_title(tokens: list[Token]) -> tuple[int, list[Token]]:
+    """Skip a leading level-one title: return the line after it and the tokens that follow."""
+    if not tokens or tokens[0].type != "heading_open" or tokens[0].tag != "h1":
+        return 0, tokens
+    start = tokens[0].map[1] if tokens[0].map else 0
+    rest = tokens[1:]
+    while rest and rest[0].type in {"inline", "heading_close"}:
+        rest = rest[1:]
+    return start, rest
+
+
+def _opening_end(tokens: list[Token]) -> int | None:
+    """Return the line the opening stops at: the first heading, else the first block's bound."""
+    heading = next((token for token in tokens if token.type == "heading_open"), None)
+    if heading is not None:
+        return heading.map[0] if heading.map else None
     block = next((token for token in tokens if token.map is not None), None)
     if block is None or block.map is None:
-        return ""
-    stop = block.map[1] if block.type == "paragraph_open" else block.map[0]
-    return "\n".join(lines[start:stop])
+        return None
+    return block.map[1] if block.type == "paragraph_open" else block.map[0]
 
 
 def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:

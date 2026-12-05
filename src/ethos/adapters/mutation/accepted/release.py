@@ -113,6 +113,14 @@ class _Selection:
         """Name whether this selection asks for any update: a ref move or a new tag."""
         return self.changes_ref or bool(self.tag)
 
+    def applies(self, observed: str) -> bool:
+        """Name whether an effect is still to apply once the release ref reads `observed`.
+
+        A tag always applies. A tagless ref move applies unless the ref already names the
+        requested object, which a repeat of a released request finds held.
+        """
+        return self.reserves_update and (bool(self.tag) or observed != self.head)
+
     def effect(
         self, accepted_ref: str, tag_oid: str = "", *, include_tag: bool = True
     ) -> GitEffect:
@@ -372,6 +380,11 @@ def _execute(
     }
 
 
+# The word a passing release reports, by whether an effect applies and whether it was applied; a
+# selection with nothing to apply reports `unchanged` either way.
+_RELEASE_STATE = {(True, True): "released", (True, False): "ready_to_release"}
+
+
 def promote_release(
     root: Path,
     *,
@@ -394,11 +407,9 @@ def promote_release(
         base=base,
     )
     data: dict[str, object] = {"source": head, "previous": previous, "tag": tag}
-    # One predicate decides the lock, the effect and the word the result reports: a tag, or a
-    # release ref that does not already equal the requested object. The ref read below then
-    # decides whether that effect is still to apply or is already held.
-    names_change = selection.reserves_update
-    held = False
+    # `reserves_update` decides the lock; once the release ref is read, `applies` decides the
+    # effect and the word the result reports, so a held repeat applies nothing.
+    applies = selection.reserves_update
     try:
         require(
             all(
@@ -412,7 +423,7 @@ def promote_release(
             "release_request_unsafe",
         )
         lock = nullcontext()
-        if apply and authorized and names_change:
+        if apply and authorized and applies:
             lock_path = selection.stored.parent / ".lock"
             lock_path.parent.mkdir(parents=True, exist_ok=True)
             lock = FileLock(lock_path, mode=0o600, blocking=False, preserve_lock_file=True)
@@ -421,9 +432,7 @@ def promote_release(
             accepted, proof, observed, paths, version, preview = _observe(
                 selection, apply=apply, authorized=authorized, plan=plan
             )
-            # A tagless selection whose release ref already names the requested object has its
-            # effect held: a repeat of a released request reports that, and applies nothing.
-            held = names_change and not selection.tag and observed == head
+            applies = selection.applies(observed)
             data.update(
                 accepted=accepted, version=version, release_ref=selection.ref, observed=observed
             )
@@ -440,7 +449,7 @@ def promote_release(
                 plan is not None or not tag or not ref_head(root, f"refs/tags/{tag}"),
                 "release_tag_already_exists",
             )
-            if apply and names_change and not held:
+            if apply and applies:
                 plan = plan or _prepare_plan(selection, accepted, proof)
                 data.update(_execute(selection, plan, paths, accepted, proof))
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError, Timeout) as error:
@@ -486,13 +495,11 @@ def promote_release(
             "next_action": action,
             "data": data,
         }
-    state = (
-        ("released" if apply else "ready_to_release") if names_change and not held else "unchanged"
-    )
+    state = _RELEASE_STATE.get((applies, apply), "unchanged")
     return {
         "verdict": "pass",
         "state": state,
         "required_gaps": [],
-        "next_action": "" if apply or not names_change or held else selection.command(),
+        "next_action": selection.command() if state == "ready_to_release" else "",
         "data": data,
     }

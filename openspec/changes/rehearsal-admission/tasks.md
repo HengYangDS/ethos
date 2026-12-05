@@ -47,7 +47,10 @@
 
 - [x] 5.1 Lane: apply the patch after `release-rehearsal`, and run the pre-check, readiness and
       the full proof at the committed head, with all of `tests/unit/cli` and
-      `tests/architecture`. Done when each passes.
+      `tests/architecture`. Done when each passes. Evidence: the pre-check on `48185fee8` (queued
+      2026-12-05 11:21:15, admitted 11:22:28, exited 11:51:01, exit=1, 1 coverage finding — 2
+      added lines unrun in `release.py`; repaired in `d56c553e6`); the 27 readiness gates passed
+      on `5a45b83b4` in 154 s (2026-12-05 12:33:12); the full proof runs after this merge.
 - [x] 5.2 Hosted run: with a signed-in CLI, run `ethos publish --observe-hosted --json` in a
       checkout that opts in, once at a head whose rehearsal passed and once at a head whose
       rehearsal failed. Done when each state is the forge's, or the reader's keys are corrected

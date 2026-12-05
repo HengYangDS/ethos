@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import subprocess
@@ -39,14 +40,14 @@ def _audit(event: str, arguments: tuple[object, ...]) -> None:
             capture.append(request)
 
 
-_HOOKED: list[bool] = []
-
-
+@functools.cache
 def _register_audit() -> None:
-    """Add the audit hook once, at the first launch: a hook cannot be removed once added."""
-    if not _HOOKED:
-        sys.addaudithook(_audit)
-        _HOOKED.append(True)
+    """Add the audit hook at the first launch: a hook cannot be removed once added.
+
+    The cache is the once-only guard, so concurrent first launches cannot both
+    add it, and no module-level flag has to be checked and then set.
+    """
+    sys.addaudithook(_audit)
 
 
 def run_ruff(

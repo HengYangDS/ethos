@@ -5,6 +5,8 @@ it is not delivered as the engine wheel, whose `Requires-Python` is the engine's
 the engine wheel's bytes; the packing is deterministic, so one runtime wheel derives one digest.
 """
 
+from __future__ import annotations
+
 import base64
 import hashlib
 import io
@@ -46,10 +48,18 @@ def observer_wheel(engine_wheel: Path, store: Path) -> tuple[Path, str]:
 
 
 def observer_wheel_bytes(engine: bytes) -> tuple[str, bytes]:
-    """Pack the observer entries of one engine wheel into the observer's wheel file."""
-    with zipfile.ZipFile(io.BytesIO(engine)) as source:
-        version = _version(source)
-        entries = [(entry, source.read(entry)) for entry in OBSERVER_ENTRIES]
+    """Pack the observer entries of one engine wheel into the observer's wheel file.
+
+    Bytes that are not one readable engine wheel holding the observer entries are
+    refused by the same code as a wheel whose metadata is not the engine's.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(engine)) as source:
+            version = _version(source)
+            entries = [(entry, source.read(entry)) for entry in OBSERVER_ENTRIES]
+    except (KeyError, zipfile.BadZipFile) as error:
+        msg = "observer_wheel_source_invalid"
+        raise ValueError(msg) from error
     info = f"ethos-{version}.dist-info"
     entries += [(f"{info}/METADATA", _metadata(version)), (f"{info}/WHEEL", _wheel())]
     record = "".join(f"{path},{_record_digest(data)},{len(data)}\n" for path, data in entries)

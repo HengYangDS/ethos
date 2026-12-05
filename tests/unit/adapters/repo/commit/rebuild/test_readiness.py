@@ -73,6 +73,8 @@ def test_readiness_reports_by_count_and_index_and_writes_nothing(tmp_path: Path)
     stray = git(
         github,
         "-c",
+        "commit.gpgsign=false",
+        "-c",
         "user.name=P",
         "-c",
         "user.email=p@example.com",

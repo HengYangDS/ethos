@@ -854,6 +854,7 @@ node_package_supply_path_not_absolute = { owner = "adapters.repo" }
 node_package_supply_unavailable = { owner = "adapters.repo" }
 not_work_lane = { owner = "adapters.repo" }
 numeric_replacement_exhausted = { owner = "repository.paradigm" }
+observer_wheel_source_invalid = { owner = "adapters.repo" }
 open = { owner = "adapters.mutation" }
 openspec_acceptance_missing = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_active_change_ambiguous = { owner = "adapters.openspec", detail = "the value that follows the colon" }

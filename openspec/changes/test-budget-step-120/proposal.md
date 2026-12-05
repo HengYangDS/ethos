@@ -3,7 +3,7 @@
 ## Why
 
 DR-0033 moved the test ceiling to 115,000 line-equivalents and named its own revisit: when the
-tests reach 113,000, with a review that reads coverage by test. The tests passed that point on
+tests reach 113,000, with a review that reads coverage by test. The tests had passed that point by
 2026-11-24, and the review was made on 2026-11-25. On 2026-12-04 the source-budget measure read
 114,388 of 115,000 at `6b5482cfe`, then the head of `dev`, with 612 free.
 
@@ -11,7 +11,8 @@ The work that waits needs more than that. Measured against the same reading, the
 `rehearsal-admission` read 114,956 on 2026-12-04, 568 over it. Stacked on `1018883ab` on
 2026-12-03, the three rows proposed for the 12-12 batch read 115,329, 941 over, and with the lane
 `peer-accepted-history` on top 115,647, 318 more. Together that is 1,827 against 612 free. A lane
-for the forge commands was planned for 2026-12-04 and is not open; its tests are not counted.
+for the forge commands was planned for 2026-12-04 and was not open on 2026-12-05; its tests are not
+counted.
 
 DR-0010 allows one 5,000 step only after the growing owner retires proved duplication, and the
 owner's rule of 2026-11-01 asks for that removal first. On 2026-11-26 the owner asked for the

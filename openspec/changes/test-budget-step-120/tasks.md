@@ -2,9 +2,8 @@
 
 ## 1. Step and record
 
-- [x] 1.1 Set the test ceiling to 120,000 in `.config/checks/format-selection/policy.toml`, and
-      read the enforced ceilings back. Done when the source-budget measure reports `python_tests`
-      120000 with no gap at this head.
+- [x] 1.1 Set the test ceiling to 120,000 in `.config/checks/format-selection/policy.toml`. Done
+      when the source-budget measure reads the `python_tests` ceiling back as 120000 at this head.
 - [x] 1.2 Record the necessity review in DR-0039 in the decision-record form of the Docs Registry,
       mark DR-0033 in its front matter and at its step and its revisit point, index the record in
       `docs/decisions/README.md`, and mark DR-0033's row. Done when the decision registry reports
@@ -14,8 +13,8 @@
 
 - [x] 2.1 Measure the three ceilings at the lane head. Done when the design's table states the
       reading with its commit and day, and DR-0039's figures match it.
-- [x] 2.2 Pass the source-budget gate with the new ceiling. Done when the lane's report passes
-      with no gap.
+- [x] 2.2 Pass the source-budget gate with the new ceiling. Done when the lane's report gives the
+      verdict pass, with no gap, for the readings of task 2.1.
 - [x] 2.3 Pass the pre-check and readiness at the committed head. Done when each passes.
 
 ## Workflow follow-up

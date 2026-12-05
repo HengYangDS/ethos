@@ -186,12 +186,12 @@ def invoking_runtime_requirement() -> str | None:
     selected = selected_runtime_source(Path(__file__))
     if selected is None:
         return None
+    store = selected.root.parent.parent / "observers"
     try:
         wheel = selected_runtime_wheel(selected)
-    except OSError as error:
+        observer, digest = observer_wheel(wheel, store)
+    except (OSError, ValueError) as error:
         refuse("hook_runtime_wheel_provenance_missing", cause=error)
-    store = selected.root.parent.parent / "observers"
-    observer, digest = observer_wheel(wheel, store)
     return f"ethos @ {observer.as_uri()}#sha256={digest}"
 
 

@@ -52,7 +52,8 @@ None.
 ## Impact
 
 `src/ethos/adapters/repo/runtime/materialization/input_resolution.py` (the requirement names the
-observer wheel), a new module beside it that packs the observer wheel, `src/ethos/domain/quality/nox.py`
+observer wheel), a new module beside it that packs the observer wheel,
+`src/ethos/domain/quality/nox.py`
 and `src/ethos/surface/pytest/plugin.py` (the future import; the hook registration),
 `.config/checks/ruff/ruff.toml`, `CHANGELOG.md`, and their tests. The runtime store gains a sibling
 directory of content-addressed observer wheels. No command, operation, request field or gap code is

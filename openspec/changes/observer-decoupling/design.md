@@ -10,7 +10,8 @@ wheel (`selected_runtime_wheel`, `packages/<wheel sha256>/ethos-*.whl`), so the 
 the engine's interpreter line. The two modules are 118 and 57 lines and import only the standard
 library; `pytest` and `collections.abc.Sequence` appear only under `TYPE_CHECKING`.
 
-Three delivery forms were compared (draft `beta-14/drafts/c20-observer-decoupling/design-draft-v3.md`,
+Three delivery forms were compared (draft
+`beta-14/drafts/c20-observer-decoupling/design-draft-v3.md`,
 two independent reviews of 2026-12-06):
 
 1. an observer wheel under the unchanged contract;
@@ -48,14 +49,15 @@ judged (`adapters/gates/native/python.py`).
    local segment, and a label does not stop `--no-deps` from replacing an installed engine.
 4. **Cache by digest outside the engine's package directory.** `observers/<observer sha256>/` beside
    `packages/`, written once through a temporary file and an atomic rename, read back and checked
-   against its digest before use. `selected_runtime_wheel` globs `packages/<sha>/ethos-*.whl` and must
-   keep finding exactly one wheel there.
+   against its digest before use. `selected_runtime_wheel` globs
+   `packages/<sha>/ethos-*.whl` and must keep finding exactly one wheel there.
 5. **Declare the observer's interpreter floor where the checker reads it.** The two modules restore
    `from __future__ import annotations`; `.config/checks/ruff/ruff.toml` adds
    `per-file-target-version` `py39` for exactly those two files. A review measured that Ruff then
    refuses both a removed future import and Python 3.14-only syntax in them.
-6. **Register the audit hook at the first launch.** `sys.addaudithook` cannot be undone; at import it
-   hooks every subprocess of the importing process. The hook is added once, on the first `run_ruff`.
+6. **Register the audit hook at the first launch.** `sys.addaudithook` cannot be undone; at
+   import it hooks every subprocess of the importing process. The hook is added once, on the
+   first `run_ruff`.
 7. **Pack with the standard library.** Checked first (2026-12-06 02:0x, `tool-survey` and the
    runtime's dependencies): hatchling is the engine's build backend and is reproducible through
    `SOURCE_DATE_EPOCH`, but it is not a runtime dependency and needs a project tree and a
@@ -71,8 +73,10 @@ judged (`adapters/gates/native/python.py`).
   today; recorded, not handled here.
 - The observer wheel is named `ethos` and holds two modules. Its identity in the attempt receipt is
   its digest, as before.
-- The consumer's acceptance on Python 3.12 and 3.13 sessions is proved in that repository with a
-  candidate runtime of this Change, not by ETHOS's own suite, which runs on 3.14 only.
+- The older-interpreter behavior is proved on this host by the real Python 3.12 install-and-run
+  test, not by a managed consumer: `openai-responses-proxy`, the only repository that declares a
+  `python-runtime-json` output, moved to Python 3.14 on 2026-12-05, so no managed session runs an
+  interpreter older than the engine's.
 
 ## Migration Plan
 

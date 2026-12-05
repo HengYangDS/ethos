@@ -1,11 +1,13 @@
 """Runtime materialization input-resolution contracts."""
 
 import hashlib
+import io
 import json
 import subprocess
 import sys
 import urllib.request
 import venv
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import unquote
@@ -236,6 +238,7 @@ def test_invoking_runtime_names_the_observer_wheel_it_derives(
     requirement = runtime_inputs.invoking_runtime_requirement()
     assert requirement is not None
     assert requirement == runtime_inputs.invoking_runtime_requirement()
+    assert requirement.startswith("ethos @ file:///")
     location, _, digest = requirement.removeprefix("ethos @ ").partition("#sha256=")
     observer = Path(unquote(urlsplit(location).path))
     assert observer.name == "ethos-0.2.0+local-py3-none-any.whl"
@@ -249,6 +252,22 @@ def test_invoking_runtime_names_the_observer_wheel_it_derives(
         raise PermissionError
 
     monkeypatch.setattr(runtime_inputs, "file_sha256", unreadable)
+    with pytest.raises(ValueError, match=r"^hook_runtime_wheel_provenance_missing$"):
+        runtime_inputs.invoking_runtime_requirement()
+
+
+def test_a_verified_wheel_without_the_observer_entries_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A wheel this derivation cannot read is missing provenance, never an escaping exception."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as wheel:
+        wheel.writestr("ethos-0.2.0.dist-info/METADATA", "Name: ethos\nVersion: 0.2.0\n\n")
+    engine = buffer.getvalue()
+    source, package_root = _managed_runtime_case(monkeypatch, tmp_path, engine)
+    monkeypatch.setattr(runtime_inputs, "__file__", str(source / "ethos/input_resolution.py"))
+    package_root.mkdir(parents=True)
+    (package_root / "ethos-0.2.0-cp314-cp314-macosx_14_0_arm64.whl").write_bytes(engine)
     with pytest.raises(ValueError, match=r"^hook_runtime_wheel_provenance_missing$"):
         runtime_inputs.invoking_runtime_requirement()
 

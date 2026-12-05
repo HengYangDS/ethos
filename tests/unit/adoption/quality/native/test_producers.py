@@ -142,15 +142,22 @@ def test_child_operation_reports_an_unlaunchable_checker_as_incomplete(
     assert not record.exists()
 
 
-def test_importing_the_ruff_observer_adds_no_audit_hook() -> None:
-    """A hook cannot be removed, so the module adds it at its first launch, once per process."""
+def test_importing_the_ruff_observer_adds_no_audit_hook(tmp_path: Path) -> None:
+    """A hook cannot be removed: import adds none, and two launches each record one."""
+    record, request = _child_request(tmp_path, sys.executable, "-c", "pass")
     probe = (
-        "import sys; added = []; real = sys.addaudithook; "
+        "import json, sys; added = []; real = sys.addaudithook; "
         "sys.addaudithook = lambda hook: (added.append(hook), real(hook)); "
         "import ethos.domain.quality.nox as nox; before = len(added); "
-        "nox._register_audit(); nox._register_audit(); print(before, len(added))"
+        "args = json.loads(sys.argv[1]); record = sys.argv[2]; "
+        "first = (nox.main(args), json.load(open(record))['ruff']['launches']); "
+        "second = (nox.main(args), json.load(open(record))['ruff']['launches']); "
+        "print(before, len(added), *first, *second)"
     )
     completed = subprocess.run(
-        (sys.executable, "-B", "-I", "-c", probe), capture_output=True, text=True, check=False
+        (sys.executable, "-B", "-I", "-c", probe, json.dumps(request), str(record)),
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    assert completed.stdout.split() == ["0", "1"], completed.stderr
+    assert completed.stdout.split() == ["0", "1", "0", "1", "0", "1"], completed.stderr

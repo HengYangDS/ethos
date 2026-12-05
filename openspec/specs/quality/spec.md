@@ -3959,22 +3959,22 @@ shell, a clean shell and a hosted job.
 
 ### Requirement: Hosted host conformance runs in declared tiers
 
-Hosted CI SHALL run host conformance in tiers. A push or pull request SHALL run Linux x64 at every
-supported Python version and one macOS arm64 leg at the lowest. The full matrix, every supported
-platform at every version, SHALL run only for a batch-head dispatch that names the head it qualifies
-and for a drift schedule. A dispatch whose named head differs from its commit SHALL fail.
+Hosted CI SHALL run host conformance in declared tiers. The declared legs are Linux x64 and macOS
+arm64 at the one supported Python version, and each event that runs host conformance SHALL run
+both: a push of `dev` or a proposal ref, a pull request, a batch-head dispatch that names the head
+it qualifies and a drift schedule. With one supported version the full matrix and the push tier
+coincide. A dispatch whose named head differs from its commit SHALL fail.
 
 #### Scenario: A push runs the push tier
 
 - **WHEN** `dev` or a proposal ref is pushed to GitHub
-- **THEN** host conformance runs on Linux x64 at each supported Python version and on macOS arm64 at
-  the lowest
-- **AND** no other host conformance leg runs
+- **THEN** host conformance runs on Linux x64 and macOS arm64 at Python 3.14
+- **AND** no other host conformance leg exists to run
 
 #### Scenario: A batch head is qualified on GitHub
 
 - **WHEN** a dispatch names the head it qualifies and runs at that commit
-- **THEN** host conformance runs on every supported platform at every supported Python version
+- **THEN** host conformance runs the same legs as a push
 
 #### Scenario: A dispatch names a stale head
 
@@ -4016,8 +4016,8 @@ observation. Its result is a host observation, not repository proof.
 
 #### Scenario: A required suite leg fails
 
-- **WHEN** a batch-head dispatch or the drift schedule ends with the Linux x64 leg at Python 3.12 or
-  at 3.13 failed, cancelled or skipped
+- **WHEN** a batch-head dispatch or the drift schedule ends with the Linux x64 leg at Python 3.14
+  failed, cancelled or skipped
 - **THEN** `hosted checks` fails
 
 #### Scenario: The external link observation fails
@@ -4239,15 +4239,15 @@ mark, and a mark that cannot be written SHALL NOT fail the attempt.
 ### Requirement: Suite legs repeat the test suite once for a release
 
 A batch-head dispatch and the drift schedule SHALL repeat the Python test suite, through the shipped
-behavior probe and within the test gate's deadline, on Linux x64 at Python 3.12 and 3.13. With the
-quality gates job on Linux arm64 and the local proof on macOS arm64, each operating system, both
-architectures and each supported Python version then run the suite once for a release. Every suite
-leg SHALL be required.
+behavior probe and within the test gate's deadline, on Linux x64 at Python 3.14. With the quality
+gates job on Linux arm64 and the local proof on macOS arm64, each operating system and both
+architectures run the suite once for a release on the one supported interpreter. Every suite leg
+SHALL be required.
 
 #### Scenario: A batch head is qualified
 
 - **WHEN** a dispatch names the head it qualifies and runs at that commit
-- **THEN** the suite runs on Linux x64 at Python 3.12 and at 3.13
+- **THEN** the suite runs on Linux x64 at Python 3.14
 - **AND** each leg runs the tests on the interpreter of its own Python version
 - **AND** each leg uploads its JUnit and coverage reports whether its tests pass or fail
 
@@ -4285,8 +4285,9 @@ for a proof attempt, by its test gate; a gate SHALL NOT run the probe as a leg.
 
 #### Scenario: The repository locks another interpreter
 
-- **WHEN** a leg starts on Python 3.12 in a repository whose locked interpreter is Python 3.14
-- **THEN** the tests run on Python 3.12
+- **WHEN** a leg starts on an interpreter of the project's Python range that is not the one the
+  repository locks
+- **THEN** the tests run on the interpreter that started the leg
 
 #### Scenario: The project does not admit the leg's interpreter
 

@@ -436,9 +436,10 @@ Every governed repository SHALL keep `.editorconfig` and `.gitattributes` that s
 ### Requirement: Configured formatters share one width
 
 Every configured formatter SHALL use a line width of 100, including Prettier, Taplo and Ruff. A
-repository that configures Ruff SHALL declare its own `target-version` in its Ruff carrier; where
-the shipped settings and the repository's render a Python file differently, the format check SHALL
-render it at the repository's target.
+repository that configures Ruff SHALL declare its own `target-version` in its Ruff carrier. The
+format check SHALL render a repository's Python at that target, and at the paradigm's declared
+default where the repository declares none. The target of the shipped settings, which is ETHOS's
+own, SHALL decide no other repository's layout.
 
 #### Scenario: A formatter keeps its default width
 
@@ -451,6 +452,18 @@ render it at the repository's target.
   `except (ValueError, TypeError):`
 - **THEN** the format check renders it as `except ValueError, TypeError:`, the form Ruff writes from
   Python 3.14 on.
+
+#### Scenario: A target below the shipped one keeps its layout
+
+- **WHEN** a repository's Ruff carrier declares `target-version = "py312"` and a file holds
+  `except (ValueError, TypeError):`
+- **THEN** the format check keeps that form, although the shipped settings target Python 3.14
+
+#### Scenario: A repository declares no target
+
+- **WHEN** a repository's Ruff carrier declares no `target-version`, or the repository has no Ruff
+  carrier, and a file holds `except (ValueError, TypeError):`
+- **THEN** the format check keeps that form, the layout of the paradigm's declared default
 
 ### Requirement: Code files stay within the common size ceiling
 

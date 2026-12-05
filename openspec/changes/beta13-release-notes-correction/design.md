@@ -22,9 +22,9 @@ the general no-hard-coding rule. Each needs its own Change.
 1. Correct by errata, not by rewriting the released section. The changelog's declared preamble says
    historical entries preserve recorded changes and dates; the published page keeps its text and
    carries the appended correction, so a reader of either sees what was said and what is true.
-2. Move the final-step entry into the 0.2.0-beta.13 section. Moving places a recorded change in the
-   release that contains it; leaving it in `[Unreleased]` would have the next release announce a
-   change it does not make.
+2. Move the three entries the tag contains into the 0.2.0-beta.13 section. Moving places a
+   recorded change in the release that contains it; leaving them in `[Unreleased]` would have the
+   next release announce changes it does not make.
 3. State only values read at the tag: OpenSpec 2.3.0, `skills` 1.9.0, the `tar` 8.0.4 override. The
    correction does not restate package counts, which the tag's lock owns and which drift.
 4. No check here. A gate that compares a release page with its tag belongs with the no-hard-coding

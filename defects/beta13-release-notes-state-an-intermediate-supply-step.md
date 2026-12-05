@@ -9,9 +9,10 @@ workaround = "Read `package.json` and `package-lock.json` at the `v0.2.0-beta.13
 The 0.2.0-beta.13 changelog section says the embedded OpenSpec CLI moves from 2.0.0 to 2.2.0, that
 the npm lock adds eight packages, and that the tar override removes four of them again. The tag
 `v0.2.0-beta.13` (commit `67e87340b`) records `@fission-ai/openspec` 2.3.0 in `package.json` and
-the lock, with `skills` 1.9.0 and the `tar` 8.0.4 override, and the changelog entry for the supply
-move's final step stood under `[Unreleased]` at that commit: the release contains a step its
-section did not describe as released.
+the lock, with `skills` 1.9.0 and the `tar` 8.0.4 override, and the changelog entries for three
+steps the tag contains — the supply move and the two changes that came with it — stood under
+`[Unreleased]` at that commit: the release contains steps its section did not describe as
+released.
 
 Cause: the section was written as prose before the supply move's last step, and nothing re-derived
 its version and count from the tag's lock; the after-release journey and read-back did not run on

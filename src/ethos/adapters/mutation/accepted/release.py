@@ -228,6 +228,8 @@ def _observe(
     require(not gap, "release_" + gap)
     version = release_tag_policy(root, head, selection.tag) if selection.tag else {}
     preview = None
+    # A preview needs a stored plan or a branch move still to make; a requested tag alone is
+    # applied through `_prepare_plan`, so `applies` (which counts a tag) is not the condition here.
     if (
         not apply
         and (plan is not None or selection.changes_ref)
@@ -441,10 +443,6 @@ def promote_release(
                     transition_plan=preview.model_dump(mode="json"),
                     preview_scope="branch-and-existing-effects" if plan else "branch-only",
                 )
-            require(
-                plan is not None or observed != head or not selection.changes_ref,
-                "release_effect_evidence_missing",
-            )
             require(
                 plan is not None or not tag or not ref_head(root, f"refs/tags/{tag}"),
                 "release_tag_already_exists",

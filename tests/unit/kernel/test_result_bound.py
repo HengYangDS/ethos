@@ -266,3 +266,170 @@ def test_stale_detail_that_cannot_be_removed_stays_without_failing(tmp_path: Pat
         stale.parent.chmod(0o700)
     assert stale.exists()
     assert Path(bounded.bound["detail"]["path"]).is_file()
+
+
+def test_an_entry_carrying_a_native_failure_keeps_why_it_failed(tmp_path: Path) -> None:
+    """A bounded entry keeps the native failure's identity and first lines, not only its name."""
+    stderr = "\n".join(
+        json.dumps({"gaps": [f"write_admission_not_armed:runtime_build_stale:{index}"]})
+        for index in range(200)
+    )
+    failure = {
+        "code": "git_effect_cas_rejected",
+        "reason": "native_exit_nonzero",
+        "command": ["git", "update-ref", "--stdin"],
+        "cwd": "/repo",
+        "cause": "",
+        "observation": {"returncode": 1, "stdout": "", "stderr": stderr},
+    }
+    result = EthosResult(
+        command="land",
+        verdict="block",
+        state="gapped",
+        required_gaps=("accepted_atomic_update_rejected",),
+        data={
+            "accepted_update": {
+                "state": "blocked",
+                "verdict": {"verdict": "block"},
+                "process_failure": failure,
+            },
+            "process_failure": failure,
+            "evidence": "x" * 40_000,
+        },
+    )
+
+    bounded = apply_payload_budget(result, root=tmp_path)
+
+    excerpts = (bounded.data["accepted_update"]["process_failure"], bounded.data["process_failure"])
+    for excerpt in excerpts:
+        assert (excerpt["code"], excerpt["reason"]) == (
+            "git_effect_cas_rejected",
+            "native_exit_nonzero",
+        )
+        assert len(excerpt["output"]) == 20
+        assert "write_admission_not_armed:runtime_build_stale:0" in excerpt["output"][0]
+        assert excerpt["omitted_lines"] == 180
+    payload = json.loads(bounded.to_json())
+    wire = (
+        payload["data"]["accepted_update"]["process_failure"],
+        payload["data"]["process_failure"],
+    )
+    assert [entry["command"] for entry in wire] == [["git", "update-ref", "--stdin"]] * 2
+    assert len(bounded.to_json().encode()) <= 16 * 1024
+    full = expand_result(payload)
+    assert full["data"]["accepted_update"]["process_failure"]["observation"]["stderr"] == stderr
+
+
+def test_an_unbounded_stream_cannot_push_the_failure_out_of_the_result(tmp_path: Path) -> None:
+    """Each kept line and identity field is capped, so a huge stream never decides what stays."""
+    stderr = "\n".join(f"{index}:" + "e" * 10_000 for index in range(200))
+    failure = {
+        "code": "native_exit_nonzero",
+        "reason": "command_failed",
+        "cause": "c" * 10_000,
+        "observation": {"returncode": 1, "stdout": "", "stderr": stderr},
+    }
+    result = EthosResult(
+        command="prove",
+        verdict="block",
+        state="gapped",
+        required_gaps=("gate_failed:provable",),
+        data={"process_failure": failure},
+    )
+
+    bounded = apply_payload_budget(result, root=tmp_path)
+
+    excerpt = bounded.data["process_failure"]
+    assert (excerpt["code"], excerpt["reason"]) == ("native_exit_nonzero", "command_failed")
+    assert max(len(line) for line in excerpt["output"]) <= 240
+    assert (len(excerpt["output"]), excerpt["omitted_lines"]) == (20, 180)
+    assert len(bounded.to_json().encode()) <= 16 * 1024
+
+
+def test_a_failure_reads_stdout_when_stderr_holds_only_whitespace(tmp_path: Path) -> None:
+    """A stream of nothing but whitespace is no output; the excerpt reads the other stream."""
+    failure = {
+        "code": "native_exit_nonzero",
+        "reason": "command_failed",
+        "observation": {
+            "returncode": 1,
+            "stdout": "\n".join(f"the real reason {index}" for index in range(200)),
+            "stderr": "  \n\n",
+        },
+    }
+
+    bounded = apply_payload_budget(
+        EthosResult(
+            command="prove",
+            verdict="block",
+            state="gapped",
+            required_gaps=("gate_failed:provable",),
+            data={"failure": failure, "evidence": "x" * 40_000},
+        ),
+        root=tmp_path,
+    )
+
+    excerpt = bounded.data["failure"]
+    assert excerpt["stream"] == "stdout"
+    assert (excerpt["output"][0], excerpt["omitted_lines"]) == ("the real reason 0", 180)
+
+
+def test_a_failure_entry_keeps_its_state_beside_the_excerpt(tmp_path: Path) -> None:
+    """The mapping's own fields name its state; the excerpt is added, never substituted for it."""
+    failure = {
+        "state": "blocked",
+        "path": "/lanes/one",
+        "code": "git_effect_cas_rejected",
+        "reason": "native_exit_nonzero",
+        "observation": {
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "\n".join(f"rejected {index}" for index in range(200)),
+        },
+    }
+
+    bounded = apply_payload_budget(
+        EthosResult(
+            command="land",
+            verdict="block",
+            state="gapped",
+            required_gaps=("gate_failed:landing",),
+            data={"update": failure, "evidence": "x" * 40_000},
+        ),
+        root=tmp_path,
+    )
+
+    entry = bounded.data["update"]
+    assert (entry["state"], entry["path"]) == ("blocked", "/lanes/one")
+    assert (entry["code"], entry["output"][0], entry["stream"]) == (
+        "git_effect_cas_rejected",
+        "rejected 0",
+        "stderr",
+    )
+
+
+def test_the_budget_gives_up_ordinary_entries_before_a_failures_excerpt(tmp_path: Path) -> None:
+    """A reader rebuilds an ordinary entry from detail; the reason a command failed stays inline."""
+    failure = {
+        "code": "native_exit_nonzero",
+        "reason": "command_failed",
+        "cause": "",
+        "observation": {
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "\n".join(["the command failed"] * 200),
+        },
+    }
+    result = EthosResult(
+        command="land",
+        verdict="block",
+        state="gapped",
+        required_gaps=("gate_failed:landing",),
+        data={"update": failure} | {f"entry_{index}": "e" * 4_000 for index in range(10)},
+    )
+
+    bounded = apply_payload_budget(result, root=tmp_path)
+
+    assert len(bounded.to_json().encode()) <= 16 * 1024
+    assert bounded.data["update"]["output"][0] == "the command failed"
+    assert set(bounded.bound["moved"]) == {f"entry_{index}" for index in range(10)}

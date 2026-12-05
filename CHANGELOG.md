@@ -2,8 +2,8 @@
 
 All notable ETHOS changes are recorded here.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and product versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow
+[Semantic Versioning](https://semver.org/).
 Commit subjects follow Conventional Commits; they do not replace curated release notes.
 
 Historical entries preserve recorded changes and dates; they do not by themselves
@@ -29,19 +29,27 @@ historical bindings are governed by the [distribution specification](openspec/sp
   and one that holds a key other than `peer`. The obligation `release-rehearsal` is listed as
   reporting, so the gap `release_rehearsal_unproven` moves no verdict, required gap or next
   action.
+- The paradigm declares one changelog preamble sentence, and every governed changelog derives it
+  instead of composing its own. `ethos adopt create` writes it into a formed repository's
+  `CHANGELOG.md`. The paradigm report names a changelog whose preamble lacks the sentence or links
+  a versioned Keep a Changelog or Semantic Versioning page; the obligation reports and does not
+  block, so a repository fixes its own file. ETHOS's own preamble now carries the sentence.
+- The paradigm declares one opening paragraph for every governed `AGENTS.md`: use the installed
+  ETHOS product, follow the status result and its guidance, keep OpenSpec as the intent owner, and
+  obtain a lane decision before writing. The paradigm report names an entry whose opening — the
+  text before its first level-two heading — lacks the paragraph; the obligation reports and does
+  not block, and a repository keeps its own heading and local sections around it. A formed
+  repository's entry holds the paragraph because `ethos adopt create` writes it, and ETHOS's own
+  entry now opens with it.
+- The paradigm declares one set of common OpenSpec rules. They take effect through the native
+  `openspec instructions` command, which injects an artifact's declared rules into the instructions
+  it returns; ETHOS keeps them consistent and parseable and the native validator keeps the
+  structure legal, while whether an author loads the instructions, and the prose's quality, are
+  outside what ETHOS proves. ETHOS's own entry now says to run
+  `openspec instructions <artifact> --change <change>` before writing an artifact.
 
 ### Changed
 
-- The tool supply moves to the newest stable release older than the 24-hour bound: npm pins
-  `@fission-ai/openspec` 2.3.0, `eslint` 10.16.0, `globals` 17.15.0, `markdownlint-cli2` 0.24.2
-  and `prettier` 3.10.2, the `glob` override 15.0.0 and `minimatch` 11.0.10, 31 Python lock
-  packages (including cryptography
-  51.0.0, uvicorn 0.55.0 and ty 1.0.0), and Mise's node 26.14.0, uv 0.13.12 and cue 0.18.0. The
-  Linux ARM64 supply image's base moves to the uv 0.13.12 image and its digest, so the image's
-  own sync runs the uv the lock names. The
-  cross-spawn override stays 7.1.2 because 8.0.0 is an ES module its consumers call as a CommonJS
-  function; tar stays 8.0.4 because 8.1.2 was still inside the 24-hour bound at this refresh, and
-  the next supply refresh moves it; python stays 3.14.10.
 - ETHOS's own interpreter line is `>=3.14,<3.15`. The manifest, the lock and the ruff target move
   to Python 3.14; the release suite repeats once on Linux x64 instead of at 3.12 and 3.13; host
   conformance runs one leg per platform, so the full matrix and the push tier coincide; and 940
@@ -57,14 +65,6 @@ historical bindings are governed by the [distribution specification](openspec/sp
   the trust-anchor verification.
 - The paradigm admits a path that already sits at its tool's canonical carrier, which it previously
   reported as a foreign configuration file.
-- `.config/ci/verification.cue` drops five unused old-style label aliases (`[Name=string]`) that
-  cue 0.18.0's language version rejects, so the common model compiles unchanged at the new
-  version; the model's two files are in `cue fmt` form under 0.18.0; the drift fixture in
-  `tests/architecture/test_ci_provider_projections.py` now derives
-  its injected version from `.config/mise/config.toml` instead of a literal.
-- The quality fixture declares the repository's 24-hour release age in its `[tool.uv]`, so its
-  lock records the relative cutoff that `uv sync --locked` in the supply image recomputes; a lock
-  recorded from a command-line cutoff made the image build refuse it.
 - The gate router reads a provider's signature as forward references, so a provider whose
   annotation names a type imported only for type checking still runs under Python 3.14's lazy
   annotations; the fixture repositories seed the paradigm's formatter carriers at the paradigm's
@@ -81,6 +81,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The prewrite admits the removal of one empty regular placeholder from `openspec/specs/`, so a
   repository whose canonical specs root holds a `.gitkeep` can take its first change; a member
   with content, a directory, a symlink or any other path in the same patch derives no repair.
+- The 0.2.0-beta.13 entry states that the embedded OpenSpec CLI moves from 2.0.0 to 2.2.0, that
+  the lock adds eight packages, and that the tar override removes four of them again; those
+  describe an intermediate step of the supply move that release contains, and the entry's other
+  references to 2.2.0 describe that step as well. `v0.2.0-beta.13` records OpenSpec 2.3.0 in
+  `package.json` and its lock, with `skills` 1.9.0 and the `tar` 8.0.4 override; the supply entry
+  and its two companion entries sit in that section, where the release that contains them
+  belongs. The published release page keeps its original text and carries a correction appended
+  on 2026-12-05. Read the tag's package files for the exact package set; this entry and the page
+  no longer restate a package count.
 
 ## [0.2.0-beta.13] - 2026-12-05
 
@@ -252,6 +261,21 @@ historical bindings are governed by the [distribution specification](openspec/sp
   with this release: `closeout-refuses-pre-adoption-release-mirror`,
   `retag-preview-ready-on-unborn-checkout` and `picomatch-advisory-unfixed` by the changes stated
   here, and `host-leave-refused-while-a-reader-has-the-file-open-on-windows` with Windows.
+- The tool supply moves to the newest stable release older than the 24-hour bound: npm pins
+  `@fission-ai/openspec` 2.3.0, `eslint` 10.16.0, `globals` 17.15.0, `markdownlint-cli2` 0.24.2
+  and `prettier` 3.10.2, the `glob` override 15.0.0 and `minimatch` 11.0.10, 31 Python lock
+  packages (including cryptography
+  51.0.0, uvicorn 0.55.0 and ty 1.0.0), and Mise's node 26.14.0, uv 0.13.12 and cue 0.18.0. The
+  cross-spawn override stays 7.1.2 because 8.0.0 is an ES module its consumers call as a CommonJS
+  function; tar stays 8.0.4 until 8.1.2 leaves the bound on 2026-12-04T20:35Z; python stays 3.14.10,
+  inside the supported 3.12–3.14 line.
+- `.config/ci/verification.cue` drops five unused old-style label aliases (`[Name=string]`) that
+  cue 0.18.0's language version rejects, so the common model compiles unchanged at the new
+  version; the drift fixture in `tests/architecture/test_ci_provider_projections.py` now derives
+  its injected version from `.config/mise/config.toml` instead of a literal.
+- The quality fixture declares the repository's 24-hour release age in its `[tool.uv]`, so its
+  lock records the relative cutoff that `uv sync --locked` in the supply image recomputes; a lock
+  recorded from a command-line cutoff made the image build refuse it.
 
 ### Fixed
 

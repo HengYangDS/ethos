@@ -29,26 +29,24 @@ from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.paradigm.parameters import seconds
+from ethos.repository.release.changelog import new_changelog
 from ethos.repository.release.resources import GUIDANCE_RESOURCE
 from ethos.repository.release.resources import packaged_resource
 
-# A formed repository starts at a SemVer prerelease, and its changelog at an Unreleased section.
+# A formed repository starts at a SemVer prerelease, and its changelog from the declared blueprint.
 _FIRST_VERSION = "0.1.0-alpha.0\n"
-_FIRST_CHANGELOG = "# Changelog\n\n## [Unreleased]\n"
-_AGENT_ENTRY = """# Agent Entry
 
-Use the installed ETHOS product: run `ethos status --root . --json` and follow
-its current result. Read the reported `agent_guidance.path` for version-matched
-operation guidance. OpenSpec owns accepted Change intent; this file grants no
-mutation authority.
-"""
+
+def _agent_entry() -> str:
+    """Return the entry blueprint a formed repository starts from: title and paragraph."""
+    return f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n"
 
 
 def _write_version_identity(candidate: Path) -> None:
     """Author a formed repository's first version and changelog, named by the paradigm."""
     release = load_repository_paradigm().release
     (candidate / release.version_file).write_text(_FIRST_VERSION, encoding="utf-8", newline="\n")
-    (candidate / release.changelog).write_text(_FIRST_CHANGELOG, encoding="utf-8", newline="\n")
+    (candidate / release.changelog).write_text(new_changelog(), encoding="utf-8", newline="\n")
 
 
 def formation_plan(
@@ -121,7 +119,8 @@ def formation_plan(
                 (candidate / "README.md").write_text(
                     f"# {target.name}\n\n{purpose.strip()}\n", encoding="utf-8", newline="\n"
                 )
-                (candidate / "AGENTS.md").write_text(_AGENT_ENTRY, encoding="utf-8", newline="\n")
+                entry_file = candidate / load_repository_paradigm().root.agent_entry_document
+                entry_file.write_text(_agent_entry(), encoding="utf-8", newline="\n")
                 _write_version_identity(candidate)
                 write_paradigm_carriers(candidate)
                 outputs, starter_outputs, gaps, starter_gap, detail = compose_conforming_starter(

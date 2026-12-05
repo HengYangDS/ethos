@@ -37,6 +37,7 @@ from ethos.repository.paradigm.toolchain import toolchain_gaps
 from ethos.repository.paradigm.workspace import workspace_gaps
 from ethos.repository.registry.docs.registry import verified_originals
 from ethos.repository.release.changelog import changelog_errors
+from ethos.repository.release.changelog import preamble_errors
 from ethos.repository.release.publication import RETIRED_PEER_FIELDS
 from ethos.repository.release.publication import RETIRED_PUBLICATION_FIELDS
 
@@ -532,11 +533,11 @@ def _changelog_gaps(conventions: ReleaseConventions, text: str | None) -> Iterat
         )
         return
     if errors := changelog_errors(text):
-        yield ParadigmGap(
-            "changelog",
-            conventions.changelog,
-            f"correct {conventions.changelog}: {', '.join(errors)}",
-        )
+        repair = f"correct {conventions.changelog}: {', '.join(errors)}"
+        yield ParadigmGap("changelog", conventions.changelog, repair)
+    if preamble_errors(text):
+        repair = f"write {conventions.changelog} preamble as: {conventions.changelog_preamble}"
+        yield ParadigmGap("changelog-preamble", conventions.changelog, repair)
 
 
 def _expected_settings(formatter: FormatterBinding, declared: object) -> dict[str, object]:

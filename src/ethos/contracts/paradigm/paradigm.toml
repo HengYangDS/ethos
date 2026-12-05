@@ -14,6 +14,8 @@ retained_roots = ["docs/archive/", "evidence/"]
 # obligation first shipped after beta.10 enters here, and one leaves only in a release after one
 # that reported it, with its repair. An obligation shipped through beta.10 and absent here is armed.
 reporting = [
+  "agents-entry",
+  "changelog-preamble",
   "identifier-source",
   "release-rehearsal",
   "package-docstring",
@@ -44,6 +46,12 @@ entry_documents = [
   "VERSION",
 ]
 required_documents = ["AGENTS.md", "CONTRIBUTING.md", "README.md"]
+# The one paragraph every governed agent entry opens with: the reading path ETHOS supplies, the
+# intent owner, and the same write-admission rule everywhere. A repository prepends it; its own
+# heading and local sections stay its own.
+agents_entry = 'Use the installed ETHOS product. Run `ethos status --json` in the target worktree and follow its current result; the version-matched guidance it reports under `governance_context.agent_guidance.path` is the operating contract. OpenSpec owns accepted Change intent and its task progress. Before changing tracked files, obtain a passing current `ethos lane prewrite` decision for the exact root and paths. This file grants no mutation authority, and no host state, projection or visible Work Lane does.'
+# The required entry document that carries the paragraph above.
+agent_entry_document = "AGENTS.md"
 protocol_files = [".editorconfig", ".gitattributes", ".gitignore"]
 forge_entries = [".github", ".gitlab", ".gitlab-ci.yml"]
 governance_roots = [".agents", ".config", ".ethos", "openspec"]
@@ -107,6 +115,10 @@ version_file = "VERSION"
 tag_pattern = "v*"
 changelog = "CHANGELOG.md"
 changelog_heading = '^## \[(?P<version>Unreleased|[^\]\r\n]+)\](?: - (?P<date>\d{4}-\d{2}-\d{2}))?$'
+# The one preamble sentence every governed changelog carries, saying which conventions it follows.
+# Both conventions are named and both links are unversioned, so moving the format version this
+# repository follows changes the paradigm alone and no repository's changelog text.
+changelog_preamble = 'The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [Semantic Versioning](https://semver.org/).'
 
 # Tunable values, one row each. A governed repository keeps every default unless its binding
 # declares its own value in .ethos/rules.toml [paradigm.<group>]: a lower one, or a higher one up to
@@ -405,7 +417,10 @@ signature = "ssh"
 
 # A repository that tracks OpenSpec artifacts selects the spec-driven schema, and each
 # artifact's rules in openspec/config.yaml begin with these common rules; its own rules
-# follow them.
+# follow them. The rules take effect through the native `openspec instructions` command,
+# which injects an artifact's declared rules into the instructions it returns. ETHOS keeps
+# them consistent and parseable, and the native validator keeps the structure legal; that an
+# author loads the instructions, and the prose's quality, ETHOS does not prove.
 [openspec]
 artifact_schema = "spec-driven"
 # The one Change-local record that ETHOS reads in a Change's directory beside the official

@@ -1320,10 +1320,10 @@ gap, differs from its declaration or is missing SHALL keep every one of those ru
 ### Requirement: Governed repositories keep a version identity
 
 Every governed repository SHALL keep `VERSION` as its only version source and `CHANGELOG.md` in
-Keep a Changelog 1.1.0 with an `[Unreleased]` section and bracketed version headings. A root
-`package.json` `version` or `pyproject.toml` `project.version` equal to `VERSION` SHALL count as
-its projection. No repair SHALL choose a version; the license grant SHALL stay a duty of released
-repositories.
+the Keep a Changelog form that ETHOS declares, with an `[Unreleased]` section and bracketed version
+headings. A root `package.json` `version` or `pyproject.toml` `project.version` equal to `VERSION`
+SHALL count as its projection. No repair SHALL choose a version; the license grant SHALL stay a
+duty of released repositories.
 
 #### Scenario: A second version source exists
 
@@ -1343,6 +1343,13 @@ repositories.
 - **WHEN** a governed repository's root `package.json` declares the version that `VERSION` holds
 - **THEN** the paradigm reports no version-source gap
 - **AND** the same manifest without `VERSION` reports the missing source once, naming its version.
+
+#### Scenario: An absent changelog is repaired with the blueprint
+
+- **WHEN** a governed repository tracks no `CHANGELOG.md`
+- **THEN** the paradigm's repair seeds the blueprint: title, the declared sentence and an
+  `[Unreleased]` section
+- **AND** the repaired repository reports no preamble gap
 
 #### Scenario: A version heading is unbracketed
 
@@ -1721,3 +1728,105 @@ and that the accepted head does not descend from; the refusal names the branch.
   from `master`
 - **THEN** closeout blocks with `legacy_role_rename_history_unshared:master`
 - **AND** no ref moves.
+
+### Requirement: A changelog preamble links no versioned format page
+
+A governed changelog's preamble, the text before its first entry heading, SHALL carry the one
+sentence ETHOS declares, naming Keep a Changelog and Semantic Versioning with unversioned links,
+and SHALL link no versioned Keep a Changelog or Semantic Versioning page. Local sentences around it
+SHALL remain allowed. Released entries SHALL stay as written; the rule judges the preamble alone.
+
+#### Scenario: A preamble links a versioned page
+
+- **WHEN** a governed changelog's preamble links a versioned Keep a Changelog or Semantic Versioning
+  page
+- **THEN** the paradigm reports the preamble gap
+- **AND** its repair names the sentence ETHOS declares
+
+#### Scenario: A preamble carries no sentence naming both conventions
+
+- **WHEN** a governed changelog's preamble does not carry the declared sentence after whitespace
+  normalization
+- **THEN** the paradigm reports the preamble gap
+
+#### Scenario: A compliant preamble keeps its local sentences
+
+- **WHEN** a governed changelog's preamble carries the declared sentence and further sentences
+  about that repository's own release rules
+- **THEN** the paradigm reports no preamble gap
+
+#### Scenario: A formed repository carries the blueprint
+
+- **WHEN** `ethos adopt create` forms a repository under the product profile
+- **THEN** the changelog it writes holds the declared sentence and an `[Unreleased]` section
+- **AND** the formed repository reports no preamble gap
+
+### Requirement: The agent entry opens with the declared operating contract
+
+A governed repository's root `AGENTS.md` SHALL carry the one paragraph ETHOS declares in its
+opening, after whitespace normalization. The opening follows a leading level-one title and ends at
+the entry's first section heading; an entry with no heading opens at its first paragraph. The entry
+SHALL keep its heading and local sections and SHALL remain the repository's only agent entry. An
+absent `AGENTS.md` SHALL remain the missing-document obligation's.
+
+#### Scenario: The opening lacks the declared paragraph
+
+- **WHEN** a governed entry's opening does not carry the declared paragraph after whitespace
+  normalization
+- **THEN** the paradigm reports the `agents-entry` gap
+- **AND** its repair names the paragraph ETHOS declares
+
+#### Scenario: A compliant opening keeps its local sections
+
+- **WHEN** a governed entry opens with the declared paragraph and continues with that repository's
+  own sections
+- **THEN** the paradigm reports no `agents-entry` gap
+
+#### Scenario: The paragraph follows the first local section
+
+- **WHEN** a governed entry carries the declared paragraph only after its first section heading
+- **THEN** the paradigm reports the `agents-entry` gap
+
+#### Scenario: A headingless entry adds text above the paragraph
+
+- **WHEN** a governed entry has no heading and the declared paragraph follows other text, whether
+  a paragraph, a list or a fence
+- **THEN** the paradigm reports the `agents-entry` gap
+
+#### Scenario: The paragraph is wrapped across lines
+
+- **WHEN** a governed entry wraps the declared paragraph across several lines
+- **THEN** the paradigm reports no `agents-entry` gap
+
+### Requirement: A formed repository carries the declared paragraph
+
+`ethos adopt create` SHALL write the entry document the paradigm declares, opening with the
+declared paragraph.
+
+#### Scenario: A formed repository carries the blueprint
+
+- **WHEN** `ethos adopt create` forms a repository under the product profile
+- **THEN** the entry document it writes opens with the declared paragraph
+- **AND** the formed repository reports no `agents-entry` gap
+
+### Requirement: The common rules state where they take effect
+
+The common rules SHALL take effect through the native instructions command, which injects an
+artifact's declared rules into the instructions it returns. ETHOS SHALL keep them consistent and
+parseable: each artifact's declared rules SHALL begin with the paradigm's common rules and hold
+text items only, and the native validator SHALL keep the structure legal. What ETHOS does not prove
+SHALL be stated where the rules are declared: that an author loads the instructions, and that the
+prose is good.
+
+#### Scenario: The boundary is stated with the rules
+
+- **WHEN** the paradigm contract's OpenSpec rules are read
+- **THEN** they state that the native instructions command injects them, and that loading the
+  instructions and the prose's quality are outside what ETHOS proves
+
+#### Scenario: A declared rule set departs from the common rules
+
+- **WHEN** an artifact's declared rules do not begin with the paradigm's common rules for it, or
+  hold an item that is not text
+- **THEN** the paradigm reports the `openspec-rules` gap for that artifact
+- **AND** its repair names the common prefix and the text-only condition

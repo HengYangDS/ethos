@@ -263,3 +263,15 @@ def test_shapes_the_repair_cannot_isolate_stay_report_only(
     assert remaining == [
         f"{CONFIGURATION}:{name if name == 'schema' else f'rules.{name}'}" for name in report_only
     ]
+
+
+def test_a_rule_that_is_not_text_is_reported_with_the_text_condition(tmp_path: Path) -> None:
+    """The common prefix alone does not conform; every declared rule must also be text."""
+    rules = {artifact: [*common, {"instruction": OWN_TASK}] for artifact, common in COMMON.items()}
+    text = yaml.safe_dump({"schema": "spec-driven", "rules": rules}, sort_keys=False)
+    gaps = _gaps(tmp_path, text)
+    assert [gap.carrier for gap in gaps] == [
+        f"{CONFIGURATION}:rules.{artifact}" for artifact in ARTIFACTS
+    ]
+    assert all(gap.obligation == "openspec-rules" for gap in gaps)
+    assert all("write every rule as text" in gap.repair for gap in gaps)

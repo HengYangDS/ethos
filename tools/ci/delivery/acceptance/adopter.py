@@ -17,6 +17,7 @@ from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
 from ethos.adapters.repo.trust_anchor.filesystem import protect_for_current_identity
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import words
 from ethos.repository.release.resources import GUIDANCE_RESOURCE
 from ethos.repository.release.resources import packaged_resource
 from tools.ci.delivery.acceptance.adopter_content import ADOPTER_FILES
@@ -169,6 +170,7 @@ def verify_formed(
     context = status.get("governance_context")
     guidance = context.get("agent_guidance") if isinstance(context, dict) else None
     entry = target / "AGENTS.md"
+    declared = words(load_repository_paradigm().root.agents_entry)
     if (
         not isinstance(guidance, dict)
         or guidance.get("sha256") != expected_guidance
@@ -176,7 +178,7 @@ def verify_formed(
         or not Path(guidance["path"]).is_file()
         or hashlib.sha256(Path(guidance["path"]).read_bytes()).hexdigest() != expected_guidance
         or not entry.is_file()
-        or "ethos status --root . --json" not in entry.read_text(encoding="utf-8")
+        or declared not in words(entry.read_text(encoding="utf-8"))
     ):
         message = "installed_formation_guidance_invalid"
         raise RuntimeError(message)

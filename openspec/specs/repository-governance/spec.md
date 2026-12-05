@@ -3918,6 +3918,13 @@ An existing package version SHALL NOT require a parallel VERSION carrier.
 
 - **WHEN** the exact release branch already equals accepted and no tag is requested
 - **THEN** validation succeeds without a ref update or new effect Attestation
+- **AND** the preview and the apply both report the state `unchanged`
+- **AND** neither reports a continuation that applies this same selection again, so
+  a reader is not told that content was released
+- **AND** a selection that names a tag, or whose release ref does not already equal
+  accepted, still reports `ready_to_release` before the effect and `released` after it
+- **AND** a repeat of a released tagless request, whose effect the release ref already
+  holds, reports `unchanged` as well and applies nothing
 
 #### Scenario: Interrupted or repeated release
 

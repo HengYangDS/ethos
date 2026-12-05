@@ -25,6 +25,7 @@ from ethos.repository.paradigm.openspec import schema_repair
 from ethos.repository.paradigm.records import ROOTS
 from ethos.repository.paradigm.records import TABLE
 from ethos.repository.policy.commit import RETIRED_COMMIT_POLICY_FIELDS
+from ethos.repository.release.changelog import new_changelog
 from ethos.repository.release.pin import LEGACY_KEY
 from ethos.repository.release.pin import PIN_KEY
 from ethos.repository.release.pin import bare_entry
@@ -454,8 +455,11 @@ def without_field(text: str, declared: Mapping[str, Any], table: str, name: str)
 def _absent_changelog(
     _paradigm: RepositoryParadigm, _gap: ParadigmGap, text: str | None
 ) -> Repair | None:
-    """Seed a missing changelog with its Unreleased section; an existing one is its owner's."""
-    return ("# Changelog\n\n## [Unreleased]\n", "") if text is None else None
+    """Seed a missing changelog with the blueprint every new one starts from.
+
+    An existing changelog is its author's, so only its absence is repaired.
+    """
+    return (new_changelog(), "") if text is None else None
 
 
 def _record_binding(

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
-import functools
 import hashlib
 import json
 import subprocess
 import sys
+import threading
 from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -40,14 +40,20 @@ def _audit(event: str, arguments: tuple[object, ...]) -> None:
             capture.append(request)
 
 
-@functools.cache
+_AUDIT_LOCK = threading.Lock()
+_AUDIT_ADDED = threading.Event()
+
+
 def _register_audit() -> None:
     """Add the audit hook at the first launch: a hook cannot be removed once added.
 
-    The cache is the once-only guard, so concurrent first launches cannot both
-    add it, and no module-level flag has to be checked and then set.
+    The lock makes the check and the set one step, so concurrent first launches add
+    exactly one hook.
     """
-    sys.addaudithook(_audit)
+    with _AUDIT_LOCK:
+        if not _AUDIT_ADDED.is_set():
+            sys.addaudithook(_audit)
+            _AUDIT_ADDED.set()
 
 
 def run_ruff(

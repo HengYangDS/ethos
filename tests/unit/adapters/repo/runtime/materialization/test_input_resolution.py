@@ -17,6 +17,7 @@ import pytest
 
 import ethos.adapters.repo.runtime.materialization.input_resolution as runtime_inputs
 from ethos.adapters.repo.runtime.materialization.input_resolution import resolve_node_runtime
+from ethos.adapters.repo.runtime.materialization.observer_wheel import observer_wheel
 from tests.support.observer_wheel import engine_wheel_bytes
 
 
@@ -238,10 +239,17 @@ def test_invoking_runtime_names_the_observer_wheel_it_derives(
     requirement = runtime_inputs.invoking_runtime_requirement()
     assert requirement is not None
     assert requirement == runtime_inputs.invoking_runtime_requirement()
-    assert requirement.startswith("ethos @ file:///")
-    location, _, digest = requirement.removeprefix("ethos @ ").partition("#sha256=")
+    expected_source = tmp_path / "engine.whl"
+    expected_source.write_bytes(engine)
+    expected, digest = observer_wheel(expected_source, tmp_path / "repo.git/ethos/observers")
+    assert requirement == f"ethos @ {expected.as_uri()}#sha256={digest}"
+    location, _, named = requirement.removeprefix("ethos @ ").partition("#sha256=")
     observer = Path(unquote(urlsplit(location).path))
+    assert observer == expected
+    assert named == digest
     assert observer.name == "ethos-0.2.0+local-py3-none-any.whl"
+    assert "%2B" in location
+    assert "+" not in location
     assert observer.parent == tmp_path / "repo.git/ethos/observers" / digest
     assert hashlib.sha256(observer.read_bytes()).hexdigest() == digest
     assert [path.name for path in package_root.iterdir()] == [
@@ -259,7 +267,7 @@ def test_invoking_runtime_names_the_observer_wheel_it_derives(
 def test_a_verified_wheel_without_the_observer_entries_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A wheel this derivation cannot read is missing provenance, never an escaping exception."""
+    """An unreadable derivation keeps its own code; only a changed package is missing provenance."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as wheel:
         wheel.writestr("ethos-0.2.0.dist-info/METADATA", "Name: ethos\nVersion: 0.2.0\n\n")
@@ -268,7 +276,7 @@ def test_a_verified_wheel_without_the_observer_entries_refuses(
     monkeypatch.setattr(runtime_inputs, "__file__", str(source / "ethos/input_resolution.py"))
     package_root.mkdir(parents=True)
     (package_root / "ethos-0.2.0-cp314-cp314-macosx_14_0_arm64.whl").write_bytes(engine)
-    with pytest.raises(ValueError, match=r"^hook_runtime_wheel_provenance_missing$"):
+    with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
         runtime_inputs.invoking_runtime_requirement()
 
 

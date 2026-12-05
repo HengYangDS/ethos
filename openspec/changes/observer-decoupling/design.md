@@ -39,25 +39,32 @@ judged (`adapters/gates/native/python.py`).
    would add packing code to the build hook and a wheel inside the wheel; reading installed files
    instead would lose the digest check.
 2. **Pack deterministically without compression.** Entries in sorted order, each with the time
-   1980-01-01 00:00:00 and mode 0644, stored, then `METADATA` (Metadata-Version 2.1, Name `ethos`,
-   the runtime's normalized distribution version, `Requires-Python: >=3.9`), `WHEEL`
-   (`Root-Is-Purelib: true`, tag `py3-none-any`) and `RECORD` with urlsafe base64 SHA-256 digests.
-   A review measured byte-identical output for two builds on 3.12 and one on 3.14; storing avoids
-   the dependency of deflate's output on the zlib implementation, at about 4.6 KB more.
+   1980-01-01 00:00:00, creator 3 (Unix) and mode 0644, stored, then `METADATA` (Metadata-Version
+   2.1, Name `ethos`, the runtime's normalized distribution version, `Requires-Python: >=3.9`),
+   `WHEEL` (`Root-Is-Purelib: true`, tag `py3-none-any`) and `RECORD` with urlsafe base64 SHA-256
+   digests. A review measured byte-identical output for two builds on 3.12 and one on 3.14; a
+   later one found that the creator field follows the host unless it is set, so it is set.
+   Storing avoids the dependency of deflate's output on the zlib implementation, at about 4.6 KB
+   more. A source this derivation cannot read — absent entries or metadata, an undecodable
+   header, encryption, an unsupported or corrupt compression stream — refuses with the
+   derivation's own code, never as an escaping exception.
 3. **Keep the version as the engine's.** The wheel's file name differs from the engine wheel's by
    its tag. A `+observer` local label was rejected: the development line's versions already carry a
    local segment, and a label does not stop `--no-deps` from replacing an installed engine.
 4. **Cache by digest outside the engine's package directory.** `observers/<observer sha256>/` beside
    `packages/`, written once through a temporary file and an atomic rename, read back and checked
    against its digest before use. `selected_runtime_wheel` globs
-   `packages/<sha>/ethos-*.whl` and must keep finding exactly one wheel there.
+   `packages/<sha>/ethos-*.whl` and must keep finding exactly one wheel there. The store's
+   retention scan skips `observers/` as it skips `packages/`: both are derived caches with their
+   own lifetime, so a retirement neither reads nor retires them.
 5. **Declare the observer's interpreter floor where the checker reads it.** The two modules restore
    `from __future__ import annotations`; `.config/checks/ruff/ruff.toml` adds
    `per-file-target-version` `py39` for exactly those two files. A review measured that Ruff then
    refuses both a removed future import and Python 3.14-only syntax in them.
 6. **Register the audit hook at the first launch.** `sys.addaudithook` cannot be undone; at
    import it hooks every subprocess of the importing process. The hook is added once, on the
-   first `run_ruff`.
+   first `run_ruff`. The check and the record are one step under a lock, since a cache lookup is
+   not a single-execution guarantee for two concurrent first launches.
 7. **Pack with the standard library.** Checked first (2026-12-06 02:0x, `tool-survey` and the
    runtime's dependencies): hatchling is the engine's build backend and is reproducible through
    `SOURCE_DATE_EPOCH`, but it is not a runtime dependency and needs a project tree and a

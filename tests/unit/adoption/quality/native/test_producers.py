@@ -116,6 +116,16 @@ def test_child_operation_runs_as_the_installed_module(tmp_path: Path) -> None:
     assert recorded["ruff"]["stdout"] == "checked\n"
 
 
+def test_child_operation_records_a_checker_that_writes_non_utf8_bytes(tmp_path: Path) -> None:
+    """A checker's bytes are not a decode gate: the launch is recorded whatever it wrote."""
+    script = "import sys; sys.stdout.buffer.write(b'\\xff'); sys.exit(1)"
+    record, request = _child_request(tmp_path, sys.executable, "-c", script)
+    assert native_nox.main(request) == 1
+    recorded = json.loads(record.read_text(encoding="utf-8"))
+    assert recorded["ruff"]["completed"] is False
+    assert recorded["ruff"]["stdout"] == "�"
+
+
 def test_child_operation_refuses_a_request_without_one_exact_command(tmp_path: Path) -> None:
     """Absent options, a missing separator and an empty checker argv launch nothing."""
     record, request = _child_request(tmp_path)

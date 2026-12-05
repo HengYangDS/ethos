@@ -97,8 +97,12 @@ def run_ruff(
                 "configuration_sha256": digest,
                 "completed": code == 0,
                 "launches": len(captured),
-                "stdout": stdout.read_text(encoding="utf-8") if stdout.exists() else "",
-                "stderr": stderr.read_text(encoding="utf-8") if stderr.exists() else "",
+                "stdout": stdout.read_text(encoding="utf-8", errors="replace")
+                if stdout.exists()
+                else "",
+                "stderr": stderr.read_text(encoding="utf-8", errors="replace")
+                if stderr.exists()
+                else "",
             },
         }
         runtime_output.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")

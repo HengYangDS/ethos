@@ -45,9 +45,18 @@ _SOURCE_INVALID = "observer_wheel_source_invalid"
 _COLLISION = "observer_wheel_collision"
 
 
-def observer_wheel(engine_wheel: Path, store: Path) -> tuple[Path, str]:
-    """Return the observer wheel derived from `engine_wheel`, stored by digest, and its digest."""
-    name, payload = observer_wheel_bytes(engine_wheel.read_bytes())
+def observer_wheel(
+    engine_wheel: Path, store: Path, *, expected_digest: str | None = None
+) -> tuple[Path, str]:
+    """Return the observer wheel derived from `engine_wheel`, stored by digest, and its digest.
+
+    `expected_digest` binds the bytes actually packed to the wheel that was verified: a file
+    replaced between that check and this read is refused, never derived from.
+    """
+    engine = engine_wheel.read_bytes()
+    if expected_digest is not None and hashlib.sha256(engine).hexdigest() != expected_digest:
+        raise refusal(_SOURCE_INVALID)
+    name, payload = observer_wheel_bytes(engine)
     digest = hashlib.sha256(payload).hexdigest()
     try:
         path = write_content_addressed(store / digest / name, payload, collision=_COLLISION)

@@ -35,7 +35,9 @@ judged (`adapters/gates/native/python.py`).
    `ethos/domain/quality/__init__.py`, `ethos/domain/quality/nox.py`, `ethos/surface/__init__.py`,
    `ethos/surface/pytest/__init__.py`, `ethos/surface/pytest/plugin.py`) from the wheel that
    `selected_runtime_wheel` returns after its digest check, so the chain of custody is
-   engine wheel digest → entries → observer wheel digest. Building at engine build time instead
+   engine wheel digest → entries → observer wheel digest. The derivation hashes the bytes it
+   actually read against the digest that was verified, so a wheel replaced between that check and
+   the read derives nothing. Building at engine build time instead
    would add packing code to the build hook and a wheel inside the wheel; reading installed files
    instead would lose the digest check.
 2. **Pack deterministically without compression.** Entries in sorted order, each with the time
@@ -68,10 +70,13 @@ judged (`adapters/gates/native/python.py`).
    `from __future__ import annotations`; `.config/checks/ruff/ruff.toml` adds
    `per-file-target-version` `py39` for exactly those two files. A review measured that Ruff then
    refuses both a removed future import and Python 3.14-only syntax in them.
-6. **Register the audit hook at the first launch.** `sys.addaudithook` cannot be undone; at
+6. **Register the audit hook at the first launch, and record the launch whatever the checker
+   wrote.** `sys.addaudithook` cannot be undone; at
    import it hooks every subprocess of the importing process. The hook is added once, on the
    first `run_ruff`. The check and the record are one step under a lock, since a cache lookup is
-   not a single-execution guarantee for two concurrent first launches.
+   not a single-execution guarantee for two concurrent first launches. The record decodes the
+   checker's captured output with replacement, because the record's purpose is to say what ran:
+   a checker that writes a non-UTF-8 byte must not cost the whole record.
 7. **Pack with the standard library.** Checked first (2026-12-06 02:0x, `tool-survey` and the
    runtime's dependencies): hatchling is the engine's build backend and is reproducible through
    `SOURCE_DATE_EPOCH`, but it is not a runtime dependency and needs a project tree and a

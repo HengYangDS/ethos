@@ -146,6 +146,15 @@ def test_the_stored_observer_wheel_is_named_by_its_digest(tmp_path: Path) -> Non
     assert observer_wheel(engine, tmp_path / "observers") == (path, digest)
 
 
+def test_bytes_that_no_longer_carry_the_verified_digest_refuse(tmp_path: Path) -> None:
+    """The packed bytes are bound to the verified wheel, so a replaced file derives nothing."""
+    engine = tmp_path / "engine.whl"
+    engine.write_bytes(engine_wheel_bytes("0.2.0b14"))
+    with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
+        observer_wheel(engine, tmp_path / "observers", expected_digest="0" * 64)
+    assert not (tmp_path / "observers").exists()
+
+
 def test_an_older_interpreter_installs_and_runs_the_observer(tmp_path: Path) -> None:
     if shutil.which("uv") is None:
         pytest.skip("uv is not on PATH")
@@ -160,6 +169,9 @@ def test_an_older_interpreter_installs_and_runs_the_observer(tmp_path: Path) -> 
     requirement = f"ethos @ {wheel.as_uri()}#sha256={digest}"
     install = ("pip", "install", "--python", str(python), "--no-deps", requirement)
     subprocess.run((*uv, *install), check=True)
+    # Both modules ship in the wheel, so both must import on the observer's line.
+    both = "import ethos.domain.quality.nox, ethos.surface.pytest.plugin"
+    subprocess.run((str(python), "-B", "-I", "-c", both), check=True)
     configuration = tmp_path / "ruff.toml"
     configuration.write_text("line-length = 100\n")
     record = tmp_path / "runtime.json"

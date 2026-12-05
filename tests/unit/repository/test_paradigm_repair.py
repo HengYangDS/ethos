@@ -8,6 +8,7 @@ import tomli_w
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.repair import paradigm_repair_plan
+from ethos.repository.release.changelog import new_changelog
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import paradigm_report
 
@@ -441,7 +442,7 @@ def test_an_unread_release_key_on_several_lines_beside_the_mirror_stays_reported
 
 @pytest.mark.parametrize(
     ("changelog", "repaired"),
-    [(None, "# Changelog\n\n## [Unreleased]\n"), ("# Changelog\n\n## 1.0.0\n", None)],
+    [(None, new_changelog()), ("# Changelog\n\n## 1.0.0\n", None)],
     ids=["absent", "malformed"],
 )
 def test_only_an_absent_changelog_is_created(

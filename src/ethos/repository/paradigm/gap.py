@@ -3,8 +3,12 @@
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 
+from markdown_it import MarkdownIt
+
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from markdown_it.token import Token
 
 
 class ParadigmGap(NamedTuple):
@@ -20,11 +24,55 @@ class ParadigmGap(NamedTuple):
         return f"repository_paradigm_{self.obligation.replace('-', '_')}:{self.carrier}"
 
 
+def words(text: str) -> str:
+    """Compare as words, so a paragraph wrapped across lines equals an unwrapped one."""
+    return " ".join(text.split())
+
+
+def document_opening(text: str) -> str:
+    """Return a document's opening, read from its tokens.
+
+    A leading level-one title names the document; the opening is what follows it, up to its first
+    section's heading. A document with no heading at all opens at its first block: a paragraph's
+    end, or the start of any other block, so text below a list or a fence is outside it. A heading
+    inside a fenced block is not a boundary, and text added at the bottom of a long file is never
+    part of its opening.
+    """
+    start, tokens = _after_title(MarkdownIt().parse(text))
+    stop = _opening_end(tokens)
+    return "" if stop is None else "\n".join(text.splitlines()[start:stop])
+
+
+def _after_title(tokens: list[Token]) -> tuple[int, list[Token]]:
+    """Skip a leading level-one title: return the line after it and the tokens that follow."""
+    if not tokens or tokens[0].type != "heading_open" or tokens[0].tag != "h1":
+        return 0, tokens
+    start = tokens[0].map[1] if tokens[0].map else 0
+    rest = tokens[1:]
+    while rest and rest[0].type in {"inline", "heading_close"}:
+        rest = rest[1:]
+    return start, rest
+
+
+def _opening_end(tokens: list[Token]) -> int | None:
+    """Return the line the opening stops at: the first heading, else the first block's bound."""
+    heading = next((token for token in tokens if token.type == "heading_open"), None)
+    if heading is not None:
+        return heading.map[0] if heading.map else None
+    block = next((token for token in tokens if token.map is not None), None)
+    if block is None or block.map is None:
+        return None
+    return block.map[1] if block.type == "paragraph_open" else block.map[0]
+
+
 def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
-    """Read one tracked carrier as UTF-8 text, or return None when it is absent or unreadable."""
+    """Read one tracked carrier as UTF-8 text, or return None when it is absent or unreadable.
+
+    A leading byte-order mark is dropped, so tokens start at the document's first character.
+    """
     if path not in tracked:
         return None
     try:
-        return (root / path).read_text(encoding="utf-8")
+        return (root / path).read_text(encoding="utf-8-sig")
     except OSError, UnicodeError:
         return None

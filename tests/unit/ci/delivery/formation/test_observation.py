@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tools.ci.delivery.acceptance.adopter import verify_formed
 
 if TYPE_CHECKING:
@@ -16,7 +17,9 @@ def test_installed_formation_observation_binds_the_effect_head(tmp_path: Path) -
     target = tmp_path / "formed"
     target.mkdir()
     entry = target / "AGENTS.md"
-    entry.write_text("Run ethos status --root . --json\n", encoding="utf-8")
+    entry.write_text(
+        f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n", encoding="utf-8"
+    )
     guide = tmp_path / "SKILL.md"
     guide.write_text("Use the installed product.\n", encoding="utf-8")
     digest = hashlib.sha256(guide.read_bytes()).hexdigest()

@@ -9,7 +9,9 @@ import re
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import document_opening
 from ethos.repository.paradigm.gap import tracked_text
+from ethos.repository.paradigm.gap import words
 from ethos.repository.profile import RepositoryRoots
 from ethos.repository.profile import load_repository_profile
 
@@ -26,7 +28,11 @@ _WORD = re.compile(r"[a-z0-9]+")
 def document_gaps(
     paradigm: RepositoryParadigm, root: Path, tracked: frozenset[str]
 ) -> Iterator[ParadigmGap]:
-    """Report documents without leading front matter and nonstandard decision record names."""
+    """Report document-shape deviations over the tracked tree.
+
+    Documents without leading front matter and nonstandard decision record names are gaps, and so
+    is an agent entry whose opening lacks the paragraph the paradigm declares.
+    """
     profile = load_repository_profile(root)
     roots = profile.declaration.roots if profile.declaration else RepositoryRoots()
     prefix = f"{roots.docs.rstrip('/')}/"
@@ -43,6 +49,29 @@ def document_gaps(
         )
         yield ParadigmGap("front-matter", path, repair)
     yield from _decision_record_gaps(paradigm, tracked)
+    yield from _agents_entry_gaps(paradigm, root, tracked)
+
+
+def _agents_entry_gaps(
+    paradigm: RepositoryParadigm, root: Path, tracked: frozenset[str]
+) -> Iterator[ParadigmGap]:
+    """Report an entry whose opening omits the declared paragraph.
+
+    The entry's name and paragraph come from the paradigm, and its opening is what follows a
+    leading title up to the first section, so the heading and sections stay the repository's own.
+    """
+    entry = paradigm.root.agent_entry_document
+    text = tracked_text(root, entry, tracked)
+    if text is None:
+        return
+    wanted = words(paradigm.root.agents_entry)
+    if wanted and wanted in words(document_opening(text)):
+        return
+    yield ParadigmGap(
+        "agents-entry",
+        entry,
+        f"open {entry} with: {paradigm.root.agents_entry}",
+    )
 
 
 def is_decision_record(basename: str) -> bool:

@@ -6,6 +6,7 @@ import yaml
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.report import repository_paradigm_report
+from ethos.repository.release.changelog import new_changelog
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -34,7 +35,7 @@ MIT_GRANT = (
 )
 LINKED_README = "# Sample\n\nReleased under the [MIT License](LICENSE).\n"
 CONFORMING = {
-    "AGENTS.md": "# Agents\n",
+    "AGENTS.md": f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n",
     "CONTRIBUTING.md": "# Contributing\n",
     "README.md": "# Sample\n",
     ".gitattributes": "* text=auto eol=lf\n",
@@ -50,7 +51,7 @@ CONFORMING = {
     ".ethos/profile.toml": 'profile_id = "sample"\n',
     # Every governed repository keeps a version identity, whether or not it tags releases.
     "VERSION": "0.1.0\n",
-    "CHANGELOG.md": "# Changelog\n\n## [Unreleased]\n",
+    "CHANGELOG.md": new_changelog(),
     "cmd/sample/main.go": "package main\n",
     "content/intro.md": "# Intro\n",
     "docs/decisions/README.md": "---\nsubject: sample:decisions\n---\n\n# Decisions\n",

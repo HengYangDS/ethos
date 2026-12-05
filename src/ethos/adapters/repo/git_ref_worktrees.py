@@ -99,6 +99,42 @@ def worktree_sync_gap(
     return ""
 
 
+def worktree_index_gap(paths: tuple[Path, ...], previous: str, head: str) -> str:
+    """Return the first linked index that names neither release object.
+
+    After a ref moves, a linked worktree's index may still name `previous` (its sync has not run)
+    or already name `head` (its sync has). Both are work the release can finish; a third object is
+    a stale binding no sync may overwrite.
+    """
+    for path in paths:
+        reads = [
+            run_git(path, "diff-index", "--cached", "--quiet", object_id, "--", check=False)
+            for object_id in (previous, head)
+        ]
+        if any(read.returncode not in {0, 1} for read in reads):
+            return "worktree_status_unreadable"
+        if all(read.returncode for read in reads):
+            return "worktree_index_mismatch"
+    return ""
+
+
+def worktree_sync_pending(paths: tuple[Path, ...], head: str) -> str:
+    """Name what one moved ref still owes its linked worktrees.
+
+    An interrupted release moves its ref before the worktree sync runs: the symbolic HEAD already
+    follows the ref while the index still names the previous object. Returns `pending` for such a
+    worktree, `worktree_status_unreadable` when an index cannot be read, and the empty string when
+    every index already names `head`.
+    """
+    for path in paths:
+        indexed_diff = run_git(path, "diff-index", "--cached", "--quiet", head, "--", check=False)
+        if indexed_diff.returncode not in {0, 1}:
+            return "worktree_status_unreadable"
+        if indexed_diff.returncode:
+            return "pending"
+    return ""
+
+
 def sync_ref_worktrees(
     root: Path,
     paths: tuple[Path, ...],

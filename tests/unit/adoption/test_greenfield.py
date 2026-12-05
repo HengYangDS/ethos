@@ -16,6 +16,7 @@ import ethos.cli as product_cli
 from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.adapters.repo.runtime.filesystem import runtime_executable
 from ethos.application.adoption import adopt_repository
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.repair import RepairPlan
 from ethos.repository.paradigm.report import repository_paradigm_report
 from tests.support.fixture_signer import fixture_signer_inputs
@@ -72,7 +73,8 @@ def test_brownfield_public_adopt_remains_two_binding_only(tmp_path: Path) -> Non
     assert status["verdict"] == "block"
     assert "candidate_branch_missing" in status["required_gaps"]
     assert "lane candidate" not in status["next_action"]
-    assert (root / "AGENTS.md").read_text(encoding="utf-8") == "# Agents\n"
+    entry = f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n"
+    assert (root / "AGENTS.md").read_text(encoding="utf-8") == entry
 
 
 def test_greenfield_preview_has_no_target_effect(tmp_path: Path) -> None:
@@ -239,11 +241,12 @@ def test_greenfield_apply_forms_one_author_attributed_repository(
         assert path.is_file()
         assert sha256(path.read_bytes()).hexdigest() == row["content_sha256"]
     guidance = (target / "AGENTS.md").read_text(encoding="utf-8")
-    assert "ethos status --root . --json" in guidance
+    assert guidance == f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n"
     # A formed repository starts with its version identity and passes its own paradigm.
     assert (target / "VERSION").read_text(encoding="utf-8") == "0.1.0-alpha.0\n"
     changelog = (target / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog == "# Changelog\n\n## [Unreleased]\n"
+    preamble = load_repository_paradigm().release.changelog_preamble
+    assert changelog == f"# Changelog\n\n{preamble}\n\n## [Unreleased]\n"
     tracked = tuple(git(target, "ls-files").splitlines())
     endings = checkout_line_endings(target, tracked)
     report = repository_paradigm_report(target, tracked_paths=tracked, line_endings=endings)

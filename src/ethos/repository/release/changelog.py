@@ -10,6 +10,8 @@ from semver import Version
 
 from ethos.contracts.outcome import refuse
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import document_opening
+from ethos.repository.paradigm.gap import words
 
 if TYPE_CHECKING:
     from markdown_it.token import Token
@@ -209,3 +211,31 @@ def changelog_errors(text: str | None, *, target: str = "") -> tuple[str, ...]:
     if target and not any(entry.label == target for entry in entries):
         errors.append(f"release_changelog_target_missing:{target}")
     return tuple(dict.fromkeys(errors))
+
+
+_VERSIONED_CONVENTION = re.compile(
+    r"keepachangelog\.com/(?:en/)?\d+\.\d+\.\d+|semver\.org/spec/v\d+(?:\.\d+)*", re.IGNORECASE
+)
+
+
+def new_changelog() -> str:
+    """Return the blueprint a new changelog starts from: title, declared sentence, Unreleased."""
+    release = load_repository_paradigm().release
+    return f"# Changelog\n\n{release.changelog_preamble}\n\n## [Unreleased]\n"
+
+
+def preamble_errors(text: str | None) -> tuple[str, ...]:
+    """Judge only the preamble: the declared sentence, and no format version.
+
+    Released entries stay as written, so the rule stops at the first entry heading: the preamble is
+    the text before it. An absent changelog is the file gap's, not this rule's.
+    """
+    if text is None:
+        return ()
+    preamble = document_opening(text)
+    if _VERSIONED_CONVENTION.search(preamble):
+        return ("release_changelog_preamble_names_version",)
+    declared = words(load_repository_paradigm().release.changelog_preamble)
+    if declared not in words(preamble):
+        return ("release_changelog_preamble_sentence_missing",)
+    return ()

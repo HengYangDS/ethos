@@ -34,15 +34,15 @@ def ready_descendant(monkeypatch, before_communication):
         # seconds to start the nested worker that connects, and `accept` returns when it does.
         listener.settimeout(seconds("tool"))
         child = (
-            f"import socket; s=socket.create_connection({listener.getsockname()!r},timeout=10); "
-            "s.settimeout(None); s.sendall(b'R'); s.recv(1)"
+            f"import socket; s=socket.create_connection({listener.getsockname()!r},"
+            f"timeout={seconds('tool')!r}); s.settimeout(None); s.sendall(b'R'); s.recv(1)"
         )
 
         def after_ready(process, *args, **kwargs):
             nonlocal connection
             if connection is None:
                 connection = resources.enter_context(listener.accept()[0])
-                connection.settimeout(2)
+                connection.settimeout(seconds("tool"))
                 assert connection.recv(1) == b"R"
                 before_communication(process, kwargs)
             return communicate(process, *args, **kwargs)

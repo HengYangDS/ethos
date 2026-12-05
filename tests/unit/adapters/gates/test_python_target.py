@@ -38,21 +38,28 @@ _PY314 = 'line-length = 100\ntarget-version = "py314"\n'
 # Below the shipped target: only a 3.14 layout writes the except tuple bare.
 _PY312 = 'line-length = 100\ntarget-version = "py312"\n'
 _CONFLICT = "native_formatter_policy_conflict"
+_BARE = "ValueError, TypeError"
+_BASE = ".config/checks/ruff/base.toml"
+_EXTENDS = 'extend = "{}"\n'
+_INSIDE = {_CARRIER: _EXTENDS.format("base.toml")}
+_SINGLE = _PY314 + '[format]\nquote-style = "single"\n'
 
 
 @pytest.mark.parametrize(
-    ("carrier", "expected"),
+    ("files", "expected"),
     [
-        pytest.param(_PY314, "ValueError, TypeError", id="carrier-at-3.14"),
-        pytest.param(_PY312, _KEPT, id="carrier-below-the-shipped-target"),
-        pytest.param("line-length = 100\n", _KEPT, id="carrier-without-a-target"),
-        pytest.param(None, _KEPT, id="no-carrier"),
-        pytest.param('extend = "{base}"\n', _CONFLICT, id="unfollowed-extend"),
-        pytest.param(_PY314 + '[format]\nquote-style = "single"\n', _CONFLICT, id="other-setting"),
+        pytest.param({_CARRIER: _PY314}, _BARE, id="carrier-at-3.14"),
+        pytest.param({_CARRIER: _PY312}, _KEPT, id="carrier-below-the-shipped-target"),
+        pytest.param(_INSIDE | {_BASE: _PY314}, _BARE, id="base-3.14"),
+        pytest.param(_INSIDE | {_BASE: _PY312}, _KEPT, id="base-3.12"),
+        pytest.param(_UNTARGETED, _KEPT, id="carrier-without-a-target"),
+        pytest.param({}, _KEPT, id="no-carrier"),
+        pytest.param({_CARRIER: _EXTENDS.format("{base}")}, _CONFLICT, id="unfollowed-extend"),
+        pytest.param({_CARRIER: _SINGLE}, _CONFLICT, id="other-setting"),
     ],
 )
 def test_a_repositorys_own_target_lays_out_its_python(
-    tmp_path: Path, carrier: str | None, expected: str
+    tmp_path: Path, files: dict[str, str], expected: str
 ) -> None:
     """Ruff writes an except tuple bare from 3.14 on; the shipped target decides no other tree.
 
@@ -61,10 +68,9 @@ def test_a_repositorys_own_target_lays_out_its_python(
     repo = init_git_repo(tmp_path / "repo")
     base = tmp_path / "base.toml"
     base.write_text(_PY312)
-    if carrier is None:
+    if not files:
         git(repo, "rm", "--quiet", _CARRIER)
-    else:
-        write_tree(repo, {_CARRIER: carrier.format(base=base.as_posix())})
+    write_tree(repo, {path: text.format(base=base.as_posix()) for path, text in files.items()})
     source = _EXCEPT.format(_KEPT).encode()
     if expected == _CONFLICT:
         with pytest.raises(ValueError, match=_CONFLICT):

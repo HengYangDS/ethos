@@ -64,14 +64,18 @@ Non-Goals:
    ships in the wheel as the common Ruff settings, and the format check renders every repository's
    Python under it. At `py312` that target coincided with the fleet's. At `py314` it would write
    `except A, B:` into a repository that has no Ruff carrier, and refuse a file wherever a carrier
-   declares no target. The format check therefore passes every render the repository's own target
-   (`python_target.layout_target`): the carrier's, following `extend` inside the repository, else
-   the paradigm's declared default. A declaration it cannot follow passes none, and a disagreement
-   between the renders stays refused. On seven sample repositories the lane renders each file as
-   dev does. The fixture repositories seed their formatter carriers at the paradigm's declared
-   defaults for the same reason: a fixture that copied ETHOS's carrier would declare `py314` above
-   the `>=3.12` floor it declares for itself. The Python library starter is not touched and still
-   scaffolds at `>=3.12`.
+   declares no target. Ruff therefore gets the repository's own target
+   (`python_target.layout_option`) in the batch format check and in the single render: the
+   carrier's, following `extend` inside the repository, else the paradigm's declared default. A
+   declaration it cannot follow passes none, and a disagreement between the renders stays refused.
+   The pre-commit hook, which checks staged Python under the shipped settings where a repository
+   has no carrier, passes that default with them. On seven sample repositories the lane renders
+   each file as dev does. The static check's fuller order (Ruff's root configuration, then
+   `requires-python`) is where a later Change would join if layout should follow it; this one
+   keeps dev's results. The fixture repositories seed their formatter carriers at the paradigm's
+   declared defaults for the same reason: a fixture that copied ETHOS's carrier would declare
+   `py314` above the `>=3.12` floor it declares for itself. The Python library starter is not
+   touched and still scaffolds at `>=3.12`.
 4. **The 940 future imports leave.** 3.14 evaluates annotations lazily by default (PEP 649/749);
    the import only opts into the same behavior through the old machinery. No module reads
    `__annotations__` directly (measured 0); the readers are indirect: Pydantic, `inspect.signature`

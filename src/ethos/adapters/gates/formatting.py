@@ -23,7 +23,7 @@ from ethos.adapters.gates.native.inputs import kept_record_files
 from ethos.adapters.gates.native.inputs import native_configurations
 from ethos.adapters.gates.native.inputs import native_repository_configuration
 from ethos.adapters.gates.native.inputs import quality_inventory_failure
-from ethos.adapters.gates.python_target import layout_target
+from ethos.adapters.gates.python_target import layout_option
 from ethos.adapters.process import command_outcome
 from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.runtime.filesystem import runtime_scripts
@@ -224,7 +224,7 @@ def _ruff(root: Path, relative: str, content: bytes, files: tuple[str, ...] | No
         root, "ruff", ".config/checks/ruff/ruff.toml", files=listing
     )
     # The repository's own Python version lays out its code; the shipped target is ETHOS's own.
-    target = layout_target(root, listing)
+    target = layout_option(root, listing)
     rendered = tuple(
         _run(
             root,
@@ -235,7 +235,7 @@ def _ruff(root: Path, relative: str, content: bytes, files: tuple[str, ...] | No
                 "--no-respect-gitignore",
                 "--config",
                 config,
-                *(("--target-version", target) if target else ()),
+                *target,
                 "--stdin-filename",
                 relative,
                 "-",

@@ -288,11 +288,15 @@ def _check_staged_python_format(
         return
     carrier = tools.NATIVE_TOOL_LOCATIONS["ruff"]
     # A repository's own carrier keeps the shipped width and declares its target; without one
-    # the shipped settings apply directly.
+    # the shipped settings apply at the paradigm's default target, never at ETHOS's own.
     policy = (
-        carrier
+        (carrier,)
         if (configuration / carrier).is_file()
-        else str(import_module("ethos.repository.release.resources").shipped_resource(carrier))
+        else (
+            str(import_module("ethos.repository.release.resources").shipped_resource(carrier)),
+            "--target-version",
+            import_module("ethos.adapters.gates.python_target").default_target(),
+        )
     )
     try:
         executable = Path(import_module("ruff").find_ruff_bin())
@@ -317,7 +321,7 @@ def _check_staged_python_format(
                     "format",
                     "--no-cache",
                     "--config",
-                    policy,
+                    *policy,
                     "--check",
                     "--stdin-filename",
                     path,

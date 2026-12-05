@@ -61,11 +61,14 @@
 
 ## 8. The format check's target
 
-- [x] 8.1 `python_target.layout_target` returns a tree's own carrier target, else the paradigm's
-      declared default, and the format check passes it to every Ruff render;
+- [x] 8.1 `python_target.layout_option` gives Ruff a tree's own carrier target, else the
+      paradigm's declared default, in the batch format check and the single render, and the
+      pre-commit hook passes that default with the shipped settings;
       `tests/unit/adapters/gates/test_python_target.py` covers a carrier at 3.14, one below the
-      shipped target, one without a target, no carrier, an unfollowed `extend` and another
-      differing setting, and passes.
+      shipped target, an `extend` inside the repository at each, a carrier without a target, no
+      carrier, an unfollowed `extend` and another differing setting, and
+      `tests/unit/adapters/repo/hook/test_execution.py` stages an except tuple without a carrier;
+      both pass.
 - [x] 8.2 `tests/support/governed_repository.py` seeds the fixture repositories' formatter
       carriers at the paradigm's declared defaults.
 

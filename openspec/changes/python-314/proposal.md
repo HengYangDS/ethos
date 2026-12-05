@@ -23,9 +23,10 @@ because the adopter's re-check point is this release, and one landing carries on
 - `.config/checks/ruff/ruff.toml` targets `py314`. The paradigm's declared defaults stay as they
   are: `target-version = "py312"` there fills only a setting a repository leaves absent, and a
   repository's own declaration overrides it.
-- That carrier also ships as the common Ruff settings, so the format check now lays a repository's
-  Python out at the repository's own target, and at the paradigm's declared default where the
-  repository declares none. ETHOS's `py314` decides no other repository's layout.
+- That carrier also ships as the common Ruff settings, so the format check and the pre-commit
+  hook now lay a repository's Python out at the repository's own target, and at the paradigm's
+  declared default where the repository declares none. ETHOS's `py314` decides no other
+  repository's layout.
 - `from __future__ import annotations` leaves the 940 modules that carry it.
 - The Ruff carrier exempts the `application`, `contracts` and `surface` layers and the
   `NativeEffect` module from the typing-only-import rules: their annotations are read at runtime,
@@ -74,8 +75,10 @@ repository declares none.
 `pyproject.toml`, `uv.lock`, `.config/checks/ruff/ruff.toml`, `.config/ci/pipeline.cue`,
 `.github/workflows/ci.yml`, `.gitlab-ci.yml`, 940 modules under `src/`, `tests/` and `tools/`,
 `src/ethos/repository/paradigm/report.py` with its unit tests,
-`src/ethos/adapters/gates/formatting.py` and `src/ethos/adapters/gates/python_target.py` with
-`tests/unit/adapters/gates/test_python_target.py`, `src/ethos/adapters/gates/verification.py`,
+`src/ethos/adapters/gates/formatting.py`, `src/ethos/adapters/gates/format_checks.py` and
+`src/ethos/adapters/gates/python_target.py` with `tests/unit/adapters/gates/test_python_target.py`,
+`src/ethos/adapters/repo/hook/admission.py` with `tests/unit/adapters/repo/hook/test_execution.py`,
+`src/ethos/adapters/gates/verification.py`,
 `tests/support/governed_repository.py`, `tests/architecture/test_runtime_annotations.py`,
 `tests/architecture/ci/test_suite_legs.py`, `tests/architecture/ci/test_hosted_economy.py`,
 `tests/architecture/test_ci_provider_projections.py`,

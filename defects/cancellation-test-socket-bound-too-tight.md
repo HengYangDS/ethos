@@ -28,5 +28,25 @@ connections read `seconds("tool")`, so one owner bounds the handshake and the en
 a genuinely surviving child still fails the assertion before that deadline and each test's own
 `pytest.mark.timeout(60)`.
 
+Read again on 2026-12-05 23:00–23:5x in the same lane at `2008e73fb`, with both accepted
+connections already bounded by `seconds("tool")` (60 on this host). Five files ran together with
+`-n 2` at nice 15: `tests/unit/cli/land/test_release.py`,
+`tests/unit/release/test_changelog.py`, `tests/unit/repository/test_paradigm_agents_entry.py`,
+`tests/unit/kernel/test_result_bound.py` and `tests/unit/adapters/process/test_capture.py`.
+
+- Run 1: 1 failed of 134 at 365 s; the failing call took 61.29 s.
+- Run 2 of the same tree: 1 failed of 134 at 389 s.
+- Run 3 of the same tree: 134 passed at 367 s.
+- Two runs with the child handshake back at its own literal: 134 passed at 343 s and 370 s.
+
+The failing call waits the whole 60 s end-of-file bound, so the two-second literal was not the only
+cause: under this suite's load at least one accepted connection had not reached end-of-file after
+60 s. The test alone passes in 0.95 s, and its file alone passes 24 of 24 in 7.64 s. Whether the
+child survived cancellation or the kernel's close lagged is unproved. The host's load varied widely
+across these runs (the same release-test calls took 16 s in one run and 38 s in another), and the
+failures fall on the loaded runs without tracking either tree.
+
+This entry stays open: the bound change removes one cause and does not close the case.
+
 Scope: every lane whose full proof runs on a loaded host; the gate that blocks is
 `unit-architecture`.

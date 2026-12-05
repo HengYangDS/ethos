@@ -306,13 +306,21 @@ def test_a_placeholder_removal_admits_nothing_else(tmp_path: Path, case: str):
 
 
 def test_a_symlinked_specs_root_member_is_never_a_removable_placeholder(tmp_path: Path):
-    """The same gap names a symlink, which the removal repair must leave refused."""
+    """The same gap names a symlink, which the removal repair must leave refused.
+
+    The link names an empty file, so a recognizer that followed it would read a removable
+    placeholder: only the symlink guards stand between it and an admitted repair.
+    """
     root = _placeholder_repository(tmp_path)
     specs = root / "openspec/specs"
+    empty = tmp_path / "empty"
+    empty.touch()
     (specs / ".gitkeep").unlink()
-    (specs / ".gitkeep").symlink_to(root / "README.md")
+    (specs / ".gitkeep").symlink_to(empty)
     commit_fixture(root, "link the placeholder elsewhere")
+    postimage = tmp_path / "postimage"
+    postimage.mkdir()
     repair = supporting_file_relocation(
-        root, {"openspec/specs/.gitkeep": None}, postimage_root=tmp_path / "postimage"
+        root, {"openspec/specs/.gitkeep": None}, postimage_root=postimage
     )
     assert repair == {}

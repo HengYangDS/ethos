@@ -25,11 +25,11 @@
 - [x] 2.2 Record the known defect in `defects/release-unchanged-reports-released.md` with
       `state = "open"`, its `since` release and its workaround. No gate reads `defects/`, so the
       completion is that the entry is tracked and Prettier accepts it.
-- [ ] 2.3 Pass the focused release tests, the OpenSpec validation and the repository gates at the
-      committed head. Done when each passes. At 03a397f48 the release tests pass whole (45)
-      and OpenSpec passes (66 items); the gate set runs with the landing after the beta.13 tag.
 
 ## Workflow follow-up
 
+- The lane's full proof runs on the archived head, alone in its host ticket, and the landing admits
+  it; it is no task box. At 03a397f48 the focused release tests passed whole (45) and OpenSpec
+  passed (66 items).
 - The fix enters the release after 0.2.0-beta.13. The entry's `fixed_in` stays empty until that
   release exists; the Change that lands it names that release when it is known.

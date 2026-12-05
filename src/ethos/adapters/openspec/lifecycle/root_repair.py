@@ -80,7 +80,11 @@ def _template_relocation(
 
 
 def _placeholder_removal(root: Path, postimages: Mapping[str, str | None]) -> dict[str, object]:
-    """Recognize the removal of one empty regular member of the specs root, and nothing else."""
+    """Recognize the removal of one empty regular member of the specs root, and nothing else.
+
+    The report keeps the shape of the relocation's: a removal has no destination,
+    so `destination` is None and `paths` is the one deleted member.
+    """
     if len(postimages) != 1:
         return {}
     ((source, text),) = postimages.items()
@@ -95,15 +99,16 @@ def _placeholder_removal(root: Path, postimages: Mapping[str, str | None]) -> di
     ):
         return {}
     gaps, repaired_gap = _repaired_specs_root_gap(root, source)
-    if repaired_gap not in gaps:
+    configuration = official_config_report(root)
+    if repaired_gap not in gaps or configuration.get("verdict") != "pass":
         return {}
     return {
         "source": source,
-        "destination": "",
+        "destination": None,
         "paths": [source],
         "removed_gaps": [repaired_gap],
         "remaining_shape_gaps": [gap for gap in gaps if gap != repaired_gap],
-        "configuration_digest": official_config_report(root)["input_digest"],
+        "configuration_digest": configuration["input_digest"],
         "evidence_boundary": "exact_empty_placeholder_removal_and_unchanged_root_members",
     }
 

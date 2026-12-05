@@ -264,3 +264,35 @@ def test_supporting_move_rejects_unrelated_permission_changes(tmp_path: Path):
     assert result.returncode != 0
     assert report["verdict"] == "block", report
     assert (root / GUIDE).stat().st_mode & 0o777 == 0o644
+
+
+def _placeholder_repository(tmp_path: Path, content: str = "") -> Path:
+    root = prepared_work_lane(tmp_path).worktree
+    (root / "openspec/specs/.gitkeep").write_text(content)
+    commit_fixture(root, "keep an empty placeholder in the specs root")
+    return root
+
+
+def test_an_empty_specs_root_placeholder_can_be_removed_on_its_own(tmp_path: Path):
+    """The root audit rejects the placeholder, so its exact removal is the one write it admits."""
+    root = _placeholder_repository(tmp_path)
+    postimages = {"openspec/specs/.gitkeep": ("", "")}
+    placeholder = "openspec/specs/.gitkeep"
+    patch = f"diff --git a/{placeholder} b/{placeholder}\ndeleted file mode 100644\n"
+    report = _prewrite(root, postimages, tmp_path / "placeholder.patch", patch)
+
+    assert report["verdict"] == "pass", report
+    scope = report["data"]["material_scope"]
+    assert scope["authorized_paths"] == ["openspec/specs/.gitkeep"]
+    assert scope["removed_gaps"] == ["openspec_specs_root_entry_unexpected:.gitkeep"]
+    assert (root / "openspec/specs/.gitkeep").exists()
+
+
+@pytest.mark.parametrize("case", ["content", "extra"])
+def test_a_placeholder_removal_admits_nothing_else(tmp_path: Path, case: str):
+    root = _placeholder_repository(tmp_path, "kept\n" if case == "content" else "")
+    postimages = {"openspec/specs/.gitkeep": ((root / "openspec/specs/.gitkeep").read_text(), "")}
+    if case == "extra":
+        postimages[GUIDE] = ("", "# Guide\n")
+    report = _prewrite(root, postimages, tmp_path / "invalid.patch")
+    assert report["verdict"] == "block", report

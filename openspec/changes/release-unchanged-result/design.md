@@ -8,14 +8,15 @@ See the [proposal](proposal.md). The result block is `promote_release`'s final r
 
 Three facts decide the shape of the fix:
 
-- The effect gate is `if apply and (tag or previous != head)` (`release.py:425`), and the lock at
-  `:400` uses the same expression. `previous != head` in `accepted_ff` is exactly what
-  `release_mirror_requires_accepted_closeout` (`:157-161`) also allows to pass: it requires
+- The effect gate was `apply and (tag or previous != head)`, and the request lock used the same
+  expression. `previous != head` in `accepted_ff` is exactly what
+  `release_mirror_requires_accepted_closeout` in `_observe` also allows to pass: it requires
   `previous == head == ref_head(ref)`, so an aligned mirror is always `previous == head`. A
   selection that moves the ref belongs to `independent`, or to `accepted_ff` with a tag.
-- `_Selection.effect()` (`:126-137`) reserves a ref update only for a real state change and makes
-  an aligned ref an assertion. So "the plan carried no update" and "the selection names no
-  change" are the same condition.
+- `_Selection.effect()` reserves a ref update only when the ref moves and makes an aligned ref an
+  assertion. The effect, the lock and the word read one condition, so `_Selection` names it once:
+  `changes_ref` for the ref itself and `reserves_update` (`changes_ref or tag`) for anything that
+  takes an effect.
 - `src/ethos/contracts/verdict.py` refuses a `pass` that carries `required_gaps`. The correction
   must therefore be a state word, not a gap: a gap would turn the result into a block and would
   contradict the accepted scenario, which requires validation to succeed.
@@ -37,8 +38,9 @@ Non-Goals:
 ## Decisions
 
 1. **Name the predicate once, at the request's reads, and let the result read it.**
-   - **Rests on:** the expression `tag or previous != head` already appears at `:400` and `:425`;
-     `:437` documents it as "the requested object" already being held.
+   - **Rests on:** the same condition decided the lock, the effect gate and the word; one
+     property, `_Selection.reserves_update`, now answers all three, and `effect()` and
+     `promote_release` read it and its ref half instead of restating either.
    - **Considered:** reading the effect's `updates` after `_execute` and reporting `unchanged` when
      it is empty. Rejected: the apply and the preview must agree, and the preview has no effect to
      read; a second derivation would let the two paths drift.
@@ -49,7 +51,16 @@ Non-Goals:
    - **Considered:** `already_released`, `no_change`, `aligned`. Rejected: each names a fact the
      product does not check (it does not read that a release happened), or adds a second word for
      one meaning.
-3. **The continuation is empty for both, as it already is for an applied release.**
+3. **Read the observed release ref for the word.**
+   - **Rests on:** the word is about the world, not only the request. A repeat of a released
+     request, with its `--release-head` now stale, replayed the stored plan, failed its
+     compare-and-swap and reported an unknown partial transition. `_observe` already reads
+     `ref_head`, so a tagless selection whose release ref names the requested object has its
+     effect held: the result reports `unchanged`, applies nothing and shows no transition plan.
+   - **Considered:** reporting `released` for the repeat, as the request's coordinates imply.
+     Rejected: this invocation wrote nothing, and the wording would claim an effect it did not
+     perform.
+4. **The continuation is empty for both, as it already is for an applied release.**
    - **Rests on:** `EthosResult.continuation` is `done` when `next_action` is empty.
    - **Effect:** a reader of `unchanged` reads `next.kind: done` with `why: unchanged`. That is
      honest for a selection with nothing to apply. A consumer that acts on `why` must read the

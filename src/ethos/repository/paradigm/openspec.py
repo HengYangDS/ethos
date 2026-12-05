@@ -64,12 +64,16 @@ def openspec_gaps(
     rules = declared.get("rules")
     for artifact, common in conventions.rules.model_dump(mode="json").items():
         declared_rules = rules.get(artifact) if isinstance(rules, dict) else None
-        if not isinstance(declared_rules, list) or declared_rules[: len(common)] != common:
+        if (
+            not isinstance(declared_rules, list)
+            or declared_rules[: len(common)] != common
+            or any(not isinstance(rule, str) for rule in declared_rules)
+        ):
             yield ParadigmGap(
                 "openspec-rules",
                 f"{CONFIGURATION}:rules.{artifact}",
-                f"begin rules.{artifact} with the paradigm's common {artifact} rules "
-                "and keep the repository's own rules after them",
+                f"begin rules.{artifact} with the paradigm's common {artifact} rules, keep the "
+                "repository's own rules after them, and write every rule as text",
             )
 
 

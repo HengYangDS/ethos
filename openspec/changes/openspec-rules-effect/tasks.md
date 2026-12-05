@@ -3,9 +3,10 @@
 ## 1. Declare the boundary
 
 - [x] 1.1 State in the `[openspec.rules]` comment what ETHOS proves about the declared rules
-      (consistent and parseable; the native validator keeps the structure legal) and what it does
-      not (that an author loads the instructions; the prose's quality). Done when the comment is the
-      one place this boundary is stated and `paradigm.toml` still loads.
+      (consistent and parseable: each artifact's rules begin with the common prefix and hold text
+      items only; the native validator keeps the structure legal) and what it does not (that an
+      author loads the instructions; the prose's quality). Done when `paradigm.toml` loads its
+      declared rules and the comment states both sides.
 - [x] 1.2 Restate the requirement in `repository-paradigm`. Done when
       `openspec validate openspec-rules-effect --strict` passes.
 

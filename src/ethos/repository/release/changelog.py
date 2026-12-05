@@ -218,6 +218,12 @@ _VERSIONED_CONVENTION = re.compile(
 )
 
 
+def new_changelog() -> str:
+    """Return the blueprint a new changelog starts from: title, declared sentence, Unreleased."""
+    release = load_repository_paradigm().release
+    return f"# Changelog\n\n{release.changelog_preamble}\n\n## [Unreleased]\n"
+
+
 def preamble_errors(text: str | None) -> tuple[str, ...]:
     """Judge only the preamble: the declared sentence, and no format version.
 

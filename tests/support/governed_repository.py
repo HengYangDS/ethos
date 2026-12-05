@@ -21,6 +21,7 @@ from ethos.contracts.coordination import LaneLease
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.profile import RepositoryProfileDeclaration
 from ethos.repository.profile import render_repository_profile
+from ethos.repository.release.changelog import new_changelog
 from ethos.repository.release.resources import canonical_resource
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.fixture_signer import GIT_SECONDS
@@ -71,7 +72,7 @@ BASE_FILES = {
     **{document: f"# {Path(document).stem.title()}\n" for document in ROOT_DOCUMENTS},
     "AGENTS.md": f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n",
     RELEASE.version_file: "0.1.0\n",
-    RELEASE.changelog: "# Changelog\n\n## [Unreleased]\n",
+    RELEASE.changelog: new_changelog(),
     ".gitattributes": "* text=auto eol=lf\n",
     ".editorconfig": (
         "root = true\n\n[*]\ncharset = utf-8\nend_of_line = lf\ninsert_final_newline = true\n"

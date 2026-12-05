@@ -24,12 +24,15 @@ from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import ref_head
+from ethos.adapters.repo.git_effect_attestation import records
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.git_effects import admit_git_effect
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_object import zero_oid
 from ethos.adapters.repo.git_ref_worktrees import sync_ref_worktrees
+from ethos.adapters.repo.git_ref_worktrees import worktree_index_gap
 from ethos.adapters.repo.git_ref_worktrees import worktree_sync_gap
+from ethos.adapters.repo.git_ref_worktrees import worktree_sync_pending
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.adapters.repo.release import accepted_release_source
 from ethos.adapters.repo.release import release_branch_policy
@@ -221,10 +224,10 @@ def _observe(
             head=head,
         )
     )
-    if gap and observed == head:
-        gap = worktree_sync_gap(
-            root, paths=paths, branch=selection.branch, ref_head=head, previous=head, head=head
-        )
+    if gap == "worktree_index_mismatch" and observed == head:
+        # Every linked index may name either release object: one worktree's sync may have run
+        # while another's has not. Only an index at a third object stays a stale binding.
+        gap = worktree_index_gap(paths, selection.previous, head)
     require(not gap, "release_" + gap)
     version = release_tag_policy(root, head, selection.tag) if selection.tag else {}
     preview = None
@@ -387,6 +390,12 @@ def _execute(
 _RELEASE_STATE = {(True, True): "released", (True, False): "ready_to_release"}
 
 
+def _held_attestation(root: Path, plan: TransitionPlan | None) -> dict[str, object]:
+    """Return the effect a held request already holds, so a repeat can observe that evidence."""
+    existing = records(root, plan) if plan is not None else ()
+    return {"attestation": existing[0].model_dump(mode="json")} if existing else {}
+
+
 def promote_release(
     root: Path,
     *,
@@ -410,7 +419,8 @@ def promote_release(
     )
     data: dict[str, object] = {"source": head, "previous": previous, "tag": tag}
     # `reserves_update` decides the lock; once the release ref is read, `applies` decides the
-    # effect and the word the result reports, so a held repeat applies nothing.
+    # effect and the word the result reports. A held repeat applies nothing, but a linked
+    # worktree whose index still trails `head` is work an interrupted release never finished.
     applies = selection.reserves_update
     try:
         require(
@@ -434,7 +444,12 @@ def promote_release(
             accepted, proof, observed, paths, version, preview = _observe(
                 selection, apply=apply, authorized=authorized, plan=plan
             )
-            applies = selection.applies(observed)
+            pending = worktree_sync_pending(paths, head) if selection.changes_ref else ""
+            require(
+                pending != "worktree_status_unreadable",
+                "release_worktree_status_unreadable",
+            )
+            applies = selection.applies(observed) or pending == "pending"
             data.update(
                 accepted=accepted, version=version, release_ref=selection.ref, observed=observed
             )
@@ -450,6 +465,8 @@ def promote_release(
             if apply and applies:
                 plan = plan or _prepare_plan(selection, accepted, proof)
                 data.update(_execute(selection, plan, paths, accepted, proof))
+            else:
+                data.update(_held_attestation(root, plan))
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError, Timeout) as error:
         data["request"] = str(selection.stored) if selection.stored.exists() else ""
         if isinstance(error, ProcessExecutionError):

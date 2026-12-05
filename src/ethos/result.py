@@ -214,6 +214,7 @@ def apply_payload_budget(result: EthosResult, *, root: Path | Callable[[], Path]
         return result
     checks = [item for item in result.data.get("checks") or () if isinstance(item, Mapping)]
     failing = [_inline_step(item) for item in checks if item.get("verdict") != "pass"]
+    kept, moved, partial = _inline_entries(result.data)
     bound: dict[str, Any] = {
         "budget_bytes": limit,
         "full_bytes": len(payload),
@@ -221,22 +222,9 @@ def apply_payload_budget(result: EthosResult, *, root: Path | Callable[[], Path]
         "failing": failing,
         "passing_count": len(checks) - len(failing),
         "omitted_failing": 0,
-        "partial": [],
-        "moved": [],
+        "partial": partial,
+        "moved": moved,
     }
-    # Small entries are how the next call binds (a receipt, a lane path, a plan digest); they stay.
-    # A larger entry keeps its scalar fields and any native failure's excerpt; the rest moves.
-    kept: dict[str, Any] = {}
-    for key, value in result.data.items():
-        if _size(value) <= _INLINE_ENTRY_BYTES:
-            kept[key] = value
-            continue
-        entry = _bounded_entry(value)
-        if entry is None:
-            bound["moved"].append(key)
-        else:
-            kept[key] = entry
-            bound["partial"].append(key)
 
     def build(gaps: tuple[str, ...]) -> EthosResult:
         return result.replace(required_gaps=gaps, data=kept, bound=bound)
@@ -249,25 +237,62 @@ def apply_payload_budget(result: EthosResult, *, root: Path | Callable[[], Path]
     excerpts = {key for key in kept if _carries_failure(result.data[key])}
     gaps = result.required_gaps
     bounded = build(gaps)
-    # A reader rebuilds an ordinary entry from the detail artifact; a failure's excerpt is why the
-    # command failed, so the budget gives up ordinary entries, then excerpts, then the failing
-    # steps' hints, and truncates the gap list only once nothing else can go.
     while len(bounded.to_json().encode()) > limit:
-        ordinary = [key for key in kept if key not in excerpts]
-        if ordinary:
-            move(max(ordinary, key=lambda key: _size(kept[key])))
-        elif kept:
-            move(max(kept, key=lambda key: _size(kept[key])))
-        elif bound["failing"]:
+        target = _drop_target(kept, excerpts, bound, len(gaps))
+        if target is None:
+            break
+        kind, key = target
+        if kind == "entry":
+            move(key)
+        elif kind == "failing":
             bound["failing"] = bound["failing"][:-1]
             bound["omitted_failing"] += 1
-        elif len(gaps) > 1:
+        else:
             gaps = gaps[: max(1, len(gaps) // 2)]
             bound["omitted_gaps"] = len(result.required_gaps) - len(gaps)
-        else:
-            break
         bounded = build(gaps)
     return bounded
+
+
+def _inline_entries(data: Mapping[str, Any]) -> tuple[dict[str, Any], list[str], list[str]]:
+    """Split a result's data into what stays inline and what moves or is kept in part.
+
+    Small entries are how the next call binds (a receipt, a lane path, a plan digest); they stay.
+    A larger entry keeps its scalar fields and any native failure's excerpt; the rest moves.
+    """
+    kept: dict[str, Any] = {}
+    moved: list[str] = []
+    partial: list[str] = []
+    for key, value in data.items():
+        if _size(value) <= _INLINE_ENTRY_BYTES:
+            kept[key] = value
+        elif (entry := _bounded_entry(value)) is None:
+            moved.append(key)
+        else:
+            kept[key] = entry
+            partial.append(key)
+    return kept, moved, partial
+
+
+def _drop_target(
+    kept: Mapping[str, Any], excerpts: set[str], bound: dict[str, Any], gap_count: int
+) -> tuple[str, str] | None:
+    """Name what the budget gives up next, or None once nothing can go.
+
+    A reader rebuilds an ordinary entry from the detail artifact; a failure's excerpt is why the
+    command failed, so the budget gives up ordinary entries, then excerpts, then the failing
+    steps' hints, and halves the gap list only once nothing else can go.
+    """
+    ordinary = [key for key in kept if key not in excerpts]
+    if ordinary:
+        return ("entry", max(ordinary, key=lambda key: _size(kept[key])))
+    if kept:
+        return ("entry", max(kept, key=lambda key: _size(kept[key])))
+    if bound["failing"]:
+        return ("failing", "")
+    if gap_count > 1:
+        return ("gaps", "")
+    return None
 
 
 def expand_result(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -381,28 +406,26 @@ def _failure_excerpt(value: object) -> dict[str, Any] | None:
     excerpt: dict[str, Any] = {
         field: _capped(value[field]) for field in _FAILURE_IDENTITY if field in value
     }
-    lines: list[str] = []
-    stream: str | None = None
-    observation = value.get("observation")
-    if isinstance(observation, Mapping):
-        for name in ("stderr", "stdout"):
-            text = observation.get(name)
-            if isinstance(text, str) and text.strip():
-                lines = [line[:_EXCERPT_LINE_CHARS] for line in text.splitlines()]
-                stream = name
-                break
+    lines, stream = _failure_output(value.get("observation"))
     kept = lines[:_INLINE_LINES]
     omitted = len(lines) - len(kept)
-    while kept:
-        candidate = {**excerpt, "output": kept, "omitted_lines": omitted, "stream": stream}
-        if _size(candidate) <= _EXCERPT_BYTES:
-            break
+    excerpt["stream"] = stream
+    while kept and _size({**excerpt, "output": kept, "omitted_lines": omitted}) > _EXCERPT_BYTES:
         kept.pop()
         omitted += 1
-    excerpt["output"] = kept
-    excerpt["omitted_lines"] = omitted
-    excerpt["stream"] = stream
+    excerpt.update(output=kept, omitted_lines=omitted)
     return excerpt
+
+
+def _failure_output(observation: object) -> tuple[list[str], str | None]:
+    """Return a failure's capped output lines and their stream: stderr if any, else stdout."""
+    if not isinstance(observation, Mapping):
+        return [], None
+    for name in ("stderr", "stdout"):
+        text = observation.get(name)
+        if isinstance(text, str) and text.strip():
+            return [line[:_EXCERPT_LINE_CHARS] for line in text.splitlines()], name
+    return [], None
 
 
 def _carries_failure(value: object) -> bool:

@@ -10,8 +10,6 @@ refused, late, malformed or about another commit is `unknown`, never a pass, and
 stderr. A read returns states and records nothing.
 """
 
-from __future__ import annotations
-
 import shlex
 from dataclasses import dataclass
 from datetime import datetime

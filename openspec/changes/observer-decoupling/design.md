@@ -46,8 +46,9 @@ judged (`adapters/gates/native/python.py`).
    later one found that the creator field follows the host unless it is set, so it is set.
    Storing avoids the dependency of deflate's output on the zlib implementation, at about 4.6 KB
    more. A source this derivation cannot read — absent entries or metadata, an undecodable
-   header, encryption, an unsupported or corrupt compression stream — refuses with the
-   derivation's own code, never as an escaping exception; each of those classes has a test. The
+   header, encryption (a member's or the metadata header's alike, since both go through the one
+   guarded reader), an unsupported or corrupt compression stream — refuses with the derivation's
+   own code, never as an escaping exception; each of those classes has a test. The
    store it writes to is not the source, so a store it cannot write refuses separately, as
    `observer_wheel_unavailable`.
 3. **Keep the version as the engine's.** The wheel's file name differs from the engine wheel's by

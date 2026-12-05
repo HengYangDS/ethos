@@ -66,8 +66,6 @@ def _template_relocation(
     # Native shape checks root members independently. This exact move removes one
     # rejected regular member; every other shape-bearing member remains unchanged.
     remaining = [gap for gap in gaps if gap != repaired_gap]
-    if not set(remaining) < set(gaps):
-        return {}
     return {
         "source": source,
         "destination": destination,
@@ -94,7 +92,6 @@ def _placeholder_removal(root: Path, postimages: Mapping[str, str | None]) -> di
         or PurePosixPath(source).parent.as_posix() != "openspec/specs"
         or member.is_symlink()
         or not member.is_file()
-        or not S_ISREG(member.lstat().st_mode)
         or member.stat().st_size
     ):
         return {}

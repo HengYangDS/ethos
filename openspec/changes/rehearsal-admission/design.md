@@ -107,7 +107,8 @@ Non-Goals:
    - **Chosen because:** the explicit observation is the command a release lane already runs
      for its head, and the probe of a release tag is where a release is read before it is
      published. The member holds the peer, the state, the run and its attempt, and the gap when
-     the state is not `passed`. It is no entry of `observation_gaps`, so no verdict moves.
+     the state is not `passed`; an `unknown` read keeps the reader's reason and its step for a
+     person, as an unknown peer does. It is no entry of `observation_gaps`, so no verdict moves.
    - **Applies to:** `ethos publish --observe-hosted` and the probe of a release tag, where the
      binding opts in. The landing preview, the probe of the release branch and every apply
      read no rehearsal. The probe passes one argument, so the module near its bound gains

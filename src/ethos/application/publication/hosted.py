@@ -121,11 +121,10 @@ def _rehearsal_member(
             "gap": f"{REHEARSAL_GAP}:unknown",
         }
     read = observe_release_rehearsal(root, str(peer["git_remote"]), str(peer["provider"]), head)
-    member = {
-        "peer": peer_id,
-        "state": read["state"],
-        "run": read["run"],
-        "attempt": read["attempt"],
+    # The member is the reader's answer under the peer's name: an unknown rehearsal keeps its
+    # reason and the step a person can take, as an unknown peer does.
+    member = {"peer": peer_id} | {
+        key: value for key, value in read.items() if key not in {"provider", "head"}
     }
     if read["state"] != "passed":
         member["gap"] = f"{REHEARSAL_GAP}:{read['state']}"

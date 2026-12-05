@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from ethos.repository.paradigm.gap import ParadigmGap
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import paradigm_report
@@ -64,6 +66,27 @@ def test_rehearsal_key_with_undeclared_peer_is_a_gap(tmp_path: Path) -> None:
     )
     gaps = _gaps(tmp_path, release)
     assert [gap.carrier for gap in gaps] == [_CARRIER]
+
+
+@pytest.mark.parametrize(
+    "unreadable",
+    [
+        'publication = "none"\n\n' + _RELEASE_BASE,
+        _RELEASE_BASE + '[publication]\npeers = "none"\n\n',
+    ],
+    ids=["publication-not-a-table", "peers-not-a-list"],
+)
+def test_rehearsal_peer_is_a_gap_where_no_publication_peer_is_readable(
+    tmp_path: Path, unreadable: str
+) -> None:
+    """A binding whose publication peers cannot be read declares no CI peer for the key."""
+    release = unreadable + f'[release]\n[release.rehearsal]\npeer = "{_CI_PEER_ID}"\n'
+    refused = ParadigmGap(
+        "release-binding",
+        _CARRIER,
+        f'set peer to a publication peer that declares ci_cd; "{_CI_PEER_ID}" does not',
+    )
+    assert refused in _gaps(tmp_path, release)
 
 
 def test_second_unrecognized_key_in_release_table_is_still_a_gap(

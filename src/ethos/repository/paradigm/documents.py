@@ -9,6 +9,7 @@ import re
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import document_opening
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.gap import words
 from ethos.repository.profile import RepositoryRoots
@@ -22,7 +23,6 @@ if TYPE_CHECKING:
 
 _RECORD = re.compile(r"(?i)a?dr[-_ ]?(\d+)[-_ ]*(.*)\.md")
 _WORD = re.compile(r"[a-z0-9]+")
-_AGENT_ENTRY = "AGENTS.md"
 
 
 def document_gaps(
@@ -57,19 +57,20 @@ def _agents_entry_gaps(
 ) -> Iterator[ParadigmGap]:
     """Report an entry whose opening omits the declared paragraph.
 
-    The opening is the text before the entry's first `## ` heading; the heading and the sections
-    after the opening stay the repository's own.
+    The entry's name and paragraph come from the paradigm, and its opening is what follows a
+    leading title up to the first section, so the heading and sections stay the repository's own.
     """
-    text = tracked_text(root, _AGENT_ENTRY, tracked)
+    entry = paradigm.root.agent_entry_document
+    text = tracked_text(root, entry, tracked)
     if text is None:
         return
-    opening = text.split("\n## ", 1)[0]
-    if words(paradigm.root.agents_entry) in words(opening):
+    wanted = words(paradigm.root.agents_entry)
+    if wanted and wanted in words(document_opening(text)):
         return
     yield ParadigmGap(
         "agents-entry",
-        _AGENT_ENTRY,
-        f"open {_AGENT_ENTRY} with: {paradigm.root.agents_entry}",
+        entry,
+        f"open {entry} with: {paradigm.root.agents_entry}",
     )
 
 

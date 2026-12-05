@@ -5,13 +5,15 @@ from typing import TYPE_CHECKING
 import pytest
 
 from ethos.adapters.repo.release import committed_release_version
-from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.adapters.repo.release import release_tag_policy
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.release.changelog import changelog_errors
 from ethos.repository.release.changelog import preamble_errors
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
+from tests.support.paradigm import CONFORMING
+from tests.support.paradigm import paradigm_report
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -198,3 +200,19 @@ def test_preamble_leaves_released_entries_as_written() -> None:
         "- This file follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/).\n"
     )
     assert preamble_errors(text) == ()
+
+
+def test_a_fenced_entry_heading_does_not_end_the_preamble() -> None:
+    """An example inside a fence is not a heading, so the sentence after it is still preamble."""
+    text = f"# Changelog\n\n```\n## 1.0.0\n```\n\n{_DECLARED}\n\n## [Unreleased]\n"
+    assert preamble_errors(text) == ()
+
+
+def test_a_versioned_preamble_surfaces_through_the_paradigm_report(tmp_path: Path) -> None:
+    """The obligation reaches a repository report under the identity proof and land read."""
+    changelog = (
+        "# Changelog\n\nThe format follows "
+        "[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).\n\n## [Unreleased]\n"
+    )
+    report = paradigm_report(tmp_path, {**CONFORMING, "CHANGELOG.md": changelog})
+    assert "repository_paradigm_changelog_preamble:CHANGELOG.md" in report["reported_gaps"]

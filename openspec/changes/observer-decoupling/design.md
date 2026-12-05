@@ -47,7 +47,9 @@ judged (`adapters/gates/native/python.py`).
    Storing avoids the dependency of deflate's output on the zlib implementation, at about 4.6 KB
    more. A source this derivation cannot read — absent entries or metadata, an undecodable
    header, encryption, an unsupported or corrupt compression stream — refuses with the
-   derivation's own code, never as an escaping exception.
+   derivation's own code, never as an escaping exception; each of those classes has a test. The
+   store it writes to is not the source, so a store it cannot write refuses separately, as
+   `observer_wheel_unavailable`.
 3. **Keep the version as the engine's.** The wheel's file name differs from the engine wheel's by
    its tag. A `+observer` local label was rejected: the development line's versions already carry a
    local segment, and a label does not stop `--no-deps` from replacing an installed engine.
@@ -55,8 +57,12 @@ judged (`adapters/gates/native/python.py`).
    `packages/`, written once through a temporary file and an atomic rename, read back and checked
    against its digest before use. `selected_runtime_wheel` globs
    `packages/<sha>/ethos-*.whl` and must keep finding exactly one wheel there. The store's
-   retention scan skips `observers/` as it skips `packages/`: both are derived caches with their
-   own lifetime, so a retirement neither reads nor retires them.
+   retention scan skips `observers/` because the tree is derived, not evidence: decoding a wheel
+   as a record carrier would refuse every preview, which a test pins for one stored wheel. No reclaimer retires it yet, unlike `packages/`
+   and the runtime generations: one small wheel per engine wheel ever selected stays in
+   `<git-common-dir>/ethos/observers/` after its engine wheel is reclaimed. The runtime retirement
+   owner is the place to add that sweep (remove an `observers/<digest>/` that no retained
+   generation's engine wheel derives); this Change records the gap instead of widening into it.
 5. **Declare the observer's interpreter floor where the checker reads it.** The two modules restore
    `from __future__ import annotations`; `.config/checks/ruff/ruff.toml` adds
    `per-file-target-version` `py39` for exactly those two files. A review measured that Ruff then

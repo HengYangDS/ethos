@@ -4,6 +4,7 @@ import hashlib
 import io
 import shutil
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -14,33 +15,45 @@ from ethos.adapters.repo.runtime.materialization.observer_wheel import observer_
 from ethos.adapters.repo.runtime.materialization.observer_wheel import observer_wheel_bytes
 from tests.support.observer_wheel import engine_wheel_bytes
 
+# Host interpreters that may be on the observer's line, oldest first.
+_CANDIDATES = (
+    "/opt/homebrew/bin/python3.9",
+    "/opt/homebrew/bin/python3.10",
+    "/opt/homebrew/bin/python3.11",
+    "/opt/homebrew/bin/python3.12",
+    "/opt/homebrew/bin/python3.13",
+    "/usr/bin/python3",
+)
+_FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 
-def _older_interpreter() -> tuple[str, str] | None:
-    """Return a host interpreter below the engine's line and its `major.minor`, if one exists."""
-    for path in (
-        "/opt/homebrew/bin/python3.9",
-        "/opt/homebrew/bin/python3.10",
-        "/opt/homebrew/bin/python3.11",
-        "/opt/homebrew/bin/python3.12",
-        "/opt/homebrew/bin/python3.13",
-        "/usr/bin/python3",
-    ):
+
+def _older_interpreter() -> tuple[str, str]:
+    """Return a host interpreter on the observer's line below the engine's, and its `major.minor`.
+
+    Probed when the test runs, never at import, so collecting this module starts no process. The
+    test is skipped when no interpreter from 3.9 until 3.14 answers, since the derived wheel
+    declares `Requires-Python: >=3.9` and the engine's own line is 3.14.
+    """
+    for path in _CANDIDATES:
         if not Path(path).is_file():
             continue
-        probe = subprocess.run(
-            (path, "-I", "-c", "import sys; print('%d.%d' % sys.version_info[:2])"),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        version = probe.stdout.strip()
-        if probe.returncode == 0 and tuple(int(part) for part in version.split(".")) < (3, 14):
-            return path, version
-    return None
-
-
-# An interpreter older than ETHOS's own line, where the host has one.
-OLDER = _older_interpreter()
+        try:
+            probe = subprocess.run(
+                (path, "-I", "-c", "import sys; print('%d.%d' % sys.version_info[:2])"),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+            )
+        except OSError, subprocess.TimeoutExpired:
+            continue
+        parts = probe.stdout.strip().split(".")
+        if probe.returncode != 0 or len(parts) != 2 or not all(p.isdigit() for p in parts):
+            continue
+        version = (int(parts[0]), int(parts[1]))
+        if (3, 9) <= version < (3, 14):
+            return path, f"{version[0]}.{version[1]}"
+    pytest.skip("no host interpreter on 3.9 to 3.13")
 
 
 def test_one_engine_wheel_derives_one_observer_wheel_of_its_own_entries() -> None:
@@ -58,11 +71,20 @@ def test_one_engine_wheel_derives_one_observer_wheel_of_its_own_entries() -> Non
         ]
         assert all(wheel.read(entry) == source.read(entry) for entry in OBSERVER_ENTRIES)
         assert {item.compress_type for item in wheel.infolist()} == {zipfile.ZIP_STORED}
-        assert {item.create_system for item in wheel.infolist()} == {3}
         metadata = wheel.read(f"{info}/METADATA").decode()
         assert "Requires-Python: >=3.9\n" in metadata
         assert "Tag: py3-none-any\n" in wheel.read(f"{info}/WHEEL").decode()
         assert wheel.read(f"{info}/RECORD").decode().count("sha256=") == len(OBSERVER_ENTRIES) + 2
+
+
+def test_every_member_records_the_unix_creator_whatever_the_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ZipInfo's default creator follows the host, so a winning digest cannot inherit it."""
+    monkeypatch.setattr(sys, "platform", "win32")
+    payload = observer_wheel_bytes(engine_wheel_bytes("0.2.0b14"))[1]
+    with zipfile.ZipFile(io.BytesIO(payload)) as wheel:
+        assert {item.create_system for item in wheel.infolist()} == {3}
 
 
 @pytest.mark.parametrize("name", ["other", ""])
@@ -70,6 +92,48 @@ def test_a_wheel_that_is_not_the_engine_derives_nothing(name: str) -> None:
     engine = engine_wheel_bytes("0.2.0b14", name=name) if name else _without_metadata()
     with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
         observer_wheel_bytes(engine)
+
+
+def test_an_undecodable_metadata_header_refuses() -> None:
+    """A header this interpreter cannot decode is an unreadable source, not a crash."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as wheel:
+        for entry in OBSERVER_ENTRIES:
+            wheel.writestr(entry, "")
+        wheel.writestr("ethos-0.2.0b14.dist-info/METADATA", b"Name: ethos\nVersion: \xff\n\n")
+    with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
+        observer_wheel_bytes(buffer.getvalue())
+
+
+def test_an_unsupported_compression_method_refuses() -> None:
+    """A member compressed by a method this interpreter lacks is refused, not raised."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as wheel:
+        for entry in OBSERVER_ENTRIES:
+            wheel.writestr(entry, b"x" * 200)
+        wheel.writestr("ethos-0.2.0b14.dist-info/METADATA", "Name: ethos\nVersion: 0.2.0b14\n\n")
+    with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
+        observer_wheel_bytes(_with_unsupported_method(buffer.getvalue()))
+
+
+def test_a_corrupt_compression_stream_refuses() -> None:
+    """A member whose deflate stream cannot be decompressed is one unreadable source."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as wheel:
+        for entry in OBSERVER_ENTRIES:
+            member = zipfile.ZipInfo(entry, date_time=_FIXED_TIME)
+            member.compress_type = zipfile.ZIP_DEFLATED
+            wheel.writestr(member, b"x" * 200)
+        wheel.writestr("ethos-0.2.0b14.dist-info/METADATA", "Name: ethos\nVersion: 0.2.0b14\n\n")
+    with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
+        observer_wheel_bytes(_with_scrambled_first_member(buffer.getvalue()))
+
+
+def test_an_encrypted_member_refuses() -> None:
+    """A member flagged encrypted is refused before any read asks for a password."""
+    engine = engine_wheel_bytes("0.2.0b14")
+    with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
+        observer_wheel_bytes(_with_encrypted_flag(engine))
 
 
 def test_the_stored_observer_wheel_is_named_by_its_digest(tmp_path: Path) -> None:
@@ -81,11 +145,10 @@ def test_the_stored_observer_wheel_is_named_by_its_digest(tmp_path: Path) -> Non
     assert observer_wheel(engine, tmp_path / "observers") == (path, digest)
 
 
-@pytest.mark.skipif(OLDER is None or shutil.which("uv") is None, reason="no older Python or uv")
-@pytest.mark.skipif(OLDER is None, reason="no host interpreter older than 3.14")
 def test_an_older_interpreter_installs_and_runs_the_observer(tmp_path: Path) -> None:
-    assert OLDER is not None
-    interpreter, version = OLDER
+    if shutil.which("uv") is None:
+        pytest.skip("uv is not on PATH")
+    interpreter, version = _older_interpreter()
     engine = tmp_path / "engine.whl"
     engine.write_bytes(engine_wheel_bytes("0.2.0b14"))
     wheel, digest = observer_wheel(engine, tmp_path / "observers")
@@ -118,3 +181,30 @@ def _without_metadata() -> bytes:
     with zipfile.ZipFile(buffer, "w") as wheel:
         wheel.writestr("ethos/__init__.py", "")
     return buffer.getvalue()
+
+
+def _with_encrypted_flag(engine: bytes) -> bytes:
+    """Set the encryption flag of the first member in its local and central headers."""
+    data = bytearray(engine)
+    central = data.find(b"PK\x01\x02")
+    for offset in (6, central + 8):
+        data[offset] |= 1
+    return bytes(data)
+
+
+def _with_unsupported_method(engine: bytes) -> bytes:
+    """Name a compression method this interpreter lacks in the first member's two headers."""
+    data = bytearray(engine)
+    central = data.find(b"PK\x01\x02")
+    data[8:10] = (99).to_bytes(2, "little")
+    data[central + 10 : central + 12] = (99).to_bytes(2, "little")
+    return bytes(data)
+
+
+def _with_scrambled_first_member(engine: bytes) -> bytes:
+    """Overwrite the compressed bytes of the first member, keeping every header and CRC intact."""
+    data = bytearray(engine)
+    start = 30 + int.from_bytes(data[26:28], "little") + int.from_bytes(data[28:30], "little")
+    size = int.from_bytes(data[18:22], "little")
+    data[start : start + size] = b"\xff" * size
+    return bytes(data)

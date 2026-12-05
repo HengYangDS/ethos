@@ -20,14 +20,17 @@
   same digest and the wheel's entries equal the engine wheel's bytes. Done: `f4e92907b`; two
   builds give one digest, the entries equal the engine wheel's bytes, and every member records
   creator 3. A review widened the source's refusal to every unreadable class (decode, encryption,
-  unsupported or corrupt compression) and asked for the fixed creator.
+  unsupported or corrupt compression) and asked for the fixed creator; a later one pinned each of
+  those classes by a test and pins the creator under a host whose default is 0.
 - [x] 2.2 Make `invoking_runtime_requirement` name the observer wheel. Done when the attempt's
   requirement names a `py3-none-any` wheel with `Requires-Python: >=3.9`, a changed engine wheel
   still refuses before launch, and `selected_runtime_wheel` still finds exactly one wheel under
   `packages/<sha>/`. Done: `f4e92907b`; `test_invoking_runtime_names_the_observer_wheel_it_derives`
   covers name, refusal and one wheel, and a verified wheel whose entries cannot be read refuses
   with the derivation's own code `observer_wheel_source_invalid`, not as missing provenance; the
-  requirement's exact form, `%2B` included, stays asserted.
+  requirement's exact form, `%2B` included, stays asserted. A later review added the refusal of an
+  unwritable observer store under `observer_wheel_unavailable`, and the expectation is now computed
+  from the pure derivation instead of a second write into the product's store.
 - [x] 2.3 Install the observer wheel into an environment of an interpreter older than 3.14 found on
   the host (3.12 or 3.9) and run `python -B -I -m ethos.domain.quality.nox run` with one Ruff argv.
   Done when the run records that interpreter; the test is skipped with its reason where no such

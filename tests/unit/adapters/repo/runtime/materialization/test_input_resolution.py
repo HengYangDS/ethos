@@ -17,7 +17,7 @@ import pytest
 
 import ethos.adapters.repo.runtime.materialization.input_resolution as runtime_inputs
 from ethos.adapters.repo.runtime.materialization.input_resolution import resolve_node_runtime
-from ethos.adapters.repo.runtime.materialization.observer_wheel import observer_wheel
+from ethos.adapters.repo.runtime.materialization.observer_wheel import observer_wheel_bytes
 from tests.support.observer_wheel import engine_wheel_bytes
 
 
@@ -239,9 +239,9 @@ def test_invoking_runtime_names_the_observer_wheel_it_derives(
     requirement = runtime_inputs.invoking_runtime_requirement()
     assert requirement is not None
     assert requirement == runtime_inputs.invoking_runtime_requirement()
-    expected_source = tmp_path / "engine.whl"
-    expected_source.write_bytes(engine)
-    expected, digest = observer_wheel(expected_source, tmp_path / "repo.git/ethos/observers")
+    name, payload = observer_wheel_bytes(engine)
+    digest = hashlib.sha256(payload).hexdigest()
+    expected = tmp_path / "repo.git/ethos/observers" / digest / name
     assert requirement == f"ethos @ {expected.as_uri()}#sha256={digest}"
     location, _, named = requirement.removeprefix("ethos @ ").partition("#sha256=")
     observer = Path(unquote(urlsplit(location).path))
@@ -250,8 +250,7 @@ def test_invoking_runtime_names_the_observer_wheel_it_derives(
     assert observer.name == "ethos-0.2.0+local-py3-none-any.whl"
     assert "%2B" in location
     assert "+" not in location
-    assert observer.parent == tmp_path / "repo.git/ethos/observers" / digest
-    assert hashlib.sha256(observer.read_bytes()).hexdigest() == digest
+    assert observer.read_bytes() == payload
     assert [path.name for path in package_root.iterdir()] == [
         "ethos-0.2.0+local-cp314-cp314-macosx_14_0_arm64.whl"
     ]
@@ -277,6 +276,20 @@ def test_a_verified_wheel_without_the_observer_entries_refuses(
     package_root.mkdir(parents=True)
     (package_root / "ethos-0.2.0-cp314-cp314-macosx_14_0_arm64.whl").write_bytes(engine)
     with pytest.raises(ValueError, match=r"^observer_wheel_source_invalid$"):
+        runtime_inputs.invoking_runtime_requirement()
+
+
+def test_an_unwritable_observer_store_keeps_the_derivations_own_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A place the derivation cannot write refuses as unavailable, not as package provenance."""
+    engine = engine_wheel_bytes("0.2.0")
+    source, package_root = _managed_runtime_case(monkeypatch, tmp_path, engine)
+    monkeypatch.setattr(runtime_inputs, "__file__", str(source / "ethos/input_resolution.py"))
+    package_root.mkdir(parents=True)
+    (package_root / "ethos-0.2.0-cp314-cp314-macosx_14_0_arm64.whl").write_bytes(engine)
+    (tmp_path / "repo.git/ethos/observers").write_text("")
+    with pytest.raises(ValueError, match=r"^observer_wheel_unavailable$"):
         runtime_inputs.invoking_runtime_requirement()
 
 

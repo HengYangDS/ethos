@@ -27,8 +27,8 @@ sentence one owner would let the same drift return.
 
 ## What Changes
 
-- The paradigm declares the sentence once, as `[release] changelog_preamble`; a repository derives
-  it instead of composing its own.
+- The paradigm declares the sentence once, as `[release] changelog_preamble`; a repository's
+  preamble is compared against it instead of repeating its own version of the text.
 - The paradigm report raises a `changelog-preamble` gap when a governed changelog's preamble does
   not carry that sentence, or links a versioned Keep a Changelog or Semantic Versioning page. The
   obligation reports before it refuses, as every obligation shipped after beta.10 does.

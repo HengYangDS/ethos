@@ -1,11 +1,11 @@
 ## ADDED Requirements
 
-### Requirement: A changelog preamble names no format version
+### Requirement: A changelog preamble links no versioned format page
 
 A governed changelog's preamble, the text before its first entry heading, SHALL carry the one
 sentence ETHOS declares, naming Keep a Changelog and Semantic Versioning with unversioned links,
-and SHALL name no format version. Local sentences around it SHALL remain allowed. Released entries
-SHALL stay as written; the rule judges the preamble alone.
+and SHALL link no versioned Keep a Changelog or Semantic Versioning page. Local sentences around it
+SHALL remain allowed. Released entries SHALL stay as written; the rule judges the preamble alone.
 
 #### Scenario: A preamble links a versioned page
 

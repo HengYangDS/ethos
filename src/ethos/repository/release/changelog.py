@@ -10,6 +10,7 @@ from semver import Version
 
 from ethos.contracts.outcome import refuse
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import document_opening
 from ethos.repository.paradigm.gap import words
 
 if TYPE_CHECKING:
@@ -225,7 +226,7 @@ def preamble_errors(text: str | None) -> tuple[str, ...]:
     """
     if text is None:
         return ()
-    preamble = text.split("\n## ", 1)[0]
+    preamble = document_opening(text)
     if _VERSIONED_CONVENTION.search(preamble):
         return ("release_changelog_preamble_names_version",)
     declared = words(load_repository_paradigm().release.changelog_preamble)

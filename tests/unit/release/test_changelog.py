@@ -170,6 +170,7 @@ _DECLARED = load_repository_paradigm().release.changelog_preamble
 def test_preamble_accepts_the_declared_sentence_whatever_wraps_it() -> None:
     """A repository derives the sentence; its own sentences around it stay allowed."""
     wrapped = _DECLARED.replace(" and versions follow", "\nand versions follow")
+    assert wrapped != _DECLARED
     text = (
         "# Changelog\n\nThis repository records its own release rules here.\n\n"
         f"{wrapped}\n\nFurther local guidance follows.\n\n## [Unreleased]\n"

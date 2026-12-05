@@ -50,30 +50,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
-- The tool supply moves to the newest stable release older than the 24-hour bound: npm pins
-  `@fission-ai/openspec` 2.3.0, `eslint` 10.16.0, `globals` 17.15.0, `markdownlint-cli2` 0.24.2
-  and `prettier` 3.10.2, the `glob` override 15.0.0 and `minimatch` 11.0.10, 31 Python lock
-  packages (including cryptography
-  51.0.0, uvicorn 0.55.0 and ty 1.0.0), and Mise's node 26.14.0, uv 0.13.12 and cue 0.18.0. The
-  Linux ARM64 supply image's base moves to the uv 0.13.12 image and its digest, so the image's
-  own sync runs the uv the lock names. The
-  cross-spawn override stays 7.1.2 because 8.0.0 is an ES module its consumers call as a CommonJS
-  function; tar stays 8.0.4 because 8.1.2 was still inside the 24-hour bound at this refresh, and
-  the next supply refresh moves it; python stays 3.14.10.
-- ETHOS's own interpreter line is `>=3.14,<3.15`. The manifest, the lock and the ruff target move
-  to Python 3.14; the release suite repeats once on Linux x64 instead of at 3.12 and 3.13; host
-  conformance runs one leg per platform, so the full matrix and the push tier coincide; and 940
-  modules drop `from __future__ import annotations`, which 3.14's lazy annotations make redundant.
-  A consumer of the distribution installs this release under Python 3.14, and the repositories
-  ETHOS manages keep their own declared versions. The observer that a native attempt supplies for
-  a Python runtime report is this wheel, so it installs only into a session on Python 3.14.
-- The format check and the pre-commit hook lay a repository's Python out at the repository's own
-  Ruff target, and at the paradigm's declared default where the repository declares none; the
-  target of the shipped settings, now `py314`, decides no other repository's layout.
-- `itertools.batched` replaces the two hand-built chunk loops in the Git attribute observation and
-  the trust-anchor verification.
-- The paradigm admits a path that already sits at its tool's canonical carrier, which it previously
-  reported as a foreign configuration file.
+- The Linux ARM64 supply image's base moves to the uv 0.13.12 image and its digest, so the
+  image's own sync runs the uv the lock names.
 - `.config/ci/verification.cue` drops five unused old-style label aliases (`[Name=string]`) that
   cue 0.18.0's language version rejects, so the common model compiles unchanged at the new
   version; the model's two files are in `cue fmt` form under 0.18.0; the drift fixture in
@@ -87,6 +65,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
   annotations; the fixture repositories seed the paradigm's formatter carriers at the paradigm's
   declared target instead of ETHOS's own, so a fixture that declares Python 3.12 no longer meets
   a py314 carrier from its own tree.
+
+### Fixed
+
+- The 0.2.0-beta.13 entry states that the embedded OpenSpec CLI moves from 2.0.0 to 2.2.0, that
+  the lock adds eight packages, and that the tar override removes four of them again; those
+  describe an intermediate step of the supply move that release contains, and the entry's other
+  references to 2.2.0 describe that step as well. `v0.2.0-beta.13` records OpenSpec 2.3.0 in
+  `package.json` and its lock, with `skills` 1.9.0 and the `tar` 8.0.4 override; the supply entry
+  in that section records the move's final step. The published release page keeps its original
+  text and carries a correction appended on 2026-12-05. Read the tag's package files for the
+  exact package set; this entry and the page no longer restate a package count.
 
 ## [0.2.0-beta.13] - 2026-12-05
 
@@ -258,6 +247,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
   with this release: `closeout-refuses-pre-adoption-release-mirror`,
   `retag-preview-ready-on-unborn-checkout` and `picomatch-advisory-unfixed` by the changes stated
   here, and `host-leave-refused-while-a-reader-has-the-file-open-on-windows` with Windows.
+- The tool supply moves to the newest stable release older than the 24-hour bound: npm pins
+  `@fission-ai/openspec` 2.3.0, `eslint` 10.16.0, `globals` 17.15.0, `markdownlint-cli2` 0.24.2
+  and `prettier` 3.10.2, the `glob` override 15.0.0 and `minimatch` 11.0.10, 31 Python lock
+  packages (including cryptography
+  51.0.0, uvicorn 0.55.0 and ty 1.0.0), and Mise's node 26.14.0, uv 0.13.12 and cue 0.18.0. The
+  cross-spawn override stays 7.1.2 because 8.0.0 is an ES module its consumers call as a CommonJS
+  function; tar stays 8.0.4 until 8.1.2 leaves the bound on 2026-12-04T20:35Z; python stays 3.14.10,
+  inside the supported 3.12–3.14 line.
 
 ### Fixed
 

@@ -49,7 +49,7 @@ def document_opening(text: str) -> str:
             continue
         return "\n".join(lines[start : token.map[0]]) if token.map else ""
     block = next((token for token in tokens if token.map is not None), None)
-    if block is None:
+    if block is None or block.map is None:
         return ""
     stop = block.map[1] if block.type == "paragraph_open" else block.map[0]
     return "\n".join(lines[start:stop])

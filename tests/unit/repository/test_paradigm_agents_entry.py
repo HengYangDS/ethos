@@ -75,6 +75,7 @@ def test_an_empty_entry_reports_the_gap(tmp_path: Path) -> None:
 def test_a_crlf_entry_opens_with_the_paragraph(tmp_path: Path) -> None:
     """A checkout with CRLF line endings leaves the opening's words unchanged."""
     entry = f"# Agent Entry\r\n\r\n{_ENTRY}\r\n\r\n## Local\r\n\r\nOwn rules.\r\n"
+    assert words(document_opening(entry)) == words(_ENTRY)
     report = paradigm_report(tmp_path, {**CONFORMING, _AGENTS: entry})
     assert "repository_paradigm_agents_entry:AGENTS.md" not in report["reported_gaps"]
 

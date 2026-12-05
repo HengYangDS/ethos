@@ -15,15 +15,20 @@ historical bindings are governed by the [distribution specification](openspec/sp
 ### Added
 
 - `ethos publish --observe-hosted --json` states a head's release rehearsal when
-  `.ethos/release.toml` names one under `[release.rehearsal]`: the newest dispatched run of that
-  commit on that peer that ran the `release rehearsal` verdict job, under
-  `data.hosted_observation.rehearsal`, with its state (`passed`, `failed`, `running`, `missing`
-  or `unknown`), its run and attempt, and the gap `release_rehearsal_unproven:<state>` for every
-  state but `passed`. The probe of a release tag states it too; the landing preview, the probe of
-  the release branch and an apply read none. The paradigm reports a table that names no declared
-  `ci_cd` peer, or holds a key other than `peer`, as `release-binding`. The rule
-  `release_rehearsal_unproven` is listed as reporting, so the member moves no verdict, required
-  gap or next action.
+  `.ethos/release.toml` holds `[release.rehearsal]`: the newest dispatched run of that commit on
+  the named peer that ran the `release rehearsal` verdict job, under
+  `data.hosted_observation.rehearsal`, with the peer, its state (`passed`, `failed`, `running`,
+  `missing` or `unknown`), its run and attempt, and the gap `release_rehearsal_unproven:<state>`
+  for every state but `passed`. A dispatched run of the commit that has not concluded states
+  `running`. An answer that cannot be used states `unknown` with its reason and a step for a
+  person; only a GitHub peer has a reader in this release, so a peer on another provider states
+  `unknown`, and so does a table that names no declared peer, without a forge read. The probe of
+  a release tag states the rehearsal too; a probe of any other ref, a landing preview, a
+  retirement and an apply read none. The paradigm reports under `release-binding` a `rehearsal`
+  that is not a table, a table without a `peer`, one whose peer is not a declared `ci_cd` peer,
+  and one that holds a key other than `peer`. The obligation `release-rehearsal` is listed as
+  reporting, so the gap `release_rehearsal_unproven` moves no verdict, required gap or next
+  action.
 
 ### Changed
 

@@ -37,7 +37,8 @@ change no verdict, gaps or next action.
 
 - **WHEN** the listing or the read of a run's jobs is refused, late, unparsable or about another
   commit
-- **THEN** the rehearsal's state is `unknown` and it carries `release_rehearsal_unproven:unknown`.
+- **THEN** the rehearsal's state is `unknown` and it carries `release_rehearsal_unproven:unknown`
+- **AND** it names the reason and a step that a person can take.
 
 #### Scenario: The binding names no rehearsal peer
 

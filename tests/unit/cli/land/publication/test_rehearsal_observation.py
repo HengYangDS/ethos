@@ -185,6 +185,9 @@ def test_a_refused_answer_states_unknown_with_its_gap(
     observation = _observe(repo)["data"]["hosted_observation"]
     member = observation["rehearsal"]
     assert (member["state"], member["gap"]) == ("unknown", "release_rehearsal_unproven:unknown")
+    # The member says why and names the query to run by hand, as an unknown peer does.
+    assert member["reason"] == "provider_query_failed"
+    assert str(member["next_action"]).startswith("gh run list ")
     assert "authentication" not in str(observation)
 
 

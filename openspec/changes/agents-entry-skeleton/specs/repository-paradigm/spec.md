@@ -28,7 +28,8 @@ absent `AGENTS.md` SHALL remain the missing-document obligation's.
 
 #### Scenario: A headingless entry adds text above the paragraph
 
-- **WHEN** a governed entry has no heading and the declared paragraph follows other text
+- **WHEN** a governed entry has no heading and the declared paragraph follows other text, whether
+  a paragraph, a list or a fence
 - **THEN** the paradigm reports the `agents-entry` gap
 
 #### Scenario: The paragraph is wrapped across lines

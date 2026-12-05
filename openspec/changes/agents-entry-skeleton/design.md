@@ -50,8 +50,9 @@ Non-Goals:
    - **Alternatives:** containment anywhere in the file; refused because it admits a paragraph the
      reader reaches only after the local material. A level-two boundary alone; refused because it
      lets a level-three heading become the opening's end without any level-two section.
-   - **Headingless entries:** with no heading to bound the opening, the first paragraph is the
-     opening's end, so local text placed above the declared paragraph still reports the gap.
+   - **Headingless entries:** with no heading to bound the opening, the first block is. A paragraph
+     ends the opening; any other block starts it, so a list or a fence placed above the declared
+     paragraph leaves no opening for it and the gap reports.
 3. **Declare no heading rule.**
    - **Rests on:** 4 entry files use a descriptive first-level heading (`# Architecture Publisher`,
      `# symphron`, `# Controlled Web Ingestion Instructions`, `# Agent Entry Point`), and the heading

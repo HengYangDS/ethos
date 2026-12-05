@@ -51,20 +51,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 ### Changed
 
 - The Linux ARM64 supply image's base moves to the uv 0.13.12 image and its digest, so the
-  image's own sync runs the uv the lock names.
-- `.config/ci/verification.cue` drops five unused old-style label aliases (`[Name=string]`) that
-  cue 0.18.0's language version rejects, so the common model compiles unchanged at the new
-  version; the model's two files are in `cue fmt` form under 0.18.0; the drift fixture in
-  `tests/architecture/test_ci_provider_projections.py` now derives
-  its injected version from `.config/mise/config.toml` instead of a literal.
-- The quality fixture declares the repository's 24-hour release age in its `[tool.uv]`, so its
-  lock records the relative cutoff that `uv sync --locked` in the supply image recomputes; a lock
-  recorded from a command-line cutoff made the image build refuse it.
+- ETHOS's own interpreter line is `>=3.14,<3.15`. The manifest, the lock and the ruff target move
+- The format check and the pre-commit hook lay a repository's Python out at the repository's own
+- `itertools.batched` replaces the two hand-built chunk loops in the Git attribute observation and
+- The paradigm admits a path that already sits at its tool's canonical carrier, which it previously
 - The gate router reads a provider's signature as forward references, so a provider whose
-  annotation names a type imported only for type checking still runs under Python 3.14's lazy
-  annotations; the fixture repositories seed the paradigm's formatter carriers at the paradigm's
-  declared target instead of ETHOS's own, so a fixture that declares Python 3.12 no longer meets
-  a py314 carrier from its own tree.
 
 ### Fixed
 
@@ -72,8 +63,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   the lock adds eight packages, and that the tar override removes four of them again; those
   describe an intermediate step of the supply move that release contains, and the entry's other
   references to 2.2.0 describe that step as well. `v0.2.0-beta.13` records OpenSpec 2.3.0 in
-  `package.json` and its lock, with `skills` 1.9.0 and the `tar` 8.0.4 override; the supply entry
-  in that section records the move's final step. The published release page keeps its original
+  `package.json` and its lock, with `skills` 1.9.0 and the `tar` 8.0.4 override; the supply entry and
+  its two companion entries sit in that section, where the release that contains them belongs. The published release page keeps its original
   text and carries a correction appended on 2026-12-05. Read the tag's package files for the
   exact package set; this entry and the page no longer restate a package count.
 
@@ -248,6 +239,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `retag-preview-ready-on-unborn-checkout` and `picomatch-advisory-unfixed` by the changes stated
   here, and `host-leave-refused-while-a-reader-has-the-file-open-on-windows` with Windows.
 - The tool supply moves to the newest stable release older than the 24-hour bound: npm pins
+- `.config/ci/verification.cue` drops five unused old-style label aliases (`[Name=string]`) that
+- The quality fixture declares the repository's 24-hour release age in its `[tool.uv]`, so its
   `@fission-ai/openspec` 2.3.0, `eslint` 10.16.0, `globals` 17.15.0, `markdownlint-cli2` 0.24.2
   and `prettier` 3.10.2, the `glob` override 15.0.0 and `minimatch` 11.0.10, 31 Python lock
   packages (including cryptography

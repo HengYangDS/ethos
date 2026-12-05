@@ -34,6 +34,3 @@ mirror = "accepted_ff"
 
 [release.upgrade_from]
 "0.2.0-beta.12" = "attested-main"
-
-[release.rehearsal]
-peer = "github"

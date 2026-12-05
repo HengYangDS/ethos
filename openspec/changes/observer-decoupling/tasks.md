@@ -1,18 +1,18 @@
 ## 1. Observer modules
 
-- [ ] 1.1 Restore `from __future__ import annotations` in `src/ethos/domain/quality/nox.py` and `src/ethos/surface/pytest/plugin.py`, and declare `per-file-target-version` `py39` for exactly those two files in `.config/checks/ruff/ruff.toml`. Done when `ruff check` passes on them and refuses each of them with the future import removed.
-- [ ] 1.2 Register the Ruff observer's audit hook on the first `run_ruff`, once per process, instead of at import. Done when importing the module adds no audit hook and two launches in one process add one.
+- [x] 1.1 Restore `from __future__ import annotations` in `src/ethos/domain/quality/nox.py` and `src/ethos/surface/pytest/plugin.py`, and declare `per-file-target-version` `py39` for exactly those two files in `.config/checks/ruff/ruff.toml`. Done when `ruff check` passes on them and refuses each of them with the future import removed. Done: `f94a73cba`; Ruff refuses each module with the import removed and on 3.14-only syntax.
+- [x] 1.2 Register the Ruff observer's audit hook on the first `run_ruff`, once per process, instead of at import. Done when importing the module adds no audit hook and two launches in one process add one. Done: `f94a73cba`; `test_importing_the_ruff_observer_adds_no_audit_hook` counts 0 then 1.
 
 ## 2. Observer wheel
 
-- [ ] 2.1 Add the function that derives the observer wheel from the verified engine wheel (the seven entries, stored, sorted, fixed times and modes; `METADATA`, `WHEEL`, `RECORD`), cached by digest under `observers/<sha256>/` beside `packages/`. Done when two builds give the same digest and the wheel's entries equal the engine wheel's bytes.
-- [ ] 2.2 Make `invoking_runtime_requirement` name the observer wheel. Done when the attempt's requirement names a `py3-none-any` wheel with `Requires-Python: >=3.9`, a changed engine wheel still refuses before launch, and `selected_runtime_wheel` still finds exactly one wheel under `packages/<sha>/`.
-- [ ] 2.3 Install the observer wheel into an environment of an interpreter older than 3.14 found on the host (3.12 or 3.9) and run `python -B -I -m ethos.domain.quality.nox run` with one Ruff argv. Done when the run records that interpreter; the test is skipped with its reason where no such interpreter exists.
+- [x] 2.1 Add the function that derives the observer wheel from the verified engine wheel (the seven entries, stored, sorted, fixed times and modes; `METADATA`, `WHEEL`, `RECORD`), cached by digest under `observers/<sha256>/` beside `packages/`. Done when two builds give the same digest and the wheel's entries equal the engine wheel's bytes. Done: `f4e92907b`; two builds give one digest and the entries equal the engine wheel’s bytes.
+- [x] 2.2 Make `invoking_runtime_requirement` name the observer wheel. Done when the attempt's requirement names a `py3-none-any` wheel with `Requires-Python: >=3.9`, a changed engine wheel still refuses before launch, and `selected_runtime_wheel` still finds exactly one wheel under `packages/<sha>/`. Done: `f4e92907b`; `test_invoking_runtime_names_the_observer_wheel_it_derives` covers name, refusal and one wheel.
+- [x] 2.3 Install the observer wheel into an environment of an interpreter older than 3.14 found on the host (3.12 or 3.9) and run `python -B -I -m ethos.domain.quality.nox run` with one Ruff argv. Done when the run records that interpreter; the test is skipped with its reason where no such interpreter exists. Done: `f4e92907b`; the 3.12 install-and-run test passed on this host, not skipped.
 
 ## 3. Records
 
-- [ ] 3.1 State the change under `[Unreleased]` in `CHANGELOG.md`. Done when the entry names the observer's interpreter line and that consumers change nothing.
-- [ ] 3.2 Read the quality specification delta against the code and run `openspec validate observer-decoupling --strict`. Done when validation passes.
+- [x] 3.1 State the change under `[Unreleased]` in `CHANGELOG.md`. Done when the entry names the observer's interpreter line and that consumers change nothing. Done: `838cecec6`, under Fixed and in the corrected 3.14 bullet.
+- [x] 3.2 Read the quality specification delta against the code and run `openspec validate observer-decoupling --strict`. Done when validation passes. Done: `openspec validate observer-decoupling --strict` passes.
 
 ## 4. Consumer acceptance
 

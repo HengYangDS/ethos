@@ -3,8 +3,7 @@
 ## Why
 
 On 2026-12-04 the `proxy` session released openai-responses-proxy 8.0.2 on 0.2.0-beta.12 and read
-its own result as a release. Its payloads are under
-`/Users/yheng/projects/openai-responses-proxy/.git/ethos/payloads/land/`.
+its own result as a release. Its payloads are under that repository's `.git/ethos/payloads/land/`.
 
 - 00:57:41 preview: `pass`, `ready_to_release`, `data.tag: ""`, `data.version: {}`, `next.argv` the
   same selection with `--apply --authorize`.

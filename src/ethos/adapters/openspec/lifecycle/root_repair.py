@@ -24,7 +24,20 @@ if TYPE_CHECKING:
 def supporting_file_relocation(
     root: Path, postimages: Mapping[str, str | None], *, postimage_root: Path
 ) -> dict[str, object]:
-    """Recognize one exact Markdown move out of canonical specs, never a policy waiver."""
+    """Recognize one exact repair of a rejected specs-root member, never a policy waiver.
+
+    A Markdown member moves to its schema's templates. An empty placeholder has nothing to move:
+    the specification removes it, so its exact removal alone is the repair.
+    """
+    return _placeholder_removal(root, postimages) or _template_relocation(
+        root, postimages, postimage_root=postimage_root
+    )
+
+
+def _template_relocation(
+    root: Path, postimages: Mapping[str, str | None], *, postimage_root: Path
+) -> dict[str, object]:
+    """Recognize one exact Markdown move out of canonical specs."""
     proposal = _relocation_proposal(root, postimages)
     if proposal is None:
         return {}
@@ -81,6 +94,38 @@ def supporting_file_relocation(
         "remaining_shape_gaps": remaining,
         "configuration_digest": configuration["input_digest"],
         "evidence_boundary": "exact_native_reference_relocation_and_unchanged_root_members",
+    }
+
+
+def _placeholder_removal(root: Path, postimages: Mapping[str, str | None]) -> dict[str, object]:
+    """Recognize the removal of one empty regular member of the specs root, and nothing else."""
+    if len(postimages) != 1:
+        return {}
+    ((source, text),) = postimages.items()
+    member = root / source
+    if (
+        text is not None
+        or PurePosixPath(source).parent.as_posix() != "openspec/specs"
+        or member.is_symlink()
+        or not member.is_file()
+        or not S_ISREG(member.lstat().st_mode)
+        or member.stat().st_size
+    ):
+        return {}
+    profile = load_repository_profile(root)
+    policy = profile.declaration.openspec if profile.declaration is not None else None
+    gaps = accepted_spec_root_gaps(root / "openspec/specs", policy=policy)
+    repaired_gap = f"openspec_specs_root_entry_unexpected:{PurePosixPath(source).name}"
+    if repaired_gap not in gaps:
+        return {}
+    return {
+        "source": source,
+        "destination": "",
+        "paths": [source],
+        "removed_gaps": [repaired_gap],
+        "remaining_shape_gaps": [gap for gap in gaps if gap != repaired_gap],
+        "configuration_digest": official_config_report(root)["input_digest"],
+        "evidence_boundary": "exact_empty_placeholder_removal_and_unchanged_root_members",
     }
 
 

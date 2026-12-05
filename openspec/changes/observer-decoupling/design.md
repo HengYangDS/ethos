@@ -61,11 +61,12 @@ judged (`adapters/gates/native/python.py`).
    against its digest before use. `selected_runtime_wheel` globs
    `packages/<sha>/ethos-*.whl` and must keep finding exactly one wheel there. The store's
    retention scan skips `observers/` because the tree is derived, not evidence: decoding a wheel
-   as a record carrier would refuse every preview, which a test pins for one stored wheel. No reclaimer retires it yet, unlike `packages/`
-   and the runtime generations: one small wheel per engine wheel ever selected stays in
-   `<git-common-dir>/ethos/observers/` after its engine wheel is reclaimed. The runtime retirement
-   owner is the place to add that sweep (remove an `observers/<digest>/` that no retained
-   generation's engine wheel derives); this Change records the gap instead of widening into it.
+   as a record carrier would refuse every preview, which a test pins for one stored wheel. No
+   reclaimer retires it yet, unlike `packages/` and the runtime generations: one small wheel per
+   engine wheel ever selected stays in `<git-common-dir>/ethos/observers/` after its engine wheel
+   is reclaimed. The runtime retirement owner is the place to add that sweep (remove an
+   `observers/<digest>/` that no retained generation's engine wheel derives); this Change records
+   the gap instead of widening into it.
 5. **Declare the observer's interpreter floor where the checker reads it.** The two modules restore
    `from __future__ import annotations`; `.config/checks/ruff/ruff.toml` adds
    `per-file-target-version` `py39` for exactly those two files. A review measured that Ruff then

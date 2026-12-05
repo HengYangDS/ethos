@@ -1,5 +1,7 @@
 """Observe one exact Ruff launch from the Nox session child that owns its environment."""
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -37,7 +39,14 @@ def _audit(event: str, arguments: tuple[object, ...]) -> None:
             capture.append(request)
 
 
-sys.addaudithook(_audit)
+_HOOKED: list[bool] = []
+
+
+def _register_audit() -> None:
+    """Add the audit hook once, at the first launch: a hook cannot be removed once added."""
+    if not _HOOKED:
+        sys.addaudithook(_audit)
+        _HOOKED.append(True)
 
 
 def run_ruff(
@@ -51,6 +60,7 @@ def run_ruff(
     hostile process behavior or the runtime distribution bytes. Environment
     values are deliberately never retained. The exit code is Ruff's own.
     """
+    _register_audit()
     captured: list[tuple[str, tuple[str, ...], str]] = []
     stdout = runtime_output.with_suffix(".stdout")
     stderr = runtime_output.with_suffix(".stderr")

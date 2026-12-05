@@ -140,3 +140,17 @@ def test_child_operation_reports_an_unlaunchable_checker_as_incomplete(
     (tmp_path / "ruff.toml").unlink()
     assert native_nox.main(request) == 2
     assert not record.exists()
+
+
+def test_importing_the_ruff_observer_adds_no_audit_hook() -> None:
+    """A hook cannot be removed, so the module adds it at its first launch, once per process."""
+    probe = (
+        "import sys; added = []; real = sys.addaudithook; "
+        "sys.addaudithook = lambda hook: (added.append(hook), real(hook)); "
+        "import ethos.domain.quality.nox as nox; before = len(added); "
+        "nox._register_audit(); nox._register_audit(); print(before, len(added))"
+    )
+    completed = subprocess.run(
+        (sys.executable, "-B", "-I", "-c", probe), capture_output=True, text=True, check=False
+    )
+    assert completed.stdout.split() == ["0", "1"], completed.stderr

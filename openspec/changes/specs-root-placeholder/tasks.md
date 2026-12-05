@@ -1,12 +1,22 @@
 ## 1. Admission
 
-- [x] 1.1 Recognize the removal of one empty regular member of `openspec/specs/` as an exact repair in `root_repair.py`. Done when a prewrite with that removal alone passes and names `openspec_specs_root_entry_unexpected:<name>`, and a member with content or a patch with another path is refused (`tests/unit/openspec/lifecycle/test_root_repair.py`). Done: `5239b46a3`; the removal alone passes and names the gap, content or another path refuses.
+- [x] 1.1 Recognize the removal of one empty regular member of `openspec/specs/` as an exact repair
+  in `root_repair.py`. Done when a prewrite with that removal alone passes and names
+  `openspec_specs_root_entry_unexpected:<name>`, and a member with content, a patch with another
+  path, a second deleted path or a symlink is refused
+  (`tests/unit/openspec/lifecycle/test_root_repair.py`). Done: `5239b46a3`; the removal alone
+  passes and names the gap; the other shapes refuse, and a configuration observation that did not
+  read `pass` derives no repair.
 
 ## 2. Records
 
-- [x] 2.1 State the fix under `[Unreleased]` in `CHANGELOG.md`. Done when the entry names the gap and that a repository holding such a placeholder can remove it. Done: `838cecec6`, under Fixed.
-- [x] 2.2 Run `openspec validate specs-root-placeholder --strict`. Done when it passes. Done: `openspec validate specs-root-placeholder --strict` passes.
+- [x] 2.1 State the fix under `[Unreleased]` in `CHANGELOG.md`. Done when the entry names the gap
+  and that a repository holding such a placeholder can remove it. Done: `838cecec6`, under Fixed.
+- [x] 2.2 Run `openspec validate specs-root-placeholder --strict`. Done when it passes. Done:
+  `openspec validate specs-root-placeholder --strict` passes.
 
 ## 3. Consumer acceptance
 
-- [ ] 3.1 After landing, tell the session that governs Symphron; it removes `openspec/specs/.gitkeep` in its lane with a candidate runtime of this Change. Done when its prewrite of the removal passes.
+- [ ] 3.1 After landing, tell the session that governs Symphron; it removes
+  `openspec/specs/.gitkeep` in its lane with a candidate runtime of this Change. Done when its
+  prewrite of the removal passes.

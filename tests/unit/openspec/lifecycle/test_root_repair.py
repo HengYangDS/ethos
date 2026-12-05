@@ -8,6 +8,7 @@ import pytest
 
 from ethos.adapters.admission.patch_admission import patch_admission
 from ethos.adapters.openspec.cli import openspec_base_command
+from ethos.adapters.openspec.lifecycle.root_repair import supporting_file_relocation
 from ethos.adapters.openspec.lifecycle.root_repair import supporting_relocation_scope
 from tests.support.ethos_cli_runner import full_result
 from tests.support.ethos_cli_runner import run_ethos_raw
@@ -288,11 +289,30 @@ def test_an_empty_specs_root_placeholder_can_be_removed_on_its_own(tmp_path: Pat
     assert (root / "openspec/specs/.gitkeep").exists()
 
 
-@pytest.mark.parametrize("case", ["content", "extra"])
+@pytest.mark.parametrize("case", ["content", "extra", "second_path"])
 def test_a_placeholder_removal_admits_nothing_else(tmp_path: Path, case: str):
     root = _placeholder_repository(tmp_path, "kept\n" if case == "content" else "")
-    postimages = {"openspec/specs/.gitkeep": ((root / "openspec/specs/.gitkeep").read_text(), "")}
+    specs = root / "openspec/specs"
+    if case == "second_path":
+        (specs / ".keep2").write_text("")
+        commit_fixture(root, "keep a second empty placeholder")
+    postimages = {"openspec/specs/.gitkeep": ((specs / ".gitkeep").read_text(), "")}
+    if case == "second_path":
+        postimages["openspec/specs/.keep2"] = ("", "")
     if case == "extra":
         postimages[GUIDE] = ("", "# Guide\n")
     report = _prewrite(root, postimages, tmp_path / "invalid.patch")
     assert report["verdict"] == "block", report
+
+
+def test_a_symlinked_specs_root_member_is_never_a_removable_placeholder(tmp_path: Path):
+    """The same gap names a symlink, which the removal repair must leave refused."""
+    root = _placeholder_repository(tmp_path)
+    specs = root / "openspec/specs"
+    (specs / ".gitkeep").unlink()
+    (specs / ".gitkeep").symlink_to(root / "README.md")
+    commit_fixture(root, "link the placeholder elsewhere")
+    repair = supporting_file_relocation(
+        root, {"openspec/specs/.gitkeep": None}, postimage_root=tmp_path / "postimage"
+    )
+    assert repair == {}

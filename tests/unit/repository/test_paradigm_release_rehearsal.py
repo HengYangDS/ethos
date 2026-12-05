@@ -1,7 +1,5 @@
 """The release table's `rehearsal` key is admitted and read; every other shape is a gap."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap

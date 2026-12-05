@@ -1,7 +1,5 @@
 """The hosted observation states a head's rehearsal behind the opt-in, and nothing moves with it."""
 
-from __future__ import annotations
-
 import json
 import subprocess
 from typing import TYPE_CHECKING

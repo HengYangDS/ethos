@@ -49,6 +49,11 @@ Non-Goals:
 5. **The canonical sentence is the one `openai-responses-proxy` already carries.**
    - **Rests on:** it names both conventions, links both unversioned pages, and needs no edit.
    - **Cost:** nothing; it gives the other repositories a verified target.
+6. **One blueprint, three writers.**
+   - **Rests on:** formation, the paradigm's repair of an absent changelog and the test fixture write
+     the same first file; a second spelling would let a repaired repository start with the gap
+     formation does not.
+   - **Effect:** `new_changelog()` in `repository/release/changelog.py` is the one owner.
 
 ## Risks / Trade-offs
 

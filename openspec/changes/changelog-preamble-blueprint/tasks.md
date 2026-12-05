@@ -16,6 +16,9 @@
       with or without local sentences, does not.
 - [x] 2.2 Have `ethos adopt create` write the blueprint — title, declared sentence, `[Unreleased]`.
       Done when a formed repository reports no preamble gap.
+- [x] 2.3 Seed the blueprint from one owner: the paradigm's repair of an absent changelog, formation
+      and the test fixture all read `new_changelog()`. Done when a repaired repository and a formed
+      one both report no preamble gap, and no other module spells the text.
 
 ## 3. Compliance
 

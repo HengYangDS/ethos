@@ -61,6 +61,13 @@ duty of released repositories.
 - **THEN** the paradigm reports no version-source gap
 - **AND** the same manifest without `VERSION` reports the missing source once, naming its version.
 
+#### Scenario: An absent changelog is repaired with the blueprint
+
+- **WHEN** a governed repository tracks no `CHANGELOG.md`
+- **THEN** the paradigm's repair seeds the blueprint: title, the declared sentence and an
+  `[Unreleased]` section
+- **AND** the repaired repository reports no preamble gap
+
 #### Scenario: A version heading is unbracketed
 
 - **WHEN** `CHANGELOG.md` contains `## 1.2.0 - 2026-10-14`

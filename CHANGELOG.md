@@ -29,8 +29,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   conformance runs one leg per platform, so the full matrix and the push tier coincide; and 940
   modules drop `from __future__ import annotations`, which 3.14's lazy annotations make redundant.
   A consumer of the distribution installs this release under Python 3.14, and the repositories
-  ETHOS manages keep their own declared versions. A Python library that ETHOS scaffolds for a new
-  repository declares `>=3.14`.
+  ETHOS manages keep their own declared versions. The observer that a native attempt supplies for
+  a Python runtime report is this wheel, so it installs only into a session on Python 3.14.
+- The format check lays a repository's Python out at the repository's own Ruff target, and at the
+  paradigm's declared default where the repository declares none; the target of the shipped
+  settings, now `py314`, decides no other repository's layout.
 - `itertools.batched` replaces the two hand-built chunk loops in the Git attribute observation and
   the trust-anchor verification.
 - The paradigm admits a path that already sits at its tool's canonical carrier, which it previously

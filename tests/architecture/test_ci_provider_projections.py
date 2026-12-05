@@ -248,7 +248,7 @@ def test_one_aggregate_check_expects_each_per_push_job_to_end_as_its_condition_s
     # The external link job observes sites the repository does not own: it reports, is allowed to
     # fail on both providers, and the aggregate neither needs it nor reads its result.
     # A required suite leg runs only in a full run, so a push expects it skipped.
-    suites = ("suite-linux-x64-py312", "suite-linux-x64-py313")
+    suites = ("suite-linux-x64-py314",)
     needed = ("commit-policy", "host-conformance", "quality", *suites)
     assert jobs["external-links"]["continue-on-error"] is True
     aggregate = jobs["hosted-checks"]

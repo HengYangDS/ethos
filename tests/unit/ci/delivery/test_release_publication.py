@@ -226,20 +226,15 @@ def test_each_release_leg_declares_the_host_its_runner_provides():
     steps = release["steps"]
     uploads = [step["with"]["name"] for step in steps if "upload-artifact" in step.get("uses", "")]
     assert uploads == ["release-runtime-${{ matrix.host }}"]
-    # Host conformance runs in two tiers: every leg for a batch-head dispatch or the drift
-    # schedule, and the push legs for every other event, a proposal push included.
+    # Host conformance runs the same legs for every event: one per platform at the one Python.
     selection = re.fullmatch(
-        r"\$\{\{ fromJSON\(\((.+)\) && '(\[.*?\])' \|\| '(\[.*\])'\) \}\}",
+        r"\$\{\{ fromJSON\('(\[.*\])'\) \}\}",
         jobs["host-conformance"]["strategy"]["matrix"]["include"],
         re.DOTALL,
     )
     assert selection is not None
-    full_run = "github.event_name == 'schedule'"
-    assert full_run in selection[1]
-    push_legs = json.loads(selection[3])
-    assert [leg["platform"] for leg in push_legs] == ["linux-x64"] * 3 + ["macos-arm64"]
-    assert [leg["python"] for leg in push_legs] == ["3.12", "3.13", "3.14", "3.12"]
-    assert len(json.loads(selection[2])) > len(push_legs)
+    legs = [(leg["platform"], leg["python"]) for leg in json.loads(selection[1])]
+    assert legs == [("linux-x64", "3.14"), ("macos-arm64", "3.14")]
 
 
 def test_the_release_attests_its_archives_and_wheels_before_it_exists():

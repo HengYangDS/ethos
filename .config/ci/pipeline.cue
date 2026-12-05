@@ -140,9 +140,9 @@ let journeyRun = "github.event_name == 'workflow_dispatch' && inputs.journey_tag
 // A scan run reports one already published release's advisories again from its inventories.
 let scanRun = "github.event_name == 'workflow_dispatch' && inputs.scan_tag != ''"
 
-// A batch-head dispatch names the commit it qualifies on every platform and Python version before
-// the release lane tags it. A run at any other commit qualifies nothing: its commit-scoped jobs
-// are skipped and the aggregate fails.
+// A batch-head dispatch names the commit it qualifies on every platform before the release lane
+// tags it. A run at any other commit qualifies nothing: its commit-scoped jobs are skipped and
+// the aggregate fails.
 let qualifyRun = "github.event_name == 'workflow_dispatch' && inputs.qualify_head != ''"
 
 // A rehearsal dispatch names the commit whose release it rehearses before the tag. It
@@ -158,7 +158,7 @@ let headMatches = "(inputs.qualify_head == '' || inputs.qualify_head == github.s
 let rehearsalLeg = "\(regularRun) && \(rehearsalRun) && inputs.rehearse_head == github.sha"
 let rehearsalArguments = "--release --rehearse --expect-head ${{ github.sha }}"
 
-// The drift schedule runs every tier on the default branch. Saturday 19:00 UTC is provisional
+// The drift schedule runs every leg on the default branch. Saturday 19:00 UTC is provisional
 // until the owner confirms it.
 let driftSchedule = "0 19 * * 6"
 let fullRun = "(\(qualifyRun)) || (\(rehearsalRun)) || github.event_name == 'schedule'"
@@ -251,7 +251,7 @@ let conformanceLegs = [
 	{platform: "linux-x64", runner: "ubuntu-latest", python: "3.14", timeout: timeoutMinutes.conformance},
 	{platform: "macos-arm64", runner: "macos-latest", python: "3.14", timeout: timeoutMinutes.conformance},
 ]
-let conformanceTier = "${{ fromJSON('\(json.Marshal(conformanceLegs))') }}"
+let conformanceMatrix = "${{ fromJSON('\(json.Marshal(conformanceLegs))') }}"
 
 // The suite runs once per release on both operating systems and both architectures at the one
 // supported Python version. The quality job runs it on Linux arm64 and the local proof on macOS
@@ -458,7 +458,7 @@ github: {
 				default:     ""
 			}
 			qualify_head: {
-				description: "Qualify this exact commit, the head of the dispatching ref, on every platform and Python version"
+				description: "Qualify this exact commit, the head of the dispatching ref, on every platform"
 				required:    false
 				type:        "string"
 				default:     ""
@@ -549,7 +549,7 @@ github: {
 			env: UV_PYTHON_INSTALL_DIR: "${{ github.workspace }}/build/runtime/python"
 			strategy: {
 				"fail-fast": false
-				matrix: include: conformanceTier
+				matrix: include: conformanceMatrix
 			}
 			steps: list.Concat([(githubHostSupplyAt & {checkout: githubSourceSHA, python: "${{ matrix.python }}"}).out, [{
 				name: "Execute wheel conformance"

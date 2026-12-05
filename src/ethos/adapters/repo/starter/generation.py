@@ -59,7 +59,7 @@ def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, s
         "--no-python-downloads",
         "--no-config",
         "--python",
-        "3.14",
+        "3.12",
         ".",
     )
     try:

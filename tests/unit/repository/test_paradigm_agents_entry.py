@@ -57,6 +57,15 @@ def test_local_text_above_the_paragraph_in_a_headingless_entry_reports_the_gap(
     assert "repository_paradigm_agents_entry:AGENTS.md" in report["reported_gaps"]
 
 
+def test_a_headingless_entry_opens_before_its_first_list_not_at_its_first_paragraph(
+    tmp_path: Path,
+) -> None:
+    """A list before the paragraph is local material; the opening ends where that block starts."""
+    entry = f"- run the checks\n- then commit\n\n{_ENTRY}\n"
+    report = paradigm_report(tmp_path, {**CONFORMING, _AGENTS: entry})
+    assert "repository_paradigm_agents_entry:AGENTS.md" in report["reported_gaps"]
+
+
 def test_an_empty_entry_reports_the_gap(tmp_path: Path) -> None:
     """An empty opening carries nothing, which is missing rather than blank-and-compliant."""
     report = paradigm_report(tmp_path, {**CONFORMING, _AGENTS: ""})

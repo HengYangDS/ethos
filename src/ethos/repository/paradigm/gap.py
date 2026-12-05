@@ -31,9 +31,10 @@ def document_opening(text: str) -> str:
     """Return a document's opening, read from its tokens.
 
     A leading level-one title names the document; the opening is what follows it, up to its first
-    section's heading. A document with no heading at all opens at the end of its first paragraph.
-    A heading inside a fenced block is not a boundary, and text added at the bottom of a long file
-    is never part of its opening.
+    section's heading. A document with no heading at all opens at its first block: a paragraph's
+    end, or the start of any other block, so text below a list or a fence is outside it. A heading
+    inside a fenced block is not a boundary, and text added at the bottom of a long file is never
+    part of its opening.
     """
     tokens = MarkdownIt().parse(text)
     lines = text.splitlines()
@@ -41,12 +42,16 @@ def document_opening(text: str) -> str:
     if tokens and tokens[0].type == "heading_open" and tokens[0].tag == "h1":
         start = tokens[0].map[1] if tokens[0].map else 0
         tokens = tokens[1:]
+        while tokens and tokens[0].type in {"inline", "heading_close"}:
+            tokens = tokens[1:]
     for token in tokens:
         if token.type != "heading_open":
             continue
         return "\n".join(lines[start : token.map[0]]) if token.map else ""
-    first = next((token for token in tokens if token.type == "paragraph_open"), None)
-    stop = first.map[1] if first is not None and first.map else len(lines)
+    block = next((token for token in tokens if token.map is not None), None)
+    if block is None:
+        return ""
+    stop = block.map[1] if block.type == "paragraph_open" else block.map[0]
     return "\n".join(lines[start:stop])
 
 

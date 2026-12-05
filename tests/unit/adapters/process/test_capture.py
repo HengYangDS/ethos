@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.adapters.process as process_adapter
+from ethos.repository.paradigm.parameters import seconds
 from tests.support.subprocesses import ready_descendant
 
 if TYPE_CHECKING:
@@ -354,7 +355,7 @@ def test_nested_scope_cancels_all_registered_groups_with_one_budget(
         def ready(process, *args, **kwargs):
             for _ in range(count):
                 connection = resources.enter_context(listener.accept()[0])
-                connection.settimeout(2)
+                connection.settimeout(seconds("tool"))
                 assert connection.recv(1) == b"R"
                 connections.append(connection)
             return native_communicate(process, *args, **kwargs)

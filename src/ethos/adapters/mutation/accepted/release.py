@@ -5,6 +5,7 @@ import shlex
 import shutil
 import subprocess
 from contextlib import nullcontext
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -277,6 +278,108 @@ def _execute(
     }
 
 
+@dataclass(frozen=True)
+class _ReleaseFacts:
+    """The release's observed state, read once inside its lock."""
+
+    existing: str
+    tag_held: bool
+    ref_moves: bool
+    held: tuple[Attestation, ...]
+    applies: bool
+
+
+def _selection_tag(
+    root: Path, head: str, previous: str, tag: str
+) -> tuple[str, dict[str, object] | None]:
+    """Name the tag the committed version declares, or the block when it names none."""
+    if tag or not head:
+        return tag, None
+    try:
+        return release_tag_name(root, head), None
+    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+        return "", {
+            "verdict": "block",
+            "state": "blocked",
+            "required_gaps": [str(error)],
+            "next_action": f"ethos status --root {shlex.quote(str(root))} --json",
+            "data": {"source": head, "previous": previous, "tag": ""},
+        }
+
+
+def _release_facts(
+    selection: ReleaseSelection,
+    plan: TransitionPlan | None,
+    *,
+    root: Path,
+    head: str,
+    pending: str,
+    observed: str,
+) -> _ReleaseFacts:
+    """Read the release's facts once: a held repeat applies nothing, a dangling request resumes.
+
+    The release is held when its ref names `head`, its tag is the admitted tag of `head`, no
+    linked worktree trails it and its stored request (if any) has its Attestation; a stored
+    request without one was interrupted after its ref transaction, and applying it again lets
+    recovery record the effect it made.
+    """
+    existing = ref_head(root, f"refs/tags/{selection.tag}")
+    tag_held = bool(existing) and selection.holds_tag(existing)
+    ref_moves = selection.changes_ref and observed != head
+    require(
+        plan is not None or not existing or (tag_held and not ref_moves),
+        "release_tag_already_exists",
+    )
+    held = records(root, plan) if plan is not None else ()
+    applies = ref_moves or not tag_held or pending == "pending" or (plan is not None and not held)
+    return _ReleaseFacts(existing, tag_held, ref_moves, held, applies)
+
+
+def _settle(
+    selection: ReleaseSelection,
+    plan: TransitionPlan | None,
+    *,
+    apply: bool,
+    applies: bool,
+    held: tuple[Attestation, ...],
+    paths: tuple[Path, ...],
+    accepted: dict[str, object],
+    proof: Attestation,
+) -> dict[str, object]:
+    """Apply the effect an applying release owes, or report the one a held repeat already holds."""
+    if apply and applies:
+        plan = plan or _prepare_plan(selection, accepted, proof)
+        return _execute(selection, plan, paths, accepted, proof)
+    if held:
+        return {"attestation": held[0].model_dump(mode="json")}
+    return {}
+
+
+def _preview_effect(
+    selection: ReleaseSelection,
+    plan: TransitionPlan | None,
+    accepted: dict[str, object],
+    proof: Attestation,
+    *,
+    root: Path,
+) -> dict[str, object]:
+    """Admit the stored plan or the branch move a new request will make, and describe it.
+
+    The tag a new request will sign has no object yet, so `_prepare_plan` adds it at apply.
+    """
+    preview = plan or _compile_plan(
+        selection,
+        selection.effect(str(accepted["accepted_ref"]), include_tag=False),
+        accepted,
+        proof,
+    )
+    admit_git_effect(root, preview)
+    return {
+        "transition_plan": preview.model_dump(mode="json"),
+        "preview_scope": "branch-and-existing-effects" if plan else "branch-only",
+    }
+
+
 # The word a passing release reports, by whether an effect applies and whether it was applied; a
 # selection with nothing to apply reports `unchanged` either way.
 _RELEASE_STATE = {(True, True): "released", (True, False): "ready_to_release"}
@@ -296,23 +399,9 @@ def promote_release(
     """Select an independent release or tag already aligned accepted-mirror content."""
     # The committed version names the tag; a supplied one only asserts it. A head that names no
     # version blocks here with its own gap, before any request or effect exists.
-    if not tag and head:
-        try:
-            tag = release_tag_name(root, head)
-        except (
-            OSError,
-            KeyError,
-            TypeError,
-            ValueError,
-            subprocess.SubprocessError,
-        ) as error:
-            return {
-                "verdict": "block",
-                "state": "blocked",
-                "required_gaps": [str(error)],
-                "next_action": f"ethos status --root {shlex.quote(str(root))} --json",
-                "data": {"source": head, "previous": previous, "tag": ""},
-            }
+    tag, blocked = _selection_tag(root, head, previous, tag)
+    if blocked is not None:
+        return blocked
     selection = ReleaseSelection(
         root,
         head,
@@ -354,46 +443,32 @@ def promote_release(
                 pending != "worktree_status_unreadable",
                 "release_worktree_status_unreadable",
             )
-            # Each fact is read once. The release is held when its ref names `head`, its tag is
-            # the admitted tag of `head`, no linked worktree trails it and its stored request (if
-            # any) has its Attestation; a stored request without one was interrupted after its
-            # ref transaction, and applying it again lets recovery record the effect it made.
-            existing = ref_head(root, f"refs/tags/{selection.tag}")
-            tag_held = bool(existing) and selection.holds_tag(existing)
-            ref_moves = selection.changes_ref and observed != head
-            require(
-                plan is not None or not existing or (tag_held and not ref_moves),
-                "release_tag_already_exists",
+            # Each fact is read once; `_release_facts` holds what "held" means for a release.
+            facts = _release_facts(
+                selection, plan, root=root, head=head, pending=pending, observed=observed
             )
-            held = records(root, plan) if plan is not None else ()
-            applies = (
-                ref_moves or not tag_held or pending == "pending" or (plan is not None and not held)
-            )
+            applies = facts.applies
             data.update(
                 accepted=accepted,
                 version=version,
                 release_ref=selection.ref,
                 observed=observed,
             )
-            # A preview admits the stored plan, or the branch move a new request will make; the
-            # tag a new request will sign has no object yet, so `_prepare_plan` adds it at apply.
+            # A preview admits the stored plan, or the branch move a new request will make.
             if not apply and applies and (plan is not None or selection.changes_ref):
-                preview = plan or _compile_plan(
+                data.update(_preview_effect(selection, plan, accepted, proof, root=root))
+            data.update(
+                _settle(
                     selection,
-                    selection.effect(str(accepted["accepted_ref"]), include_tag=False),
-                    accepted,
-                    proof,
+                    plan,
+                    apply=apply,
+                    applies=applies,
+                    held=facts.held,
+                    paths=paths,
+                    accepted=accepted,
+                    proof=proof,
                 )
-                admit_git_effect(root, preview)
-                data.update(
-                    transition_plan=preview.model_dump(mode="json"),
-                    preview_scope="branch-and-existing-effects" if plan else "branch-only",
-                )
-            if apply and applies:
-                plan = plan or _prepare_plan(selection, accepted, proof)
-                data.update(_execute(selection, plan, paths, accepted, proof))
-            elif held:
-                data["attestation"] = held[0].model_dump(mode="json")
+            )
     except (
         OSError,
         KeyError,

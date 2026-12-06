@@ -43,7 +43,7 @@ that range.
 - **THEN** those commits are not introduced and are not revalidated
 - **AND** every other introduced commit is validated in full.
 
-#### Scenario: A commit that no ref of the remote reaches is still enforced
+#### Scenario: A commit outside the accepted ref and the release branch is still enforced
 
 - **WHEN** a commit introduced by a new proposal ref is reachable from neither the declared
   remote's accepted ref nor its release branch

@@ -20,6 +20,9 @@ from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import lane_start_arguments
 from tests.support.private_addresses import DOCUMENTATION_FORGE
 from tests.support.private_addresses import PRIVATE_FORGE
+from tests.unit.adapters.repo.commit.support import commit_named
+from tests.unit.adapters.repo.commit.support import policy_text
+from tests.unit.adapters.repo.commit.support import range_report
 from tests.unit.cli.land.publication.support import branch_publication_fixture
 
 PRIVATE_GAP = "commit_message_private_address"
@@ -27,40 +30,6 @@ PRIVATE_GAP = "commit_message_private_address"
 
 def _policy() -> CommitPolicy:
     return CommitPolicy(subject_pattern=r"^fix: .+", signing_format="ssh")
-
-
-def _policy_text() -> str:
-    return '[commit_policy]\nsubject_pattern = "^fix: .+"\n'
-
-
-def _commit(repo: Path, subject: str, name: str, *, policy: str | None = None) -> str:
-    if policy is not None:
-        path = repo / ".ethos/workspace.toml"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(policy, encoding="utf-8")
-    (repo / f"{name}.txt").write_text(f"{name}\n", encoding="utf-8")
-    git(repo, "add", ".")
-    git(repo, "commit", "-m", subject)
-    return git(repo, "rev-parse", "HEAD")
-
-
-def _report(
-    repo: Path,
-    *,
-    proposed: str,
-    remote: str,
-    target: str = "refs/heads/dev",
-    remote_name: str = "origin",
-    trusted_baseline: str = "",
-) -> dict[str, object]:
-    return integration.commit_range_admission_report(
-        repo,
-        target_ref=target,
-        proposed_head=proposed,
-        remote_head=remote,
-        remote_name=remote_name,
-        trusted_baseline=trusted_baseline,
-    )
 
 
 @pytest.mark.parametrize(
@@ -98,7 +67,7 @@ def test_indexed_policy_projection_matrix(
         lambda _root, *args, **_kwargs: subprocess.CompletedProcess(
             args,
             0 if args[0] == "cat-file" else returncode,
-            _policy_text().encode() if args[0] == "cat-file" else records,
+            policy_text().encode() if args[0] == "cat-file" else records,
             b"",
         ),
     )
@@ -126,7 +95,7 @@ def test_commit_message_report_matrix(
     repo = init_git_repo(tmp_path / "repo")
     if policy is not None:
         (repo / ".ethos").mkdir(exist_ok=True)
-        (repo / ".ethos/workspace.toml").write_text(_policy_text(), encoding="utf-8")
+        (repo / ".ethos/workspace.toml").write_text(policy_text(), encoding="utf-8")
         git(repo, "add", ".ethos/workspace.toml")
     message = repo / "COMMIT_EDITMSG"
     if subject is not None:
@@ -162,8 +131,8 @@ def test_introduced_commit_naming_a_private_address_blocks_the_range(tmp_path: P
     """A publication's introduced range judges each whole message and names the revision."""
     repo = init_git_repo(tmp_path / "repo")
     baseline = git(repo, "rev-parse", "HEAD")
-    head = _commit(repo, f"chore: mirror\n\nFrom http://{PRIVATE_FORGE}/team/repo", "mirror")
-    report = _report(repo, proposed=head, remote=baseline)
+    head = commit_named(repo, f"chore: mirror\n\nFrom http://{PRIVATE_FORGE}/team/repo", "mirror")
+    report = range_report(repo, proposed=head, remote=baseline)
     assert report["required_gaps"] == [f"{PRIVATE_GAP}:{head}"]
 
 
@@ -173,8 +142,8 @@ def test_fast_forward_range_is_oldest_first_and_excludes_old_history(
 ) -> None:
     repo = init_git_repo(tmp_path / object_format, object_format=object_format)
     baseline = git(repo, "rev-parse", "HEAD")
-    first = _commit(repo, "fix: first", "first", policy=_policy_text())
-    second = _commit(repo, "fix: second", "second")
+    first = commit_named(repo, "fix: first", "first", policy=policy_text())
+    second = commit_named(repo, "fix: second", "second")
     batches: list[tuple[str, ...]] = []
 
     def observe(root: Path, revisions: tuple[str, ...]) -> tuple[dict[str, object], ...]:
@@ -183,7 +152,7 @@ def test_fast_forward_range_is_oldest_first_and_excludes_old_history(
 
     monkeypatch.setattr(integration, "observe_commits", observe, raising=False)
 
-    report = _report(repo, proposed=second, remote=baseline)
+    report = range_report(repo, proposed=second, remote=baseline)
 
     assert report["verdict"] == "pass"
     assert report["update_kind"] == "existing"
@@ -197,11 +166,11 @@ def test_non_fast_forward_range_is_the_newly_reachable_set(tmp_path: Path) -> No
     repo = init_git_repo(tmp_path / "repo")
     baseline = git(repo, "rev-parse", "HEAD")
     git(repo, "checkout", "-b", "remote-line")
-    remote = _commit(repo, "legacy remote subject", "remote")
+    remote = commit_named(repo, "legacy remote subject", "remote")
     git(repo, "checkout", "dev")
-    proposed = _commit(repo, "fix: replacement", "replacement", policy=_policy_text())
+    proposed = commit_named(repo, "fix: replacement", "replacement", policy=policy_text())
 
-    report = _report(repo, proposed=proposed, remote=remote)
+    report = range_report(repo, proposed=proposed, remote=remote)
 
     assert git(repo, "rev-parse", "HEAD~1") == baseline
     assert report["verdict"] == "pass"
@@ -219,14 +188,14 @@ def test_new_ref_baseline_matrix(tmp_path: Path, case: str) -> None:
     trusted = baseline if case == "explicit" else "missing" if case == "unreadable" else ""
     if case == "diverged":
         git(repo, "checkout", "-b", "remote-line")
-        remote = _commit(repo, "remote history", "remote")
+        remote = commit_named(repo, "remote history", "remote")
         git(repo, "update-ref", "refs/remotes/origin/dev", remote)
         git(repo, "checkout", "dev")
     elif case == "proposal":
         git(repo, "update-ref", "refs/remotes/upstream/dev", baseline)
-    proposed = _commit(repo, "fix: proposed", "proposed", policy=_policy_text())
+    proposed = commit_named(repo, "fix: proposed", "proposed", policy=policy_text())
 
-    report = _report(
+    report = range_report(
         repo,
         proposed=proposed,
         remote=zero_oid(repo),
@@ -266,7 +235,7 @@ def test_diverged_proposal_selects_its_accepted_native_lane_birth(tmp_path: Path
     git(lane, "update-ref", "refs/remotes/origin/dev", later)
 
     reports = {
-        root: _report(
+        root: range_report(
             root, proposed=proposed, remote=zero_oid(lane), target="refs/heads/proposal/feature"
         )
         for root in (lane, accepted_root)
@@ -284,18 +253,18 @@ def test_diverged_proposal_selects_its_accepted_native_lane_birth(tmp_path: Path
 def test_delete_and_annotated_tag_endpoints(tmp_path: Path, tagged_endpoint: str) -> None:
     repo = init_git_repo(tmp_path / "repo")
     baseline = git(repo, "rev-parse", "HEAD")
-    proposed = _commit(repo, "fix: tagged", "tagged", policy=_policy_text())
+    proposed = commit_named(repo, "fix: tagged", "tagged", policy=policy_text())
     commit = baseline if tagged_endpoint == "baseline" else proposed
     tag = f"{tagged_endpoint}-tag"
     git(repo, "tag", "-a", "-m", tag, tag, commit)
     tag_object = git(repo, "rev-parse", f"refs/tags/{tag}")
 
-    report = _report(
+    report = range_report(
         repo,
         proposed=tag_object if tagged_endpoint == "proposed" else proposed,
         remote=tag_object if tagged_endpoint == "baseline" else baseline,
     )
-    deleted = _report(repo, proposed=zero_oid(repo), remote=proposed)
+    deleted = range_report(repo, proposed=zero_oid(repo), remote=proposed)
 
     assert report["verdict"] == "pass"
     assert (report["baseline_commit"], report["proposed_commit"]) == (baseline, proposed)
@@ -308,16 +277,16 @@ def test_tip_policy_projection_matrix(tmp_path: Path, case: str) -> None:
     repo = init_git_repo(tmp_path / "repo")
     baseline = git(repo, "rev-parse", "HEAD")
     policy = (
-        None if case == "absent" else "[commit_policy\n" if case == "malformed" else _policy_text()
+        None if case == "absent" else "[commit_policy\n" if case == "malformed" else policy_text()
     )
-    proposed = _commit(
+    proposed = commit_named(
         repo, "unconstrained subject" if policy is None else "fix: policy", case, policy=policy
     )
     if case == "unreadable":
         oid = git(repo, "rev-parse", f"{proposed}:.ethos/workspace.toml")
         (repo / ".git/objects" / oid[:2] / oid[2:]).unlink()
 
-    report = _report(repo, proposed=proposed, remote=baseline)
+    report = range_report(repo, proposed=proposed, remote=baseline)
 
     if case == "absent":
         assert report["verdict"] == "block"
@@ -338,9 +307,9 @@ def test_tip_policy_projection_matrix(tmp_path: Path, case: str) -> None:
 def test_invalid_subject_identifies_the_exact_introduced_commit(tmp_path: Path) -> None:
     repo = init_git_repo(tmp_path / "repo")
     baseline = git(repo, "rev-parse", "HEAD")
-    proposed = _commit(repo, "invalid subject", "invalid", policy=_policy_text())
+    proposed = commit_named(repo, "invalid subject", "invalid", policy=policy_text())
 
-    report = _report(repo, proposed=proposed, remote=baseline)
+    report = range_report(repo, proposed=proposed, remote=baseline)
 
     gap = f"commit_subject_invalid:{proposed}:invalid subject"
     assert report["violations"] == [
@@ -376,7 +345,7 @@ def test_object_policy_and_optional_trust_matrix(
 ) -> None:
     repo = init_git_repo(tmp_path / "repo")
     baseline = git(repo, "rev-parse", "HEAD")
-    revision = _commit(repo, "fix: signed", "signed")
+    revision = commit_named(repo, "fix: signed", "signed")
     monkeypatch.setattr(
         admission,
         "observe_commit",
@@ -440,7 +409,7 @@ def test_unreadable_endpoint_fails_closed(tmp_path: Path, coordinate: str, expec
     repo = init_git_repo(tmp_path / "repo")
     head = git(repo, "rev-parse", "HEAD")
 
-    report = _report(
+    report = range_report(
         repo,
         proposed="missing" if coordinate == "proposed" else head,
         remote="missing" if coordinate == "remote" else head,
@@ -454,7 +423,7 @@ def test_unreadable_introduced_range_fails_closed(
 ) -> None:
     repo = init_git_repo(tmp_path / "repo")
     baseline = git(repo, "rev-parse", "HEAD")
-    proposed = _commit(repo, "fix: range", "range", policy=_policy_text())
+    proposed = commit_named(repo, "fix: range", "range", policy=policy_text())
     run_git = integration.run_git
     monkeypatch.setattr(
         integration,
@@ -466,7 +435,7 @@ def test_unreadable_introduced_range_fails_closed(
         ),
     )
 
-    report = _report(repo, proposed=proposed, remote=baseline)
+    report = range_report(repo, proposed=proposed, remote=baseline)
 
     assert report["required_gaps"] == [f"commit_range_unreadable:{baseline}:{proposed}"]
 
@@ -479,17 +448,17 @@ def test_replay_admission_owns_range_and_candidate_policy(tmp_path: Path, case: 
     baseline = git(repo, "rev-parse", "HEAD")
     candidate = _policy()
     if case in {"candidate_subject", "incumbent_subject"}:
-        narrower = _policy_text().replace("^fix: .+", "^fix: declared .+")
-        baseline = _commit(
+        narrower = policy_text().replace("^fix: .+", "^fix: declared .+")
+        baseline = commit_named(
             repo,
             "fix: declared baseline",
             "baseline",
-            policy=narrower if case == "incumbent_subject" else _policy_text(),
+            policy=narrower if case == "incumbent_subject" else policy_text(),
         )
         candidate = commit_policy_from_text(
-            narrower if case == "candidate_subject" else _policy_text()
+            narrower if case == "candidate_subject" else policy_text()
         )
-    proposed = _commit(repo, "invalid" if case == "invalid" else "fix: replay", "replay")
+    proposed = commit_named(repo, "invalid" if case == "invalid" else "fix: replay", "replay")
     tip = "missing" if case == "unreadable" else proposed
     gaps = integration.validate_replayed_commits(
         repo,

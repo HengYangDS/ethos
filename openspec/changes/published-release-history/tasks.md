@@ -12,9 +12,10 @@
 ## 2. The repair
 
 - [x] 2.1 Exclude, for a new proposal ref, the commits the declared remote's release branch
-      reaches. Done when a test admits a range whose only policy-breaking commits are published on
-      that branch; a lane commit in the same range that breaks the policy is still refused; a commit
-      reachable from no ref of the remote is still refused; an absent or unreadable release branch
+      reaches, on every baseline path, a lane's accepted birth included. Done when a test admits a
+      range whose only policy-breaking commits are published on that branch; a lane commit in the
+      same range that breaks the policy is still refused; a commit that neither the accepted ref
+      nor the release branch reaches is still refused; an absent or unreadable release branch
       leaves the range fully enforced; and an existing proposal ref's range is unchanged.
 - [ ] 2.2 Close the defect entry `proposal-ref-refused-for-merged-release-history`: its state
       becomes closed, `fixed_in` names the release that carries this Change, and the changelog

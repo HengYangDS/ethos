@@ -38,9 +38,14 @@
       `fixed_in = "v0.2.0-beta.14"` and a sentence naming the repair as read at the head,
       `release-ref-moved-outside-ethos` stays open with the reading that shows no repair landed,
       every closed entry holds a `fixed_in`, no entry holds an empty `since`, and the
-      `known-defect-entries` reading names none as malformed. Read at `fa1afe1ef`: 93 entries, 17
-      closed and 76 open, none malformed, none with an empty `since`, and five naming
-      `v0.2.0-beta.14`.
+      `known-defect-entries` reading names none as malformed. The fields were filled at `fa1afe1ef`
+      and the entries were then read again: the review of 2026-12-07 reopened
+      `cancellation-test-socket-bound-too-tight`, since the bound change removes one cause and two
+      of three loaded suite runs still failed after it, so it is not this release's repair. At
+      `3991d9973`: 93 entries, 16 closed and 77 open, none malformed, none with an empty `since`,
+      and four naming `v0.2.0-beta.14` — the three this lane closes and
+      `beta13-release-notes-state-an-intermediate-supply-step`, which closed before this lane
+      opened.
 - [x] 1.7 Archive `supply-dompurify-3-5-1`. Done when its tasks 2.2 and 2.3 name their evidence
       (the full proof of 2026-12-04 recorded in owner-words T-36 and the hosted qualifications it
       names, since Attestation `bae08f60` is not in the current set), it stands under
@@ -55,12 +60,13 @@
 - [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review
       covers every changed path of the lane and each of its comments has a verdict.
 - [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a path the lane changes. Done when none reports a finding on the committed head. Read at
-      `983bf162a`: `format_check`, `markdown_lint` (325 files), `prose` (325 files),
-      `repository_hygiene`, `config_quality` (79 files) and `secrets` all pass. The ten test modules
-      that read the changed paths pass with the declared pytest configuration, 309 tests in 53 s,
-      under `-n 2` at nice 15; measured wall 54.2 s, CPU 106.5 s (ratio 1.96), `ps` tree peak 198%
-      with no two consecutive samples above 200%.
+      reads a path the lane changes. Done when none reports a finding on the committed head. Passed
+      at `983bf162a`: `format_check`, `markdown_lint` (325 files), `prose` (325 files),
+      `repository_hygiene`, `config_quality` (79 files) and `secrets` all passed there and were
+      re-run on the archive head. The ten test modules that read the changed paths pass with the
+      declared pytest configuration, 309 tests in 53 s, under `-n 2` at nice 15; measured wall
+      54.2 s, CPU 106.5 s (ratio 1.96), `ps` tree peak 198% with no two consecutive samples above
+      200%. Recorded at `0847f727f`.
 - [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
       every gate that it runs on the committed head. Passed at `0847f727f` from the lane's own
       environment (`$L/.venv/bin/python -m ethos.cli`): `prove: observed`, and `lane status` reads
@@ -69,7 +75,7 @@
       was built at `c391427d7` while `src/`, `tools/`, `pyproject.toml` and `uv.lock` are unchanged
       since that commit; and `repository-audit` read `.pytest_cache` at the root, a cache the
       repository does not declare (`cache_dir` is under `build/`) that an earlier test run of mine
-      had written.
+      had written. Recorded at `d9574a69d`, and run again on the archive head with the same result.
 - [x] 2.4 Write the step list of the release after this one, dated the day this Change was
       prepared, with each step that this release taught. Steps 15 and 16 added to
       `build/runtime/work/hardening/lane/due/beta-15-release.md` on 2026-12-07.

@@ -133,6 +133,24 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - A result over its payload budget keeps, for each entry that carries a native process failure, an
   inline excerpt: the failure's code, reason and command and its first 20 output lines, with the
   count of the lines left out. The complete failure stays in `bound.detail`.
+- 0.2.0-beta.14 upgrades from 0.2.0-beta.13 and 0.2.0-beta.12. `ethos lane upgrade-from` reads 15
+  subjects on the releasing host: 3 pin 0.2.0-beta.13 on their accepted branch, 9 pin 0.2.0-beta.12
+  and 2 select it alone. The release binding records both under `[release.upgrade_from]` as
+  `attested-main`. The release keeps result schema 3.
+- Known open defects are kept in `defects/`, one file each, with the earliest release known to have
+  the defect and its workaround: 76 are open at this release's head, and four close with this
+  release — `bounded-result-drops-native-failure`,
+  `cancellation-test-socket-bound-too-tight`, `release-unchanged-reports-released` and
+  `proposal-ref-refused-for-merged-release-history` — each with the repair read at the release head.
+- The product declares the peer that runs its release rehearsal: `.ethos/release.toml` holds
+  `[release.rehearsal]` with `peer = "github"`, so `ethos publish --observe-hosted` states a head's
+  rehearsal beside the release probe. An older runtime reports the table as an unknown key of the
+  release binding, and no managed repository is asked to declare one.
+- The product design contract states that rules bind roles: legislator, author, verifier and
+  approver are roles that a person, an agent or a team may hold, a record states each role's holder
+  or that there is none, and keeping author and approver apart is a target. It also names the
+  release binding as the map from branch names to roles; the product still reads no such map, and
+  the names stay fixed (known defect `contract-maps-branch-names-product-fixes-them`).
 
 ## [0.2.0-beta.13] - 2026-12-05
 

@@ -3,62 +3,62 @@
 ## 1. Release entry
 
 - [x] 1.1 State the release in `VERSION` and `CHANGELOG.md`. Done when `VERSION` reads
-  `0.2.0-beta.14`, `[Unreleased]` has become the `0.2.0-beta.14` entry from the census of
-  2026-12-06 and this lane's own reading, and `changelog_errors` reports nothing with
-  `0.2.0-beta.14` as its target. Read at `cef1bf6e7`:
-  `changelog_errors(target="0.2.0-beta.14")` returns `()`.
+      `0.2.0-beta.14`, `[Unreleased]` has become the `0.2.0-beta.14` entry from the census of
+      2026-12-06 and this lane's own reading, and `changelog_errors` reports nothing with
+      `0.2.0-beta.14` as its target. Read at `cef1bf6e7`:
+      `changelog_errors(target="0.2.0-beta.14")` returns `()`.
 - [x] 1.2 Mark both breaks. Done when the end of Python 3.12 and 3.13 stands under Removed and the
-  tag derived from `VERSION` stands under Changed, each marked **BREAKING**, and the four shipped
-  configuration facts are either stated or left out with the reason recorded here. The first
-  three are stated under Changed: the two observer modules at `py39`, the four `TC001`-`TC003`
-  ignores, and uv 0.13.12 in the supply image. The fourth, the GitLab image's digest, is left out:
-  the entry states that the pipeline binds the rebuilt image by its digest and source commit, and
-  the digest value itself is not a fact a reader acts on — it changes with every rebuilt image and
-  is readable in the shipped `Dockerfile`.
+      tag derived from `VERSION` stands under Changed, each marked **BREAKING**, and the four shipped
+      configuration facts are either stated or left out with the reason recorded here. The first
+      three are stated under Changed: the two observer modules at `py39`, the four `TC001`-`TC003`
+      ignores, and uv 0.13.12 in the supply image. The fourth, the GitLab image's digest, is left out:
+      the entry states that the pipeline binds the rebuilt image by its digest and source commit, and
+      the digest value itself is not a fact a reader acts on — it changes with every rebuilt image and
+      is readable in the shipped `Dockerfile`.
 - [ ] 1.3 State what changed for each Change the census found missing. Done when
-  `bounded-result-keeps-native-failure`, `release-resumes-pending-worktree-sync`,
-  `release-unchanged-result`, `release-tag-from-version` and `published-release-history` each
-  have their observable effect in the entry, `published-release-history`'s bullet carries the
-  landed Change's four precisions, and the entry states the law by state, the copies run and the
-  open defects with their count. At `b3bfd7b73` the entry states the open-defect count; the law by
-  state and the test-ceiling line enter after the review of 2026-12-07. The copies run is still
-  owed: it is made after the landing, by a reader other than this lane's author, on the copy trees.
+      `bounded-result-keeps-native-failure`, `release-resumes-pending-worktree-sync`,
+      `release-unchanged-result`, `release-tag-from-version` and `published-release-history` each
+      have their observable effect in the entry, `published-release-history`'s bullet carries the
+      landed Change's four precisions, and the entry states the law by state, the copies run and the
+      open defects with their count. At `b3bfd7b73` the entry states the open-defect count; the law by
+      state and the test-ceiling line enter after the review of 2026-12-07. The copies run is still
+      owed: it is made after the landing, by a reader other than this lane's author, on the copy trees.
 - [x] 1.4 Record what the release upgrades from. Done when `ethos lane upgrade-from --json`
-  passes at the lane head against the committed `[release.upgrade_from]`, and the entry names the
-  release with its counts. Passed at `3e2e7e4da`: 15 subjects, 3 on `0.2.0-beta.13`, 9 on
-  `0.2.0-beta.12` and 2 selecting it alone.
+      passes at the lane head against the committed `[release.upgrade_from]`, and the entry names the
+      release with its counts. Passed at `3e2e7e4da`: 15 subjects, 3 on `0.2.0-beta.13`, 9 on
+      `0.2.0-beta.12` and 2 selecting it alone.
 - [x] 1.5 Declare the product's rehearsal peer. Done when `.ethos/release.toml` holds
-  `[release.rehearsal]` with `peer = "github"`, the lane's status reports no `release-binding`
-  gap, and the entry states the declaration. Committed at `93dddb835`; `ethos status` reports no
-  gap there.
+      `[release.rehearsal]` with `peer = "github"`, the lane's status reports no `release-binding`
+      gap, and the entry states the declaration. Committed at `93dddb835`; `ethos status` reports no
+      gap there.
 - [x] 1.6 Fill the release's fields in `defects/`. Done when
-  `bounded-result-drops-native-failure`, `cancellation-test-socket-bound-too-tight`,
-  `release-unchanged-reports-released` and
-  `proposal-ref-refused-for-merged-release-history` each read `state = "closed"` with
-  `fixed_in = "v0.2.0-beta.14"` and a sentence naming the repair as read at the head,
-  `release-ref-moved-outside-ethos` stays open with the reading that shows no repair landed,
-  every closed entry holds a `fixed_in`, no entry holds an empty `since`, and the
-  `known-defect-entries` reading names none as malformed. Read at `fa1afe1ef`: 93 entries, 17
-  closed and 76 open, none malformed, none with an empty `since`, and five naming
-  `v0.2.0-beta.14`.
+      `bounded-result-drops-native-failure`, `cancellation-test-socket-bound-too-tight`,
+      `release-unchanged-reports-released` and
+      `proposal-ref-refused-for-merged-release-history` each read `state = "closed"` with
+      `fixed_in = "v0.2.0-beta.14"` and a sentence naming the repair as read at the head,
+      `release-ref-moved-outside-ethos` stays open with the reading that shows no repair landed,
+      every closed entry holds a `fixed_in`, no entry holds an empty `since`, and the
+      `known-defect-entries` reading names none as malformed. Read at `fa1afe1ef`: 93 entries, 17
+      closed and 76 open, none malformed, none with an empty `since`, and five naming
+      `v0.2.0-beta.14`.
 - [ ] 1.7 Archive `supply-dompurify-3-5-1`. Done when its tasks 2.2 and 2.3 name their evidence
-  (the full proof of 2026-12-04 recorded in owner-words T-36 and the hosted qualifications it
-  names, since Attestation `bae08f60` is not in the current set), it stands under
-  `openspec/changes/archive`, and `openspec validate` passes. Its tasks are ticked and committed
-  at `126a59e78`; the archive commit follows the lane's last content commit and needs a full proof
-  at its own head.
+      (the full proof of 2026-12-04 recorded in owner-words T-36 and the hosted qualifications it
+      names, since Attestation `bae08f60` is not in the current set), it stands under
+      `openspec/changes/archive`, and `openspec validate` passes. Its tasks are ticked and committed
+      at `126a59e78`; the archive commit follows the lane's last content commit and needs a full proof
+      at its own head.
 
 ## 2. Acceptance
 
 - [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review
-  covers every changed path of the lane and each of its comments has a verdict.
+      covers every changed path of the lane and each of its comments has a verdict.
 - [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-  reads a path the lane changes. Done when none reports a finding on the committed head.
+      reads a path the lane changes. Done when none reports a finding on the committed head.
 - [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-  every gate that it runs on the committed head.
+      every gate that it runs on the committed head.
 - [x] 2.4 Write the step list of the release after this one, dated the day this Change was
-  prepared, with each step that this release taught. Steps 15 and 16 added to
-  `build/runtime/work/hardening/lane/due/beta-15-release.md` on 2026-12-07.
+      prepared, with each step that this release taught. Steps 15 and 16 added to
+      `build/runtime/work/hardening/lane/due/beta-15-release.md` on 2026-12-07.
 
 ## Lifecycle preconditions
 

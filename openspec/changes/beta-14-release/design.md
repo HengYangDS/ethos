@@ -69,25 +69,26 @@ Non-Goals:
    ceiling of Python tests in the shipped format-selection policy from 115,000 to 120,000
    line-equivalents and wrote no line. The 0.2.0-beta.12 entry stated the step before it among the
    shipped policy files that a governed repository does not observe; this entry does the same.
-6. **The correction of the previous entry is carried, not written twice.** `beta13-release-notes-
-   correction` is already archived on `dev` (2026-12-05), so this lane carries it and writes none of
-   its lines again; a second wording would give the two lanes a conflict in every line.
+6. **The correction of the previous entry is carried, not written twice.**
+   `beta13-release-notes-correction` is already archived on `dev` (2026-12-05), so this lane carries
+   it and writes none of its lines again; a second wording would give the two lanes a conflict in
+   every line.
 7. **The product declares its rehearsal peer in this lane.** Decisions 4 and 8 of
-`rehearsal-admission`: the table is read only by a runtime that contains that Change, and an older
-runtime reports it as an unknown key of the release binding. This lane is the first whose selected
+   `rehearsal-admission`: the table is read only by a runtime that contains that Change, and an older
+   runtime reports it as an unknown key of the release binding. This lane is the first whose selected
    runtime reads it. The reading at the tag's probe closes task 5.3 of that Change.
 8. **`itertools.batched` gets no line.** It replaces two hand-built loops with the same result; no
    user observes it.
 9. **The release's fields in `defects/` name a tag that this Change does not create.** As in
    `beta-13-release`, decision 4.
 10. **The reader reads the release head by its rule for a landing without product code.** As in
-`beta-13-release`, decision 5. The entry prints the result of the copies run on the candidate that
+    `beta-13-release`, decision 5. The entry prints the result of the copies run on the candidate that
     holds this release's last product change.
 11. **The release upgrades from 0.2.0-beta.13, and the binding records it.** As in
     `beta-13-release`, decision 6.
 12. **A second break: the release tag is derived from `VERSION`.** `release-tag-from-version` is
     archived at `0c26c60d5` and declares itself BREAKING: a release request that names no tag now
-creates the signed tag `v` followed by the committed version where an aligned mirror release used
+    creates the signed tag `v` followed by the committed version where an aligned mirror release used
     to validate without effect, and every release runs the tag and changelog policy, so a repository
     without a declared `v*` pattern or without the version in its changelog can no longer move a
     release ref tagless. Its own commit wrote no `[Unreleased]` line, so this lane writes it.

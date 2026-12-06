@@ -9,8 +9,8 @@ workaround = "Run the two tests outside the proof's concurrency; or land a chang
 Read on 2026-12-05 while proving lane `work/20261204-release-unchanged` at `04c673c8f`.
 
 Two full proofs failed at `unit-architecture` on the same two tests and on nothing else:
-`tests/unit/adapters/process/test_capture.py::test_nested_scope_cancels_all_registered_groups_with_
-one_budget` and `::test_cancellation_reaches_native_nox_pytest_worker`. Each raised
+`tests/unit/adapters/process/test_capture.py::test_nested_scope_cancels_all_registered_groups_with_one_budget`
+and `::test_cancellation_reaches_native_nox_pytest_worker`. Each raised
 `TimeoutError: timed out` at `connection.recv(1)` while waiting for a cancelled child's socket to
 reach end-of-file. Runs: 12:11 UTC (2 failed of 1157, 156 s) and 12:28 UTC (2 failed of 1155,
 163 s), both at `unit-architecture`, with the machine's load around 7-11.
@@ -50,6 +50,5 @@ This entry stays open: the bound change removes one cause and does not close the
 
 Scope: every lane whose full proof runs on a loaded host; the gate that blocks is
 `unit-architecture`.
-
 
 Read again on 2026-12-07 at the 0.2.0-beta.14 release head: the bound change is the last commit that touches either file, the entry above already records that two of three suite runs still failed under load after it, and the cause remains unproved, so this entry stays open across 0.2.0-beta.14.

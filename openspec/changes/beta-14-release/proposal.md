@@ -14,11 +14,12 @@ tagged.
   `observer-decoupling` carried it and is archived. What remains for this entry is the end of Python
   3.12 and 3.13 for ETHOS's own distribution, marked breaking.
 - Five Changes landed since the previous tag are not stated by `[Unreleased]` (census of
-  2026-12-06, two readers, `census-20261206.md`): four are archived — `bounded-result-keeps-native-
-  failure`, `release-resumes-pending-worktree-sync`, `release-unchanged-result` and
-  `release-tag-from-version` — and `published-release-history` is landed but not yet archived by
-  the session that owns it. Two breaks are unmarked in `[Unreleased]`: the end of Python 3.12 and
-  3.13, and the tag derived from `VERSION`. Four shipped configuration facts are unstated.
+  2026-12-06, two readers, `census-20261206.md`): four are archived —
+  `bounded-result-keeps-native-failure`, `release-resumes-pending-worktree-sync`,
+  `release-unchanged-result` and `release-tag-from-version` — and `published-release-history` is
+  landed but not yet archived by the session that owns it. Two breaks are unmarked in
+  `[Unreleased]`: the end of Python 3.12 and 3.13, and the tag derived from `VERSION`. Four shipped
+  configuration facts are unstated.
 - Five defects whose repairs have landed are still open, three of them from the four Changes above.
   `defects/proposal-ref-refused-for-merged-release-history` is closed by this lane in agreement with
   the session that landed `published-release-history` (its task 2.2).

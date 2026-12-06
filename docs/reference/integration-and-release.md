@@ -85,10 +85,9 @@ evidence of materialization, not source acceptance or a new authorization.
 For maintenance from a historical accepted base, select `ethos land --release --expect-head
 <source-head> --release-base <accepted-base>
 --release-head <current-main> --json`; the tag is `v` followed by the source's committed version.
-The source must
-belong to its native Work Lane, retain the exact accepted-base witness, and have current trusted
-signatures, introduced-range admission and a proof bound to the live holder's complete Lease
-generation. The base alone authorizes no new source. Only `--apply --authorize` creates the
+The source must belong to its native Work Lane, retain the exact accepted-base witness, and have
+current trusted signatures, introduced-range admission and a proof bound to the live holder's
+complete Lease generation. The base alone authorizes no new source. Only `--apply --authorize` creates the
 immutable signed tag; current accepted, candidate, release and maintenance branches remain asserted,
 never updated or synchronized. The checkout's branch roles must match current accepted policy.
 Publication uses the original completed tag plan and its exact proof and accepted-effect IDs, then

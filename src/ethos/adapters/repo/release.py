@@ -4,35 +4,38 @@ import json
 import shlex
 import tomllib
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from ethos.adapters.repo.attestation_set import read_attestation_set
-from ethos.adapters.repo.commit.admission import commit_policy_for_revision
-from ethos.adapters.repo.commit.admission import commit_policy_report
+from ethos.adapters.repo.commit.admission import (
+    commit_policy_for_revision,
+    commit_policy_report,
+)
 from ethos.adapters.repo.commit.integration import validate_replayed_commits
-from ethos.adapters.repo.commit.provenance import accepted_provenance
-from ethos.adapters.repo.commit.provenance import lane_creation_boundary
+from ethos.adapters.repo.commit.provenance import (
+    accepted_provenance,
+    lane_creation_boundary,
+)
 from ethos.adapters.repo.commit.signature import repaired_object_provenance
-from ethos.adapters.repo.git import committed_file_text
-from ethos.adapters.repo.git import current_branch
-from ethos.adapters.repo.git import current_tracked_head
-from ethos.adapters.repo.git import is_ancestor
-from ethos.adapters.repo.git import ref_head
-from ethos.adapters.repo.git import run_git
+from ethos.adapters.repo.git import (
+    committed_file_text,
+    current_branch,
+    current_tracked_head,
+    is_ancestor,
+    ref_head,
+    run_git,
+)
 from ethos.adapters.repo.git_effect_attestation import recover_plan
-from ethos.adapters.repo.git_object import observe_git_object
-from ethos.adapters.repo.git_object import zero_oid
-from ethos.contracts.branch.roles import load_branch_role_policy
-from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_text
-from ethos.contracts.outcome import present
-from ethos.contracts.outcome import require
-from ethos.contracts.paradigm.declaration import binding_path
-from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.adapters.repo.git_object import observe_git_object, zero_oid
+from ethos.contracts.branch.roles import (
+    load_branch_role_policy,
+    strict_branch_role_policy_from_release_text,
+)
+from ethos.contracts.outcome import present, require
+from ethos.contracts.paradigm.declaration import binding_path, load_repository_paradigm
 from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.value import mutable_json
-from ethos.repository.release.changelog import changelog_errors
-from ethos.repository.release.changelog import semver_from_text
+from ethos.repository.release.changelog import changelog_errors, semver_from_text
 from ethos.repository.release.configuration import release_config_from_text
 from ethos.repository.release.publication import publication_ref_role
 
@@ -168,7 +171,13 @@ def release_tag_policy(root: Path, head: str, name: str) -> dict[str, str]:
 
 
 def accepted_release_source(
-    root: Path, head: str, *, base: str = "", ref: str = "", old: str = "", new: str = ""
+    root: Path,
+    head: str,
+    *,
+    base: str = "",
+    ref: str = "",
+    old: str = "",
+    new: str = "",
 ) -> dict[str, object]:
     """Validate exact accepted content without claiming historical signatures."""
     policy = release_branch_policy(root)
@@ -324,7 +333,13 @@ def accepted_delivery_report(
 
 
 def release_ref_subject(
-    root: Path, *, ref: str, old: str, new: str, allow_identical: bool = False, base: str = ""
+    root: Path,
+    *,
+    ref: str,
+    old: str,
+    new: str,
+    allow_identical: bool = False,
+    base: str = "",
 ) -> str:
     """Require native release identity; callers separately admit proof and intent."""
     policy = release_branch_policy(root)
@@ -341,7 +356,10 @@ def release_ref_subject(
         release_tag_policy(root, head, ref.removeprefix("refs/tags/"))
     else:
         require(new == head, "release_source_not_current_accepted")
-        require(old == zero_oid(root) or is_ancestor(root, old, new), "release_not_fast_forward")
+        require(
+            old == zero_oid(root) or is_ancestor(root, old, new),
+            "release_not_fast_forward",
+        )
     accepted_release_source(
         root,
         head,
@@ -476,7 +494,10 @@ def immutable_tag_commit(root: Path, *, ref: str, old: str, new: str, allow_iden
     require(names == [ref.removeprefix("refs/tags/")], "release_tag_name_mismatch")
     named = load_repository_paradigm().names_private_address(message)
     require(not named, "release_tag_message_private_address")
-    require(old == zero_oid(root) or (allow_identical and old == new), "release_tag_immutable")
+    require(
+        old == zero_oid(root) or (allow_identical and old == new),
+        "release_tag_immutable",
+    )
     return str(source["peeled_commit"])
 
 

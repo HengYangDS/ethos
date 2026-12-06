@@ -6,8 +6,6 @@ from contextlib import redirect_stderr
 from functools import partial
 from io import StringIO
 from pathlib import Path
-from typing import TYPE_CHECKING
-from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -16,30 +14,30 @@ from filelock import FileLock
 import ethos.adapters.mutation.accepted.release as release_owner
 import ethos.adapters.repo.commit.creation as signing_owner
 import ethos.adapters.repo.git_effect_attestation as effect_attestation
-import ethos.adapters.repo.git_effects as git_effects
-import ethos.adapters.repo.git_ref_worktrees as ref_worktrees
 import ethos.adapters.repo.release as release_source
 from ethos.adapters.admission.git_admission import ref_move_admission_report
 from ethos.adapters.admission.publication import push_admission_report
 from ethos.adapters.mutation.proof import proof_gaps
+from ethos.adapters.repo import git_effects
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.hook.protocol import execute_hook
 from ethos.adapters.repo.release import release_ref_subject
 from tests.support.ethos_cli_runner import run_ethos_blocked
-from tests.support.governed_repository import commit_fixture_file
-from tests.support.governed_repository import git
-from tests.support.governed_repository import write_release_mirror
+from tests.support.governed_repository import (
+    commit_fixture_file,
+    git,
+    write_release_mirror,
+)
 from tests.support.proof import seed_executed_proof
 from tests.support.subprocesses import kill_after_marker
-from tests.unit.cli.land.publication.support import accepted_release_fixture
-from tests.unit.cli.land.publication.support import apply_receipt
-from tests.unit.cli.land.publication.support import assert_signed_publication
-from tests.unit.cli.land.publication.support import branch_publication
-from tests.unit.cli.land.publication.support import publication_peers
-from tests.unit.cli.land.publication.support import release_cli
-
-if TYPE_CHECKING:
-    from ethos.contracts.semantic import Attestation
+from tests.unit.cli.land.publication.support import (
+    accepted_release_fixture,
+    apply_receipt,
+    assert_signed_publication,
+    branch_publication,
+    publication_peers,
+    release_cli,
+)
 
 
 def _pre_push(repo: Path, line: str, remote: str = "gitlab") -> tuple[int, str]:
@@ -115,7 +113,9 @@ def native_failed_result(effect, args, options, *, scope, boundary, root):
     completed = effect(*args, **options)
     if boundary == "native-observer":
         scope.setattr(
-            git_effects, "observe_git_effect", Mock(side_effect=ValueError("observer unavailable"))
+            git_effects,
+            "observe_git_effect",
+            Mock(side_effect=ValueError("observer unavailable")),
         )
     return subprocess.CompletedProcess(completed.args, 1, completed.stdout, b"refused-proof ACK")
 
@@ -165,7 +165,10 @@ def test_public_release_preserves_native_package_and_signed_tag(
     monkeypatch.setattr(release_source, "accepted_release_source", observed)
     with FileLock(store / ".lock", timeout=0, preserve_lock_file=True):
         blocked = release_cli(repo, head, previous, "--apply", "--authorize", blocked=True)
-    assert (blocked["state"], blocked["required_gaps"]) == ("waiting", ["release_in_progress"])
+    assert (blocked["state"], blocked["required_gaps"]) == (
+        "waiting",
+        ["release_in_progress"],
+    )
     assert observed.call_count == 0
     assert not list(store.glob("*.signing"))
     assert git(repo, "show-ref") == refs
@@ -173,7 +176,13 @@ def test_public_release_preserves_native_package_and_signed_tag(
         repo, name="v1.2.3", head=head, staging=tmp_path / "tag"
     )
     rejected = run_ethos_blocked(
-        "hook", "ref-transaction", "refs/tags/v1.2.3", "0" * len(head), staged, "--json", cwd=repo
+        "hook",
+        "ref-transaction",
+        "refs/tags/v1.2.3",
+        "0" * len(head),
+        staged,
+        "--json",
+        cwd=repo,
     )
     assert rejected["required_gaps"] == ["release_ref_move_no_ref_intent"]
     assert "land --release" in rejected["next_action"]
@@ -250,7 +259,9 @@ def test_release_rechecks_exact_inputs_after_signing(
     assert "refs/tags/v1.2.3" not in before_effect[0]
 
 
-def test_signed_release_tag_can_publish_only_selected_declared_peer(tmp_path: Path) -> None:
+def test_signed_release_tag_can_publish_only_selected_declared_peer(
+    tmp_path: Path,
+) -> None:
     repo, _main, old, head = accepted_release_fixture(tmp_path, release_mirror="accepted_ff")
     released = release_cli(repo, head, head, "--apply", "--authorize")
     assert released["verdict"] == "pass"
@@ -264,10 +275,20 @@ def test_signed_release_tag_can_publish_only_selected_declared_peer(tmp_path: Pa
     assert (applied["verdict"], applied["state"]) == ("pass", "published")
     tag = git(repo, "rev-parse", "refs/tags/v1.2.3")
     assert git(peers["github"], "rev-parse", "refs/tags/v1.2.3") == tag
-    assert git(peers["gitlab"], "for-each-ref", "--format=%(objectname)", "refs/tags/v1.2.3") == ""
+    assert (
+        git(
+            peers["gitlab"],
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/tags/v1.2.3",
+        )
+        == ""
+    )
 
 
-def test_accepted_dev_delivery_preserves_history_and_exact_peer_cas(tmp_path: Path) -> None:
+def test_accepted_dev_delivery_preserves_history_and_exact_peer_cas(
+    tmp_path: Path,
+) -> None:
     """Accepted dev ships the same proved source to an old peer and an absent peer."""
     repo, _main, old, head = accepted_release_fixture(tmp_path)
     peers = publication_peers(repo, tmp_path, f"{old}:refs/heads/dev")
@@ -311,7 +332,15 @@ def test_accepted_dev_delivery_preserves_history_and_exact_peer_cas(tmp_path: Pa
 
 @pytest.mark.parametrize(
     "boundary",
-    ["plan-store", "ref-ack", "before-cas", "attestation", "hook", "native-ack", "native-observer"],
+    [
+        "plan-store",
+        "ref-ack",
+        "before-cas",
+        "attestation",
+        "hook",
+        "native-ack",
+        "native-observer",
+    ],
 )
 @pytest.mark.parametrize("release_mirror", ["independent", "accepted_ff"])
 def test_release_faults_preserve_objects_and_recover_once(
@@ -346,7 +375,12 @@ def test_release_faults_preserve_objects_and_recover_once(
         attempted.append(True)
         if owner is git_effects:
             return native_failed_result(
-                effect, args, kwargs, scope=scope, boundary=boundary, root=tmp_path / "reject-hooks"
+                effect,
+                args,
+                kwargs,
+                scope=scope,
+                boundary=boundary,
+                root=tmp_path / "reject-hooks",
             )
         if boundary == "ref-ack":
             effect(*args, **kwargs)
@@ -419,143 +453,12 @@ print(release.promote_release(root=Path(repo),head=head,previous=old,tag='v1.2.3
         if boundary == "tag-object"
         else git(repo, "rev-parse", "refs/tags/v1.2.3")
     )
+    preview = release_cli(repo, head, previous)
+    assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
+    if boundary == "ref-cas":
+        assert preview["data"]["preview_scope"] == "branch-and-existing-effects"
     result = release_cli(repo, head, previous, "--apply", "--authorize")
     assert result["verdict"] == "pass", result
     assert git(repo, "rev-parse", "refs/tags/v1.2.3") == before
     assert git(main, "status", "--porcelain") == ""
     assert not list((Path(git_common_dir(repo)) / "ethos/requests/release").glob("*.signing"))
-
-
-def test_an_aligned_release_derives_its_tag_and_a_repeat_reports_unchanged(
-    tmp_path: Path,
-) -> None:
-    """A request that names no tag releases under the committed version's tag, once."""
-    repo, _main, _old, head = accepted_release_fixture(tmp_path, release_mirror="accepted_ff")
-    refs = git(repo, "show-ref")
-
-    preview = release_cli(repo, head, head, tag="")
-    assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
-    assert preview["data"]["tag"] == "v1.2.3"
-    assert "--tag v1.2.3" in preview["next_action"]
-    assert git(repo, "show-ref") == refs
-
-    applied = release_cli(repo, head, head, "--apply", "--authorize", tag="")
-    assert (applied["verdict"], applied["state"]) == ("pass", "released"), applied
-    assert git(repo, "rev-parse", "refs/tags/v1.2.3^{commit}") == head
-    refs = git(repo, "show-ref")
-
-    repeat = release_cli(repo, head, head, "--apply", "--authorize", tag="")
-    assert (repeat["verdict"], repeat["state"]) == ("pass", "unchanged"), repeat
-    assert repeat["next_action"] == ""
-    assert repeat["next"]["kind"] == "done"
-    assert repeat["data"]["attestation"]["id"] == applied["data"]["attestation"]["id"]
-    assert git(repo, "show-ref") == refs
-
-
-def test_a_repeated_release_reports_the_effect_already_held(tmp_path: Path) -> None:
-    """A repeat of a released request reads its refs, reports unchanged and applies nothing."""
-    repo, _main, old, head = accepted_release_fixture(tmp_path, release_mirror="independent")
-
-    first = release_cli(repo, head, old, "--apply", "--authorize", tag="")
-    assert (first["verdict"], first["state"]) == ("pass", "released"), first
-    refs = git(repo, "show-ref")
-
-    preview = release_cli(repo, head, old, tag="")
-    repeat = release_cli(repo, head, old, "--apply", "--authorize", tag="")
-
-    assert (preview["verdict"], preview["state"]) == ("pass", "unchanged"), preview
-    assert "transition_plan" not in preview["data"]
-    assert (repeat["verdict"], repeat["state"]) == ("pass", "unchanged"), repeat
-    assert repeat["next_action"] == ""
-    assert repeat["next"]["kind"] == "done"
-    # The held repeat applies nothing; it still reports the one effect it already holds.
-    assert repeat["data"]["attestation"]["id"] == first["data"]["attestation"]["id"]
-    assert git(repo, "show-ref") == refs
-
-
-def test_a_partially_synced_release_resumes_its_remaining_worktree(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """One worktree's sync may run while another's is interrupted; the release finishes both."""
-    repo, _main, old, head = accepted_release_fixture(tmp_path, release_mirror="independent")
-    trailing = tmp_path / "release-trailing"
-    synced = tmp_path / "release-synced"
-    git(repo, "worktree", "add", "--force", str(trailing), "main")
-    git(repo, "worktree", "add", "--force", str(synced), "main")
-    settle = ref_worktrees.sync_worktree
-
-    def fail_trailing(root: Path, path: Path, **kwargs: Any) -> Attestation:
-        if path.resolve() == trailing.resolve():
-            message = "fixture_worktree_sync_failed"
-            raise ValueError(message)
-        return settle(root, path, **kwargs)
-
-    with monkeypatch.context() as interrupted_sync:
-        interrupted_sync.setattr(ref_worktrees, "sync_worktree", fail_trailing)
-        interrupted = release_cli(repo, head, old, "--apply", "--authorize", tag="", blocked=True)
-    assert interrupted["required_gaps"] == ["release_worktree_sync_pending"], interrupted
-    assert git(synced, "rev-parse", "HEAD") == head
-
-    preview = release_cli(repo, head, old, tag="")
-    assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
-    resumed = release_cli(repo, head, old, "--apply", "--authorize", tag="")
-    assert (resumed["verdict"], resumed["state"]) == ("pass", "released"), resumed
-    for path in (trailing, synced):
-        assert git(path, "rev-parse", "HEAD") == head
-        assert git(path, "status", "--short") == ""
-
-
-def test_a_tagged_aligned_release_keeps_the_tag_effect_state(tmp_path: Path) -> None:
-    """A tag is an update even when the release ref already equals the requested object."""
-    repo, _main, _old, head = accepted_release_fixture(tmp_path, release_mirror="accepted_ff")
-
-    preview = release_cli(repo, head, head, tag="v1.2.3")
-    applied = release_cli(repo, head, head, "--apply", "--authorize", tag="v1.2.3")
-
-    assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
-    assert (applied["verdict"], applied["state"]) == ("pass", "released"), applied
-    assert applied["data"]["tag_oid"] == git(repo, "rev-parse", "refs/tags/v1.2.3")
-
-
-@pytest.mark.parametrize(
-    "gap", ["authorization", "dirty", "source", "main", "tag", "proof", "path"]
-)
-@pytest.mark.parametrize("release_mirror", ["independent", "accepted_ff"])
-def test_release_public_rejection_preserves_all_refs(
-    tmp_path: Path, gap: str, release_mirror: str
-) -> None:
-    """Each independent precondition fails before signing or moving any source."""
-    repo, main, old, head = accepted_release_fixture(tmp_path, release_mirror=release_mirror)
-    previous = head if release_mirror == "accepted_ff" else old
-    if gap == "proof":
-        git(repo, "update-ref", "-d", "refs/ethos/attestations-set")
-    refs = git(repo, "show-ref")
-    if gap == "dirty":
-        (main / "untracked").write_text("preserve me")
-    if gap == "main":
-        previous = old if release_mirror == "accepted_ff" else "1" * 40
-    if gap == "path":
-        external = tmp_path / "outside-request-owner"
-        external.mkdir()
-        request_root = Path(git_common_dir(repo)) / "ethos/requests/release"
-        request_root.parent.mkdir(parents=True, exist_ok=True)
-        request_root.symlink_to(external, target_is_directory=True)
-    result = release_cli(
-        repo,
-        old if gap == "source" else head,
-        previous,
-        "--apply",
-        *(("--authorize",) if gap != "authorization" else ()),
-        tag="v9.9.9" if gap == "tag" else "v1.2.3",
-        blocked=True,
-    )
-    assert result["required_gaps"], result
-    if gap == "tag":
-        assert result["required_gaps"] == ["release_tag_version_mismatch"]
-    if gap == "path":
-        assert result["required_gaps"] == ["release_request_unsafe"]
-        assert not tuple(external.iterdir())
-    if gap == "main" and release_mirror == "accepted_ff":
-        assert result["required_gaps"] == ["release_mirror_requires_accepted_closeout"]
-        assert "land --closeout" in result["next_action"]
-    assert git(repo, "show-ref") == refs

@@ -1,29 +1,32 @@
 """Historical accepted bases authorize no new source without current release evidence."""
 
 from typing import TYPE_CHECKING
-from unittest.mock import Mock
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
 import ethos.adapters.mutation.accepted.release as release_owner
 import ethos.adapters.repo.git_effect_attestation as effect_attestation
-import ethos.adapters.repo.git_effects as git_effects
 import ethos.adapters.repo.release as release_source
-from ethos.adapters.repo.attestation_set import ATTESTATION_SET_REF
-from ethos.adapters.repo.attestation_set import read_attestation_set
-from ethos.adapters.repo.attestation_set import record_attestations
+from ethos.adapters.repo import git_effects
+from ethos.adapters.repo.attestation_set import (
+    ATTESTATION_SET_REF,
+    read_attestation_set,
+    record_attestations,
+)
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.proof.plan import PROOF_PREDICATES
 from tests.support.governed_repository import git
-from tests.unit.cli.land.publication.support import apply_receipt
-from tests.unit.cli.land.publication.support import branch_publication
-from tests.unit.cli.land.publication.support import maintenance_release_fixture
-from tests.unit.cli.land.publication.support import publication_peers
-from tests.unit.cli.land.publication.support import release_cli
+from tests.unit.cli.land.publication.support import (
+    apply_receipt,
+    branch_publication,
+    maintenance_release_fixture,
+    publication_peers,
+    release_cli,
+)
 from tests.unit.cli.land.test_release import native_failed_result
 
 if TYPE_CHECKING:
@@ -50,18 +53,25 @@ def test_public_maintenance_release_preserves_shared_trains(
     branches = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
     previous = git(main, "rev-parse", "HEAD")
     result = release_cli(
-        repo, head, previous, "--release-base", base, "--apply", "--authorize", tag="v1.2.4"
+        repo, head, previous, "--release-base", base, "--apply", "--authorize", tag=""
     )
-    assert result["verdict"] == "pass", result
+    assert (result["verdict"], result["data"]["tag"]) == ("pass", "v1.2.4"), result
     tag = git(repo, "rev-parse", "refs/tags/v1.2.4")
     assert git(repo, "cat-file", "-t", tag) == "tag"
     assert git(repo, "verify-tag", "refs/tags/v1.2.4") == ""
     assert git(repo, "rev-parse", "refs/tags/v1.2.4^{}") == head
     assert git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads") == branches
     repeated = release_cli(
-        repo, head, previous, "--release-base", base, "--apply", "--authorize", tag="v1.2.4"
+        repo,
+        head,
+        previous,
+        "--release-base",
+        base,
+        "--apply",
+        "--authorize",
+        tag="v1.2.4",
     )
-    assert repeated["verdict"] == "pass", repeated
+    assert (repeated["verdict"], repeated["state"]) == ("pass", "unchanged"), repeated
     assert git(repo, "rev-parse", "refs/tags/v1.2.4") == tag
     peers = publication_peers(
         repo, tmp_path, "refs/heads/main", "refs/heads/dev", "refs/heads/candidate/dev"
@@ -78,7 +88,7 @@ def test_public_maintenance_release_preserves_shared_trains(
     assert git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads") == branches
 
 
-@pytest.mark.parametrize("missing", ["proof", "lease", "renewed"])
+@pytest.mark.parametrize("missing", ["proof", "lease", "renewed", "identity"])
 def test_maintenance_requires_current_proof_and_live_holder(tmp_path, missing):
     """Historical acceptance cannot substitute for new-source proof or live coordination."""
     repo, main, base, head = maintenance_release_fixture(tmp_path)
@@ -95,7 +105,7 @@ def test_maintenance_requires_current_proof_and_live_holder(tmp_path, missing):
                 )
             ),
         )
-    else:
+    elif missing != "identity":
         branch = git(repo, "branch", "--show-current")
         current = leases_by_branch(repo)[branch]
         apply_lease_operation(
@@ -119,17 +129,18 @@ def test_maintenance_requires_current_proof_and_live_holder(tmp_path, missing):
         base,
         "--apply",
         "--authorize",
+        *(("--identity-transition",) if missing == "identity" else ()),
         tag="v1.2.4",
         blocked=True,
     )
     assert result["verdict"] == "block", result
-    assert result["required_gaps"] == (
-        ["proof_not_proven"]
-        if missing == "proof"
-        else ["proof_lease_generation_stale"]
-        if missing == "renewed"
-        else ["lease_actor_mismatch"]
-    )
+    assert result["required_gaps"] == [
+        {
+            "proof": "proof_not_proven",
+            "renewed": "proof_lease_generation_stale",
+            "identity": "release_maintenance_identity_transition",
+        }.get(missing, "lease_actor_mismatch")
+    ]
     assert git(repo, "show-ref") == refs
 
 
@@ -212,7 +223,9 @@ def test_maintenance_rejects_lease_renewal_during_compilation(tmp_path, monkeypa
     assert git(repo, "show-ref") == refs
 
 
-def test_maintenance_preview_admits_tag_only_release_without_effects(tmp_path: Path) -> None:
+def test_maintenance_preview_admits_tag_only_release_without_effects(
+    tmp_path: Path,
+) -> None:
     """A preview validates the maintenance release but leaves the tag-only plan to apply."""
     repo, main, base, head = maintenance_release_fixture(tmp_path, release_mirror="independent")
     refs = git(repo, "for-each-ref", "--format=%(refname) %(objectname)")

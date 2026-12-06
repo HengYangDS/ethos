@@ -18,7 +18,7 @@ reproduced in a fixture on 2026-12-01) and names its cause: the range of a new p
 counted from the remote's accepted branch.
 
 The accepted requirements say that every introduced commit carries an SSH signature. Only the
-requirement `Commit policy applies to exact introduced commit ranges` defines what _introduced_
+requirement `Commit policy applies to exact introduced commit ranges` defines what *introduced*
 means (read 2026-12-05: `openspec/specs/repository-governance/spec.md` 2835-2840; the phrase "every
 introduced commit" at 242, 249, 270 and 3417-3441 inherits that definition). An exemption stated
 beside that definition would leave the signature requirements literally true of the same commits
@@ -60,12 +60,13 @@ None.
 
 ## Impact
 
-- Code: `src/ethos/adapters/repo/commit/integration.py` — a creating update's baseline resolution
-  gains the release branch as an additional exclusion; `src/ethos/adapters/repo/commit/admission.py`
-  then sees the narrower range. `policy.release_branch` already exists
-  (`src/ethos/contracts/branch/roles.py:83`).
-- Tests: `tests/unit/adapters/repo/commit/test_admission.py`, with the conditions named in task
-  2.1, including an existing proposal ref whose range stays as it is.
+- Code: `src/ethos/adapters/repo/commit/integration.py` — a creating update of a proposal ref gains
+  the release branch as an additional exclusion beside its baseline, whichever baseline path it
+  takes; `src/ethos/adapters/repo/commit/admission.py` then sees the narrower range.
+  `policy.release_branch` already exists (`src/ethos/contracts/branch/roles.py:83`).
+- Tests: `tests/unit/adapters/repo/commit/test_release_exclusion.py`, with the conditions named in
+  task 2.1, including an existing proposal ref whose range stays as it is; the commit-range fixtures
+  it shares with `test_admission.py` move to `support.py` in the same package.
 - First consumer: the adopter `dmgr`. Its Change `release-line-reconciliation` task 3.3 previews
   the publication under a release that carries this Change.
 - Closes the defect entry `proposal-ref-refused-for-merged-release-history` when a release carries

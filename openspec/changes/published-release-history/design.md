@@ -22,7 +22,7 @@ The accepted specification states the obligation three times — "every introduc
 SSH signature" (`openspec/specs/repository-governance/spec.md` 238-245), the commit-and-hosted
 verification policy (266-271), and review projection (3417-3441) — and states once that reuse
 asserts no signature or later-policy compliance for pre-adoption history (3930-3951). The word
-_introduced_ is defined in exactly one place, the requirement `Commit policy applies to exact
+*introduced* is defined in exactly one place, the requirement `Commit policy applies to exact
 introduced commit ranges` (2835-2840), and the other occurrences inherit that definition.
 
 The other refusal of the same closeout — the identity reading of the release pre-state — belongs
@@ -49,7 +49,7 @@ Non-Goals:
 
 ### D1. The definition is repaired where the term is owned
 
-**Rests on:** the three signature requirements quantify over _introduced_ commits, and only the
+**Rests on:** the three signature requirements quantify over *introduced* commits, and only the
 range requirement defines the set. The repository's model-promotion rule
 (`docs/governance/product-design-contract.md` 197-206) requires the smallest affected model
 boundary to be promoted rather than an exception or a parallel truth added beside it.
@@ -58,7 +58,7 @@ boundary to be promoted rather than an exception or a parallel truth added besid
 release-line commits — the first draft of this Change; (b) amending each of the three signature
 requirements to name the exemption; (c) defining the term in its owner.
 
-**Chosen because:** (a) leaves _introduced_ wide, so "every introduced commit carries an SSH
+**Chosen because:** (a) leaves *introduced* wide, so "every introduced commit carries an SSH
 signature" stays literally true of the very commits that are not checked, and the specification
 would hold two answers; a reader cannot tell which one binds. (b) spreads one rule across four
 owners, three of whose bodies sit near the validation limit, and each amendment would have to
@@ -72,19 +72,27 @@ is still fully validated. Extending the exclusion to an existing ref is a possib
 evidence; it would join at the same seam by passing the release branch with the remote head, and it
 would require amending the fast-forward scenario. It is not built here.
 
-**Semantic owner and seam:** `src/ethos/adapters/repo/commit/integration.py`. The creating-update
-branch that selects `refs/remotes/<remote>/<policy.accepted_branch>` (296-303) also peels
-`refs/remotes/<remote>/<policy.release_branch>` — the field is declared at
-`src/ethos/contracts/branch/roles.py:83` — and passes that commit through the existing
-`additional_baseline_commits` argument of `_introduced_commit_revisions` (410-430, used today by
-the signature-repair path at 129). The function already documents its result as "oldest-first
-objects outside the exact admitted baseline prefixes", so the exclusion adds a third admitted
-baseline and changes no other parameter, return shape or ordering.
+**Semantic owner and seam:** `src/ethos/adapters/repo/commit/integration.py`. A helper beside the
+baseline resolution peels `refs/remotes/<remote>/<policy.release_branch>` — the field is declared at
+`src/ethos/contracts/branch/roles.py:83` — when the update creates a ref under the proposal prefix.
+`commit_range_admission_report` hands that commit to the range step (82-89), which passes it
+through the existing `additional_baseline_commits` argument of `_introduced_commit_revisions`
+(410-430, used today by the signature-repair path at 129). The function already documents its
+result as "oldest-first objects outside the exact admitted baseline prefixes", so the exclusion adds
+a third admitted baseline and changes no other parameter, return shape or ordering of that function.
+Because the exclusion is resolved apart from the baseline, every baseline path of a new proposal ref
+takes it: the declared remote's accepted ref (296-303) and a lane's accepted birth (330-334) alike;
+`_baseline` itself is unchanged.
 
 **Absent or unreadable release branch:** nothing is excluded and the whole range is enforced, which
-is today's behaviour. A stale remote-tracking ref narrows the exclusion in the same direction:
-commits the remote published after the last fetch are still refused. The exclusion can never be
-wider than what this repository actually holds.
+is today's behaviour.
+
+**Local-ref trust:** the exclusion reads the local remote-tracking ref, the same trust the baseline
+already places in `refs/remotes/<remote>/<policy.accepted_branch>`. A ref behind the remote narrows
+the exclusion: commits the remote published after the last fetch are still refused. A ref that
+holds more than the remote now publishes widens it: if the remote's release branch was rewound or
+rewritten after the last fetch, or the local ref was written by hand, the commits it still reaches
+are excluded too. This Change adds no fetch or remote read to close that gap.
 
 **Signer trust:** a commit that is not introduced receives no signature and no subject verdict,
 matching the accepted rule that reuse asserts nothing about pre-adoption history (3930-3951). The
@@ -131,7 +139,7 @@ and the design states exactly what moved:
   "revalidate nothing outside that range", and the trusted baseline.
 - Replaced: "newly introduced by one proposed Git ref update" by the two-clause definition;
   "commits already reachable from the trusted baseline" by "nothing outside that range", the same
-  set once _introduced_ is defined.
+  set once *introduced* is defined.
 - Not carried: "optional", the path `.ethos/workspace.toml`, "existing", "the paradigm's",
   "Git", "reinterpret".
 

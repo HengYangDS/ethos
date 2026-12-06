@@ -1,32 +1,29 @@
 """Historical accepted bases authorize no new source without current release evidence."""
 
 from typing import TYPE_CHECKING
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
+from unittest.mock import patch
 
 import pytest
 
 import ethos.adapters.mutation.accepted.release as release_owner
 import ethos.adapters.repo.git_effect_attestation as effect_attestation
+import ethos.adapters.repo.git_effects as git_effects
 import ethos.adapters.repo.release as release_source
-from ethos.adapters.repo import git_effects
-from ethos.adapters.repo.attestation_set import (
-    ATTESTATION_SET_REF,
-    read_attestation_set,
-    record_attestations,
-)
+from ethos.adapters.repo.attestation_set import ATTESTATION_SET_REF
+from ethos.adapters.repo.attestation_set import read_attestation_set
+from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.proof.plan import PROOF_PREDICATES
 from tests.support.governed_repository import git
-from tests.unit.cli.land.publication.support import (
-    apply_receipt,
-    branch_publication,
-    maintenance_release_fixture,
-    publication_peers,
-    release_cli,
-)
+from tests.unit.cli.land.publication.support import apply_receipt
+from tests.unit.cli.land.publication.support import branch_publication
+from tests.unit.cli.land.publication.support import maintenance_release_fixture
+from tests.unit.cli.land.publication.support import publication_peers
+from tests.unit.cli.land.publication.support import release_cli
 from tests.unit.cli.land.test_release import native_failed_result
 
 if TYPE_CHECKING:

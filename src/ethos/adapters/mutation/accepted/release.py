@@ -8,50 +8,47 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from filelock import FileLock, Timeout
+from filelock import FileLock
+from filelock import Timeout
 
-from ethos.adapters.actor import process_actor, process_issuer
-from ethos.adapters.mutation.accepted._selection import _Selection
+from ethos.adapters.actor import process_actor
+from ethos.adapters.actor import process_issuer
+from ethos.adapters.mutation.accepted._selection import ReleaseSelection
 from ethos.adapters.mutation.proof import proof_for_repository_transition
 from ethos.adapters.mutation.proof_validation import plan_from_statement
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.commit.creation import create_signed_tag
 from ethos.adapters.repo.commit.provenance import lane_creation_boundary
-from ethos.adapters.repo.git import (
-    current_branch,
-    current_tracked_head,
-    is_ancestor,
-    ref_head,
-)
+from ethos.adapters.repo.git import current_branch
+from ethos.adapters.repo.git import current_tracked_head
+from ethos.adapters.repo.git import is_ancestor
+from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git_effect_attestation import records
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
-from ethos.adapters.repo.git_effects import admit_git_effect, execute_git_effect
+from ethos.adapters.repo.git_effects import admit_git_effect
+from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_object import zero_oid
-from ethos.adapters.repo.git_ref_worktrees import (
-    sync_ref_worktrees,
-    worktree_index_gap,
-    worktree_sync_gap,
-    worktree_sync_pending,
-)
+from ethos.adapters.repo.git_ref_worktrees import sync_ref_worktrees
+from ethos.adapters.repo.git_ref_worktrees import worktree_index_gap
+from ethos.adapters.repo.git_ref_worktrees import worktree_sync_gap
+from ethos.adapters.repo.git_ref_worktrees import worktree_sync_pending
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
-from ethos.adapters.repo.release import (
-    accepted_release_source,
-    release_branch_policy,
-    release_checkout_gaps,
-    release_ref_subject,
-    release_tag_name,
-    release_tag_policy,
-)
-from ethos.adapters.repo.status.bindings import lease_generation, leases_by_branch
+from ethos.adapters.repo.release import accepted_release_source
+from ethos.adapters.repo.release import release_branch_policy
+from ethos.adapters.repo.release import release_checkout_gaps
+from ethos.adapters.repo.release import release_ref_subject
+from ethos.adapters.repo.release import release_tag_name
+from ethos.adapters.repo.release import release_tag_policy
+from ethos.adapters.repo.status.bindings import lease_generation
+from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.adapters.store.content_addressed import write_content_addressed
 from ethos.contracts.branch.roles import load_branch_role_policy
-from ethos.contracts.outcome import present, require
-from ethos.contracts.plan import (
-    GitEffect,
-    TransitionPlan,
-    git_effect_from_plan,
-)
+from ethos.contracts.outcome import present
+from ethos.contracts.outcome import require
+from ethos.contracts.plan import GitEffect
+from ethos.contracts.plan import TransitionPlan
+from ethos.contracts.plan import git_effect_from_plan
 
 if TYPE_CHECKING:
     from ethos.contracts.semantic import Attestation
@@ -66,7 +63,7 @@ def _release_paths(root: Path, branch: str) -> tuple[Path, ...]:
 
 
 def _observe(
-    selection: _Selection, *, apply: bool, authorized: bool, plan: TransitionPlan | None
+    selection: ReleaseSelection, *, apply: bool, authorized: bool, plan: TransitionPlan | None
 ) -> tuple[dict[str, object], Attestation, str, tuple[Path, ...], dict[str, str]]:
     """Read fresh source, proof, permission and linked-worktree preconditions."""
     root, head = selection.root, selection.head
@@ -137,7 +134,7 @@ def _observe(
     return accepted, proof, observed, paths, version
 
 
-def _validate_request_plan(selection: _Selection, plan: TransitionPlan) -> None:
+def _validate_request_plan(selection: ReleaseSelection, plan: TransitionPlan) -> None:
     """Re-derive complete permitted refs; a stored plan never grants broader effects."""
     effect = git_effect_from_plan(plan)
     require(
@@ -168,7 +165,7 @@ def _validate_request_plan(selection: _Selection, plan: TransitionPlan) -> None:
     )
 
 
-def _existing_plan(selection: _Selection) -> TransitionPlan | None:
+def _existing_plan(selection: ReleaseSelection) -> TransitionPlan | None:
     if not selection.stored.exists():
         return None
     payload = json.loads(selection.stored.read_text(encoding="utf-8"))
@@ -180,7 +177,7 @@ def _existing_plan(selection: _Selection) -> TransitionPlan | None:
 
 
 def _compile_plan(
-    selection: _Selection,
+    selection: ReleaseSelection,
     effect: GitEffect,
     accepted: dict[str, object],
     proof: Attestation,
@@ -216,7 +213,7 @@ def _compile_plan(
 
 
 def _prepare_plan(
-    selection: _Selection, accepted: dict[str, object], proof: Attestation
+    selection: ReleaseSelection, accepted: dict[str, object], proof: Attestation
 ) -> TransitionPlan:
     """Prepare exact native objects, then persist their single existing plan carrier."""
     root = selection.root
@@ -242,7 +239,7 @@ def _prepare_plan(
 
 
 def _execute(
-    selection: _Selection,
+    selection: ReleaseSelection,
     plan: TransitionPlan,
     paths: tuple[Path, ...],
     accepted: dict[str, object],
@@ -316,7 +313,7 @@ def promote_release(
                 "next_action": f"ethos status --root {shlex.quote(str(root))} --json",
                 "data": {"source": head, "previous": previous, "tag": ""},
             }
-    selection = _Selection(
+    selection = ReleaseSelection(
         root,
         head,
         previous,

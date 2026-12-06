@@ -3,19 +3,20 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from ethos.adapters.repo.git import current_branch, git_common_dir, ref_head
+from ethos.adapters.repo.git import current_branch
+from ethos.adapters.repo.git import git_common_dir
+from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git_object import zero_oid
-from ethos.adapters.repo.release import (
-    immutable_tag_commit,
-    release_branch_policy,
-    release_selection_command,
-)
-from ethos.contracts.plan import GitEffect, GitRefUpdate
+from ethos.adapters.repo.release import immutable_tag_commit
+from ethos.adapters.repo.release import release_branch_policy
+from ethos.adapters.repo.release import release_selection_command
+from ethos.contracts.plan import GitEffect
+from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.semantic import canonical_json_digest
 
 
 @dataclass(frozen=True)
-class _Selection:
+class ReleaseSelection:
     """One transient release request, not another lifecycle or policy carrier."""
 
     root: Path

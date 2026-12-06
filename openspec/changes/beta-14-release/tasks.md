@@ -57,8 +57,15 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review
-      covers every changed path of the lane and each of its comments has a verdict.
+- [x] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review
+      covers every changed path of the lane and each of its comments has a verdict. Read on
+      2026-12-07 by a reviewer that had not seen the lane, over `git diff dev...HEAD` at
+      `3991d9973`: 13 findings, none blocking, each answered in `be8063541`. Two stood and are
+      fixed there — task 1.6's evidence described the tree before the review reopened
+      `cancellation-test-socket-bound-too-tight`, and tasks 2.2 and 2.3 named each other's
+      recording commit. One does not hold: the entry's "938 modules drop `from __future__ import
+      annotations`" is the count of the same files present at `v0.2.0-beta.13` and absent here,
+      where 940 carried it and 4 do (two kept the import, two were added). The rest found nothing.
 - [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
       reads a path the lane changes. Done when none reports a finding on the committed head. Passed
       at `983bf162a`: `format_check`, `markdown_lint` (325 files), `prose` (325 files),

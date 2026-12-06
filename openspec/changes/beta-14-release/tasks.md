@@ -1,0 +1,63 @@
+# Tasks
+
+## 1. Release entry
+
+- [ ] 1.1 State the release in `VERSION` and `CHANGELOG.md`. Done when `VERSION` reads `0.2.0-beta.14`,
+      `[Unreleased]` has become the `0.2.0-beta.14` entry from the census of 2026-12-06 and this
+      lane's own reading, and `changelog_errors` reports nothing with `0.2.0-beta.14` as its target.
+- [ ] 1.2 Mark both breaks. Done when the end of Python 3.12 and 3.13 stands under Removed and the
+      tag derived from `VERSION` stands under Changed, each marked **BREAKING**, and the four shipped
+      configuration facts are either stated or left out with the reason recorded here.
+- [ ] 1.3 State what changed for each Change the census found missing. Done when
+      `bounded-result-keeps-native-failure`, `release-resumes-pending-worktree-sync`,
+      `release-unchanged-result`, `release-tag-from-version` and `published-release-history` each
+      have their observable effect in the entry, `published-release-history`'s bullet carries the
+      landed Change's four precisions, and the entry states the law by state, the copies run and the
+      open defects with their count.
+- [ ] 1.4 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes at
+      the lane head against the committed `[release.upgrade_from]`, and the entry names the release
+      with its counts.
+- [ ] 1.5 Declare the product's rehearsal peer. Done when `.ethos/release.toml` holds
+      `[release.rehearsal]` with `peer = "github"`, the lane's status reports no `release-binding`
+      gap, and the entry states the declaration.
+- [ ] 1.6 Fill the release's fields in `defects/`. Done when `bounded-result-drops-native-failure`,
+      `cancellation-test-socket-bound-too-tight`, `release-unchanged-reports-released` and
+      `proposal-ref-refused-for-merged-release-history` each read `state = "closed"` with
+      `fixed_in = "v0.2.0-beta.14"` and a sentence naming the repair as read at the head,
+      `release-ref-moved-outside-ethos` stays open with the reading that shows no repair landed,
+      every closed entry holds a `fixed_in`, no entry holds an empty `since`, and the
+      `known-defect-entries` reading names none as malformed.
+- [ ] 1.7 Archive `supply-dompurify-3-5-1`. Done when its tasks 2.2 and 2.3 name their evidence (the
+      full proof of 2026-12-04 recorded in owner-words T-36 and the hosted qualifications it names,
+      since Attestation `bae08f60` is not in the current set), it stands under
+      `openspec/changes/archive`, and `openspec validate` passes.
+
+## 2. Acceptance
+
+- [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review covers
+      every changed path of the lane and each of its comments has a verdict.
+- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a path the lane changes. Done when none reports a finding on the committed head.
+- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes every
+      gate that it runs on the committed head.
+- [ ] 2.4 Write the step list of the release after this one, dated the day this Change was prepared,
+      with each step that this release taught.
+
+## Lifecycle preconditions
+
+Not tasks. The lane opened only in this state, and the state still holds:
+
+- The build-isolation repair (`build-isolation-requires`, D-79b) is landed and published, and the
+  hosted CI on that `dev` (`c391427d7`) is green on both Forges.
+
+## Workflow follow-up
+
+- The reader's pass is repeated on the release head. No tag while a copy shows a new required gap or
+  a new refusal.
+- The release head is qualified on both Forges before the signed tag, and the tag decision goes to the
+  owner the day before the tag.
+- The probe of the release tag states the head's rehearsal; that reading closes task 5.3 of
+  `rehearsal-admission`, which the lane after the tag archives.
+- If a landing follows this lane before the tag, the entry is read against the diff from the release
+  head to the tag's head (decision 1).
+- The release audit is read again before the tag.

@@ -19,4 +19,4 @@ pass; what stays refused is the proposal ref of the one head that carries that h
 entry `forge-accepted-history-with-foreign-unsigned-commits` holds the neighbouring case of the
 accepted branch's own catch-up.
 
-Closed by 0.2.0-beta.14. Read at the release head: a new proposal ref excludes the commits that the declared remote's release branch reaches, read from `refs/remotes/<remote>/<release_branch>`; `src/ethos/adapters/repo/commit/integration.py` names them as `release_exclusion` in the range report and passes `^<release_exclusion>` into the refused probe's `git log` continuation, and `src/ethos/adapters/admission/publication.py` reads it back.
+Closed by 0.2.0-beta.14. Read at the release head: a new proposal ref excludes the commits that the declared remote's release branch reaches, read from `refs/remotes/<remote>/<release_branch>`; `src/ethos/adapters/repo/commit/integration.py` names them as `release_exclusion` in the range report, and `src/ethos/adapters/admission/publication.py` builds the `^<release_exclusion>` baseline that the refused probe's `git log` continuation carries.

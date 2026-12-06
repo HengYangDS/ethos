@@ -20,8 +20,9 @@
   `release-unchanged-result`, `release-tag-from-version` and `published-release-history` each
   have their observable effect in the entry, `published-release-history`'s bullet carries the
   landed Change's four precisions, and the entry states the law by state, the copies run and the
-  open defects with their count. The entry states all three at `b3bfd7b73`; the copies run is a
-  later step, made by a reader other than this lane's author on the copy trees.
+  open defects with their count. At `b3bfd7b73` the entry states the open-defect count; the law by
+  state and the test-ceiling line enter after the review of 2026-12-07. The copies run is still
+  owed: it is made after the landing, by a reader other than this lane's author, on the copy trees.
 - [x] 1.4 Record what the release upgrades from. Done when `ethos lane upgrade-from --json`
   passes at the lane head against the committed `[release.upgrade_from]`, and the entry names the
   release with its counts. Passed at `3e2e7e4da`: 15 subjects, 3 on `0.2.0-beta.13`, 9 on

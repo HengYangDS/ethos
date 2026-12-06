@@ -1,4 +1,9 @@
-"""Build-isolation-safe observation of one source build identity."""
+"""Build-isolation-safe observation of one source build identity.
+
+Every third-party module that this module loads, directly or through its imports, is declared in
+`[build-system] requires` or provided by that declaration's closure;
+`tests/architecture/test_build_requirements.py` refuses a build hook that breaks it.
+"""
 
 import tempfile
 from pathlib import Path

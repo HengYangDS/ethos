@@ -84,7 +84,8 @@ evidence of materialization, not source acceptance or a new authorization.
 
 For maintenance from a historical accepted base, select `ethos land --release --expect-head
 <source-head> --release-base <accepted-base>
---release-head <current-main> --tag v<source-version> --json`. The source must
+--release-head <current-main> --json`; the tag is `v` followed by the source's committed version.
+The source must
 belong to its native Work Lane, retain the exact accepted-base witness, and have current trusted
 signatures, introduced-range admission and a proof bound to the live holder's complete Lease
 generation. The base alone authorizes no new source. Only `--apply --authorize` creates the
@@ -95,10 +96,12 @@ obtains fresh admission independently for each peer.
 
 `ethos land --release --expect-head <accepted-head> --release-head <old-main>
 --json` previews selection of the exact current accepted source for an
-independent release branch. Add `--tag v<version>` for a declared signed annotated tag. Only
-`--apply --authorize` permits the effect. When `.ethos/release.toml` declares
-`[release] mirror = "accepted_ff"`, accepted closeout first aligns the protected branches. The same
-release command then uses `<accepted-head>` for both exact coordinates and creates the requested tag
+independent release branch and its signed annotated tag, `v` followed by the committed version.
+`--tag` asserts that name and refuses any other. A repeat whose branch and tag already hold the
+release reports `unchanged`. Only `--apply --authorize` permits the effect. When
+`.ethos/release.toml` declares `[release] mirror = "accepted_ff"`, accepted closeout first aligns
+the protected branches. The same
+release command then uses `<accepted-head>` for both exact coordinates and creates the version's tag
 without advancing either branch. A misaligned mirror directs the caller to accepted closeout. A
 release-tag hook without executor intent directs the caller to this exact release preview.
 

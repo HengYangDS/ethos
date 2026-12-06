@@ -6,13 +6,15 @@ See `proposal.md` — Why. This section names only the movers a derivation must 
 the candidate head `a306b6b74` on 2026-12-06.
 
 A release request reaches `promote_release` (`src/ethos/adapters/mutation/accepted/release.py`)
-with `head`, `previous`, an optional `tag` and an optional `base`. The function builds `_Selection`,
-whose `request()` is both the stored request's digest key and the `release_request` value in the plan
-facts. `_observe` runs `release_tag_policy` when the selection names a tag, requires a tag when
-`base` is set, and admits a preview only when a plan exists or the release ref still must move.
+with `head`, `previous`, an optional `tag` and an optional `base`. The function builds
+`_Selection`, whose `request()` is both the stored request's digest key and the `release_request`
+value in the plan facts. `_observe` runs `release_tag_policy` when the selection names a tag,
+requires a tag when `base` is set, and admits a preview only when a plan exists or the release ref
+still must move.
 `_prepare_plan` creates the signed tag through `create_signed_tag`; `_execute` runs the native CAS
-and keeps any pending linked-worktree sync explicit. `reserves_update` and `applies` decide the lock,
-the effect and the result word; `_held_attestation` returns the effect a held request already holds.
+and keeps any pending linked-worktree sync explicit. `reserves_update` and `applies` decide the
+lock, the effect and the result word; `_held_attestation` returns the effect a held request already
+holds.
 
 `release_tag_policy` (`src/ethos/adapters/repo/release.py`) already owns the naming rule: the tag
 must be declared by committed policy and must equal `v` followed by `committed_release_version`,
@@ -20,8 +22,8 @@ and the released head's changelog must name that version. Today a correct tag ca
 the check never produces the name.
 
 Three surfaces render or pass a tag today: the reference-transaction hook's next action
-(`release_selection_command`, at `src/ethos/adapters/admission/git_admission.py`), the hosted release
-job and the release journey, all with `--tag v<version>`; the guides
+(`release_selection_command`, at `src/ethos/adapters/admission/git_admission.py`), the hosted
+release job and the release journey, all with `--tag v<version>`; the guides
 `docs/guides/release-and-publication.md` and `docs/reference/integration-and-release.md` tell a
 reader to pass it. `release_publication` and the pre-push hook validate whatever tag exists through
 `release_tag_policy`; they never name one.
@@ -35,9 +37,9 @@ Design-level boundaries, beyond the proposal's scope:
 - The tag is part of the request's identity from the moment the selection exists; nothing downstream
   derives, defaults or restates it.
 - Non-goal: a per-repository naming template beyond the declared pattern. Every release declaration
-  read for D81 declares `v*`, and the derived form is `v` followed by the version; a template would
-  join at the paradigm release declaration, read by both the derivation and the check, and belongs to
-  a Change that needs it.
+  read for D81 declares `v*`, and the derived form is `v` followed by the version; a template
+  would join at the paradigm release declaration, read by both the derivation and the check, and
+  belongs to a Change that needs it.
 - Non-goal: removing `--tag`. It stays a declared assertion; removing it joins at the operation
   declaration and the hook's next action once no caller passes it.
 
@@ -71,8 +73,13 @@ being "a tag exists in the request" and becomes "the release ref still must move
 does not yet exist". A derived tag that exists, is trusted, peels to the released head and passes
 the policy check is the effect the request already produced; the result is `unchanged`, nothing is
 written, and `_held_attestation` reports the stored request's Attestation when it remains. A tag of
-that name at another object, or one that fails trust, blocks as today. `reserves_update` therefore
-loses its tag branch and keeps the ref-move fact alone.
+that name at another object, or one that fails trust, blocks as today.
+
+A held tag alone is not a finished release: a writer stopped after its ref transaction and before
+its effect Attestation leaves the tag in place and no record of it. So a stored request whose plan
+has no Attestation still applies, and the existing recovery records the effect it made; the
+Attestation the result reports and this condition are read once. `reserves_update` still decides
+only the lock, before any ref is read, and the preview reads the same `applies` as the result.
 
 **D5. Maintenance releases lose their separate tag rule.** Derivation runs before `_observe`, so a
 base release always carries a tag; `release_maintenance_tag_required` and its branch become
@@ -82,8 +89,8 @@ untouched.
 **D6. One derivation, no second reader.** `data.tag`, the stored request path, the plan facts, the
 effect updates and `create_signed_tag` all read the selection's tag. `release_selection_command`
 keeps rendering `--tag` when the selection has one, so a next action hands the reader the derived
-name as an assertion. `release_publication`, the pre-push hook and `release_ref_subject` keep calling
-`release_tag_policy` on whatever tag exists.
+name as an assertion. `release_publication`, the pre-push hook and `release_ref_subject` keep
+calling `release_tag_policy` on whatever tag exists.
 
 ## Risks / Trade-offs
 

@@ -1,9 +1,11 @@
 """Public integration crosses identity through explicit, independently bound effects."""
 
+import json
 import tomllib
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -33,7 +35,6 @@ from tests.support.proof import seed_executed_proof
 from tests.support.signature import repair_fixture_history
 
 if TYPE_CHECKING:
-    from pathlib import Path
     from typing import Any
 
 
@@ -291,6 +292,10 @@ def _interrupt_materialization(root, args, effect_args, head, key, target, plan)
     assert run_ethos_blocked(*effect_args, cwd=root)["verdict"] == "block"
     assert (target / "README.md").read_text() == "User work must survive recovery.\n"
     (target / "README.md").write_bytes(original)
+    if stage == "release":
+        # A release preview leaves its tag unsigned, so the request stored at apply is the plan.
+        stored = json.loads(Path(failed["data"]["request"]).read_text(encoding="utf-8"))
+        plan = TransitionPlan.model_validate(stored["plan"])
     original = records(root, plan)
     assert len(original) == 1
     return original[0].id

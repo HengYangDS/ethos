@@ -144,11 +144,21 @@ def declared_release_tag(root: Path, ref: str) -> bool:
     return bool(publication_ref_role(policy, ref, tags)[2])
 
 
+def _version_tag(version: str) -> str:
+    """Name the release tag of one version: the declared `v*` form."""
+    return f"v{version}"
+
+
+def release_tag_name(root: Path, head: str) -> str:
+    """Return the release tag that the committed version names for this head."""
+    return _version_tag(committed_release_version(root, head)["version"])
+
+
 def release_tag_policy(root: Path, head: str, name: str) -> dict[str, str]:
     """Bind a requested tag to exact committed declaration and native version."""
     require(declared_release_tag(root, f"refs/tags/{name}"), "release_tag_not_declared")
     version = committed_release_version(root, head)
-    require(name == f"v{version['version']}", "release_tag_version_mismatch")
+    require(name == _version_tag(version["version"]), "release_tag_version_mismatch")
     changelog = load_repository_paradigm().release.changelog
     if errors := changelog_errors(
         committed_file_text(root, head, changelog), target=version["version"]

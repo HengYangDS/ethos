@@ -3,9 +3,10 @@
 ### Requirement: Release tags preserve native product version authority
 
 ETHOS SHALL create the committed version's signed annotated tag through the existing Git effect,
-whether the release request names it or not. Independent release may advance its declared branch; an
-accepted mirror SHALL already be aligned and remain an assertion. Malformed, conflicting or untrusted
-inputs SHALL block. An existing package version SHALL NOT require a parallel VERSION carrier.
+whether the release request names it or not. Independent release may advance its declared branch;
+an accepted mirror SHALL already be aligned and remain an assertion. Malformed, conflicting or
+untrusted inputs SHALL block. An existing package version SHALL NOT require a parallel VERSION
+carrier.
 
 #### Scenario: Native package version owns release
 
@@ -25,8 +26,8 @@ inputs SHALL block. An existing package version SHALL NOT require a parallel VER
 
 #### Scenario: Tag or version conflicts
 
-- **WHEN** a named tag disagrees with the derived name, a tag of that name already exists without a
-  carried request, the source is divergent or lacks a trusted signature
+- **WHEN** a named tag disagrees with the derived name, a tag of that name already names another
+  object or lacks a trusted signature, or the source is divergent or lacks a trusted signature
 - **THEN** neither release nor tag ref changes
 
 #### Scenario: Accepted mirror creates a release tag
@@ -59,3 +60,6 @@ inputs SHALL block. An existing package version SHALL NOT require a parallel VER
 - **AND** an accepted tag object is reused without resigning
 - **AND** compensation reverses only changed refs and retains branch assertions
 - **AND** pending linked worktree synchronization remains explicit
+- **AND** a stored request whose effect has no Attestation yet applies again, so recovery records it
+- **AND** a repeat whose release ref and version tag already hold the release reports `unchanged`
+  and applies nothing

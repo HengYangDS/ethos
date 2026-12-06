@@ -23,8 +23,9 @@ cannot report `released` without a tag that names the version it shipped.
   validate without any effect now creates the derived signed tag. The same request produces a
   release object where it produced none before.
 - A repeat is `unchanged`: when the derived tag already exists, peels to the released head and
-  passes the existing trust and naming checks, the selection applies nothing and reports `unchanged`,
-  carrying the stored request's effect Attestation when ETHOS still holds it.
+  passes the existing trust and naming checks, the selection applies nothing and reports
+  `unchanged`, carrying the stored request's effect Attestation. A stored request that has no
+  Attestation yet was interrupted after its ref transaction, and recovery still finishes it.
 - A base (maintenance) release gets its tag the same way. The requirement that a base release name a
   tag then follows from derivation, so the check that refused a tagless base release is deleted
   together with the path that could reach it.

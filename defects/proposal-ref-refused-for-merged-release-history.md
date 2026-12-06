@@ -1,8 +1,8 @@
 +++
 title = "A proposal ref is refused when its Lane merged a peer's release-branch history that holds unsigned commits"
-state = "open"
+state = "closed"
 since = "v0.2.0-beta.12"
-fixed_in = ""
+fixed_in = "v0.2.0-beta.14"
 workaround = "none"
 +++
 
@@ -18,3 +18,5 @@ of the merged head and the delivery of the accepted branch and the release branc
 pass; what stays refused is the proposal ref of the one head that carries that history. The
 entry `forge-accepted-history-with-foreign-unsigned-commits` holds the neighbouring case of the
 accepted branch's own catch-up.
+
+Closed by 0.2.0-beta.14. Read at the release head: a new proposal ref excludes the commits that the declared remote's release branch reaches, read from `refs/remotes/<remote>/<release_branch>`; `src/ethos/adapters/repo/commit/integration.py` names them as `release_exclusion` in the range report and passes `^<release_exclusion>` into the refused probe's `git log` continuation, and `src/ethos/adapters/admission/publication.py` reads it back.

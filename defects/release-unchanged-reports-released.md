@@ -1,8 +1,8 @@
 +++
 title = "An aligned tagless `land --release` reports `released` although it changed nothing"
-state = "open"
+state = "closed"
 since = "v0.2.0-alpha.5"
-fixed_in = ""
+fixed_in = "v0.2.0-beta.14"
 workaround = "Release with `--tag v<version>`; the tag makes the effect real and writes the attestation. From `release-tag-from-version` on, the tag is derived and no workaround is needed."
 +++
 
@@ -36,3 +36,5 @@ that Change.
 Scope: 27 of the 29 governed repositories under `~/projects` declare `mirror = "accepted_ff"`, so
 every aligned mirror release reaches this path when it is run without a tag. No product code reads
 the `state` word; one test asserts it.
+
+Closed by 0.2.0-beta.14. Read at the release head: `_RELEASE_STATE` in `src/ethos/adapters/mutation/accepted/release.py` holds only the two applying pairs and every selection that applies nothing reports `unchanged`, in the preview and the apply alike, with no apply continuation.

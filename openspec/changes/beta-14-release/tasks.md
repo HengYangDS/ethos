@@ -52,8 +52,12 @@
 
 - [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when the review
       covers every changed path of the lane and each of its comments has a verdict.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a path the lane changes. Done when none reports a finding on the committed head.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a path the lane changes. Done when none reports a finding on the committed head. Read at
+      `983bf162a`: `format_check`, `markdown_lint` (325 files), `prose` (325 files),
+      `repository_hygiene`, `config_quality` (79 files) and `secrets` all pass. The ten test modules
+      that read the changed paths pass, 309 tests in 54 s, under `-n 2` at nice 15; measured wall
+      55.3 s, CPU 108.6 s (ratio 1.96), `ps` tree peak 200% with no two consecutive samples above it.
 - [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
       every gate that it runs on the committed head.
 - [x] 2.4 Write the step list of the release after this one, dated the day this Change was

@@ -1,8 +1,8 @@
 +++
 title = "The cancellation tests' two-second socket bound fails under a loaded proof host"
-state = "open"
+state = "closed"
 since = "v0.2.0-beta.13"
-fixed_in = ""
+fixed_in = "v0.2.0-beta.14"
 workaround = "Run the two tests outside the proof's concurrency; or land a change that reads the bound from `seconds(\"tool\")`."
 +++
 
@@ -50,3 +50,5 @@ This entry stays open: the bound change removes one cause and does not close the
 
 Scope: every lane whose full proof runs on a loaded host; the gate that blocks is
 `unit-architecture`.
+
+Closed by 0.2.0-beta.14. Read at the release head: the accepted connection and the end-of-file wait read `seconds("tool")` in `tests/support/subprocesses.py` (lines 35, 45 and 73) and `tests/unit/adapters/process/test_capture.py:358`, so one owner bounds the handshake and the wait.

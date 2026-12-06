@@ -1,8 +1,8 @@
 +++
 title = "A bounded result drops the native stderr that explains a failure"
-state = "open"
+state = "closed"
 since = "v0.2.0-alpha.5"
-fixed_in = ""
+fixed_in = "v0.2.0-beta.14"
 workaround = "Read the full result named by `bound.detail`; its entries keep `process_failure`."
 +++
 
@@ -20,3 +20,5 @@ result exceeds the budget.
 
 Repair: the Change `bounded-result-keeps-native-failure` keeps a bounded excerpt inline. The entry
 closes when that Change lands and a release carries it.
+
+Closed by 0.2.0-beta.14. Read at the release head: a bounded result keeps an inline excerpt of each entry's `process_failure` — its code, reason, command and first 20 output lines with the count left out — through `_failure_excerpt` in `src/ethos/result.py`, where `apply_payload_budget` attaches it whether the failure sits at the entry or under `bound.detail`.

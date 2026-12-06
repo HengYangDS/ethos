@@ -11,7 +11,7 @@
 
 ## 2. The repair
 
-- [ ] 2.1 Exclude, for a new proposal ref, the commits the declared remote's release branch
+- [x] 2.1 Exclude, for a new proposal ref, the commits the declared remote's release branch
       reaches. Done when a test admits a range whose only policy-breaking commits are published on
       that branch; a lane commit in the same range that breaks the policy is still refused; a commit
       reachable from no ref of the remote is still refused; an absent or unreadable release branch

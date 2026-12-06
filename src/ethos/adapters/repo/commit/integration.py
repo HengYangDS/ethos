@@ -59,15 +59,17 @@ def commit_range_admission_report(
         return report(
             state="blocked", required_gaps=[f"commit_range_proposed_unreadable:{proposed_head}"]
         )
-    baseline, baseline_ref, baseline_source, policy_ref, gap, repair, bridge_ref = _baseline(
-        repo,
-        target_ref=target_ref,
-        proposed_commit=proposed_commit,
-        remote_head=remote_head,
-        remote_name=remote_name,
-        trusted_baseline=trusted_baseline,
-        trusted_baseline_source=trusted_baseline_source,
-        native_zero=native_zero,
+    baseline, baseline_ref, baseline_source, policy_ref, gap, repair, bridge_ref, released = (
+        _baseline(
+            repo,
+            target_ref=target_ref,
+            proposed_commit=proposed_commit,
+            remote_head=remote_head,
+            remote_name=remote_name,
+            trusted_baseline=trusted_baseline,
+            trusted_baseline_source=trusted_baseline_source,
+            native_zero=native_zero,
+        )
     )
     report = partial(
         report,
@@ -87,6 +89,7 @@ def commit_range_admission_report(
         baseline=baseline,
         policy_ref=policy_ref,
         creation=remote_head == native_zero,
+        release_exclusion=released,
     )
     result = admit(repair)
     if bridge_ref and result["required_gaps"]:
@@ -107,6 +110,7 @@ def _admitted_range(
     baseline: str,
     policy_ref: str,
     creation: bool,
+    release_exclusion: str = "",
 ) -> dict[str, object]:
     """Admit the introduced objects outside the baseline and any completed repair prefix."""
     if repair is not None and repair["new"] == proposed_commit and not creation:
@@ -122,11 +126,14 @@ def _admitted_range(
             "signature_verification": "verified_native",
         }
     integration_baseline = str(repair["new"]) if repair is not None else baseline
+    excluded: tuple[str, ...] = (baseline,) if repair is not None else ()
+    if release_exclusion:
+        excluded += (release_exclusion,)
     revisions = _introduced_commit_revisions(
         repo,
         proposed_commit=proposed_commit,
         baseline_commit=integration_baseline,
-        additional_baseline_commits=(baseline,) if repair is not None else (),
+        additional_baseline_commits=excluded,
     )
     gap = "" if revisions is not None else f"commit_range_unreadable:{baseline}:{proposed_commit}"
     incumbent_revision = policy_ref or integration_baseline
@@ -259,8 +266,8 @@ def _baseline(
     trusted_baseline: str,
     trusted_baseline_source: str,
     native_zero: str,
-) -> tuple[str, str, str, str, str, dict[str, object] | None, str]:
-    """Resolve exact history, current peer policy and completed source-ref repair together.
+) -> tuple[str, str, str, str, str, dict[str, object] | None, str, str]:
+    """Resolve exact history, current peer policy, the release-line exclusion and repair together.
 
     An ancestral range consults repair provenance only after ordinary admission blocks,
     through the returned bridge ref; a non-ancestral range resolves it here.
@@ -280,6 +287,7 @@ def _baseline(
                 peer_gap or f"commit_range_trusted_baseline_required:{target_ref}",
                 None,
                 "",
+                "",
             )
         baseline = policy_ref if creation else peel_commit(root, remote_head)
         return (
@@ -290,9 +298,15 @@ def _baseline(
             "" if baseline else f"commit_range_remote_unreadable:{remote_head}",
             None,
             "",
+            "",
         )
     policy = load_branch_role_policy(root)
     branch = target_ref.removeprefix("refs/heads/")
+    release_exclusion = (
+        peel_commit(root, f"refs/remotes/{remote_name}/{policy.release_branch}")
+        if creation and branch.startswith(policy.proposal_branch_prefix)
+        else ""
+    )
     if creation:
         baseline_ref = trusted_baseline
         baseline_source = trusted_baseline_source or "explicit_trusted_baseline"
@@ -300,7 +314,16 @@ def _baseline(
             baseline_ref = f"refs/remotes/{remote_name}/{policy.accepted_branch}"
             baseline_source = "declared_remote_accepted_ref"
         if not baseline_ref:
-            return "", "", "", "", f"commit_range_trusted_baseline_required:{target_ref}", None, ""
+            return (
+                "",
+                "",
+                "",
+                "",
+                f"commit_range_trusted_baseline_required:{target_ref}",
+                None,
+                "",
+                "",
+            )
     else:
         baseline_ref, baseline_source = remote_head, "remote_head"
     baseline = peel_commit(root, baseline_ref)
@@ -311,7 +334,7 @@ def _baseline(
             if creation
             else f"commit_range_remote_unreadable:{remote_head}"
         )
-        return "", selected_ref, baseline_source, "", gap, None, ""
+        return "", selected_ref, baseline_source, "", gap, None, "", ""
     remote_prefix = f"refs/remotes/{remote_name}/"
     repair_ref = (
         f"refs/heads/{baseline_ref.removeprefix(remote_prefix)}"
@@ -331,11 +354,20 @@ def _baseline(
         proposal = branch.startswith(policy.proposal_branch_prefix) and not trusted_baseline
         birth = _accepted_lane_birth(root, proposed_commit) if proposal else ""
         if birth:
-            return birth, "", "native_lane_birth_accepted_provenance", "", "", None, ""
+            return birth, "", "native_lane_birth_accepted_provenance", "", "", None, "", ""
         gap = f"commit_range_trusted_baseline_not_ancestor:{baseline}:{proposed_commit}"
     else:
         gap = ""
-    return baseline, selected_ref, baseline_source, "", gap, repair, bridge_ref if ancestral else ""
+    return (
+        baseline,
+        selected_ref,
+        baseline_source,
+        "",
+        gap,
+        repair,
+        bridge_ref if ancestral else "",
+        release_exclusion,
+    )
 
 
 def _accepted_lane_birth(root: Path, proposed_commit: str) -> str:

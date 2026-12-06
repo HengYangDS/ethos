@@ -41,12 +41,14 @@
       `known-defect-entries` reading names none as malformed. Read at `fa1afe1ef`: 93 entries, 17
       closed and 76 open, none malformed, none with an empty `since`, and five naming
       `v0.2.0-beta.14`.
-- [ ] 1.7 Archive `supply-dompurify-3-5-1`. Done when its tasks 2.2 and 2.3 name their evidence
+- [x] 1.7 Archive `supply-dompurify-3-5-1`. Done when its tasks 2.2 and 2.3 name their evidence
       (the full proof of 2026-12-04 recorded in owner-words T-36 and the hosted qualifications it
       names, since Attestation `bae08f60` is not in the current set), it stands under
       `openspec/changes/archive`, and `openspec validate` passes. Its tasks are ticked and committed
       at `126a59e78`; the archive commit follows the lane's last content commit and needs a full proof
-      at its own head.
+      at its own head. Done at `3991d9973`: the Change sits at
+      `openspec/changes/archive/2026-12-06-supply-dompurify-3-5-1` with its six tasks ticked, and the
+      full proof at that head passed all 34 gates.
 
 ## 2. Acceptance
 

@@ -1322,8 +1322,8 @@ release_lane_birth_mismatch = { owner = "adapters.mutation" }
 release_live_lease_required = { owner = "adapters.mutation" }
 release_maintenance_accepted_evidence_changed = { owner = "adapters.repo" }
 release_maintenance_effect_invalid = { owner = "adapters.repo" }
+release_maintenance_identity_transition = { owner = "adapters.mutation" }
 release_maintenance_source_mismatch = { owner = "adapters.repo" }
-release_maintenance_tag_required = { owner = "adapters.mutation" }
 release_mirror_diverged = { owner = "adapters.mutation" }
 release_mirror_ref_move_no_ref_intent = { owner = "adapters.admission" }
 release_mirror_requires_accepted_closeout = { owner = "adapters.mutation" }

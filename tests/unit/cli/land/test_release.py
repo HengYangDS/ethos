@@ -190,8 +190,9 @@ def test_public_release_preserves_native_package_and_signed_tag(
         release_ref_subject(repo, ref="refs/tags/v9.9.9", old="0" * len(head), new=tag)
     assert (repo / "VERSION").exists() == (native_version == "VERSION")
     repeated = release_cli(repo, head, previous, "--apply", "--authorize")
-    assert repeated["verdict"] == "pass", repeated
-    assert observed.call_count == 5
+    assert (repeated["verdict"], repeated["state"]) == ("pass", "unchanged"), repeated
+    # The repeat finds its tag held: it reads the stored request and observes, replaying nothing.
+    assert observed.call_count == 4
     assert git(repo, "rev-parse", "refs/tags/v1.2.3") == tag
 
     peers = publication_peers(repo, tmp_path, f"{old}:refs/heads/main", object_format=object_format)
@@ -384,9 +385,8 @@ def test_release_faults_preserve_objects_and_recover_once(
     assert restored["verdict"] == "pass", restored
     if original_request is not None:
         assert stored.read_bytes() == original_request
-    assert sum(call.args[1:3] == ("tag", "-s") for call in signing.call_args_list) == bool(
-        request.keywords["tag"]
-    )
+    # Every request signs its version's tag exactly once, whether it named the tag or derived it.
+    assert sum(call.args[1:3] == ("tag", "-s") for call in signing.call_args_list) == 1
     assert git(repo, "rev-parse", "main") == head
     assert git(main, "status", "--porcelain") == ""
     assert not list((Path(git_common_dir(repo)) / "ethos/requests/release").glob("*.signing"))
@@ -426,27 +426,34 @@ print(release.promote_release(root=Path(repo),head=head,previous=old,tag='v1.2.3
     assert not list((Path(git_common_dir(repo)) / "ethos/requests/release").glob("*.signing"))
 
 
-def test_aligned_tagless_release_reports_unchanged_without_a_continuation(
+def test_an_aligned_release_derives_its_tag_and_a_repeat_reports_unchanged(
     tmp_path: Path,
 ) -> None:
-    """A selection that names no change reads as a validation, not as a release."""
+    """A request that names no tag releases under the committed version's tag, once."""
     repo, _main, _old, head = accepted_release_fixture(tmp_path, release_mirror="accepted_ff")
     refs = git(repo, "show-ref")
 
     preview = release_cli(repo, head, head, tag="")
-    applied = release_cli(repo, head, head, "--apply", "--authorize", tag="")
+    assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
+    assert preview["data"]["tag"] == "v1.2.3"
+    assert "--tag v1.2.3" in preview["next_action"]
+    assert git(repo, "show-ref") == refs
 
-    assert (preview["verdict"], preview["state"]) == ("pass", "unchanged"), preview
-    assert (applied["verdict"], applied["state"]) == ("pass", "unchanged"), applied
-    assert preview["next_action"] == ""
-    assert applied["next_action"] == ""
-    assert preview["next"]["kind"] == applied["next"]["kind"] == "done"
-    assert "attestation" not in applied["data"]
+    applied = release_cli(repo, head, head, "--apply", "--authorize", tag="")
+    assert (applied["verdict"], applied["state"]) == ("pass", "released"), applied
+    assert git(repo, "rev-parse", "refs/tags/v1.2.3^{commit}") == head
+    refs = git(repo, "show-ref")
+
+    repeat = release_cli(repo, head, head, "--apply", "--authorize", tag="")
+    assert (repeat["verdict"], repeat["state"]) == ("pass", "unchanged"), repeat
+    assert repeat["next_action"] == ""
+    assert repeat["next"]["kind"] == "done"
+    assert repeat["data"]["attestation"]["id"] == applied["data"]["attestation"]["id"]
     assert git(repo, "show-ref") == refs
 
 
-def test_a_repeated_tagless_release_reports_the_effect_already_held(tmp_path: Path) -> None:
-    """A repeat of a released request reads the ref, reports unchanged and applies nothing."""
+def test_a_repeated_release_reports_the_effect_already_held(tmp_path: Path) -> None:
+    """A repeat of a released request reads its refs, reports unchanged and applies nothing."""
     repo, _main, old, head = accepted_release_fixture(tmp_path, release_mirror="independent")
 
     first = release_cli(repo, head, old, "--apply", "--authorize", tag="")
@@ -523,11 +530,6 @@ def test_release_public_rejection_preserves_all_refs(
     if gap == "proof":
         git(repo, "update-ref", "-d", "refs/ethos/attestations-set")
     refs = git(repo, "show-ref")
-    if release_mirror == "accepted_ff" and gap == "main":
-        unchanged = release_cli(repo, head, head, "--apply", "--authorize", tag="")
-        assert unchanged["verdict"] == "pass", unchanged
-        assert "attestation" not in unchanged["data"]
-        assert git(repo, "show-ref") == refs
     if gap == "dirty":
         (main / "untracked").write_text("preserve me")
     if gap == "main":
@@ -548,6 +550,8 @@ def test_release_public_rejection_preserves_all_refs(
         blocked=True,
     )
     assert result["required_gaps"], result
+    if gap == "tag":
+        assert result["required_gaps"] == ["release_tag_version_mismatch"]
     if gap == "path":
         assert result["required_gaps"] == ["release_request_unsafe"]
         assert not tuple(external.iterdir())

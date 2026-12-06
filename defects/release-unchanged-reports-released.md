@@ -3,7 +3,7 @@ title = "An aligned tagless `land --release` reports `released` although it chan
 state = "open"
 since = "v0.2.0-alpha.5"
 fixed_in = ""
-workaround = "Release with `--tag v<version>`; the tag makes the effect real and writes the attestation."
+workaround = "Release with `--tag v<version>`; the tag makes the effect real and writes the attestation. From `release-tag-from-version` on, the tag is derived and no workaround is needed."
 +++
 
 Reported by the `proxy` session on 2026-12-04 while releasing openai-responses-proxy 8.0.2 on
@@ -26,6 +26,12 @@ tagless selection reports `unchanged` with no continuation. The same read also c
 released request: when the release ref already names the requested object, the result reports
 `unchanged` and applies nothing instead of replaying the stored plan. The entry closes when that
 change lands and a release carries it.
+
+Change `release-unchanged-result` corrected the word. Change `release-tag-from-version` removes
+the tagless path itself: a release request derives its tag from the committed version, so an
+aligned release creates that tag and reports `released`, and a repeat whose tag already holds the
+release reports `unchanged`. The entry stays open, with `fixed_in` empty, until a release carries
+that Change.
 
 Scope: 27 of the 29 governed repositories under `~/projects` declare `mirror = "accepted_ff"`, so
 every aligned mirror release reaches this path when it is run without a tag. No product code reads

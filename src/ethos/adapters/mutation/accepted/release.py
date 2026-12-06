@@ -5,6 +5,7 @@ import shlex
 import shutil
 import subprocess
 from contextlib import nullcontext
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -28,6 +29,7 @@ from ethos.adapters.repo.git_effect_attestation import records
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.git_effects import admit_git_effect
 from ethos.adapters.repo.git_effects import execute_git_effect
+from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.repo.git_object import zero_oid
 from ethos.adapters.repo.git_ref_worktrees import sync_ref_worktrees
 from ethos.adapters.repo.git_ref_worktrees import worktree_index_gap
@@ -39,6 +41,7 @@ from ethos.adapters.repo.release import release_branch_policy
 from ethos.adapters.repo.release import release_checkout_gaps
 from ethos.adapters.repo.release import release_ref_subject
 from ethos.adapters.repo.release import release_selection_command
+from ethos.adapters.repo.release import release_tag_name
 from ethos.adapters.repo.release import release_tag_policy
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -116,13 +119,23 @@ class _Selection:
         """Name whether this selection asks for any update: a ref move or a new tag."""
         return self.changes_ref or bool(self.tag)
 
+    def tag_held(self) -> bool:
+        """Name whether the tag already exists as a trusted annotated tag of this head."""
+        existing = ref_head(self.root, f"refs/tags/{self.tag}") if self.tag else ""
+        if not existing:
+            return False
+        tag = observe_git_object(self.root, existing, "annotated-tag")
+        return not tag["required_gaps"] and tag["peeled_commit"] == self.head
+
     def applies(self, observed: str) -> bool:
         """Name whether an effect is still to apply once the release ref reads `observed`.
 
-        A tag always applies. A tagless ref move applies unless the ref already names the
-        requested object, which a repeat of a released request finds held.
+        The release ref applies unless it already names the requested object, and the tag
+        applies unless it already exists at this head: a repeat finds both held.
         """
-        return self.reserves_update and (bool(self.tag) or observed != self.head)
+        return (self.changes_ref and observed != self.head) or (
+            bool(self.tag) and not self.tag_held()
+        )
 
     def effect(
         self, accepted_ref: str, tag_oid: str = "", *, include_tag: bool = True
@@ -179,9 +192,7 @@ def _observe(
     require(not apply or authorized, "authorization_required")
     lease = leases_by_branch(root).get(current_branch(root), {}) if selection.base else {}
     if selection.base:
-        require(
-            selection.tag and not selection.identity_transition, "release_maintenance_tag_required"
-        )
+        require(not selection.identity_transition, "release_maintenance_identity_transition")
         require(lane_creation_boundary(root, head) == selection.base, "release_lane_birth_mismatch")
         require(lease.get("lease_state") == "valid", "release_live_lease_required")
         require(
@@ -229,14 +240,16 @@ def _observe(
         # while another's has not. Only an index at a third object stays a stale binding.
         gap = worktree_index_gap(paths, selection.previous, head)
     require(not gap, "release_" + gap)
-    version = release_tag_policy(root, head, selection.tag) if selection.tag else {}
+    # A selection carries the tag `promote_release` derived; one without it only reaches here
+    # when the derivation failed, and deriving again raises that gap before any effect.
+    version = release_tag_policy(root, head, selection.tag or release_tag_name(root, head))
     preview = None
-    # A preview needs a stored plan or a branch move still to make; a requested tag alone is
-    # applied through `_prepare_plan`, so `applies` (which counts a tag) is not the condition here.
+    # A preview needs a stored plan or a branch move still to make, and an effect still to apply;
+    # a tag the request has not yet signed is applied through `_prepare_plan` alone.
     if (
         not apply
         and (plan is not None or selection.changes_ref)
-        and (selection.base or observed != head or selection.tag)
+        and (selection.base or selection.applies(observed))
     ):
         preview = plan or _compile_plan(
             selection,
@@ -390,12 +403,6 @@ def _execute(
 _RELEASE_STATE = {(True, True): "released", (True, False): "ready_to_release"}
 
 
-def _held_attestation(root: Path, plan: TransitionPlan | None) -> dict[str, object]:
-    """Return the effect a held request already holds, so a repeat can observe that evidence."""
-    existing = records(root, plan) if plan is not None else ()
-    return {"attestation": existing[0].model_dump(mode="json")} if existing else {}
-
-
 def promote_release(
     root: Path,
     *,
@@ -408,6 +415,11 @@ def promote_release(
     base: str = "",
 ) -> dict[str, object]:
     """Select an independent release or tag already aligned accepted-mirror content."""
+    # The committed version names the tag; a supplied one only asserts it. A failed derivation
+    # leaves the tag empty, and `_observe` raises its gap before any effect.
+    if not tag and head:
+        with suppress(OSError, ValueError):
+            tag = release_tag_name(root, head)
     selection = _Selection(
         root,
         head,
@@ -449,7 +461,14 @@ def promote_release(
                 pending != "worktree_status_unreadable",
                 "release_worktree_status_unreadable",
             )
-            applies = selection.applies(observed) or pending == "pending"
+            # A stored request whose effect has no Attestation yet was interrupted after its ref
+            # transaction; it applies again so recovery records the effect it already made.
+            held = records(root, plan) if plan is not None else ()
+            applies = (
+                selection.applies(observed)
+                or pending == "pending"
+                or (plan is not None and not held)
+            )
             data.update(
                 accepted=accepted, version=version, release_ref=selection.ref, observed=observed
             )
@@ -459,14 +478,16 @@ def promote_release(
                     preview_scope="branch-and-existing-effects" if plan else "branch-only",
                 )
             require(
-                plan is not None or not tag or not ref_head(root, f"refs/tags/{tag}"),
+                plan is not None
+                or selection.tag_held()
+                or not ref_head(root, f"refs/tags/{selection.tag}"),
                 "release_tag_already_exists",
             )
             if apply and applies:
                 plan = plan or _prepare_plan(selection, accepted, proof)
                 data.update(_execute(selection, plan, paths, accepted, proof))
-            else:
-                data.update(_held_attestation(root, plan))
+            elif held:
+                data["attestation"] = held[0].model_dump(mode="json")
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError, Timeout) as error:
         data["request"] = str(selection.stored) if selection.stored.exists() else ""
         if isinstance(error, ProcessExecutionError):

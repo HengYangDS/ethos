@@ -83,6 +83,7 @@ def test_an_isolated_build_environment_provides_every_module_the_hooks_import() 
         [
             sys.executable,
             "-I",
+            "-B",
             "-c",
             _CHILD,
             ROOT.as_posix(),

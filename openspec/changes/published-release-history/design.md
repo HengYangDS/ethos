@@ -84,6 +84,12 @@ Because the exclusion is resolved apart from the baseline, every baseline path o
 takes it: the declared remote's accepted ref (296-303) and a lane's accepted birth (330-334) alike;
 `_baseline` itself is unchanged.
 
+**Where the exclusion is visible:** the admission names it as `release_exclusion` in its report,
+beside `baseline_commit` and `baseline_source`, and leaves it empty when nothing is excluded. A
+refused probe's read-only continuation then narrows its own `git log` to
+`baseline_commit..proposed ^release_exclusion`, so the commits that command lists are exactly the
+ones admitted, and a reader can check the exclusion against the remote ref it names.
+
 **Absent or unreadable release branch:** nothing is excluded and the whole range is enforced, which
 is today's behaviour.
 

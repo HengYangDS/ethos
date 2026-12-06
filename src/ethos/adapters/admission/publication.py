@@ -272,10 +272,16 @@ def _ref_update_continuation(
             "Required intent-tree facts are unavailable, not an acceptance failure.",
             ("ls-tree", "-r", proposed, "--", "openspec/changes"),
         )
+    excluded = str(commits.get("release_exclusion") or "")
     return (
         "introduced_commits",
         "Inspect only the introduced range under its declared commit policy.",
-        ("log", "--format=fuller", f"{commits['baseline_commit']}..{proposed}"),
+        (
+            "log",
+            "--format=fuller",
+            f"{commits['baseline_commit']}..{proposed}",
+            *([f"^{excluded}"] if excluded else []),
+        ),
     )
 
 

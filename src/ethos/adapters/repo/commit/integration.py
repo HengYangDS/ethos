@@ -118,8 +118,9 @@ def _admitted_range(
     """Admit the introduced objects outside the baseline and every excluded prefix.
 
     The excluded prefixes are a completed repair's old baseline and, for a new proposal ref, the
-    declared remote's release branch.
+    declared remote's release branch, which the report names as `release_exclusion`.
     """
+    report = partial(report, release_exclusion=release_exclusion)
     if repair is not None and repair["new"] == proposed_commit and not creation:
         revisions = tuple(cast("Mapping[str, str]", repair["mapping"]).values())
         return {
@@ -470,6 +471,7 @@ def _range_report(
     baseline_commit: str = "",
     baseline_ref: str = "",
     baseline_source: str = "",
+    release_exclusion: str = "",
     policy_ref: str = "",
     policy: dict[str, object] | None = None,
     revisions: tuple[str, ...] = (),
@@ -489,6 +491,7 @@ def _range_report(
         "baseline_commit": baseline_commit,
         "baseline_ref": baseline_ref,
         "baseline_source": baseline_source,
+        "release_exclusion": release_exclusion,
         "policy_ref": policy_ref,
         "policy": policy,
         "revisions": list(revisions),

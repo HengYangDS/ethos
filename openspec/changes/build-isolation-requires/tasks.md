@@ -15,7 +15,7 @@
 
 - [x] 2.1 Build the wheel in isolation at the lane head. Done when `uv build --wheel` succeeds with
       the prepared Node supply and the wheel's version is the head's development version.
-- [ ] 2.2 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes every
+- [x] 2.2 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes every
       gate that it runs on the committed head.
 
 ## Workflow follow-up

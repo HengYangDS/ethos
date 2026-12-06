@@ -16,7 +16,9 @@
       range whose only policy-breaking commits are published on that branch; a lane commit in the
       same range that breaks the policy is still refused; a commit that neither the accepted ref
       nor the release branch reaches is still refused; an absent or unreadable release branch
-      leaves the range fully enforced; and an existing proposal ref's range is unchanged.
+      leaves the range fully enforced; an existing proposal ref's range is unchanged; and the
+      report names the excluded commit as `release_exclusion`, which a refused probe's read-only
+      `git log` also leaves out.
 - [ ] 2.2 Close the defect entry `proposal-ref-refused-for-merged-release-history`: its state
       becomes closed, `fixed_in` names the release that carries this Change, and the changelog
       records the admission. Done when the repository's documentation gates pass on the head. If

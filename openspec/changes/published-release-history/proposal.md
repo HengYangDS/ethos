@@ -62,8 +62,11 @@ None.
 
 - Code: `src/ethos/adapters/repo/commit/integration.py` — a creating update of a proposal ref gains
   the release branch as an additional exclusion beside its baseline, whichever baseline path it
-  takes; `src/ethos/adapters/repo/commit/admission.py` then sees the narrower range.
-  `policy.release_branch` already exists (`src/ethos/contracts/branch/roles.py:83`).
+  takes, and its report names that commit as `release_exclusion`;
+  `src/ethos/adapters/repo/commit/admission.py` then sees the narrower range.
+  `src/ethos/adapters/admission/publication.py` narrows a refused probe's read-only `git log` to the
+  same exclusion. `policy.release_branch` already exists
+  (`src/ethos/contracts/branch/roles.py:83`).
 - Tests: `tests/unit/adapters/repo/commit/test_release_exclusion.py`, with the conditions named in
   task 2.1, including an existing proposal ref whose range stays as it is; the commit-range fixtures
   it shares with `test_admission.py` move to `support.py` in the same package.

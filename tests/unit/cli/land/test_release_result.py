@@ -1,7 +1,8 @@
 """What a release reports: the tag it derives, and an effect already held or still owed."""
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -10,10 +11,8 @@ import ethos.adapters.mutation.accepted.release as release_owner
 import ethos.adapters.repo.git_ref_worktrees as ref_worktrees
 from ethos.adapters.repo.git import git_common_dir
 from tests.support.governed_repository import git
-from tests.unit.cli.land.publication.support import (
-    accepted_release_fixture,
-    release_cli,
-)
+from tests.unit.cli.land.publication.support import accepted_release_fixture
+from tests.unit.cli.land.publication.support import release_cli
 
 if TYPE_CHECKING:
     from ethos.contracts.semantic import Attestation

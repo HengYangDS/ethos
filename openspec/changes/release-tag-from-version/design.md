@@ -7,10 +7,10 @@ the candidate head `a306b6b74` on 2026-12-06.
 
 A release request reaches `promote_release` (`src/ethos/adapters/mutation/accepted/release.py`)
 with `head`, `previous`, an optional `tag` and an optional `base`. The function builds
-`_Selection`, whose `request()` is both the stored request's digest key and the `release_request`
-value in the plan facts. `_observe` runs `release_tag_policy` when the selection names a tag,
-requires a tag when `base` is set, and admits a preview only when a plan exists or the release ref
-still must move.
+`ReleaseSelection`, whose `request()` is both the stored request's digest key and the
+`release_request` value in the plan facts. `_observe` runs `release_tag_policy` when the selection
+names a tag, requires a tag when `base` is set, and admits a preview only when a plan exists or the
+release ref still must move.
 `_prepare_plan` creates the signed tag through `create_signed_tag`; `_execute` runs the native CAS
 and keeps any pending linked-worktree sync explicit. `reserves_update` and `applies` decide the
 lock, the effect and the result word; `_held_attestation` returns the effect a held request already
@@ -46,7 +46,7 @@ Design-level boundaries, beyond the proposal's scope:
 ## Decisions
 
 **D1. Derive at selection construction, not inside observation.** `promote_release` fills an empty
-`tag` from the committed version before it builds `_Selection`. The alternative — deriving in
+`tag` from the committed version before it builds `ReleaseSelection`. The alternative — deriving in
 `_observe` after the request digest is read — would give one release two request identities (the
 stored digest would key on `""`, the plan on the name), and `_existing_plan` would either miss its
 own request or find one whose facts disagree. Deriving earlier also means the effect, the plan facts

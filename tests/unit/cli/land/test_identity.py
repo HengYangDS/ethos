@@ -2,35 +2,36 @@
 
 import json
 import tomllib
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.mutation.landing as landing
 import ethos.adapters.repo.git_ref_worktrees as ref_worktrees
-from ethos.adapters.mutation import landing
+import ethos.adapters.repo.status.bindings as bindings
 from ethos.adapters.openspec.commitment import load_openspec_commitment
 from ethos.adapters.repo.git_effect_attestation import records
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.git_effects import admit_git_effect
-from ethos.adapters.repo.status import bindings
-from ethos.contracts.plan import (
-    GitEffect,
-    TransitionPlan,
-    compile_git_effect_plan,
-    git_effect_from_plan,
-)
+from ethos.contracts.plan import GitEffect
+from ethos.contracts.plan import TransitionPlan
+from ethos.contracts.plan import compile_git_effect_plan
+from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.semantic import Facts
-from tests.support.ethos_cli_runner import run_ethos, run_ethos_blocked
+from tests.support.ethos_cli_runner import run_ethos
+from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.fixture_signer import configure_fixture_signer
-from tests.support.governed_repository import (
-    commit_fixture_file,
-    git,
-    prepared_work_lane,
-)
-from tests.support.paradigm import LINKED_README, MIT_GRANT
-from tests.support.proof import declare_native_proof_checks, seed_executed_proof
+from tests.support.governed_repository import commit_fixture_file
+from tests.support.governed_repository import git
+from tests.support.governed_repository import prepared_work_lane
+from tests.support.paradigm import LINKED_README
+from tests.support.paradigm import MIT_GRANT
+from tests.support.proof import declare_native_proof_checks
+from tests.support.proof import seed_executed_proof
 from tests.support.signature import repair_fixture_history
 
 if TYPE_CHECKING:

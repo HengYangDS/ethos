@@ -21,11 +21,11 @@ The word has read that way since it shipped in v0.2.0-alpha.5 (d57837614); `git 
 --is-ancestor d57837614 v0.2.0-alpha.5` holds.
 
 The repair is in Change `release-unchanged-result` on `work/20261204-release-unchanged`: one
-predicate, `_Selection.reserves_update`, decides the lock, the effect and the word, and an aligned
-tagless selection reports `unchanged` with no continuation. The same read also covers a repeat of a
-released request: when the release ref already names the requested object, the result reports
-`unchanged` and applies nothing instead of replaying the stored plan. The entry closes when that
-change lands and a release carries it.
+predicate, `ReleaseSelection.reserves_update`, decides the lock, the effect and the word, and an
+aligned tagless selection reports `unchanged` with no continuation. The same read also covers a
+repeat of a released request: when the release ref already names the requested object, the result
+reports `unchanged` and applies nothing instead of replaying the stored plan. The entry closes when
+that change lands and a release carries it.
 
 Change `release-unchanged-result` corrected the word. Change `release-tag-from-version` removes
 the tagless path itself: a release request derives its tag from the committed version, so an

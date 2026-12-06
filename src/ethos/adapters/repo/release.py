@@ -4,38 +4,35 @@ import json
 import shlex
 import tomllib
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
+from typing import cast
 
 from ethos.adapters.repo.attestation_set import read_attestation_set
-from ethos.adapters.repo.commit.admission import (
-    commit_policy_for_revision,
-    commit_policy_report,
-)
+from ethos.adapters.repo.commit.admission import commit_policy_for_revision
+from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.commit.integration import validate_replayed_commits
-from ethos.adapters.repo.commit.provenance import (
-    accepted_provenance,
-    lane_creation_boundary,
-)
+from ethos.adapters.repo.commit.provenance import accepted_provenance
+from ethos.adapters.repo.commit.provenance import lane_creation_boundary
 from ethos.adapters.repo.commit.signature import repaired_object_provenance
-from ethos.adapters.repo.git import (
-    committed_file_text,
-    current_branch,
-    current_tracked_head,
-    is_ancestor,
-    ref_head,
-    run_git,
-)
+from ethos.adapters.repo.git import committed_file_text
+from ethos.adapters.repo.git import current_branch
+from ethos.adapters.repo.git import current_tracked_head
+from ethos.adapters.repo.git import is_ancestor
+from ethos.adapters.repo.git import ref_head
+from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_effect_attestation import recover_plan
-from ethos.adapters.repo.git_object import observe_git_object, zero_oid
-from ethos.contracts.branch.roles import (
-    load_branch_role_policy,
-    strict_branch_role_policy_from_release_text,
-)
-from ethos.contracts.outcome import present, require
-from ethos.contracts.paradigm.declaration import binding_path, load_repository_paradigm
+from ethos.adapters.repo.git_object import observe_git_object
+from ethos.adapters.repo.git_object import zero_oid
+from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_text
+from ethos.contracts.outcome import present
+from ethos.contracts.outcome import require
+from ethos.contracts.paradigm.declaration import binding_path
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.value import mutable_json
-from ethos.repository.release.changelog import changelog_errors, semver_from_text
+from ethos.repository.release.changelog import changelog_errors
+from ethos.repository.release.changelog import semver_from_text
 from ethos.repository.release.configuration import release_config_from_text
 from ethos.repository.release.publication import publication_ref_role
 

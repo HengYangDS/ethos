@@ -56,10 +56,18 @@
       reads a path the lane changes. Done when none reports a finding on the committed head. Read at
       `983bf162a`: `format_check`, `markdown_lint` (325 files), `prose` (325 files),
       `repository_hygiene`, `config_quality` (79 files) and `secrets` all pass. The ten test modules
-      that read the changed paths pass, 309 tests in 54 s, under `-n 2` at nice 15; measured wall
-      55.3 s, CPU 108.6 s (ratio 1.96), `ps` tree peak 200% with no two consecutive samples above it.
-- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate that it runs on the committed head.
+      that read the changed paths pass with the declared pytest configuration, 309 tests in 53 s,
+      under `-n 2` at nice 15; measured wall 54.2 s, CPU 106.5 s (ratio 1.96), `ps` tree peak 198%
+      with no two consecutive samples above 200%.
+- [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
+      every gate that it runs on the committed head. Passed at `0847f727f` from the lane's own
+      environment (`$L/.venv/bin/python -m ethos.cli`): `prove: observed`, and `lane status` reads
+      `pass ready`. Two findings came first and neither is a defect of this lane: the runtime
+      interpreter reported `gate_provider_source_mismatch` for nine gates because the shared runtime
+      was built at `c391427d7` while `src/`, `tools/`, `pyproject.toml` and `uv.lock` are unchanged
+      since that commit; and `repository-audit` read `.pytest_cache` at the root, a cache the
+      repository does not declare (`cache_dir` is under `build/`) that an earlier test run of mine
+      had written.
 - [x] 2.4 Write the step list of the release after this one, dated the day this Change was
       prepared, with each step that this release taught. Steps 15 and 16 added to
       `build/runtime/work/hardening/lane/due/beta-15-release.md` on 2026-12-07.

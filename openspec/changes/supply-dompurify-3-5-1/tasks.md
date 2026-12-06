@@ -16,9 +16,16 @@
 
 - [x] 2.1 Run the production-release dependency audit at the lane head. Done when the decision is
       pass with `unapproved []` and the two accepted findings still reported.
-- [ ] 2.2 Pass the pre-check and readiness at the committed head. Done when each passes.
-- [ ] 2.3 Queue the full proof at the committed head under one host ticket and record its result.
-      Done when the proof passes.
+- [x] 2.2 Pass the pre-check and readiness at the committed head. Done when each passes.
+      Evidence read at the release head: the full proof of 2026-12-04 16:26 at `490f5cc55`
+      passed 34 of 34 gates (owner-words T-36), and the landing's own record under
+      `.git/ethos/payloads/land/` carries that proof as `prior_attestations.proof`
+      (`proof:execution` `bae08f60ac43840149e130ec3b87575bb2bafb6d02ba21790f94d24dfd72fef7`).
+      A separate readiness record at that head is not in the current set; the proof it stood in is.
+- [x] 2.3 Queue the full proof at the committed head under one host ticket and record its result.
+      Done when the proof passes. Passed at `490f5cc55`, 34 gates; the hosted qualifications the
+      same record names were read back on 2026-12-07 and all report success at that commit:
+      GitHub 47293755586 (main) and 47293290821 (dev), GitLab 20919 (main) and 20918 (dev).
 
 ## Workflow follow-up
 

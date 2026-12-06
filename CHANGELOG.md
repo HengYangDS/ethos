@@ -12,6 +12,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0-beta.14] - 2026-12-08
+
+### Removed
+
+- **BREAKING**: ETHOS no longer runs on Python 3.12 or 3.13. The distribution declares
+  `requires-python` `>=3.14,<3.15`, where 0.2.0-beta.13 declared `>=3.12,<3.15`, and its source uses
+  syntax that exists only from Python 3.14, so an installer on an earlier interpreter refuses the
+  release. The repositories that ETHOS manages keep the versions that they declare, and the observer
+  that a native attempt supplies to them declares `Requires-Python: >=3.9` (see Fixed).
+
 ### Added
 
 - `ethos publish --observe-hosted --json` states a head's release rehearsal when
@@ -50,19 +60,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
-- ETHOS's own interpreter line is `>=3.14,<3.15`. The manifest, the lock and the ruff target move
-  to Python 3.14; the release suite repeats once on Linux x64 instead of at 3.12 and 3.13; host
-  conformance runs one leg per platform, so the full matrix and the push tier coincide; and 940
-  modules drop `from __future__ import annotations`, which 3.14's lazy annotations make redundant.
-  A consumer of the distribution installs this release under Python 3.14, and the repositories
-  ETHOS manages keep their own declared versions. The observer that a native attempt supplies for
-  a Python runtime report is an observer wheel derived from this one, with its own interpreter
-  line, so a session keeps the version its repository declares.
+- The manifest, the lock and the ruff target move to Python 3.14; the release suite repeats once on
+  Linux x64 instead of at 3.12 and 3.13; host conformance runs one leg per platform, so the full
+  matrix and the push tier coincide; and 940 modules drop `from __future__ import annotations`,
+  which 3.14's lazy annotations make redundant. A consumer of the distribution installs this release
+  under Python 3.14, and the repositories ETHOS manages keep their own declared versions. The
+  observer that a native attempt supplies for a Python runtime report is an observer wheel derived
+  from this one, with its own interpreter line, so a session keeps the version its repository
+  declares.
 - The format check and the pre-commit hook lay a repository's Python out at the repository's own
   Ruff target, and at the paradigm's declared default where the repository declares none; the
   target of the shipped settings, now `py314`, decides no other repository's layout.
-- `itertools.batched` replaces the two hand-built chunk loops in the Git attribute observation and
-  the trust-anchor verification.
 - The paradigm admits a path that already sits at its tool's canonical carrier, which it previously
   reported as a foreign configuration file.
 - The gate router reads a provider's signature as forward references, so a provider whose
@@ -70,6 +78,31 @@ historical bindings are governed by the [distribution specification](openspec/sp
   annotations; the fixture repositories seed the paradigm's formatter carriers at the paradigm's
   declared target instead of ETHOS's own, so a fixture that declares Python 3.12 no longer meets
   a py314 carrier from its own tree.
+- **BREAKING**: `ethos land --release` derives its tag from the committed version. A release request
+  that names no tag now creates the signed tag `v` followed by the version that `VERSION` holds,
+  where an aligned mirror release used to validate without any effect; a request that names a tag
+  keeps it only when it equals the derived name. Every release now runs the tag and changelog policy
+  that only a tagged release ran, so a repository that declares no `v*` tag pattern, or whose
+  changelog does not name the version, can no longer move a release ref without a tag. A repeat of a
+  release whose derived tag already exists at the released head reports `unchanged`.
+- A new proposal ref no longer counts the commits that its remote's release branch already holds.
+  When an update creates a proposal ref, the commits reachable from the declared remote's release
+  branch, read from the local `refs/remotes/<remote>/<release_branch>`, leave its introduced range
+  and receive no verdict; every other introduced commit, the lane's own included, is validated in
+  full. An adopter whose release branch holds history that its accepted branch never received
+  therefore no longer meets `commit_signature_missing` or `commit_subject_invalid` for those
+  commits. The range report names the excluded commit as `release_exclusion`, and a refused probe's
+  read-only `git log` continuation adds `^<release_exclusion>`. An existing proposal ref, a new ref
+  of another kind, and a remote without a readable release branch keep their whole range. The
+  exclusion trusts the local ref: one behind its remote narrows it, one that holds more than the
+  remote publishes widens it.
+- The shipped Ruff policy holds the two observer modules at `py39`
+  (`per-file-target-version`), so the layout and lint of the observer follow the interpreter line it
+  declares, and it ignores `TC001` to `TC003` for `src/ethos/application`, `src/ethos/contracts`,
+  `src/ethos/surface` and `src/ethos/adapters/repo/native_effect_attestation.py`, whose annotations
+  are read at run time. Both settings name ETHOS's own paths.
+- ETHOS's CI supply image moves uv from 0.13.10 to 0.13.12, and the GitLab pipeline binds the
+  rebuilt image by its digest and source commit.
 
 ### Fixed
 
@@ -90,6 +123,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
   belongs. The published release page keeps its original text and carries a correction appended
   on 2026-12-05. Read the tag's package files for the exact package set; this entry and the page
   no longer restate a package count.
+- `ethos land --release` reports `unchanged`, not `released`, when a tagless selection is already
+  aligned or repeats a released request, in the preview and the apply alike, and hands back no apply
+  continuation. A selection that names a tag or moves its release ref keeps `ready_to_release` and
+  `released`.
+- A release interrupted after its ref moved and before a linked worktree's index followed reports
+  `ready_to_release` again, and its recovery apply finishes the worktree sync and replays the
+  release's Attestation instead of reporting the release as done.
+- A result over its payload budget keeps, for each entry that carries a native process failure, an
+  inline excerpt: the failure's code, reason and command and its first 20 output lines, with the
+  count of the lines left out. The complete failure stays in `bound.detail`.
 
 ## [0.2.0-beta.13] - 2026-12-05
 

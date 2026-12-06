@@ -53,7 +53,10 @@ own request or find one whose facts disagree. Deriving earlier also means the ef
 and `data.tag` all carry one value.
 
 When `head` is empty the derivation is skipped and the existing `release_exact_coordinates_required`
-gap decides; a request that cannot be admitted must not fail on a version lookup first.
+gap decides; a request that cannot be admitted must not fail on a version lookup first. A head that
+names no version returns at once, blocked with the version owner's own gap
+(`release_version_source_missing`, `_ambiguous` or `_invalid`), before any request is stored. The
+derivation runs once: a failure is never retried downstream, so no selection runs without its tag.
 
 **D2. The check stays the check.** A new `release_tag_name(root, head)` returns `v` +
 `committed_release_version(root, head)["version"]`; `release_tag_policy` compares the named or
@@ -68,23 +71,28 @@ hand-supplied value unable to change what is released. Removing the option is a 
 once no caller passes it; doing it now would break three callers and the documentation for no
 behavioral gain.
 
-**D4. A tag that already exists is held, not replayed.** With a tag always present, `applies` stops
-being "a tag exists in the request" and becomes "the release ref still must move, or the derived tag
-does not yet exist". A derived tag that exists, is trusted, peels to the released head and passes
-the policy check is the effect the request already produced; the result is `unchanged`, nothing is
-written, and `_held_attestation` reports the stored request's Attestation when it remains. A tag of
-that name at another object, or one that fails trust, blocks as today.
+**D4. A release already made is held, not replayed.** With a tag always present, whether an effect
+applies stops being "the request names a tag". `promote_release` reads four facts once, after the
+release ref: whether the ref still must move, whether the existing tag is this release's admitted
+tag of `head`, whether a linked worktree still trails `head`, and whether the stored request (if
+any) has its effect Attestation. The tag check is the pre-push hook's own admission
+(`immutable_tag_commit`: trusted annotated object, exact header name, no private address), so a tag
+the hook would refuse to publish is never held. The release applies unless all four hold; the
+preview, the `release_tag_already_exists` refusal and the result word read that one value.
 
-A held tag alone is not a finished release: a writer stopped after its ref transaction and before
-its effect Attestation leaves the tag in place and no record of it. So a stored request whose plan
-has no Attestation still applies, and the existing recovery records the effect it made; the
-Attestation the result reports and this condition are read once. `reserves_update` still decides
-only the lock, before any ref is read, and the preview reads the same `applies` as the result.
+Two consequences follow. A held release reports `unchanged`, writes nothing and reports the stored
+request's Attestation. A stored request without an Attestation was stopped after its ref
+transaction, so it applies again and the existing recovery records the effect it made. Without a
+stored request, an existing tag is admissible only when the whole release is held: a tag at
+another object, or a held tag while the release ref still must move, blocks in the preview and the
+apply alike, because the request's effect creates the tag from nothing. `reserves_update` still
+decides only the lock, before any ref is read.
 
 **D5. Maintenance releases lose their separate tag rule.** Derivation runs before `_observe`, so a
-base release always carries a tag; `release_maintenance_tag_required` and its branch become
-unreachable and are deleted. The base path's lease, lane-birth and proof-generation checks stay
-untouched.
+base release always carries a tag, and the tag half of `release_maintenance_tag_required` becomes
+unreachable. Its other half, that a base release refuses an identity transition, stays, under the
+code that names it, `release_maintenance_identity_transition`. The base path's lease, lane-birth
+and proof-generation checks stay untouched.
 
 **D6. One derivation, no second reader.** `data.tag`, the stored request path, the plan facts, the
 effect updates and `create_signed_tag` all read the selection's tag. `release_selection_command`
@@ -105,6 +113,10 @@ calling `release_tag_policy` on whatever tag exists.
   it is re-prepared as a new request; a tagged in-flight request keeps its digest and resumes
   unchanged. A partial effect from an older tagged request still reads as held because its tag,
   head and policy check are the same.
+- [A repository without a declared `v*` tag pattern, or whose changelog does not name the version,
+  could make a tagless independent ref move] → it now blocks with `release_tag_not_declared` or the
+  changelog gap, like any tagged release. The paradigm already requires both of every releasing
+  repository.
 - [Every preview now reads the version] → one `ls-tree` and its blob reads on a path that already
   ran them for tagged releases and in the paradigm checks; not a hot path.
 - [A repository whose version was never bumped meets its own existing tag] → blocks with

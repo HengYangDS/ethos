@@ -21,7 +21,9 @@ cannot report `released` without a tag that names the version it shipped.
   so the two cannot disagree. A release now always runs the changelog check that policy owns.
 - **BREAKING** for a release request that named no tag: an aligned mirror release that used to
   validate without any effect now creates the derived signed tag. The same request produces a
-  release object where it produced none before.
+  release object where it produced none before. Every release also runs the tag policy that only a
+  tagged release ran: a repository without a declared `v*` tag pattern, or whose changelog does not
+  name the version, can no longer make a tagless ref move.
 - A repeat is `unchanged`: when the derived tag already exists, peels to the released head and
   passes the existing trust and naming checks, the selection applies nothing and reports
   `unchanged`, carrying the stored request's effect Attestation. A stored request that has no

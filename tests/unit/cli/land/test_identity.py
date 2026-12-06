@@ -2,36 +2,35 @@
 
 import json
 import tomllib
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
-import ethos.adapters.mutation.landing as landing
 import ethos.adapters.repo.git_ref_worktrees as ref_worktrees
-import ethos.adapters.repo.status.bindings as bindings
+from ethos.adapters.mutation import landing
 from ethos.adapters.openspec.commitment import load_openspec_commitment
 from ethos.adapters.repo.git_effect_attestation import records
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.git_effects import admit_git_effect
-from ethos.contracts.plan import GitEffect
-from ethos.contracts.plan import TransitionPlan
-from ethos.contracts.plan import compile_git_effect_plan
-from ethos.contracts.plan import git_effect_from_plan
+from ethos.adapters.repo.status import bindings
+from ethos.contracts.plan import (
+    GitEffect,
+    TransitionPlan,
+    compile_git_effect_plan,
+    git_effect_from_plan,
+)
 from ethos.contracts.semantic import Facts
-from tests.support.ethos_cli_runner import run_ethos
-from tests.support.ethos_cli_runner import run_ethos_blocked
+from tests.support.ethos_cli_runner import run_ethos, run_ethos_blocked
 from tests.support.fixture_signer import configure_fixture_signer
-from tests.support.governed_repository import commit_fixture_file
-from tests.support.governed_repository import git
-from tests.support.governed_repository import prepared_work_lane
-from tests.support.paradigm import LINKED_README
-from tests.support.paradigm import MIT_GRANT
-from tests.support.proof import declare_native_proof_checks
-from tests.support.proof import seed_executed_proof
+from tests.support.governed_repository import (
+    commit_fixture_file,
+    git,
+    prepared_work_lane,
+)
+from tests.support.paradigm import LINKED_README, MIT_GRANT
+from tests.support.proof import declare_native_proof_checks, seed_executed_proof
 from tests.support.signature import repair_fixture_history
 
 if TYPE_CHECKING:
@@ -70,7 +69,14 @@ def test_identity_transition_is_explicit_and_target_scoped(
     configure_fixture_signer(work, own=tmp_path)
     old = git(repo, "rev-parse", "HEAD")
     assert git(fixture.candidate, "rev-parse", "HEAD") == old
-    git(repo, "-c", f"core.hooksPath={tmp_path / 'fixture-hooks'}", "branch", "main", old)
+    git(
+        repo,
+        "-c",
+        f"core.hooksPath={tmp_path / 'fixture-hooks'}",
+        "branch",
+        "main",
+        old,
+    )
     release_checkout = tmp_path / "repo-main"
     if interrupt == "release":
         git(repo, "worktree", "add", release_checkout.as_posix(), "main")
@@ -172,15 +178,28 @@ def test_identity_transition_is_explicit_and_target_scoped(
 
 
 def _release_repaired_acceptance(
-    root: Path, temporary: Path, historical_head: str, accepted_id: str, release_head: str
+    root: Path,
+    temporary: Path,
+    historical_head: str,
+    accepted_id: str,
+    release_head: str,
 ) -> None:
     """Repair, prove and release while preserving the original accepted witness."""
     head = repair_fixture_history(
-        root, temporary / "identity-before.bundle", corrections={historical_head: {"resign": True}}
+        root,
+        temporary / "identity-before.bundle",
+        corrections={historical_head: {"resign": True}},
     )
     run_ethos("prove", "--execute", "--expect-head", head, "--json", cwd=root)
     current = run_ethos(
-        "land", "--closeout", "--expect-head", head, "--candidate-head", head, "--json", cwd=root
+        "land",
+        "--closeout",
+        "--expect-head",
+        head,
+        "--candidate-head",
+        head,
+        "--json",
+        cwd=root,
     )
     update = current["data"]["accepted_update"]
     assert update["attestation"].get("id") == accepted_id
@@ -267,7 +286,9 @@ def _interrupt_materialization(root, args, effect_args, head, key, target, plan)
 
     with pytest.MonkeyPatch.context() as context:
         context.setattr(
-            landing if stage == "candidate" else ref_worktrees, "sync_worktree", fail_sync
+            landing if stage == "candidate" else ref_worktrees,
+            "sync_worktree",
+            fail_sync,
         )
         failed = run_ethos_blocked(*effect_args, cwd=root)
         suffix = "pending" if stage == "release" else "failed"
@@ -279,7 +300,10 @@ def _interrupt_materialization(root, args, effect_args, head, key, target, plan)
     detail = pending["data"].get(key, pending["data"])
     expected = "ready_to_release" if stage == "release" else f"{stage}_materialization_pending"
     assert detail.get("state", pending["state"]) == expected, pending["required_gaps"]
-    for flag in ("--expect-head", "--release-head" if stage == "release" else "--candidate-head"):
+    for flag in (
+        "--expect-head",
+        "--release-head" if stage == "release" else "--candidate-head",
+    ):
         assert f"{flag} {args[args.index(flag) + 1]}" in pending["next_action"]
     assert git(target, "status", "--short")
     denied = run_ethos_blocked(*args, "--identity-transition", "--apply", cwd=root)
@@ -375,7 +399,11 @@ def _assert_identity_operation_scope(root: Path, payload: dict[str, Any]) -> Non
             "agent:test:case:other",
             "repository_identity_transition_authority_mismatch",
         ),
-        (("policy", "execution_branch"), "work/other", "git_effect_lease_branch_mismatch"),
+        (
+            ("policy", "execution_branch"),
+            "work/other",
+            "git_effect_lease_branch_mismatch",
+        ),
         (
             ("facts", "values", "lease_generation", "generation"),
             0,
@@ -402,7 +430,8 @@ def _assert_identity_operation_scope(root: Path, payload: dict[str, Any]) -> Non
             admit_git_effect(root, rebuild(altered))
     with pytest.raises(ValueError, match="repository_identity_transition_authority_mismatch"):
         admit_git_effect(
-            root, rebuild(payload, commitment.model_copy(update={"acceptance": ("unaccepted",)}))
+            root,
+            rebuild(payload, commitment.model_copy(update={"acceptance": ("unaccepted",)})),
         )
     with pytest.MonkeyPatch.context() as context:
         context.setenv("ETHOS_ACTOR", "agent:test:case:other")

@@ -62,7 +62,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 - The manifest, the lock and the ruff target move to Python 3.14; the release suite repeats once on
   Linux x64 instead of at 3.12 and 3.13; host conformance runs one leg per platform, so the full
-  matrix and the push tier coincide; and 940 modules drop `from __future__ import annotations`,
+  matrix and the push tier coincide; and 938 modules drop `from __future__ import annotations`,
   which 3.14's lazy annotations make redundant. A consumer of the distribution installs this release
   under Python 3.14, and the repositories ETHOS manages keep their own declared versions. The
   observer that a native attempt supplies for a Python runtime report is an observer wheel derived
@@ -103,6 +103,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   are read at run time. Both settings name ETHOS's own paths.
 - ETHOS's CI supply image moves uv from 0.13.10 to 0.13.12, and the GitLab pipeline binds the
   rebuilt image by its digest and source commit.
+- The shipped format-selection policy moves the ceiling of Python tests from 115,000 to 120,000
+  line-equivalents. A governed repository observes neither number: the source budget judges a
+  repository by the policy file of its own tree, so this one is ETHOS's own.
 
 ### Fixed
 
@@ -134,18 +137,24 @@ historical bindings are governed by the [distribution specification](openspec/sp
   inline excerpt: the failure's code, reason and command and its first 20 output lines, with the
   count of the lines left out. The complete failure stays in `bound.detail`.
 - 0.2.0-beta.14 upgrades from 0.2.0-beta.13 and 0.2.0-beta.12. `ethos lane upgrade-from` reads 15
-  subjects on the releasing host: 3 pin 0.2.0-beta.13 on their accepted branch, 9 pin 0.2.0-beta.12
-  and 2 select it alone. The release binding records both under `[release.upgrade_from]` as
+  subjects on the releasing host: 3 pin 0.2.0-beta.13 on their accepted branch, 9 pin 0.2.0-beta.12,
+  2 select 0.2.0-beta.12 alone, and 1 still pins 0.2.0-beta.11 while selecting 0.2.0-beta.13. The
+  release binding records the two it upgrades from under `[release.upgrade_from]` as
   `attested-main`. The release keeps result schema 3.
 - Known open defects are kept in `defects/`, one file each, with the earliest release known to have
-  the defect and its workaround: 76 are open at this release's head, and four close with this
-  release — `bounded-result-drops-native-failure`,
-  `cancellation-test-socket-bound-too-tight`, `release-unchanged-reports-released` and
-  `proposal-ref-refused-for-merged-release-history` — each with the repair read at the release head.
+  the defect and its workaround: 77 are open at this release's head, and three close with this
+  release — `bounded-result-drops-native-failure`, `release-unchanged-reports-released` and
+  `proposal-ref-refused-for-merged-release-history` — each with the repair read at the release
+  head. `cancellation-test-socket-bound-too-tight` stays open: the bound change removes one cause
+  and two of three loaded suite runs still failed after it.
 - The product declares the peer that runs its release rehearsal: `.ethos/release.toml` holds
   `[release.rehearsal]` with `peer = "github"`, so `ethos publish --observe-hosted` states a head's
   rehearsal beside the release probe. An older runtime reports the table as an unknown key of the
   release binding, and no managed repository is asked to declare one.
+- The paradigm's reporting list holds seven obligations: `agents-entry`, `changelog-preamble`,
+  `identifier-source`, `release-rehearsal`, `package-docstring`, `retained-step-platform` and
+  `staged-openspec-tree`. No obligation is armed, so each names its gaps and blocks nothing. As in
+  the previous entry, no total of obligations is printed.
 - The product design contract states that rules bind roles: legislator, author, verifier and
   approver are roles that a person, an agent or a team may hold, a record states each role's holder
   or that there is none, and keeping author and approver apart is a target. It also names the

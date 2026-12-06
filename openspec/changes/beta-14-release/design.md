@@ -8,7 +8,8 @@ source by the release guide: a release Change moves the version and curates the 
 the tag is created at that accepted head after both Forges qualify it. This is the third release cut
 this way; the decisions of the archived `beta-13-release` hold unless one below says otherwise.
 
-The lane opens on the repaired `dev` at `c391427d7`: `build-isolation-requires` (owner decision D-79b)
+The lane opens on the repaired `dev` at `c391427d7`: `build-isolation-requires` (owner decision
+D-79b)
 declared four build requirements that the isolated build's hooks import, and the hosted CI on that
 `dev` is green on both Forges. Before that repair, GitHub's `uv sync --locked --group dev` stopped
 five jobs on the base, which would have failed this release's qualification.
@@ -72,35 +73,36 @@ Non-Goals:
    correction` is already archived on `dev` (2026-12-05), so this lane carries it and writes none of
    its lines again; a second wording would give the two lanes a conflict in every line.
 7. **The product declares its rehearsal peer in this lane.** Decisions 4 and 8 of
-   `rehearsal-admission`: the table is read only by a runtime that contains that Change, and an older
-   runtime reports it as an unknown key of the release binding. This lane is the first whose selected
+`rehearsal-admission`: the table is read only by a runtime that contains that Change, and an older
+runtime reports it as an unknown key of the release binding. This lane is the first whose selected
    runtime reads it. The reading at the tag's probe closes task 5.3 of that Change.
 8. **`itertools.batched` gets no line.** It replaces two hand-built loops with the same result; no
    user observes it.
 9. **The release's fields in `defects/` name a tag that this Change does not create.** As in
    `beta-13-release`, decision 4.
 10. **The reader reads the release head by its rule for a landing without product code.** As in
-    `beta-13-release`, decision 5. The entry prints the result of the copies run on the candidate that
+`beta-13-release`, decision 5. The entry prints the result of the copies run on the candidate that
     holds this release's last product change.
 11. **The release upgrades from 0.2.0-beta.13, and the binding records it.** As in
     `beta-13-release`, decision 6.
 12. **A second break: the release tag is derived from `VERSION`.** `release-tag-from-version` is
     archived at `0c26c60d5` and declares itself BREAKING: a release request that names no tag now
-    creates the signed tag `v` followed by the committed version where an aligned mirror release used
+creates the signed tag `v` followed by the committed version where an aligned mirror release used
     to validate without effect, and every release runs the tag and changelog policy, so a repository
     without a declared `v*` pattern or without the version in its changelog can no longer move a
     release ref tagless. Its own commit wrote no `[Unreleased]` line, so this lane writes it.
 13. **This lane closes `defects/proposal-ref-refused-for-merged-release-history`.** Agreed with the
     session that landed `published-release-history` (its task 2.2), whose lane would need another
-    proof to close it. The lane sets `fixed_in = "v0.2.0-beta.14"` in the same commit as the entry
-    line, and that session ticks its task when it archives.
+    proof to close it. The lane sets `fixed_in = "v0.2.0-beta.14"` and states the repair in the
+    entry, and that session ticks its task when it archives.
 
 ## Risks / Trade-offs
 
 - [Risk] A governed repository's session on Python 3.12 or 3.13 fails its native gate under
   0.2.0-beta.13. → This release removes that limit (decision 4); the entry says so under Fixed.
 - [Risk] The copies run is not finished before the tag day. → No tag; the owner hears it that day.
-- [Risk] A new advisory blocks the release proof between the landing and the tag. → The release waits
+- [Risk] A new advisory blocks the release proof between the landing and the tag. → The release
+  waits
   for its repair; the owner hears it that day.
 - [Trade-off] `rehearsal-admission` stays active with one task open across this release. → The tag's
   probe closes it, and the lane after the tag archives it.

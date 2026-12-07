@@ -21,8 +21,10 @@ Mise pin, and two GitHub Actions.
   resolver moved 30 of 556 entries, added none, and removed `proxy-from-env` because `axios`
   1.22.0 no longer depends on it.
 - `uv.lock` re-resolves with `uv lock --upgrade` under the lock's own settings (`exclude-newer`
-  24 hours, `prerelease = "disallow"`, the `complexipy<9` constraint); the same dry run moved 15
-  of 116 packages.
+  24 hours, `prerelease = "disallow"`, the `complexipy<9` constraint) and moves 15 of 116
+  packages. The repository holds each direct floor in `pyproject.toml` equal to its locked
+  version, so the seven direct dependencies among them (`cyclopts`, `fastmcp`, `filelock`,
+  `semver`, `uv`, `hypothesis`, `ty`) raise their floors to the moved versions.
 - `.config/mise/config.toml` and `.config/mise/mise.lock` move `uv` 0.13.12 → 0.13.13 and
   `vale` 3.29.0 → 3.30.0 through `mise upgrade --bump`, so the declared release age binds. `node`
   26.14.0, `python` 3.14.10, `cue` 0.18.0, `go` and `actionlint` are current.
@@ -54,7 +56,7 @@ None. The supply moves change versions, not behavior, so `skip_specs: true` appl
 
 ## Impact
 
-`package.json`, `package-lock.json`, `uv.lock`, `.config/mise/config.toml`,
+`package.json`, `package-lock.json`, `pyproject.toml`, `uv.lock`, `.config/mise/config.toml`,
 `.config/mise/mise.lock`, `.config/checks/ci-projection/policy.toml`, the CI configuration that
 names the Mise version and the two Actions, `.config/ci/pipeline.cue` with the regenerated
 `.github/workflows/ci.yml` and `.gitlab-ci.yml`, `.config/checks/dependency-vulnerabilities/policy.toml`,

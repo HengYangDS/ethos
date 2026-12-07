@@ -25,6 +25,11 @@
       configuration still names `2026.11.14` and the validation that reads the pin accepts it.
 - [ ] 3.2 Move `astral-sh/setup-uv` to v10.4.2 and `jdx/mise-action` to v5.5.0, pinned by commit
       SHA. Done when every occurrence names the new SHA and its version comment agrees.
+- [x] 3.3 Rebuild the CI supply image at this head and bind its digest and source commit. Done when
+      `.config/ci/pipeline.cue` names the published digest and the commit it was built from, and
+      the GitLab projection re-renders to them. Dispatch run 47944033492 on
+      `proposal/supply-refresh-20261208` built and published it at `0f84847e6`; the binding names
+      `sha256:1a4fc5e6073fca62ba8fccab3857d8da8dd6425d13836d2e19205c2ea7996258` from that commit.
 
 ## 4. Records and gates at the new supply
 

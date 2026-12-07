@@ -30,6 +30,11 @@ Mise pin, and two GitHub Actions.
   it, with that release's four platform digests recorded for the bootstrap check.
 - GitHub Actions move `astral-sh/setup-uv` v10.3.3 → v10.4.2 and `jdx/mise-action` → v5.5.0,
   pinned by the commit SHA the repository already requires.
+- The CI supply image is rebuilt, because the Dockerfile hashes `package-lock.json`, `uv.lock`,
+  the Mise configuration and the CI projection policy among its inputs; any change to them makes
+  the bound image stale and every GitLab job would refuse the head. `.config/ci/pipeline.cue`
+  rebinds the published digest and the commit it was built from, and `.gitlab-ci.yml` re-renders
+  to them.
 - `.config/checks/dependency-vulnerabilities/policy.toml` dispositions are rebound to the moved
   locks' `lock_sha256`, as every earlier lock move did, and `CHANGELOG.md` records the refresh.
 
@@ -50,6 +55,8 @@ None. The supply moves change versions, not behavior, so `skip_specs: true` appl
 ## Impact
 
 `package.json`, `package-lock.json`, `uv.lock`, `.config/mise/config.toml`,
-`.config/mise/mise.lock`, the CI configuration that names the Mise version and the two Actions,
-`.config/checks/dependency-vulnerabilities/policy.toml`, `CHANGELOG.md`, and this Change. The
+`.config/mise/mise.lock`, `.config/checks/ci-projection/policy.toml`, the CI configuration that
+names the Mise version and the two Actions, `.config/ci/pipeline.cue` with the regenerated
+`.github/workflows/ci.yml` and `.gitlab-ci.yml`, `.config/checks/dependency-vulnerabilities/policy.toml`,
+`CHANGELOG.md`, and this Change. The
 release head moves, so the next release's day records seal at this Change's landing.

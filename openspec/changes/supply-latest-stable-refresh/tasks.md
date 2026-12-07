@@ -32,9 +32,10 @@
       repository carries no version comment beside these pins.
 - [x] 3.3 Rebuild the CI supply image at this head and bind its digest and source commit. Done when
       `.config/ci/pipeline.cue` names the published digest and the commit it was built from, and
-      the GitLab projection re-renders to them. Dispatch run 47944033492 on
-      `proposal/supply-refresh-20261208` built and published it at `0f84847e6`; the binding names
-      `sha256:1a4fc5e6073fca62ba8fccab3857d8da8dd6425d13836d2e19205c2ea7996258` from that commit.
+      the GitLab projection re-renders to them. Dispatch run 47947224793 on
+      `proposal/supply-refresh-20261208` built and published it at `594ddb01b`, after the floor
+      move changed `uv.lock`; the binding names
+      `sha256:4877d56a098bc0f7458b6bc21a503faa15bae30d031b97c8aaf50793ffe0b76e` from that commit.
 
 ## 4. Records and gates at the new supply
 

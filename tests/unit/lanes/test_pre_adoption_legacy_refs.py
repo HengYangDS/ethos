@@ -562,8 +562,6 @@ def test_a_release_advances_the_release_ref_from_a_pre_adoption_commit(
         head,
         "--release-head",
         base,
-        "--tag",
-        "v1.2.3",
     )
 
     preview = _run(accepted, *release)

@@ -12,7 +12,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
-## [0.2.0-beta.14] - 2026-12-08
+### Removed
+
+- **BREAKING** `ethos land --release` no longer accepts `--tag`. The release request carries no tag
+  field: the name always derives from the committed version, and the release next action no longer
+  renders the option, so a reader is never handed a form the product refuses. The release build's
+  three call sites, Nox `build`, Nox `install_smoke` and `tools/ci/delivery/release_assets.py`,
+  derive the name the same way, and an adopter whose own workflow still passes `--tag` has it
+  refused as an unknown argument.
+
+## [0.2.0-beta.14] - 2026-12-07
 
 ### Removed
 

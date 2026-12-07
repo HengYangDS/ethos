@@ -420,7 +420,6 @@ def land_repository(
     release: bool = False,
     release_head: str = "",
     release_base: str = "",
-    tag: str = "",
     retag: tuple[str, ...] = (),
     original_tag: tuple[str, ...] = (),
     expect_plan_digest: str = "",

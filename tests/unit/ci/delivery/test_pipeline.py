@@ -17,28 +17,45 @@ ROOT = Path(__file__).resolve().parents[4]
 
 @pytest.mark.parametrize("release_head", ["", "a" * 40])
 @pytest.mark.parametrize("predecessor", [False, True])
+@pytest.mark.parametrize("rehearse", [False, True])
 def test_install_smoke_invokes_one_acceptance_transaction(
-    monkeypatch, tmp_path, release_head, predecessor
+    monkeypatch, tmp_path, release_head, predecessor, rehearse
 ):
     previous = tmp_path / "predecessor"
     supplied = previous if predecessor else None
+    release = ("--release", "--expect-head", release_head) if release_head else ()
     session = SimpleNamespace(
-        posargs=(("--release", "--expect-head", release_head) if release_head else ())
+        posargs=release
+        + (("--rehearse",) if release_head and rehearse else ())
         + (("--predecessor-runtime", str(previous)) if predecessor else ())
     )
     artifact = object()
     accept = Mock()
     audit = Mock()
     prepare = Mock(return_value=artifact)
+    describe = Mock(return_value="v9.9.9")
+    observe = Mock(return_value={"peeled_commit": release_head, "required_gaps": []})
     monkeypatch.setattr(dependency_audit, "run", audit)
     monkeypatch.setattr(pipeline.acceptance_effect, "run", accept)
     monkeypatch.setattr(pipeline, "prepare_release_candidate", prepare)
+    monkeypatch.setattr(sessions, "release_tag_name", describe)
+    monkeypatch.setattr(sessions, "observe_git_object", observe)
     monkeypatch.setattr(sessions, "RUNTIME", ProjectRuntime.discover(tmp_path))
     monkeypatch.setattr(ProjectRuntime, "node_package_supply", lambda _: tmp_path / "node_modules")
     sessions.install_smoke(session)
     if release_head:
         audit.assert_called_once_with(session, root=tmp_path, scope="production-release")
-        prepare.assert_called_once_with(tmp_path, release_head, tag="", rehearse=False)
+        prepare.assert_called_once_with(
+            tmp_path, release_head, tag="" if rehearse else "v9.9.9", rehearse=rehearse
+        )
+        if rehearse:
+            describe.assert_not_called()
+            observe.assert_not_called()
+        else:
+            describe.assert_called_once_with(sessions.RUNTIME.root, release_head)
+            observe.assert_called_once_with(
+                sessions.RUNTIME.root, "refs/tags/v9.9.9", "annotated-tag"
+            )
         accept.assert_called_once_with(
             session,
             artifact=artifact,
@@ -47,6 +64,8 @@ def test_install_smoke_invokes_one_acceptance_transaction(
         )
     else:
         audit.assert_not_called()
+        describe.assert_not_called()
+        observe.assert_not_called()
         prepare.assert_not_called()
         accept.assert_called_once_with(session, predecessor=supplied)
 

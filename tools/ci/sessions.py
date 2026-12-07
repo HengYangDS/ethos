@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 from typing import cast
 
+from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.repo.release import release_tag_name
 from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
 from tools.ci.toolchain.environment import ProjectRuntime
@@ -171,10 +172,16 @@ def lint(session: Session) -> None:
 
 
 def _release_tag(head: str, *, rehearsal: bool) -> str:
-    """Name the tag the committed version declares; a rehearsal head has none yet."""
+    """Name the tag this checkout carries, so a hosted build admits its signed bytes.
+
+    The committed version names the tag; a local build that has not tagged the head yet keeps
+    the repository-proof path, exactly as it did before the option was removed.
+    """
     if not head or rehearsal:
         return ""
-    return release_tag_name(RUNTIME.root, head)
+    name = release_tag_name(RUNTIME.root, head)
+    observed = observe_git_object(RUNTIME.root, f"refs/tags/{name}", "annotated-tag")
+    return name if observed["peeled_commit"] == head else ""
 
 
 def build(session: Session) -> None:

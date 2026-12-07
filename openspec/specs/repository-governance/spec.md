@@ -2834,13 +2834,12 @@ schemas.
 
 ### Requirement: Commit policy applies to exact introduced commit ranges
 
-ETHOS SHALL compile the commit policy, the paradigm's subject grammar and SSH
-signature with the optional tracked `.ethos/workspace.toml [commit_policy]`
-declaration, through the existing repository-policy owner and apply that
-compiled policy only to the commits newly introduced by one proposed Git ref
-update. The range projection SHALL be provider-neutral, SHALL preserve the
-repository object format, and SHALL NOT reinterpret or revalidate commits
-already reachable from the trusted baseline.
+ETHOS SHALL compile the commit policy, the subject grammar and SSH signature with the tracked
+`[commit_policy]` declaration, through the repository-policy owner, and apply it only to introduced
+commits of a proposed ref update. A commit is introduced when the proposed commit reaches it and
+neither the baseline nor, for a new proposal ref, the declared remote's release branch does. The
+projection SHALL be provider-neutral, preserve the object format, and revalidate nothing outside
+that range.
 
 #### Scenario: Existing ref receives a normal fast-forward
 
@@ -2863,9 +2862,25 @@ already reachable from the trusted baseline.
 - **WHEN** the remote object ID is the repository-native zero object ID and the
   target has proposal role
 - **THEN** ETHOS resolves the declared remote's accepted ref as the trusted
-  baseline and validates only the proposed commits not reachable from it
+  baseline and validates only the proposed commits that are introduced by the
+  definition above
 - **AND** it blocks if that baseline is absent, unreadable, or not an ancestor of
   the proposed commit.
+
+#### Scenario: A new proposal ref includes published release-line commits
+
+- **GIVEN** a candidate that contains commits reachable from the declared remote's release branch
+  but not from its accepted ref
+- **WHEN** a new proposal ref over that candidate is projected and probed
+- **THEN** those commits are not introduced and are not revalidated
+- **AND** every other introduced commit is validated in full.
+
+#### Scenario: A commit outside the accepted ref and the release branch is still enforced
+
+- **WHEN** a commit introduced by a new proposal ref is reachable from neither the declared
+  remote's accepted ref nor its release branch
+- **THEN** the commit policy applies to it in full
+- **AND** a lane commit that breaks the policy still refuses the proposal ref.
 
 #### Scenario: A new non-proposal ref has no trustworthy baseline
 

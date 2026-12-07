@@ -54,15 +54,17 @@ def test_hosted_release_source_is_admitted_by_its_trusted_signed_tag(tmp_path, m
     with pipeline.release_build_source(repo, tmp_path / "work", head=head, tag=_TAG) as prepared:
         carried = pipeline.build_input_identity(prepared)
     assert (carried.distribution_version, carried.source_commit) == ("0.2.0a5", head)
-    arguments = ("--release", "--expect-head", head, "--tag", _TAG)
-    assert (pipeline.release_build_head(arguments), pipeline.release_build_tag(arguments)) == (
-        head,
-        _TAG,
-    )
-    assert pipeline.release_build_tag(arguments[:3]) == ""
-    for invalid in (arguments[:1] + arguments[3:], (*arguments[:4], "0.2.0"), (*arguments, "-x")):
+    arguments = ("--release", "--expect-head", head)
+    assert pipeline.release_build_head(arguments) == head
+    assert pipeline.release_build_head(()) == ""
+    for invalid in (
+        ("--release",),
+        (*arguments, _TAG),
+        (*arguments, "--tag", _TAG),
+        (*arguments, "-x"),
+    ):
         with pytest.raises(ValueError, match="release_build_arguments_invalid"):
-            pipeline.release_build_tag(invalid)
+            pipeline.release_build_head(invalid)
 
 
 @pytest.mark.parametrize(
@@ -101,7 +103,7 @@ def test_a_rehearsed_release_source_is_admitted_by_its_trusted_head_before_its_t
     arguments = ("--release", "--expect-head", head, "--rehearse")
     assert pipeline.release_build_rehearsal(arguments)
     assert not pipeline.release_build_rehearsal(arguments[:3])
-    # A request names a signed tag or a rehearsal, never both.
+    # A request no longer names a tag, so the removed option is an unknown argument.
     with pytest.raises(ValueError, match="release_build_arguments_invalid"):
         pipeline.release_build_rehearsal((*arguments, "--tag", _TAG))
 

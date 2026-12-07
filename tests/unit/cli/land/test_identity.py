@@ -39,19 +39,17 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.parametrize(
-    ("mode", "tag", "interrupt"),
+    ("mode", "interrupt"),
     [
-        ("independent", "", ""),
-        ("independent", "v1.2.3", ""),
-        ("accepted_ff", "", ""),
-        ("independent", "", "accepted"),
-        ("accepted_ff", "", "accepted"),
-        ("independent", "", "candidate"),
-        ("independent", "", "release"),
+        ("independent", ""),
+        ("accepted_ff", ""),
+        ("independent", "accepted"),
+        ("accepted_ff", "accepted"),
+        ("independent", "candidate"),
+        ("independent", "release"),
     ],
     ids=[
         "branch",
-        "signed-tag",
         "accepted-mirror",
         "accepted-sync-loss",
         "mirror-sync-loss",
@@ -60,7 +58,7 @@ if TYPE_CHECKING:
     ],
 )
 def test_identity_transition_is_explicit_and_target_scoped(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str, tag: str, interrupt: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str, interrupt: str
 ) -> None:
     """A renamed work lane advances each declared stage without a global identity alias."""
     monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:agent-test")
@@ -142,7 +140,7 @@ def test_identity_transition_is_explicit_and_target_scoped(
         candidate_plan["inputs"]["commitment"]
         == candidate_plan["prior_attestations"]["proof"]["commitment_digest"]
     )
-    if mode == "independent" and not tag and not interrupt:
+    if mode == "independent" and not interrupt:
         _assert_identity_operation_scope(work, candidate_plan)
     accepted_targets = {"refs/heads/dev": old}
     if mode == "accepted_ff":
@@ -159,23 +157,22 @@ def test_identity_transition_is_explicit_and_target_scoped(
     assert accepted["id"] != candidate["id"]
     assert git(repo, "rev-parse", "HEAD") == head
     assert git(repo, "rev-parse", "main") == (head if mode == "accepted_ff" else old)
-    if mode == "independent" and not tag and not interrupt:
+    if mode == "independent" and not interrupt:
         _release_repaired_acceptance(repo, tmp_path, historical_head, accepted["id"], old)
         return
     if mode == "independent":
         args = ("--release", "--expect-head", head, "--release-head", old)
         released = _exercise_transition(
             repo,
-            (*args, *(("--tag", tag) if tag else ())),
+            args,
             {"refs/heads/main": old},
             head,
             interrupt=interrupt == "release",
             checkout=release_checkout,
-            verify_controls=bool(tag) or interrupt == "release",
+            verify_controls=True,
         )
         assert released["id"] != accepted["id"]
-        if tag:
-            assert git(repo, "rev-parse", f"{tag}^{{commit}}") == head
+        assert git(repo, "rev-parse", "v1.2.3^{commit}") == head
 
 
 def _release_repaired_acceptance(

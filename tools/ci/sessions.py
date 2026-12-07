@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 from typing import cast
 
+from ethos.adapters.repo.release import release_tag_name
 from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
 from tools.ci.toolchain.environment import ProjectRuntime
 
@@ -169,9 +170,17 @@ def lint(session: Session) -> None:
     session.run(executable, "format", *common, "--check", *paths)
 
 
+def _release_tag(head: str, *, rehearsal: bool) -> str:
+    """Name the tag the committed version declares; a rehearsal head has none yet."""
+    if not head or rehearsal:
+        return ""
+    return release_tag_name(RUNTIME.root, head)
+
+
 def build(session: Session) -> None:
     owner = import_module("tools.ci.delivery.pipeline")
     head = owner.release_build_head(tuple(session.posargs))
+    rehearsal = owner.release_build_rehearsal(tuple(session.posargs))
     if head:
         import_module("tools.ci.dependency_audit").run(
             session, root=RUNTIME.root, scope="production-release"
@@ -179,8 +188,8 @@ def build(session: Session) -> None:
     owner.DeliveryPipeline.from_runtime(RUNTIME).build(
         session,
         release_head=head,
-        release_tag=owner.release_build_tag(tuple(session.posargs)),
-        rehearse=owner.release_build_rehearsal(tuple(session.posargs)),
+        release_tag=_release_tag(head, rehearsal=rehearsal),
+        rehearse=rehearsal,
     )
 
 
@@ -190,6 +199,7 @@ def install_smoke(session: Session) -> None:
     parser.add_argument("--predecessor-runtime", type=Path)
     options, remaining = parser.parse_known_args(tuple(session.posargs))
     head = owner.release_build_head(tuple(remaining))
+    rehearsal = owner.release_build_rehearsal(tuple(remaining))
     if head:
         import_module("tools.ci.dependency_audit").run(
             session, root=RUNTIME.root, scope="production-release"
@@ -197,8 +207,8 @@ def install_smoke(session: Session) -> None:
     owner.DeliveryPipeline.from_runtime(RUNTIME).prove_install(
         session,
         release_head=head,
-        release_tag=owner.release_build_tag(tuple(remaining)),
-        rehearse=owner.release_build_rehearsal(tuple(remaining)),
+        release_tag=_release_tag(head, rehearsal=rehearsal),
+        rehearse=rehearsal,
         predecessor=options.predecessor_runtime,
     )
 

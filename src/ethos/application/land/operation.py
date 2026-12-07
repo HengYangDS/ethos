@@ -470,7 +470,6 @@ def release_accepted_head(root: Path, request: LandRequest) -> EthosResult:
         head=request.expect_head or "",
         previous=request.release_head,
         base=request.release_base,
-        tag=request.tag,
         apply=request.apply,
         authorized=request.authorize,
         identity_transition=request.identity_transition,

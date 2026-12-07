@@ -436,7 +436,6 @@ def _release_move_report(
             repo,
             head=ref_head(repo, policy.accepted_branch),
             previous=ref_head(repo, policy.release_branch),
-            tag=ref.removeprefix("refs/tags/"),
         )
     return (
         _verdict(

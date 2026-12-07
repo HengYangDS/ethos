@@ -132,7 +132,7 @@ let releaseTagRef = "refs/tags/${{ inputs.release_tag }}"
 // A release run is an explicit dispatch from accepted main naming one signed tag and its commit.
 let regularRun = "!inputs.supply_image && !inputs.release_tag && !inputs.journey_tag && !inputs.scan_tag"
 let releaseRun = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''"
-let releaseArguments = "--release --expect-head ${{ inputs.release_head }} --tag ${{ inputs.release_tag }}"
+let releaseArguments = "--release --expect-head ${{ inputs.release_head }}"
 
 // A journey run qualifies one already published pre-release again, with the dispatching ref's code.
 let journeyRun = "github.event_name == 'workflow_dispatch' && inputs.journey_tag != ''"
@@ -733,7 +733,7 @@ github: {
 			}, {
 				// The assembler admits only archives whose qualification evidence matches their bytes.
 				name: "Assemble the qualified release assets"
-				run:  "uv run --no-project python -B -I tools/ci/delivery/release_assets.py --tag ${{ inputs.release_tag }} --source build/release/inputs --output build/release/out --download-prefix https://github.com/${{ github.repository }}/releases/download --changelog CHANGELOG.md --expect-head ${{ inputs.release_head }} \(releaseHosts)"
+				run:  "uv run --no-project python -B -I tools/ci/delivery/release_assets.py --source build/release/inputs --output build/release/out --download-prefix https://github.com/${{ github.repository }}/releases/download --changelog CHANGELOG.md --expect-head ${{ inputs.release_head }} \(releaseHosts)"
 			}, {
 				// Mise's github backend verifies these attestations when it installs a pinned release;
 				// they also bind each runtime archive's two inventories to the release workflow, and

@@ -96,7 +96,8 @@ obtains fresh admission independently for each peer.
 `ethos land --release --expect-head <accepted-head> --release-head <old-main>
 --json` previews selection of the exact current accepted source for an
 independent release branch and its signed annotated tag, `v` followed by the committed version.
-`--tag` asserts that name and refuses any other. A repeat whose branch and tag already hold the
+The request does not name the tag; a tag of that name that already names another object refuses
+the release. A repeat whose branch and tag already hold the
 release reports `unchanged`. Only `--apply --authorize` permits the effect. When
 `.ethos/release.toml` declares `[release] mirror = "accepted_ff"`, accepted closeout first aligns
 the protected branches. The same

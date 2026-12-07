@@ -50,7 +50,7 @@ def test_public_maintenance_release_preserves_shared_trains(
     branches = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
     previous = git(main, "rev-parse", "HEAD")
     result = release_cli(
-        repo, head, previous, "--release-base", base, "--apply", "--authorize", tag=""
+        repo, head, previous, "--release-base", base, "--apply", "--authorize"
     )
     assert (result["verdict"], result["data"]["tag"]) == ("pass", "v1.2.4"), result
     tag = git(repo, "rev-parse", "refs/tags/v1.2.4")
@@ -66,7 +66,6 @@ def test_public_maintenance_release_preserves_shared_trains(
         base,
         "--apply",
         "--authorize",
-        tag="v1.2.4",
     )
     assert (repeated["verdict"], repeated["state"]) == ("pass", "unchanged"), repeated
     assert git(repo, "rev-parse", "refs/tags/v1.2.4") == tag
@@ -127,7 +126,6 @@ def test_maintenance_requires_current_proof_and_live_holder(tmp_path, missing):
         "--apply",
         "--authorize",
         *(("--identity-transition",) if missing == "identity" else ()),
-        tag="v1.2.4",
         blocked=True,
     )
     assert result["verdict"] == "block", result
@@ -171,10 +169,10 @@ def test_maintenance_recovers_only_its_native_tag(tmp_path, monkeypatch, boundar
                 raise OSError(message)
 
             patch.setattr(owner, name, interrupt)
-        result = release_cli(*args, "--apply", "--authorize", tag="v1.2.4", blocked=True)
+        result = release_cli(*args, "--apply", "--authorize", blocked=True)
     assert result["verdict"] == "unknown", result
     tag_before = git(repo, "for-each-ref", "--format=%(objectname)", "refs/tags/v1.2.4")
-    recovered = release_cli(*args, "--apply", "--authorize", tag="v1.2.4")
+    recovered = release_cli(*args, "--apply", "--authorize")
     assert recovered["verdict"] == "pass", recovered
     tag = git(repo, "rev-parse", "refs/tags/v1.2.4")
     assert not tag_before or tag_before == tag
@@ -213,7 +211,6 @@ def test_maintenance_rejects_lease_renewal_during_compilation(tmp_path, monkeypa
         base,
         "--apply",
         "--authorize",
-        tag="v1.2.4",
         blocked=True,
     )
     assert result["required_gaps"] == ["proof_lease_generation_stale"], result
@@ -227,7 +224,7 @@ def test_maintenance_preview_admits_tag_only_release_without_effects(
     repo, main, base, head = maintenance_release_fixture(tmp_path, release_mirror="independent")
     refs = git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
     previous = git(main, "rev-parse", "HEAD")
-    preview = release_cli(repo, head, previous, "--release-base", base, tag="v1.2.4")
+    preview = release_cli(repo, head, previous, "--release-base", base)
     assert preview["verdict"] == "pass", (preview["required_gaps"], preview.get("data"))
     assert git(repo, "for-each-ref", "--format=%(refname) %(objectname)") == refs
     assert not git(repo, "tag", "--list", "v1.2.4")

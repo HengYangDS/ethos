@@ -2,7 +2,6 @@
 
 import argparse
 import io
-import re
 import shutil
 import tarfile
 import tempfile
@@ -228,22 +227,16 @@ def release_build_head(arguments: tuple[str, ...]) -> str:
 
 def release_build_rehearsal(arguments: tuple[str, ...]) -> bool:
     """Say whether the request rehearses a release head that has no tag yet."""
-    return _release_arguments(arguments)[2]
-
-
-def release_build_tag(arguments: tuple[str, ...]) -> str:
-    """Return the signed release tag that admits a hosted build, if the request names one."""
     return _release_arguments(arguments)[1]
 
 
-def _release_arguments(arguments: tuple[str, ...]) -> tuple[str, str, bool]:
-    """Validate one explicit release request: its exact head and, hosted, its signed tag."""
+def _release_arguments(arguments: tuple[str, ...]) -> tuple[str, bool]:
+    """Validate one explicit release request: its exact head, which the signed tag admits."""
     if not arguments:
-        return "", "", False
+        return "", False
     parser = argparse.ArgumentParser(add_help=False, exit_on_error=False)
     parser.add_argument("--release", action="store_true")
     parser.add_argument("--expect-head")
-    parser.add_argument("--tag")
     parser.add_argument("--rehearse", action="store_true")
     try:
         options, unknown = parser.parse_known_args(arguments)
@@ -251,19 +244,16 @@ def _release_arguments(arguments: tuple[str, ...]) -> tuple[str, str, bool]:
         message = "release_build_arguments_invalid"
         raise ValueError(message) from error
     head = options.expect_head or ""
-    tag = options.tag
     if (
         unknown
         or not options.release
         or len(head) not in (40, 64)
         or set(head) - set("0123456789abcdef")
-        or (tag is not None and re.fullmatch(r"v[0-9][0-9A-Za-z.+-]*", tag) is None)
-        or (options.rehearse and tag is not None)
     ):
         message = "release_build_arguments_invalid"
         raise ValueError(message)
 
-    return head, tag or "", options.rehearse
+    return head, options.rehearse
 
 
 def _release_source_identity(

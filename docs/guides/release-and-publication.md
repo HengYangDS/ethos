@@ -51,7 +51,7 @@ See also: [ETHOS source distribution specification](../../openspec/specs/distrib
    runs pass (the practised order; the distribution specification states what each stage requires),
    create the signed annotated tag: preview `ethos land --release --expect-head <accepted-head>
 --release-head <main> --json`, then apply it with `--apply --authorize`. The tag is `v` followed
-   by the committed version; `--tag v<version>` may still be given, and must equal that name.
+   by the committed version; the release request does not name it.
    Publish the tag with the same publish probe and receipt.
    In the repository that declares the ETHOS product profile, that probe refuses while the release
    policy holds a gap, such as a missing release file, an invalid version manifest, release tags

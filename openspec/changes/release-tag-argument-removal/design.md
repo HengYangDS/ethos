@@ -46,10 +46,13 @@ needs a transition period.
 
 **D2. Derive the tag inside the build sessions from the head's committed version.** `build` and
 `install_smoke` (`tools/ci/sessions.py`) stop reading `--tag`; for a release request (not a
-rehearsal) they derive `v` + the head's committed version and pass that to `pipeline.build`, so
-`_release_source_identity` still admits hosted bytes by the signed tag, unchanged. Alternative:
-read the name from the checked-out tag ref; rejected because it fails where a local build holds
-the tag object but not the ref, and the version already owns the name.
+rehearsal) they derive `v` + the head's committed version, and pass that name to
+`pipeline.build` only when this checkout's `refs/tags/<name>` is an annotated tag peeling to the
+head. A hosted runner checks out the signed tag and keeps the signed-tag admission, unchanged. A
+local build that has not tagged the head yet keeps the repository-proof path it always used;
+passing the derived name unconditionally would make that local build demand a signed ref it does
+not hold. Alternative: read the name from the checked-out tag ref; rejected because it fails
+where a local build holds the tag object but not the ref, and the version already owns the name.
 
 **D3. Delete the session-level tag reader with its last consumer.** `release_build_tag` and the
 `--tag` entry in `_release_arguments` (`tools/ci/delivery/pipeline.py`) exist only to carry the

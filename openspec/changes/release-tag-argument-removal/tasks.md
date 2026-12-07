@@ -14,10 +14,12 @@
 ## 2. Release build
 
 - [x] 2.1 Derive the release tag in `build` and `install_smoke` (`tools/ci/sessions.py`) as `v`
-      followed by the head's committed version; delete `release_build_tag` and the `--tag` entry in
-      `_release_arguments` (`tools/ci/delivery/pipeline.py`), keeping `pipeline.build`'s
-      `release_tag` keyword and its signed-tag admission. Done when a release build request with no
-      `--tag` derives the name and a passed `--tag` is refused as an unknown argument.
+      followed by the head's committed version, passed only when this checkout's annotated tag
+      peels to the head; delete `release_build_tag` and the `--tag` entry in `_release_arguments`
+      (`tools/ci/delivery/pipeline.py`), keeping `pipeline.build`'s `release_tag` keyword and its
+      signed-tag admission. Done when a untagged local release build keeps the proof path, a
+      checkout holding the tag derives the name, and a passed `--tag` is refused as an unknown
+      argument.
 - [x] 2.2 Stop passing `--tag` at the `build`, `install_smoke` and `release_assets` call sites in
       `.github/workflows/ci.yml`, leaving the scan and journey subject tags. Done when those three
       lines carry no `--tag` and the workflow parses.

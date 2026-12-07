@@ -77,7 +77,7 @@ because the version tag already exists at the head.
   wrongly passed option failed.
 - [The host release runner types the option] → its `release-tag.sh` is updated in the same
   migration batch, and its next preview uses the product's rendered form.
-- [An adopter's workflow passes the option to a nox session] → the session now refuses an unknown
+- [An adopter's workflow passes the option to a Nox session] → the session now refuses an unknown
   argument instead of accepting it; the upgrade note names it, and no governed release flow does
   so today.
 

@@ -15,7 +15,7 @@ census D81 deferred is answerable and the option can go.
   tag field; the tag is always derived from the committed version.
 - The release next action (`release_selection_command`) stops rendering `--tag`, so a reader is
   never handed a form the product refuses.
-- The release build's three call sites stop passing it: nox `build`, nox `install_smoke` and
+- The release build's three call sites stop passing it: Nox `build`, Nox `install_smoke` and
   `tools/ci/delivery/release_assets.py`. `build` and `install_smoke` derive the tag from the
   checked-out head's committed version, as `release_assets` already does when the option is
   absent.

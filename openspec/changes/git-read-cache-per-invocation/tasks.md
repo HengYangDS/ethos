@@ -2,12 +2,12 @@
 
 ## 1. Sharing within one invocation
 
-- [ ] 1.1 In `src/ethos/adapters/repo/invocation_facts.py`, add a generation to the invocation
+- [x] 1.1 In `src/ethos/adapters/repo/invocation_facts.py`, add a generation to the invocation
       scope: every `run_git` call whose command is not a declared read increments the generation
       before it runs, and declared read keys carry it. Done when a unit test counts child
       processes: the same declared read twice starts one process, and an undeclared command
       between two identical reads makes the second start a process and observe the effect.
-- [ ] 1.2 Declare the measured mutable reads by argv shape: `rev-parse HEAD`, `rev-parse
+- [x] 1.2 Declare the measured mutable reads by argv shape: `rev-parse HEAD`, `rev-parse
       --verify <ref>`, `branch --show-current`, `worktree list --porcelain -z`, `for-each-ref`
       over `refs/ethos/attestations-set`, and `check-attr --source <object>`. Done when each
       shape has a test where an identical repeat starts one process and a repeat after an effect
@@ -15,14 +15,14 @@
 
 ## 2. The repository constant
 
-- [ ] 2.1 Serve `rev-parse --git-common-dir` as an invocation fact keyed by the resolved root
+- [x] 2.1 Serve `rev-parse --git-common-dir` as an invocation fact keyed by the resolved root
       and the configuration overlay. Done when a test asks it many times in one invocation and
       counts one process, and a test that moves the repository layout observes the new value
       afterwards.
 
 ## 3. The switch
 
-- [ ] 3.1 `ETHOS_GIT_SHARE_READS=0` restores per-call execution; the default is on. Done when a
+- [x] 3.1 `ETHOS_GIT_SHARE_READS=0` restores per-call execution; the default is on. Done when a
       test asserts the default shares and the switch disables it, and the measurement below
       names the value it used.
 

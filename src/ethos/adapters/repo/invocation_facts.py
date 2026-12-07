@@ -174,6 +174,12 @@ _PLAIN_READ_VERBS = frozenset(
 )
 
 
+def _reads_symbolic_ref(options: tuple[str, ...]) -> bool:
+    """A query names exactly one ref and asks for nothing else; a target or a delete writes."""
+    operands = [option for option in options if not option.startswith("-")]
+    return len(operands) == 1 and not any(o in ("-m", "--delete", "-d") for o in options)
+
+
 def read_kind(args: tuple[str, ...]) -> str | None:
     """Classify one command as an observation; anything unclassified may change the repository.
 
@@ -191,7 +197,7 @@ def read_kind(args: tuple[str, ...]) -> str | None:
         or (verb == "worktree" and options[:1] == ("list",))
         or (verb == "branch" and (not options or options[0] in ("--list", "-l")))
         or (verb == "config" and options[:1] and options[0].startswith(("--get", "--list")))
-        or (verb == "symbolic-ref" and not any(o in ("-m", "--delete", "-d") for o in options))
+        or (verb == "symbolic-ref" and _reads_symbolic_ref(options))
         or (verb == "tag" and options[:1] and options[0] in ("--list", "-l"))
         or (verb == "remote" and not options)
         or (verb == "notes" and options[:1] and options[0] in ("list", "show"))
@@ -220,16 +226,19 @@ def sharing_key(
     env: Mapping[str, str] | None,
     spool_stdout: bool,
 ) -> tuple[object, ...] | None:
-    """Name the key this query shares under, or None; a command that may effect ends the sharing."""
-    if env is not None or spool_stdout:
-        return None
+    """Name the key this query shares under, or None; a command that may effect ends the sharing.
+
+    A command's own environment or a spooled output only rules out sharing its result; an effect
+    still ends the sharing, because the transaction that updates a ref carries its own environment.
+    """
     key = None
-    if stdin is None:
-        key = reuse_key(root, args, text=text, observation=observation, config=config)
-    if key is None:
-        key = mutable_read_key(
-            root, args, text=text, observation=observation, config=config, stdin=stdin
-        )
+    if env is None and not spool_stdout:
+        if stdin is None:
+            key = reuse_key(root, args, text=text, observation=observation, config=config)
+        if key is None:
+            key = mutable_read_key(
+                root, args, text=text, observation=observation, config=config, stdin=stdin
+            )
     if key is None and read_kind(args) is None:
         bump_generation()
     return key

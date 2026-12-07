@@ -284,6 +284,40 @@ def test_an_undeclared_command_ends_the_sharing(
     assert launched == [head, ("update-ref", "refs/heads/elsewhere", "HEAD"), head]
 
 
+def test_an_effect_with_its_own_environment_ends_the_sharing(
+    tmp_path: Path, launched: list[tuple[str, ...]]
+) -> None:
+    """A command given its own environment is never shared, but an effect still ends the sharing.
+
+    The Git ref transaction runs `update-ref` with its own environment; the observations made
+    before it must not survive it.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    environment = {
+        "GIT_AUTHOR_NAME": "Sharing Test",
+        "GIT_AUTHOR_EMAIL": "sharing@example.com",
+        "GIT_COMMITTER_NAME": "Sharing Test",
+        "GIT_COMMITTER_EMAIL": "sharing@example.com",
+    }
+
+    with invocation_scope():
+        before = run_git(repo, "rev-parse", "HEAD").stdout.strip()
+        run_git(repo, "commit", "--allow-empty", "--message", "second", env=environment)
+        after = run_git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    assert before != after
+    head = ("rev-parse", "HEAD")
+    assert launched == [head, ("commit", "--allow-empty", "--message", "second"), head]
+
+
+def test_a_symbolic_ref_write_is_not_an_observation() -> None:
+    """A symbolic-ref query names exactly one ref; a target or a delete changes it."""
+    assert invocation_facts.read_kind(("symbolic-ref", "HEAD")) == "read"
+    assert invocation_facts.read_kind(("symbolic-ref", "--short", "HEAD")) == "read"
+    assert invocation_facts.read_kind(("symbolic-ref", "refs/heads/one", "refs/heads/two")) is None
+    assert invocation_facts.read_kind(("symbolic-ref", "--delete", "refs/heads/one")) is None
+
+
 def test_an_uncached_observation_keeps_the_sharing(
     tmp_path: Path, launched: list[tuple[str, ...]]
 ) -> None:

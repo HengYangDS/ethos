@@ -5,9 +5,12 @@ and no path escape: a caller's path text is data, never a pattern.
 """
 
 import posixpath
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import run_git
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def committed_path_state(root: Path, commit: str, value: str) -> str:

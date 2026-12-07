@@ -3902,8 +3902,8 @@ proof and local coordination SHALL remain independent preconditions.
 
 ### Requirement: Release tags preserve native product version authority
 
-ETHOS SHALL create the committed version's signed annotated tag through the existing Git effect,
-whether the release request names it or not. Independent release may advance its declared branch;
+ETHOS SHALL create the committed version's signed annotated tag through the existing Git effect;
+the release request SHALL NOT name the tag. Independent release may advance its declared branch;
 an accepted mirror SHALL already be aligned and remain an assertion. Malformed, conflicting or
 untrusted inputs SHALL block. An existing package version SHALL NOT require a parallel VERSION
 carrier.
@@ -3917,25 +3917,30 @@ carrier.
 
 #### Scenario: Release derives its tag from the committed version
 
-- **WHEN** an authorized release request names no tag
+- **WHEN** an authorized release request is made
 - **THEN** the created tag is the version's declared release form, `v` followed by the committed
   version, and the declared release pattern admits it
 - **AND** the changelog of the released head names that version, or the release blocks
 - **AND** a head with no committed version source blocks before any effect
 - **AND** a base release derives its tag the same way, so no base release exists without one
 
+#### Scenario: A release request that names a tag is refused
+
+- **WHEN** an authorized release request passes the removed tag option
+- **THEN** the request is refused before any effect, and neither release nor tag ref changes
+
 #### Scenario: Tag or version conflicts
 
-- **WHEN** a named tag disagrees with the derived name, a tag of that name already names another
-  object or lacks a trusted signature, or the source is divergent or lacks a trusted signature
+- **WHEN** a tag of the derived name already names another object or lacks a trusted signature, or
+  the source is divergent or lacks a trusted signature
 - **THEN** neither release nor tag ref changes
 
 #### Scenario: Accepted mirror creates a release tag
 
 - **WHEN** accepted closeout has aligned the protected branches and the request names that exact
   accepted object for both coordinates
-- **THEN** the release owner creates the version's tag, named or derived, while asserting both
-  branch objects
+- **THEN** the release owner creates the version's derived tag, while asserting both branch
+  objects
 - **AND** a misaligned mirror is directed to accepted closeout without effects
 - **AND** a release-tag hook lacking executor intent selects the exact release preview
 

@@ -21,9 +21,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   3.30.0, with the repository's minimum Mise version 2026.11.14 → 2026.12.4 and that release's
   four checked platform digests; and the two Actions `astral-sh/setup-uv` v10.4.2 and
   `jdx/mise-action` v5.5.0, pinned by commit. `cross-spawn` stays at 7.1.2 because 8.0.0 is an
-  ES module that breaks its consumers, and `minimatch` 11.0.10 and `tar` 8.1.5 wait for the
-  bound to lift. The two npm-bundled advisories keep their acceptances, rebound to the moved
-  lock.
+  ES module that breaks its consumers, and `minimatch` 11.0.11 and `tar` 8.1.5 wait for the
+  bound to lift. The CI supply image is rebuilt at the new supply and rebound by digest. The two
+  npm-bundled advisories keep their acceptances, rebound to the moved lock.
 
 ### Removed
 

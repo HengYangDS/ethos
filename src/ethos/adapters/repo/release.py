@@ -59,7 +59,6 @@ def release_selection_command(
     head: str,
     previous: str,
     base: str = "",
-    tag: str = "",
     apply: bool = False,
     identity_transition: bool = False,
 ) -> str:
@@ -74,7 +73,6 @@ def release_selection_command(
             "--release-head",
             previous,
             *(("--release-base", base) if base else ()),
-            *(("--tag", tag) if tag else ()),
             *(("--identity-transition",) if identity_transition else ()),
             *(("--apply", "--authorize") if apply else ()),
             "--root",

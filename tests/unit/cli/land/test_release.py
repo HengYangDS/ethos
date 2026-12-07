@@ -183,7 +183,7 @@ def test_public_release_preserves_native_package_and_signed_tag(
     assert rejected["required_gaps"] == ["release_ref_move_no_ref_intent"]
     assert "land --release" in rejected["next_action"]
     assert f"--release-head {previous}" in rejected["next_action"]
-    assert "--tag v1.2.3" in rejected["next_action"]
+    assert "--tag" not in rejected["next_action"]
     observed.reset_mock()
     applied = release_cli(repo, head, previous, "--apply", "--authorize")
     assert applied["verdict"] == "pass", applied

@@ -31,10 +31,6 @@ class LandRequest(CommandRequest):
     release: bool = switch("Release the accepted head.")
     release_head: str = described("", "The release branch head that the release advances.")
     release_base: str = described("", "The base of a maintenance release.")
-    tag: str = described(
-        "",
-        "The release tag, which the committed version names; given, it must equal that name.",
-    )
     retag: tuple[str, ...] = described((), "Re-create this release tag; repeat for more.")
     original_tag: tuple[str, ...] = described(
         (), "The object a re-created tag named before, as `tag=object`; repeat for more."
@@ -51,7 +47,7 @@ class LandRequest(CommandRequest):
 
 _LAND = "expect_head candidate_head identity_transition acceptance_purpose change"
 _CLOSEOUT = "expect_head candidate_head independent_verification_receipt identity_transition change"
-_RELEASE = "expect_head release_head release_base tag identity_transition change"
+_RELEASE = "expect_head release_head release_base identity_transition change"
 _APPLIED = "read local-evidence-write local-write"
 
 LAND = Command(

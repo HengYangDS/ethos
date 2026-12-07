@@ -21,28 +21,28 @@ if TYPE_CHECKING:
 def test_an_aligned_release_derives_its_tag_and_a_repeat_reports_unchanged(
     tmp_path: Path,
 ) -> None:
-    """A request that names no tag releases under the committed version's tag, once."""
+    """A release derives the committed version's tag once, and a repeat reports unchanged."""
     repo, _main, _old, head = accepted_release_fixture(tmp_path, release_mirror="accepted_ff")
     refs = git(repo, "show-ref")
 
-    preview = release_cli(repo, head, head, tag="")
+    preview = release_cli(repo, head, head)
     assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
     assert preview["data"]["tag"] == "v1.2.3"
-    assert "--tag v1.2.3" in preview["next_action"]
+    assert "--tag" not in preview["next_action"]
     assert git(repo, "show-ref") == refs
 
-    applied = release_cli(repo, head, head, "--apply", "--authorize", tag="")
+    applied = release_cli(repo, head, head, "--apply", "--authorize")
     assert (applied["verdict"], applied["state"]) == ("pass", "released"), applied
     assert git(repo, "rev-parse", "refs/tags/v1.2.3^{commit}") == head
     refs = git(repo, "show-ref")
 
-    again = release_cli(repo, head, head, tag="")
+    again = release_cli(repo, head, head)
     assert (again["verdict"], again["state"], again["next_action"]) == (
         "pass",
         "unchanged",
         "",
     )
-    repeat = release_cli(repo, head, head, "--apply", "--authorize", tag="")
+    repeat = release_cli(repo, head, head, "--apply", "--authorize")
     assert (repeat["verdict"], repeat["state"]) == ("pass", "unchanged"), repeat
     assert repeat["next_action"] == ""
     assert repeat["next"]["kind"] == "done"
@@ -54,12 +54,12 @@ def test_a_repeated_release_reports_the_effect_already_held(tmp_path: Path) -> N
     """A repeat of a released request reads its refs, reports unchanged and applies nothing."""
     repo, _main, old, head = accepted_release_fixture(tmp_path, release_mirror="independent")
 
-    first = release_cli(repo, head, old, "--apply", "--authorize", tag="")
+    first = release_cli(repo, head, old, "--apply", "--authorize")
     assert (first["verdict"], first["state"]) == ("pass", "released"), first
     refs = git(repo, "show-ref")
 
-    preview = release_cli(repo, head, old, tag="")
-    repeat = release_cli(repo, head, old, "--apply", "--authorize", tag="")
+    preview = release_cli(repo, head, old)
+    repeat = release_cli(repo, head, old, "--apply", "--authorize")
 
     assert (preview["verdict"], preview["state"]) == ("pass", "unchanged"), preview
     assert "transition_plan" not in preview["data"]
@@ -90,13 +90,13 @@ def test_a_partially_synced_release_resumes_its_remaining_worktree(
 
     with monkeypatch.context() as interrupted_sync:
         interrupted_sync.setattr(ref_worktrees, "sync_worktree", fail_trailing)
-        interrupted = release_cli(repo, head, old, "--apply", "--authorize", tag="", blocked=True)
+        interrupted = release_cli(repo, head, old, "--apply", "--authorize", blocked=True)
     assert interrupted["required_gaps"] == ["release_worktree_sync_pending"], interrupted
     assert git(synced, "rev-parse", "HEAD") == head
 
-    preview = release_cli(repo, head, old, tag="")
+    preview = release_cli(repo, head, old)
     assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
-    resumed = release_cli(repo, head, old, "--apply", "--authorize", tag="")
+    resumed = release_cli(repo, head, old, "--apply", "--authorize")
     assert (resumed["verdict"], resumed["state"]) == ("pass", "released"), resumed
     for path in (trailing, synced):
         assert git(path, "rev-parse", "HEAD") == head
@@ -107,8 +107,8 @@ def test_a_tagged_aligned_release_keeps_the_tag_effect_state(tmp_path: Path) -> 
     """A tag is an update even when the release ref already equals the requested object."""
     repo, _main, _old, head = accepted_release_fixture(tmp_path, release_mirror="accepted_ff")
 
-    preview = release_cli(repo, head, head, tag="v1.2.3")
-    applied = release_cli(repo, head, head, "--apply", "--authorize", tag="v1.2.3")
+    preview = release_cli(repo, head, head)
+    applied = release_cli(repo, head, head, "--apply", "--authorize")
 
     assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_release"), preview
     assert (applied["verdict"], applied["state"]) == ("pass", "released"), applied
@@ -163,12 +163,12 @@ def test_release_public_rejection_preserves_all_refs(
         previous,
         "--apply",
         *(("--authorize",) if gap != "authorization" else ()),
-        tag={"tag": "v9.9.9", "version": ""}.get(gap, "v1.2.3"),
+        *(("--tag", "v9.9.9") if gap == "tag" else ()),
         blocked=True,
     )
     assert result["required_gaps"], result
     named = {
-        "tag": "release_tag_version_mismatch",
+        "tag": "command_usage_invalid:land",
         "occupied": "release_tag_already_exists",
         "version": "release_version_source_missing",
     }

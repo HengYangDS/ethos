@@ -36,7 +36,7 @@ _RECEIPT = {
     ("argv", "command", "gap"),
     [
         (("land", "--closeout", "--release"), "land", "command_operation_unmatched:land"),
-        (("land", "--tag", "v1"), "land", "command_field_refused:tag"),
+        (("land", "--tag", "v1"), "land", "command_usage_invalid:land"),
         (("land", "--bogus"), "land", "command_usage_invalid:land"),
         (("land", "true"), "land", "command_usage_invalid:land"),
         (("land", "--no-apply"), "land", "command_usage_invalid:land"),

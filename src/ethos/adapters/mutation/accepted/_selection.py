@@ -59,7 +59,6 @@ class ReleaseSelection:
             head=self.head,
             previous=self.previous,
             base=self.base,
-            tag=self.tag,
             apply=True,
             identity_transition=self.identity_transition,
         )

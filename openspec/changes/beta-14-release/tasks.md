@@ -15,14 +15,19 @@
       the entry states that the pipeline binds the rebuilt image by its digest and source commit, and
       the digest value itself is not a fact a reader acts on — it changes with every rebuilt image and
       is readable in the shipped `Dockerfile`.
-- [ ] 1.3 State what changed for each Change the census found missing. Done when
+- [x] 1.3 State what changed for each Change the census found missing. Done when
       `bounded-result-keeps-native-failure`, `release-resumes-pending-worktree-sync`,
       `release-unchanged-result`, `release-tag-from-version` and `published-release-history` each
       have their observable effect in the entry, `published-release-history`'s bullet carries the
       landed Change's four precisions, and the entry states the law by state, the copies run and the
-      open defects with their count. At `b3bfd7b73` the entry states the open-defect count; the law by
-      state and the test-ceiling line enter after the review of 2026-12-07. The copies run is still
-      owed: it is made after the landing, by a reader other than this lane's author, on the copy trees.
+      open defects with their count. At `b3bfd7b73` the entry states the open-defect count; the law
+      by state and the test-ceiling line enter after the review of 2026-12-07. The copies run is
+      stated at `3991d9973` from its own record
+      (`build/runtime/work/beta-14/copies-20261207/README.md`): 14 trees, 5 pass, 9 block on gates
+      of their own, and each blocking tree's gap list was read again under the runtime it already
+      accepts at the same head — 8 identical there, and `di-effect` identical under 0.2.0-beta.13 —
+      so no tree reports a gap that its accepted runtime does not already report. The entry prints
+      the count for each gap code.
 - [x] 1.4 Record what the release upgrades from. Done when `ethos lane upgrade-from --json`
       passes at the lane head against the committed `[release.upgrade_from]`, and the entry names the
       release with its counts. Passed at `3e2e7e4da`: 15 subjects, 3 on `0.2.0-beta.13`, 9 on
@@ -63,9 +68,10 @@
       `3991d9973`: 13 findings, none blocking, each answered in `be8063541`. Two stood and are
       fixed there — task 1.6's evidence described the tree before the review reopened
       `cancellation-test-socket-bound-too-tight`, and tasks 2.2 and 2.3 named each other's
-      recording commit. One does not hold: the entry's "938 modules drop `from __future__ import
-      annotations`" is the count of the same files present at `v0.2.0-beta.13` and absent here,
-      where 940 carried it and 4 do (two kept the import, two were added). The rest found nothing.
+      recording commit. One does not hold: the entry's count of the modules that dropped the
+      `__future__` annotations import is the number of the same files present at `v0.2.0-beta.13`
+      and absent here, where 940 carried it and 4 do (two kept the import, two were added). The
+      rest found nothing.
 - [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
       reads a path the lane changes. Done when none reports a finding on the committed head. Passed
       at `983bf162a`: `format_check`, `markdown_lint` (325 files), `prose` (325 files),

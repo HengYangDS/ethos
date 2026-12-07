@@ -136,6 +136,19 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - A result over its payload budget keeps, for each entry that carries a native process failure, an
   inline excerpt: the failure's code, reason and command and its first 20 output lines, with the
   count of the lines left out. The complete failure stays in `bound.detail`.
+- Before the tag, the candidate of this release was proved on disposable copies of the governed
+  trees that the releasing host reads, one clone per tree outside every repository and one host
+  ticket per proof. 14 trees were read. 5 pass with no gap. 9 block on gates of their own, and each
+  one's gap list was read again under the runtime that tree already accepts, at the same head: 8
+  report the identical list there, and the ninth, `di-effect`, reports it under 0.2.0-beta.13 as
+  well, so the gap appeared between 0.2.0-beta.12 and 0.2.0-beta.13 and is not this release's. No
+  tree reports a gap that its accepted runtime does not already report. By gap code, across the 9:
+  `gate_failed` 26, `gate_execution_not_proven` 26, `quality_obligation_unproven` 12,
+  `gate_dependency_not_proven` 9, `quality_behavior_javascript_tests_failed` 3,
+  `quality_behavior_javascript_native_diagnostics` 3, `quality_behavior_javascript_coverage_failed`
+  2, `quality_behavior_javascript_coverage_scope_incomplete` 2, `source_integrity_unproven` 2,
+  `source_generated_bytes_mismatch` 1, `quality_behavior_native_execution_failed` 1. Read by the
+  session that prepared this release; the trees' own owners hold the gaps as their lanes' business.
 - 0.2.0-beta.14 upgrades from 0.2.0-beta.13 and 0.2.0-beta.12. `ethos lane upgrade-from` reads 15
   subjects on the releasing host: 3 pin 0.2.0-beta.13 on their accepted branch, 9 pin 0.2.0-beta.12,
   2 select 0.2.0-beta.12 alone, and 1 still pins 0.2.0-beta.11 while selecting 0.2.0-beta.13. The

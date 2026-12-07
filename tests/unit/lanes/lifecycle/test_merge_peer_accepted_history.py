@@ -11,7 +11,7 @@ import pytest
 from ethos.adapters.gates.commit_ranges import commit_ranges_report
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
 from ethos.adapters.repo.commit.integration import peer_accepted_history
-from ethos.adapters.repo.git import committed_path_state
+from ethos.adapters.repo.commit.path_state import committed_path_state
 from ethos.repository.release.publication import publication_topology
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked

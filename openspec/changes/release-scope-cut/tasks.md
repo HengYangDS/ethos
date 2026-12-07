@@ -3,8 +3,8 @@
 ## 1. Record and index
 
 - [x] 1.1 Write DR-0040 in the decision-record form of the Docs Registry: the readings that force
-      the cut, the criterion, the eleven rows that stay with what done means, the ten that leave
-      with the requirement each serves and what 0.2.0 lacks without it, the 12-05 line for
+      the cut, the grounds to stay, the eleven rows that stay with the ground each stands on, the
+      ten that leave by the route each takes and what 0.2.0 lacks without it, the 12-05 line for
       `status-names-the-way-in`, and the boundary. Done when the decision registry reports no gap
       for the record, and Prettier and Vale accept it.
 - [x] 1.2 Mark DR-0029 in its front matter (`updated_by`) and at its scope paragraph, so the cut is

@@ -75,9 +75,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: "3.14"
       - name: Provision native Python image supply
         run: uv python install --no-bin 3.14
@@ -155,9 +155,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: "3.14"
       - name: Provision native Python image supply
         run: uv python install --no-bin 3.14
@@ -196,9 +196,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: ${{ matrix.python }}
       - name: Provision native Python image supply
         run: uv python install --no-bin ${{ matrix.python }}
@@ -244,9 +244,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: "3.14"
       - name: Provision native Python image supply
         run: uv python install --no-bin 3.14
@@ -296,9 +296,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: "3.14"
       - name: Provision native Python image supply
         run: uv python install --no-bin 3.14
@@ -374,9 +374,9 @@ jobs:
           fetch-depth: 0
           ref: refs/tags/${{ inputs.release_tag }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: ${{ matrix.python }}
       - name: Provision native Python image supply
         run: uv python install --no-bin ${{ matrix.python }}
@@ -442,9 +442,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: ${{ matrix.python }}
       - name: Provision native Python image supply
         run: uv python install --no-bin ${{ matrix.python }}
@@ -494,9 +494,9 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.release_tag }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: "3.14"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -534,9 +534,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: "3.14"
       - name: Provision native Python image supply
         run: uv python install --no-bin 3.14
@@ -597,9 +597,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: ${{ matrix.python }}
       - name: Provision native Python image supply
         run: uv python install --no-bin ${{ matrix.python }}
@@ -638,9 +638,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: "3.14"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -691,9 +691,9 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: 0.13.12
+          version: 0.13.13
           python-version: ${{ matrix.python }}
       - name: Provision native Python image supply
         run: uv python install --no-bin ${{ matrix.python }}

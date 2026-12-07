@@ -12,6 +12,19 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Changed
+
+- The supply moves to the newest releases older than the 24-hour bound: npm overrides `glob`
+  15.0.2 and `tar` 8.1.4, with the npm lock moved through its resolver (30 entries moved, one
+  removed because `axios` 1.22.0 no longer depends on `proxy-from-env`) and `uv.lock` re-resolved
+  through `uv lock --upgrade` (15 packages); Mise `uv` 0.13.12 → 0.13.13 and `vale` 3.29.0 →
+  3.30.0, with the repository's minimum Mise version 2026.11.14 → 2026.12.4 and that release's
+  four checked platform digests; and the two Actions `astral-sh/setup-uv` v10.4.2 and
+  `jdx/mise-action` v5.5.0, pinned by commit. `cross-spawn` stays at 7.1.2 because 8.0.0 is an
+  ES module that breaks its consumers, and `minimatch` 11.0.10 and `tar` 8.1.5 wait for the
+  bound to lift. The two npm-bundled advisories keep their acceptances, rebound to the moved
+  lock.
+
 ### Removed
 
 - **BREAKING** `ethos land --release` no longer accepts `--tag`. The release request carries no tag

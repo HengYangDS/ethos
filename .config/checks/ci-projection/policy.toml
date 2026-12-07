@@ -49,10 +49,10 @@ inputs = { gate_registry = "system/repository-gates.toml", mise = ".config/mise/
 # Refresh only from native generation; ordinary CI checks never acquire this material.
 # The official mise executables of the bound version, digests from its SHASUMS256.txt.
 [bootstrap]
-version = "2026.11.14"
+version = "2026.12.4"
 
 [bootstrap.executables]
-linux-arm64 = "7bd3b2d5ffff077a7662ba186c09600e5b40c1eee9df0c264ed67642ce0a8698"
-linux-x64 = "6fa596291e9758106f761fea4f8e7fac6c3e7ff4714d5c0b9a76e16068db14f6"
-macos-arm64 = "ad39dddb61236cc546ecbd0294aa3fc72a5ae7f1f8c7e6dc6fd4211f99eb3b79"
-macos-x64 = "7f38115f28c6cef9d344bc528670d1033d24a9385455013768e78ad6203d9791"
+linux-arm64 = "ddf0f92897d024ee839a6c06358df6a7a2563cf04f33f7fd4d27618dfa525a46"
+linux-x64 = "afd33f0ecd6682a1760541af388d3b3edb005b7b225193af87221cba0bc45128"
+macos-arm64 = "a59205557d94a9d43f334e5a336a69462df0e965ded1ee3bc9330f42fd92d54d"
+macos-x64 = "a9e32d9db700a072dc82d14e30b42d8eae0cc72c52e4c9f4334c8cf5ada8a8c0"

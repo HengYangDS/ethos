@@ -22,9 +22,9 @@
   "overrides": {
     "cross-spawn": "7.1.2",
     "dompurify": "3.5.1",
-    "glob": "15.0.0",
+    "glob": "15.0.2",
     "minimatch": "11.0.10",
-    "tar": "8.0.4",
+    "tar": "8.1.4",
     "markdownlint-cli2": {
       "markdown-it": "15.0.3",
       "re2js": "2.10.0",

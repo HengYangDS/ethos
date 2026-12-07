@@ -5,97 +5,86 @@
 `weekly-page/rows.py` at `dev` = `ea854f979`, 2026-12-07 16:44, saved as
 `weekly-page/rows-20261207-1644.out`: 23 rows left of 43; 22 in the gate of 42 with only
 `residue-class` counted out. The 12-05 page records that `status-names-the-way-in` left the gate
-that day, which makes 21 of 41; `rows.py`'s `LEFT` table does not carry that removal, so the tool
-reads one higher. Both readings are 6 to 7 over the line of 15 that the 12-05 slip set.
+that day, which makes 21 of 41; the tool not carrying that removal is a stated difference, not a
+second fact.
 
-The tag-day readings: 11-21 was 24 against 33; 11-28 was 24 against 24, exactly on its line; 12-05
-was 22 against 15, the first day over; 12-07 is the second, and DR-0029 binds the second such day to
-a cut by a successor record while forbidding a third date.
+The line is 15, not the 6 the tool prints: DR-0035 moves the line read on a slip day and each later
+line one tag day, and the 12-05 page states the next tag day's line as 15. The reading is 6 over 15
+and 15 over the unshifted 6; either is beyond the four that move the freeze. I read 12-07 as the
+12-12 release's tag day because the tool assigns `beta.14` that batch and the owner asked on 12-05
+to pull dates forward, and I mark that as a reading: DR-0029's five named days do not include 12-07.
 
-Each row's stated part, size and prepared work are read from `plan-20261120/rows-facts.md`, which
-records for each row whether any record states a part for it. Ten of the 21 have no Change, no study
-and no stated size.
+`plan-20261120/rows-facts.md` records each row's part, size and prepared work. No Change and no
+stated size hold for the ten that leave; a missing study is stated for `release-provenance` and
+`run-handles` only, and the other eight read "not stated".
 
 ## Goals / Non-Goals
 
-**Goals.**
+**Goals.** Leave 0.2.0 a gate whose rows can be finished before the frozen beta of 2026-12-26. Keep
+every row's intent, batch and plan entry, and name the route each leaving row takes. Write the 12-05
+removal into a record. Write no third date.
 
-- Leave 0.2.0 a gate whose rows can all be done before the frozen beta of 2026-12-26.
-- Keep every row's intent, batch and place in the plan, and name where each row that leaves goes.
-- Write the 12-05 removal into a record, as DR-0029 requires of any row that leaves.
-- Write no fourth date.
-
-**Non-Goals.**
-
-- Changing a row's intent, deleting a Change, or releasing a row from the plan.
-- Moving a date, including the freeze and the candidate.
-- Deciding the order of 0.3.0's batches beyond naming the ten rows as its first batch.
+**Non-Goals.** Changing a row's intent, deleting a Change, moving a date, or cutting across the slip
+order's protected list.
 
 ## Decisions
 
-**The criterion.** A row stays in the 0.2.0 gate when it has a Change with tasks, or a landed first
-slice with its remainder named, or a remainder that is documentation of what DR-0026's requirement
-text already states. Every other row needs a design, an implementation, a task list and a proof that
-do not exist yet, and 19 days remain in which this repository has landed 0 and 1 whole rows a week.
+**The grounds to stay.** A Change, drafted or with tasks; a landed first slice with its remainder
+named; a place in the slip order's protected list; or, where the order does not name the row,
+documentation of DR-0026's text.
 
-**The eleven that stay.**
+| Row                     | Ground                                                             |
+| ----------------------- | ------------------------------------------------------------------ |
+| `store-retention`       | Change 17/18                                                       |
+| `proof-output-scratch`  | Change 14/18                                                       |
+| `rehearsal-admission`   | Change 13/14                                                       |
+| `gate-reuse`            | Change 22/23; the order's step-4 row that DR-0026 refused to waive |
+| `lane-operations`       | a drafted Change, no tasks                                         |
+| `fast-tier`             | landed first slice; the order also protects the fast tier          |
+| `gate-environment`      | landed first slice, the cache root remaining                       |
+| `rollback-after-repair` | landed first slice, one receipt remaining                          |
+| `release-provenance`    | a release row of R8, which the order does not let leave            |
+| `reference-workstation` | named by the order as not leaving                                  |
+| `stable-release-path`   | documentation of R4's text, not named by the order                 |
 
-| Row                     | Why it stays                               | What done means                                         |
-| ----------------------- | ------------------------------------------ | ------------------------------------------------------- |
-| `fast-tier`             | first slice landed; one command remains    | the selection runs under a host ticket                  |
-| `store-retention`       | Change 17/18                               | the last task lands under a proof                       |
-| `proof-output-scratch`  | Change 14/18                               | the registry's move lands                               |
-| `gate-environment`      | first slice landed; the cache root remains | the cache root is declared and read                     |
-| `rehearsal-admission`   | Change 13/14                               | task 5.3 closes on a tag probe that carries a rehearsal |
-| `rollback-after-repair` | first slice landed; one receipt remains    | a pinned tree's rollback writes its receipt             |
-| `lane-operations`       | drafted Change                             | its design converges and the patch is measured at a cut |
-| `gate-reuse`            | Change 22/23                               | the last task lands under a proof                       |
-| `stable-release-path`   | documentation of R4's stated text          | the path is declared from the beta.14 chain             |
-| `release-time-budget`   | documentation of R4's stated text          | the release day's measured time is stated               |
-| `first-hour-document`   | documentation of R10's stated text         | both entry documents carry the install line             |
+**The ten that leave, by route.**
 
-**The ten that leave, and what 0.2.0 lacks without each.** Each keeps its stated part, its batch and
-its place in the plan; it leaves the gate, not the product. The destination is 0.3.0, whose first
-batch is these ten in this order, each returning when its Change has a converged design and a size
-measured at a cut, by DR-0029's entry rule.
+| Row                       | Route                | Requirement                 | State                        | What 0.2.0 lacks                                                           |
+| ------------------------- | -------------------- | --------------------------- | ---------------------------- | -------------------------------------------------------------------------- |
+| `release-time-budget`     | order step 2, waiver | R4                          | no Change, no size           | the declared budget; the 12-07 span is one reading                         |
+| `test-fault-diagnoses`    | order step 2, waiver | R11                         | no Change, no size           | the two diagnoses                                                          |
+| `first-hour-document`     | order step 3         | R10                         | no Change, no size           | the row's form of the install line                                         |
+| `build-audit-offline`     | order step 4, owner  | R11                         | no Change, no size           | the offline build audit                                                    |
+| `secret-scan-supply`      | order step 4, owner  | R8                          | no Change, no size           | locked-supply resolution and the unarmed state                             |
+| `evidence-ref-scan-scope` | order step 4, owner  | R9                          | no Change, no size           | the narrowed evidence-ref scan                                             |
+| `run-handles`             | this record's cut    | R1                          | no Change, no size, no study | the declared proof handle                                                  |
+| `public-normal-path`      | this record's cut    | not named in the resolution | no Change, no size           | the row itself                                                             |
+| `http-retirement`         | this record's cut    | not named in the resolution | no Change, no size           | the retirement                                                             |
+| `golden-path-journey`     | this record's cut    | R1                          | no Change, no size           | the executor-driven journey; the release's journey runs on installed bytes |
 
-| Row                       | Requirement it serves (DR-0026)                                  | State on 2026-12-07                | What 0.2.0 lacks                                                                            |
-| ------------------------- | ---------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| `release-provenance`      | R8: provenance names the tag and installation verifies it        | the whole row; no study            | the attested form; tag, assets and signed commits are published and read back               |
-| `run-handles`             | R1: a detached proof with a handle                               | no study, no size                  | the declared handle; proofs run under a host ticket with the kit's record                   |
-| `public-normal-path`      | not named in the resolution's rows                               | open, no study                     | the row itself                                                                              |
-| `reference-workstation`   | R5: the workstation is declared by hardware class                | not named in the resolution's rows | the declaration; the 900-second text stays amended only by a measured figure                |
-| `secret-scan-supply`      | R8: the secret scan resolves through locked supply               | not named in the resolution's rows | the resolution through locked supply; the gate reports whether it is armed                  |
-| `evidence-ref-scan-scope` | R9: an adopter's local checks stop reading ETHOS's evidence refs | not named in the resolution's rows | the narrowed scan                                                                           |
-| `build-audit-offline`     | R11: the build stops waiting on the networked lookup             | not named in the resolution's rows | the offline build audit                                                                     |
-| `http-retirement`         | not named in the resolution's rows                               | open, no study                     | the retirement                                                                              |
-| `test-fault-diagnoses`    | R11: two recorded faults are diagnosed                           | not named in the resolution's rows | the two diagnoses                                                                           |
-| `golden-path-journey`     | R1: a hosted golden-path journey on installed bytes              | not named in the resolution's rows | the executor-driven journey; each release still runs the adopter journey on installed bytes |
+The owner's-decision route is DR-0029's own requirement for that step, and the owner gave it on
+2026-12-07: "按照你认为最佳的策略推进……你自己拿主意吧".
 
-**The 12-05 line.** The removal of `status-names-the-way-in` is written into the cut record as its
-first line. The weekly page announced it and no record has held it, and DR-0029 makes that a
-condition of any row's leaving. `residue-class` is untouched: DR-0035 waived it on 12-03 and its row
-states that.
+**Destination.** 0.3.0's first batch is these ten in this order; each returns when its Change has a
+converged design and a size measured at a cut, by DR-0029's entry rule.
 
-**Alternatives rejected.** Cutting only the six the slip order allows leaves fifteen rows for
-nineteen days against a measured 0 and 1 a week: one reading bought and no outcome. Cutting sixteen
-drops three landed first slices and three documentation rows that cost days rather than weeks. A
-third date breaks the rule whose purpose is that dates stop being fiction, and it moves the date
-backward while the owner's standing direction is to pull dates forward.
+**Alternatives rejected.** Cutting `reference-workstation` and `release-provenance` crosses the
+order's protected list, which this record system exists to prevent. Cutting only the order's six
+meets the line and not the freeze: fifteen rows in nineteen days at the measured pace. A third date
+breaks the rule and moves the date backward.
 
 ## Risks / Trade-offs
 
 **The eleven may still miss 12-26.** Then each unfinished row leaves by waiver at the freeze and the
-release entry names it; no fourth date is written. This is the same mechanism as `residue-class`,
-and it is the reason the record names what 0.2.0 lacks for each row that leaves now.
+release entry names it, as `residue-class` did; no third date is written.
 
 **0.2.0 ships smaller.** It keeps the operation surface, proof throughput, retention, the gate
-environment, rehearsal admission, rollback and gate reuse, and lacks the ten rows' parts above. The
-trade is a smaller release whose date holds against a larger one whose date does not.
+environment, rehearsal admission, rollback and gate reuse, release provenance and the reference
+workstation, and lacks the ten rows' parts above.
 
-**0.3.0 inherits an oversized first batch.** Ten rows enter it at once; the batch is sized at its
-cut by DR-0029's entry rule, and a row without a converged design moves one batch that day.
+**0.3.0 inherits ten rows at once.** The batch is sized at its cut; a row without a converged design
+moves one batch that day.
 
-**The documentation rows could grow.** If the install line is missing from an entry document,
-`first-hour-document` becomes writing as well as stating. That is still days, not weeks, and it is
-the precondition the slip order already names for it.
+**The protected rows stay without a study.** `release-provenance` and `reference-workstation` remain
+in the gate because the order protects them, not because their size is known; their patches are
+unmeasured, and the freeze reading is where that shows.

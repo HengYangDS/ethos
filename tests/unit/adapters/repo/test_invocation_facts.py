@@ -14,6 +14,7 @@ import ethos.adapters.repo.runtime.authority as authority
 import ethos.application.console as console
 import ethos.cli as cli
 import ethos.surface.cli.application as application
+from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.invocation_facts import invocation_scope
 from ethos.application.invocation import application_result
@@ -71,7 +72,6 @@ def test_an_invocation_reads_each_immutable_object_once(
 @pytest.mark.parametrize(
     "argv",
     [
-        lambda _head: ("rev-parse", "HEAD"),
         lambda head: ("rev-parse", head[:12]),
         lambda head: ("show", head),
         lambda _head: ("show",),
@@ -82,7 +82,6 @@ def test_an_invocation_reads_each_immutable_object_once(
         lambda _head: ("status", "--porcelain"),
     ],
     ids=[
-        "head-ref",
         "abbreviated",
         "show-object",
         "show-head",
@@ -243,3 +242,111 @@ def test_each_command_but_the_mcp_server_is_one_invocation(
     cli.main()
 
     assert len(observed) == observations
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("rev-parse", "HEAD"),
+        ("rev-parse", "--verify", "HEAD"),
+        ("branch", "--show-current"),
+        ("worktree", "list", "--porcelain", "-z"),
+        ("for-each-ref", "--format=%(refname)%00%(objectname)", "refs/ethos/attestations-set"),
+    ],
+    ids=["head", "verified-ref", "branch", "worktrees", "attestation-refs"],
+)
+def test_declared_repository_reads_share_within_one_invocation(
+    tmp_path: Path, launched: list[tuple[str, ...]], argv: tuple[str, ...]
+) -> None:
+    """A declared repository read is observed once per invocation until an effect runs."""
+    repo = init_git_repo(tmp_path / "repo")
+
+    with invocation_scope():
+        first = run_git(repo, *argv).stdout
+        again = run_git(repo, *argv).stdout
+
+    assert again == first
+    assert launched == [argv]
+
+
+def test_an_undeclared_command_ends_the_sharing(
+    tmp_path: Path, launched: list[tuple[str, ...]]
+) -> None:
+    """Any command that may change the repository makes earlier repository reads stale."""
+    repo = init_git_repo(tmp_path / "repo")
+
+    with invocation_scope():
+        run_git(repo, "rev-parse", "HEAD")
+        run_git(repo, "update-ref", "refs/heads/elsewhere", "HEAD")
+        run_git(repo, "rev-parse", "HEAD")
+
+    head = ("rev-parse", "HEAD")
+    assert launched == [head, ("update-ref", "refs/heads/elsewhere", "HEAD"), head]
+
+
+def test_an_uncached_observation_keeps_the_sharing(
+    tmp_path: Path, launched: list[tuple[str, ...]]
+) -> None:
+    """A read that is not shareable still is an observation: it does not end the sharing."""
+    repo = init_git_repo(tmp_path / "repo")
+
+    with invocation_scope():
+        run_git(repo, "rev-parse", "HEAD")
+        run_git(repo, "status", "--porcelain")
+        run_git(repo, "rev-parse", "HEAD")
+
+    assert launched == [("rev-parse", "HEAD"), ("status", "--porcelain")]
+
+
+def test_a_read_after_an_effect_observes_it(
+    tmp_path: Path, launched: list[tuple[str, ...]]
+) -> None:
+    """A commit made through the adapter ends the sharing and the next read sees it."""
+    repo = init_git_repo(tmp_path / "repo")
+
+    with invocation_scope():
+        before = run_git(repo, "rev-parse", "HEAD").stdout.strip()
+        run_git(
+            repo,
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "commit",
+            "--allow-empty",
+            "--quiet",
+            "-m",
+            "move",
+        )
+        after = run_git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    assert after != before
+    assert launched.count(("rev-parse", "HEAD")) == 2
+
+
+def test_the_switch_restores_per_call_execution(
+    tmp_path: Path, launched: list[tuple[str, ...]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The diagnostic switch turns the sharing off so one tree gives both readings."""
+    monkeypatch.setenv("ETHOS_GIT_SHARE_READS", "0")
+    repo = init_git_repo(tmp_path / "repo")
+
+    with invocation_scope():
+        run_git(repo, "rev-parse", "HEAD")
+        run_git(repo, "rev-parse", "HEAD")
+
+    assert launched.count(("rev-parse", "HEAD")) == 2
+
+
+def test_the_common_dir_is_observed_once_per_invocation(
+    tmp_path: Path, launched: list[tuple[str, ...]]
+) -> None:
+    """The common dir is fixed for a repository, so one invocation asks Git once."""
+    repo = init_git_repo(tmp_path / "repo")
+
+    with invocation_scope():
+        values = [git_common_dir(repo) for _ in range(10)]
+
+    assert values[0].endswith(".git")
+    assert set(values) == {values[0]}
+    assert launched.count(("rev-parse", "--git-common-dir")) == 1

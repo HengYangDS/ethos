@@ -1,14 +1,19 @@
 """Observe facts that cannot change within one application invocation only once.
 
 An object named by its full object ID never changes, so within one invocation a repeated read
-returns the first successful result instead of starting Git again. Refs, abbreviated names, the
-index, the worktree and configuration-dependent output stay fresh observations. Failures are
+returns the first successful result instead of starting Git again. Declared repository reads
+(HEAD, a verified ref, the current branch, worktree listing, attestation refs, source attributes,
+the common dir) are shared the same way only until a command that may change the repository runs:
+every undeclared Git command ends the sharing first. Working-tree and index reads are not
+declared, because nothing ETHOS runs would end their sharing. Failures are
 never reused, because an object that is missing now may arrive later in the same invocation,
 except a peer's advertisement, read once per process even when it cannot be read, so one
 push of many refs never waits on an unreachable peer more than once.
 The build of the running product is likewise fixed once its code is executing.
 """
 
+import hashlib
+import os
 import re
 import subprocess
 from contextlib import contextmanager
@@ -46,6 +51,7 @@ class _Invocation:
     reads: dict[tuple[object, ...], subprocess.CompletedProcess[Any]] = field(default_factory=dict)
     retained: int = 0
     facts: dict[tuple[object, ...], object] = field(default_factory=dict)
+    generation: int = 0
 
 
 _SCOPE: ContextVar[_Invocation | None] = ContextVar("invocation_facts", default=None)
@@ -115,6 +121,146 @@ def retain(key: tuple[object, ...] | None, result: subprocess.CompletedProcess[A
         if key not in scope.reads and scope.retained + size <= IMMUTABLE_READ_BYTES:
             scope.reads[key] = _copy(result)
             scope.retained += size
+
+
+def sharing_enabled() -> bool:
+    """Sharing is on unless the diagnostic switch turns it off."""
+    return os.environ.get("ETHOS_GIT_SHARE_READS", "") != "0"
+
+
+_EXACT_READ_SHAPES = {
+    ("rev-parse", "HEAD"): "head",
+    ("rev-parse", "--git-common-dir"): "common-dir",
+    ("branch", "--show-current"): "branch",
+    ("worktree", "list", "--porcelain", "-z"): "worktrees",
+}
+
+
+def declared_read_shape(args: tuple[str, ...]) -> str | None:
+    """Name a repository read one invocation may share, or None for a command that may effect."""
+    exact = _EXACT_READ_SHAPES.get(args)
+    if exact is not None:
+        return exact
+    if args[0:2] == ("rev-parse", "--verify") and len(args) >= 3:
+        return "ref"
+    if args[0:1] == ("for-each-ref",):
+        return "refs"
+    if args[0:1] == ("check-attr",) and "--source" in args:
+        return "attributes"
+    return None
+
+
+_PLAIN_READ_VERBS = frozenset(
+    {
+        "cat-file",
+        "check-attr",
+        "count-objects",
+        "describe",
+        "diff",
+        "for-each-ref",
+        "grep",
+        "log",
+        "ls-files",
+        "ls-tree",
+        "merge-base",
+        "merge-tree",
+        "name-rev",
+        "rev-list",
+        "rev-parse",
+        "show",
+        "show-ref",
+        "status",
+    }
+)
+
+
+def read_kind(args: tuple[str, ...]) -> str | None:
+    """Classify one command as an observation; anything unclassified may change the repository.
+
+    A read that is not shareable still is an observation: asking it must not end the sharing of
+    unrelated declared reads. A command the classifier does not list is treated as an effect, so
+    a verb that is missing here costs one sharing opportunity and never a stale answer.
+    """
+    shape = declared_read_shape(args)
+    if shape is not None or not args or args[0].startswith("-"):
+        return shape
+    verb = args[0]
+    options = args[1:]
+    plain = bool(
+        verb in _PLAIN_READ_VERBS
+        or (verb == "worktree" and options[:1] == ("list",))
+        or (verb == "branch" and (not options or options[0] in ("--list", "-l")))
+        or (verb == "config" and options[:1] and options[0].startswith(("--get", "--list")))
+        or (verb == "symbolic-ref" and not any(o in ("-m", "--delete", "-d") for o in options))
+        or (verb == "tag" and options[:1] and options[0] in ("--list", "-l"))
+        or (verb == "remote" and not options)
+        or (verb == "notes" and options[:1] and options[0] in ("list", "show"))
+        or (verb == "hash-object" and "-w" not in options)
+    )
+    return "read" if plain else None
+
+
+def bump_generation() -> None:
+    """End every shared mutable read before a command that may change the repository runs."""
+    scope = _SCOPE.get()
+    if scope is None:
+        return
+    with scope.lock:
+        scope.generation += 1
+
+
+def sharing_key(
+    root: Path,
+    args: tuple[str, ...],
+    *,
+    text: bool,
+    observation: bool,
+    config: Mapping[str, str],
+    stdin: bytes | None,
+    env: Mapping[str, str] | None,
+    spool_stdout: bool,
+) -> tuple[object, ...] | None:
+    """Name the key this query shares under, or None; a command that may effect ends the sharing."""
+    if env is not None or spool_stdout:
+        return None
+    key = None
+    if stdin is None:
+        key = reuse_key(root, args, text=text, observation=observation, config=config)
+    if key is None:
+        key = mutable_read_key(
+            root, args, text=text, observation=observation, config=config, stdin=stdin
+        )
+    if key is None and read_kind(args) is None:
+        bump_generation()
+    return key
+
+
+def mutable_read_key(
+    root: Path,
+    args: tuple[str, ...],
+    *,
+    text: bool,
+    observation: bool,
+    config: Mapping[str, str],
+    stdin: bytes | None,
+) -> tuple[object, ...] | None:
+    """Name a declared repository read bound to the current generation, or None."""
+    scope = _SCOPE.get()
+    if scope is None or not sharing_enabled() or declared_read_shape(args) is None:
+        return None
+    with scope.lock:
+        generation = scope.generation
+    digest = hashlib.sha256(stdin).hexdigest() if stdin is not None else ""
+    return (
+        "mutable",
+        generation,
+        str(root.resolve()),
+        args,
+        text,
+        observation,
+        tuple(sorted(config.items())),
+        digest,
+    )
 
 
 def _copy(result: subprocess.CompletedProcess[Any]) -> subprocess.CompletedProcess[Any]:

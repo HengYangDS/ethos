@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-07
+goal: Cut the git subprocesses one CLI invocation spawns, so the slowest
+  integration tests and the unit-architecture gate run materially faster,
+  without weakening any read-after-write verification.

@@ -5,7 +5,6 @@ code stays pure and is fed these facts by the surface/orchestration layer.
 """
 
 import os
-import posixpath
 import shutil
 import subprocess
 from itertools import pairwise
@@ -398,18 +397,6 @@ def ref_progress(root: Path, ref: str, *, observed_at: datetime) -> dict[str, ob
 def committed_file_text(root: Path, ref: str, path: str) -> str:
     """Return a tracked file's text from a committed tree, or '' when unavailable."""
     return git_stdout(root, "show", f"{ref}:{path}") if ref else ""
-
-
-def committed_path_state(root: Path, commit: str, value: str) -> str:
-    """Return '' for one regular file at a relative path of a commit's tree, else what is wrong."""
-    path = posixpath.normpath(value)
-    if "\0" in value or path in {".", ".."} or path.startswith(("/", "../")):
-        return "missing" if "\0" in value else "not_regular" if path == "." else "path_escape"
-    read = _literal_read(root, "ls-tree", "-z", commit, "--", path)
-    mode, _, name = (read.stdout if read.returncode == 0 else "").rstrip("\0").partition("\t")
-    if name != path:
-        return "not_regular" if name else "missing"
-    return "" if mode.split()[0] in {"100644", "100755"} else "not_regular"
 
 
 def committed_file_bytes(

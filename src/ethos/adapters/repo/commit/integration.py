@@ -127,9 +127,9 @@ def _admitted_range(
 ) -> dict[str, object]:
     """Admit the introduced objects outside the baseline and every excluded prefix.
 
-    The excluded prefixes are a completed repair's old baseline, for a new proposal ref the declared
-    remote's release branch that the report names as `release_exclusion`, and the history a declared
-    peer already accepted.
+    The excluded prefixes are a completed repair's old baseline, the history that a declared peer
+    already accepted, and, for a new proposal ref, the declared remote's release branch, which the
+    report names as `release_exclusion`.
     """
     report = partial(report, release_exclusion=release_exclusion)
     if repair is not None and repair["new"] == proposed_commit and not creation:

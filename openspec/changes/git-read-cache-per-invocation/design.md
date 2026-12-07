@@ -74,7 +74,9 @@ budget simply is not retained.
 
 **D6. One switch for the whole behavior, off by an environment variable, for the measurement.**
 `ETHOS_GIT_SHARE_READS=0` restores per-call execution, so the before and after readings are the
-same tree and the same test. It is a diagnostic switch, documented in the Change only.
+same tree and the same test. It is declared in `system/surfaces.toml` as a runtime input, because
+the product reads it, and documented nowhere else: it is a diagnostic switch, not a supported
+option.
 
 ## Risks / Trade-offs
 

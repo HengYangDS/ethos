@@ -114,7 +114,7 @@ let githubPythonBootstrap = list.Concat([[{
 		"persist-credentials": false
 	}
 }, {
-	uses: "astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2"
+	uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"
 	with: {
 		version:          _inputs.mise.tools.uv
 		"python-version": "3.14"
@@ -301,7 +301,7 @@ let githubHostSupplyAt = {
 			"persist-credentials": false
 		}
 	}, {
-		uses: "astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2"
+		uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"
 		with: {
 			version:          _inputs.mise.tools.uv
 			"python-version": python
@@ -722,7 +722,7 @@ github: {
 					"persist-credentials": false
 				}
 			}, {
-				uses: "astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2"
+				uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"
 				with: {
 					version:          _inputs.mise.tools.uv
 					"python-version": "3.14"
@@ -827,7 +827,7 @@ github: {
 					"persist-credentials": false
 				}
 			}, {
-				uses: "astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2"
+				uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"
 				with: {
 					version:          _inputs.mise.tools.uv
 					"python-version": "3.14"

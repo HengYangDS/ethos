@@ -59,7 +59,7 @@ import "strings"
 				ref:           sourceHead
 			}
 		}, {
-			uses: "jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78"
+			uses: "jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92"
 			with: {version: policy.supply.mise_version, install: false, cache: false}
 		}, {name: "Acquire locked product supply", run: "mise install --locked --jobs=1"},
 			for command in policy.supply.checks.github {{name: "Check locked supply", run: command}}, {

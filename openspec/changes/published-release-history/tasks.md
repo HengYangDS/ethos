@@ -19,16 +19,19 @@
       leaves the range fully enforced; an existing proposal ref's range is unchanged; and the
       report names the excluded commit as `release_exclusion`, which a refused probe's read-only
       `git log` also leaves out.
-- [ ] 2.2 Close the defect entry `proposal-ref-refused-for-merged-release-history`: its state
+- [x] 2.2 Close the defect entry `proposal-ref-refused-for-merged-release-history`: its state
       becomes closed, `fixed_in` names the release that carries this Change, and the changelog
       records the admission. Done when the repository's documentation gates pass on the head. If
       `fast-forward-prestate-identity` lands after this Change, its task 2.3 leaves the closed entry
-      alone.
+      alone. Done: in this tree the entry reads `state = "closed"` with
+      `fixed_in = "v0.2.0-beta.14"`, and the changelog's `0.2.0-beta.14` section records the
+      admission.
 
 ## 3. The proof
 
-- [ ] 3.1 Prove the change: the repository's proof on the change's tree, with every gate that the
-      profile declares. Done when it passes and its attestation is recorded.
+- [x] 3.1 Prove the change: the repository's proof on the change's tree, with every gate that the
+      profile declares. Done when it passes and its attestation is recorded. Done: the full proof
+      passed on `9d946963f` with 34 gates on 2026-12-06 20:34, attestation `97df6859a6e6…`.
 
 ## Workflow follow-up
 

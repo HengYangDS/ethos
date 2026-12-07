@@ -15,9 +15,10 @@ from typing import Literal
 from typing import overload
 
 import ethos.adapters.process as process_adapter
+from ethos.adapters.repo.invocation_facts import invocation_fact
 from ethos.adapters.repo.invocation_facts import retain
-from ethos.adapters.repo.invocation_facts import reuse_key
 from ethos.adapters.repo.invocation_facts import reused
+from ethos.adapters.repo.invocation_facts import sharing_key
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
@@ -142,16 +143,15 @@ def run_git(
     command = (git_executable(effective_env), *args)
     if timeout is not None and timeout <= 0:
         raise _timeout_error(root, command, subprocess.TimeoutExpired(command, timeout))
-    key = (
-        reuse_key(
-            root,
-            args,
-            text=text,
-            observation=observation,
-            config=_git_config_overlay(effective_env),
-        )
-        if env is None and stdin is None and not spool_stdout
-        else None
+    key = sharing_key(
+        root,
+        args,
+        text=text,
+        observation=observation,
+        config=_git_config_overlay(effective_env),
+        stdin=stdin.encode("utf-8") if isinstance(stdin, str) else stdin,
+        env=env,
+        spool_stdout=spool_stdout,
     )
     if (earlier := reused(key)) is not None:
         return earlier
@@ -481,6 +481,17 @@ def remote_tracking_sync(root: Path, branch: str, remote: str) -> dict[str, obje
 
 def git_common_dir(root: Path) -> str:
     """Return the resolved git common dir (shared across worktrees), or ''."""
+    return invocation_fact(
+        (
+            "git-common-dir",
+            str(root.resolve()),
+            tuple(sorted(_git_config_overlay(os.environ).items())),
+        ),
+        lambda: _observed_common_dir(root),
+    )
+
+
+def _observed_common_dir(root: Path) -> str:
     common_dir = git_stdout(root, "rev-parse", "--git-common-dir")
     if not common_dir:
         return ""

@@ -12,6 +12,7 @@ relations:
     - DR-0030
     - DR-0035
     - DR-0038
+    - DR-0040
 ---
 
 # DR-0029: The Release Candidate Gate Gains the Law, and Its Dates Become Earliest Dates
@@ -82,6 +83,8 @@ For this record's subject: `批准，11-19 截止前给我看全文`. For the la
   that day. When it reads four or more over, the freeze also moves one week and the owner hears it
   that day. (Added to by [DR-0035](dr-0035-release-candidate-gate-scope.md).) On the second such day
   the scope is cut by a successor of this record, and no third date is written.
+  [DR-0040](dr-0040-scope-cut-to-rows-with-work.md) made that cut on 2026-12-07, the second such
+  day: eleven rows stay, ten leave for 0.3.0, and no date moves.
 - **The slip order.** First the cost reducer that makes `status` name the way in; then the release
   time budget and R11's diagnoses with its proof, each by a recorded waiver; then the first-hour
   document, once the install line is in both entry documents; then gate reuse, the offline build

@@ -49,9 +49,7 @@ def test_public_maintenance_release_preserves_shared_trains(
             assert policy.call_args.args == (repo, git(repo, "rev-parse", "dev"))
     branches = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
     previous = git(main, "rev-parse", "HEAD")
-    result = release_cli(
-        repo, head, previous, "--release-base", base, "--apply", "--authorize"
-    )
+    result = release_cli(repo, head, previous, "--release-base", base, "--apply", "--authorize")
     assert (result["verdict"], result["data"]["tag"]) == ("pass", "v1.2.4"), result
     tag = git(repo, "rev-parse", "refs/tags/v1.2.4")
     assert git(repo, "cat-file", "-t", tag) == "tag"

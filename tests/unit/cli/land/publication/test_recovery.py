@@ -228,7 +228,8 @@ def test_a_peer_read_refused_once_after_its_push_is_read_again(
 
     def run_network_git(root, *args, **options):
         pushed = proposal_ref(remotes["gitlab"]) == head
-        if pushed and not refused and args[:2] == ("ls-remote", "gitlab"):
+        read_back = args[:2] == ("ls-remote", "gitlab") and PROPOSAL_REF in args
+        if pushed and read_back and not refused:
             refused.append(args)
             return subprocess.CompletedProcess(("git", *args), 128, "", "Connection closed")
         return original(root, *args, **options)

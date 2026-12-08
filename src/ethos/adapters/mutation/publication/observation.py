@@ -16,6 +16,7 @@ from time import sleep
 from typing import TYPE_CHECKING
 
 import ethos.adapters.repo.git as git
+from ethos.adapters.process import command_deadline
 from ethos.adapters.repo.git_object import zero_oid
 from ethos.repository.paradigm.parameters import seconds
 
@@ -84,12 +85,15 @@ def _advertisement(
 
     Only a read that exits non-zero is read again, after each pause that the bound still allows; a
     timeout, a read that cannot start and a malformed advertisement end the observation at once. A
-    further read has only the rest of the bound, so its timeout keeps the refusal before it.
+    further read has only the rest of the bound, so its timeout keeps the refusal before it. The
+    bound ends no later than the enclosing command scope.
     """
     args = ("ls-remote", remote, *patterns)
     bound = seconds("git")
+    enclosing = command_deadline()
     deadline = monotonic() + bound
-    refs, failure = _read(root, args, patterns, exact=exact, timeout=bound)
+    deadline = deadline if enclosing is None else min(deadline, enclosing)
+    refs, failure = _read(root, args, patterns, exact=exact, timeout=deadline - monotonic())
     reads = 1
     for pause in _PAUSES:
         if failure is None or failure["reason"] != "ls_remote_failed":

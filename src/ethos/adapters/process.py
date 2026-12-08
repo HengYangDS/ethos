@@ -202,6 +202,11 @@ _COMMAND_SCOPE: ContextVar[CommandScope | None] = ContextVar("command_scope", de
 _COMMAND_DEADLINE: ContextVar[float | None] = ContextVar("command_deadline", default=None)
 
 
+def command_deadline() -> float | None:
+    """The monotonic instant at which the enclosing command scopes end, or None without one."""
+    return _COMMAND_DEADLINE.get()
+
+
 @contextmanager
 def defer_interruptions() -> Generator[None]:
     """Finish one critical effect before replaying an already-owned signal."""

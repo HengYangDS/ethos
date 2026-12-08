@@ -12,6 +12,12 @@
       replaces the pause, and the fault matrix of
       `tests/unit/cli/land/publication/test_admission.py` repeats each fault. Done when the
       publication test modules pass with their usual durations.
+- [x] 1.3 Answer the independent review: a further read that times out keeps the refusal before
+      it, no read starts after a pause that leaves no time, and the tests run on a fake clock.
+      Done when `tests/unit/cli/land/publication/test_namespace_listing.py` passes a refusal
+      followed by a cut read (reason, exit 128, two reads) and
+      `tests/unit/cli/land/publication/test_recovery.py` publishes after the read that follows a
+      push exits non-zero once, and fails with the pauses removed.
 
 ## 2. Requirement text and records
 
@@ -23,4 +29,4 @@
 
 ## 3. Lane only
 
-- [x] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.
+- [ ] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.

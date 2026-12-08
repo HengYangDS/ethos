@@ -57,7 +57,8 @@ missing coordinates.
 - **WHEN** a peer read exits non-zero and a later read inside the declared Git bound succeeds
 - **THEN** the observation SHALL read the peer again after a pause while the pause fits inside the
   bound, and the later read SHALL be the observation on which publication proceeds
-- **AND** a peer whose every read exits non-zero SHALL be reported unavailable with the number of
-  reads, no later than the Git bound
+- **AND** a peer that refuses until the bound ends SHALL be reported unavailable with its last
+  non-zero exit and the number of reads, no later than the Git bound; a further read that the bound
+  ends SHALL NOT replace that exit
 - **AND** a read that times out, cannot start or returns a malformed advertisement SHALL NOT be
   read again.

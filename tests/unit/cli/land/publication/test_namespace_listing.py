@@ -121,26 +121,40 @@ def test_a_failed_observation_keeps_its_boundary_and_never_the_peer_stderr(
 def test_a_read_that_exits_non_zero_is_read_again_within_the_bound(
     peer: tuple[Path, str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A later read stands; a peer that keeps refusing is read again only while a pause fits."""
+    """A later read stands; a pause is taken only while it fits; a cut read keeps the refusal."""
     repo, head, _tag = peer
     refused = subprocess.CompletedProcess(("git", "ls-remote"), 128, "", ECHO)
     listed = subprocess.CompletedProcess(("git", "ls-remote"), 0, f"{head}\trefs/heads/dev\n", "")
-    pauses: list[float] = []
-    monkeypatch.setattr(observation, "sleep", pauses.append)
-    reads = Mock(side_effect=[refused, refused, listed])
-    monkeypatch.setattr(observation.git, "run_network_git", reads)
+    timed_out = subprocess.TimeoutExpired(("git", "ls-remote"), 1.0)
+    clock = SimpleNamespace(now=0.0)
 
+    def wait(pause: float) -> None:
+        clock.now += pause
+
+    monkeypatch.setattr(observation, "monotonic", lambda: clock.now)
+    monkeypatch.setattr(observation, "sleep", wait)
+
+    def network(bound: float, *outcomes: object) -> Mock:
+        clock.now = 0.0
+        monkeypatch.setattr(observation, "seconds", lambda _kind: bound)
+        reads = Mock(side_effect=outcomes)
+        monkeypatch.setattr(observation.git, "run_network_git", reads)
+        return reads
+
+    def timeouts(reads: Mock) -> list[float]:
+        return [call.kwargs["timeout"] for call in reads.call_args_list]
+
+    reads = network(30.0, refused, refused, listed)
     read = observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")
-
-    assert (read["state"], read["object_oid"], pauses, reads.call_count) == (
-        "present",
-        head,
-        [2.0, 4.0],
-        3,
-    )
-    monkeypatch.setattr(observation, "seconds", lambda _kind: 3.0)
-    monkeypatch.setattr(observation.git, "run_network_git", Mock(side_effect=repeat(refused)))
-    assert observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")["reads"] == 2
+    assert (read["state"], read["object_oid"], timeouts(reads)) == ("present", head, [30, 28, 24])
+    network(30.0, refused, listed)
+    namespaces = observation.observe_remote_namespaces(repo, "gitlab", NAMESPACES)
+    assert dict(namespaces.refs) == {"refs/heads/dev": head}
+    for bound, last, left in ((3.0, refused, [3, 1]), (30.0, timed_out, [30, 28])):
+        reads = network(bound, refused, last, refused)
+        read = observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")
+        failure = (read["reason"], read["exit_code"], read["reads"], timeouts(reads))
+        assert failure == ("ls_remote_failed", 128, 2, left)
 
 
 def test_absorption_lists_a_moved_peers_proposals_through_the_same_observer(

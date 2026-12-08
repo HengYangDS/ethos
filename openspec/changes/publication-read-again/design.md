@@ -40,7 +40,14 @@ constant in the observer, not a declared parameter: they shape how one bounded o
 and the bound that a repository may declare, `timeout.git_seconds`, still limits the whole
 observation. Each further read takes the time left before the deadline as its own timeout, and a
 pause that would reach the deadline is not taken. A peer that refuses every read therefore costs at
-most 14 seconds of pauses more than today, never more than the bound. The 2026-11-26 report
+most 14 seconds of pauses more than today for each peer read, never more than the bound; a
+publication reads each peer before its push and after it.
+
+**A further read that times out keeps the refusal before it.** That read had only the rest of the
+bound, so its timeout says that the bound ended, not why the peer failed; the failure keeps the last
+non-zero exit and counts every read. A timeout is therefore reported only for a first read, which
+had the whole bound that `timeout_seconds` names. After a pause the time left is read again, and no
+read starts when none is left. The 2026-11-26 report
 published at a third run 35 seconds after the second; the doubling pauses reach 14 seconds within
 the default bound of 30, and a longer series would need a larger bound, which a repository may
 declare.
@@ -65,6 +72,11 @@ of the attestation set, repeats a write under a lease and does not fit a read.
 - [Whether 14 seconds covers the refusals seen is not measured; the cause of the exits was not
   established] → a failure now states its number of reads, so the next report shows whether the
   series was too short.
+- [The pauses do not read an enclosing command deadline; no publication path sets one today] → an
+  observation stays inside its own Git bound; a caller that later sets a shorter scope must bound
+  the observation with it.
+- [A read that succeeds after a refusal leaves no record] → only a failure states its reads, so how
+  often a later read rescues a publication stays unmeasured.
 - [A test that makes a peer fail would wait the pauses] → the suite's process fixture replaces the
   pause with none, so tests read again without waiting; the observer's own tests check the pauses.
 

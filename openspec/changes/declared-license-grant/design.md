@@ -55,6 +55,17 @@ distribution (a releasing repository must keep one). The profile binding was the
 holds the governance profile and proof gates, not what a repository distributes. The key's name and
 form follow PEP 639's `project.license`.
 
+**The declaration reports before it refuses.** DR-0029's law freeze admits only a narrowing or a
+ruled defect fix from beta.11's tag to 0.2.0, and DR-0035 adds that a rule which enters in the
+reporting state and changes no verdict is not a new rule of the freeze; the requirement "A new
+obligation enters as reporting" says the same for every release. A missing, invalid or restated
+declaration is therefore its own obligation, `license-declaration`, listed under `reporting` in
+the paradigm contract. The armed obligations keep their meaning: `license-grant` (a grant that a
+releasing or license-stating repository tracks, and that is non-empty), `license-entry` (the link)
+and `license-metadata` (every place agrees, now with the declared expression). Verdicts move toward
+passing, with the one exception named under Risks: a grant that no template matched now passes once
+it is linked. A later release, after 0.2.0, arms the declaration by its own Change.
+
 **No holder check.** A check that a copyright notice names its holder held only through the
 templates: the Apache-2.0 text keeps its holder in NOTICE or file headers, and the CC BY 4.0 legal
 code names none. No current governed repository relied on it; every MIT text in the fleet names a
@@ -67,7 +78,8 @@ keep the two templates as verifiers, to spare four repositories a new gap and to
 disagrees with its declaration. The product session chose the declaration alone, under the owner's
 delegation of 2026-11-25 to decide design by best practice and to convene a committee when unsure:
 keeping the templates leaves two sources of identity and a rule that differs by license, and the
-migration it avoids is one line per repository.
+migration it avoids is one line per repository. That the declaration reports first is the law's,
+not a choice among these options.
 
 ## Risks / Trade-offs
 
@@ -75,8 +87,14 @@ migration it avoids is one line per repository.
   detection, which reads the text, may then show another license. A repository that changes its
   license changes the text, the declaration and the README's wording together; the README's
   wording is not checked.
-- [Four governed repositories report `license-grant` after the upgrade] → each adds one line; the
-  gap's repair text names both places. ETHOS's own declaration lands in this Change.
+- [Four governed repositories report `license-declaration` after the upgrade] → the gap does not
+  block; each adds one line before the release that arms it, and the repair text names the three
+  places. ETHOS's own declaration lands in this Change.
+- [An empty `LICENSE` beside a `LicenseRef-` declaration, which the old matcher passed, is now
+  refused] → the one refusal that is new in principle; no governed tree holds one (the smallest of
+  the fifteen local grants is 1,066 bytes, read 2026-12-08), so the copies run shows no new gap.
+- [Until it is armed, a grant may stand undeclared] → accepted for the freeze; the gap is named in
+  every report, and the release that arms it is the end state.
 - [A compound expression with one `LICENSE` text] → the paradigm checks the expression only; a
   dual license needs both texts, which PEP 639 `license-files` would later name.
 - [Operand order] → two places that state `MIT OR Apache-2.0` and `Apache-2.0 OR MIT` compare as
@@ -85,7 +103,11 @@ migration it avoids is one line per repository.
 ## Migration Plan
 
 ETHOS declares `license = "MIT"` in its `pyproject.toml` in this Change. Each other governed
-repository that tracks `LICENSE` without a manifest declaration adds `license` under `[release]`, or
-in its manifest, when it takes the release that carries this; the session that owns it is told the
-line. Rollback is the previous release, whose `[release]` reader reports the `license` key as one it
-does not know and whose matcher judges the text again; a repository that rolls back removes the key.
+repository that tracks `LICENSE` without a declaration adds one, and the session that owns it is
+told the line once this lands. A repository with a manifest may add `license` there at any time,
+since earlier releases accept an agreeing manifest. A repository without one adds `license` under
+`[release]` in the change that moves it to the release carrying this, because earlier releases
+refuse an unknown `[release]` key. The Change that arms `license-declaration` follows 0.2.0; it
+removes the obligation from `reporting` after the copies run shows no governed tree without a
+declaration. Rollback is the previous release, whose `[release]` reader refuses the `license` key
+and whose matcher judges the text again; a repository that rolls back removes the key.

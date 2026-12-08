@@ -10,8 +10,9 @@
 A governed repository that tracks a root `LICENSE` SHALL keep it non-empty and SHALL declare its
 license as one SPDX expression of SPDX License List or `LicenseRef-` identifiers: the `license` of
 `[project]` in the root `pyproject.toml`, else of the root `package.json`, else `license` under
-`[release]` in `.ethos/release.toml`, which SHALL NOT declare one beside a manifest. The paradigm
-SHALL NOT judge the text.
+`[release]` in `.ethos/release.toml`, which SHALL NOT declare one beside a manifest. The
+declaration SHALL be the reporting obligation `license-declaration`. The paradigm SHALL NOT judge
+the text.
 
 #### Scenario: A grant departs from its license
 
@@ -23,7 +24,8 @@ SHALL NOT judge the text.
 
 - **WHEN** a repository tracks the standard MIT text and neither a root manifest nor
   `.ethos/release.toml` declares a license
-- **THEN** the paradigm reports the grant, and its repair names `license` in `[project]` of
+- **THEN** the paradigm reports `repository_paradigm_license_declaration:LICENSE` among its
+  reported gaps and not among its required gaps, and its repair names `license` in `[project]` of
   `pyproject.toml`, `license` in `package.json` and `license` under `[release]` in
   `.ethos/release.toml`.
 
@@ -32,20 +34,20 @@ SHALL NOT judge the text.
 - **WHEN** a repository tracks `LICENSE` and `.ethos/release.toml` declares
   `license = "MIT License"` under `[release]`, or its `pyproject.toml` declares
   `license = { text = "MIT" }`
-- **THEN** the paradigm reports the grant.
+- **THEN** the paradigm reports the declaration among its reported gaps.
 
 #### Scenario: The release binding restates a manifest's license
 
 - **WHEN** a repository's `pyproject.toml` declares `license = "MIT"` and `.ethos/release.toml` also
   declares `license` under `[release]`
-- **THEN** the paradigm reports the key in `.ethos/release.toml` for deletion, whatever value it
-  holds.
+- **THEN** the paradigm reports the key in `.ethos/release.toml` among its reported gaps for
+  deletion, whatever value it holds.
 
 #### Scenario: A grant is empty
 
 - **WHEN** a repository tracks an empty `LICENSE` and its `pyproject.toml` declares
   `license = "MIT"`
-- **THEN** the paradigm reports the grant.
+- **THEN** the paradigm reports the grant among its required gaps.
 
 #### Scenario: A license outside the SPDX list is declared
 

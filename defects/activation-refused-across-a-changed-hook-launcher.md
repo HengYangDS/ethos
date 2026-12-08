@@ -1,9 +1,9 @@
-+++
-title = "A rollback across a release that changed the hook launcher is refused"
-state = "open"
-since = "v0.2.0-alpha.19"
-workaround = "none is needed today: the launcher has not changed since v0.2.0-alpha.19."
-+++
+---
+title: "A rollback across a release that changed the hook launcher is refused"
+state: "open"
+since: "v0.2.0-alpha.19"
+workaround: "none is needed today: the launcher has not changed since v0.2.0-alpha.19."
+---
 
 `ethos hook install` writes the hook launchers that the running build declares and then judges them
 against the declaration of the runtime it selects. When the two builds declare different launchers,

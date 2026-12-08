@@ -1,9 +1,11 @@
-+++
-title = "`status` reports ready on an accepted head that no closeout attested"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Compare the accepted ref with the candidate ref by hand before publishing; `ethos publish` refuses the head with `accepted_closeout_effect_not_attested`."
-+++
+---
+title: "`status` reports ready on an accepted head that no closeout attested"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Compare the accepted ref with the candidate ref by hand before publishing; `ethos publish` refuses
+  the head with `accepted_closeout_effect_not_attested`.
+---
 
 Git's client-side hooks are a convenience, not a barrier: an operation that bypasses them can
 advance the accepted ref without the admission the hook performs. `ethos status` does not notice

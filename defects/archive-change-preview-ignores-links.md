@@ -1,9 +1,9 @@
-+++
-title = "The preview of a Change's archive does not read other files' links to its directory"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Search the tree for the Change directory's name before the archive."
-+++
+---
+title: "The preview of a Change's archive does not read other files' links to its directory"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: "Search the tree for the Change directory's name before the archive."
+---
 
 The preview of `ethos lane archive-change` does not read the links that other files hold to the
 Change's directory. One governed repository reported three such links that failed the

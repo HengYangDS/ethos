@@ -1,9 +1,9 @@
-+++
-title = "The documentation health report passes an oversized Change artifact that the gate refuses"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Rely on the documentation registry gate, not on the health report."
-+++
+---
+title: "The documentation health report passes an oversized Change artifact that the gate refuses"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: "Rely on the documentation registry gate, not on the health report."
+---
 
 The documentation health report measures the documents it is handed. Asked without the tracked
 documents it reads the documentation root alone, so a Change artifact over the document ceiling

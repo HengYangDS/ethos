@@ -1,9 +1,12 @@
-+++
-title = "A publication ends with an unknown outcome when the one read after its push fails once"
-state = "closed"
-since = "v0.2.0-beta.11"
-workaround = "Run the probe and its apply again after a pause of some seconds; an apply does not push again to a peer that already holds the commit. While the reads keep failing, read the peer's ref through its forge before treating the push as not made."
-+++
+---
+title: "A publication ends with an unknown outcome when the one read after its push fails once"
+state: "closed"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Run the probe and its apply again after a pause of some seconds; an apply does not push again to a
+  peer that already holds the commit. While the reads keep failing, read the peer's ref through its
+  forge before treating the push as not made.
+---
 
 `ethos publish --apply` reads each peer once after its push. When that one read fails, the
 publication ends as `outcome_unknown` with `publication_remote_observation_unavailable` and does not

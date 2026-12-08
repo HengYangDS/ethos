@@ -1,9 +1,9 @@
-+++
-title = "The bundled npm ships glob, minimatch and tar copies that five security advisories name"
-state = "open"
-since = "v0.2.0-beta.3"
-workaround = "none"
-+++
+---
+title: "The bundled npm ships glob, minimatch and tar copies that five security advisories name"
+state: "open"
+since: "v0.2.0-beta.3"
+workaround: "none"
+---
 
 npm 12.2.3, the registry's latest, still bundles glob 13.0.6, minimatch 10.2.5 and tar 7.5.22.
 GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c name that glob, GHSA-g3hv-75wg-m249 and

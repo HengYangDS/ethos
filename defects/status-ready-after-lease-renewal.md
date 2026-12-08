@@ -1,9 +1,11 @@
-+++
-title = "After a Lease renewal, status reads a proven lane as ready and the landing refuses it"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Renew a lane's Lease before its proof, never between the proof and the landing, and take the landing preview, not `status`, as the reading of a proof."
-+++
+---
+title: "After a Lease renewal, status reads a proven lane as ready and the landing refuses it"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Renew a lane's Lease before its proof, never between the proof and the landing, and take the
+  landing preview, not `status`, as the reading of a proof.
+---
 
 `ethos status` of a proven Work Lane reads `pass ready` with the next step `ethos land` after the
 lane's Lease was renewed, while `ethos land` refuses the proof (`proof_lease_generation_stale`): a

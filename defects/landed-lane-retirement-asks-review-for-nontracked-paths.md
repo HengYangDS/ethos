@@ -1,9 +1,10 @@
-+++
-title = "A landed lane that holds a nontracked path is retired only by a reviewed abandonment"
-state = "open"
-since = "v0.2.0-alpha.5"
-workaround = "Run the reviewed abandonment that the refusal names; a person authorizes its content review."
-+++
+---
+title: "A landed lane that holds a nontracked path is retired only by a reviewed abandonment"
+state: "open"
+since: "v0.2.0-alpha.5"
+workaround: >-
+  Run the reviewed abandonment that the refusal names; a person authorizes its content review.
+---
 
 `ethos lane retire landed --branch <lane>` on a landed lane whose worktree holds any path that Git
 does not track, an ignored one included, such as a proof's `build/` output, refuses with

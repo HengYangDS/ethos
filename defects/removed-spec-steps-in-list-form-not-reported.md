@@ -1,9 +1,9 @@
-+++
-title = "Steps removed from an accepted specification are not reported in list form"
-state = "open"
-since = "v0.2.0-alpha.5"
-workaround = "Compare the scenario names of the accepted specifications before and after the edit."
-+++
+---
+title: "Steps removed from an accepted specification are not reported in list form"
+state: "open"
+since: "v0.2.0-alpha.5"
+workaround: "Compare the scenario names of the accepted specifications before and after the edit."
+---
 
 The shape report names `openspec_spec_obligation_removed` for a `WHEN`, `THEN` or `AND` step that an
 uncommitted edit removes from an accepted specification, so that a scenario does not leave

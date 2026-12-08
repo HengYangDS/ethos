@@ -1,9 +1,11 @@
-+++
-title = "A Forge's branch protection and required checks are never compared with the declaration"
-state = "open"
-since = "v0.2.0-beta.1"
-workaround = "After a change of the release binding or of the checks, read each Forge's protection and required checks by hand and compare them with `.ethos/release.toml`."
-+++
+---
+title: "A Forge's branch protection and required checks are never compared with the declaration"
+state: "open"
+since: "v0.2.0-beta.1"
+workaround: >-
+  After a change of the release binding or of the checks, read each Forge's protection and required
+  checks by hand and compare them with `.ethos/release.toml`.
+---
 
 The release binding declares the protected refs, and when it lists `[protected_refs].branches` the
 release policy compares them with the branch roles. The protection itself and the checks that each

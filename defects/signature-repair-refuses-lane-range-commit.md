@@ -1,9 +1,9 @@
-+++
-title = "No command repairs an unsigned commit inside a Work Lane's unpublished range"
-state = "open"
-since = "v0.2.0-alpha.5"
-workaround = "none"
-+++
+---
+title: "No command repairs an unsigned commit inside a Work Lane's unpublished range"
+state: "open"
+since: "v0.2.0-alpha.5"
+workaround: "none"
+---
 
 `ethos lane repair-signature --expect-head <commit>` repairs only the accepted branch's head. For
 an unsigned commit inside a Work Lane's unpublished range it refuses with

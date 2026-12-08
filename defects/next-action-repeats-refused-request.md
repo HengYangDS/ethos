@@ -1,9 +1,9 @@
-+++
-title = "Three refusals name the refused request, or nothing, as their next action"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Read the result's `required_gaps` for the cause."
-+++
+---
+title: "Three refusals name the refused request, or nothing, as their next action"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: "Read the result's `required_gaps` for the cause."
+---
 
 Three results name as their next action the request that was just refused, or none:
 `ethos adopt --select-runtime` where the refused selection carries no repair, a refused rename or

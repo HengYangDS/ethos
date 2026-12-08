@@ -1,9 +1,9 @@
-+++
-title = "Patch admission refuses a patch for a reference that the touched file already held"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "none"
-+++
+---
+title: "Patch admission refuses a patch for a reference that the touched file already held"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: "none"
+---
 
 A patch put to the product's patch admission is judged on every reference in the postimage of each
 file it touches, not only on the references it adds. The admitted set is compiled from the

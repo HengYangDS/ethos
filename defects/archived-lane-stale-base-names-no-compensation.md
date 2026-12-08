@@ -1,9 +1,14 @@
-+++
-title = "An archived lane whose base moved is told to refresh; no refusal names the compensation that makes a conflict resolvable"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Return the unlanded archive first: `ethos lane archive-change --change <id> --expect-head <archive head> --compensate --json`, then its apply. Refresh the base with the merge strategy, resolve under the Change that is active again, and archive once more."
-+++
+---
+title: >-
+  An archived lane whose base moved is told to refresh; no refusal names the compensation that makes
+  a conflict resolvable
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Return the unlanded archive first: `ethos lane archive-change --change <id> --expect-head <archive
+  head> --compensate --json`, then its apply. Refresh the base with the merge strategy, resolve
+  under the Change that is active again, and archive once more.
+---
 
 A lane has archived its Change and has not landed. The accepted branch then moves, and the
 refreshed base conflicts with a file of the lane. Two refusals follow, and neither names the way

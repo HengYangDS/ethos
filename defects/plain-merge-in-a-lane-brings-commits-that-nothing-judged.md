@@ -1,9 +1,11 @@
-+++
-title = "A plain Git merge in a Work Lane brings commits that nothing judged"
-state = "open"
-since = "v0.2.0-beta.12"
-workaround = "Merge with `ethos lane refresh-base --strategy merge`, which judges the commits that the merge brings."
-+++
+---
+title: "A plain Git merge in a Work Lane brings commits that nothing judged"
+state: "open"
+since: "v0.2.0-beta.12"
+workaround: >-
+  Merge with `ethos lane refresh-base --strategy merge`, which judges the commits that the merge
+  brings.
+---
 
 The hooks judge a commit in a Work Lane by itself: its message, its staged content and the move of
 the Lane's ref. They do not judge the commits that a merge's second parent brings. So `git merge`

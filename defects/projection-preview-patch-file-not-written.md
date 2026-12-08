@@ -1,9 +1,11 @@
-+++
-title = "A projection preview's next action asks for a patch file that no command writes"
-state = "open"
-since = "v0.2.0-beta.10"
-workaround = "Write the `patch` entry of the preview's JSON result to a file, byte for byte, and pass that file to `--patch`."
-+++
+---
+title: "A projection preview's next action asks for a patch file that no command writes"
+state: "open"
+since: "v0.2.0-beta.10"
+workaround: >-
+  Write the `patch` entry of the preview's JSON result to a file, byte for byte, and pass that file
+  to `--patch`.
+---
 
 A preview of `ethos lane project` that finds drift names as its next action
 `ethos lane project --apply --authorize --expect-head <head> --patch <preview.patch> --json`. The

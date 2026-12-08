@@ -1,9 +1,9 @@
-+++
-title = "A change to the shipped CI model is not rendered for the repositories that use it"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "none"
-+++
+---
+title: "A change to the shipped CI model is not rendered for the repositories that use it"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: "none"
+---
 
 ETHOS ships one common CI model, and seven governed repositories generate both Forge files from
 it. ETHOS's own pipeline does not use that model, so ETHOS's own projection check cannot see what a

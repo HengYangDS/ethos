@@ -1,9 +1,10 @@
-+++
-title = "An adoption exit is blocked while any process on the host runs from the shared installation"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Preview and apply the exit at a moment when nothing on the host holds or waits for a host ticket."
-+++
+---
+title: "An adoption exit is blocked while any process on the host runs from the shared installation"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Preview and apply the exit at a moment when nothing on the host holds or waits for a host ticket.
+---
 
 `ethos adopt --exit` refuses with `adoption_exit_runtime_in_use` when a process on the host
 references a path under the runtime that the repository's selector names. Where that runtime is

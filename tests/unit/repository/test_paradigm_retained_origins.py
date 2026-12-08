@@ -22,9 +22,12 @@ _FRONT = (
 _AUTHORED = ("repository_paradigm_front_matter", "repository_paradigm_decision_record")
 _NAMES = "repository_paradigm_authored_name"
 _PRETTIER = ".config/checks/prettier/prettier.toml"
+_ORIGIN_GAP = "docs_metadata_invalid:docs/_meta/taxonomy.toml:retained_origin"
 
 
-def _repository(tmp_path: Path, original: str, text: str, *, authored: bool = True) -> Path:
+def _repository(
+    tmp_path: Path, original: str, text: str, *, authored: bool = True, executable: bool = False
+) -> Path:
     """Commit one original, then declare it retained; `authored` keeps the other documents."""
     root = init_git_repo(tmp_path / "repo")
     if not authored:
@@ -32,6 +35,7 @@ def _repository(tmp_path: Path, original: str, text: str, *, authored: bool = Tr
     path = root / original
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+    path.chmod(0o755 if executable else 0o644)
     revision = commit_fixture(root, "capture original observation")
     docs = root / "docs"
     metadata = docs / "_meta"
@@ -101,6 +105,41 @@ def test_an_original_that_does_not_verify_keeps_every_rule(tmp_path: Path, chang
         (root / "docs/_meta/taxonomy.toml").write_text("[[retained]\n", encoding="utf-8")
     gaps = _gaps(root, observed=change != "unobserved")
     assert f"{_AUTHORED[0]}:{original}" in gaps
+
+
+@pytest.mark.parametrize(
+    ("executable", "mode", "verified"),
+    [
+        (False, 0o600, True),
+        (False, 0o644, True),
+        (False, 0o664, False),
+        (False, 0o666, False),
+        (False, 0o755, False),
+        (True, 0o700, True),
+        (True, 0o755, True),
+        (True, 0o775, False),
+        (True, 0o644, False),
+    ],
+)
+def test_an_original_verifies_by_its_write_and_execute_bits(
+    tmp_path: Path, *, executable: bool, mode: int, verified: bool
+) -> None:
+    """A strict umask verifies; a mode others can write or execute bits Git denies do not."""
+    original = "docs/history/observation.md"
+    root = _repository(tmp_path, original, "# Original\n\nObserved.\n", executable=executable)
+    (root / original).chmod(mode)
+    assert observed_document_origins(root).required_gaps == (() if verified else (_ORIGIN_GAP,))
+
+
+def test_an_origin_commit_that_does_not_exist_does_not_verify(tmp_path: Path) -> None:
+    """A declaration that names a commit missing from the object store keeps the gap."""
+    original = "docs/history/observation.md"
+    root = _repository(tmp_path, original, "# Original\n\nObserved.\n")
+    taxonomy = root / "docs/_meta/taxonomy.toml"
+    declared = taxonomy.read_text(encoding="utf-8")
+    revision = declared.split('origin = "', 1)[1].split(":", 1)[0]
+    taxonomy.write_text(declared.replace(revision, "1" * len(revision)), encoding="utf-8")
+    assert observed_document_origins(root).required_gaps == (_ORIGIN_GAP,)
 
 
 def test_an_ordinary_document_without_front_matter_still_fails(tmp_path: Path) -> None:

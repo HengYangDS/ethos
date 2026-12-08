@@ -11,15 +11,16 @@ moves into the product.
 ## What Changes
 
 - A new hidden catalog group `forge` with three leaves, each naming a declared peer:
-  `ethos forge target <root> --peer <id>` (read: the peer's web URL, `owner/repo` path, API base
-  and encoded project), `ethos forge job show … --job <n>` (read), and
+  `ethos forge target <root> --peer <id>` (read: the peer's provider, web URL, `owner/repo` path,
+  API base and encoded project), `ethos forge job show … --job <n>` (read), and
   `ethos forge job retry … --job <n> --expect-head <sha>`, a probe that writes nothing and, with
   `--apply --authorize`, a retry (`local-evidence-write remote-write`, `authorize`) read back by the
   same reader.
-- Retry is admitted only when the provider's own status word is `failed` or `canceled` and the
-  job's commit equals `--expect-head`; the apply records local evidence of the request and its
-  outcome, and an unanswered request is an unknown outcome, never retried again. New gap codes
-  `forge_job_head_mismatch`, `forge_job_not_retryable:<word>` and
+- Retry is admitted only when the job's commit equals `--expect-head`, no retry of that job id is
+  recorded, and the provider's raw status word is `failed` or `canceled`; the apply records local
+  evidence of the request and its outcome, and a refused, late or malformed answer is an unknown
+  outcome, never retried again. New gap codes `forge_job_head_mismatch`,
+  `forge_job_retry_recorded`, `forge_job_not_retryable:<word>` and
   `forge_job_action_unsupported:github`; an undeclared or repeated `--peer` keeps the existing
   `publication_peer_unknown` and `publication_peer_duplicate`.
 - Coordinates come from the existing resolver unchanged, so review observation and the new leaves
@@ -47,13 +48,13 @@ None.
   new leaves are bound by it.
 - `adapters`: an added requirement: a declared peer's coordinates read by the review-observation
   resolution, and one forge job read and retried by id, noninteractive and bounded, a retry refused
-  without a matching head and recorded locally.
+  without a matching head, posted at most once per job id and recorded locally.
 
 ## Impact
 
 - Product: new `contracts/operations/forge.py`, `application/forge.py`, `surface/cli/forge/` and
   `adapters/mutation/publication/jobs.py`; changed `contracts/operations/catalog.py` (one group),
-  `adapters/mutation/publication/forge.py` (the split) and `contracts/codes/gaps.toml` (three
+  `adapters/mutation/publication/forge.py` (the split) and `contracts/codes/gaps.toml` (four
   codes).
 - Schedule: the Change is filed now and its implementation lands after 0.2.0, because the split
   touches `publish --observe-hosted`, which the release reads. Until then the session copy of the

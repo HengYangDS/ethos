@@ -50,16 +50,20 @@ operations"). See proposal.md - Why for the drift this answers.
 
 - **Retry is admitted by the raw provider word and the head.** Only `failed` or `canceled`, read
   raw rather than through the word-to-state table (which maps `canceling`, `timed_out` and `stale`
-  to `failed`), and only when the job's commit equals `--expect-head`; otherwise
-  `forge_job_head_mismatch` or `forge_job_not_retryable:<word>`, and nothing is written. A job
-  allowed to fail is admitted the same way and reported as such. A job id alone pins neither commit
-  nor pipeline, so the head is what makes a stale retry visible.
+  to `failed`), and only when the job's commit equals `--expect-head`. The checks run in this order
+  and the first that fails answers: the commit (`forge_job_head_mismatch`), a retry already
+  recorded for the job id (`forge_job_retry_recorded`), then the status word
+  (`forge_job_not_retryable:<word>`); a refusal writes nothing. A job allowed to fail is admitted
+  the same way. A job id alone pins neither commit nor pipeline, so the head is what makes a stale
+  retry visible.
 - **Probe and apply, recorded locally.** The group rule refuses `--authorize` outside its mode, so
   the retry has a mode that writes nothing and one that writes. Apply records local evidence of the
   request (peer, job, head) before the request and of its outcome after, on the carrier that
   `publish.apply` uses. A refused, late or malformed answer to the request is an unknown outcome: it
-  may have run, so the record keeps it and the next action is a read of the job's pipeline, never a
-  second retry. Whether apply also binds a receipt digest is settled against the catalog's
+  may have run, so the record keeps the unknown outcome and the next action is a read of the job's
+  pipeline, never a second retry. A job id is posted at most once: apply refuses an id whose record
+  already holds a request, whatever its outcome, and a retried job that fails again is retried by
+  its new id. Whether apply also binds a receipt digest is settled against the catalog's
   declaration rules when the implementation lane reads them.
 - **GitLab only for jobs.** On a GitHub peer both job leaves answer
   `forge_job_action_unsupported:github`; the one live retry is a GitLab guest job.
@@ -70,7 +74,8 @@ operations"). See proposal.md - Why for the drift this answers.
   display.
 - **Where each part lives.** Kernel half `contracts/operations/forge.py`, application half
   `application/forge.py`, surface `surface/cli/forge/__init__.py` with no body, one hidden
-  `Group(name="forge")` in the catalog, three codes in `contracts/codes/gaps.toml`. The reads write
+  `Group(name="forge")` in the catalog, four codes in `contracts/codes/gaps.toml`, and one
+  `[Unreleased]` entry in `CHANGELOG.md`. The reads write
   nothing to disk and no leaf reads a token; a read answer that is refused, late or malformed is
   unknown with the existing `provider_query_failed` reason and no stderr.
 
@@ -81,8 +86,8 @@ operations"). See proposal.md - Why for the drift this answers.
   unchanged in the lane; the implementation lands after 0.2.0, so the release does not carry it.
 - [The help catalog grows] → One hidden group, measured against the declared help payload budget
   in the lane.
-- [A retry posted twice] → The probe and apply both read the job; an unknown outcome is never
-  retried by the product.
+- [A retry posted twice] → Apply refuses a job id whose record already holds a request, so the
+  product posts one id at most once; a second clone holds its own record and is not covered.
 - [Consumers whose peer has only an SSH remote] → They need one local key, set by the session that
   owns each clone; the product names the command.
 

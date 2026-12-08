@@ -24,15 +24,17 @@
 
 - [ ] 3.1 Add `adapters/mutation/publication/jobs.py` and the leaf `forge.job.show`, reading one
   GitLab job by id through `provider_answer`. Done when tests read a job's raw status word, commit
-  and pipeline, and a refused, late or malformed answer is unknown with `provider_query_failed`, no
-  stderr and nothing written.
+  and pipeline, a refused, late or malformed answer is unknown with `provider_query_failed`, no
+  stderr and nothing written, and a GitHub peer is refused with
+  `forge_job_action_unsupported:github`.
 - [ ] 3.2 Add `forge.job.retry.probe` and `forge.job.retry.apply` with the codes
-  `forge_job_head_mismatch`, `forge_job_not_retryable:<word>` and
+  `forge_job_head_mismatch`, `forge_job_retry_recorded`, `forge_job_not_retryable:<word>` and
   `forge_job_action_unsupported:github` in `contracts/codes/gaps.toml`. Done when tests show a
   retry admitted only for the raw words `failed` and `canceled` with a matching `--expect-head`,
-  each refusal by its code, a GitHub peer refused, the probe writing nothing, the apply recording
-  the request before and its outcome after, and an unknown outcome naming a read of the job's
-  pipeline rather than a second retry.
+  each refusal by its code in the order commit, recorded retry, status word, both retry modes
+  refusing a GitHub peer, the probe writing nothing, the apply recording the request before and its
+  outcome after, a second apply on one job id refused whatever the first outcome, and an unknown
+  outcome naming a read of the job's pipeline.
 - [ ] 3.3 Read the catalog's declaration rules and settle whether `forge.job.retry.apply` binds a
   receipt digest. Done when design.md - Decisions states the answer and the catalog declaration
   tests pass.

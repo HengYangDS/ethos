@@ -1,0 +1,26 @@
+# Tasks
+
+## 1. A failed peer read is read again
+
+- [x] 1.1 Read a peer again in `src/ethos/adapters/mutation/publication/observation.py` when a read
+      exits non-zero, after 2, 4 and 8 seconds while the pause fits inside `timeout.git_seconds`,
+      and state the number of reads in a failure. Done when
+      `tests/unit/cli/land/publication/test_namespace_listing.py` passes its cases for a read that
+      succeeds the third time, a bound that leaves room for two reads, and the count of reads for a
+      timeout (1), a non-zero exit (4) and a malformed advertisement (1).
+- [x] 1.2 Keep the suite from waiting the pauses: the process fixture in `tests/conftest.py`
+      replaces the pause, and the fault matrix of
+      `tests/unit/cli/land/publication/test_admission.py` repeats each fault. Done when the
+      publication test modules pass with their usual durations.
+
+## 2. Requirement text and records
+
+- [x] 2.1 Restate "Remote publication observations preserve epistemic state" in the delta of
+      `repository-governance`. Done when strict validation accepts the Change.
+- [x] 2.2 Close `defects/publication-ends-unknown-on-one-failed-read-back.md` with the repair and a
+      corrected workaround, and add the changelog entry (`CHANGELOG.md`). Done when the
+      documentation gates pass on the head.
+
+## 3. Lane only
+
+- [ ] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.

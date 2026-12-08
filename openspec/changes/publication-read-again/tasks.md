@@ -15,7 +15,9 @@
 - [x] 1.3 Answer the independent review: a further read that times out keeps the refusal before
       it, no read starts after a pause that leaves no time, and the tests run on a fake clock.
       Done when `tests/unit/cli/land/publication/test_namespace_listing.py` passes a refusal
-      followed by a cut read (reason, exit 128, two reads) and
+      followed by a cut read (reason, exit 128, two reads) and four reads timed 30, 28, 24 and 16
+      seconds, the fault matrix of `tests/unit/cli/land/publication/test_admission.py` counts four
+      reads for a non-zero exit and one for every other fault, and
       `tests/unit/cli/land/publication/test_recovery.py` publishes after the read that follows a
       push exits non-zero once, and fails with the pauses removed.
 

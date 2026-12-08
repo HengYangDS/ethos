@@ -277,6 +277,7 @@ def test_publication_remote_failure_matrix(tmp_path: Path, monkeypatch: pytest.M
             ref_admissions={},
         )
         assert effect is None
+        assert network.call_count == (4 if reason == "ls_remote_failed" else 1)
         assert gaps == tuple(
             f"publication_remote_observation_unavailable:gitlab:gitlab:{ref}" for ref in refs
         )

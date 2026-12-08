@@ -2,27 +2,27 @@
 
 ## 1. The license is its declared expression
 
-- [ ] 1.1 Rewrite `license_gaps` in `src/ethos/repository/paradigm/license.py` to take the declared
+- [x] 1.1 Rewrite `license_gaps` in `src/ethos/repository/paradigm/license.py` to take the declared
       expression from `pyproject.toml`, then `package.json`, then `[release] license`; report an
       empty `LICENSE`, a missing or invalid declaration, a `[release] license` beside a manifest
       declaration, and every place that states another expression; remove the template matcher and
       the holder check. Done when the rewritten cases of
       `tests/unit/repository/test_paradigm_license.py` pass, one per scenario of the delta.
-- [ ] 1.2 Register `license` among the `[release]` keys in `src/ethos/contracts/branch/roles.py`,
+- [x] 1.2 Register `license` among the `[release]` keys in `src/ethos/contracts/branch/roles.py`,
       naming its reader in `src/ethos/repository/paradigm/release.py`. Done when a `[release]`
       table that declares `license` reports no unread key.
-- [ ] 1.3 Remove `src/ethos/contracts/paradigm/licenses.toml`, the `[license.templates]` digests in
+- [x] 1.3 Remove `src/ethos/contracts/paradigm/licenses.toml`, the `[license.templates]` digests in
       `paradigm.toml`, `license_template` and the templates field in `declaration.py`, and the gap
       code `paradigm_license_template_invalid`. Done when no source or test names them.
 - [ ] 1.4 Declare the license in each fixture that builds a releasing repository with `LICENSE`
       (`tests/unit/repository/test_paradigm_conventions.py`, `tests/unit/cli/land/test_identity.py`,
       `tests/unit/cli/land/publication/support.py`). Done when their modules pass.
-- [ ] 1.5 Declare `license = "MIT"` in ETHOS's own `pyproject.toml`. Done when `uv lock --check`
+- [x] 1.5 Declare `license = "MIT"` in ETHOS's own `pyproject.toml`. Done when `uv lock --check`
       passes and the paradigm reports no license gap on the lane head.
 
 ## 2. Requirement texts and records
 
-- [ ] 2.1 Carry the texts into the spec delta of `repository-paradigm`. Done when strict validation
+- [x] 2.1 Carry the texts into the spec delta of `repository-paradigm`. Done when strict validation
       accepts the Change.
 - [ ] 2.2 Put the English texts and their Chinese meaning to the owner, with the four governed
       repositories that must add a declaration. Done when the owner has decided them, before the

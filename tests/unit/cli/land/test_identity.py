@@ -30,6 +30,7 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import prepared_work_lane
 from tests.support.paradigm import LINKED_README
 from tests.support.paradigm import MIT_GRANT
+from tests.support.paradigm import declare_release_license
 from tests.support.proof import declare_native_proof_checks
 from tests.support.proof import seed_executed_proof
 from tests.support.signature import repair_fixture_history
@@ -90,7 +91,9 @@ def test_identity_transition_is_explicit_and_target_scoped(
     (work / "README.md").write_text(LINKED_README, encoding="utf-8")
     release = work / ".ethos/release.toml"
     release.write_text(
-        '[protected_refs]\nbranches = ["main", "dev"]\ntags = ["v*"]\n\n' + release.read_text()
+        declare_release_license(
+            '[protected_refs]\nbranches = ["main", "dev"]\ntags = ["v*"]\n\n' + release.read_text()
+        )
     )
     declare_native_proof_checks(
         work,

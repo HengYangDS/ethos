@@ -1,5 +1,6 @@
 """A conforming repository tree and a report helper for repository paradigm tests."""
 
+import tomllib
 from typing import TYPE_CHECKING
 
 import yaml
@@ -16,7 +17,8 @@ PARADIGM_OPENSPEC_CONFIG = yaml.safe_dump(
     {"schema": _OPENSPEC.artifact_schema, "rules": _OPENSPEC.rules.model_dump(mode="json")},
     sort_keys=False,
 )
-# A recognized standard grant and a README that links it, for releasing fixtures.
+# A standard grant and a README that links it, for releasing fixtures; a fixture without a package
+# manifest declares the license with `declare_release_license`.
 MIT_GRANT = (
     "MIT License\n\nCopyright (c) 2026 Sample Authors\n\n"
     "Permission is hereby granted, free of charge, to any person obtaining a copy of this "
@@ -34,6 +36,18 @@ MIT_GRANT = (
     "DEALINGS IN THE SOFTWARE.\n"
 )
 LINKED_README = "# Sample\n\nReleased under the [MIT License](LICENSE).\n"
+
+
+def declare_release_license(text: str) -> str:
+    """Declare MIT under `[release]`, the release binding's last table in these fixtures."""
+    table = "" if "[release]\n" in text else "\n[release]\n"
+    declared = f'{text.rstrip(chr(10))}\n{table}license = "MIT"\n'
+    if tomllib.loads(declared)["release"]["license"] != "MIT":
+        message = "the release binding's last table is not [release]"
+        raise ValueError(message)
+    return declared
+
+
 CONFORMING = {
     "AGENTS.md": f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n",
     "CONTRIBUTING.md": "# Contributing\n",

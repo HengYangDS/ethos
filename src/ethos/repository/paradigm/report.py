@@ -92,7 +92,7 @@ def repository_paradigm_report(
         *_root_gaps(paradigm, tracked),
         *_binding_gaps(paradigm, tracked),
         *_normalization_gaps(paradigm, root, tracked, line_endings),
-        *license_gaps(paradigm, root, tracked, releasing=bool(_release_tags(release))),
+        *license_gaps(paradigm, root, tracked, release, releasing=bool(_release_tags(release))),
         *_configuration_gaps(paradigm, tracked),
         *_embedded_policy_gaps(paradigm, root, tracked),
         *_module_gaps(paradigm, root, tracked),

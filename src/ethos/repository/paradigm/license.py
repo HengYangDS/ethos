@@ -1,82 +1,124 @@
-"""A tracked license grant: one recognized standard text, linked and consistently declared.
+"""A tracked license grant: one declared SPDX expression, linked and consistently stated.
 
-The license a repository chooses is its own. Its grant is recognized when the text matches
-one packaged SPDX template under the SPDX matching guidelines: spacing, case, quotation
-and dash forms and the HTTP scheme do not count, replaceable text matches its template
-pattern and optional text may be absent. A copyright notice the template requires must
-name its holder rather than keep the template placeholder, and only the template's own
-title may precede it. A license outside the SPDX list is the repository's own text, which
-its package metadata names by a `LicenseRef-` identifier.
+The license a repository grants is its own choice, and so is its text: the paradigm does not judge
+which license `LICENSE` holds. It names that license by one SPDX expression of SPDX License List or
+`LicenseRef-` identifiers. The declaration is the `license` of the root `pyproject.toml`, else of
+the root `package.json`, else `license` under `[release]` in the release binding, which declares
+none beside a manifest. `package-lock.json` is npm's derived copy: it agrees and never declares.
 """
 
 import json
 import posixpath
-import re
 import tomllib
-from functools import lru_cache
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from packaging.licenses import InvalidLicenseExpression
 from packaging.licenses import canonicalize_license_expression
 
-from ethos.contracts.paradigm.declaration import license_template
+from ethos.contracts.branch.roles import RELEASE_LICENSE_KEY
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.registry.docs.links import markdown_links
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from collections.abc import Mapping
     from pathlib import Path
 
     from ethos.contracts.paradigm.declaration import LicenseConventions
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
 
-_MANIFESTS = ("package.json", "package-lock.json", "pyproject.toml")
-_MARKUP = re.compile(r'<<(beginOptional|endOptional|var;(?:[^"]|"[^"]*")*?)>>')
-_FIELD = re.compile(r'(\w+)="([^"]*)"')
-_EQUIVALENT = str.maketrans("\u2018\u2019\u201c\u201d\u2013\u2014", "''\"\"--")
+# The manifests that may declare, in the order that gives the declaration, then the derived copy.
+_DECLARING = ("pyproject.toml", "package.json")
+_MANIFESTS = (*_DECLARING, "package-lock.json")
+# npm's values that state a license without naming an expression.
+_UNLICENSED = "UNLICENSED"
 
 
 def license_gaps(
-    paradigm: RepositoryParadigm, root: Path, tracked: frozenset[str], *, releasing: bool = False
+    paradigm: RepositoryParadigm,
+    root: Path,
+    tracked: frozenset[str],
+    release: Mapping[str, object],
+    *,
+    releasing: bool = False,
 ) -> Iterator[ParadigmGap]:
-    """Judge the grant, its public entry and the license each root manifest declares.
+    """Judge the grant, its declaration, its public entry and every place that states a license.
 
-    A repository that tags releases distributes its work, so it keeps a grant even when no manifest
+    A repository that tags releases distributes its work, so it keeps a grant even when nothing
     declares a license.
     """
     conventions = paradigm.license
     carrier = conventions.carrier
-    declared = _declared_licenses(root, tracked)
+    stated = _manifest_licenses(root, tracked)
+    binding = _release_license(release)
     if carrier not in tracked:
-        if releasing or any(
-            isinstance(value, str) and value != "UNLICENSED" for value in declared.values()
-        ):
-            repair = f"add {carrier} with the standard text of the license the repository grants"
+        if releasing or binding is not None or any(map(_names_license, stated.values())):
+            repair = f"add {carrier} with the text of the license the repository grants"
             yield ParadigmGap("license-grant", carrier, repair)
         return
-    identifier = _recognized(tracked_text(root, carrier, tracked) or "", conventions)
-    identifier = identifier or _custom_license(declared)
-    if identifier is None:
-        recognized = ", ".join(sorted(conventions.templates))
-        repair = (
-            f"keep the standard text of one recognized license ({recognized}) in {carrier},"
-            " naming its copyright holder, or declare its own license by a LicenseRef-"
-            " identifier in the package metadata"
-        )
+    source = next((name for name in _DECLARING if _declares(stated.get(name))), None)
+    release_path = paradigm.binding.path("release")
+    declared = stated[source] if source is not None else binding
+    expression = _expression(declared)
+    if expression is None or not (tracked_text(root, carrier, tracked) or "").strip():
+        repair = _grant_repair(carrier, release_path, declared, expression)
         yield ParadigmGap("license-grant", carrier, repair)
     if not _links_grant(root, conventions, tracked):
         repair = f"link {carrier} from {conventions.entry}"
         yield ParadigmGap("license-entry", conventions.entry, repair)
-    for manifest, value in declared.items():
-        if identifier is not None and not _consistent(value, identifier, carrier):
-            repair = f"declare license {identifier} in {manifest}, as {carrier} grants it"
+    yield from _metadata_gaps(
+        stated,
+        expression,
+        source=source,
+        restated=binding is not None,
+        carrier=carrier,
+        release_path=release_path,
+    )
+
+
+def _metadata_gaps(
+    stated: Mapping[str, object],
+    expression: str | None,
+    *,
+    source: str | None,
+    restated: bool,
+    carrier: str,
+    release_path: str,
+) -> Iterator[ParadigmGap]:
+    """Report a `[release] license` beside a manifest's, and every place that states another one."""
+    if source is not None and restated:
+        repair = f"delete {RELEASE_LICENSE_KEY} from [release]; {source} declares the license"
+        target = f"{release_path}:release.{RELEASE_LICENSE_KEY}"
+        yield ParadigmGap("license-metadata", target, repair)
+    if expression is None:
+        return
+    declarer = source or release_path
+    for manifest, value in stated.items():
+        if manifest != source and not _consistent(value, expression, carrier):
+            repair = f"declare license {expression} in {manifest}, as {declarer} does"
             yield ParadigmGap("license-metadata", manifest, repair)
 
 
-def _declared_licenses(root: Path, tracked: frozenset[str]) -> dict[str, object]:
-    """Return the license each tracked root package manifest declares, by manifest."""
+def _grant_repair(carrier: str, release_path: str, declared: object, expression: str | None) -> str:
+    """Name where the expression is declared, what the declaration lacks, or the missing text."""
+    if declared is None:
+        return (
+            f"declare the SPDX expression of the license that {carrier} grants as license in"
+            " [project] of pyproject.toml, license in package.json, or license under [release] in"
+            f" {release_path}"
+        )
+    if expression is None:
+        return (
+            "declare one SPDX expression of SPDX License List or LicenseRef- identifiers,"
+            f" not {declared!r}"
+        )
+    return f"keep the text of the license {expression} in {carrier}"
+
+
+def _manifest_licenses(root: Path, tracked: frozenset[str]) -> dict[str, object]:
+    """Return the license each tracked root package manifest states, by manifest."""
     owners = {
         manifest: _license_owner(manifest, tracked_text(root, manifest, tracked))
         for manifest in _MANIFESTS
@@ -104,26 +146,37 @@ def _license_owner(manifest: str, source: str | None) -> object:
     return payload
 
 
-def _custom_license(declared: dict[str, object]) -> str | None:
-    """Return the identifier a manifest gives a license outside the SPDX list, if any."""
-    custom = (
-        value
-        for value in declared.values()
-        if isinstance(value, str) and value.startswith("LicenseRef-")
-    )
-    return next(custom, None)
+def _release_license(release: Mapping[str, object]) -> object:
+    """Return the license that `[release]` declares, or None when it declares none."""
+    table = release.get("release")
+    return table.get(RELEASE_LICENSE_KEY) if isinstance(table, dict) else None
 
 
-def _consistent(value: object, identifier: str, carrier: str) -> bool:
-    """Accept the same SPDX expression, or npm's reference to the grant file itself."""
+def _names_license(value: object) -> bool:
+    """Return whether a manifest's value states a license at all, as npm's UNLICENSED does not."""
+    return not (isinstance(value, str) and value == _UNLICENSED)
+
+
+def _declares(value: object) -> bool:
+    """Return whether a manifest's value is a declaration rather than npm's reference or refusal."""
+    if value is None or not _names_license(value):
+        return False
+    return not (isinstance(value, str) and value.startswith("SEE LICENSE IN "))
+
+
+def _expression(value: object) -> str | None:
+    """Return the canonical SPDX expression of a declaration, or None when it is not one."""
     if not isinstance(value, str):
-        return False
-    if value == f"SEE LICENSE IN {carrier}":
-        return True
+        return None
     try:
-        return canonicalize_license_expression(value) == identifier
+        return canonicalize_license_expression(value)
     except InvalidLicenseExpression:
-        return False
+        return None
+
+
+def _consistent(value: object, expression: str, carrier: str) -> bool:
+    """Accept the same SPDX expression, or npm's reference to the grant file itself."""
+    return value == f"SEE LICENSE IN {carrier}" or _expression(value) == expression
 
 
 def _links_grant(root: Path, conventions: LicenseConventions, tracked: frozenset[str]) -> bool:
@@ -139,69 +192,3 @@ def _links_grant(root: Path, conventions: LicenseConventions, tracked: frozenset
         if not parts.scheme and not parts.netloc and resolved == conventions.carrier:
             return True
     return False
-
-
-def _recognized(text: str, conventions: LicenseConventions) -> str | None:
-    """Return the identifier of the template the grant matches with its holder named."""
-    normalized = _normalize(text)
-    for identifier in sorted(conventions.templates):
-        pattern, notices = _template(identifier)
-        matched = pattern.fullmatch(normalized)
-        if matched and all(_named(matched.group(group), hint) for group, hint in notices):
-            return identifier
-    return None
-
-
-@lru_cache
-def _template(identifier: str) -> tuple[re.Pattern[str], tuple[tuple[str, str], ...]]:
-    """Compile one SPDX template and name the copyright notices its required text holds."""
-    template = license_template(identifier)
-    parts: list[str] = []
-    notices: list[tuple[str, str]] = []
-    depth = cursor = 0
-    for markup in _MARKUP.finditer(template):
-        parts.append(_literal(template[cursor : markup.start()]))
-        cursor, keyword = markup.end(), markup.group(1)
-        if keyword == "beginOptional":
-            depth += 1
-            parts.append("(?:")
-        elif keyword == "endOptional":
-            depth -= 1
-            parts.append(")?")
-        else:
-            fields = dict(_FIELD.findall(keyword))
-            group = f"v{len(parts)}"
-            if fields["name"] == "copyright" and depth == 0:
-                notices.append((group, _normalize(fields["original"])))
-            parts.append(f"(?P<{group}>{fields['match']})")
-    parts.append(_literal(template[cursor:]))
-    return re.compile("".join(parts), re.IGNORECASE | re.DOTALL), tuple(notices)
-
-
-def _literal(text: str) -> str:
-    words = _normalize(text).split()
-    return r"\s*" + r"\s+".join(map(re.escape, words)) + r"\s*" if words else r"\s*"
-
-
-def _normalize(text: str) -> str:
-    return " ".join(text.translate(_EQUIVALENT).replace("https://", "http://").split())
-
-
-def _named(notice: str | None, placeholder: str) -> bool:
-    """Return whether a required notice states its copyright first and names its holder.
-
-    The notice pattern accepts any text, so a title other than the template's own would
-    otherwise pass as part of the notice.
-    """
-    normalized = _normalize(notice or "")
-    matched = re.fullmatch(
-        r"copyright\b\s*(?:\(c\)|©)?\s*(?:\d{4}(?:\s*[-,]\s*\d{4})*\s*)?(?P<holder>.*)",
-        normalized,
-        re.IGNORECASE,
-    )
-    if matched is None or placeholder.lower() in normalized.lower():
-        return False
-    holder = matched.group("holder")
-    return any(character.isalpha() for character in holder) and not re.search(
-        r"<[^>]*>|\[[^]]*\]", holder
-    )

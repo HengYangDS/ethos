@@ -2,7 +2,6 @@
 title = "A focused proof does not say that no gate ran, or reports evidence it never examined"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Pass `--expect-head`, or read the full proof."
 +++
 

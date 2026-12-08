@@ -2,7 +2,6 @@
 title = "Without the head's release build, the install smoke refuses and names no missing build"
 state = "open"
 since = "v0.2.0-beta.1"
-fixed_in = ""
 workaround = "Run the release build for the same head before the install smoke."
 +++
 

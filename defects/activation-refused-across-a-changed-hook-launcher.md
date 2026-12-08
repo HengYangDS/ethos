@@ -2,7 +2,6 @@
 title = "A rollback across a release that changed the hook launcher is refused"
 state = "open"
 since = "v0.2.0-alpha.19"
-fixed_in = ""
 workaround = "none is needed today: the launcher has not changed since v0.2.0-alpha.19."
 +++
 

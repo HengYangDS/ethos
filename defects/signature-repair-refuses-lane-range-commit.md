@@ -2,7 +2,6 @@
 title = "No command repairs an unsigned commit inside a Work Lane's unpublished range"
 state = "open"
 since = "v0.2.0-alpha.5"
-fixed_in = ""
 workaround = "none"
 +++
 

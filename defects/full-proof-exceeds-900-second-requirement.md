@@ -2,7 +2,6 @@
 title = "No cold full proof meets the 900-second requirement"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

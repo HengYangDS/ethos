@@ -2,7 +2,6 @@
 title = "The documentation health report passes an oversized Change artifact that the gate refuses"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Rely on the documentation registry gate, not on the health report."
 +++
 

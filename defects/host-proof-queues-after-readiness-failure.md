@@ -2,7 +2,6 @@
 title = "A host proof waits in the host queue although a readiness gate already failed"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Run `ethos prove --readiness --execute` first."
 +++
 

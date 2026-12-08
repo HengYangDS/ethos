@@ -2,7 +2,6 @@
 title = "A path that only the user's global excludes file ignores makes the accepted root dirty"
 state = "open"
 since = "v0.2.0-beta.10"
-fixed_in = ""
 workaround = "Keep the path out of the accepted root, or ignore it in the repository itself: its `.gitignore`, or `.git/info/exclude` for one clone."
 +++
 

@@ -2,7 +2,6 @@
 title = "A newer runtime's console answers with the older build that the lane selected"
 state = "open"
 since = "v0.2.0-beta.7"
-fixed_in = ""
 workaround = "To preview with the newer build, run its interpreter directly: `<runtime>/python/bin/python -B -I -m ethos.cli lane repair-paradigm --root <lane> --json`, or select it first. A result names the build that answered in `summary.runtime`."
 +++
 

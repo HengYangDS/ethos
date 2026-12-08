@@ -2,7 +2,6 @@
 title = "An adoption exit is blocked while any process on the host runs from the shared installation"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Preview and apply the exit at a moment when nothing on the host holds or waits for a host ticket."
 +++
 

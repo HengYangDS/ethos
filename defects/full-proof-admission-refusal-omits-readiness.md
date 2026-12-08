@@ -2,7 +2,6 @@
 title = "A full proof refused at host admission does not report the readiness gates that ran"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

@@ -2,7 +2,6 @@
 title = "Three refusals name the refused request, or nothing, as their next action"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Read the result's `required_gaps` for the cause."
 +++
 

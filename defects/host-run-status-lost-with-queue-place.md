@@ -2,7 +2,6 @@
 title = "A finished host run reports no command status when its queue place cannot be given up"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

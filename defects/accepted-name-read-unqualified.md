@@ -2,7 +2,6 @@
 title = "A ref move's policy reads the accepted branch by its short name, which another ref of that name can answer"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Keep no tag or other ref whose short name equals the accepted branch's name."
 +++
 

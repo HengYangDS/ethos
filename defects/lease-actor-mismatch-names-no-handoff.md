@@ -2,7 +2,6 @@
 title = "A landing refused for another session's Lease names no handoff"
 state = "open"
 since = "v0.2.0-beta.10"
-fixed_in = ""
 workaround = "The handoff is `ethos lane handoff transfer`, which the Lease's holder runs."
 +++
 

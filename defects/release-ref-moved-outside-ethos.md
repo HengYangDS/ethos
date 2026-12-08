@@ -2,7 +2,6 @@
 title = "A release ref moved outside ETHOS previews a continuation its apply refuses"
 state = "open"
 since = "v0.2.0-beta.13"
-fixed_in = ""
 workaround = "Restore the release ref to `previous` before requesting the release again; ETHOS holds no intent for a move it did not make."
 +++
 

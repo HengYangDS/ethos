@@ -2,7 +2,6 @@
 title = "The product design contract says a repository maps its branch names; the product reads no such mapping"
 state = "open"
 since = "v0.2.0-alpha.5"
-fixed_in = ""
 workaround = "A repository with other branch names renames them to the fixed names first."
 +++
 

@@ -2,7 +2,6 @@
 title = "Record retirement from an unselected build refuses with an empty next action"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Run the preview and the apply with the selected runtime."
 +++
 

@@ -2,7 +2,6 @@
 title = "A blocked proof result hides reported gaps and names one repair for many gaps"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Read the paradigm report itself; `ethos lane repair-paradigm --json` previews it."
 +++
 

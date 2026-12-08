@@ -2,7 +2,6 @@
 title = "A gap code under a registered family prefix has no row, meaning or repair of its own"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

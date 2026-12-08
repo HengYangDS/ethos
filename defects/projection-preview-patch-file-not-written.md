@@ -2,7 +2,6 @@
 title = "A projection preview's next action asks for a patch file that no command writes"
 state = "open"
 since = "v0.2.0-beta.10"
-fixed_in = ""
 workaround = "Write the `patch` entry of the preview's JSON result to a file, byte for byte, and pass that file to `--patch`."
 +++
 

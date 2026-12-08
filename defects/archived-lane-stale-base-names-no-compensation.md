@@ -2,7 +2,6 @@
 title = "An archived lane whose base moved is told to refresh; no refusal names the compensation that makes a conflict resolvable"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Return the unlanded archive first: `ethos lane archive-change --change <id> --expect-head <archive head> --compensate --json`, then its apply. Refresh the base with the merge strategy, resolve under the Change that is active again, and archive once more."
 +++
 

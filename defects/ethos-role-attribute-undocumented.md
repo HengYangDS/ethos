@@ -2,7 +2,6 @@
 title = "No documentation page states the Git attribute that sets a carrier's role"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Mark such paths with `ethos-role` in `.gitattributes`, as this repository's own file does for its tools."
 +++
 

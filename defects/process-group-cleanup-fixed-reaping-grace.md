@@ -2,7 +2,6 @@
 title = "A command's cleanup fails when its exited process group is not reaped within half a second"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

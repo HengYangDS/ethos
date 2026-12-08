@@ -2,7 +2,6 @@
 title = "A repository whose hooks were armed before its accepted branch exists cannot create it, and no result says why"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Apply `ethos adopt --exit`, create the accepted branch and switch to it, run `ethos hook install`, then `ethos lane candidate`."
 +++
 

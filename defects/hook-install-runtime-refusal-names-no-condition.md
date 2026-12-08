@@ -2,7 +2,6 @@
 title = "A refused `--runtime` value at hook installation does not say which condition failed"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

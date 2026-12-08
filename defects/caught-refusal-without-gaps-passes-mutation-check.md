@@ -2,7 +2,6 @@
 title = "A caught refusal that carries no gap code passes the mutation proof's check"
 state = "open"
 since = "v0.2.0-beta.3"
-fixed_in = ""
 workaround = "none"
 +++
 

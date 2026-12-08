@@ -2,7 +2,6 @@
 title = "The paradigm report proposes a `VERSION` text that is refused when it is no SemVer"
 state = "open"
 since = "v0.2.0-beta.10"
-fixed_in = ""
 workaround = "Write the SemVer spelling of the version in `VERSION`."
 +++
 

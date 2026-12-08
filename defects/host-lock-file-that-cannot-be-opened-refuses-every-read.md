@@ -2,7 +2,6 @@
 title = "One unreadable lock file in the host queue refuses every admission"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Restore the file's permissions or remove it from the host queue directory."
 +++
 

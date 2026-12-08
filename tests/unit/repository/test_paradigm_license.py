@@ -1,4 +1,4 @@
-"""A tracked license grant is declared by its SPDX expression, linked and consistently stated."""
+"""A tracked license grant is linked and consistently stated; its declaration reports."""
 
 import json
 from typing import TYPE_CHECKING
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 _CC_BY = "Attribution 4.0 International\n\nCreative Commons Corporation is not a law firm.\n"
 _PROPRIETARY = "Sample Proprietary License\n\nCopyright (c) 2026 Sample Authors.\n"
-_RELEASE_KEY = "license_metadata:.ethos/release.toml:release.license"
+_RELEASE_KEY = ".ethos/release.toml:release.license"
 
 
 def _project(license_value: str) -> str:
@@ -35,8 +35,10 @@ def _release(license_value: str) -> str:
 
 
 _MIT = {"LICENSE": MIT_GRANT, "README.md": LINKED_README, "pyproject.toml": _project('"MIT"')}
+_UNDECLARED = "license_declaration:LICENSE"
+# Each case: the files, then the required gaps and the reported (non-blocking) gaps it gives.
 _CASES = {
-    "declared": ({**_MIT, "package-lock.json": _lock("MIT")}, []),
+    "declared": ({**_MIT, "package-lock.json": _lock("MIT")}, [], []),
     "departs": (
         {
             **_MIT,
@@ -45,23 +47,30 @@ _CASES = {
             .replace("2026 Sample Authors", "<year> <copyright holders>"),
         },
         [],
+        [],
     ),
-    "no-grant": ({}, []),
-    "not-declared": ({"LICENSE": MIT_GRANT, "README.md": LINKED_README}, ["license_grant:LICENSE"]),
+    "no-grant": ({}, [], []),
+    "not-declared": ({"LICENSE": MIT_GRANT, "README.md": LINKED_README}, [], [_UNDECLARED]),
     "release-not-expression": (
         {
             "LICENSE": MIT_GRANT,
             "README.md": LINKED_README,
             ".ethos/release.toml": _release("MIT License"),
         },
-        ["license_grant:LICENSE"],
+        [],
+        [f"license_declaration:{_RELEASE_KEY}"],
     ),
     "project-table": (
         {**_MIT, "pyproject.toml": _project('{ text = "MIT" }')},
-        ["license_grant:LICENSE"],
+        [],
+        ["license_declaration:pyproject.toml"],
     ),
-    "restated": ({**_MIT, ".ethos/release.toml": _release("CC-BY-4.0")}, [_RELEASE_KEY]),
-    "empty": ({**_MIT, "LICENSE": ""}, ["license_grant:LICENSE"]),
+    "restated": (
+        {**_MIT, ".ethos/release.toml": _release("CC-BY-4.0")},
+        [],
+        [f"license_declaration:{_RELEASE_KEY}"],
+    ),
+    "empty": ({**_MIT, "LICENSE": ""}, ["license_grant:LICENSE"], []),
     "proprietary": (
         {
             "LICENSE": _PROPRIETARY,
@@ -70,14 +79,17 @@ _CASES = {
             "pyproject.toml": _project('"LicenseRef-Proprietary"'),
         },
         ["license_metadata:package.json"],
+        [],
     ),
     "metadata-disagrees": (
         {**_MIT, "package.json": _package("Apache-2.0"), "package-lock.json": _lock(1)},
         ["license_metadata:package.json", "license_metadata:package-lock.json"],
+        [],
     ),
     "lock-agrees": (
         {**_MIT, "package.json": _package("Apache-2.0"), "package-lock.json": _lock("MIT")},
         ["license_metadata:package.json"],
+        [],
     ),
     "release-declares": (
         {
@@ -86,10 +98,12 @@ _CASES = {
             ".ethos/release.toml": _release("CC-BY-4.0"),
         },
         [],
+        [],
     ),
     "release-unlinked": (
         {"LICENSE": _CC_BY, ".ethos/release.toml": _release("CC-BY-4.0")},
         ["license_entry:README.md"],
+        [],
     ),
     "npm-reference": (
         {
@@ -99,17 +113,23 @@ _CASES = {
             ".ethos/release.toml": _release("CC-BY-4.0"),
         },
         [],
+        [],
     ),
-    "declared-without-grant": ({"package.json": _package("MIT")}, ["license_grant:LICENSE"]),
-    "release-without-grant": ({".ethos/release.toml": _release("MIT")}, ["license_grant:LICENSE"]),
-    "private-unlicensed": ({"package.json": _package("UNLICENSED")}, []),
+    "declared-without-grant": ({"package.json": _package("MIT")}, ["license_grant:LICENSE"], []),
+    "release-without-grant": (
+        {".ethos/release.toml": _release("MIT")},
+        ["license_grant:LICENSE"],
+        [],
+    ),
+    "private-unlicensed": ({"package.json": _package("UNLICENSED")}, [], []),
 }
 
 
-@pytest.mark.parametrize(("changes", "gaps"), _CASES.values(), ids=_CASES)
+@pytest.mark.parametrize(("changes", "required", "reported"), _CASES.values(), ids=_CASES)
 def test_license_grant_is_declared_linked_and_consistently_stated(
-    tmp_path: Path, changes: dict[str, str], gaps: list[str]
+    tmp_path: Path, changes: dict[str, str], required: list[str], reported: list[str]
 ) -> None:
-    """The repository declares its own license; the paradigm does not judge the text."""
+    """The repository declares its own license; the declaration reports and does not block."""
     report = paradigm_report(tmp_path, {**CONFORMING, **changes})
-    assert report["required_gaps"] == [f"repository_paradigm_{gap}" for gap in gaps]
+    assert report["required_gaps"] == [f"repository_paradigm_{gap}" for gap in required]
+    assert report["reported_gaps"] == [f"repository_paradigm_{gap}" for gap in reported]

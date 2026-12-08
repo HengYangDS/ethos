@@ -17,6 +17,7 @@ reporting = [
   "agents-entry",
   "changelog-preamble",
   "identifier-source",
+  "license-declaration",
   "release-rehearsal",
   "package-docstring",
   "retained-step-platform",
@@ -87,8 +88,9 @@ editorconfig = { charset = "utf-8", end_of_line = "lf", insert_final_newline = "
 
 # A repository that tracks its license grant keeps it non-empty, declares the license by one
 # SPDX expression (a root manifest's `license`, else `license` under `[release]` in the release
-# binding), links the grant from its public entry, and states the same expression wherever a
-# root manifest states a license. The license and its text are the repository's own.
+# binding; the obligation `license-declaration`, reporting), links the grant from its public
+# entry, and states the same expression wherever a root manifest states a license. The license
+# and its text are the repository's own.
 [license]
 carrier = "LICENSE"
 entry = "README.md"

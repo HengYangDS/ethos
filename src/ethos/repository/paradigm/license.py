@@ -5,6 +5,8 @@ which license `LICENSE` holds. It names that license by one SPDX expression of S
 `LicenseRef-` identifiers. The declaration is the `license` of the root `pyproject.toml`, else of
 the root `package.json`, else `license` under `[release]` in the release binding, which declares
 none beside a manifest. `package-lock.json` is npm's derived copy: it agrees and never declares.
+The declaration is a reporting obligation: it entered inside the 0.2.0 law freeze, which arms no
+new refusal, so its gaps are named and do not block until a later release arms it.
 """
 
 import json
@@ -34,6 +36,8 @@ _DECLARING = ("pyproject.toml", "package.json")
 _MANIFESTS = (*_DECLARING, "package-lock.json")
 # npm's values that state a license without naming an expression.
 _UNLICENSED = "UNLICENSED"
+# The obligation of a declaration, which the paradigm contract lists as reporting.
+_DECLARATION = "license-declaration"
 
 
 def license_gaps(
@@ -60,61 +64,65 @@ def license_gaps(
         return
     source = next((name for name in _DECLARING if _declares(stated.get(name))), None)
     release_path = paradigm.binding.path("release")
-    declared = stated[source] if source is not None else binding
-    expression = _expression(declared)
-    if expression is None or not (tracked_text(root, carrier, tracked) or "").strip():
-        repair = _grant_repair(carrier, release_path, declared, expression)
-        yield ParadigmGap("license-grant", carrier, repair)
+    expression = _expression(stated[source] if source is not None else binding)
+    if not (tracked_text(root, carrier, tracked) or "").strip():
+        named = f"the license {expression}" if expression else "the license the repository grants"
+        yield ParadigmGap("license-grant", carrier, f"keep the text of {named} in {carrier}")
     if not _links_grant(root, conventions, tracked):
         repair = f"link {carrier} from {conventions.entry}"
         yield ParadigmGap("license-entry", conventions.entry, repair)
-    yield from _metadata_gaps(
-        stated,
-        expression,
-        source=source,
-        restated=binding is not None,
-        carrier=carrier,
-        release_path=release_path,
+    yield from _declaration_gaps(
+        stated, binding, source=source, carrier=carrier, release_path=release_path
     )
+    if expression is not None:
+        yield from _metadata_gaps(
+            stated, expression, source=source, carrier=carrier, release_path=release_path
+        )
+
+
+def _declaration_gaps(
+    stated: Mapping[str, object],
+    binding: object,
+    *,
+    source: str | None,
+    carrier: str,
+    release_path: str,
+) -> Iterator[ParadigmGap]:
+    """Report a declaration that is missing, is no SPDX expression, or restates a manifest's."""
+    key = f"{release_path}:release.{RELEASE_LICENSE_KEY}"
+    if source is not None and binding is not None:
+        repair = f"delete {RELEASE_LICENSE_KEY} from [release]; {source} declares the license"
+        yield ParadigmGap(_DECLARATION, key, repair)
+    declared = stated[source] if source is not None else binding
+    if declared is None:
+        repair = (
+            f"declare the SPDX expression of the license that {carrier} grants as license in"
+            " [project] of pyproject.toml, license in package.json, or license under [release] in"
+            f" {release_path}"
+        )
+        yield ParadigmGap(_DECLARATION, carrier, repair)
+    elif _expression(declared) is None:
+        repair = (
+            "declare one SPDX expression of SPDX License List or LicenseRef- identifiers,"
+            f" not {declared!r}"
+        )
+        yield ParadigmGap(_DECLARATION, source or key, repair)
 
 
 def _metadata_gaps(
     stated: Mapping[str, object],
-    expression: str | None,
+    expression: str,
     *,
     source: str | None,
-    restated: bool,
     carrier: str,
     release_path: str,
 ) -> Iterator[ParadigmGap]:
-    """Report a `[release] license` beside a manifest's, and every place that states another one."""
-    if source is not None and restated:
-        repair = f"delete {RELEASE_LICENSE_KEY} from [release]; {source} declares the license"
-        target = f"{release_path}:release.{RELEASE_LICENSE_KEY}"
-        yield ParadigmGap("license-metadata", target, repair)
-    if expression is None:
-        return
+    """Report every place that states another license than the declared expression."""
     declarer = source or release_path
     for manifest, value in stated.items():
         if manifest != source and not _consistent(value, expression, carrier):
             repair = f"declare license {expression} in {manifest}, as {declarer} does"
             yield ParadigmGap("license-metadata", manifest, repair)
-
-
-def _grant_repair(carrier: str, release_path: str, declared: object, expression: str | None) -> str:
-    """Name where the expression is declared, what the declaration lacks, or the missing text."""
-    if declared is None:
-        return (
-            f"declare the SPDX expression of the license that {carrier} grants as license in"
-            " [project] of pyproject.toml, license in package.json, or license under [release] in"
-            f" {release_path}"
-        )
-    if expression is None:
-        return (
-            "declare one SPDX expression of SPDX License List or LicenseRef- identifiers,"
-            f" not {declared!r}"
-        )
-    return f"keep the text of the license {expression} in {carrier}"
 
 
 def _manifest_licenses(root: Path, tracked: frozenset[str]) -> dict[str, object]:

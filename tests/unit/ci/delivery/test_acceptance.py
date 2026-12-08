@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 import signal
 import subprocess
 import sys
@@ -20,6 +19,7 @@ from ethos.adapters.process import run_command
 from ethos.adapters.repo.runtime.transition import PackageArtifact
 from ethos.repository.release.identity import build_identity
 from tests.support.nox_session import SessionDouble
+from tests.support.subprocesses import interrupt_main
 from tools.ci.delivery import artifact as artifact_owner
 from tools.ci.delivery import distribution as native_distribution
 from tools.ci.delivery.acceptance import effect
@@ -308,7 +308,7 @@ def test_failed_package_supply_cleans_owned_work(monkeypatch, acceptance_case, f
         if failure == "terminate":
             assert callable(signal.getsignal(signal.SIGTERM))
             assert signal.getsignal(signal.SIGTERM) != previous_handler
-            os.kill(os.getpid(), signal.SIGTERM)
+            interrupt_main(signal.SIGTERM)
         message = "expected supply failure"
         if failure == "interrupt":
             raise KeyboardInterrupt(message)
@@ -348,7 +348,7 @@ def test_interruption_completes_owned_terminalization(monkeypatch, acceptance_ca
     def deliver():
         assert callable(signal.getsignal(signal.SIGTERM))
         assert signal.getsignal(signal.SIGTERM) != previous
-        os.kill(os.getpid(), signal.SIGTERM)
+        interrupt_main(signal.SIGTERM)
         delivered.append(stage)
 
     def create(path, *args, **kwargs):

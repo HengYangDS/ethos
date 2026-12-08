@@ -336,7 +336,7 @@ def test_nested_scope_cancels_all_registered_groups_with_one_budget(
         commands = [(sys.executable, "-B", "-I", "-c", child, str(m)) for m in markers]
         launch = (
             "import sys; from pathlib import Path; from types import SimpleNamespace; "
-            "from concurrent.futures import ThreadPoolExecutor; "
+            "from concurrent.futures import ThreadPoolExecutor, wait; "
             "from contextvars import copy_context; "
             f"sys.path.insert(0, {source_root!r}); "
             "from ethos.adapters.process import command_scope, run_command; from ethos import cli\n"
@@ -344,6 +344,10 @@ def test_nested_scope_cancels_all_registered_groups_with_one_budget(
             f"    with ThreadPoolExecutor(max_workers={count}) as pool, command_scope():\n"
             f"        futures=[pool.submit(copy_context().run, run_command, Path.cwd(), c, "
             f"timeout=10) for c in {commands!r}]\n"
+            # A bounded poll, not a blocking result(): an interrupt that a pool thread received
+            # reaches this main thread at its next wake-up instead of when the pool finishes.
+            "        while not all(future.done() for future in futures): "
+            "wait(futures, timeout=0.05)\n"
             "        for future in futures: future.result()\n"
             "application=SimpleNamespace(run_application=app)\n"
             "native_import=cli.import_module\n"

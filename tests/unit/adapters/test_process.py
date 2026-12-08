@@ -21,6 +21,7 @@ import ethos.adapters.process as process_adapter
 from ethos.contracts.gates import Gate
 from ethos.contracts.plan import PlanNode
 from ethos.repository.policy.gates import gate_execution_identity
+from tests.support.subprocesses import interrupt_main
 from tests.support.subprocesses import ready_descendant
 
 
@@ -118,7 +119,7 @@ def test_interruption_after_process_creation_retains_and_reaps_child(tmp_path, m
     def create(*args, **kwargs):
         child = native(*args, **kwargs)
         children.append(child)
-        os.kill(os.getpid(), signal.SIGTERM)
+        interrupt_main(signal.SIGTERM)
         return child
 
     monkeypatch.setattr(subprocess, "Popen", create)
@@ -151,7 +152,7 @@ def test_signal_installation_already_owns_restoration(monkeypatch, boundary):
         target = signal.SIGTERM if boundary == "scope" else signal.SIGINT
         if number == target and handler != original[number] and not fired:
             fired.append(number)
-            os.kill(os.getpid(), signal.SIGTERM)
+            interrupt_main(signal.SIGTERM)
         return previous
 
     monkeypatch.setattr(signal, "signal", interrupt_install)
@@ -180,7 +181,7 @@ def test_process_handoff_already_owns_reaping_and_pipes(
 
     def deliver():
         fired.append(True)
-        os.kill(os.getpid(), signal.SIGINT)
+        interrupt_main(signal.SIGINT)
 
     def create(*args, **kwargs):
         child = native(*args, **kwargs)
@@ -330,7 +331,7 @@ def _interrupt_first_native_wait(monkeypatch):
         nonlocal delivered
         if not delivered:
             delivered = True
-            os.kill(os.getpid(), signal.SIGINT)
+            interrupt_main(signal.SIGINT)
         return native_wait(child, *args, **kwargs)
 
     monkeypatch.setattr(subprocess.Popen, "wait", interrupted_wait)
@@ -378,9 +379,9 @@ def test_command_failure_closes_owned_descendants(
             interrupts.callback(timer.join)
             interrupts.callback(timer.cancel)
             timer.start()
-            os.kill(os.getpid(), signal.SIGINT)
+            interrupt_main(signal.SIGINT)
         elif failure == "terminate":
-            os.kill(os.getpid(), signal.SIGTERM)
+            interrupt_main(signal.SIGTERM)
         elif failure == "cancel":
             raise KeyboardInterrupt
 

@@ -2585,7 +2585,7 @@ missing coordinates.
 
 - **WHEN** an exact target observation times out, cannot start, or exits without a valid ref result
 - **THEN** publication SHALL return verdict `unknown` with the exact peer/ref missing fact, command
-  boundary, cwd, and exit or timeout state, and no stderr
+  boundary, cwd, exit or timeout state and number of reads, and no stderr
 - **AND** it SHALL NOT report the ref as absent, divergent, or non-fast-forward.
 
 #### Scenario: a divergent remote ref is observed
@@ -2609,6 +2609,17 @@ missing coordinates.
 - **THEN** it reads through the same bounded observer, the review namespaces named as the
   publication retirement owner names them
 - **AND** a failed listing reports the peer and its fixed gap, and no stderr
+
+#### Scenario: A read that exits non-zero is read again within the bound
+
+- **WHEN** a peer read exits non-zero and a later read inside the declared Git bound succeeds
+- **THEN** the observation SHALL read the peer again after a pause while the pause fits inside the
+  bound, and the later read SHALL be the observation on which publication proceeds
+- **AND** a peer that refuses until the bound ends SHALL be reported unavailable with its last
+  non-zero exit and the number of reads, no later than the Git bound; a further read that the bound
+  ends SHALL NOT replace that exit
+- **AND** a read that times out, cannot start or returns a malformed advertisement SHALL NOT be
+  read again.
 
 ### Requirement: Archive authority survives an authorized base refresh
 

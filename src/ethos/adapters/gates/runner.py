@@ -61,6 +61,12 @@ if TYPE_CHECKING:
     from ethos.contracts.plan import PlanNode
 
 
+# The main thread wakes this often while gates run. A process-directed interrupt may reach a
+# gate thread, and the handler runs only once the main thread returns to the interpreter, so an
+# unbounded wait would hold the caller's cancellation until a gate finishes.
+_INTERRUPT_POLL_SECONDS = 0.25
+
+
 @dataclass(frozen=True, slots=True)
 class ActionRunResult:
     action_id: str
@@ -447,7 +453,9 @@ def run_gate_graph(
             if selected:
                 continue
             if running:
-                completed, _pending = wait(running, return_when=FIRST_COMPLETED)
+                completed, _pending = wait(
+                    running, return_when=FIRST_COMPLETED, timeout=_INTERRUPT_POLL_SECONDS
+                )
                 for future in completed:
                     node_id = running.pop(future)
                     results[node_id] = future.result()
@@ -525,6 +533,7 @@ def gate_timeout(gate: Gate) -> tuple[float, str]:
 def _run_providers(
     node: PlanNode, gate: Gate, root: Path, runner: LocalGateRunner, *, candidate: bool
 ) -> ActionRunResult:
+
     with watching(root, gate.id, ("provider", *gate.providers)):
         reports, verdict, diagnostics = provider_reports(
             gate.id,

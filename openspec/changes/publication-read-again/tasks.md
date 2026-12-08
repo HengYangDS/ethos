@@ -23,4 +23,4 @@
 
 ## 3. Lane only
 
-- [ ] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.
+- [x] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.

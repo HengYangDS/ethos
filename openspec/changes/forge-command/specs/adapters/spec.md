@@ -10,7 +10,7 @@ its request and outcome, and SHALL NOT be repeated when its outcome is unknown.
 
 #### Scenario: Coordinates of a declared peer
 
-- **WHEN** `ethos forge target` names a declared peer whose remote resolves to a web repository
+- **WHEN** a coordinates read names a declared peer whose remote resolves to a web repository
 - **THEN** it answers the provider, web URL, repository path, API base and encoded project
 - **AND** a peer with only an SSH remote and no local key stays unresolved with the existing
   `forge_repository_unresolved:<name>` gap and its next action

@@ -21,6 +21,8 @@
 
 ## 3. Consumer acceptance
 
-- [ ] 3.1 After landing, tell the session that governs Symphron; it removes
+- [x] 3.1 After landing, tell the session that governs Symphron; it removes
   `openspec/specs/.gitkeep` in its lane with a candidate runtime of this Change. Done when its
-  prewrite of the removal passes.
+  prewrite of the removal passes. Done: Symphron's prewrite of the removal passed on 2026-12-06
+  with reason `native_reference_relocation_preserved` and no required gap (read back from that
+  session's transcript); the removal is its commit `08dfbd8`.

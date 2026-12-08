@@ -41,7 +41,7 @@ def read_regular_bytes(
     unstable_gap: str,
     size_gap: str,
     max_bytes: int = 64 * 1024 * 1024,
-    expected_mode: int | None = None,
+    executable: bool | None = None,
 ) -> bytes:
     """Observe one stable regular input, refusing unsupported native guarantees.
 
@@ -50,6 +50,8 @@ def read_regular_bytes(
     and directory identity, not authorization or a persistent filesystem snapshot.
     Native aliases above the selected root resolve once; its canonical descriptor
     chain and repository-relative components are opened without following links.
+    Given `executable`, the mode must grant no group or other write and carry an
+    execute bit exactly when `executable` is true.
     """
     file_descriptor: int | None = None
     try:
@@ -63,7 +65,7 @@ def read_regular_bytes(
             )
             before = os.fstat(file_descriptor)
             if not stat.S_ISREG(before.st_mode) or (
-                expected_mode is not None and stat.S_IMODE(before.st_mode) != expected_mode
+                executable is not None and not _mode_admits(before.st_mode, executable=executable)
             ):
                 raise ValueError(unsafe_gap)
             limit = min(before.st_size, max_bytes)
@@ -87,6 +89,11 @@ def read_regular_bytes(
     finally:
         if file_descriptor is not None:
             os.close(file_descriptor)
+
+
+def _mode_admits(mode: int, *, executable: bool) -> bool:
+    """No group or other write, and an execute bit exactly when Git records the file executable."""
+    return not mode & 0o022 and bool(mode & 0o111) is executable
 
 
 def read_link_target(root: Path, relative: str, *, unsafe_gap: str, unstable_gap: str) -> str:
@@ -218,7 +225,7 @@ def _verified_document_origins(root: Path) -> dict[str, RetainedDocument]:
             unstable_gap=gap,
             size_gap=gap,
             max_bytes=max(len(original), 1),
-            expected_mode=0o755 if mode == "100755" else 0o644,
+            executable=mode == "100755",
         )
         if actual != original:
             raise ValueError(gap)

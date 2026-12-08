@@ -48,6 +48,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- The docs registry no longer refuses a retained original that was checked out under a strict
+  umask. Its mode verifies when group and others cannot write it and it carries an execute bit
+  exactly when its origin commit records it executable, so 600 and 700 verify as 644 and 755 do; a
+  mode that others can write, or whose execute bits contradict the commit, keeps the
+  `retained_origin` gap.
 - A publication no longer ends unknown when one read of a peer fails for a moment. A peer read that
   exits non-zero is read again, after 2, 4 and 8 seconds, while each pause fits inside the declared
   Git bound (`timeout.git_seconds`); the first read that succeeds stands, and a peer that refuses

@@ -1,8 +1,10 @@
 """Deterministic subprocess doubles for coverage tests."""
 
+import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from contextlib import ExitStack
 from contextlib import contextmanager
@@ -21,6 +23,18 @@ def completed(
 ) -> subprocess.CompletedProcess[str]:
     """Build a text-mode completed process with a stable synthetic command."""
     return subprocess.CompletedProcess([command], returncode, stdout, stderr)
+
+
+def interrupt_main(signum: int) -> None:
+    """Deliver a signal to this process's main thread, where Python runs its handlers.
+
+    A process-directed `kill` to oneself lets the kernel pick any thread that does not block the
+    signal, and a pytest-xdist worker runs other threads, so the interrupt could arrive after the
+    boundary a test chose. `pthread_kill` to the main thread is synchronous when the caller is the
+    main thread and still reaches it when the caller is a worker thread, as an external interrupt
+    would.
+    """
+    signal.pthread_kill(threading.main_thread().ident or 0, signum)
 
 
 @contextmanager

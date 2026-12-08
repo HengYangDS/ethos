@@ -1,10 +1,13 @@
 """Behavioral contracts for dependency-ready proof execution."""
 
 import json
+import signal
 import threading
+import time
 from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime
+from time import monotonic
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -334,3 +337,64 @@ def test_full_proof_waits_for_admission_only_after_readiness(
     if readiness == "fail":
         (diagnostic,) = checks[1]["diagnostics"]
         assert diagnostic["required_gaps"] == ["gate_dependency_not_proven:lint"]
+
+
+def test_an_interrupt_that_reaches_a_gate_thread_ends_the_run_within_a_bound(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A signal the kernel hands to a gate thread must not wait for that gate to finish."""
+    repo = init_git_repo(tmp_path / "repo")
+    nodes, registry = _graph(
+        {"lint": (), "tests": ()}, execution_mode="subprocess", trust_bearing=True
+    )
+    plan = _proof_plan(repo, nodes)
+    gate_seconds = 3.0
+    workers: list[int] = []
+
+    class Runner:
+        def run(self, node, _gate, **_context):
+            # The thread that runs this gate is the one an external interrupt may reach.
+            workers.append(threading.get_ident())
+            # A gate waits in a native call that retries on interruption, as a subprocess wait does.
+            time.sleep(gate_seconds)
+            return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
+
+    monkeypatch.setattr(
+        proof_operation, "resolve_gate_policy", lambda *_a, **_k: SimpleNamespace(registry=registry)
+    )
+    monkeypatch.setattr(proof_operation, "LocalGateRunner", Runner)
+
+    # The handler runs when the caller's own thread takes the signal, before any cleanup joins
+    # workers that do not answer a cancellation; the exception alone would report the join.
+    sent: list[float] = []
+    handled: list[float] = []
+
+    def record(_signum: int, _frame: object) -> None:
+        handled.append(monotonic() - sent[0])
+        raise KeyboardInterrupt
+
+    previous = signal.signal(signal.SIGINT, record)
+
+    def interrupt() -> None:
+        deadline = monotonic() + 2
+        # Both gates must be running and the caller must be waiting on them before the signal.
+        while monotonic() < deadline and len(workers) < 2:
+            pass
+        if len(workers) < 2:
+            return
+        time.sleep(0.8)
+        sent.append(monotonic())
+        signal.pthread_kill(workers[0], signal.SIGINT)
+
+    helper = threading.Thread(target=interrupt, name="interrupt")
+    helper.start()
+    try:
+        proof_operation.run_plan_checks(repo=repo, plan=plan, execute=True, capacity=2)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        helper.join(timeout=5)
+        signal.signal(signal.SIGINT, previous)
+
+    assert handled, "the caller did not take the interrupt"
+    assert handled[0] < 1.5, f"the caller took the interrupt after {handled[0]:.2f} s"

@@ -217,6 +217,30 @@ def test_publish_unknown_observation_preserves_exact_effect_progress(
     assert {proposal_ref(remote) for remote in remotes.values()} == {head}
 
 
+def test_a_peer_read_refused_once_after_its_push_is_read_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The read after a push that exits non-zero once is read again, and the publication ends."""
+    repo, remotes, head = branch_publication_fixture(tmp_path)
+    receipt = branch_publication(repo, head)["data"]["request_receipt"]
+    original = publication_execution.git.run_network_git
+    refused: list[tuple[str, ...]] = []
+
+    def run_network_git(root, *args, **options):
+        pushed = proposal_ref(remotes["gitlab"]) == head
+        if pushed and not refused and args[:2] == ("ls-remote", "gitlab"):
+            refused.append(args)
+            return subprocess.CompletedProcess(("git", *args), 128, "", "Connection closed")
+        return original(root, *args, **options)
+
+    monkeypatch.setattr(publication_execution.git, "run_network_git", run_network_git)
+
+    result = apply_receipt(repo, receipt, head)
+
+    assert (result["state"], len(refused)) == ("published", 1)
+    assert {proposal_ref(remote) for remote in remotes.values()} == {head}
+
+
 def test_publication_pushes_without_the_sparse_pack_walk(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

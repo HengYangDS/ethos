@@ -83,20 +83,28 @@ def _advertisement(
     """Read and parse a peer's advertisement; an exact request admits no other ref.
 
     Only a read that exits non-zero is read again, after each pause that the bound still allows; a
-    timeout, a read that cannot start and a malformed advertisement end the observation at once.
+    timeout, a read that cannot start and a malformed advertisement end the observation at once. A
+    further read has only the rest of the bound, so its timeout keeps the refusal before it.
     """
     args = ("ls-remote", remote, *patterns)
     bound = seconds("git")
     deadline = monotonic() + bound
     refs, failure = _read(root, args, patterns, exact=exact, timeout=bound)
     reads = 1
-    while failure is not None and failure["reason"] == "ls_remote_failed" and reads <= len(_PAUSES):
-        pause = _PAUSES[reads - 1]
+    for pause in _PAUSES:
+        if failure is None or failure["reason"] != "ls_remote_failed":
+            break
         if monotonic() + pause >= deadline:
             break
         sleep(pause)
-        refs, failure = _read(root, args, patterns, exact=exact, timeout=deadline - monotonic())
+        left = deadline - monotonic()
+        if left <= 0:
+            break
+        refs, further = _read(root, args, patterns, exact=exact, timeout=left)
         reads += 1
+        if further is not None and further["reason"] == "timeout":
+            break
+        failure = further
     if failure is None:
         return RemoteListing(refs=refs)
     boundary = {"cwd": root.resolve().as_posix(), "timeout_seconds": bound, "reads": reads}

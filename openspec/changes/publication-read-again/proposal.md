@@ -28,7 +28,7 @@ depends on the next run's one read succeeding.
 
 Not breaking: no verdict that passed becomes a refusal. A run that failed with an unknown outcome
 may now pass; a peer that refuses every read gives the same result as before, at most 14 seconds of
-pauses later.
+pauses later for each peer read, and a publication reads each peer before and after its push.
 
 Out of scope: retrying a push (its effect is a compare-and-swap that a repeat could misjudge); a
 second read path such as a forge API; the reachability probe in the Git adapter, which reports an

@@ -163,7 +163,7 @@ def test_the_signature_is_not_restated(tmp_path: Path, value: str) -> None:
 
 
 _RELEASING = {
-    ".ethos/release.toml": '[protected_refs]\ntags = ["v*"]\n',
+    ".ethos/release.toml": '[protected_refs]\ntags = ["v*"]\n\n[release]\nlicense = "MIT"\n',
     "LICENSE": MIT_GRANT,
     "README.md": LINKED_README,
     "VERSION": "1.2.0\n",
@@ -192,11 +192,19 @@ _RELEASES = {
         ["repository_paradigm_version_source:VERSION"],
     ),
     "tag-pattern": (
-        {".ethos/release.toml": '[protected_refs]\ntags = ["release-*"]\n'},
+        {
+            ".ethos/release.toml": (
+                '[protected_refs]\ntags = ["release-*"]\n\n[release]\nlicense = "MIT"\n'
+            )
+        },
         ["repository_paradigm_release_tags:.ethos/release.toml:protected_refs.tags"],
     ),
     "not-released": (
-        {".ethos/release.toml": "", "VERSION": None, "CHANGELOG.md": None},
+        {
+            ".ethos/release.toml": '[release]\nlicense = "MIT"\n',
+            "VERSION": None,
+            "CHANGELOG.md": None,
+        },
         [
             "repository_paradigm_version_source:VERSION",
             "repository_paradigm_changelog:CHANGELOG.md",

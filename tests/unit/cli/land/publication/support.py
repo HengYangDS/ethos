@@ -29,6 +29,7 @@ from tests.support.governed_repository import write_active_commitment
 from tests.support.governed_repository import write_publication_topology
 from tests.support.paradigm import LINKED_README
 from tests.support.paradigm import MIT_GRANT
+from tests.support.paradigm import declare_release_license
 from tests.support.proof import seed_executed_proof
 
 PROPOSAL = "terminal-convergence"
@@ -182,7 +183,9 @@ def accepted_release_fixture(
     configure_fixture_signer(repo, own=tmp_path)
     release = repo / ".ethos/release.toml"
     release.write_text(
-        '[protected_refs]\nbranches = ["main", "dev"]\ntags = ["v*"]\n\n' + release.read_text()
+        declare_release_license(
+            '[protected_refs]\nbranches = ["main", "dev"]\ntags = ["v*"]\n\n' + release.read_text()
+        )
     )
     (repo / native_version).write_text(
         "1.2.3\n" if native_version == "VERSION" else '{"name":"sample","version":"1.2.3"}\n'

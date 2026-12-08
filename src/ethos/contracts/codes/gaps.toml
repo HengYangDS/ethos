@@ -955,7 +955,6 @@ package_build_identity_missing = { owner = "ethos" }
 package_version_mismatch = { owner = "repository.release" }
 package_version_parallel_owner = { owner = "repository.release" }
 package_version_projection_invalid = { owner = "repository.release", detail = "the value that follows the colon" }
-paradigm_license_template_invalid = { owner = "contracts.paradigm", detail = "the value that follows the colon" }
 pass = { owner = "repository.policy" }
 pass_with_required_gaps = { owner = "contracts" }
 pass_with_warnings = { owner = "contracts" }

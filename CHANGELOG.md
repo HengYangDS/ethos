@@ -14,6 +14,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- **BREAKING** The repository paradigm no longer restricts which license a governed repository
+  grants. It names the license by one declared SPDX expression of SPDX License List or
+  `LicenseRef-` identifiers, the `license` of `[project]` in `pyproject.toml`, else of
+  `package.json`, else `license` under `[release]` in `.ethos/release.toml`, and it no longer
+  judges the text of `LICENSE`: the MIT and Apache-2.0 templates, their digests and the holder
+  check are gone. A repository that tracks `LICENSE` without such a declaration now reports
+  `license-grant` until it adds one line; ETHOS declares `license = "MIT"` in its own
+  `pyproject.toml`.
 - The supply moves to the newest releases older than the 24-hour bound: npm overrides `glob`
   15.0.2 and `tar` 8.1.4, with the npm lock moved through its resolver (30 entries moved, one
   removed because `axios` 1.22.0 no longer depends on `proxy-from-env`) and `uv.lock` re-resolved

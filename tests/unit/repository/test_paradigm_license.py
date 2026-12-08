@@ -1,12 +1,10 @@
-"""A tracked license grant is a recognized standard text, linked and consistently declared."""
+"""A tracked license grant is declared by its SPDX expression, linked and consistently stated."""
 
 import json
-import re
 from typing import TYPE_CHECKING
 
 import pytest
 
-from ethos.contracts.paradigm.declaration import license_template
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import LINKED_README
 from tests.support.paradigm import MIT_GRANT
@@ -15,22 +13,13 @@ from tests.support.paradigm import paradigm_report
 if TYPE_CHECKING:
     from pathlib import Path
 
-_MARKUP = re.compile(r'<<(?:beginOptional|endOptional|var;(?:[^"]|"[^"]*")*?)>>')
-
-
-def _published(identifier: str) -> str:
-    """Render a recognized SPDX template with each replaceable field in its original text."""
-
-    def original(markup: re.Match[str]) -> str:
-        return dict(re.findall(r'(\w+)="([^"]*)"', markup.group(0))).get("original", "")
-
-    return _MARKUP.sub(original, license_template(identifier))
-
-
-_APACHE = _published("Apache-2.0")
-_PLACEHOLDER = MIT_GRANT.replace("2026 Sample Authors", "<year> <copyright holders>")
+_CC_BY = "Attribution 4.0 International\n\nCreative Commons Corporation is not a law firm.\n"
 _PROPRIETARY = "Sample Proprietary License\n\nCopyright (c) 2026 Sample Authors.\n"
-_PROPRIETARY_PROJECT = CONFORMING["pyproject.toml"] + 'license = "LicenseRef-Proprietary"\n'
+_RELEASE_KEY = "license_metadata:.ethos/release.toml:release.license"
+
+
+def _project(license_value: str) -> str:
+    return CONFORMING["pyproject.toml"] + f"license = {license_value}\n"
 
 
 def _package(license_value: object) -> str:
@@ -41,105 +30,86 @@ def _lock(license_value: object) -> str:
     return json.dumps({"lockfileVersion": 3, "packages": {"": {"license": license_value}}}) + "\n"
 
 
+def _release(license_value: str) -> str:
+    return f'[release]\nlicense = "{license_value}"\n'
+
+
+_MIT = {"LICENSE": MIT_GRANT, "README.md": LINKED_README, "pyproject.toml": _project('"MIT"')}
 _CASES = {
-    "mit-declared": (
+    "declared": ({**_MIT, "package-lock.json": _lock("MIT")}, []),
+    "departs": (
         {
-            "LICENSE": MIT_GRANT,
-            "README.md": LINKED_README,
-            "package.json": _package("MIT"),
-            "package-lock.json": _lock("MIT"),
+            **_MIT,
+            "LICENSE": MIT_GRANT.replace("MIT License", "Apache License", 1)
+            .replace("free of charge", "for a fee")
+            .replace("2026 Sample Authors", "<year> <copyright holders>"),
         },
-        [],
-    ),
-    "apache-appendix": (
-        {
-            "LICENSE": _APACHE.replace(
-                "[yyyy] [name of copyright owner]", "2026 Sample Authors"
-            ).replace("http://", "https://"),
-            "README.md": LINKED_README.replace("MIT", "Apache"),
-        },
-        [],
-    ),
-    "apache-unfilled-appendix": (
-        {"LICENSE": _APACHE, "README.md": "[license](./LICENSE#terms)\n"},
         [],
     ),
     "no-grant": ({}, []),
-    "untitled": (
-        {"LICENSE": MIT_GRANT.removeprefix("MIT License\n\n"), "README.md": LINKED_README},
-        [],
-    ),
-    "retitled": (
-        {
-            "LICENSE": MIT_GRANT.replace("MIT License", "Apache License", 1),
-            "README.md": LINKED_README,
-        },
-        ["license_grant:LICENSE"],
-    ),
-    "edited": (
-        {"LICENSE": MIT_GRANT.replace("free of charge", "for a fee"), "README.md": LINKED_README},
-        ["license_grant:LICENSE"],
-    ),
-    "unnamed-holder": (
-        {"LICENSE": _PLACEHOLDER, "README.md": LINKED_README},
-        ["license_grant:LICENSE"],
-    ),
-    "unlinked": ({"LICENSE": MIT_GRANT}, ["license_entry:README.md"]),
-    "metadata-disagrees": (
+    "not-declared": ({"LICENSE": MIT_GRANT, "README.md": LINKED_README}, ["license_grant:LICENSE"]),
+    "release-not-expression": (
         {
             "LICENSE": MIT_GRANT,
             "README.md": LINKED_README,
-            "package.json": _package("Apache-2.0"),
-            "package-lock.json": _lock(1),
-            "pyproject.toml": CONFORMING["pyproject.toml"] + 'license = "MIT"\n',
+            ".ethos/release.toml": _release("MIT License"),
         },
-        ["license_metadata:package.json", "license_metadata:package-lock.json"],
+        ["license_grant:LICENSE"],
     ),
-    "declared-without-grant": ({"package.json": _package("MIT")}, ["license_grant:LICENSE"]),
-    "private-unlicensed": ({"package.json": _package("UNLICENSED")}, []),
-    "proprietary-declared": (
+    "project-table": (
+        {**_MIT, "pyproject.toml": _project('{ text = "MIT" }')},
+        ["license_grant:LICENSE"],
+    ),
+    "restated": ({**_MIT, ".ethos/release.toml": _release("CC-BY-4.0")}, [_RELEASE_KEY]),
+    "empty": ({**_MIT, "LICENSE": ""}, ["license_grant:LICENSE"]),
+    "proprietary": (
         {
             "LICENSE": _PROPRIETARY,
             "README.md": LINKED_README,
             "package.json": _package("MIT"),
-            "pyproject.toml": _PROPRIETARY_PROJECT,
+            "pyproject.toml": _project('"LicenseRef-Proprietary"'),
         },
         ["license_metadata:package.json"],
     ),
-    "proprietary-undeclared": (
-        {"LICENSE": _PROPRIETARY, "README.md": LINKED_README},
-        ["license_grant:LICENSE"],
+    "metadata-disagrees": (
+        {**_MIT, "package.json": _package("Apache-2.0"), "package-lock.json": _lock(1)},
+        ["license_metadata:package.json", "license_metadata:package-lock.json"],
     ),
+    "lock-agrees": (
+        {**_MIT, "package.json": _package("Apache-2.0"), "package-lock.json": _lock("MIT")},
+        ["license_metadata:package.json"],
+    ),
+    "release-declares": (
+        {
+            "LICENSE": _CC_BY,
+            "README.md": LINKED_README,
+            ".ethos/release.toml": _release("CC-BY-4.0"),
+        },
+        [],
+    ),
+    "release-unlinked": (
+        {"LICENSE": _CC_BY, ".ethos/release.toml": _release("CC-BY-4.0")},
+        ["license_entry:README.md"],
+    ),
+    "npm-reference": (
+        {
+            "LICENSE": _CC_BY,
+            "README.md": LINKED_README,
+            "package.json": _package("SEE LICENSE IN LICENSE"),
+            ".ethos/release.toml": _release("CC-BY-4.0"),
+        },
+        [],
+    ),
+    "declared-without-grant": ({"package.json": _package("MIT")}, ["license_grant:LICENSE"]),
+    "release-without-grant": ({".ethos/release.toml": _release("MIT")}, ["license_grant:LICENSE"]),
+    "private-unlicensed": ({"package.json": _package("UNLICENSED")}, []),
 }
 
 
 @pytest.mark.parametrize(("changes", "gaps"), _CASES.values(), ids=_CASES)
-def test_license_grant_is_standard_linked_and_consistently_declared(
+def test_license_grant_is_declared_linked_and_consistently_stated(
     tmp_path: Path, changes: dict[str, str], gaps: list[str]
 ) -> None:
-    """The repository's own license is judged; its choice of license is its own."""
+    """The repository declares its own license; the paradigm does not judge the text."""
     report = paradigm_report(tmp_path, {**CONFORMING, **changes})
     assert report["required_gaps"] == [f"repository_paradigm_{gap}" for gap in gaps]
-
-
-@pytest.mark.parametrize(
-    ("holder", "accepted"),
-    [
-        ("", False),
-        ("2026", False),
-        ("2026 <copyright holders>", False),
-        ("2026 Sample Authors", True),
-        ("2020-2026 李明", True),
-        ("Example Foundation", True),
-    ],
-)
-def test_documentation_license_names_a_holder_without_package_metadata(
-    tmp_path: Path, holder: str, *, accepted: bool
-) -> None:
-    """A year or an unresolved template is not a holder; a grant needs no package."""
-    report = paradigm_report(
-        tmp_path,
-        {"LICENSE": MIT_GRANT.replace("2026 Sample Authors", holder), "README.md": LINKED_README},
-    )
-    grants = [gap for gap in report["required_gaps"] if "license_grant" in gap]
-    assert grants == ([] if accepted else ["repository_paradigm_license_grant:LICENSE"])

@@ -3,7 +3,8 @@
 The branch role reader consults `[release]` for its mirror, and the release owner for
 `upgrade_from`, the releases that a release upgrades from. The rehearsal reader consults
 `[release.rehearsal]` for the CI peer that runs release rehearsals; the peer must be a declared
-publication peer with the `ci_cd` capability. The version comes from `VERSION` and the tag rule
+publication peer with the `ci_cd` capability. The license reader consults `license` when no root
+manifest declares the license. The version comes from `VERSION` and the tag rule
 from `[protected_refs] tags`. Every other key of `[release]` is a declaration that no reader
 consults, whether or not the binding protects release tags. A record of predecessors that its
 reader refuses is reported under the same obligation, as the key was before it had a reader.

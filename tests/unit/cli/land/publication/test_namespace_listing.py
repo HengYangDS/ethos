@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from itertools import repeat
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import cast
@@ -77,11 +78,15 @@ def test_a_namespace_listing_holds_every_ref_under_its_patterns_and_records_noth
 
 
 @pytest.mark.parametrize(
-    ("fault", "reason"),
+    ("fault", "reason", "reads"),
     [
-        (subprocess.TimeoutExpired(("git", "ls-remote"), 30, stderr=ECHO), "timeout"),
-        (subprocess.CompletedProcess(("git", "ls-remote"), 128, "", ECHO), "ls_remote_failed"),
-        (subprocess.CompletedProcess(("git", "ls-remote"), 0, "a\tb\na\tb\n", ECHO), "ambiguous"),
+        (subprocess.TimeoutExpired(("git", "ls-remote"), 30, stderr=ECHO), "timeout", 1),
+        (subprocess.CompletedProcess(("git", "ls-remote"), 128, "", ECHO), "ls_remote_failed", 4),
+        (
+            subprocess.CompletedProcess(("git", "ls-remote"), 0, "a\tb\na\tb\n", ECHO),
+            "ambiguous",
+            1,
+        ),
     ],
 )
 def test_a_failed_observation_keeps_its_boundary_and_never_the_peer_stderr(
@@ -89,10 +94,14 @@ def test_a_failed_observation_keeps_its_boundary_and_never_the_peer_stderr(
     monkeypatch: pytest.MonkeyPatch,
     fault: object,
     reason: str,
+    reads: int,
 ) -> None:
-    """The exact-ref and the namespace observer both name the command, cwd and exit state."""
+    """The exact-ref and the namespace observer both name the command, cwd, exit state and reads.
+
+    Only a read that exits non-zero is read again.
+    """
     repo, _head, _tag = peer
-    monkeypatch.setattr(observation.git, "run_network_git", Mock(side_effect=[fault, fault]))
+    monkeypatch.setattr(observation.git, "run_network_git", Mock(side_effect=repeat(fault)))
 
     listed = observation.observe_remote_namespaces(repo, "gitlab", NAMESPACES)
     exact = observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")
@@ -105,7 +114,33 @@ def test_a_failed_observation_keeps_its_boundary_and_never_the_peer_stderr(
         assert failure["command"]
         assert "stderr" not in failure
         assert "forge.example.invalid" not in json.dumps(failure)
+        assert failure["reads"] == reads
     assert exact["state"] == "unavailable"
+
+
+def test_a_read_that_exits_non_zero_is_read_again_within_the_bound(
+    peer: tuple[Path, str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A later read stands; a peer that keeps refusing is read again only while a pause fits."""
+    repo, head, _tag = peer
+    refused = subprocess.CompletedProcess(("git", "ls-remote"), 128, "", ECHO)
+    listed = subprocess.CompletedProcess(("git", "ls-remote"), 0, f"{head}\trefs/heads/dev\n", "")
+    pauses: list[float] = []
+    monkeypatch.setattr(observation, "sleep", pauses.append)
+    reads = Mock(side_effect=[refused, refused, listed])
+    monkeypatch.setattr(observation.git, "run_network_git", reads)
+
+    read = observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")
+
+    assert (read["state"], read["object_oid"], pauses, reads.call_count) == (
+        "present",
+        head,
+        [2.0, 4.0],
+        3,
+    )
+    monkeypatch.setattr(observation, "seconds", lambda _kind: 3.0)
+    monkeypatch.setattr(observation.git, "run_network_git", Mock(side_effect=repeat(refused)))
+    assert observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")["reads"] == 2
 
 
 def test_absorption_lists_a_moved_peers_proposals_through_the_same_observer(

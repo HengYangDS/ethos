@@ -2,6 +2,7 @@
 
 import hashlib
 import subprocess
+from itertools import repeat
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -266,7 +267,8 @@ def test_publication_remote_failure_matrix(tmp_path: Path, monkeypatch: pytest.M
         ),
     )
     for fault, reason in faults:
-        monkeypatch.setattr(publication_execution.git, "run_network_git", Mock(side_effect=[fault]))
+        network = Mock(side_effect=repeat(fault))
+        monkeypatch.setattr(publication_execution.git, "run_network_git", network)
         effect, observations, gaps = publication_request.observe_remote_publication_effect(
             root=repo,
             source_ref=head,

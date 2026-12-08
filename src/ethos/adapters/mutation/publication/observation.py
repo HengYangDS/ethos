@@ -1,14 +1,18 @@
 """Observe a peer's exact publication refs, or every ref under its namespaces, inventing no fact.
 
-One bounded `ls-remote` answers each request. A failure keeps its exact command, cwd and exit or
-timeout state, and never the peer's stderr, which can echo a private host or path. An observation
-returns states and records nothing; the commands with write authority record what they observe.
+One bounded observation answers each request: an `ls-remote` read, read again after a pause when it
+exits non-zero, all within one Git bound. A failure keeps its exact command, cwd, exit or timeout
+state and number of reads, and never the peer's stderr, which can echo a private host or path. An
+observation returns states and records nothing; the commands with write authority record what they
+observe.
 """
 
 import subprocess
 from dataclasses import dataclass
 from dataclasses import field
 from fnmatch import fnmatchcase
+from time import monotonic
+from time import sleep
 from typing import TYPE_CHECKING
 
 import ethos.adapters.repo.git as git
@@ -18,6 +22,12 @@ from ethos.repository.paradigm.parameters import seconds
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
+
+
+# The pauses before each further read of a peer whose read exited non-zero. A peer can refuse a
+# connection for some seconds after another, such as the read that follows a push; a read
+# repeats no effect, and a peer that still refuses ends the observation as unavailable.
+_PAUSES = (2.0, 4.0, 8.0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,25 +80,45 @@ def observe_remote_namespaces(root: Path, remote: str, patterns: tuple[str, ...]
 def _advertisement(
     root: Path, remote: str, patterns: tuple[str, ...], *, exact: bool
 ) -> RemoteListing:
-    """Run one bounded `ls-remote` and parse it; an exact request admits no other ref."""
+    """Read and parse a peer's advertisement; an exact request admits no other ref.
+
+    Only a read that exits non-zero is read again, after each pause that the bound still allows; a
+    timeout, a read that cannot start and a malformed advertisement end the observation at once.
+    """
     args = ("ls-remote", remote, *patterns)
     bound = seconds("git")
-    boundary: dict[str, object] = {"cwd": root.resolve().as_posix(), "timeout_seconds": bound}
+    deadline = monotonic() + bound
+    refs, failure = _read(root, args, patterns, exact=exact, timeout=bound)
+    reads = 1
+    while failure is not None and failure["reason"] == "ls_remote_failed" and reads <= len(_PAUSES):
+        pause = _PAUSES[reads - 1]
+        if monotonic() + pause >= deadline:
+            break
+        sleep(pause)
+        refs, failure = _read(root, args, patterns, exact=exact, timeout=deadline - monotonic())
+        reads += 1
+    if failure is None:
+        return RemoteListing(refs=refs)
+    boundary = {"cwd": root.resolve().as_posix(), "timeout_seconds": bound, "reads": reads}
+    return RemoteListing(failure={**failure, **boundary})
+
+
+def _read(
+    root: Path, args: tuple[str, ...], patterns: tuple[str, ...], *, exact: bool, timeout: float
+) -> tuple[dict[str, str], dict[str, object] | None]:
+    """Run one bounded read: its refs, or the reason, exit state and command of its failure."""
     try:
-        completed = git.run_network_git(root, *args, timeout=bound)
+        completed = git.run_network_git(root, *args, timeout=timeout)
     except subprocess.TimeoutExpired as error:
-        return RemoteListing(failure={"reason": "timeout", "command": list(error.cmd), **boundary})
+        return {}, {"reason": "timeout", "command": list(error.cmd)}
     except git.GitExecutionError as error:
-        return RemoteListing(failure={"reason": error.code, "command": ["git", *args], **boundary})
+        return {}, {"reason": error.code, "command": ["git", *args]}
     values = _rows(completed, patterns, exact=exact)
     if values is not None:
-        return RemoteListing(refs=values)
+        return values, None
     reason = "ls_remote_failed" if completed.returncode else "remote_ref_observation_ambiguous"
     exit_code = completed.returncode or 1
-    command = list(completed.args)
-    return RemoteListing(
-        failure={"reason": reason, "exit_code": exit_code, "command": command, **boundary}
-    )
+    return {}, {"reason": reason, "exit_code": exit_code, "command": list(completed.args)}
 
 
 def _rows(

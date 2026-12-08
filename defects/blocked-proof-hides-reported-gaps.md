@@ -1,9 +1,9 @@
-+++
-title = "A blocked proof result hides reported gaps and names one repair for many gaps"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Read the paradigm report itself; `ethos lane repair-paradigm --json` previews it."
-+++
+---
+title: "A blocked proof result hides reported gaps and names one repair for many gaps"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: "Read the paradigm report itself; `ethos lane repair-paradigm --json` previews it."
+---
 
 Found 2026-11-22 from a governed repository's preview of `ethos prove --full` under
 0.2.0-beta.11: verdict `block`, 67 required gaps of two kinds (66

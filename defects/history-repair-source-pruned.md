@@ -1,9 +1,12 @@
-+++
-title = "A pruned history-repair source refuses later retirements"
-state = "open"
-since = "v0.2.0-beta.10"
-workaround = "Keep each history repair's old head under a ref (for example under refs/keep/) until every proposal ref that the repair rewrote is retired; the product reads that commit again at each such retirement."
-+++
+---
+title: "A pruned history-repair source refuses later retirements"
+state: "open"
+since: "v0.2.0-beta.10"
+workaround: >-
+  Keep each history repair's old head under a ref (for example under refs/keep/) until every
+  proposal ref that the repair rewrote is retired; the product reads that commit again at each such
+  retirement.
+---
 
 A completed history repair is verified again from its source commit whenever a later check asks
 whether an older commit was absorbed, and nothing in the repository holds that commit: the repair

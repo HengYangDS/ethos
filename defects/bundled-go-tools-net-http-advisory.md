@@ -1,9 +1,9 @@
-+++
-title = "Bundled CUE, Vale and shfmt are built with Go versions that a net/http advisory names"
-state = "open"
-since = "v0.2.0-beta.8"
-workaround = "none"
-+++
+---
+title: "Bundled CUE, Vale and shfmt are built with Go versions that a net/http advisory names"
+state: "open"
+since: "v0.2.0-beta.8"
+workaround: "none"
+---
 
 Go's GO-2026-6859 (CVE-2026-97054) lets an HTTP/1 server in `net/http` crash; Go 1.26.11 and 1.27.4
 fix it. The bundled `cue` 0.17.1, `vale` 3.29.0 and `shfmt` are built with Go 1.26.5, 1.27.3 and

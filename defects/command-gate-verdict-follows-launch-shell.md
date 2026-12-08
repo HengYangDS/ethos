@@ -1,9 +1,11 @@
-+++
-title = "A declared command gate's verdict can follow the shell that launched the proof"
-state = "open"
-since = "v0.2.0-beta.10"
-workaround = "Launch a local proof from the shell as it is, or under `env -i` with `HOME`, a system `PATH` and `TMPDIR`, and do not remove Mise's activation variables alone."
-+++
+---
+title: "A declared command gate's verdict can follow the shell that launched the proof"
+state: "open"
+since: "v0.2.0-beta.10"
+workaround: >-
+  Launch a local proof from the shell as it is, or under `env -i` with `HOME`, a system `PATH` and
+  `TMPDIR`, and do not remove Mise's activation variables alone.
+---
 
 A gate that a repository declares as a command receives the environment of the shell that launched
 the proof, so its verdict can follow that shell. Measured on one governed repository, under

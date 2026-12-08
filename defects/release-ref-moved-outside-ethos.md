@@ -1,9 +1,11 @@
-+++
-title = "A release ref moved outside ETHOS previews a continuation its apply refuses"
-state = "open"
-since = "v0.2.0-beta.13"
-workaround = "Restore the release ref to `previous` before requesting the release again; ETHOS holds no intent for a move it did not make."
-+++
+---
+title: "A release ref moved outside ETHOS previews a continuation its apply refuses"
+state: "open"
+since: "v0.2.0-beta.13"
+workaround: >-
+  Restore the release ref to `previous` before requesting the release again; ETHOS holds no intent
+  for a move it did not make.
+---
 
 When something other than ETHOS moves the release ref to the requested `head`, the next tagless
 release preview reports `ready_to_release` because a linked worktree still needs its sync, and the

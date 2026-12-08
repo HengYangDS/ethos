@@ -1,9 +1,9 @@
-+++
-title = "A local accepted branch cannot catch up to forge history that holds unsigned commits"
-state = "closed"
-since = "v0.2.0-beta.10"
-workaround = "none"
-+++
+---
+title: "A local accepted branch cannot catch up to forge history that holds unsigned commits"
+state: "closed"
+since: "v0.2.0-beta.10"
+workaround: "none"
+---
 
 A Work Lane cannot take the candidate of a repository whose forge `dev` holds commits that the
 reference-update hook refuses, such as unsigned commits. The lane reaches that

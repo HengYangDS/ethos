@@ -1,9 +1,9 @@
-+++
-title = "A caught refusal that carries no gap code passes the mutation proof's check"
-state = "open"
-since = "v0.2.0-beta.3"
-workaround = "none"
-+++
+---
+title: "A caught refusal that carries no gap code passes the mutation proof's check"
+state: "open"
+since: "v0.2.0-beta.3"
+workaround: "none"
+---
 
 Three readers take a caught refusal's gaps from the error's text or from its outcome, which is
 empty for a refusal that carries none. The mutation proof's check for source changes then finds no

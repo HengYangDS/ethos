@@ -1,9 +1,9 @@
-+++
-title = "Without the head's release build, the install smoke refuses and names no missing build"
-state = "open"
-since = "v0.2.0-beta.1"
-workaround = "Run the release build for the same head before the install smoke."
-+++
+---
+title: "Without the head's release build, the install smoke refuses and names no missing build"
+state: "open"
+since: "v0.2.0-beta.1"
+workaround: "Run the release build for the same head before the install smoke."
+---
 
 `nox -s install_smoke -- --release --expect-head <head>` takes the one wheel under
 `build/artifacts/release/python`, which only the release build writes, and compares its build

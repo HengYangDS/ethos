@@ -1,9 +1,9 @@
-+++
-title = "The paradigm report opens a tracked carrier that is a pipe or a link and may never finish"
-state = "open"
-since = "v0.2.0-beta.1"
-workaround = "Track no link, pipe or device at a paradigm carrier's path."
-+++
+---
+title: "The paradigm report opens a tracked carrier that is a pipe or a link and may never finish"
+state: "open"
+since: "v0.2.0-beta.1"
+workaround: "Track no link, pipe or device at a paradigm carrier's path."
+---
 
 `tracked_text` in `src/ethos/repository/paradigm/gap.py` reads every tracked carrier that an
 obligation asks for with `read_text`, which follows a link and opens a pipe. A carrier that is a

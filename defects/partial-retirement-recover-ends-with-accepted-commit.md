@@ -1,9 +1,10 @@
-+++
-title = "A partial lane retirement cannot be resumed after the next landing, nor taken back"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Resume a partial retirement with `ethos lane retire recover` before another change lands."
-+++
+---
+title: "A partial lane retirement cannot be resumed after the next landing, nor taken back"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Resume a partial retirement with `ethos lane retire recover` before another change lands.
+---
 
 A lane retirement that stops after some of its effects keeps a receipt, and
 `ethos lane retire recover` takes the remaining effects at the coordinates that the receipt binds.

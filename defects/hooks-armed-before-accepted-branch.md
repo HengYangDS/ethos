@@ -1,9 +1,13 @@
-+++
-title = "A repository whose hooks were armed before its accepted branch exists cannot create it, and no result says why"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Apply `ethos adopt --exit`, create the accepted branch and switch to it, run `ethos hook install`, then `ethos lane candidate`."
-+++
+---
+title: >-
+  A repository whose hooks were armed before its accepted branch exists cannot create it, and no
+  result says why
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Apply `ethos adopt --exit`, create the accepted branch and switch to it, run `ethos hook install`,
+  then `ethos lane candidate`.
+---
 
 A new adopter has one branch, its release branch. `ethos adopt` and `ethos hook install` succeed
 there. With the hooks armed, the reference hook refuses the creation of the accepted branch with

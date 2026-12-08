@@ -1,9 +1,11 @@
-+++
-title = "A commit or tag that the product makes can carry an address derived from the host"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Set `user.name` and `user.email` in the repository's own configuration; the signer authorization reads its principal from the same `user.email`."
-+++
+---
+title: "A commit or tag that the product makes can carry an address derived from the host"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Set `user.name` and `user.email` in the repository's own configuration; the signer authorization
+  reads its principal from the same `user.email`.
+---
 
 A commit or a tag that the product itself makes can carry an address that Git derived from the
 host's user name and host name. The product's Git reads no system and no global configuration, so an

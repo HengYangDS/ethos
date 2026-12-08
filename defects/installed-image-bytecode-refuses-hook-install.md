@@ -1,9 +1,11 @@
-+++
-title = "One run of an installed release's interpreter without `-B` makes its hook installation fail"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Reinstall the release (for a Mise installation: `mise uninstall` and `mise install` of that version), or delete every `__pycache__` directory below the installation's `runtime` directory."
-+++
+---
+title: "One run of an installed release's interpreter without `-B` makes its hook installation fail"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Reinstall the release (for a Mise installation: `mise uninstall` and `mise install` of that
+  version), or delete every `__pycache__` directory below the installation's `runtime` directory.
+---
 
 A runtime image is inventoried file by file against its manifest, and an image that holds a
 `__pycache__` directory or a `.pyc` file is a payload mismatch. The consoles run the image's

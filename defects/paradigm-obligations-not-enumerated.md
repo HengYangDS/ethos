@@ -1,9 +1,11 @@
-+++
-title = "No file or command enumerates the paradigm's obligations, so a printed total cannot be checked"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Read the declaration's reporting list for the obligations that report; count none by hand."
-+++
+---
+title: >-
+  No file or command enumerates the paradigm's obligations, so a printed total cannot be checked
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Read the declaration's reporting list for the obligations that report; count none by hand.
+---
 
 The entry of 0.2.0-beta.11 printed "47 obligations: 45 refuse and 2 report". No file lists the
 obligation ids, and no command or test counts them: an id is the first argument of a call that

@@ -1,9 +1,11 @@
-+++
-title = "A staged tree that fails OpenSpec is reported, not refused, until the obligation is armed"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Read `reported_gaps` in the answer of the index-target prewrite preview before the commit and repair what it names; a tree it names is refused once the obligation is armed."
-+++
+---
+title: "A staged tree that fails OpenSpec is reported, not refused, until the obligation is armed"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Read `reported_gaps` in the answer of the index-target prewrite preview before the commit and
+  repair what it names; a tree it names is refused once the obligation is armed.
+---
 
 The accepted requirement "Exact Index-target Prewrite Admission" says that the index-target
 preview evaluates the patch independently of working-file bytes. Through 0.2.0-beta.11 that

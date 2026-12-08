@@ -1,9 +1,12 @@
-+++
-title = "A repository formed with the `python-library` starter fails its own proof preview"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "After forming the repository, in its first lane: lock the project (`uv lock`) and make the project's version follow the `VERSION` file, as the two gaps name; or form with the `foundation` starter and add the Python project afterwards."
-+++
+---
+title: "A repository formed with the `python-library` starter fails its own proof preview"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  After forming the repository, in its first lane: lock the project (`uv lock`) and make the
+  project's version follow the `VERSION` file, as the two gaps name; or form with the `foundation`
+  starter and add the Python project afterwards.
+---
 
 `ethos adopt --create --starter python-library` forms a repository whose `ethos status` answers
 `pass`, `ready`. Its first `ethos prove` answers `block` with two gaps of the repository paradigm:

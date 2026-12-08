@@ -1,9 +1,11 @@
-+++
-title = "An edit to an archived Change is neither refused nor reported"
-state = "open"
-since = "v0.2.0-beta.10"
-workaround = "Before landing, check that the lane's diff names no path under `openspec/changes/archive/` other than the archive of its own Change."
-+++
+---
+title: "An edit to an archived Change is neither refused nor reported"
+state: "open"
+since: "v0.2.0-beta.10"
+workaround: >-
+  Before landing, check that the lane's diff names no path under `openspec/changes/archive/` other
+  than the archive of its own Change.
+---
 
 The accepted requirement "Pruned archived Changes stay in Git history" says that an archived Change
 that stays shall not be rewritten, and the paradigm's comment on its immutable roots says that they

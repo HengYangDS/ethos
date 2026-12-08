@@ -1,9 +1,9 @@
-+++
-title = "No cold full proof meets the 900-second requirement"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "none"
-+++
+---
+title: "No cold full proof meets the 900-second requirement"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: "none"
+---
 
 The accepted requirement "Complete verification throughput preserves assurance" sets 900 seconds as
 the temporary acceptance threshold of a complete proof on the declared reference workstation,

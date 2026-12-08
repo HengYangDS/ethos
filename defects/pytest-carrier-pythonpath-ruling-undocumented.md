@@ -1,9 +1,13 @@
-+++
-title = "The configuration reference contradicts the ruling on `pythonpath` for a pytest carrier outside the root"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Declare no `pythonpath` in a pytest carrier outside the repository root, let the environment own the import path, and run commands from the root."
-+++
+---
+title: >-
+  The configuration reference contradicts the ruling on `pythonpath` for a pytest carrier outside
+  the root
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Declare no `pythonpath` in a pytest carrier outside the repository root, let the environment own
+  the import path, and run commands from the root.
+---
 
 With an explicit configuration file, pytest 9.2.0 resolves `pythonpath` against that file's
 directory and does not normalise it, so modules import under paths that hold `..` segments and

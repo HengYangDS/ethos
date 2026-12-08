@@ -1,9 +1,9 @@
-+++
-title = "A command's cleanup fails when its exited process group is not reaped within half a second"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "none"
-+++
+---
+title: "A command's cleanup fails when its exited process group is not reaped within half a second"
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: "none"
+---
 
 When a command's process scope closes, the product signals the command's process group. On macOS
 that signal is refused with `PermissionError` while the group's leader is exiting, or while its

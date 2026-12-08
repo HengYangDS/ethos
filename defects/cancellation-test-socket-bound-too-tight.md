@@ -1,9 +1,11 @@
-+++
-title = "The cancellation tests' two-second socket bound fails under a loaded proof host"
-state = "open"
-since = "v0.2.0-beta.13"
-workaround = "Run the two tests outside the proof's concurrency; or land a change that reads the bound from `seconds(\"tool\")`."
-+++
+---
+title: "The cancellation tests' two-second socket bound fails under a loaded proof host"
+state: "open"
+since: "v0.2.0-beta.13"
+workaround: >-
+  Run the two tests outside the proof's concurrency; or land a change that reads the bound from
+  `seconds("tool")`.
+---
 
 Read on 2026-12-05 while proving lane `work/20261204-release-unchanged` at `04c673c8f`.
 

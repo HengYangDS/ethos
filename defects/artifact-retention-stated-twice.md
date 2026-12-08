@@ -1,9 +1,11 @@
-+++
-title = "The hosted artifact retention is written in two files and declared in neither paradigm nor binding"
-state = "open"
-since = "v0.2.0-beta.11"
-workaround = "Change the retention in both `.config/ci/verification.cue` and `.config/ci/pipeline.cue` together."
-+++
+---
+title: >-
+  The hosted artifact retention is written in two files and declared in neither paradigm nor binding
+state: "open"
+since: "v0.2.0-beta.11"
+workaround: >-
+  Change the retention in both `.config/ci/verification.cue` and `.config/ci/pipeline.cue` together.
+---
 
 The owner set the retention of hosted CI artifacts to 14 days on 2026-11-14. ETHOS writes the value
 twice: in the common CI model that it ships to every governed repository

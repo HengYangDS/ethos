@@ -20,6 +20,12 @@
       reads for a non-zero exit and one for every other fault, and
       `tests/unit/cli/land/publication/test_recovery.py` publishes after the read that follows a
       push exits non-zero once, and fails with the pauses removed.
+- [x] 1.4 Answer the second independent review: the observation ends no later than the
+      enclosing command scope (`command_deadline` in `src/ethos/adapters/process.py`), the
+      re-read test records each pause and covers that scope and a read that cannot start, and
+      the publication test refuses the read-back of the proposal ref. Done when
+      `tests/unit/cli/land/publication/test_namespace_listing.py` and the publication test pass
+      and the re-read test fails with the check that a pause fits removed.
 
 ## 2. Requirement text and records
 
@@ -31,4 +37,4 @@
 
 ## 3. Lane only
 
-- [x] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.
+- [ ] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.

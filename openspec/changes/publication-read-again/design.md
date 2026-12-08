@@ -43,6 +43,13 @@ pause that would reach the deadline is not taken. A peer that refuses every read
 most 14 seconds of pauses more than today for each peer read, never more than the bound; a
 publication reads each peer before its push and after it.
 
+**The bound ends no later than the enclosing command scope.** Several gates run in a command
+scope with a deadline, and every command inside it already gets no more time than the scope has
+left; a pause does not run a command, so the observer reads the scope's deadline
+(`process.command_deadline`) and takes the earlier of it and its own bound. Every read, the first
+included, gets the time left. Which gates reach a peer read was not traced; the rule holds for
+any caller.
+
 **A further read that times out keeps the refusal before it.** That read had only the rest of the
 bound, so its timeout says that the bound ended, not why the peer failed; the failure keeps the last
 non-zero exit and counts every read. A timeout is therefore reported only for a first read, which
@@ -72,9 +79,6 @@ of the attestation set, repeats a write under a lease and does not fit a read.
 - [Whether 14 seconds covers the refusals seen is not measured; the cause of the exits was not
   established] → a failure now states its number of reads, so the next report shows whether the
   series was too short.
-- [The pauses do not read an enclosing command deadline; no publication path sets one today] → an
-  observation stays inside its own Git bound; a caller that later sets a shorter scope must bound
-  the observation with it.
 - [A read that succeeds after a refusal leaves no record] → only a failure states its reads, so how
   often a later read rescues a publication stays unmeasured.
 - [A test that makes a peer fail would wait the pauses] → the suite's process fixture replaces the

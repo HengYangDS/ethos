@@ -126,17 +126,20 @@ def test_a_read_that_exits_non_zero_is_read_again_within_the_bound(
     refused = subprocess.CompletedProcess(("git", "ls-remote"), 128, "", ECHO)
     listed = subprocess.CompletedProcess(("git", "ls-remote"), 0, f"{head}\trefs/heads/dev\n", "")
     timed_out = subprocess.TimeoutExpired(("git", "ls-remote"), 1.0)
-    clock = SimpleNamespace(now=0.0)
+    unstarted = observation.git.GitExecutionError("spawn_failed", reason="missing")
+    clock = SimpleNamespace(now=0.0, pauses=[])
 
     def wait(pause: float) -> None:
+        clock.pauses.append(pause)
         clock.now += pause
 
     monkeypatch.setattr(observation, "monotonic", lambda: clock.now)
     monkeypatch.setattr(observation, "sleep", wait)
 
-    def network(bound: float, *outcomes: object) -> Mock:
-        clock.now = 0.0
+    def network(bound: float, *outcomes: object, enclosing: float | None = None) -> Mock:
+        clock.now, clock.pauses = 0.0, []
         monkeypatch.setattr(observation, "seconds", lambda _kind: bound)
+        monkeypatch.setattr(observation, "command_deadline", lambda: enclosing)
         reads = Mock(side_effect=outcomes)
         monkeypatch.setattr(observation.git, "run_network_git", reads)
         return reads
@@ -146,16 +149,21 @@ def test_a_read_that_exits_non_zero_is_read_again_within_the_bound(
 
     reads = network(30.0, refused, refused, refused, listed)
     read = observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")
-    expected = ("present", head, [30, 28, 24, 16])
-    assert (read["state"], read["object_oid"], timeouts(reads)) == expected
+    expected = ("present", head, [30, 28, 24, 16], [2, 4, 8])
+    assert (read["state"], read["object_oid"], timeouts(reads), clock.pauses) == expected
     network(30.0, refused, listed)
     namespaces = observation.observe_remote_namespaces(repo, "gitlab", NAMESPACES)
     assert dict(namespaces.refs) == {"refs/heads/dev": head}
-    for bound, last, left in ((3.0, refused, [3, 1]), (30.0, timed_out, [30, 28])):
-        reads = network(bound, refused, last, refused)
+    for bound, enclosing, last, failed, left in (
+        (3.0, None, refused, ("ls_remote_failed", 128), [3, 1]),
+        (30.0, 3.0, refused, ("ls_remote_failed", 128), [3, 1]),
+        (30.0, None, timed_out, ("ls_remote_failed", 128), [30, 28]),
+        (30.0, None, unstarted, ("spawn_failed", None), [30, 28]),
+    ):
+        reads = network(bound, refused, last, refused, enclosing=enclosing)
         read = observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")
-        failure = (read["reason"], read["exit_code"], read["reads"], timeouts(reads))
-        assert failure == ("ls_remote_failed", 128, 2, left)
+        failure = (read["reason"], read.get("exit_code"), read["reads"], timeouts(reads))
+        assert (*failure, clock.pauses) == (*failed, 2, left, [2])
 
 
 def test_absorption_lists_a_moved_peers_proposals_through_the_same_observer(

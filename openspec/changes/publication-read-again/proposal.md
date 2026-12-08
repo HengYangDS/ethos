@@ -47,9 +47,12 @@ None.
 
 ## Impact
 
-- Code: `src/ethos/adapters/mutation/publication/observation.py`.
+- Code: `src/ethos/adapters/mutation/publication/observation.py`; `src/ethos/adapters/process.py`
+  names the enclosing command deadline (`command_deadline`).
 - Tests: `tests/unit/cli/land/publication/test_namespace_listing.py` (a read again, its bound, the
   count of reads per failure kind), `tests/unit/cli/land/publication/test_admission.py` (its fault
-  matrix repeats each fault), `tests/conftest.py` (the suite does not wait the pauses).
+  matrix repeats each fault and counts its reads),
+  `tests/unit/cli/land/publication/test_recovery.py` (the read after a push refused once, then
+  published), `tests/conftest.py` (the suite does not wait the pauses).
 - Records: `defects/publication-ends-unknown-on-one-failed-read-back.md` closes; the changelog names
   the repair.

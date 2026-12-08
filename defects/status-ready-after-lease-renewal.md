@@ -2,7 +2,6 @@
 title = "After a Lease renewal, status reads a proven lane as ready and the landing refuses it"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Renew a lane's Lease before its proof, never between the proof and the landing, and take the landing preview, not `status`, as the reading of a proof."
 +++
 

@@ -2,7 +2,6 @@
 title = "A plain Git merge in a Work Lane brings commits that nothing judged"
 state = "open"
 since = "v0.2.0-beta.12"
-fixed_in = ""
 workaround = "Merge with `ethos lane refresh-base --strategy merge`, which judges the commits that the merge brings."
 +++
 

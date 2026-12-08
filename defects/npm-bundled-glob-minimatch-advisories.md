@@ -2,7 +2,6 @@
 title = "The bundled npm ships glob, minimatch and tar copies that five security advisories name"
 state = "open"
 since = "v0.2.0-beta.3"
-fixed_in = ""
 workaround = "none"
 +++
 

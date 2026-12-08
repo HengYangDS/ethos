@@ -2,7 +2,6 @@
 title = "A repair of the accepted specification tree passes for the worktree and is refused staged"
 state = "open"
 since = "v0.2.0-beta.1"
-fixed_in = ""
 workaround = "Commit the whole repair at once, so that the staged tree leaves no gap under `openspec/specs`."
 +++
 

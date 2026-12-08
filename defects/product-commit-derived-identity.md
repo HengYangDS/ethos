@@ -2,7 +2,6 @@
 title = "A commit or tag that the product makes can carry an address derived from the host"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Set `user.name` and `user.email` in the repository's own configuration; the signer authorization reads its principal from the same `user.email`."
 +++
 

@@ -2,7 +2,6 @@
 title = "A partial lane retirement cannot be resumed after the next landing, nor taken back"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Resume a partial retirement with `ethos lane retire recover` before another change lands."
 +++
 

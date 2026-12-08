@@ -2,7 +2,6 @@
 title = "One run of an installed release's interpreter without `-B` makes its hook installation fail"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Reinstall the release (for a Mise installation: `mise uninstall` and `mise install` of that version), or delete every `__pycache__` directory below the installation's `runtime` directory."
 +++
 

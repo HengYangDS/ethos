@@ -2,7 +2,6 @@
 title = "The `markdown-lint` gate ends in a stack overflow when one proof lints well over a thousand files"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

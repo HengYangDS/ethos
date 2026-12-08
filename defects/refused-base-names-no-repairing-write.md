@@ -2,7 +2,6 @@
 title = "On a base whose OpenSpec tree is refused, no refusal names the write that repairs it"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Declare an unexpected TOML file with a patch whose only path is `.ethos/profile.toml` and which adds entries to `openspec.capability_metadata` or `openspec.specs_root_metadata`; create and complete the Change; move an unexpected Markdown entry of the specs root into the repository-local schema's `templates/`; repair each failing spec last; commit the whole in one commit."
 +++
 

@@ -2,7 +2,6 @@
 title = "A lane path with a day other than the UTC day is refused without the expected path"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "The expected path is the `path` field of the `--json` result; or omit `--path`."
 +++
 

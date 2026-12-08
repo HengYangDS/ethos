@@ -2,7 +2,6 @@
 title = "A pruned history-repair source refuses later retirements"
 state = "open"
 since = "v0.2.0-beta.10"
-fixed_in = ""
 workaround = "Keep each history repair's old head under a ref (for example under refs/keep/) until every proposal ref that the repair rewrote is retired; the product reads that commit again at each such retirement."
 +++
 

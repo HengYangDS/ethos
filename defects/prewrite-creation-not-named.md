@@ -2,7 +2,6 @@
 title = "`lane prewrite` does not say that an admitted path is a file about to be created"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Check that each requested path exists before asking, and pass one `--paths` for each path."
 +++
 

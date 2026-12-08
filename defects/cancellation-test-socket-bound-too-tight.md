@@ -2,7 +2,6 @@
 title = "The cancellation tests' two-second socket bound fails under a loaded proof host"
 state = "open"
 since = "v0.2.0-beta.13"
-fixed_in = ""
 workaround = "Run the two tests outside the proof's concurrency; or land a change that reads the bound from `seconds(\"tool\")`."
 +++
 

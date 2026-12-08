@@ -2,7 +2,6 @@
 title = "A declared CI file path that the system refuses raises instead of reading as a gap"
 state = "open"
 since = "v0.2.0-alpha.5"
-fixed_in = ""
 workaround = "Keep every component of a peer's `ci_surface` under 256 bytes and free of NUL bytes."
 +++
 

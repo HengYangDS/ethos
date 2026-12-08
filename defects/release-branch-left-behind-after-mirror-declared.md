@@ -2,7 +2,6 @@
 title = "After the landing that declares the release mirror, the release branch stays behind and no result names the step"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Run the closeout once more at the landed head: `ethos land --closeout --expect-head <head> --candidate-head <head> --json`, then the same with `--apply --authorize`; it answers `accepted_current` and fast-forwards the release branch."
 +++
 

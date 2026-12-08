@@ -2,7 +2,6 @@
 title = "A refused proposal retirement names itself as the next step, not the publication it needs"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Give the retirement the landed head (`--expect-head <head>`), and publish the accepted branch to the peer first: `ethos publish --ref refs/heads/dev --probe-remote --expect-head <head> --json`, then its receipt."
 +++
 

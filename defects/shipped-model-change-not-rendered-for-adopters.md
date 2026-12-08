@@ -2,7 +2,6 @@
 title = "A change to the shipped CI model is not rendered for the repositories that use it"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

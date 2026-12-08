@@ -2,7 +2,6 @@
 title = "A gate's child process receives the launch's tokens and SSH agent socket"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Launch a proof from an environment that holds no credential which a gate should not see."
 +++
 

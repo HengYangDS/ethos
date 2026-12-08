@@ -41,6 +41,19 @@ historical bindings are governed by the [distribution specification](openspec/sp
   three call sites, Nox `build`, Nox `install_smoke` and `tools/ci/delivery/release_assets.py`,
   derive the name the same way, and an adopter whose own workflow still passes `--tag` has it
   refused as an unknown argument.
+- Known defects that a release has repaired no longer stay in `defects/`: the release that ships a
+  repair deletes its entry and names it in its changelog entry, and the field `fixed_in` leaves the
+  entry's form. The 16 entries repaired in 0.2.0-beta.12, beta.13 and beta.14 are deleted; 79 stay,
+  of which two are repaired on `dev` and wait for the release that ships them.
+
+### Fixed
+
+- A publication no longer ends unknown when one read of a peer fails for a moment. A peer read that
+  exits non-zero is read again, after 2, 4 and 8 seconds, while each pause fits inside the declared
+  Git bound (`timeout.git_seconds`); the first read that succeeds stands, and a peer that refuses
+  every read is reported unavailable with the number of reads made. This covers the reads before
+  and after each push and every listing of a peer's refs. A read that times out, cannot start or
+  returns a malformed advertisement is not read again, and no push is repeated.
 
 ## [0.2.0-beta.14] - 2026-12-07
 

@@ -2,7 +2,6 @@
 title = "A printed step with an option where a value belongs reads as live and is refused when run"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

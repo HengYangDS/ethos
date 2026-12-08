@@ -2,7 +2,6 @@
 title = "No command removes a draft Change, and a prewrite refuses the removal of its files"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

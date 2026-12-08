@@ -2,7 +2,6 @@
 title = "No command says what still holds a proof or a landing record of a superseded head"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "List every ref, tag and worktree head at the commit, and each forge's last published refs there; retire or republish what still names it."
 +++
 

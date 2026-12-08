@@ -2,7 +2,6 @@
 title = "No operation restores an accepted ref to its last attested head"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "None inside ETHOS: the reference-transaction hook refuses every move of an accepted ref that is not a fast-forward to the candidate's head."
 +++
 

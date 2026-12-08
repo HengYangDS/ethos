@@ -2,7 +2,6 @@
 title = "Patch admission refuses a patch for a reference that the touched file already held"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "none"
 +++
 

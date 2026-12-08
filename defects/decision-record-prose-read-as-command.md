@@ -2,7 +2,6 @@
 title = "The decision-record rule reads prose hyphens, arrows and code spans as commands"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "In a decision record, name a command in words."
 +++
 

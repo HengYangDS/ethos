@@ -2,7 +2,6 @@
 title = "Steps removed from an accepted specification are not reported in list form"
 state = "open"
 since = "v0.2.0-alpha.5"
-fixed_in = ""
 workaround = "Compare the scenario names of the accepted specifications before and after the edit."
 +++
 

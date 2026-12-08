@@ -2,7 +2,6 @@
 title = "A repository formed with the `python-library` starter fails its own proof preview"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "After forming the repository, in its first lane: lock the project (`uv lock`) and make the project's version follow the `VERSION` file, as the two gaps name; or form with the `foundation` starter and add the Python project afterwards."
 +++
 

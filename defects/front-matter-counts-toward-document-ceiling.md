@@ -2,7 +2,6 @@
 title = "A document's front matter counts toward the document line ceiling"
 state = "open"
 since = "v0.2.0-beta.10"
-fixed_in = ""
 workaround = "Keep the body shorter by the front matter's lines, or declare the repository's own ceiling."
 +++
 

@@ -2,7 +2,6 @@
 title = "The next action of `work_lane_name_dated` drops the `--base` of the refused request"
 state = "open"
 since = "v0.2.0-beta.11"
-fixed_in = ""
 workaround = "Add `--base <commit>` to the printed command."
 +++
 

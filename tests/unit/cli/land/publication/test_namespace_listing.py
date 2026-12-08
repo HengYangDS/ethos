@@ -144,9 +144,10 @@ def test_a_read_that_exits_non_zero_is_read_again_within_the_bound(
     def timeouts(reads: Mock) -> list[float]:
         return [call.kwargs["timeout"] for call in reads.call_args_list]
 
-    reads = network(30.0, refused, refused, listed)
+    reads = network(30.0, refused, refused, refused, listed)
     read = observation.observe_remote_ref(repo, "gitlab", "refs/heads/dev")
-    assert (read["state"], read["object_oid"], timeouts(reads)) == ("present", head, [30, 28, 24])
+    expected = ("present", head, [30, 28, 24, 16])
+    assert (read["state"], read["object_oid"], timeouts(reads)) == expected
     network(30.0, refused, listed)
     namespaces = observation.observe_remote_namespaces(repo, "gitlab", NAMESPACES)
     assert dict(namespaces.refs) == {"refs/heads/dev": head}

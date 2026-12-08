@@ -24,12 +24,12 @@
 
 - [x] 2.1 Carry the texts into the spec delta of `repository-paradigm`. Done when strict validation
       accepts the Change.
-- [ ] 2.2 Put the English texts and their Chinese meaning to the owner, with the four governed
+- [x] 2.2 Put the English texts and their Chinese meaning to the owner, with the four governed
       repositories that should add a declaration. Done when the owner has decided them, before the
       lane lands.
-- [ ] 2.3 Add the changelog entry (`CHANGELOG.md`). Done when the documentation gates pass on the
+- [x] 2.3 Add the changelog entry (`CHANGELOG.md`). Done when the documentation gates pass on the
       head.
 
 ## 3. Lane only
 
-- [ ] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.
+- [x] 3.1 Pass the readiness tier at the lane head. Done when it passes on the committed head.

@@ -14,7 +14,7 @@ repository met it on 2026-11-30.
 
 The repository paradigm asks for a trusted signature "on every introduced commit" and does not say
 whether a commit that a peer's accepted branch already holds is introduced by the Lane that merges
-it. The owner ruled on 2026-11-30 that it is not (DR-0039).
+it. The owner ruled on 2026-11-30 that it is not (DR-0041).
 
 ## What Changes
 
@@ -31,7 +31,7 @@ it. The owner ruled on 2026-11-30 that it is not (DR-0039).
   checkout configures.
 - Requirement texts: one scenario of "Merge continuation binds exact native state" changes in one
   sentence, and one requirement with five scenarios is added, all in `repository-transaction`.
-- DR-0039 records the ruling. The reference page's paragraph on `--source-ref` names the second
+- DR-0041 records the ruling. The reference page's paragraph on `--source-ref` names the second
   kind of source, and the known defect entry closes.
 
 Not breaking: the merge admits one kind of source and one kind of commit that it refuses today, and
@@ -60,7 +60,7 @@ None.
   `src/ethos/repository/release/publication.py` (the topology takes the judge of a path that the
   declaration names) and `src/ethos/adapters/repo/git.py` (that judge for a commit's tree).
 - Tests: one new module under `tests/unit/lanes/lifecycle/`.
-- Documents: DR-0039 and its index line, `docs/reference/integration-and-release.md`, the known
+- Documents: DR-0041 and its index line, `docs/reference/integration-and-release.md`, the known
   defect entry, the changelog.
 - Governed repositories: none must change. A repository that merges the unsigned accepted history
   of one peer is refused at the judgement for a branch that lacks it, another peer's accepted

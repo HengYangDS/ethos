@@ -240,7 +240,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   a commit without a trusted signature, such as a Forge's merge commit, could not enter a Lane
   through the product. Each branch is still judged for itself: history that one peer accepted is
   introduced to another peer whose accepted branch lacks it and to any peer's release branch that
-  lacks it, so a proof that runs the commit-range gate refuses while that branch is behind. DR-0039
+  lacks it, so a proof that runs the commit-range gate refuses while that branch is behind. DR-0041
   records the owner's ruling.
 
 ### Changed

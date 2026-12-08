@@ -13,7 +13,7 @@ The merge command's source rule admits a branch whose role is Work Lane and answ
 head. So no product command brings into a Lane what only a peer's accepted branch holds, and a
 plain `git merge`, which the commit hooks do not judge for signatures, is the only way.
 
-The owner's ruling of 2026-11-30 (DR-0039) settles the reading of "introduced": what a declared
+The owner's ruling of 2026-11-30 (DR-0041) settles the reading of "introduced": what a declared
 peer's accepted branch already holds is not introduced by the Lane that merges it.
 
 ## Goals / Non-Goals

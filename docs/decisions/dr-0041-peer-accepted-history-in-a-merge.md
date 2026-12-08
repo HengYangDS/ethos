@@ -2,14 +2,14 @@
 subject: ethos:decision:peer-accepted-history-in-a-merge
 role: decision
 state: canonical
-decision_id: DR-0039
+decision_id: DR-0041
 decision_status: accepted
 date: 2026-11-30
 relations:
   current_owner: ../../openspec/specs/repository-transaction/spec.md
 ---
 
-# DR-0039: A Lane Merge Does Not Judge Again the History That a Declared Peer Accepted
+# DR-0041: A Lane Merge Does Not Judge Again the History That a Declared Peer Accepted
 
 Purpose: record the owner's ruling on the commits that a Work Lane's merge brings from the accepted
 branch of a declared publication peer, the conditions under which the product's merge command takes

@@ -16,5 +16,5 @@ rewrite or re-sign that history.
 
 Repaired in the release after 0.2.0-beta.12: a Work Lane names the accepted branch's tracking ref
 of a declared publication peer as its merge source, and the merge continuation does not judge the
-commits that this branch already holds (DR-0039). The local accepted branch then reaches that
+commits that this branch already holds (DR-0041). The local accepted branch then reaches that
 history through the lane's landing. A plain `git merge` in a lane is its own entry.

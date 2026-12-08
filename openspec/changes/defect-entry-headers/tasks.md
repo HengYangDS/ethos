@@ -11,6 +11,7 @@
       Done when 84 entries read back equal to their TOML tables, no header line passes 100 columns,
       every body is byte-identical to its parent commit's, and Prettier and the documentation gates
       pass on the head. Done: `215db7dbb`; 84 read back equal, 47 with a folded value, no header
-      line over 100 columns, 84 bodies identical; readiness passes on `716aa718f`.
+      line over 100 columns, 84 bodies identical; Prettier passed on the 84 files at that commit,
+      and the readiness tier (28 gates, the documentation gates among them) on the lane head.
 - [x] 1.3 Add the changelog line (`CHANGELOG.md`, Changed). Done when the documentation gates pass
-      on the head. Done: `716aa718f`; readiness passes on it.
+      on the head. Done: `716aa718f`; the readiness tier (28 gates) passes on the lane head.

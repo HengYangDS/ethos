@@ -72,6 +72,14 @@ Surveyed before building: no installed tool or Skill offers a bounded re-read fo
 Git has no option to retry `ls-remote`; the product's other repetition, the compare-and-swap retry
 of the attestation set, repeats a write under a lease and does not fit a read.
 
+**A failure counts the reads it asked for and names the declared bound.** `reads` counts every
+read the observer started, including one that the process layer refuses at once because the
+enclosing scope has already ended (it raises a timeout before any process starts), and
+`timeout_seconds` is the declared `timeout.git_seconds`, not the shorter time that a tighter
+scope left. Reporting the effective bound and skipping a read that has no time would need a
+second failure shape for a case no publication path reaches today; the scope that set the
+deadline knows its own share.
+
 ## Risks / Trade-offs
 
 - [A peer that is down holds each publication up to 14 seconds longer before it ends unknown] → the
@@ -81,6 +89,9 @@ of the attestation set, repeats a write under a lease and does not fit a read.
   series was too short.
 - [A read that succeeds after a refusal leaves no record] → only a failure states its reads, so how
   often a later read rescues a publication stays unmeasured.
+- [Inside a scope tighter than the Git bound, a failure names the declared bound, and a read that
+  the expired scope refused counts] → the record does not tell these apart; the decision above
+  states it, and the scope's owner reads its own deadline.
 - [A test that makes a peer fail would wait the pauses] → the suite's process fixture replaces the
   pause with none, so tests read again without waiting; the observer's own tests check the pauses.
 

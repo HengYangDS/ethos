@@ -9,10 +9,10 @@ identifier in a package manifest, which a repository without one cannot give. Th
 the problem; the facts below were read on 2026-12-08 at `dev` `e1abef9f0` and in the local governed
 repositories.
 
-Fourteen governed repositories are local. Ten declare a license in a root manifest. Four track
-`LICENSE` and declare none: ETHOS itself, aigw-cli, architecture-publications and
-data-department-work-guidelines, and di-effect, whose Apache-2.0 text keeps its only copyright line
-as the appendix placeholder. One carries the CC BY 4.0 legal code under `LicenseRef-CC-BY-4.0`. The
+Fifteen governed repositories are local, and each tracks `LICENSE`. Ten declare a license in a root
+manifest; one of them carries the CC BY 4.0 legal code under `LicenseRef-CC-BY-4.0`. Five declare
+none: ETHOS itself, aigw-cli, architecture-publications, data-department-work-guidelines and
+di-effect, whose Apache-2.0 text keeps its only copyright line as the appendix placeholder. The
 other team's three repositories were not read.
 
 ## Goals / Non-Goals

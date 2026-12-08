@@ -56,7 +56,7 @@ See also: [Documentation Root](../README.md) and the form and rules of a record 
 | [DR-0038: ETHOS Supports macOS and Linux Only, and the Removal Lands Inside the Law Freeze](dr-0038-windows-support-removed.md)                                                                               | Accepted                                                                | 2026-11-26 |
 | [DR-0039: The Test Ceiling Moves to 120,000 for the Lanes and Rows That Wait](dr-0039-test-budget-step-120.md)                                                                                                | Accepted                                                                | 2026-12-03 |
 | [DR-0040: The Gate Keeps the Rows That Have Work, and 0.2.0 Keeps Its Freeze](dr-0040-scope-cut-to-rows-with-work.md)                                                                                         | Accepted, updates DR-0029                                               | 2026-12-07 |
-| [DR-0039: A Lane Merge Does Not Judge Again the History That a Declared Peer Accepted](dr-0039-peer-accepted-history-in-a-merge.md)                                                                           | Accepted                                                                | 2026-11-30 |
+| [DR-0041: A Lane Merge Does Not Judge Again the History That a Declared Peer Accepted](dr-0041-peer-accepted-history-in-a-merge.md)                                                                           | Accepted                                                                | 2026-11-30 |
 
 Accepted: in force. Superseded: a later record replaced it whole. Deprecated: no longer in force,
 with no successor. Rejected: a ruling not to adopt, in force. A record that updates another

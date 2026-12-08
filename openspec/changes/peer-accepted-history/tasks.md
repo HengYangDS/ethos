@@ -27,9 +27,11 @@
 - [x] 2.2 Put the English texts and their Chinese meaning to the owner. Done when the owner has
       decided them, before the lane lands. Decided by the owner on 2026-11-30: both texts stand as
       this Change holds them. Which release ships them is not decided here.
-- [x] 2.3 Add DR-0039 with its index line, name the second kind of source in the reference page,
-      close the known defect entry and add the changelog entry. Done when the documentation gates
-      pass on the head. Read 2026-11-30 at b0d2c79e0: the record, its index line, the reference
+- [x] 2.3 Add DR-0041 (`docs/decisions/dr-0041-peer-accepted-history-in-a-merge.md`) with its index
+      line in `docs/decisions/README.md`, name the second kind of source in the reference page
+      (`docs/reference/integration-and-release.md`), close the known defect entry
+      (`defects/forge-accepted-history-with-foreign-unsigned-commits.md`) and add the changelog
+      entry (`CHANGELOG.md`). Done when the documentation gates pass on the head. Read 2026-11-30 at b0d2c79e0: the record, its index line, the reference
       page, the closed entry and the changelog entry are in the head, and the documentation gates
       pass there.
 - [x] 2.4 Enter the two known defects that the Change names or met: a plain Git merge in a Lane,

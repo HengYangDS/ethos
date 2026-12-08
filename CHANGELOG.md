@@ -32,6 +32,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   ES module that breaks its consumers, and `minimatch` 11.0.11 and `tar` 8.1.5 wait for the
   bound to lift. The CI supply image is rebuilt at the new supply and rebound by digest. The two
   npm-bundled advisories keep their acceptances, rebound to the moved lock.
+- The known-defect entries under `defects/` open with YAML front matter instead of a `+++` TOML
+  header, each value double-quoted and a long value folded, so no header line passes 100 columns.
+  Five entries are added: an edit to an archived Change is not refused, the hosted artifact
+  retention is written twice, no code reads a forge's branch protection back, the paradigm report
+  opens a tracked pipe or link, and no YAML read is bounded in length.
 
 ### Removed
 

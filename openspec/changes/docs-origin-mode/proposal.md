@@ -12,9 +12,10 @@ only 644 passed.
 
 ## What Changes
 
-- A retained original's mode verifies when no write bit is set for group or others and it carries
-  an execute bit exactly when its origin commit records it executable (`100755`). Modes 600 and 644
-  verify a non-executable original; 700 and 755 verify an executable one.
+- A retained original's mode verifies when no write bit is set for group or others, no setuid,
+  setgid or sticky bit is set, and it carries an execute bit exactly when its origin commit records
+  it executable (`100755`). Modes 600 and 644 verify a non-executable original; 700 and 755 verify
+  an executable one.
 - Unchanged: the path must be a regular file read through the no-follow chain, its bytes must equal
   the origin commit's blob, and the origin commit must exist. Any failure keeps the same gap id and
   message shape, and the paradigm keeps judging that file as an authored document.
@@ -23,12 +24,11 @@ only 644 passed.
   that its failing scenario names a mode that does not verify.
 
 Not breaking for a checkout that verifies today: 644 and 755 still verify. A file that group or
-others can write, or whose execute bits contradict its commit, is refused as before; 600 and 700 now
-verify.
+others can write, that carries a special bit, or whose execute bits contradict its commit, is
+refused as before; 600 and 700 now verify, and so do other read bits such as 640.
 
-Out of scope: the owner's read and write bits and the setuid, setgid and sticky bits, none of which
-Git records; the umask of any runner; every other reader of `read_regular_bytes`, which passes no
-mode.
+Out of scope: the read bits and the owner's write bit, which Git does not record; the umask of any
+runner; every other reader of `read_regular_bytes`, which passes no mode.
 
 ## Capabilities
 

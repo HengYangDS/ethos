@@ -6,8 +6,9 @@
       the file is executable instead of one exact mode, refusing a group or other write bit and
       execute bits that disagree, and pass it from `_verified_document_origins`. Done when
       `tests/unit/repository/test_paradigm_retained_origins.py` verifies modes 600 and 644 (not
-      executable) and 700 and 755 (executable), refuses 664, 666, 755 on a non-executable original
-      and 644 on an executable one, and refuses an origin commit that does not exist.
+      executable) and 700 and 755 (executable), refuses 664, 646, 666, 1644 and 755 on a
+      non-executable original and 775, 4755, 2755 and 644 on an executable one, and refuses an
+      origin commit that does not exist.
 
 ## 2. Requirement text and records
 

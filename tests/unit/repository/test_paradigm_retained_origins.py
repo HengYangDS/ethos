@@ -114,17 +114,21 @@ def test_an_original_that_does_not_verify_keeps_every_rule(tmp_path: Path, chang
         (False, 0o644, True),
         (False, 0o664, False),
         (False, 0o666, False),
+        (False, 0o646, False),
+        (False, 0o1644, False),
         (False, 0o755, False),
         (True, 0o700, True),
         (True, 0o755, True),
         (True, 0o775, False),
+        (True, 0o4755, False),
+        (True, 0o2755, False),
         (True, 0o644, False),
     ],
 )
 def test_an_original_verifies_by_its_write_and_execute_bits(
     tmp_path: Path, *, executable: bool, mode: int, verified: bool
 ) -> None:
-    """A strict umask verifies; a mode others can write or execute bits Git denies do not."""
+    """A strict umask verifies; another's write, a special bit or wrong execute bits do not."""
     original = "docs/history/observation.md"
     root = _repository(tmp_path, original, "# Original\n\nObserved.\n", executable=executable)
     (root / original).chmod(mode)

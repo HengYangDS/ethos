@@ -3,9 +3,9 @@
 ### Requirement: A retained original's mode verifies by its write and execute bits
 
 The docs registry SHALL accept a declared original's mode when it grants no write to group or
-others and carries an execute bit exactly when the origin commit records the file executable; no
-other permission bit SHALL decide it. Any other mode SHALL be refused with the same retained-origin
-gap as changed bytes.
+others, carries no setuid, setgid or sticky bit, and carries an execute bit exactly when the origin
+commit records the file executable; the read bits and the owner's write bit SHALL NOT decide it.
+Any other mode SHALL be refused with the same retained-origin gap as changed bytes.
 
 #### Scenario: A checkout under a strict umask
 
@@ -15,7 +15,12 @@ gap as changed bytes.
 
 #### Scenario: A mode that others can write
 
-- **WHEN** a declared original has mode 664 or 666
+- **WHEN** a declared original has mode 664, 646 or 666
+- **THEN** the docs registry reports the retained-origin gap
+
+#### Scenario: A special bit
+
+- **WHEN** a declared original carries a setuid, setgid or sticky bit, such as mode 4755 or 1644
 - **THEN** the docs registry reports the retained-origin gap
 
 #### Scenario: Execute bits that contradict the commit

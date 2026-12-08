@@ -50,8 +50,8 @@ def read_regular_bytes(
     and directory identity, not authorization or a persistent filesystem snapshot.
     Native aliases above the selected root resolve once; its canonical descriptor
     chain and repository-relative components are opened without following links.
-    Given `executable`, the mode must grant no group or other write and carry an
-    execute bit exactly when `executable` is true.
+    Given `executable`, the mode must grant no group or other write, carry no setuid,
+    setgid or sticky bit, and carry an execute bit exactly when `executable` is true.
     """
     file_descriptor: int | None = None
     try:
@@ -92,8 +92,8 @@ def read_regular_bytes(
 
 
 def _mode_admits(mode: int, *, executable: bool) -> bool:
-    """No group or other write, and an execute bit exactly when Git records the file executable."""
-    return not mode & 0o022 and bool(mode & 0o111) is executable
+    """No group or other write, no special bit, and execute bits exactly when Git records them."""
+    return not stat.S_IMODE(mode) & 0o7022 and bool(mode & 0o111) is executable
 
 
 def read_link_target(root: Path, relative: str, *, unsafe_gap: str, unstable_gap: str) -> str:

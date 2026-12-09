@@ -17,6 +17,7 @@ class GapRecord(TypedDict, total=False):
     meaning: str
     repair: str
     reserved: bool
+    guards: list[str]
 
 
 def gap_code(gap: str) -> str:

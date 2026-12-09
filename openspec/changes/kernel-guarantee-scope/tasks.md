@@ -2,16 +2,19 @@
 
 ## 1. Invariant map
 
-- [ ] 1.1 Give gap registry rows an optional `guards` array of requirement titles and `GapRecord`
+- [x] 1.1 Give gap registry rows an optional `guards` array of requirement titles and `GapRecord`
       the matching key; give each guarding code that is registered only through a family prefix a
       row of its own, and name in `guards` every requirement each guarding code keeps. Done when
-      the registry loads every row and the registry tests pass.
-- [ ] 1.2 Extend the registry test to read accepted requirement titles through
+      the registry loads every row and the registry tests pass. (In `031a2acd2`: 20 codes that a
+      test names carry `guards`; no guarding code was registered only by a family; the codes of
+      section 2 gain `guards` with their tests.)
+- [x] 1.2 Extend the registry test to read accepted requirement titles through
       `openspec show <spec> --type spec --json` and to refuse a `guards` title that no accepted
       requirement carries and a guarding code that no test file names, each failure naming the code
       (and the title). Done when the test passes on the head, fails on a row with an unknown title
       and on a code that no test names, and its added time is measured against the architecture
-      tests' bound.
+      tests' bound. (In `031a2acd2`: 13 passed in 2.64 s with 13 OpenSpec reads; the architecture
+      tests pass, 43 files.)
 
 ## 2. Refusal tests
 
@@ -32,10 +35,10 @@
       `src/ethos/adapters/mutation/publication/execution.py`. Done when, for each code, a run with
       its refusal removed fails the new test and the touched test files stay within 500 lines and
       the test budget.
-- [ ] 2.5 Test the refusal of `publication_proof_commitment_mismatch` and
-      `remote_publication_receipt_missing` in `src/ethos/adapters/mutation/publication/request.py`.
-      Done when, for each code, a run with its refusal removed fails the new test and the touched
-      test files stay within 500 lines and the test budget.
+- [ ] 2.5 Test the refusal of `publication_proof_commitment_mismatch` in
+      `src/ethos/adapters/mutation/publication/request.py`. Done when each code's row names the
+      requirements it guards, a run with its refusal removed fails the new test and the touched test
+      files stay within 500 lines and the test budget.
 - [ ] 2.6 Test the refusal of `publication_remote_probe_required` and
       `publication_target_ref_required` in `src/ethos/application/publication/request_gaps.py`. Done
       when, for each code, a run with its refusal removed fails the new test and the touched test

@@ -20,6 +20,7 @@ from ethos.adapters.repo.runtime.host_store import record_consumer
 from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
 from ethos.adapters.repo.runtime.manifest import RuntimeEnvironment
 from ethos.adapters.repo.runtime.manifest import load_runtime_manifest_bytes
+from ethos.adapters.repo.runtime.manifest import require_runtime_payload
 from ethos.adapters.repo.runtime.manifest import runtime_digest
 from ethos.adapters.repo.runtime.manifest import runtime_file_inventory
 from ethos.adapters.repo.runtime.manifest import runtime_manifest_bytes
@@ -536,8 +537,7 @@ def require_runtime_identity(
         or manifest.environment != environment
     ):
         refuse("hook_runtime_manifest_invalid")
-    if manifest.runtime_files != runtime_file_inventory(runtime):
-        refuse("hook_runtime_payload_mismatch")
+    require_runtime_payload(runtime, manifest.runtime_files)
 
 
 def require_runtime_execution(text: str, *, smoke: bool = False) -> None:

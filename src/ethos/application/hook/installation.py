@@ -26,6 +26,7 @@ from ethos.adapters.store.retention.budget import tree_bytes
 from ethos.adapters.store.state.schema import state_schema_report
 from ethos.contracts.operations.hook import InstallRequest
 from ethos.contracts.operations.hook import RetireSupplyRequest
+from ethos.contracts.outcome import OutcomeError
 from ethos.repository.paradigm.parameters import parameter
 from ethos.result import EthosResult
 
@@ -68,13 +69,14 @@ def install_hook_runtime(root: Path, request: InstallRequest) -> EthosResult:
         state_failure = reason.startswith("state_")
         gaps = (reason,) if state_failure else (f"hook_install_failed:{reason}",)
         runtime = _uninstalled()
-        if isinstance(error, (ProcessExecutionError, HookActivationError)):
+        # A process error is an OutcomeError too; each carries its observation.
+        if isinstance(error, (HookActivationError, OutcomeError)):
             if isinstance(error, ProcessExecutionError):
                 runtime["process_failure"] = error.evidence()
             else:
                 runtime["contract_observation"] = error.observation
             if error.observation:
-                runtime["next_action"] = _status(root)
+                runtime["next_action"] = _failure_action(root, error)
         if state_failure:
             try:
                 runtime["state_schema"] = state_schema_report(root)
@@ -147,6 +149,12 @@ def _pin_action(runtime: Mapping[str, object]) -> str:
 def _status(root: Path) -> str:
     """Name the inspection that routes the repository to its own next step."""
     return shlex.join(("ethos", "status", "--root", root.resolve().as_posix(), "--json"))
+
+
+def _failure_action(root: Path, error: Exception) -> str:
+    """Name a refusal's own repair where it carries one, else the status that observes it."""
+    own = error.outcome.next_action if isinstance(error, OutcomeError) else ""
+    return own or _status(root)
 
 
 def _install_recovery(repo: Path, gap: str, request: InstallRequest) -> str:

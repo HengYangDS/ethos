@@ -11,6 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
+import ethos.adapters.repo.runtime.manifest as manifest
 import ethos.adapters.repo.runtime.materialization.effect as materialization
 import tests.support.runtime_scenarios as runtime_scenarios
 from ethos.adapters.repo.git import git_common_dir
@@ -151,6 +152,9 @@ def _generation_case(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         ),
     }.items():
         monkeypatch.setattr(materialization, name, implementation)
+        # The payload check of a sealed runtime inventories through the manifest module.
+        if name == "runtime_file_inventory":
+            monkeypatch.setattr(manifest, name, implementation)
 
     command = Mock(return_value=subprocess.CompletedProcess([], 0, "0.2.0-alpha.5\n", ""))
     monkeypatch.setattr(materialization.subprocess, "run", command)
@@ -310,16 +314,17 @@ def test_runtime_generation_hashes_only_prepared_and_exposed_bytes(
             == target
         )
     runtime_root.chmod(mode)
-    for name, value, reason in (
-        ("runtime_file_inventory", {}, "hook_runtime_payload_mismatch"),
+    for module, name, value, reason in (
+        (manifest, "runtime_file_inventory", {}, "hook_runtime_payload_mismatch"),
         (
+            materialization,
             "observe_python_facts",
             dict.fromkeys(("prefix", "base_prefix"), "wrong"),
             "hook_runtime_python_not_relocatable",
         ),
     ):
         with monkeypatch.context() as context:
-            context.setattr(materialization, name, lambda _path, value=value: value)
+            context.setattr(module, name, lambda _path, value=value: value)
             verify = (
                 partial(materialization.require_runtime_identity, target, args[3], environment)
                 if name == "runtime_file_inventory"

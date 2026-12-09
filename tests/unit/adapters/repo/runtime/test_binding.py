@@ -10,7 +10,7 @@ import pytest
 
 import ethos.adapters.repo.runtime.authority as authority
 import ethos.adapters.repo.runtime.binding as binding
-import ethos.adapters.repo.runtime.selection as runtime_selection
+import ethos.adapters.repo.runtime.manifest as runtime_manifest
 import ethos.cli as cli
 import ethos.repository.policy.schema as schemas
 from ethos.adapters.repo.git import git_common_dir
@@ -26,14 +26,14 @@ from tests.support.runtime_scenarios import install_fixture_hook_runtime
 
 def _observed_reads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     """Record each runtime whose file inventory is read, and still read it."""
-    inventory = runtime_selection.runtime_file_inventory
+    inventory = runtime_manifest.runtime_file_inventory
     reads: list[Path] = []
 
     def observe(runtime: Path):
         reads.append(runtime)
         return inventory(runtime)
 
-    monkeypatch.setattr(runtime_selection, "runtime_file_inventory", observe)
+    monkeypatch.setattr(runtime_manifest, "runtime_file_inventory", observe)
     return reads
 
 

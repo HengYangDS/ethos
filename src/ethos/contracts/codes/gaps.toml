@@ -963,7 +963,7 @@ peer_identity_literal = { owner = "adapters.admission", detail = "the value that
 peer_identity_mode_unread = { owner = "adapters.admission" }
 peer_identity_range_unknown = { owner = "adapters.admission", detail = "the value that follows the colon" }
 peer_occurrence_unclassified = { owner = "ethos", detail = "the value that follows the colon" }
-plan_not_admitted = { owner = "application.proof" }
+plan_not_admitted = { owner = "application.proof", guards = ["Proof States Distinguish Planning From Execution"] }
 pre_commit_code_size_exceeded = { owner = "adapters.repo", detail = "the value that follows the colon" }
 pre_commit_code_size_unmeasurable = { owner = "adapters.repo", detail = "the value that follows the colon" }
 pre_commit_markdown_spacing = { owner = "adapters.repo", detail = "the value that follows the colon" }
@@ -1061,7 +1061,7 @@ proof_attestation_checks_invalid = { owner = "adapters.mutation" }
 proof_attestation_checks_required = { owner = "adapters.mutation" }
 proof_attestation_claim_mismatch = { owner = "adapters.mutation" }
 proof_attestation_context_mismatch = { owner = "adapters.mutation" }
-proof_attestation_head_mismatch = { owner = "adapters.mutation" }
+proof_attestation_head_mismatch = { owner = "adapters.mutation", guards = ["Evidence Is Head And Policy Bound"] }
 proof_attestation_intent_mismatch = { owner = "adapters.mutation" }
 proof_attestation_issued_at_invalid = { owner = "adapters.mutation" }
 proof_attestation_live_facts_stale = { owner = "adapters.mutation" }
@@ -1118,7 +1118,7 @@ proposal_retirement_review_unknown = { owner = "adapters.mutation" }
 proposal_retirement_target_not_proposal = { owner = "adapters.mutation" }
 proposal_retirement_topology_invalid = { owner = "adapters.mutation" }
 protected_branches_policy_missing = { owner = "repository.release" }
-protected_lane_prewrite_blocked = { owner = "adapters.admission" }
+protected_lane_prewrite_blocked = { owner = "adapters.admission", guards = ["Prewrite Admission"] }
 protected_root_mutation = { owner = "ethos", guards = ["Prewrite Admission", "Protected roots are observe-only by default", "Work Lane writes are exact lease-generation bound"] }
 protected_tags_policy_missing = { owner = "repository.release" }
 public_command_contract_failure = { owner = "application" }
@@ -1143,7 +1143,7 @@ publication_push_failed = { owner = "adapters.mutation", detail = "the value tha
 publication_ref_unavailable = { owner = "ethos", detail = "the value that follows the colon" }
 publication_remote_name_missing = { owner = "repository.release" }
 publication_remote_observation_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
-publication_remote_probe_required = { owner = "application.publication" }
+publication_remote_probe_required = { owner = "application.publication", guards = ["Publish is the sole remote Git object projection command"] }
 publication_remote_target_unknown = { owner = "repository.release", detail = "the value that follows the colon" }
 publication_review_proof_unexpected = { owner = "adapters.mutation", guards = ["Publish is the sole remote Git object projection command"] }
 publication_source_identity_drift = { owner = "adapters.mutation", guards = ["Exact local Git object projection"] }
@@ -1155,7 +1155,7 @@ publication_target_duplicate = { owner = "contracts" }
 publication_target_ref_duplicate = { owner = "contracts" }
 publication_target_ref_invalid = { owner = "ethos", detail = "the value that follows the colon" }
 publication_target_ref_kind_mismatch = { owner = "contracts" }
-publication_target_ref_required = { owner = "application.publication" }
+publication_target_ref_required = { owner = "application.publication", guards = ["Publish is the sole remote Git object projection command"] }
 publication_target_source_kind_mismatch = { owner = "contracts" }
 publication_target_source_mismatch = { owner = "contracts" }
 publication_topology_declaration_invalid = { owner = "repository.release" }

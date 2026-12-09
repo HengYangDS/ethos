@@ -22,6 +22,7 @@ from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.git_object import zero_oid
 from ethos.adapters.repo.runtime.selection import runtime_command
 from ethos.adapters.store.state.schema import local_state_root
+from ethos.application.publication.request_gaps import publication_request_gaps
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.plan import TransitionPlan
 from ethos.contracts.proof.plan import PROOF_PREDICATES
@@ -446,3 +447,34 @@ def test_publication_and_pre_push_share_exact_proof_and_continuation(
     assert {report["next_action"] for report in reports.values()} == (
         {"", action} if state == "mixed" else {action}
     )
+
+
+def test_a_request_without_a_receipt_or_probe_and_without_a_target_is_refused(
+    tmp_path: Path,
+) -> None:
+    """A publication invocation names what to project and how it learns the peer's head."""
+    head = "a" * 40
+    gaps = publication_request_gaps(
+        repo=tmp_path,
+        current_head=head,
+        target_refs=(),
+        remotes={"origin": "git@example.invalid:team/repository.git"},
+        apply=False,
+        authorize=False,
+        expect_head=head,
+        receipt=None,
+        probe_remote=False,
+    )
+    assert gaps == ["publication_remote_probe_required", "publication_target_ref_required"]
+    probed = publication_request_gaps(
+        repo=tmp_path,
+        current_head=head,
+        target_refs=("refs/heads/dev",),
+        remotes={"origin": "git@example.invalid:team/repository.git"},
+        apply=False,
+        authorize=False,
+        expect_head=head,
+        receipt=None,
+        probe_remote=True,
+    )
+    assert probed == []

@@ -42,7 +42,7 @@
       `src/ethos/adapters/mutation/publication/request.py`. Done when each code's row names the
       requirements it guards, a run with its refusal removed fails the new test and the touched test
       files stay within 500 lines and the test budget.
-- [ ] 2.6 Test the refusal of `publication_remote_probe_required` and
+- [x] 2.6 Test the refusal of `publication_remote_probe_required` and
       `publication_target_ref_required` in `src/ethos/application/publication/request_gaps.py`. Done
       when each code's row names the requirements it guards, a run with each refusal removed fails
       the new test, and the touched test files stay within 500 lines and the test budget.
@@ -52,21 +52,21 @@
       `src/ethos/repository/release/publication.py`. Done when each code's row names the
       requirements it guards, a run with each refusal removed fails the new test, and the touched
       test files stay within 500 lines and the test budget.
-- [ ] 2.8 Test the refusal of `plan_not_admitted` in `src/ethos/application/proof/operation.py`.
+- [x] 2.8 Test the refusal of `plan_not_admitted` in `src/ethos/application/proof/operation.py`.
       Done when each code's row names the requirements it guards, a run with each refusal removed
       fails the new test, and the touched test files stay within 500 lines and the test budget.
 - [ ] 2.9 Test the refusal of `proof_commitment_missing` in
       `src/ethos/adapters/mutation/lane_retirement/linked_effect.py`. Done when each code's row
       names the requirements it guards, a run with each refusal removed fails the new test, and the
       touched test files stay within 500 lines and the test budget.
-- [ ] 2.10 Test the refusal of `proof_attestation_head_mismatch` in
+- [x] 2.10 Test the refusal of `proof_attestation_head_mismatch` in
       `src/ethos/adapters/mutation/proof_record.py`. Done when each code's row names the
       requirements it guards, a run with each refusal removed fails the new test, and the touched
       test files stay within 500 lines and the test budget.
 - [x] 2.11 Test the refusal of `proof_floor_empty` in `src/ethos/repository/policy/gates.py`. Done
       when each code's row names the requirements it guards, a run with each refusal removed fails
       the new test, and the touched test files stay within 500 lines and the test budget.
-- [ ] 2.12 Test the refusal of `protected_lane_prewrite_blocked` in
+- [x] 2.12 Test the refusal of `protected_lane_prewrite_blocked` in
       `src/ethos/adapters/admission/prewrite.py`. Done when each code's row names the requirements
       it guards, a run with each refusal removed fails the new test, and the touched test files stay
       within 500 lines and the test budget.

@@ -1,5 +1,7 @@
 """A release tag is judged by the proof its release record bound, never by a later policy."""
 
+from datetime import UTC
+from datetime import datetime
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -10,6 +12,7 @@ import ethos.adapters.mutation.proof_record as proof_record
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.release import release_provenance
 from tests.support.governed_repository import git
+from tests.support.semantic import attestation_fixture
 from tests.unit.cli.land.publication.support import TAG_REF
 from tests.unit.cli.land.publication.support import apply_receipt
 from tests.unit.cli.land.publication.support import branch_publication
@@ -103,3 +106,21 @@ def test_an_unverifiable_qualification_refuses_by_name(tmp_path: Path, case: str
     assert (code, gap in hook_gaps) == (1, True), hook_gaps
     assert gap in blocked["required_gaps"], blocked
     assert git(peers["gitlab"], "for-each-ref", "--format=%(objectname)", TAG_REF) == ""
+
+
+def test_a_proof_whose_subject_is_another_head_is_refused(tmp_path: Path) -> None:
+    """Integrity compares the attested subject with the head asked about, before any read."""
+    attestation = attestation_fixture(
+        predicate="proof:repository",
+        verifier="agent:test:release-qualification",
+        subject="git:commit:" + "b" * 40,
+        issued_at=datetime(2026, 1, 1, tzinfo=UTC),
+        verdict="pass",
+        payload_kind="proof:repository",
+        payload_body={"artifact": {"path": "artifact.json", "sha256": "sha256:" + "d" * 64}},
+        commitment_digest="a" * 64,
+    )
+    plan, checks, gaps = proof_record.proof_integrity(
+        tmp_path, "a" * 40, tmp_path / "store", attestation
+    )
+    assert (plan, checks, gaps) == (None, None, ["proof_attestation_head_mismatch"])

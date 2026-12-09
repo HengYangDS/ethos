@@ -14,6 +14,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- The product design contract states what ETHOS guarantees: the loop
+  `status → plan → prove → land → publish` and its evidence. Every promise to a governed repository
+  is a kernel guarantee, an extension, which rules and OpenSpec records carry and ETHOS neither
+  enforces nor attests, or a product requirement; accepted text promises as kernel only what the
+  product enforces. The five feedback requirements of `repository-governance` and the handoff
+  procedure of `command-plane` are named as agent methods' rules, and "Publish Falls Back To Local
+  CI When Remote Is Unavailable" is renamed "Remote unavailability keeps local readiness and claims
+  no hosted result". A gap registry row names under `guards` the kernel requirements its code keeps,
+  40 codes in all; the registry test refuses a title that no accepted requirement carries and a
+  guarded code that no test file names. The 18 kernel refusals that no test named have tests, each
+  failing when its refusal is removed.
 - The repository paradigm no longer restricts which license a governed repository grants. It
   names the license by one declared SPDX expression of SPDX License List or `LicenseRef-`
   identifiers, the `license` of `[project]` in `pyproject.toml`, else of `package.json`, else

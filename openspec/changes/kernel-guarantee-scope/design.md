@@ -70,14 +70,15 @@ admission requirement it belongs to is a conserving move of its own, after the a
 
 **The map lives in the gap registry.** A registry row that guards a kernel invariant names the
 requirement titles it guards in a `guards` array; a code can guard several. A guarded code has its
-own row, so a code that is registered only through a family prefix gets one when it is guarded. This
-is a subset of what `gap-code-literals` does, and that Change's proposal is narrowed to the rest in
-the same lane. The registry's test reads requirement titles through OpenSpec's own `show --json`, as
-the archive readiness reader already does, and checks that every guarded title exists and that at
-least one test file names every guarded code. That check is a floor; the evidence that a refusal is
-exercised is a run that removes the refusal and sees a test fail, made once for each code this
-Change adds a test for. Alternative considered: a separate map file. It would list code names a
-second time beside the registry that owns them.
+own row, so a code that is registered only through a family prefix gets one when it is guarded. No
+guarded code was: each already had a row, so this Change adds none and `gap-code-literals`
+keeps its whole scope; the kernel requirement this Change adds tells it to name `guards` on a row it
+adds for a guarded code. The registry's test reads requirement titles through OpenSpec's own
+`show --json`, as the archive readiness reader already does, and checks that every guarded title
+exists and that at least one test file names every guarded code. That check is a floor; the evidence
+that a refusal is exercised is a run that removes the refusal and sees a test fail, made once for
+each code this Change adds a test for. Alternative considered: a separate map file. It would list
+code names a second time beside the registry that owns them.
 
 **Kernel requirements without a refusal.** Requirements such as the minimal semantic kernel and the
 continuation derivation are kernel by the classes but are enforced by construction and tests, not by

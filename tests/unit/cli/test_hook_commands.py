@@ -59,7 +59,11 @@ def test_install_failure_preserves_diagnostics_and_executable_recovery(
     recovery = "hook install --root {} --reset-state --authorize" if state else "status --root {}"
     if type(failure) is OutcomeError:
         assert result.next_action == failure.outcome.next_action
-        assert result.to_dict()["data"].get("contract_observation") == (failure.observation or None)
+        data = result.to_dict()["data"]
+        if failure.observation:
+            assert data["contract_observation"] == failure.observation
+        else:
+            assert "contract_observation" not in data
     elif "hook_runtime_installed_supply_" in str(failure):
         assert "/missing/runtime/old" not in result.next_action
         assert "--runtime" in result.next_action

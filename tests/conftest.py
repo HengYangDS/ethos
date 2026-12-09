@@ -28,6 +28,8 @@ from hypothesis.configuration import set_hypothesis_home_dir
 
 import ethos.adapters.gates.host_admission as host_admission
 import ethos.adapters.mutation.publication.observation as publication_observation
+import ethos.adapters.repo.runtime.retirement as retirement_runtime
+import ethos.adapters.store.retention.apply as retention_apply
 import tests.support.gate_marks as gate_marks
 import tests.support.runtime_scenarios as runtime_scenarios
 import tests.support.tier_guard as tier_guard
@@ -38,6 +40,13 @@ from tests.support.git_isolation import GIT_ISOLATION
 from tests.support.git_isolation import work_tree_refusal
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _no_processes(*_args: object, **_kwargs: object) -> str:
+    """Return the empty listing: a case's verdict must not depend on the host's other work."""
+    return ""
+
+
 # What every case and its children inherit, set once before xdist starts its workers: hidden Git
 # configuration with the isolation entries, no prompt, bytecode only under a named prefix,
 # absolute tool supplies and no inherited actor.
@@ -113,8 +122,18 @@ def _governance_executable_supply(tmp_path_factory: pytest.TempPathFactory):
 
 
 @pytest.fixture(autouse=True)
-def _hermetic_process_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Bind deterministic identity and offline native probes without replacing repo policy."""
+def _hermetic_process_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    """Bind deterministic identity and offline native probes without replacing repo policy.
+
+    The host's process table is one of those probes: retirement reads it once per call and refuses
+    when it cannot, so a case that asserts a completed cleanup inherited the host's other work. It
+    is bound empty here; a case marked `host_process_table` keeps the product's own call.
+    """
+    if not request.node.get_closest_marker("host_process_table"):
+        monkeypatch.setattr(retirement_runtime, "process_commands", _no_processes)
+        monkeypatch.setattr(retention_apply, "process_commands", _no_processes)
     git_template = tmp_path / "empty-git-template"
     git_template.mkdir(parents=True, exist_ok=True)
     for role in ("AUTHOR", "COMMITTER"):

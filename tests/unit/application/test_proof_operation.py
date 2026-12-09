@@ -1,14 +1,24 @@
 """Proof is an application operation: it returns the result that `ethos prove` renders."""
 
 import json
+from datetime import UTC
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.application.proof.operation as proof_operation
+import ethos.surface.cli.catalog as proof_cli
+from ethos.adapters.admission.current.resolution import CurrentResolution
+from ethos.adapters.admission.current.resolution import CurrentScope
 from ethos.application.proof.operation import prove_repository
 from ethos.contracts.operations.prove import ProofRequest
+from ethos.contracts.plan import PlanNode
+from ethos.contracts.plan import compile_plan
+from ethos.contracts.semantic import Facts
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import init_git_repo
+from tests.support.semantic import commitment_fixture
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -47,3 +57,39 @@ def test_the_operation_returns_what_the_command_renders(
     assert written == ""
     assert returned["verdict"] != "pass"
     assert {name: returned[name] for name in _FIELDS} == {name: rendered[name] for name in _FIELDS}
+
+
+def test_a_plan_that_blocks_without_naming_a_gap_is_refused_by_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A non-passing plan always carries a gap; an empty set is itself the refusal."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    commitment = commitment_fixture(id="change:proof-command", acceptance=("acceptance:fixture",))
+    plan = compile_plan(
+        commitment,
+        Facts(
+            repository=commitment.id,
+            head="a" * 40,
+            tree="b" * 40,
+            observed_at=datetime.now(UTC),
+            values={},
+        ),
+        (PlanNode(id="gate", kind="check", command=("gate",)),),
+        policy={"gates": []},
+    ).model_copy(update={"verdict": "block", "required_gaps": ()})
+    binding = CurrentResolution(
+        verdict="pass", authority=None, commitment=commitment, scope=CurrentScope(("changed.py",))
+    )
+    audit = {"verdict": "pass", "mode": "repository", "required_gaps": [], "openspec": {}}
+    lifecycle = {"verdict": "pass", "required_gaps": [], "summary": {"change_count": 0}}
+    monkeypatch.setattr(proof_cli, "resolve_root", lambda _root: repo)
+    monkeypatch.setattr(proof_operation, "_proof_preflight", lambda **_kwargs: None)
+    monkeypatch.setattr(
+        proof_operation,
+        "_proof_context",
+        lambda *_args, **_kwargs: ("a" * 40, audit, binding, lifecycle),
+    )
+    monkeypatch.setattr(proof_operation, "proof_plan", lambda *_args, **_kwargs: plan)
+    result = prove_repository(repo, ProofRequest())
+    assert result.required_gaps == ("plan_not_admitted",)

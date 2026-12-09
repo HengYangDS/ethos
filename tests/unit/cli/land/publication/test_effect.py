@@ -3,6 +3,8 @@
 import asyncio
 import itertools
 from contextlib import redirect_stdout
+from datetime import UTC
+from datetime import datetime
 from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock
@@ -16,9 +18,17 @@ import ethos.adapters.mutation.publication.execution as publication_execution
 import ethos.adapters.mutation.publication.observation as publication_observation
 from ethos.adapters.admission.publication import push_admission_report
 from ethos.adapters.repo.attestation_set import read_attestation_set
+from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.application.publication.operation import publish_repository
 from ethos.contracts.plan import TransitionPlan
+from ethos.contracts.publication import PublicationEffect
+from ethos.contracts.publication import PublicationSource
+from ethos.contracts.publication import PublicationTarget
+from ethos.contracts.publication import PublicationUpdate
+from ethos.contracts.publication import compile_publication_plan
+from ethos.contracts.publication import publication_effect_from_plan
+from ethos.contracts.semantic import Facts
 from ethos.contracts.value import mutable_json
 from ethos.surface.mcp.server import create_server
 from tests.support.governed_repository import apply_accepted_closeout
@@ -238,3 +248,114 @@ def test_publish_applies_each_peers_multi_ref_set_atomically(
         assert git(remote, "rev-parse", "refs/heads/dev", "refs/heads/main").split() == [head, head]
         if active_change:
             assert "- [ ]" in git(remote, "show", f"{head}:openspec/changes/delivery-work/tasks.md")
+
+
+def _drafted(repo: Path, head: str) -> tuple[TransitionPlan, Facts]:
+    """Return one admitted proposal plan and the facts it was compiled from."""
+    dry_run = branch_publication(repo, head)
+    plan = TransitionPlan.model_validate_json(
+        Path(dry_run["data"]["request_receipt"]["path"]).read_bytes()
+    )
+    return plan, Facts(**{**plan.facts, "observed_at": datetime.now(UTC)})
+
+
+def _with_prior(plan: TransitionPlan, facts: Facts, prior: dict[str, object]) -> TransitionPlan:
+    """Compile the same effect with other prior attestations, as a caller could not re-seal."""
+    return compile_publication_plan(
+        commitment=None,
+        facts=facts,
+        effect=publication_effect_from_plan(plan),
+        prior_attestations=prior,
+    )
+
+
+def _tag_source(repo: Path, head: str) -> tuple[PublicationSource, str]:
+    """Sign one release tag and return its exact recorded identity."""
+    git(repo, "tag", "-s", "-m", "release", "v9.9.9", head)
+    oid = git(repo, "rev-parse", "v9.9.9")
+    seen = observe_git_object(repo, oid, "annotated-tag")
+    signature = seen["signature"]
+    return (
+        PublicationSource.model_validate(
+            {
+                "kind": seen["kind"],
+                "object_oid": seen["object_oid"],
+                "peeled_commit": seen["peeled_commit"],
+                "tree_oid": seen["tree_oid"],
+                "signature": {
+                    key: signature[key]
+                    for key in (
+                        "verdict",
+                        "principal",
+                        "fingerprint",
+                        "trust_anchor_sha256",
+                        "verifier",
+                        "verifier_version",
+                    )
+                },
+            }
+        ),
+        oid,
+    )
+
+
+def test_a_review_only_target_carries_no_proof_and_a_bound_one_is_refused(tmp_path: Path) -> None:
+    """A proposal ref is admitted on its own object; a carried proof is not silently ignored."""
+    repo, _remotes, head = branch_publication_fixture(tmp_path, proof=False)
+    plan, facts = _drafted(repo, head)
+    carried = _with_prior(plan, facts, {"proof": {"selection": "current_commitment", "id": "x"}})
+    refused = publication_execution.apply_remote_publication_effect(root=repo, plan=carried)
+    assert (refused["verdict"], refused["required_gaps"]) == (
+        "block",
+        ["publication_review_proof_unexpected"],
+    )
+    assert refused["partial_effects"]["applied_peers"] == []
+
+
+def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> None:
+    """A release ref needs the proof its plan binds; an empty prior set is not admitted."""
+    repo, _remotes, head = branch_publication_fixture(tmp_path, proof=False)
+    _plan, facts = _drafted(repo, head)
+    source, oid = _tag_source(repo, head)
+    target = PublicationTarget(
+        id="github",
+        remote="github",
+        updates=(PublicationUpdate(target_ref="refs/tags/v9.9.9", expected="1" * 40, desired=oid),),
+    )
+    effect = PublicationEffect.compile(
+        repository_common_dir=str(repo / ".git"), source=source, targets=(target,)
+    )
+    unproved = compile_publication_plan(
+        commitment=None, facts=facts, effect=effect, prior_attestations={}
+    )
+    refused = publication_execution.apply_remote_publication_effect(root=repo, plan=unproved)
+    assert "publication_proof_binding_missing" in refused["required_gaps"]
+    assert refused["partial_effects"]["applied_peers"] == []
+
+
+def test_a_source_whose_recorded_identity_differs_is_refused(tmp_path: Path) -> None:
+    """Re-observed identity is compared with the plan's exact record, not with its OID alone."""
+    repo, _remotes, head = branch_publication_fixture(tmp_path, proof=False)
+    plan, facts = _drafted(repo, head)
+    effect = publication_effect_from_plan(plan)
+    drifted = effect.source.model_copy(
+        update={
+            "signature": effect.source.signature.model_copy(
+                update={"principal": "someone-else@example.invalid"}
+            )
+        }
+    )
+    reshaped = PublicationEffect.compile(
+        repository_common_dir=effect.repository_common_dir,
+        source=drifted,
+        targets=tuple(
+            PublicationTarget(id=t.id, remote=t.remote, updates=tuple(t.updates))
+            for t in effect.targets
+        ),
+    )
+    forged = compile_publication_plan(
+        commitment=None, facts=facts, effect=reshaped, prior_attestations={}
+    )
+    refused = publication_execution.apply_remote_publication_effect(root=repo, plan=forged)
+    assert "publication_source_identity_drift" in refused["required_gaps"]
+    assert refused["partial_effects"]["applied_peers"] == []

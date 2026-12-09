@@ -19,13 +19,14 @@ The scope was decided under that delegation: ETHOS guarantees the kernel loop
   result, carried by rules and OpenSpec records; a **product requirement** describes what ships.
 - The contract passages that promise an extension as a kernel guarantee are reworded sentence by
   sentence; no section is renamed and no invariant renumbered.
-- The feedback requirements of `repository-governance` are restated as extensions' rules, and the
-  scenarios that assert their enforcement are retired.
+- The five feedback requirements of `repository-governance` keep their titles and scenarios and are
+  named as extensions' rules; one `THEN` line names the proof that a closing Change needs instead of
+  a closure refusal that no code raises.
 - The requirement "Publish Falls Back To Local CI When Remote Is Unavailable" is renamed to say what
   it guarantees: remote unavailability keeps local readiness and claims no hosted result.
 - The invariant map lives in the gap registry: a code that guards a kernel invariant names the
-  requirement in its existing row (`guards`), and the registry's test checks that every named
-  requirement exists and every guarded code is exercised by a test.
+  requirements it guards in its own row (`guards`), and the registry's test checks that every named
+  requirement exists and that a test file names every guarded code.
 - Each untested kernel refusal gets a focused test, after a mutant run shows it is untested.
 - Not breaking: no refusal, gap code or gate is added; the new registry key is ETHOS's own, and no
   governed repository declares it.
@@ -41,8 +42,8 @@ None.
 
 ### Modified Capabilities
 
-- `kernel`: the registered gap vocabulary names the kernel invariant a code guards, and a refusal
-  under a guarding code is observed by a test.
+- `kernel`: a code that guards a kernel invariant names the requirements it guards, and a test
+  file names the code.
 - `repository-governance`: feedback requirements become extensions' rules; one requirement is
   renamed.
 - `command-plane`: the limit on interpretation keeps its kernel sentence and words its second
@@ -51,7 +52,8 @@ None.
 ## Impact
 
 - Documents: `docs/governance/product-design-contract.md`.
-- Code: `src/ethos/contracts/codes/gaps.toml` and `gaps.py` (one optional key).
+- Code: `src/ethos/contracts/codes/gaps.toml` (a `guards` key, and rows of their own for guarded
+  codes now registered only by a family prefix) and `gaps.py` (one optional key).
 - Tests: `tests/architecture/test_gap_registry.py`, and one focused test per untested kernel
   refusal in the module that owns it.
 - Adopters: the agents of governed repositories receive the reworded "Product" paragraph through

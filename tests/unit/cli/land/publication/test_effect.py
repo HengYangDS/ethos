@@ -230,11 +230,13 @@ def test_publish_applies_each_peers_multi_ref_set_atomically(
     assert pushes
     assert {call.kwargs["timeout"] for call in pushes} == {180.0}
     assert proof_reads.call_count == 5  # One CLI observation, preflight and two peer boundaries.
-    assert blocked["data"]["remote_effect"]["partial_effects"] == {
-        "applied_peers": ["gitlab"],
-        "failed_peer": "github",
-        "pending_peers": [],
-    }
+    assert (
+        blocked["data"]["remote_effect"]["partial_effects"],
+        [gap for gap in blocked["required_gaps"] if gap.startswith("publication_push_failed:")],
+    ) == (
+        {"applied_peers": ["gitlab"], "failed_peer": "github", "pending_peers": []},
+        ["publication_push_failed:github:github"],
+    )
     assert git(remotes["github"], "rev-parse", "refs/heads/dev") == old
     assert git(remotes["github"], "for-each-ref", "--format=%(objectname)", "refs/heads/main") == ""
 

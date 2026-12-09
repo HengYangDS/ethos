@@ -299,19 +299,19 @@ def test_publication_remote_failure_matrix(tmp_path: Path, monkeypatch: pytest.M
     store = local_state_root(repo) / "requests/publication"
     store.mkdir(parents=True)
     failures = (
-        (tmp_path / "elsewhere.json", "1" * 64, "path_invalid"),
-        (store / f"{'1' * 64}.json", "1" * 64, "receipt_missing"),
+        (tmp_path / "elsewhere.json", "1" * 64, "remote_publication_receipt_path_invalid"),
+        (store / f"{'1' * 64}.json", "1" * 64, "remote_publication_receipt_missing"),
     )
     invalid = b"not-json"
     for digest, error in (
-        ("2" * 64, "sha256_mismatch"),
-        (hashlib.sha256(invalid).hexdigest(), "receipt_invalid"),
+        ("2" * 64, "remote_publication_receipt_sha256_mismatch"),
+        (hashlib.sha256(invalid).hexdigest(), "remote_publication_receipt_invalid"),
     ):
         path = store / f"{digest}.json"
         path.write_bytes(invalid)
         failures += ((path, digest, error),)
     for path, digest, error in failures:
-        with pytest.raises(ValueError, match=error):
+        with pytest.raises(ValueError, match=f"^{error}$"):
             publication_request.load_remote_publication_request(repo, str(path), digest)
 
 

@@ -1130,7 +1130,7 @@ publication_peer_binding_drift = { owner = "adapters.mutation", detail = "the va
 publication_peer_duplicate = { owner = "repository.release", detail = "the value that follows the colon" }
 publication_peer_unknown = { owner = "repository.release", detail = "the value that follows the colon" }
 publication_peers_missing = { owner = "application.publication" }
-publication_plan_invalid = { owner = "contracts" }
+publication_plan_invalid = { owner = "contracts", guards = ["Publish is the sole remote Git object projection command"] }
 publication_plan_mismatch = { owner = "contracts" }
 publication_plan_not_admitted = { owner = "contracts" }
 publication_policy_invalid = { owner = "adapters.admission", detail = "the value that follows the colon" }
@@ -1139,7 +1139,7 @@ publication_proof_binding_missing = { owner = "adapters.mutation", guards = ["Pu
 publication_proof_commitment_mismatch = { owner = "adapters.mutation", guards = ["Publish is the sole remote Git object projection command"] }
 publication_proof_drift = { owner = "adapters.mutation" }
 publication_proof_selection_mismatch = { owner = "adapters.mutation" }
-publication_push_failed = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+publication_push_failed = { owner = "adapters.mutation", detail = "the value that follows the colon", guards = ["Independent peer effects remain recoverable"] }
 publication_ref_unavailable = { owner = "ethos", detail = "the value that follows the colon" }
 publication_remote_name_missing = { owner = "repository.release" }
 publication_remote_observation_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
@@ -1383,7 +1383,7 @@ release_worktree_dirty = { owner = "adapters.repo" }
 release_worktree_sync_pending = { owner = "adapters.mutation" }
 remote_publication_receipt_head_mismatch = { owner = "application.publication" }
 remote_publication_receipt_invalid = { owner = "adapters.mutation" }
-remote_publication_receipt_missing = { owner = "adapters.mutation" }
+remote_publication_receipt_missing = { owner = "adapters.mutation", guards = ["Publish is the sole remote Git object projection command"] }
 remote_publication_receipt_path_invalid = { owner = "adapters.mutation" }
 remote_publication_receipt_repository_mismatch = { owner = "adapters.mutation" }
 remote_publication_receipt_retire_mismatch = { owner = "application.publication" }

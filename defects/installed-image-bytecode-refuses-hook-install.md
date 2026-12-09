@@ -12,5 +12,7 @@ A runtime image is inventoried file by file against its manifest, and an image t
 interpreter with `-B`, so they write none. An installation under a tool manager is not read-only,
 though: any caller that runs the image's `python` without `-B` leaves bytecode files in it. From
 then on `ethos hook install` and a formation that selects the runtime answer
-`hook_install_failed:hook_runtime_payload_mismatch`; the next action is `ethos status`, and nothing
-names the files or the repair. A repository that has already selected the release keeps working.
+`hook_install_failed:hook_runtime_payload_mismatch`. An install that names the runtime with
+`--runtime` lists the bytecode it found in its `contract_observation` and gives their deletion as
+its next action; an install that follows the accepted pin keeps only the gap's text, and a formation
+was not checked. A repository that has already selected the release keeps working.

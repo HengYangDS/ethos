@@ -27,6 +27,7 @@ from ethos.adapters.store.state.schema import state_schema_report
 from ethos.contracts.operations.hook import InstallRequest
 from ethos.contracts.operations.hook import RetireSupplyRequest
 from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import outcome_of
 from ethos.repository.paradigm.parameters import parameter
 from ethos.result import EthosResult
 
@@ -75,8 +76,8 @@ def install_hook_runtime(root: Path, request: InstallRequest) -> EthosResult:
                 runtime["process_failure"] = error.evidence()
             else:
                 runtime["contract_observation"] = error.observation
-            if error.observation:
-                runtime["next_action"] = _failure_action(root, error)
+            if action := _failure_action(root, error):
+                runtime["next_action"] = action
         if state_failure:
             try:
                 runtime["state_schema"] = state_schema_report(root)
@@ -151,10 +152,9 @@ def _status(root: Path) -> str:
     return shlex.join(("ethos", "status", "--root", root.resolve().as_posix(), "--json"))
 
 
-def _failure_action(root: Path, error: Exception) -> str:
-    """Name a refusal's own repair where it carries one, else the status that observes it."""
-    own = error.outcome.next_action if isinstance(error, OutcomeError) else ""
-    return own or _status(root)
+def _failure_action(root: Path, error: HookActivationError | OutcomeError) -> str:
+    """Name a refusal's own repair; else, for one that carries an observation, the status."""
+    return outcome_of(error).next_action or (_status(root) if error.observation else "")
 
 
 def _install_recovery(repo: Path, gap: str, request: InstallRequest) -> str:

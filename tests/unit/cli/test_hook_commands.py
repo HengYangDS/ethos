@@ -44,6 +44,7 @@ def _raising(failure: Exception):
             Outcome.of("block", "hook_runtime_payload_mismatch", next_action="delete the bytecode"),
             observation={"runtime": "/fixture/runtime", "unexpected": ["__pycache__"]},
         ),
+        OutcomeError(Outcome.of("block", "hook_runtime_payload_mismatch", next_action="repair")),
     ],
 )
 def test_install_failure_preserves_diagnostics_and_executable_recovery(

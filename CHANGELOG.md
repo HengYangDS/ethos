@@ -37,6 +37,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   Five entries are added: an edit to an archived Change is not refused, the hosted artifact
   retention is written twice, no code reads a forge's branch protection back, the paradigm report
   opens a tracked pipe or link, and no YAML read is bounded in length.
+- Fifteen known-defect entries are added, each read against the source: nine results whose next step
+  or detail does not help (an archive refusal, a closeout with a diverged release mirror, a hook
+  install's rollback, an interrupted proof, a Mise fallback backend, a push refused by a required
+  check, the legacy-provider notes on ETHOS's own gates, a repair preview that its apply refuses,
+  and the lane holder's help); two lanes that cannot be retired; two Markdown list fixes that change
+  the rendering; a readiness tier at full CPU width; and a gate that a starter rule requires but no
+  proof composes.
 
 ### Removed
 

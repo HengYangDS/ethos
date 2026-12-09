@@ -18,7 +18,7 @@
 
 ## 2. Refusal tests
 
-- [ ] 2.1 Test the refusal of `publication_commit_peel_mismatch` and
+- [x] 2.1 Test the refusal of `publication_commit_peel_mismatch` and
       `publication_source_verifier_mismatch` in `src/ethos/contracts/publication.py`. Done when each
       code's row names the requirements it guards, a run with each refusal removed fails the new
       test, and the touched test files stay within 500 lines and the test budget.
@@ -43,7 +43,7 @@
       `publication_target_ref_required` in `src/ethos/application/publication/request_gaps.py`. Done
       when each code's row names the requirements it guards, a run with each refusal removed fails
       the new test, and the touched test files stay within 500 lines and the test budget.
-- [ ] 2.7 Test the refusal of `publication_topology_peer_capabilities_invalid`,
+- [x] 2.7 Test the refusal of `publication_topology_peer_capabilities_invalid`,
       `publication_topology_peer_ci_surface_without_capability` and
       `publication_topology_peer_git_remote_invalid` in
       `src/ethos/repository/release/publication.py`. Done when each code's row names the

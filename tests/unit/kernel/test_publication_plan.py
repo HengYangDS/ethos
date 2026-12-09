@@ -144,6 +144,13 @@ def test_publication_plan_round_trips_and_rejects_nonadmitted_or_drifted_effect(
         publication_effect_from_plan(
             type(plan).compile(inputs=inputs, closure=drifted, facts=plan.facts, nodes=plan.nodes)
         )
+    invalid_effect = {**plan.effect, "targets": []}
+    inputs = plan.inputs.model_copy(update={"effect": canonical_json_digest(invalid_effect)})
+    invalid = {**closure, "effect": invalid_effect}
+    with pytest.raises(ValueError, match=r"^publication_plan_invalid$"):
+        publication_effect_from_plan(
+            type(plan).compile(inputs=inputs, closure=invalid, facts=plan.facts, nodes=plan.nodes)
+        )
 
 
 @pytest.mark.parametrize(

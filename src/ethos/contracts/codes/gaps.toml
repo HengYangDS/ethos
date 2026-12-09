@@ -1135,8 +1135,8 @@ publication_plan_mismatch = { owner = "contracts" }
 publication_plan_not_admitted = { owner = "contracts" }
 publication_policy_invalid = { owner = "adapters.admission", detail = "the value that follows the colon" }
 publication_policy_unreadable = { owner = "adapters.admission", detail = "the value that follows the colon", guards = ["Strict remote publication admission"] }
-publication_proof_binding_missing = { owner = "adapters.mutation" }
-publication_proof_commitment_mismatch = { owner = "adapters.mutation" }
+publication_proof_binding_missing = { owner = "adapters.mutation", guards = ["Publish is the sole remote Git object projection command"] }
+publication_proof_commitment_mismatch = { owner = "adapters.mutation", guards = ["Publish is the sole remote Git object projection command"] }
 publication_proof_drift = { owner = "adapters.mutation" }
 publication_proof_selection_mismatch = { owner = "adapters.mutation" }
 publication_push_failed = { owner = "adapters.mutation", detail = "the value that follows the colon" }
@@ -1145,8 +1145,8 @@ publication_remote_name_missing = { owner = "repository.release" }
 publication_remote_observation_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 publication_remote_probe_required = { owner = "application.publication" }
 publication_remote_target_unknown = { owner = "repository.release", detail = "the value that follows the colon" }
-publication_review_proof_unexpected = { owner = "adapters.mutation" }
-publication_source_identity_drift = { owner = "adapters.mutation" }
+publication_review_proof_unexpected = { owner = "adapters.mutation", guards = ["Publish is the sole remote Git object projection command"] }
+publication_source_identity_drift = { owner = "adapters.mutation", guards = ["Exact local Git object projection"] }
 publication_source_signature_drift = { owner = "adapters.mutation" }
 publication_source_signature_untrusted = { owner = "adapters.mutation" }
 publication_source_verifier_mismatch = { owner = "contracts", guards = ["Exact local Git object projection"] }

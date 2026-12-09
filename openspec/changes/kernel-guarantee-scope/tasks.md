@@ -33,12 +33,12 @@
       `src/ethos/adapters/admission/publication.py`. Done when each code's row names the
       requirements it guards, a run with each refusal removed fails the new test, and the touched
       test files stay within 500 lines and the test budget.
-- [ ] 2.4 Test the refusal of `publication_proof_binding_missing`,
+- [x] 2.4 Test the refusal of `publication_proof_binding_missing`,
       `publication_review_proof_unexpected` and `publication_source_identity_drift` in
       `src/ethos/adapters/mutation/publication/execution.py`. Done when each code's row names the
       requirements it guards, a run with each refusal removed fails the new test, and the touched
       test files stay within 500 lines and the test budget.
-- [ ] 2.5 Test the refusal of `publication_proof_commitment_mismatch` in
+- [x] 2.5 Test the refusal of `publication_proof_commitment_mismatch` in
       `src/ethos/adapters/mutation/publication/request.py`. Done when each code's row names the
       requirements it guards, a run with its refusal removed fails the new test and the touched test
       files stay within 500 lines and the test budget.

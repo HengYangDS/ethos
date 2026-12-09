@@ -279,6 +279,7 @@ def test_unreadable_binding_shape_does_not_become_an_absent_consumer(
     assert (candidate / "payload").read_text() == "b" * 64
 
 
+@pytest.mark.host_process_table
 @pytest.mark.parametrize(
     "fault", ["exit", "stderr", "timeout", "common", "config", "worktrees", "binding"]
 )
@@ -355,6 +356,7 @@ def test_retirement_waits_boundedly_for_a_real_native_selector_lock(tmp_path: Pa
     assert lock_path.stat().st_ino == inode
 
 
+@pytest.mark.host_process_table
 @pytest.mark.parametrize("columns", ["32", "80"])
 def test_live_native_process_keeps_generation_until_exit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, columns: str
@@ -490,6 +492,7 @@ def test_repository_cleanup_preserves_external_supply(tmp_path):
     assert (external / "selected").read_bytes() == original
 
 
+@pytest.mark.host_process_table
 def test_process_observer_resolves_native_authority(tmp_path, monkeypatch):
     """Native observation excludes ambient executables and the caller's Git environment."""
     native = tmp_path / "bin/ps"

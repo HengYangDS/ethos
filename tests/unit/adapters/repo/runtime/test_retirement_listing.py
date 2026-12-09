@@ -185,6 +185,7 @@ def test_a_listed_descriptor_of_another_process_is_an_observed_absence(
     assert not obsolete.exists()
 
 
+@pytest.mark.host_process_table
 def test_a_listing_can_leave_out_one_process(tmp_path: Path) -> None:
     """The exit reads every process but its own; the excluded one is absent, the rest remain."""
     marker = tmp_path / "marker"
@@ -202,6 +203,7 @@ def test_a_listing_can_leave_out_one_process(tmp_path: Path) -> None:
     assert excluded.strip()
 
 
+@pytest.mark.host_process_table
 @pytest.mark.parametrize(
     "lister", ["exit 3", "echo unreadable >&2"], ids=["fails", "writes-errors"]
 )
@@ -226,6 +228,7 @@ def test_a_failing_process_lister_leaves_consumers_unknown(
     assert unused.is_dir()
 
 
+@pytest.mark.host_process_table
 def test_a_host_without_a_process_lister_removes_no_generation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

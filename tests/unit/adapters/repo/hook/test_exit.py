@@ -180,6 +180,7 @@ def test_without_a_record_the_users_own_hooks_path_settles_the_exit(
     assert preview["selectors"]["CURRENT"]["present"] is True
 
 
+@pytest.mark.host_process_table
 def test_a_running_process_that_uses_the_runtime_blocks_the_exit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

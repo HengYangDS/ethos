@@ -16,16 +16,16 @@ absorbed_ref_requires_accepted_root = { owner = "adapters.mutation" }
 absorbed_ref_role_invalid = { owner = "adapters.mutation" }
 absorbed_ref_worktree_appeared = { owner = "adapters.mutation" }
 absorbed_ref_worktree_linked = { owner = "adapters.mutation" }
-accepted_advance_not_candidate_validated = { owner = "adapters.admission" }
+accepted_advance_not_candidate_validated = { owner = "adapters.admission", guards = ["Accepted closeout remains candidate-first and non-self-approving", "Accepted-root closeout is bound to one audited candidate HEAD", "Native accepted-ref admission agrees with transition proof"] }
 accepted_closeout_effect_ambiguous = { owner = "adapters.repo" }
 accepted_closeout_effect_invalid = { owner = "adapters.repo" }
-accepted_closeout_effect_not_attested = { owner = "adapters.repo" }
+accepted_closeout_effect_not_attested = { owner = "adapters.repo", guards = ["Accepted closeout remains candidate-first and non-self-approving", "Accepted-root closeout is bound to one audited candidate HEAD", "Native accepted-ref admission agrees with transition proof"] }
 accepted_head_unavailable = { owner = "ethos" }
 accepted_integrated = { owner = "adapters.repo" }
 accepted_policy_unavailable = { owner = "adapters.mutation" }
 accepted_ref_move_no_ref_intent = { owner = "adapters.admission" }
-accepted_ref_move_not_candidate_head = { owner = "adapters.admission" }
-accepted_ref_move_not_fast_forward = { owner = "adapters.admission" }
+accepted_ref_move_not_candidate_head = { owner = "adapters.admission", guards = ["Accepted closeout remains candidate-first and non-self-approving", "Accepted-root closeout is bound to one audited candidate HEAD", "Native accepted-ref admission agrees with transition proof"] }
+accepted_ref_move_not_fast_forward = { owner = "adapters.admission", guards = ["Accepted closeout remains candidate-first and non-self-approving", "Accepted-root closeout is bound to one audited candidate HEAD", "Native accepted-ref admission agrees with transition proof"] }
 accepted_ref_stale = { owner = "adapters.mutation" }
 accepted_release_attestation_invalid = { owner = "repository.release" }
 accepted_release_build_identity_invalid = { owner = "repository.release" }
@@ -131,7 +131,7 @@ candidate_base_stale = { owner = "ethos", repair = "ethos lane refresh-base --ap
 candidate_bootstrap_requires_clean_accepted_root = { owner = "adapters.mutation" }
 candidate_branch_missing = { owner = "ethos" }
 candidate_cas_retry_exhausted = { owner = "adapters.mutation" }
-candidate_cas_stale = { owner = "adapters.mutation" }
+candidate_cas_stale = { owner = "adapters.mutation", guards = ["Candidate ref movement is proof-bound"] }
 candidate_diverged_from_accepted = { owner = "adapters.mutation" }
 candidate_head_changed_after_closeout_audit = { owner = "application.land" }
 candidate_head_changed_after_control_replacement_check = { owner = "adapters.mutation" }
@@ -208,8 +208,8 @@ commit_signature_untrusted = { owner = "adapters.repo" }
 commit_signer_principal_missing = { owner = "adapters.repo" }
 commit_subject_invalid = { owner = "adapters.repo", detail = "the value that follows the colon" }
 commit_trust_anchor_stale = { owner = "adapters.repo" }
-commitment_digest_mismatch = { owner = "adapters.openspec" }
-commitment_invalid = { owner = "ethos", detail = "the value that follows the colon" }
+commitment_digest_mismatch = { owner = "adapters.openspec", guards = ["Official OpenSpec is the sole tracked intent carrier", "Official spec-free Changes compile acceptance", "Official artifact paths determine Change acceptance"] }
+commitment_invalid = { owner = "ethos", detail = "the value that follows the colon", guards = ["Official OpenSpec is the sole tracked intent carrier", "Official spec-free Changes compile acceptance", "Official artifact paths determine Change acceptance"] }
 commitment_string_value_invalid = { owner = "contracts" }
 common_gate_execution_conflict = { owner = "repository.policy", detail = "the value that follows the colon" }
 compiled_projection_unavailable = { owner = "repository.policy", detail = "the value that follows the colon" }
@@ -380,8 +380,8 @@ git_effect_attestation_stale = { owner = "adapters.repo" }
 git_effect_attestation_statement_invalid = { owner = "adapters.repo" }
 git_effect_candidate_binding_stale = { owner = "adapters.repo" }
 git_effect_candidate_hook_invalid = { owner = "adapters.repo", detail = "the value that follows the colon" }
-git_effect_cas_mismatch = { owner = "adapters.repo" }
-git_effect_cas_rejected = { owner = "adapters.repo" }
+git_effect_cas_mismatch = { owner = "adapters.repo", guards = ["One executor owns each local repository ref effect"] }
+git_effect_cas_rejected = { owner = "adapters.repo", guards = ["One executor owns each local repository ref effect"] }
 git_effect_compensation_failed = { owner = "adapters.repo" }
 git_effect_compensation_path_outside_root = { owner = "adapters.repo" }
 git_effect_compensation_path_tracked = { owner = "adapters.repo" }
@@ -679,9 +679,9 @@ lcov_record_unterminated = { owner = "repository.policy" }
 lease_actor_mismatch = { owner = "ethos" }
 lease_apply_required = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_coordinates_required = { owner = "application.lane" }
-lease_expired = { owner = "adapters.store", detail = "the value that follows the colon" }
+lease_expired = { owner = "adapters.store", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
 lease_generation_missing = { owner = "adapters.admission", detail = "the value that follows the colon" }
-lease_generation_stale = { owner = "ethos", detail = "the value that follows the colon" }
+lease_generation_stale = { owner = "ethos", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
 lease_holder_mismatch = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_not_expired = { owner = "ethos", detail = "the value that follows the colon" }
 lease_operation_unknown = { owner = "ethos", detail = "the value that follows the colon" }
@@ -1075,7 +1075,7 @@ proof_attestation_plan_digest_mismatch = { owner = "adapters.mutation" }
 proof_attestation_plan_head_mismatch = { owner = "adapters.mutation" }
 proof_attestation_plan_invalid = { owner = "adapters.mutation" }
 proof_attestation_plan_missing = { owner = "adapters.mutation" }
-proof_attestation_plane_mismatch = { owner = "adapters.mutation" }
+proof_attestation_plane_mismatch = { owner = "adapters.mutation", guards = ["Local And Hosted Planes Stay Separate"] }
 proof_attestation_recorded_policy_inconsistent = { owner = "adapters.mutation" }
 proof_attestation_repository_policy_mismatch = { owner = "adapters.mutation" }
 proof_attestation_required_gaps_invalid = { owner = "adapters.mutation" }
@@ -1087,7 +1087,7 @@ proof_commitment_missing = { owner = "adapters.mutation" }
 proof_dependency_acceptance = { owner = "adapters.repo", detail = "the value that follows the colon" }
 proof_dependency_acceptance_audit_missing = { owner = "ethos" }
 proof_execution_source_binding_missing = { owner = "contracts.proof" }
-proof_execution_source_changed = { owner = "ethos" }
+proof_execution_source_changed = { owner = "ethos", guards = ["Exact commit proof binds observed execution source"] }
 proof_execution_source_mismatch = { owner = "contracts.proof" }
 proof_execution_source_unavailable = { owner = "adapters.repo", detail = "the value that follows the colon" }
 proof_floor_empty = { owner = "repository.policy" }
@@ -1096,14 +1096,14 @@ proof_gate_not_policy_conformant = { owner = "adapters.mutation", detail = "the 
 proof_head_missing = { owner = "application.proof" }
 proof_host_load_limit_invalid = { owner = "adapters.gates" }
 proof_lane_mismatch = { owner = "adapters.mutation" }
-proof_lease_generation_stale = { owner = "adapters.mutation" }
+proof_lease_generation_stale = { owner = "adapters.mutation", guards = ["A later Lease generation supersedes a lane's earlier proofs"] }
 proof_node_capacity_invalid = { owner = "adapters.gates" }
-proof_not_proven = { owner = "adapters.mutation" }
+proof_not_proven = { owner = "adapters.mutation", guards = ["Proof States Distinguish Planning From Execution", "Proof Command State Semantics"] }
 proof_plan_binding_mismatch = { owner = "adapters.mutation" }
 proof_plan_head_missing = { owner = "application.proof" }
 proof_plan_not_admitted = { owner = "adapters.mutation" }
-proof_policy_digest_stale = { owner = "adapters.mutation" }
-proof_source_intent_mismatch = { owner = "adapters.mutation" }
+proof_policy_digest_stale = { owner = "adapters.mutation", guards = ["Evidence Is Head And Policy Bound", "Repository transition proof binds source intent independently of archive"] }
+proof_source_intent_mismatch = { owner = "adapters.mutation", guards = ["Evidence Is Head And Policy Bound", "Repository transition proof binds source intent independently of archive"] }
 proof_source_intent_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 proposal_retirement_accepted_missing = { owner = "adapters.mutation" }
 proposal_retirement_conservation_unknown = { owner = "adapters.mutation" }
@@ -1119,7 +1119,7 @@ proposal_retirement_target_not_proposal = { owner = "adapters.mutation" }
 proposal_retirement_topology_invalid = { owner = "adapters.mutation" }
 protected_branches_policy_missing = { owner = "repository.release" }
 protected_lane_prewrite_blocked = { owner = "adapters.admission" }
-protected_root_mutation = { owner = "ethos" }
+protected_root_mutation = { owner = "ethos", guards = ["Prewrite Admission", "Protected roots are observe-only by default", "Work Lane writes are exact lease-generation bound"] }
 protected_tags_policy_missing = { owner = "repository.release" }
 public_command_contract_failure = { owner = "application" }
 publication_commit_peel_mismatch = { owner = "contracts" }
@@ -1287,7 +1287,7 @@ ref_intent_reused = { owner = "adapters.admission" }
 ref_intent_stale = { owner = "adapters.admission" }
 ref_move_admitted = { owner = "adapters.admission" }
 ref_move_policy_unavailable = { owner = "ethos" }
-ref_transition_operation_unresolved = { owner = "adapters.repo", detail = "the value that follows the colon" }
+ref_transition_operation_unresolved = { owner = "adapters.repo", detail = "the value that follows the colon", guards = ["Unclassified ref moves fail with an explicit reason"] }
 refresh_base_failed = { owner = "adapters.mutation" }
 refresh_base_pending_record_invalid = { owner = "adapters.mutation" }
 refresh_base_postcondition_failed = { owner = "adapters.mutation" }
@@ -1645,7 +1645,7 @@ transition_plan_acceptance_purpose_mismatch = { owner = "contracts.proof" }
 transition_plan_closure_invalid = { owner = "contracts" }
 transition_plan_closure_mismatch = { owner = "contracts" }
 transition_plan_continuation_invalid = { owner = "contracts" }
-transition_plan_digest_mismatch = { owner = "contracts" }
+transition_plan_digest_mismatch = { owner = "contracts", guards = ["Deterministic TransitionPlan", "Semantic identity is schema-versioned and runtime-independent", "Semantic JSON identity respects native byte boundaries"] }
 transition_plan_effect_mismatch = { owner = "contracts.proof" }
 transition_plan_facts_invalid = { owner = "contracts" }
 transition_plan_graph_invalid = { owner = "contracts" }

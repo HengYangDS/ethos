@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from ethos.adapters.openspec import cli as openspec_cli
 from ethos.contracts.codes.gaps import code_shaped
 from ethos.contracts.codes.gaps import gap_code
 from ethos.contracts.codes.gaps import record
@@ -133,6 +134,51 @@ def test_every_registered_code_occurs_or_is_declared_reserved() -> None:
         code for code, row in records().items() if code not in text and not row.get("reserved")
     ]
     assert absent == [], absent[:20]
+
+
+def _accepted_requirement_titles() -> set[str]:
+    """Every accepted requirement's title, read through OpenSpec's own JSON."""
+    command = openspec_cli.openspec_base_command(execution_probe=False)
+    listed = openspec_cli.run_json(ROOT, command, ("list", "--specs", "--json"))["json"]
+    titles: set[str] = set()
+    for spec in listed.get("specs") or ():
+        shown = openspec_cli.run_json(
+            ROOT, command, ("show", spec["id"], "--type", "spec", "--json")
+        )
+        titles.update(
+            str(item.get("name") or "") for item in shown["json"].get("requirements") or ()
+        )
+    return titles
+
+
+def _guard_gaps(rows: dict[str, list[str]], titles: set[str], tests: str) -> list[str]:
+    """A guarded title no accepted requirement carries, and a guarding code no test names."""
+    unknown = [
+        f"{code}:{title}"
+        for code, guarded in rows.items()
+        for title in guarded
+        if title not in titles
+    ]
+    untested = [f"{code}:untested" for code in rows if code not in tests]
+    return sorted(unknown + untested)
+
+
+def test_every_guarded_requirement_exists_and_a_test_names_every_guarding_code() -> None:
+    """Test (4): `guards` names accepted requirements, and a test file names each guarding code.
+
+    A test file that names a code is a floor; it does not show that a test observes the refusal.
+    """
+    rows = {code: row["guards"] for code, row in records().items() if row.get("guards")}
+    tests = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "tests").rglob("*.py"))
+    assert _guard_gaps(rows, _accepted_requirement_titles(), tests) == []
+
+
+def test_the_guard_check_refuses_an_unknown_title_and_an_untested_code() -> None:
+    rows = {"a_code": ["Known Requirement", "Missing Requirement"], "b_code": ["Known Requirement"]}
+    assert _guard_gaps(rows, {"Known Requirement"}, "a_code") == [
+        "a_code:Missing Requirement",
+        "b_code:untested",
+    ]
 
 
 def test_every_row_names_a_package_owner_and_the_rows_are_sorted() -> None:

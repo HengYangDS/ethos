@@ -1090,7 +1090,7 @@ proof_execution_source_binding_missing = { owner = "contracts.proof" }
 proof_execution_source_changed = { owner = "ethos", guards = ["Exact commit proof binds observed execution source"] }
 proof_execution_source_mismatch = { owner = "contracts.proof" }
 proof_execution_source_unavailable = { owner = "adapters.repo", detail = "the value that follows the colon" }
-proof_floor_empty = { owner = "repository.policy" }
+proof_floor_empty = { owner = "repository.policy", guards = ["Every repository shares the obligations ETHOS owns"] }
 proof_gate_not_importable = { owner = "repository.policy", detail = "the value that follows the colon" }
 proof_gate_not_policy_conformant = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 proof_head_missing = { owner = "application.proof" }

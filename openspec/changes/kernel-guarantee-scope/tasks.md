@@ -60,7 +60,7 @@
       `src/ethos/adapters/mutation/proof_record.py`. Done when each code's row names the
       requirements it guards, a run with each refusal removed fails the new test, and the touched
       test files stay within 500 lines and the test budget.
-- [ ] 2.11 Test the refusal of `proof_floor_empty` in `src/ethos/repository/policy/gates.py`. Done
+- [x] 2.11 Test the refusal of `proof_floor_empty` in `src/ethos/repository/policy/gates.py`. Done
       when each code's row names the requirements it guards, a run with each refusal removed fails
       the new test, and the touched test files stay within 500 lines and the test budget.
 - [ ] 2.12 Test the refusal of `protected_lane_prewrite_blocked` in

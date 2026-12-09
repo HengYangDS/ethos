@@ -13,8 +13,8 @@ ETHOS's source.
 - A runtime payload mismatch keeps its gap `hook_runtime_payload_mismatch` and now carries an
   observation: the runtime, and the paths found unexpected, missing or changed, each list sorted
   and cut at 20 paths beside its full count.
-- A difference made only of Python bytecode carries a next action that deletes the listed bytecode
-  below the runtime.
+- A difference made only of Python bytecode carries a next action that deletes all bytecode below
+  the runtime.
 - `ethos hook install` reports that observation as its `contract_observation`, and the refusal's
   own next action when it has one, in place of `ethos status`.
 - The defect entry `installed-image-bytecode-refuses-hook-install` stays open, since one run of

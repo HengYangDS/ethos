@@ -18,6 +18,7 @@ import tests.support.runtime_scenarios as runtime_scenarios
 from ethos.adapters.repo.runtime.authority import expected_runtime_build
 from ethos.adapters.repo.runtime.filesystem import runtime_executable
 from ethos.adapters.repo.runtime.manifest import load_runtime_manifest_bytes
+from ethos.adapters.repo.runtime.manifest import require_runtime_payload
 from ethos.adapters.repo.runtime.manifest import runtime_digest
 from ethos.adapters.repo.runtime.manifest import runtime_environment
 from ethos.adapters.repo.runtime.manifest import runtime_file_inventory
@@ -312,13 +313,32 @@ def test_runtime_inventory_rejects_unverifiable_subtrees_without_changing_conten
 
     with monkeypatch.context() as patch:
         patch.setattr(os, "scandir", readable)
-        with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as refused:
+        with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as plain:
             runtime_file_inventory(tmp_path)
+        with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as named:
+            require_runtime_payload(tmp_path, {})
     assert sentinel.read_bytes() == b"retained content"
+    assert not hasattr(plain.value, "observation")
     listed = {"cache": ["__pycache__"], "bytecode": ["subtree/payload.pyc"]}.get(kind)
-    observation = getattr(refused.value, "observation", {})
+    observation = getattr(named.value, "observation", {})
     assert (observation.get("unexpected"), observation.get("runtime")) == (
         (listed, tmp_path.as_posix()) if listed else (None, None)
     )
     if listed:
-        assert tmp_path.as_posix() in refused.value.outcome.next_action
+        assert named.value.outcome.next_action.startswith("delete every __pycache__")
+
+
+def test_payload_mismatch_lists_twenty_paths_of_each_kind_and_names_no_repair_beside_files(
+    tmp_path: Path,
+) -> None:
+    for index in range(21):
+        (tmp_path / f"package{index:02}/__pycache__").mkdir(parents=True)
+    (tmp_path / "module.py").write_text("present\n", encoding="utf-8")
+    declared = {"module.py": "0" * 64, "removed.py": "0" * 64}
+    with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as refused:
+        require_runtime_payload(tmp_path, declared)
+    observation = refused.value.observation
+    assert observation["unexpected"] == [f"package{index:02}/__pycache__" for index in range(20)]
+    assert (observation["missing"], observation["changed"]) == (["removed.py"], ["module.py"])
+    assert observation["counts"] == {"unexpected": 21, "missing": 1, "changed": 1}
+    assert refused.value.outcome.next_action == ""

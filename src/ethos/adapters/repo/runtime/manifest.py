@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import platform
+import shlex
 import stat
 from functools import partial
 from pathlib import Path
@@ -122,8 +123,57 @@ def runtime_file_inventory(runtime: Path) -> dict[str, str]:
     """Hash every runtime file and symlink without following authority outside its root.
 
     A payload that cannot be inventoried exactly, such as one holding bytecode or an
-    unreadable entry, is a payload mismatch: no manifest can declare it. Bytecode is
-    named, each `__pycache__` directory as one path; an unreadable entry is not.
+    unreadable entry, is a payload mismatch: no manifest can declare it.
+    """
+    records, bytecode = runtime_payload_inventory(runtime)
+    if bytecode:
+        raise ValueError(_PAYLOAD_MISMATCH)
+    return records
+
+
+def require_runtime_payload(runtime: Path, declared: Mapping[str, str]) -> None:
+    """Refuse a runtime whose files differ from those its manifest declares, naming each path.
+
+    Bytecode is unexpected, each `__pycache__` directory as one path. Only a difference made of
+    bytecode alone names a repair: deleting all of it below the runtime loses no declared file.
+    """
+    present, bytecode = runtime_payload_inventory(runtime)
+    extra = present.keys() - declared.keys()
+    missing = declared.keys() - present.keys()
+    shared = present.keys() & declared.keys()
+    changed = [path for path in shared if present[path] != declared[path]]
+    if not (bytecode or extra or missing or changed):
+        return
+    only_bytecode = not (extra or missing or changed)
+    below = shlex.quote(runtime.as_posix())
+    repair = f"delete every __pycache__ directory and .pyc file below {below}, then rerun"
+    raise OutcomeError(
+        Outcome.of("block", _PAYLOAD_MISMATCH, next_action=repair if only_bytecode else ""),
+        observation=_differences(runtime, [*extra, *bytecode], missing, changed),
+    )
+
+
+def _differences(
+    runtime: Path, unexpected: Iterable[str], missing: Iterable[str], changed: Iterable[str]
+) -> dict[str, object]:
+    """Name the runtime and its differing paths of each kind: the first ones sorted, all counted."""
+    found = {
+        "unexpected": sorted(unexpected),
+        "missing": sorted(missing),
+        "changed": sorted(changed),
+    }
+    return {
+        "runtime": runtime.as_posix(),
+        **{kind: listed[:_LISTED_PATHS] for kind, listed in found.items()},
+        "counts": {kind: len(listed) for kind, listed in found.items()},
+    }
+
+
+def runtime_payload_inventory(runtime: Path) -> tuple[dict[str, str], list[str]]:
+    """Hash the runtime's files and list its bytecode, each `__pycache__` directory as one path.
+
+    An entry that cannot be inventoried exactly, such as an unreadable one, is a payload mismatch
+    with no path: its cause is not a list of files. The memo keeps the digests either way.
     """
     if runtime.is_symlink() or not runtime.is_dir():
         raise ValueError(_PAYLOAD_MISMATCH)
@@ -151,44 +201,9 @@ def runtime_file_inventory(runtime: Path) -> dict[str, str]:
                         records[relative] = _entry_record(memo, path, relative, state, root=root)
     except (OSError, RuntimeError, UnicodeError, ValueError) as error:
         raise ValueError(_PAYLOAD_MISMATCH) from error
-    # Raised after the walk: its handler above would turn the named refusal into a bare one.
-    _require_no_bytecode(runtime, bytecode)
     if memo is not None:
         memo.save()
-    return dict(sorted(records.items()))
-
-
-def require_runtime_payload(runtime: Path, declared: Mapping[str, str]) -> None:
-    """Refuse a runtime whose files differ from those its manifest declares, naming each path."""
-    present = runtime_file_inventory(runtime)
-    if present != declared:
-        shared = present.keys() & declared.keys()
-        raise _payload_mismatch(
-            runtime,
-            unexpected=present.keys() - declared.keys(),
-            missing=declared.keys() - present.keys(),
-            changed=(path for path in shared if present[path] != declared[path]),
-        )
-
-
-def _require_no_bytecode(runtime: Path, bytecode: list[str]) -> None:
-    """Refuse bytecode in a runtime with its deletion, the one repair that cannot lose a file."""
-    if bytecode:
-        repair = f"delete the listed bytecode below {runtime.as_posix()}, then rerun the command"
-        raise _payload_mismatch(runtime, repair, unexpected=bytecode)
-
-
-def _payload_mismatch(runtime: Path, repair: str = "", **paths: Iterable[str]) -> OutcomeError:
-    """Name the runtime and its differing paths of each kind: the first ones sorted, all counted."""
-    found = {kind: sorted(paths.get(kind, ())) for kind in ("unexpected", "missing", "changed")}
-    return OutcomeError(
-        Outcome.of("block", _PAYLOAD_MISMATCH, next_action=repair),
-        observation={
-            "runtime": runtime.as_posix(),
-            **{kind: listed[:_LISTED_PATHS] for kind, listed in found.items()},
-            "counts": {kind: len(listed) for kind, listed in found.items()},
-        },
-    )
+    return dict(sorted(records.items())), bytecode
 
 
 def _entry_record(

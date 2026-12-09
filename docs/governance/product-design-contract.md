@@ -28,16 +28,23 @@ or that none is. Keeping author and approver apart is a target.
 
 A proof-carrying repository change compiler and transaction protocol forms its small trust kernel.
 It compiles accepted intent and fresh observations into a bounded transition, rechecks preconditions
-at effect time, and attests what was observed, decided and effected. ETHOS composes replaceable
-Skills, generators, verifiers and observers with typed I/O, identity/version, permission,
-cancellation and failure bounds; users need no rival authority. External generators only propose
-candidates, without active worktree or Git-common writes or publication credentials.
+at effect time, and attests what was observed, decided and effected. Three classes sort every
+promise made to a governed repository. A **kernel guarantee** is one of these: the loop
+`status → plan → prove → land → publish` and its evidence, from accepted intent to attested effect.
+An **extension** is a judgement that accepted intent does not decide, or an observation of use
+beyond the effect's own result; rules and OpenSpec records carry it, and ETHOS neither enforces nor
+attests it. A **product requirement** describes what ships. Accepted text promises as kernel only
+what the product enforces. ETHOS composes replaceable Skills, generators, verifiers and observers
+with typed I/O, identity/version, permission, cancellation and failure bounds; users need no rival
+authority. External generators only propose candidates, without active worktree or Git-common writes
+or publication credentials.
 
-Its promise is preserved meaning, actionable uncertainty and recoverable results,
-not more governance. Repository formation, gradual adoption, customization,
-upgrade, Agent handoff and exit belong to that responsibility. Deployment and
-successful checks are intermediate claims; actual benefit requires observations
-bound to the deployed identity, environment, baseline and observation window.
+Its promise is preserved meaning, actionable uncertainty and recoverable results, not more
+governance. Repository formation, gradual adoption, customization, upgrade and the admitted,
+attested effects of handoff and exit belong to that responsibility; the choice of when to leave and
+what to hand off is an extension's judgement. Deployment and successful checks are intermediate
+claims; actual benefit requires observations bound to the deployed identity, environment, baseline
+and observation window.
 
 ETHOS is local-first and vendor-neutral. Git, forges, CI, OpenSpec, agent runtimes, and task systems
 remain native systems or adapters; none becomes an ETHOS-owned truth store merely by being connected
@@ -120,25 +127,22 @@ order, direct UTF-8 strings and no presentation whitespace. Nested native
 Git, file, package or runtime digests keep their own byte identities; an
 unused checksum confers no authority and is removed.
 
-Mutation-capable repositories use official OpenSpec Change artifacts as the
-sole tracked intent, design, spec, task-progress and archive carrier. ETHOS
-compiles their exact Git-tree projection; authors never repeat it in another
-schema. Commitment contains acceptance meaning only. Paths and Git coordinates
-are fresh Facts in a TransitionPlan; a dependency is bound only when its
-satisfaction changes admission. Related Changes are query views. Research
-procedures stay in OpenSpec; durable observations and conclusions are
-Attestations.
+Mutation-capable repositories use official OpenSpec Change artifacts as the sole tracked intent,
+design, spec, task-progress and archive carrier. ETHOS compiles their exact Git-tree projection;
+authors never repeat it in another schema. Commitment contains acceptance meaning only. Paths and
+Git coordinates are fresh Facts in a TransitionPlan; a dependency is bound only when its
+satisfaction changes admission. Research procedures stay in OpenSpec; durable observations and
+conclusions are Attestations.
 
 ### Change Relations And Learning
 
-Change dependency inquiry and experimental learning are product capabilities;
-they do not require permanent relationship or experiment entities. An edge in a
-Change DAG exists only when the current official Change names a prior result as
-an admission prerequisite and the current `TransitionPlan` binds its exact Git
-object or Attestation. Git ancestry and the official OpenSpec archive provide
-history. A resolver may project predecessors, successors, ready work, and blocked
-work from those facts, and the public reader exposes that query when it changes
-the next legal action, but it never stores the projection as another graph.
+Change dependency inquiry and experimental learning are product capabilities; they do not require
+permanent relationship or experiment entities. An edge in a Change DAG exists only when the current
+official Change names a prior result as an admission prerequisite and the current `TransitionPlan`
+binds its exact Git object or Attestation, and admission fails closed if it is absent. Git ancestry
+and the official OpenSpec archive provide history. A resolver may project predecessors, successors,
+ready work, and blocked work from those facts, and the public reader exposes that query when it
+changes the next legal action, but it never stores the projection as another graph.
 
 A hypothesis, falsifier, or experiment procedure belongs in official OpenSpec
 design and tasks. Its execution occurs in an owned Work Lane selected for the
@@ -339,9 +343,8 @@ values it declares, the same under any name, profile id, registry path, location
 ETHOS product that judges a repository supplies the shared ones, from the repository's own tree when
 that tree builds the product.
 
-The semantic kernel remains independent of OpenSpec types. Complete, mutation-capable adoption
-nevertheless pins verified OpenSpec as the sole Change, design, spec, task-progress, dependency, and
-archive carrier. The official CLI owns those semantics. A repository may omit OpenSpec only while it
+The semantic kernel remains independent of OpenSpec types. A mutation-capable repository still pins
+verified OpenSpec as its sole Change carrier (above). A repository may omit OpenSpec only while it
 remains observation-only; material governed mutation then fails closed.
 
 Before ETHOS introduces any carrier, schema, persisted record, command-local receipt, lifecycle
@@ -543,14 +546,14 @@ message, and give it exactly one disposition:
 - `rejected`: record the reason in the governing official Change.
 
 Place accepted meaning by lifetime: this contract owns product meaning; the
-[ETHOS source terminal plan](../plans/terminal-governance-product-design.md "source-only") owns unfinished
-order and exits; official OpenSpec owns bounded Change intent and progress;
-a necessary Decision Record keeps cross-Change rationale; source, schemas,
-config, rules and tests own executable behavior; raw material remains temporary
-until coverage is proven, then retires. A carrier changes only when its
-invariant, owner, acceptance and verifier remain traceable. Recurring lessons
-repair the existing product, rule or useful Skill, not a feedback ledger,
-shadow registry, memory authority or restatement Skill.
+[ETHOS source terminal plan](../plans/terminal-governance-product-design.md "source-only") owns
+unfinished order and exits; official OpenSpec owns bounded Change intent and progress; a necessary
+Decision Record keeps cross-Change rationale; source, schemas, config, rules and tests own
+executable behavior; raw material remains temporary until coverage is proven, then retires. A
+carrier changes only when its invariant, owner, acceptance and verifier remain traceable. Recurring
+lessons repair the existing product, rule or useful Skill, not a feedback ledger, shadow registry,
+memory authority or restatement Skill. This is an agent method's rule; ETHOS enforces no refusal for
+it.
 
 ## Bounded Change Granularity
 
@@ -560,13 +563,10 @@ closed as one coherent outcome. Split only when each resulting Change can land a
 useful semantic outcome without duplicating authority or progress. Moving an
 obligation never counts as implementing it.
 
-New intent does not expand an active Change merely because it arrives before
-closeout. Create another official Change after the current atomic boundary, or
-record a non-authorizing Attestation when only evidence must survive. ETHOS does
-not persist relationship fields merely to narrate history: Git and official
-archive facts already provide sequence, and related Changes are query projections.
-When a specific prior result is a genuine admission prerequisite, the current
-TransitionPlan selects its exact Attestation and fails closed if it is absent.
+New intent does not expand an active Change merely because it arrives before closeout. Create
+another official Change after the current atomic boundary, or record a non-authorizing Attestation
+when only evidence must survive. When a specific prior result is a genuine admission prerequisite,
+the current TransitionPlan selects its exact Attestation and fails closed if it is absent.
 
 Concurrency is decided from fresh lane ownership, exact candidate effects, and
 current conflicts rather than predicted path globs. Capacity, risk, overlap, and

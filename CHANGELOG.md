@@ -41,9 +41,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   or detail does not help (an archive refusal, a closeout with a diverged release mirror, a hook
   install's rollback, an interrupted proof, a Mise fallback backend, a push refused by a required
   check, the legacy-provider notes on ETHOS's own gates, a repair preview that its apply refuses,
-  and the lane holder's help); two lanes that cannot be retired; two Markdown list fixes that change
-  the rendering; a readiness tier at full CPU width; and a gate that a starter rule requires but no
-  proof composes.
+  and the lane start help); two refused retirements (an empty `.git` directory, and a merged lane
+  that keeps only its branch and an expired lease); two Markdown list fixes that change the
+  rendering; a readiness tier that may run one gate per CPU outside any ticket; and a gate that a
+  starter rule requires but a proof leaves out without saying so.
 
 ### Removed
 

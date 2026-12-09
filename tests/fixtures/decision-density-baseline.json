@@ -159,7 +159,7 @@
   "src/ethos/adapters/repo/release.py::accepted_release_source": 24,
   "src/ethos/adapters/repo/release_publication.py::publication_source_baseline": 32,
   "src/ethos/adapters/repo/runtime/binding.py::runtime_binding": 30,
-  "src/ethos/adapters/repo/runtime/manifest.py::runtime_file_inventory": 18,
+  "src/ethos/adapters/repo/runtime/manifest.py::runtime_payload_inventory": 18,
   "src/ethos/adapters/repo/runtime/materialization/effect.py::_reusable_runtime": 24,
   "src/ethos/adapters/repo/runtime/materialization/host_retention.py::_legacy_rows": 21,
   "src/ethos/adapters/repo/runtime/materialization/host_retention.py::legacy_supply": 18,

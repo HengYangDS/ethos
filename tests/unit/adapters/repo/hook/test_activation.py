@@ -76,13 +76,13 @@ def test_hook_install_migrates_state_before_returning_current_runtime(
     repo, runtime, common = materialized_activation_case(tmp_path, monkeypatch)
     database = _legacy_state(common)
     observed: list[Path] = []
-    inventory = runtime_manifest.runtime_file_inventory
+    inventory = runtime_manifest.runtime_payload_inventory
 
-    def record_inventory(root: Path) -> dict[str, str]:
+    def record_inventory(root: Path) -> tuple[dict[str, str], list[str]]:
         observed.append(root)
         return inventory(root)
 
-    monkeypatch.setattr(runtime_manifest, "runtime_file_inventory", record_inventory)
+    monkeypatch.setattr(runtime_manifest, "runtime_payload_inventory", record_inventory)
 
     installed = install_hook_launchers(repo)
     assert observed == [runtime.parent, runtime.parent]

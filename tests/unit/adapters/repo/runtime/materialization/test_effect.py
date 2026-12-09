@@ -143,18 +143,20 @@ def _generation_case(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             _write(target / relative, payload)
 
     observed: list[Path] = []
-    inventory = materialization.runtime_file_inventory
+    inventory = manifest.runtime_payload_inventory
+    # Staging and the payload check of a sealed runtime both read through the manifest module.
+    monkeypatch.setattr(
+        manifest,
+        "runtime_payload_inventory",
+        lambda root: observed.append(root) or inventory(root),
+    )
     for name, implementation in {
         "materialize_python_image": materialize_python,
-        "runtime_file_inventory": lambda root: observed.append(root) or inventory(root),
         "observe_python_facts": lambda python: dict.fromkeys(
             ("prefix", "base_prefix"), python.parent.parent.resolve().as_posix()
         ),
     }.items():
         monkeypatch.setattr(materialization, name, implementation)
-        # The payload check of a sealed runtime inventories through the manifest module.
-        if name == "runtime_file_inventory":
-            monkeypatch.setattr(manifest, name, implementation)
 
     command = Mock(return_value=subprocess.CompletedProcess([], 0, "0.2.0-alpha.5\n", ""))
     monkeypatch.setattr(materialization.subprocess, "run", command)
@@ -315,7 +317,7 @@ def test_runtime_generation_hashes_only_prepared_and_exposed_bytes(
         )
     runtime_root.chmod(mode)
     for module, name, value, reason in (
-        (manifest, "runtime_file_inventory", {}, "hook_runtime_payload_mismatch"),
+        (manifest, "runtime_payload_inventory", ({}, []), "hook_runtime_payload_mismatch"),
         (
             materialization,
             "observe_python_facts",
@@ -327,7 +329,7 @@ def test_runtime_generation_hashes_only_prepared_and_exposed_bytes(
             context.setattr(module, name, lambda _path, value=value: value)
             verify = (
                 partial(materialization.require_runtime_identity, target, args[3], environment)
-                if name == "runtime_file_inventory"
+                if name == "runtime_payload_inventory"
                 else partial(materialization.require_runtime_execution, target.as_posix())
             )
             with pytest.raises(ValueError, match=reason):

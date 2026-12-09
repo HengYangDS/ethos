@@ -26,14 +26,14 @@ from tests.support.runtime_scenarios import install_fixture_hook_runtime
 
 def _observed_reads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     """Record each runtime whose file inventory is read, and still read it."""
-    inventory = runtime_manifest.runtime_file_inventory
+    inventory = runtime_manifest.runtime_payload_inventory
     reads: list[Path] = []
 
     def observe(runtime: Path):
         reads.append(runtime)
         return inventory(runtime)
 
-    monkeypatch.setattr(runtime_manifest, "runtime_file_inventory", observe)
+    monkeypatch.setattr(runtime_manifest, "runtime_payload_inventory", observe)
     return reads
 
 

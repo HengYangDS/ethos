@@ -2,11 +2,11 @@
 
 ## 1. Payload differences
 
-- [ ] 1.1 Make the runtime inventory collect bytecode paths and raise the payload mismatch with
-      those paths and the deletion as its next action, and add the one payload check that names
-      unexpected, missing and changed paths; selection and materialization call it. Done when the
-      manifest, selection and materialization tests pass with assertions on the observation, and
-      the decision-density baseline holds the re-measured counts.
+- [ ] 1.1 Add the one payload check that names unexpected (bytecode included), missing and changed
+      paths, with the bytecode deletion as its next action only when bytecode alone differs;
+      selection and materialization call it. Done when the manifest, selection and materialization
+      tests pass with assertions on the observation, and the decision-density baseline holds the
+      re-measured counts.
 - [ ] 1.2 Make `ethos hook install` report a refusal's observation as `contract_observation` and
       take its next action. Done when the hook command test passes with a payload mismatch case.
 

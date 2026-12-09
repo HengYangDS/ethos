@@ -74,7 +74,7 @@ def install_hook_runtime(root: Path, request: InstallRequest) -> EthosResult:
         if isinstance(error, (HookActivationError, OutcomeError)):
             if isinstance(error, ProcessExecutionError):
                 runtime["process_failure"] = error.evidence()
-            else:
+            elif error.observation:
                 runtime["contract_observation"] = error.observation
             if action := _failure_action(root, error):
                 runtime["next_action"] = action

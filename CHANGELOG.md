@@ -63,8 +63,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 - A runtime payload mismatch names what differs: the refusal `hook_runtime_payload_mismatch` now
   carries the runtime and the paths found unexpected, missing or changed, each list cut at 20 paths
-  beside its full count, and bytecode in the image carries its deletion as the next action.
-  `ethos hook install --runtime` reports them as its `contract_observation`.
+  beside its full count, and an image whose only difference is bytecode carries the deletion of all
+  its bytecode as the next action. `ethos hook install --runtime` reports them as its
+  `contract_observation`.
 - The docs registry no longer refuses a retained original that was checked out under a strict
   umask. Its mode verifies when group and others cannot write it, it carries no setuid, setgid or
   sticky bit, and it carries an execute bit exactly when its origin commit records it executable,

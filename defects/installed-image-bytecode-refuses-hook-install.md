@@ -13,6 +13,7 @@ interpreter with `-B`, so they write none. An installation under a tool manager 
 though: any caller that runs the image's `python` without `-B` leaves bytecode files in it. From
 then on `ethos hook install` and a formation that selects the runtime answer
 `hook_install_failed:hook_runtime_payload_mismatch`. An install that names the runtime with
-`--runtime` lists the bytecode it found in its `contract_observation` and gives their deletion as
-its next action; an install that follows the accepted pin keeps only the gap's text, and a formation
-was not checked. A repository that has already selected the release keeps working.
+`--runtime` lists the bytecode it found in its `contract_observation` and, when nothing else
+differs, names the deletion of all bytecode below the runtime as its next action; an install that
+follows the accepted pin keeps only the gap's text, and a formation was not checked. A repository
+that has already selected the release keeps working.

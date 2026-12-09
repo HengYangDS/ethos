@@ -73,7 +73,7 @@
 
 ## 3. Contract and records
 
-- [ ] 3.1 State the guaranteed scope and the three classes in the trust-kernel paragraph of the
+- [x] 3.1 State the guaranteed scope and the three classes in the trust-kernel paragraph of the
       contract's "Product" section, and reword each passage that promises an extension as kernel,
       keeping its kernel sentence. Done when the documentation gates pass and no section title or
       invariant number changed.

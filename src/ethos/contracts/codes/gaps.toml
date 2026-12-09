@@ -1134,7 +1134,7 @@ publication_plan_invalid = { owner = "contracts" }
 publication_plan_mismatch = { owner = "contracts" }
 publication_plan_not_admitted = { owner = "contracts" }
 publication_policy_invalid = { owner = "adapters.admission", detail = "the value that follows the colon" }
-publication_policy_unreadable = { owner = "adapters.admission", detail = "the value that follows the colon" }
+publication_policy_unreadable = { owner = "adapters.admission", detail = "the value that follows the colon", guards = ["Strict remote publication admission"] }
 publication_proof_binding_missing = { owner = "adapters.mutation" }
 publication_proof_commitment_mismatch = { owner = "adapters.mutation" }
 publication_proof_drift = { owner = "adapters.mutation" }

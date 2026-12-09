@@ -109,3 +109,21 @@ def test_the_closed_review_ref_on_the_same_peer_retains_the_exact_tip(
     assert report["required_gaps"] == ([gap] if gap else []), report
     if case == "retained":
         assert report["retention"]["retainers"] == ["refs/pull/7/head"], report
+
+
+@pytest.mark.parametrize("case", ["not_a_repository", "accepted_branch_absent"])
+def test_a_local_ref_that_cannot_be_observed_is_unknown_never_absent(
+    tmp_path: Path, case: str
+) -> None:
+    """A failed ref read, or no accepted head to compare with, leaves retirement undecided."""
+    if case == "not_a_repository":
+        repo = tmp_path / "plain"
+        repo.mkdir()
+    else:
+        repo, _peers, proposal, _accepted = retirement_fixture(tmp_path)
+        git(repo, "update-ref", PROPOSAL_REF, proposal)
+        git(repo, "checkout", "--detach")
+        git(repo, "branch", "-D", "dev")
+    followup = retirement.proposal_retirement_followup(repo, (PROPOSAL_REF,))
+    assert (followup["verdict"], followup["state"]) == ("unknown", "pending")
+    assert followup["required_gaps"] == ["publication_local_ref_observation_unknown"]

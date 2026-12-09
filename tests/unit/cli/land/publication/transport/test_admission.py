@@ -276,3 +276,26 @@ def test_signed_transport_for_another_head_does_not_persist_a_request(tmp_path: 
     assert "remote_publication_receipt_head_mismatch" in report["required_gaps"], report
     assert not report["data"]["request_receipt"], report
     assert git(peers["github"], "for-each-ref", "--format=%(objectname)", ref) == ""
+
+
+def test_a_policy_revision_that_cannot_be_read_is_named_not_assumed(tmp_path: Path) -> None:
+    """Deleting a remote branch whose head is not local leaves its policy unread, not empty."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "dev")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "accepted")
+    head = git(repo, "rev-parse", "HEAD")
+    absent = "a" * 40
+    observed = ref_update_admission_report(
+        repo,
+        target_ref="refs/heads/proposal/gone",
+        proposed_head=zero_oid(repo),
+        remote_head=absent,
+        remote_name="github",
+        trusted_baseline=head,
+    )
+    assert observed["verdict"] == "block"
+    assert (
+        f"publication_policy_invalid:{absent}:publication_policy_unreadable:{absent}"
+        in observed["required_gaps"]
+    )

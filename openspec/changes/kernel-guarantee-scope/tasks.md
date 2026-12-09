@@ -55,7 +55,7 @@
 - [x] 2.8 Test the refusal of `plan_not_admitted` in `src/ethos/application/proof/operation.py`.
       Done when each code's row names the requirements it guards, a run with each refusal removed
       fails the new test, and the touched test files stay within 500 lines and the test budget.
-- [ ] 2.9 Test the refusal of `proof_commitment_missing` in
+- [x] 2.9 Test the refusal of `proof_commitment_missing` in
       `src/ethos/adapters/mutation/lane_retirement/linked_effect.py`. Done when each code's row
       names the requirements it guards, a run with each refusal removed fails the new test, and the
       touched test files stay within 500 lines and the test budget.

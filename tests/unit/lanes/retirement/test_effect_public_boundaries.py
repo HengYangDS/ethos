@@ -394,3 +394,23 @@ def test_superseded_retirement_partial_recovery_rejects_stale_exact_bindings(
     assert gap in gaps
     assert git(repo, "rev-parse", BRANCH) == head
     assert observe_lease(database, BRANCH).state == "valid"
+
+
+def test_a_superseded_proof_without_a_commitment_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A superseded retirement keeps the proof's commitment; a proof without one is refused."""
+    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_a, **_k: object())
+    monkeypatch.setattr(
+        linked_effect, "plan_from_statement", lambda *_a, **_k: SimpleNamespace(commitment=None)
+    )
+    with pytest.raises(ValueError, match="proof_commitment_missing"):
+        linked_effect.linked_retirement_plan(
+            tmp_path,
+            {"branch": "work/fixture", "head": "a" * 40},
+            accepted=("dev", "b" * 40),
+            authority={"branch": "dev", "head": "b" * 40},
+            mode="superseded",
+            actor="agent:test:case",
+            worktree_clean=True,
+        )

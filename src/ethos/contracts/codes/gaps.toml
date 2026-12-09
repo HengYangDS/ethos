@@ -1083,7 +1083,7 @@ proof_attestation_scope_mismatch = { owner = "adapters.mutation" }
 proof_attestation_selection_missing = { owner = "adapters.mutation" }
 proof_attestation_verdict_invalid = { owner = "adapters.mutation" }
 proof_attestation_verdict_mismatch = { owner = "adapters.mutation" }
-proof_commitment_missing = { owner = "adapters.mutation" }
+proof_commitment_missing = { owner = "adapters.mutation", guards = ["Evidence Is Head And Policy Bound"] }
 proof_dependency_acceptance = { owner = "adapters.repo", detail = "the value that follows the colon" }
 proof_dependency_acceptance_audit_missing = { owner = "ethos" }
 proof_execution_source_binding_missing = { owner = "contracts.proof" }

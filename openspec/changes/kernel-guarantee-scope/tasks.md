@@ -15,6 +15,11 @@
       and on a code that no test names, and its added time is measured against the architecture
       tests' bound. (In `031a2acd2`: 13 passed in 2.64 s with 13 OpenSpec reads; the architecture
       tests pass, 43 files.)
+- [x] 1.3 Give `guards` to the guarding codes that tests exercise but no test file names
+      (`publication_plan_invalid`, `publication_push_failed`, `remote_publication_receipt_missing`),
+      and make the test that catches each name it exactly. Done when the registry tests pass and a
+      run with each refusal removed fails that test. (Found while writing 3.3: removal runs had
+      caught these 3 of the 21 codes that no test named.)
 
 ## 2. Refusal tests
 
@@ -77,7 +82,8 @@
       contract's "Product" section, and reword each passage that promises an extension as kernel,
       keeping its kernel sentence. Done when the documentation gates pass and no section title or
       invariant number changed.
-- [ ] 3.2 Narrow the proposal of the open Change `gap-code-literals` to the codes this Change does
-      not give a row. Done when `openspec validate gap-code-literals --strict` passes.
-- [ ] 3.3 Add the changelog line (`CHANGELOG.md`, Changed). Done when the static pre-check passes on
+- [x] 3.2 Leave the open Change `gap-code-literals` its whole scope: this Change gives no code a
+      row, because each guarded code already had one. Done when
+      `openspec validate gap-code-literals --strict` passes.
+- [x] 3.3 Add the changelog line (`CHANGELOG.md`, Changed). Done when the static pre-check passes on
       the head.

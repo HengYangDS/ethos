@@ -40,11 +40,12 @@ and readers know it.
 **One walk lists the files and the bytecode.** `runtime_payload_inventory` hashes the files and
 lists each `__pycache__` directory as one path, without descending into it, and each stray `.pyc`
 file. The payload check adds the bytecode to the unexpected paths and compares the files with the
-manifest, so an image with bytecode and a damaged file names both. `runtime_file_inventory`, which
-staging and the Node supply call, keeps its plain refusal for bytecode: a staging tree with bytecode
-is ETHOS's own fault and its directory is removed on failure, so a repair aimed at it would mislead.
-An unreadable or unsafe entry stays a plain mismatch with no paths, since its cause is not a list of
-files. The memo keeps the digests it computed in either case, so the run after a repair reuses them.
+manifest, so an image with bytecode and a damaged file names both. `runtime_file_inventory` keeps
+its plain refusal for bytecode, as before this Change: staging calls it, and a staging tree with
+bytecode is ETHOS's own fault whose directory is removed on failure, so a repair aimed at it would
+mislead; the Node supply's cache comparison calls it too and is left as it is. An unreadable or
+unsafe entry stays a plain mismatch with no paths, since its cause is not a list of files. The walk
+saves the memo of the digests it computed whether or not it found bytecode, as a clean walk does.
 
 **Each list is sorted and cut at 20 paths; the counts are full.** An image with thousands of
 bytecode files would otherwise make one refusal thousands of lines long; the first 20 paths and
@@ -67,9 +68,12 @@ next action.
 
 ## Risks / Trade-offs
 
+- [A cache comparison of the Node supply meets bytecode] → It refuses with the same plain
+  `hook_runtime_payload_mismatch` as before this Change and names no path; whether bytecode can be
+  written there was not checked. Naming it is a later repair of that comparison.
 - [The walk now hashes every file of an image that holds bytecode] → It used to stop at the first
-  bytecode path; it now finishes to name the other differences, and the memo keeps those digests for
-  the run after the repair.
+  bytecode path; it now finishes to name the other differences, and a later walk of the same files
+  can take their digests from the memo.
 - [Another refusal on the install path names its own next action] → The install would show it
   instead of `ethos status`. On dev 1b38ef741 no refusal under `adapters/repo` or
   `application/hook` carries a next action except the payload check, so every other result keeps its

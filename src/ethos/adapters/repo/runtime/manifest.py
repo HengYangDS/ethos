@@ -142,13 +142,13 @@ def require_runtime_payload(runtime: Path, declared: Mapping[str, str]) -> None:
     missing = declared.keys() - present.keys()
     shared = present.keys() & declared.keys()
     changed = [path for path in shared if present[path] != declared[path]]
-    if not (bytecode or extra or missing or changed):
+    damaged = bool(extra or missing or changed)
+    if not (bytecode or damaged):
         return
-    only_bytecode = not (extra or missing or changed)
     below = shlex.quote(runtime.as_posix())
     repair = f"delete every __pycache__ directory and .pyc file below {below}, then rerun"
     raise OutcomeError(
-        Outcome.of("block", _PAYLOAD_MISMATCH, next_action=repair if only_bytecode else ""),
+        Outcome.of("block", _PAYLOAD_MISMATCH, next_action="" if damaged else repair),
         observation=_differences(runtime, [*extra, *bytecode], missing, changed),
     )
 

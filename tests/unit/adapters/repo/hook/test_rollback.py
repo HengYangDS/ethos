@@ -3,6 +3,7 @@
 import json
 import shlex
 import shutil
+import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import create_autospec
@@ -22,6 +23,7 @@ from ethos.adapters.repo.runtime.selection import activate_runtime
 from ethos.adapters.repo.runtime.selection import current_runtime
 from ethos.adapters.repo.runtime.selection import require_selected_runtime
 from ethos.adapters.repo.runtime.selection import runtime_selection_bytes
+from ethos.application.catalog import invoke
 from ethos.repository.release.identity import build_identity
 from tests.support.governed_repository import git
 from tests.support.governed_repository import write_tree
@@ -111,6 +113,30 @@ def test_cutover_preserves_exact_predecessor_after_local_reclamation(
         assert repeated["required_gaps"] == []
         assert {path.name for path in rollback.parents[1].parent.iterdir()} == before
         assert require_selected_runtime(rollback).digest == original.digest
+
+
+def test_a_named_runtime_holding_bytecode_is_refused_with_its_paths_and_repair(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The install names the supplied image's bytecode and its deletion, and selects nothing."""
+    repo, _previous, supplied = _upgrade_case(tmp_path, monkeypatch)
+    selector = Path(git_common_dir(repo)) / "ethos/runtime/CURRENT"
+    before = selector.read_bytes()
+    mode = stat.S_IMODE(supplied.stat().st_mode)
+    supplied.chmod(mode | stat.S_IWUSR)
+    (supplied / "__pycache__").mkdir()
+    supplied.chmod(mode)
+
+    result = invoke("hook install", repo, {"installed_runtime": str(supplied)})
+
+    assert result.required_gaps == ("hook_install_failed:hook_runtime_payload_mismatch",)
+    observation = result.to_dict()["data"]["contract_observation"]
+    assert (observation["runtime"], observation["unexpected"]) == (
+        supplied.as_posix(),
+        ["__pycache__"],
+    )
+    assert result.next_action.startswith("delete every __pycache__ directory and .pyc file below")
+    assert selector.read_bytes() == before
 
 
 def test_failed_predecessor_pin_leaves_original_activation_untouched(

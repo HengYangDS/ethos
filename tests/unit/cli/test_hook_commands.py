@@ -45,6 +45,10 @@ def _raising(failure: Exception):
             observation={"runtime": "/fixture/runtime", "unexpected": ["__pycache__"]},
         ),
         OutcomeError(Outcome.of("block", "hook_runtime_payload_mismatch", next_action="repair")),
+        OutcomeError(
+            Outcome.of("block", "hook_runtime_payload_mismatch"),
+            observation={"runtime": "/fixture/runtime", "changed": ["module.py"]},
+        ),
     ],
 )
 def test_install_failure_preserves_diagnostics_and_executable_recovery(
@@ -58,7 +62,8 @@ def test_install_failure_preserves_diagnostics_and_executable_recovery(
     assert result.required_gaps == ((str(failure) if state else f"hook_install_failed:{failure}"),)
     recovery = "hook install --root {} --reset-state --authorize" if state else "status --root {}"
     if type(failure) is OutcomeError:
-        assert result.next_action == failure.outcome.next_action
+        status = f"ethos {recovery.format(tmp_path)} --json"
+        assert result.next_action == (failure.outcome.next_action or status)
         data = result.to_dict()["data"]
         if failure.observation:
             assert data["contract_observation"] == failure.observation

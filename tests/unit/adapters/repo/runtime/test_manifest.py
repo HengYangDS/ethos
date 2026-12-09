@@ -2,7 +2,6 @@
 
 import json
 import os
-import shlex
 import shutil
 import stat
 import subprocess
@@ -301,8 +300,9 @@ def test_runtime_inventory_rejects_non_closed_symlinks(tmp_path: Path, kind: str
 def test_runtime_inventory_rejects_unverifiable_subtrees_without_changing_content(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
-    subtree = tmp_path / ("__pycache__" if kind == "cache" else "subtree")
-    subtree.mkdir()
+    runtime = tmp_path / "run time"
+    subtree = runtime / ("__pycache__" if kind == "cache" else "subtree")
+    subtree.mkdir(parents=True)
     sentinel = subtree / ("payload.pyc" if kind == "bytecode" else "payload")
     sentinel.write_bytes(b"retained content")
     scandir = os.scandir
@@ -315,34 +315,39 @@ def test_runtime_inventory_rejects_unverifiable_subtrees_without_changing_conten
     with monkeypatch.context() as patch:
         patch.setattr(os, "scandir", readable)
         with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as plain:
-            runtime_file_inventory(tmp_path)
+            runtime_file_inventory(runtime)
         with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as named:
-            require_runtime_payload(tmp_path, {})
+            require_runtime_payload(runtime, {})
     assert sentinel.read_bytes() == b"retained content"
     assert not hasattr(plain.value, "observation")
     listed = {"cache": ["__pycache__"], "bytecode": ["subtree/payload.pyc"]}.get(kind)
     observation = getattr(named.value, "observation", {})
     assert (observation.get("unexpected"), observation.get("runtime")) == (
-        (listed, tmp_path.as_posix()) if listed else (None, None)
+        (listed, runtime.as_posix()) if listed else (None, None)
     )
     if listed:
         assert named.value.outcome.next_action == (
             "delete every __pycache__ directory and .pyc file below "
-            f"{shlex.quote(tmp_path.as_posix())}, then rerun"
+            f"'{runtime.as_posix()}', then rerun"
         )
 
 
 def test_payload_mismatch_lists_twenty_paths_of_each_kind_and_names_no_repair_beside_files(
     tmp_path: Path,
 ) -> None:
-    for index in range(21):
-        (tmp_path / f"package{index:02}/__pycache__").mkdir(parents=True)
-    (tmp_path / "module.py").write_text("present\n", encoding="utf-8")
-    declared = {"module.py": "0" * 64, "removed.py": "0" * 64}
+    names = [f"{index:02}" for index in range(21)]
+    declared: dict[str, str] = {}
+    for name in names:
+        (tmp_path / f"package{name}/__pycache__").mkdir(parents=True)
+        (tmp_path / f"package{name}/module.py").write_text("present\n", encoding="utf-8")
+        declared |= {f"package{name}/module.py": "0" * 64, f"removed{name}.py": "0" * 64}
+    (tmp_path / "added.py").write_text("undeclared\n", encoding="utf-8")
     with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as refused:
         require_runtime_payload(tmp_path, declared)
     observation = refused.value.observation
-    assert observation["unexpected"] == [f"package{index:02}/__pycache__" for index in range(20)]
-    assert (observation["missing"], observation["changed"]) == (["removed.py"], ["module.py"])
-    assert observation["counts"] == {"unexpected": 21, "missing": 1, "changed": 1}
+    bytecode = [f"package{name}/__pycache__" for name in names]
+    assert observation["unexpected"] == ["added.py", *bytecode[:19]]
+    assert observation["missing"] == [f"removed{name}.py" for name in names[:20]]
+    assert observation["changed"] == [f"package{name}/module.py" for name in names[:20]]
+    assert observation["counts"] == {"unexpected": 22, "missing": 21, "changed": 21}
     assert refused.value.outcome.next_action == ""

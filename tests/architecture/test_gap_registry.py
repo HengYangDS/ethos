@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ethos.adapters.openspec import cli as openspec_cli
+import ethos.adapters.openspec.cli as openspec_cli
 from ethos.contracts.codes.gaps import code_shaped
 from ethos.contracts.codes.gaps import gap_code
 from ethos.contracts.codes.gaps import record
@@ -139,6 +139,7 @@ def test_every_registered_code_occurs_or_is_declared_reserved() -> None:
 def _accepted_requirement_titles() -> set[str]:
     """Every accepted requirement's title, read through OpenSpec's own JSON."""
     command = openspec_cli.openspec_base_command(execution_probe=False)
+    assert command is not None, "the official OpenSpec CLI is required to read a requirement title"
     listed = openspec_cli.run_json(ROOT, command, ("list", "--specs", "--json"))["json"]
     titles: set[str] = set()
     for spec in listed.get("specs") or ():

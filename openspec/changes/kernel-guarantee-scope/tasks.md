@@ -22,11 +22,14 @@
       `publication_source_verifier_mismatch` in `src/ethos/contracts/publication.py`. Done when each
       code's row names the requirements it guards, a run with each refusal removed fails the new
       test, and the touched test files stay within 500 lines and the test budget.
-- [ ] 2.2 Test the refusal of `publication_local_ref_observation_unknown` in
+- [x] 2.2 Test the refusal of `publication_local_ref_observation_unknown` in
       `src/ethos/adapters/mutation/publication/retirement.py`. Done when each code's row names the
       requirements it guards, a run with each refusal removed fails the new test, and the touched
-      test files stay within 500 lines and the test budget.
-- [ ] 2.3 Test the refusal of `publication_policy_unreadable` in
+      test files stay within 500 lines and the test budget. Evidence: the `show-ref` failure branch
+      is shadowed (`ref_head` returns the null object for a failed read, so the later `not head`
+      check raises the same code); the removal run of that later check fails the test, and of the
+      earlier branch changes nothing.
+- [x] 2.3 Test the refusal of `publication_policy_unreadable` in
       `src/ethos/adapters/admission/publication.py`. Done when each code's row names the
       requirements it guards, a run with each refusal removed fails the new test, and the touched
       test files stay within 500 lines and the test budget.

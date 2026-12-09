@@ -1,0 +1,77 @@
+# Tasks
+
+## 1. Invariant map
+
+- [ ] 1.1 Give gap registry rows an optional `guards` array of requirement titles and `GapRecord`
+      the matching key; give each guarding code that is registered only through a family prefix a
+      row of its own, and name in `guards` every requirement each guarding code keeps. Done when
+      the registry loads every row and the registry tests pass.
+- [ ] 1.2 Extend the registry test to read accepted requirement titles through
+      `openspec show <spec> --type spec --json` and to refuse a `guards` title that no accepted
+      requirement carries and a guarding code that no test file names, each failure naming the code
+      (and the title). Done when the test passes on the head, fails on a row with an unknown title
+      and on a code that no test names, and its added time is measured against the architecture
+      tests' bound.
+
+## 2. Refusal tests
+
+- [ ] 2.1 Test the refusal of `publication_commit_peel_mismatch` and
+      `publication_source_verifier_mismatch` in `src/ethos/contracts/publication.py`. Done when, for
+      each code, a run with its refusal removed fails the new test and the touched test files stay
+      within 500 lines and the test budget.
+- [ ] 2.2 Test the refusal of `publication_local_ref_observation_unknown` in
+      `src/ethos/adapters/mutation/publication/retirement.py`. Done when, for each code, a run with
+      its refusal removed fails the new test and the touched test files stay within 500 lines and
+      the test budget.
+- [ ] 2.3 Test the refusal of `publication_policy_unreadable` in
+      `src/ethos/adapters/admission/publication.py`. Done when, for each code, a run with its
+      refusal removed fails the new test and the touched test files stay within 500 lines and the
+      test budget.
+- [ ] 2.4 Test the refusal of `publication_proof_binding_missing`,
+      `publication_review_proof_unexpected` and `publication_source_identity_drift` in
+      `src/ethos/adapters/mutation/publication/execution.py`. Done when, for each code, a run with
+      its refusal removed fails the new test and the touched test files stay within 500 lines and
+      the test budget.
+- [ ] 2.5 Test the refusal of `publication_proof_commitment_mismatch` and
+      `remote_publication_receipt_missing` in `src/ethos/adapters/mutation/publication/request.py`.
+      Done when, for each code, a run with its refusal removed fails the new test and the touched
+      test files stay within 500 lines and the test budget.
+- [ ] 2.6 Test the refusal of `publication_remote_probe_required` and
+      `publication_target_ref_required` in `src/ethos/application/publication/request_gaps.py`. Done
+      when, for each code, a run with its refusal removed fails the new test and the touched test
+      files stay within 500 lines and the test budget.
+- [ ] 2.7 Test the refusal of `publication_topology_peer_capabilities_invalid`,
+      `publication_topology_peer_ci_surface_without_capability` and
+      `publication_topology_peer_git_remote_invalid` in
+      `src/ethos/repository/release/publication.py`. Done when, for each code, a run with its
+      refusal removed fails the new test and the touched test files stay within 500 lines and the
+      test budget.
+- [ ] 2.8 Test the refusal of `plan_not_admitted` in `src/ethos/application/proof/operation.py`.
+      Done when, for each code, a run with its refusal removed fails the new test and the touched
+      test files stay within 500 lines and the test budget.
+- [ ] 2.9 Test the refusal of `proof_commitment_missing` in
+      `src/ethos/adapters/mutation/lane_retirement/linked_effect.py`. Done when, for each code, a
+      run with its refusal removed fails the new test and the touched test files stay within 500
+      lines and the test budget.
+- [ ] 2.10 Test the refusal of `proof_attestation_head_mismatch` in
+      `src/ethos/adapters/mutation/proof_record.py`. Done when, for each code, a run with its
+      refusal removed fails the new test and the touched test files stay within 500 lines and the
+      test budget.
+- [ ] 2.11 Test the refusal of `proof_floor_empty` in `src/ethos/repository/policy/gates.py`. Done
+      when, for each code, a run with its refusal removed fails the new test and the touched test
+      files stay within 500 lines and the test budget.
+- [ ] 2.12 Test the refusal of `protected_lane_prewrite_blocked` in
+      `src/ethos/adapters/admission/prewrite.py`. Done when, for each code, a run with its refusal
+      removed fails the new test and the touched test files stay within 500 lines and the test
+      budget.
+
+## 3. Contract and records
+
+- [ ] 3.1 State the guaranteed scope and the three classes in the trust-kernel paragraph of the
+      contract's "Product" section, and reword each passage that promises an extension as kernel,
+      keeping its kernel sentence. Done when the documentation gates pass and no section title or
+      invariant number changed.
+- [ ] 3.2 Narrow the proposal of the open Change `gap-code-literals` to the codes this Change does
+      not give a row. Done when `openspec validate gap-code-literals --strict` passes.
+- [ ] 3.3 Add the changelog line (`CHANGELOG.md`, Changed). Done when the static pre-check passes on
+      the head.

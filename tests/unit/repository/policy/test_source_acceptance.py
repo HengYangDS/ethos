@@ -15,6 +15,7 @@ from ethos.repository.policy.gates import compile_gate_policy
 from ethos.repository.profile import ProofPolicy
 from ethos.repository.profile import RepositoryProfile
 from ethos.repository.profile import RepositoryProfileDeclaration
+from ethos.repository.profile import repository_profile_from_text
 from tests.support.registries import repository_registry
 from tests.support.registries import repository_registry_path
 
@@ -176,3 +177,16 @@ def test_native_audit_honors_source_purpose_without_changing_target_floor(tmp_pa
         "local-development",
     )
     assert source.digest != strict.digest
+
+
+def test_a_declared_proof_section_that_selects_no_gate_is_named_empty(tmp_path: Path) -> None:
+    """A repository with a proof policy and no selected gate is refused, and one gate lifts it."""
+    profile = repository_profile_from_text(
+        tmp_path, exists=True, text='profile_id = "target"\n[proof]\n'
+    )
+    empty = compile_gate_policy(profile=profile, repository_paths=())
+    assert empty.gate_ids == ()
+    assert "proof_floor_empty" in empty.gaps
+    selected = compile_gate_policy(profile=profile, repository_paths=("a.md",))
+    assert selected.gate_ids
+    assert "proof_floor_empty" not in selected.gaps

@@ -1122,7 +1122,7 @@ protected_lane_prewrite_blocked = { owner = "adapters.admission" }
 protected_root_mutation = { owner = "ethos", guards = ["Prewrite Admission", "Protected roots are observe-only by default", "Work Lane writes are exact lease-generation bound"] }
 protected_tags_policy_missing = { owner = "repository.release" }
 public_command_contract_failure = { owner = "application" }
-publication_commit_peel_mismatch = { owner = "contracts" }
+publication_commit_peel_mismatch = { owner = "contracts", guards = ["Exact local Git object projection"] }
 publication_declaration_field_retired = { owner = "repository.release", detail = "the value that follows the colon" }
 publication_local_ref_observation_unknown = { owner = "adapters.mutation" }
 publication_mixed_retirement_projection = { owner = "contracts" }
@@ -1149,7 +1149,7 @@ publication_review_proof_unexpected = { owner = "adapters.mutation" }
 publication_source_identity_drift = { owner = "adapters.mutation" }
 publication_source_signature_drift = { owner = "adapters.mutation" }
 publication_source_signature_untrusted = { owner = "adapters.mutation" }
-publication_source_verifier_mismatch = { owner = "contracts" }
+publication_source_verifier_mismatch = { owner = "contracts", guards = ["Exact local Git object projection"] }
 publication_target_drift = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 publication_target_duplicate = { owner = "contracts" }
 publication_target_ref_duplicate = { owner = "contracts" }
@@ -1159,10 +1159,10 @@ publication_target_ref_required = { owner = "application.publication" }
 publication_target_source_kind_mismatch = { owner = "contracts" }
 publication_target_source_mismatch = { owner = "contracts" }
 publication_topology_declaration_invalid = { owner = "repository.release" }
-publication_topology_peer_capabilities_invalid = { owner = "repository.release", detail = "the value that follows the colon" }
+publication_topology_peer_capabilities_invalid = { owner = "repository.release", detail = "the value that follows the colon", guards = ["Forge provider projections preserve ETHOS repository truth"] }
 publication_topology_peer_ci_surface_missing = { owner = "repository.release", detail = "the value that follows the colon" }
-publication_topology_peer_ci_surface_without_capability = { owner = "repository.release", detail = "the value that follows the colon" }
-publication_topology_peer_git_remote_invalid = { owner = "repository.release", detail = "the value that follows the colon" }
+publication_topology_peer_ci_surface_without_capability = { owner = "repository.release", detail = "the value that follows the colon", guards = ["Strict remote publication admission"] }
+publication_topology_peer_git_remote_invalid = { owner = "repository.release", detail = "the value that follows the colon", guards = ["Strict remote publication admission"] }
 publication_transport_tags_invalid = { owner = "repository.release" }
 pytest_cache_unrouted = { owner = "repository.policy" }
 pytest_config_invalid = { owner = "repository.policy" }

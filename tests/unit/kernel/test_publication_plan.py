@@ -144,3 +144,28 @@ def test_publication_plan_round_trips_and_rejects_nonadmitted_or_drifted_effect(
         publication_effect_from_plan(
             type(plan).compile(inputs=inputs, closure=drifted, facts=plan.facts, nodes=plan.nodes)
         )
+
+
+@pytest.mark.parametrize(
+    ("kind", "change", "gap"),
+    [
+        ("commit", {"verifier": "git verify-tag"}, "publication_source_verifier_mismatch"),
+        (
+            "annotated-tag",
+            {"verifier": "git verify-commit"},
+            "publication_source_verifier_mismatch",
+        ),
+        ("commit", {"peeled_commit": "2" * 40}, "publication_commit_peel_mismatch"),
+    ],
+)
+def test_a_source_verified_by_the_wrong_command_or_peeled_elsewhere_is_refused(
+    kind: str, change: dict[str, str], gap: str
+) -> None:
+    """A commit is checked by verify-commit and is its own peel; a tag by verify-tag."""
+    source = _publication_source(kind).model_dump()
+    if "verifier" in change:
+        source["signature"] = {**source["signature"], **change}
+    else:
+        source.update(change)
+    with pytest.raises(ValueError, match=gap):
+        PublicationSource.model_validate(source)

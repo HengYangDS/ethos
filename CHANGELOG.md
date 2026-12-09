@@ -22,7 +22,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   procedure of `command-plane` are named as agent methods' rules, and "Publish Falls Back To Local
   CI When Remote Is Unavailable" is renamed "Remote unavailability keeps local readiness and claims
   no hosted result". A gap registry row names under `guards` the kernel requirements its code keeps,
-  40 codes in all; the registry test refuses a title that no accepted requirement carries and a
+  43 codes in all; the registry test refuses a title that no accepted requirement carries and a
   guarded code that no test file names. The 18 kernel refusals that no test named have tests, each
   failing when its refusal is removed.
 - The repository paradigm no longer restricts which license a governed repository grants. It

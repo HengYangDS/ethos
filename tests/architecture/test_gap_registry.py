@@ -165,7 +165,7 @@ def _guard_gaps(rows: dict[str, tuple[str, ...]], titles: set[str], tests: str) 
         for title in guarded
         if title not in titles
     ]
-    named = set(re.findall(r"[a-z][a-z0-9_]*", tests))
+    named = {token for token in re.findall(r"[A-Za-z0-9_]+", tests) if code_shaped(token)}
     untested = [f"{code}:untested" for code in rows if code not in named]
     return sorted(unknown + untested)
 

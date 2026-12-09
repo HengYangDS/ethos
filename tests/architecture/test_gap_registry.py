@@ -1,6 +1,7 @@
 """Two-way static checks that the gap registry and the sources agree."""
 
 import ast
+import re
 from operator import itemgetter
 from pathlib import Path
 
@@ -152,15 +153,20 @@ def _accepted_requirement_titles() -> set[str]:
     return titles
 
 
-def _guard_gaps(rows: dict[str, list[str]], titles: set[str], tests: str) -> list[str]:
-    """A guarded title no accepted requirement carries, and a guarding code no test names."""
+def _guard_gaps(rows: dict[str, tuple[str, ...]], titles: set[str], tests: str) -> list[str]:
+    """A guarded title no accepted requirement carries, and a guarding code no test names.
+
+    A test names a code only as a whole identifier: `proof_plan_not_admitted` does not name
+    `plan_not_admitted`.
+    """
     unknown = [
         f"{code}:{title}"
         for code, guarded in rows.items()
         for title in guarded
         if title not in titles
     ]
-    untested = [f"{code}:untested" for code in rows if code not in tests]
+    named = set(re.findall(r"[a-z][a-z0-9_]*", tests))
+    untested = [f"{code}:untested" for code in rows if code not in named]
     return sorted(unknown + untested)
 
 
@@ -175,8 +181,11 @@ def test_every_guarded_requirement_exists_and_a_test_names_every_guarding_code()
 
 
 def test_the_guard_check_refuses_an_unknown_title_and_an_untested_code() -> None:
-    rows = {"a_code": ["Known Requirement", "Missing Requirement"], "b_code": ["Known Requirement"]}
-    assert _guard_gaps(rows, {"Known Requirement"}, "a_code") == [
+    rows = {
+        "a_code": ("Known Requirement", "Missing Requirement"),
+        "b_code": ("Known Requirement",),
+    }
+    assert _guard_gaps(rows, {"Known Requirement"}, '"a_code:x" and "the_b_code"') == [
         "a_code:Missing Requirement",
         "b_code:untested",
     ]
@@ -216,6 +225,9 @@ def test_a_row_handed_to_a_reader_is_its_own_copy() -> None:
     row["repair"] = "changed by one reader"
     records()["candidate_base_stale"]["repair"] = "changed by another"
     assert repair_for("candidate_base_stale:x").startswith("ethos lane refresh-base")
+    guarded = record("plan_not_admitted")
+    assert guarded is not None
+    assert isinstance(guarded["guards"], tuple)
 
 
 @pytest.mark.parametrize(

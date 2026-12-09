@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.application.proof.operation as proof_operation
-import ethos.surface.cli.catalog as proof_cli
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import CurrentScope
 from ethos.application.proof.operation import prove_repository
@@ -62,9 +61,11 @@ def test_the_operation_returns_what_the_command_renders(
 def test_a_plan_that_blocks_without_naming_a_gap_is_refused_by_name(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A non-passing plan always carries a gap; an empty set is itself the refusal."""
-    repo = tmp_path / "repo"
-    repo.mkdir()
+    """A non-passing plan always carries a gap; an empty set is itself the refusal.
+
+    The repository is observed through `_proof_context` alone; an unadopted fixture would be
+    refused by the audit before its plan, so that one observation is the fixture.
+    """
     commitment = commitment_fixture(id="change:proof-command", acceptance=("acceptance:fixture",))
     plan = compile_plan(
         commitment,
@@ -83,13 +84,11 @@ def test_a_plan_that_blocks_without_naming_a_gap_is_refused_by_name(
     )
     audit = {"verdict": "pass", "mode": "repository", "required_gaps": [], "openspec": {}}
     lifecycle = {"verdict": "pass", "required_gaps": [], "summary": {"change_count": 0}}
-    monkeypatch.setattr(proof_cli, "resolve_root", lambda _root: repo)
-    monkeypatch.setattr(proof_operation, "_proof_preflight", lambda **_kwargs: None)
     monkeypatch.setattr(
         proof_operation,
         "_proof_context",
         lambda *_args, **_kwargs: ("a" * 40, audit, binding, lifecycle),
     )
     monkeypatch.setattr(proof_operation, "proof_plan", lambda *_args, **_kwargs: plan)
-    result = prove_repository(repo, ProofRequest())
+    result = prove_repository(tmp_path, ProofRequest())
     assert result.required_gaps == ("plan_not_admitted",)

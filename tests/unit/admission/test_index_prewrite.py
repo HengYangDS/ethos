@@ -333,5 +333,5 @@ def test_a_tracked_write_on_a_protected_branch_is_refused(tmp_path: Path) -> Non
     root = init_git_repo(tmp_path / "repo")
     git(root, "branch", "-m", "main")
     report = prewrite.prewrite_guard(root=root, paths=[root / "AGENTS.md"])
-    gaps = [gap for gap in report["required_gaps"] if "prewrite" in gap or "protected" in gap]
-    assert "protected_lane_prewrite_blocked" in gaps, report
+    assert report["verdict"] == "block", report
+    assert report["required_gaps"].count("protected_lane_prewrite_blocked") == 1, report

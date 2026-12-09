@@ -11,6 +11,7 @@ from ethos.adapters.repo.git_object import zero_oid
 from ethos.normalization.coercion import string_sequence
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
+from tests.support.governed_repository import init_git_repo
 from tests.support.private_addresses import INTERNAL_FORGE
 from tests.unit.cli.land.publication.support import apply_receipt
 from tests.unit.cli.land.publication.support import branch_publication
@@ -280,10 +281,7 @@ def test_signed_transport_for_another_head_does_not_persist_a_request(tmp_path: 
 
 def test_a_policy_revision_that_cannot_be_read_is_named_not_assumed(tmp_path: Path) -> None:
     """Deleting a remote branch whose head is not local leaves its policy unread, not empty."""
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    git(repo, "init", "-q", "-b", "dev")
-    git(repo, "commit", "-q", "--allow-empty", "-m", "accepted")
+    repo = init_git_repo(tmp_path / "repo")
     head = git(repo, "rev-parse", "HEAD")
     absent = "a" * 40
     observed = ref_update_admission_report(

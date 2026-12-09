@@ -17,7 +17,7 @@ class GapRecord(TypedDict, total=False):
     meaning: str
     repair: str
     reserved: bool
-    guards: list[str]
+    guards: tuple[str, ...]
 
 
 def gap_code(gap: str) -> str:
@@ -40,6 +40,9 @@ def _registry() -> tuple[dict[str, GapRecord], dict[str, str]]:
     text = resources.files(__package__).joinpath("gaps.toml").read_text(encoding="utf-8")
     table = tomllib.loads(text)
     prefixes = table.pop("family", {})
+    for row in table.values():
+        if "guards" in row:
+            row["guards"] = tuple(row["guards"])
     return table, prefixes
 
 

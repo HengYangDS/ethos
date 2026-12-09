@@ -232,7 +232,7 @@ def test_publish_applies_each_peers_multi_ref_set_atomically(
     assert proof_reads.call_count == 5  # One CLI observation, preflight and two peer boundaries.
     assert (
         blocked["data"]["remote_effect"]["partial_effects"],
-        [gap for gap in blocked["required_gaps"] if gap.startswith("publication_push_failed:")],
+        blocked["required_gaps"],
     ) == (
         {"applied_peers": ["gitlab"], "failed_peer": "github", "pending_peers": []},
         ["publication_push_failed:github:github"],
@@ -331,7 +331,11 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
         commitment=None, facts=facts, effect=effect, prior_attestations={}
     )
     refused = publication_execution.apply_remote_publication_effect(root=repo, plan=unproved)
-    assert "publication_proof_binding_missing" in refused["required_gaps"]
+    # The fixture's tag is also refused at each peer; the authority's gap comes first.
+    assert (refused["verdict"], refused["required_gaps"][:1]) == (
+        "block",
+        ["publication_proof_binding_missing"],
+    )
     assert refused["partial_effects"]["applied_peers"] == []
 
 
@@ -359,5 +363,8 @@ def test_a_source_whose_recorded_identity_differs_is_refused(tmp_path: Path) -> 
         commitment=None, facts=facts, effect=reshaped, prior_attestations={}
     )
     refused = publication_execution.apply_remote_publication_effect(root=repo, plan=forged)
-    assert "publication_source_identity_drift" in refused["required_gaps"]
+    assert (refused["verdict"], refused["required_gaps"]) == (
+        "block",
+        ["publication_source_identity_drift"],
+    )
     assert refused["partial_effects"]["applied_peers"] == []

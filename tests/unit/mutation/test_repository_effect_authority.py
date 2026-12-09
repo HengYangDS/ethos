@@ -54,9 +54,7 @@ def test_remote_publication_consumes_selected_proof_acceptance(
     assert captured["facts"].repository == "repository:test"
 
 
-def test_a_commitment_digest_from_another_commitment_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_commitment_digest_from_another_commitment_is_refused(tmp_path: Path) -> None:
     """The request binds the commitment it carries, not a digest that merely accompanies it."""
     carried = Commitment(schema_version=3, id="change:carried", acceptance=("accepted",))
     other = Commitment(schema_version=3, id="change:other", acceptance=("accepted",))
@@ -64,7 +62,6 @@ def test_a_commitment_digest_from_another_commitment_is_refused(
         source=SimpleNamespace(peeled_commit="a" * 40, tree_oid="b" * 40),
         targets=(SimpleNamespace(remote="origin", updates=()),),
     )
-    monkeypatch.setattr(publication, "repository_identity", lambda *_a, **_k: "repository:test")
     with pytest.raises(ValueError, match="publication_proof_commitment_mismatch"):
         publication.compile_remote_publication_request(
             root=tmp_path,

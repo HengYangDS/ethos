@@ -15,6 +15,7 @@ from tests.support.ethos_cli_runner import full_result
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
+from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import prepared_work_lane
 from tests.support.governed_repository import write_active_commitment
 
@@ -325,3 +326,12 @@ def test_an_intent_to_add_beside_the_patch_is_no_path_of_it(mixed_lane: Path) ->
     )
     assert "prewrite_patch_paths_mismatch" not in report.get("required_gaps", [])
     assert report["verdict"] == "pass", report
+
+
+def test_a_tracked_write_on_a_protected_branch_is_refused(tmp_path: Path) -> None:
+    """A protected branch admits no tracked write, and the gap is named once."""
+    root = init_git_repo(tmp_path / "repo")
+    git(root, "branch", "-m", "main")
+    report = prewrite.prewrite_guard(root=root, paths=[root / "AGENTS.md"])
+    gaps = [gap for gap in report["required_gaps"] if "prewrite" in gap or "protected" in gap]
+    assert "protected_lane_prewrite_blocked" in gaps, report

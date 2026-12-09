@@ -3,13 +3,13 @@
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
+import pytest
+
 import ethos.adapters.mutation.publication.request as publication
 from ethos.contracts.semantic import Commitment
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 
 def test_remote_publication_consumes_selected_proof_acceptance(
@@ -52,3 +52,25 @@ def test_remote_publication_consumes_selected_proof_acceptance(
     assert captured["identity_tree"] == "a" * 40
     assert captured["commitment"].digest() == authority.digest()
     assert captured["facts"].repository == "repository:test"
+
+
+def test_a_commitment_digest_from_another_commitment_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The request binds the commitment it carries, not a digest that merely accompanies it."""
+    carried = Commitment(schema_version=3, id="change:carried", acceptance=("accepted",))
+    other = Commitment(schema_version=3, id="change:other", acceptance=("accepted",))
+    effect = SimpleNamespace(
+        source=SimpleNamespace(peeled_commit="a" * 40, tree_oid="b" * 40),
+        targets=(SimpleNamespace(remote="origin", updates=()),),
+    )
+    monkeypatch.setattr(publication, "repository_identity", lambda *_a, **_k: "repository:test")
+    with pytest.raises(ValueError, match="publication_proof_commitment_mismatch"):
+        publication.compile_remote_publication_request(
+            root=tmp_path,
+            effect=effect,
+            proof={
+                "commitment": carried.identity_projection(),
+                "commitment_digest": other.digest(),
+            },
+        )

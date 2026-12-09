@@ -1101,7 +1101,7 @@ proof_node_capacity_invalid = { owner = "adapters.gates" }
 proof_not_proven = { owner = "adapters.mutation", guards = ["Proof States Distinguish Planning From Execution", "Proof Command State Semantics"] }
 proof_plan_binding_mismatch = { owner = "adapters.mutation" }
 proof_plan_head_missing = { owner = "application.proof" }
-proof_plan_not_admitted = { owner = "adapters.mutation" }
+proof_plan_not_admitted = { owner = "adapters.mutation", guards = ["Proof States Distinguish Planning From Execution"] }
 proof_policy_digest_stale = { owner = "adapters.mutation", guards = ["Evidence Is Head And Policy Bound", "Repository transition proof binds source intent independently of archive"] }
 proof_source_intent_mismatch = { owner = "adapters.mutation", guards = ["Evidence Is Head And Policy Bound", "Repository transition proof binds source intent independently of archive"] }
 proof_source_intent_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
@@ -1131,8 +1131,8 @@ publication_peer_duplicate = { owner = "repository.release", detail = "the value
 publication_peer_unknown = { owner = "repository.release", detail = "the value that follows the colon" }
 publication_peers_missing = { owner = "application.publication" }
 publication_plan_invalid = { owner = "contracts", guards = ["Publish is the sole remote Git object projection command"] }
-publication_plan_mismatch = { owner = "contracts" }
-publication_plan_not_admitted = { owner = "contracts" }
+publication_plan_mismatch = { owner = "contracts", guards = ["Publish is the sole remote Git object projection command"] }
+publication_plan_not_admitted = { owner = "contracts", guards = ["Publish is the sole remote Git object projection command"] }
 publication_policy_invalid = { owner = "adapters.admission", detail = "the value that follows the colon" }
 publication_policy_unreadable = { owner = "adapters.admission", detail = "the value that follows the colon", guards = ["Strict remote publication admission"] }
 publication_proof_binding_missing = { owner = "adapters.mutation", guards = ["Publish is the sole remote Git object projection command"] }

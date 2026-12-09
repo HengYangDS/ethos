@@ -133,14 +133,14 @@ def test_publication_plan_round_trips_and_rejects_nonadmitted_or_drifted_effect(
         "policy": plan.policy,
         "effect": plan.effect,
     }
-    with pytest.raises(ValueError, match="publication_plan_not_admitted"):
+    with pytest.raises(ValueError, match=r"^publication_plan_not_admitted$"):
         publication_effect_from_plan(
             type(plan).compile(inputs=plan.inputs, closure=closure, facts=plan.facts)
         )
     drifted_policy = {**plan.policy, "operation": "git.ref.unadmitted"}
     inputs = plan.inputs.model_copy(update={"policy": canonical_json_digest(drifted_policy)})
     drifted = {**closure, "policy": drifted_policy}
-    with pytest.raises(ValueError, match="publication_plan_mismatch"):
+    with pytest.raises(ValueError, match=r"^publication_plan_mismatch$"):
         publication_effect_from_plan(
             type(plan).compile(inputs=inputs, closure=drifted, facts=plan.facts, nodes=plan.nodes)
         )

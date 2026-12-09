@@ -978,7 +978,8 @@ ETHOS SHALL distinguish source preservation and structural compilation from
 acceptance of an interpretation, sufficient verification, admitted effects and
 achieved user outcomes. The repository handoff procedure SHALL require relevant
 source constraints to be retained, explicitly excluded by an authorized decision
-or marked unresolved before claiming intent alignment.
+or marked unresolved before claiming intent alignment; that procedure is an agent method
+that the kernel neither enforces nor attests.
 
 #### Scenario: The zero-winner requirement is mistranslated
 
@@ -991,7 +992,8 @@ or marked unresolved before claiming intent alignment.
 #### Scenario: Cooperation and dropping do not imply destruction
 
 - **WHEN** compatible contributions are combined or no competing candidate is selected
-- **THEN** the accepted intent may select multiple cooperative contributions or zero competing winners
+- **THEN** the accepted intent may select multiple cooperative contributions or zero competing
+  winners
 - **AND** dropping integration does not authorize loss of useful conclusions or unique results
 
 ### Requirement: Accepted signature repair command

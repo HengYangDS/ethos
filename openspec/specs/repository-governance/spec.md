@@ -718,7 +718,7 @@ truth horizon and enforcement coverage actually proved.
   identify a caller, and local time does not upgrade hosted evidence
 - **AND** malformed or unverifiable time fails closed where freshness is required.
 
-### Requirement: Publish Falls Back To Local CI When Remote Is Unavailable
+### Requirement: Remote unavailability keeps local readiness and claims no hosted result
 
 ETHOS SHALL treat hosted remote publication as an adapter projection, and its local fallback
 evidence SHALL be the proof admission that publication already binds, never a declared command.
@@ -2168,6 +2168,7 @@ classify it as accepted, superseded, pending verification or rejected. Accepted
 items SHALL map to one current owner, acceptance boundary and proof path; other
 outcomes SHALL retain reasons in the governing Change. Conversations, summaries,
 temporary files and generated classifications SHALL NOT become authority.
+The kernel neither enforces nor attests this rule; rules and OpenSpec records carry it.
 
 #### Scenario: Current and predecessor tasks are recovered
 
@@ -2210,6 +2211,7 @@ Direct human guidance SHALL remain design input. Later explicit guidance
 supersedes earlier guidance only on the same subject. Delegated fact, inference
 and remedy SHALL be evaluated separately; rejecting a model does not invalidate
 its observation. Repository history SHALL prove implementation, not human intent.
+The kernel neither enforces nor attests this rule; rules and OpenSpec records carry it.
 
 #### Scenario: Delegated feedback mixes evidence and remedy
 
@@ -4476,11 +4478,12 @@ cost SHALL NOT remove valid constraints, functionality, performance or acceptanc
 
 ### Requirement: Accepted feedback closes through demonstrated improvement
 
-ETHOS SHALL preserve each accepted feedback obligation's declared source scope,
+Closure SHALL preserve each accepted feedback obligation's declared source scope,
 responsible owner and acceptance conditions in official OpenSpec. Closure SHALL
 require a demonstrated improvement, current evidence of prior satisfaction, or
 an explicitly justified supersession or rejection. Missing evidence SHALL remain
 open. A note, checkbox, extra artifact or larger skill SHALL NOT establish closure.
+The kernel neither enforces nor attests this rule; rules and OpenSpec records carry it.
 
 #### Scenario: A local example expresses a global obligation
 
@@ -4490,13 +4493,15 @@ open. A note, checkbox, extra artifact or larger skill SHALL NOT establish closu
 
 #### Scenario: A proposed resolution contains only prose
 
-- **WHEN** feedback requires changed behavior but the candidate supplies only a retrospective or unchecked claim
-- **THEN** the existing acceptance owner refuses closure for missing execution evidence
+- **WHEN** feedback requires changed behavior but the candidate supplies only a retrospective or
+  unchecked claim
+- **THEN** the Change that closes it still requires a proof of its execution before its archive
 - **AND** neither additional headings nor task completion flags satisfy that obligation
 
 #### Scenario: A mechanism has been changed and verified
 
-- **WHEN** the responsible implementation or native policy changes and its distinguishing counterexample passes
+- **WHEN** the responsible implementation or native policy changes and its distinguishing
+  counterexample passes
 - **THEN** evidence binds the candidate, applicable policy, environment and actual consumer
 - **AND** required installation, publication or use observations remain separate conditions
 - **AND** stale, contradictory or unrelated evidence cannot close the obligation
@@ -4504,28 +4509,34 @@ open. A note, checkbox, extra artifact or larger skill SHALL NOT establish closu
 #### Scenario: A failure recurs despite an existing safeguard
 
 - **WHEN** the same failure recurs after a claimed correction
-- **THEN** closure reopens the failed safeguard's owner and examines why its prior check or guidance was ineffective
-- **AND** the replacement removes the disproved path rather than adding another equivalent workaround
+- **THEN** closure reopens the failed safeguard's owner and examines why its prior check or guidance
+  was ineffective
+- **AND** the replacement removes the disproved path rather than adding another equivalent
+  workaround
 
 #### Scenario: A feedback procedure is selected during planning
 
 - **WHEN** the current planning subject is feedback closure
 - **THEN** the existing skill compiler selects repository governance and its canonical feedback rule
-- **AND** package integrity and routing evidence do not claim host loading or successful agent behavior
+- **AND** package integrity and routing evidence do not claim host loading or successful agent
+  behavior
 
 #### Scenario: Feedback is already satisfied or contradicted by current facts
 
 - **WHEN** current evidence establishes prior satisfaction or a justified rejection
-- **THEN** the resolution preserves that evidence and its source scope without forcing unnecessary edits
-- **AND** structural validation does not certify unrecorded conversation or complete intent understanding
+- **THEN** the resolution preserves that evidence and its source scope without forcing unnecessary
+  edits
+- **AND** structural validation does not certify unrecorded conversation or complete intent
+  understanding
 
 ### Requirement: Feedback preserves each repository's domain authority
 
-ETHOS SHALL support feedback closure for self-hosting and adopted repositories
-under their own accepted business meaning. The repository SHALL own goals,
+Feedback closure for self-hosting and adopted repositories SHALL run under their
+own accepted business meaning. The repository SHALL own goals,
 constraints, success criteria and authorized judgments. Shared mechanisms and
 capability adapters SHALL NOT replace those meanings with ETHOS-specific metrics
 or imply business success from technical verification alone.
+The kernel neither enforces nor attests this rule; rules and OpenSpec records carry it.
 
 #### Scenario: Technical checks pass while a required business outcome fails
 
@@ -4552,6 +4563,7 @@ governing models or problem framing. A demonstrated model gap SHALL select the
 smallest sufficient Model Promotion, recompile dependent meanings, migrate
 consumers and retire replaced mechanisms. Changes to goals or standards SHALL
 require authorized intent alignment rather than outcome-driven relaxation.
+The kernel neither enforces nor attests this rule; rules and OpenSpec records carry it.
 
 #### Scenario: Local repairs do not resolve the contradiction
 

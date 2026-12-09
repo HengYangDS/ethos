@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 import ethos.adapters.repo.hook.activation as hook_activation
+import ethos.adapters.repo.runtime.manifest as runtime_manifest
 import ethos.adapters.repo.runtime.materialization.effect as runtime_materialization
 import ethos.adapters.repo.runtime.selection as runtime_selection
 from ethos.adapters.repo.git import git_common_dir
@@ -75,13 +76,13 @@ def test_hook_install_migrates_state_before_returning_current_runtime(
     repo, runtime, common = materialized_activation_case(tmp_path, monkeypatch)
     database = _legacy_state(common)
     observed: list[Path] = []
-    inventory = runtime_selection.runtime_file_inventory
+    inventory = runtime_manifest.runtime_file_inventory
 
     def record_inventory(root: Path) -> dict[str, str]:
         observed.append(root)
         return inventory(root)
 
-    monkeypatch.setattr(runtime_selection, "runtime_file_inventory", record_inventory)
+    monkeypatch.setattr(runtime_manifest, "runtime_file_inventory", record_inventory)
 
     installed = install_hook_launchers(repo)
     assert observed == [runtime.parent, runtime.parent]
@@ -209,12 +210,12 @@ def test_repeated_hook_install_reuses_the_exact_common_runtime_generation(
         lambda *_args, **_kwargs: pytest.fail("exact runtime generation was rebuilt"),
     )
 
-    before = runtime_selection.runtime_file_inventory(selected.root)
+    before = runtime_manifest.runtime_file_inventory(selected.root)
     first = install_hook_launchers(repo, installed_runtime=runtime.parent if external else None)
     second = install_hook_launchers(repo)
 
     assert first["runtime_digest"] == second["runtime_digest"] == selected.digest
-    assert runtime_selection.runtime_file_inventory(selected.root) == before
+    assert runtime_manifest.runtime_file_inventory(selected.root) == before
     assert first["required_gaps"] == second["required_gaps"] == []
 
 

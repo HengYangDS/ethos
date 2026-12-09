@@ -312,6 +312,13 @@ def test_runtime_inventory_rejects_unverifiable_subtrees_without_changing_conten
 
     with monkeypatch.context() as patch:
         patch.setattr(os, "scandir", readable)
-        with pytest.raises(ValueError, match="hook_runtime_payload_mismatch"):
+        with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as refused:
             runtime_file_inventory(tmp_path)
     assert sentinel.read_bytes() == b"retained content"
+    listed = {"cache": ["__pycache__"], "bytecode": ["subtree/payload.pyc"]}.get(kind)
+    observation = getattr(refused.value, "observation", {})
+    assert (observation.get("unexpected"), observation.get("runtime")) == (
+        (listed, tmp_path.as_posix()) if listed else (None, None)
+    )
+    if listed:
+        assert tmp_path.as_posix() in refused.value.outcome.next_action

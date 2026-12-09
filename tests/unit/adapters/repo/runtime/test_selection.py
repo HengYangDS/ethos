@@ -92,8 +92,18 @@ def test_activation_authenticates_the_package_under_lock_and_renders_exact_comma
     package = selected.root / "python/lib/python3.14/site-packages/ethos/module.py"
     package.chmod(0o644)
     package.write_text("tampered\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="hook_runtime_payload_mismatch"):
+    with pytest.raises(ValueError, match="hook_runtime_payload_mismatch") as refused:
         current_runtime(common)
+    assert (refused.value.observation, refused.value.outcome.next_action) == (
+        {
+            "runtime": selected.root.as_posix(),
+            "unexpected": [],
+            "missing": [],
+            "changed": [package.relative_to(selected.root).as_posix()],
+            "counts": {"unexpected": 0, "missing": 0, "changed": 1},
+        },
+        "",
+    )
     assert selector.read_bytes() == original
 
 

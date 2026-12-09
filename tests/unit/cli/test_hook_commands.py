@@ -12,6 +12,8 @@ from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.hook.rollback import RESTORE_ACTION
 from ethos.adapters.repo.hook.rollback import RollbackRefusalError
 from ethos.application.catalog import invoke
+from ethos.contracts.outcome import Outcome
+from ethos.contracts.outcome import OutcomeError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -38,6 +40,10 @@ def _raising(failure: Exception):
         GitExecutionError(
             "git_process_spawn_failed", reason="missing_binary", command=("git",), cwd="/fixture"
         ),
+        OutcomeError(
+            Outcome.of("block", "hook_runtime_payload_mismatch", next_action="delete the bytecode"),
+            observation={"runtime": "/fixture/runtime", "unexpected": ["__pycache__"]},
+        ),
     ],
 )
 def test_install_failure_preserves_diagnostics_and_executable_recovery(
@@ -50,7 +56,10 @@ def test_install_failure_preserves_diagnostics_and_executable_recovery(
     assert (result.verdict, result.state, result.summary["wired"]) == ("block", "blocked", False)
     assert result.required_gaps == ((str(failure) if state else f"hook_install_failed:{failure}"),)
     recovery = "hook install --root {} --reset-state --authorize" if state else "status --root {}"
-    if "hook_runtime_installed_supply_" in str(failure):
+    if type(failure) is OutcomeError:
+        assert result.next_action == failure.outcome.next_action
+        assert result.to_dict()["data"]["contract_observation"] == failure.observation
+    elif "hook_runtime_installed_supply_" in str(failure):
         assert "/missing/runtime/old" not in result.next_action
         assert "--runtime" in result.next_action
         assert result.user_decision_required is True

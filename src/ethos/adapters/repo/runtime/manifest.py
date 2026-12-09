@@ -13,9 +13,14 @@ from typing import NoReturn
 
 from ethos.adapters.repo.runtime.inventory_memo import open_inventory_memo
 from ethos.contracts.digest import is_sha256_hex
+from ethos.contracts.outcome import Outcome
+from ethos.contracts.outcome import OutcomeError
 from ethos.repository.release.identity import build_identity_from_projection
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from collections.abc import Mapping
+
     from ethos.adapters.repo.runtime.inventory_memo import InventoryMemo
     from ethos.repository.release.identity import BuildIdentity
 
@@ -24,6 +29,9 @@ _LEGACY_SCHEMA_VERSION = 6
 _ENVIRONMENT_INVALID = "hook_runtime_environment_invalid"
 _MANIFEST_INVALID = "hook_runtime_manifest_invalid"
 _PAYLOAD_MISMATCH = "hook_runtime_payload_mismatch"
+# A payload refusal lists this many paths of each kind and counts them all: an image with
+# thousands of bytecode files must not make one refusal thousands of lines long.
+_LISTED_PATHS = 20
 
 
 class RuntimeEnvironment(NamedTuple):
@@ -114,13 +122,15 @@ def runtime_file_inventory(runtime: Path) -> dict[str, str]:
     """Hash every runtime file and symlink without following authority outside its root.
 
     A payload that cannot be inventoried exactly, such as one holding bytecode or an
-    unreadable entry, is a payload mismatch: no manifest can declare it.
+    unreadable entry, is a payload mismatch: no manifest can declare it. Bytecode is
+    named, each `__pycache__` directory as one path; an unreadable entry is not.
     """
     if runtime.is_symlink() or not runtime.is_dir():
         raise ValueError(_PAYLOAD_MISMATCH)
     root = runtime.resolve()
     memo = open_inventory_memo(root)
     records: dict[str, str] = {}
+    bytecode: list[str] = []
     pending = [(runtime, "")]
     try:
         while pending:
@@ -129,8 +139,9 @@ def runtime_file_inventory(runtime: Path) -> dict[str, str]:
                 for entry in entries:
                     path = Path(entry.path)
                     relative = prefix + entry.name
-                    if "__pycache__" in path.parts or path.suffix == ".pyc":
-                        _raise_payload_mismatch()
+                    if entry.name == "__pycache__" or path.suffix == ".pyc":
+                        bytecode.append(relative)
+                        continue
                     if relative == "manifest.json":
                         continue
                     state = entry.stat(follow_symlinks=False)
@@ -140,9 +151,44 @@ def runtime_file_inventory(runtime: Path) -> dict[str, str]:
                         records[relative] = _entry_record(memo, path, relative, state, root=root)
     except (OSError, RuntimeError, UnicodeError, ValueError) as error:
         raise ValueError(_PAYLOAD_MISMATCH) from error
+    # Raised after the walk: its handler above would turn the named refusal into a bare one.
+    _require_no_bytecode(runtime, bytecode)
     if memo is not None:
         memo.save()
     return dict(sorted(records.items()))
+
+
+def require_runtime_payload(runtime: Path, declared: Mapping[str, str]) -> None:
+    """Refuse a runtime whose files differ from those its manifest declares, naming each path."""
+    present = runtime_file_inventory(runtime)
+    if present != declared:
+        shared = present.keys() & declared.keys()
+        raise _payload_mismatch(
+            runtime,
+            unexpected=present.keys() - declared.keys(),
+            missing=declared.keys() - present.keys(),
+            changed=(path for path in shared if present[path] != declared[path]),
+        )
+
+
+def _require_no_bytecode(runtime: Path, bytecode: list[str]) -> None:
+    """Refuse bytecode in a runtime with its deletion, the one repair that cannot lose a file."""
+    if bytecode:
+        repair = f"delete the listed bytecode below {runtime.as_posix()}, then rerun the command"
+        raise _payload_mismatch(runtime, repair, unexpected=bytecode)
+
+
+def _payload_mismatch(runtime: Path, repair: str = "", **paths: Iterable[str]) -> OutcomeError:
+    """Name the runtime and its differing paths of each kind: the first ones sorted, all counted."""
+    found = {kind: sorted(paths.get(kind, ())) for kind in ("unexpected", "missing", "changed")}
+    return OutcomeError(
+        Outcome.of("block", _PAYLOAD_MISMATCH, next_action=repair),
+        observation={
+            "runtime": runtime.as_posix(),
+            **{kind: listed[:_LISTED_PATHS] for kind, listed in found.items()},
+            "counts": {kind: len(listed) for kind, listed in found.items()},
+        },
+    )
 
 
 def _entry_record(

@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import shutil
 import stat
 import subprocess
@@ -325,7 +326,10 @@ def test_runtime_inventory_rejects_unverifiable_subtrees_without_changing_conten
         (listed, tmp_path.as_posix()) if listed else (None, None)
     )
     if listed:
-        assert named.value.outcome.next_action.startswith("delete every __pycache__")
+        assert named.value.outcome.next_action == (
+            "delete every __pycache__ directory and .pyc file below "
+            f"{shlex.quote(tmp_path.as_posix())}, then rerun"
+        )
 
 
 def test_payload_mismatch_lists_twenty_paths_of_each_kind_and_names_no_repair_beside_files(

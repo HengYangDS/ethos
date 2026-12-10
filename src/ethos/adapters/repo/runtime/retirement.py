@@ -187,12 +187,10 @@ def _native_path_prefixes(anchor: Path, tail: str) -> set[Path]:
 
 
 def _native_path(path: Path, *, directory: bool = False) -> Path | None:
-    """Resolve an observed path; an invalid suffix or one deleted since its check is absent.
+    """Resolve an observed path, reading as absent only the host's answers that say so.
 
-    So is a name that the host does not let the observer look at. The name itself is asked
-    first, and only the host's answers that no entry is there or that the observer may not look
-    mean absent, alike on every interpreter. Any other failure of the host leaves the
-    observation unknown, and so does a link that is there and cannot be resolved.
+    No entry, no permission, an invalid name and a descriptor the observer does not hold are
+    absent; any other failure, and a link that is there and cannot be resolved, stays unknown.
     """
     try:
         try:
@@ -204,7 +202,8 @@ def _native_path(path: Path, *, directory: bool = False) -> Path | None:
     except OSError as failure:
         # A path deleted after its check is an observed absence; a dangling link stays unknown.
         vanished = isinstance(failure, FileNotFoundError) and not path.is_symlink()
-        if not vanished and failure.errno not in {errno.ENAMETOOLONG, errno.EINVAL}:
+        absent = {errno.ENAMETOOLONG, errno.EINVAL, errno.EBADF}
+        if not vanished and failure.errno not in absent:
             raise
     return None
 

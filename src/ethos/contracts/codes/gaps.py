@@ -10,11 +10,16 @@ _CODE = re.compile(r"[a-z][a-z0-9_]*\Z")
 
 
 class GuardShapeError(ValueError):
-    """A registry row states `guards` in a shape the table does not allow."""
+    """A registry row's shape is one the table does not allow.
 
-    def __init__(self, code: str) -> None:
-        super().__init__(f"gaps.toml: {code} guards is not an array of titles")
+    The message carries the shape that was refused, because a reader sent to the `guards` array by
+    a row whose defect is a missing `owner` repairs the wrong thing.
+    """
+
+    def __init__(self, code: str, shape: str) -> None:
+        super().__init__(f"gaps.toml: {code} {shape}")
         self.code = code
+        self.shape = shape
 
 
 class GapRecord(TypedDict, total=False):
@@ -68,9 +73,12 @@ def parse_table(text: str) -> tuple[dict[str, GapRecord], dict[str, str]]:
     prefixes = table.pop("family", {})
     for code, row in table.items():
         if not isinstance(row, dict):
-            raise GuardShapeError(code)
-        if set(row) - GapRecord.__annotations__.keys() or "owner" not in row:
-            raise GuardShapeError(code)
+            raise GuardShapeError(code, "is not a record")
+        unknown = sorted(set(row) - GapRecord.__annotations__.keys())
+        if unknown:
+            raise GuardShapeError(code, f"states {unknown[0]!r}, which no record defines")
+        if "owner" not in row:
+            raise GuardShapeError(code, "states no owner")
         if "guards" not in row:
             continue
         guards = row["guards"]
@@ -79,7 +87,7 @@ def parse_table(text: str) -> tuple[dict[str, GapRecord], dict[str, str]]:
             or not guards
             or not all(isinstance(item, str) for item in guards)
         ):
-            raise GuardShapeError(code)
+            raise GuardShapeError(code, "guards is not an array of titles")
         row["guards"] = tuple(guards)
     return table, prefixes
 

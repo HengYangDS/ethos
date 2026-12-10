@@ -258,27 +258,33 @@ def test_a_requirement_without_a_name_is_refused_by_its_spec(
 
 
 def test_a_row_that_is_not_a_record_is_refused_by_its_code() -> None:
-    """A row that is a string, an array or an empty-guarded record fails where the table is read.
+    """A row of any shape the table does not allow fails where the table is read.
 
     Each case would otherwise pass: a string answers `"guards" not in row` as a substring test, an
     array raises `TypeError` from the same test, and an empty array is dropped by a consumer that
     filters on truthiness, so the row would read as guarded while no check reaches it. The last
     three are the same failure one level up: `guarded` is a typo for `guards` that reads as a row
     stating no guard, and a row without `owner` reaches a check that names it as a `KeyError`.
+
+    Every case also pins the shape its message names. One message for all of them reads as a
+    complaint about `guards` while three of the rows have no `guards` at all, so a reader is sent
+    to repair the wrong field.
     """
-    for name, body in (
-        ("string_row", '"plain string"'),
-        ("array_row", '["owner"]'),
-        ("empty_guards", '{ owner = "ethos", guards = [] }'),
-        ("scalar_guards", '{ owner = "ethos", guards = "A Title" }'),
-        ("table_guards", '{ owner = "ethos", guards = { title = "A Title" } }'),
-        ("mixed_guards", '{ owner = "ethos", guards = ["A Title", 3] }'),
-        ("misspelt_guards", '{ owner = "ethos", guarded = ["A Title"] }'),
-        ("unknown_key", '{ owner = "ethos", guard = ["A Title"] }'),
-        ("no_owner", '{ meaning = "m" }'),
+    for name, body, shape in (
+        ("string_row", '"plain string"', "is not a record"),
+        ("array_row", '["owner"]', "is not a record"),
+        ("empty_guards", '{ owner = "ethos", guards = [] }', "guards is not an array of titles"),
+        ("scalar_guards", '{ owner = "ethos", guards = "A Title" }', "guards is not an array"),
+        ("table_guards", '{ owner = "ethos", guards = { title = "A Title" } }', "not an array"),
+        ("mixed_guards", '{ owner = "ethos", guards = ["A Title", 3] }', "not an array"),
+        ("misspelt_guards", '{ owner = "ethos", guarded = ["A Title"] }', "states 'guarded'"),
+        ("unknown_key", '{ owner = "ethos", guard = ["A Title"] }', "states 'guard'"),
+        ("no_owner", '{ meaning = "m" }', "states no owner"),
     ):
-        with pytest.raises(GuardShapeError, match=name):
+        with pytest.raises(GuardShapeError) as refused:
             parse_table(f"{name} = {body}\n")
+        assert refused.value.code == name
+        assert shape in str(refused.value)
 
 
 def test_a_well_formed_row_reads_as_its_record() -> None:

@@ -140,18 +140,40 @@ _PROCESS_TABLE_CASES = frozenset(
 )
 
 
+def _is_process_table_marker(node: ast.expr) -> bool:
+    """Whether one decorator or `pytestmark` value is the marker, called or bare."""
+    inner = node.func if isinstance(node, ast.Call) else node
+    return isinstance(inner, ast.Attribute) and inner.attr == "host_process_table"
+
+
+def _module_marks_process_table(tree: ast.Module) -> bool:
+    """Whether the module assigns `pytestmark` the marker, which marks every case it collects."""
+    for node in tree.body:
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if not any(isinstance(item, ast.Name) and item.id == "pytestmark" for item in targets):
+            continue
+        values = node.value.elts if isinstance(node.value, (ast.List, ast.Tuple)) else [node.value]
+        if any(ast.walk(value) and _is_process_table_marker(value) for value in values):
+            return True
+    return False
+
+
 def _marked_process_table_cases() -> set[tuple[str, str]]:
-    """Every case whose decorators carry `pytest.mark.host_process_table`, as (path, name)."""
+    """Every case the marker reaches, as (path, name), in either marker form."""
     marked: set[tuple[str, str]] = set()
     for path in (ROOT / "tests").rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        module_wide = _module_marks_process_table(tree)
+        relative = path.relative_to(ROOT).as_posix()
+        for node in ast.walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            if any(
-                isinstance(item, ast.Attribute) and item.attr == "host_process_table"
-                for item in node.decorator_list
-            ):
-                marked.add((path.relative_to(ROOT).as_posix(), node.name))
+            if module_wide and not node.name.startswith("test"):
+                continue
+            if module_wide or any(map(_is_process_table_marker, node.decorator_list)):
+                marked.add((relative, node.name))
     return marked
 
 

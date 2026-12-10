@@ -203,6 +203,28 @@ def test_every_guarded_requirement_exists_and_a_test_names_every_guarding_code()
     assert _guard_gaps(rows, holders, tests) == []
 
 
+def test_a_requirement_without_a_name_is_refused_by_its_spec(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A renamed `name` field is one named cause, not a long list of unknown titles."""
+    monkeypatch.setattr(openspec_cli, "openspec_base_command", lambda **_options: ("openspec",))
+    answers = iter(
+        (
+            {"specs": [{"id": "alpha"}, {"id": "beta"}]},
+            {"requirements": [{"name": "Known Requirement"}, {"name": ""}]},
+            {"requirements": [{"name": "Shared Requirement"}]},
+        )
+    )
+    monkeypatch.setattr(
+        openspec_cli, "run_json", lambda *_args, **_options: {"json": next(answers)}
+    )
+
+    holders, unnamed = _accepted_requirement_holders()
+
+    assert unnamed == ["alpha"]
+    assert holders == {"Known Requirement": {"alpha"}, "Shared Requirement": {"beta"}}
+
+
 def test_the_guard_check_refuses_an_unknown_or_ambiguous_title_and_an_untested_code() -> None:
     rows = {
         "a_code": ("Known Requirement", "Missing Requirement"),
@@ -252,6 +274,8 @@ def test_a_row_handed_to_a_reader_is_its_own_copy() -> None:
     assert repair_for("candidate_base_stale:x").startswith("ethos lane refresh-base")
     guarded = record("plan_not_admitted")
     assert guarded is not None
+    # The loader coerces the table's array to a tuple; this pins that contract beside the copy one.
+    assert isinstance(guarded["guards"], tuple)
     before = records()["plan_not_admitted"]["guards"]
     guarded["guards"] = (*before, "Not An Accepted Requirement")
     assert records()["plan_not_admitted"]["guards"] == before

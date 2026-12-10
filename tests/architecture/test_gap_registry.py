@@ -141,17 +141,18 @@ def test_every_registered_code_occurs_or_is_declared_reserved() -> None:
     assert absent == [], absent[:20]
 
 
-def _accepted_requirement_holders() -> tuple[dict[str, set[str]], list[str]]:
-    """Each accepted requirement's title and the spec that carries it, read through OpenSpec's JSON.
+def _accepted_requirement_holders() -> tuple[dict[str, list[str]], list[str]]:
+    """Each accepted requirement's title and every occurrence of it, read through OpenSpec's JSON.
 
-    A title carried by two specs cannot say which requirement a row guards, so the holder set is
-    kept. A requirement with no `name` is refused by its spec: folded into `""` it would match no
+    A title is kept once per requirement that carries it, not once per spec, so a duplicate inside
+    one spec is refused as well: two requirements sharing a title cannot say which one a row guards.
+    A requirement with no `name` is refused by its spec, once: folded into `""` it would match no
     guard and only lengthen the unknown list, leaving the one cause unread.
     """
     command = openspec_cli.openspec_base_command(execution_probe=False)
     assert command is not None, "the official OpenSpec CLI is required to read a requirement title"
     listed = openspec_cli.run_json(ROOT, command, ("list", "--specs", "--json"))["json"]
-    holders: dict[str, set[str]] = {}
+    holders: dict[str, list[str]] = {}
     unnamed: list[str] = []
     for spec in listed.get("specs") or ():
         shown = openspec_cli.run_json(
@@ -160,16 +161,16 @@ def _accepted_requirement_holders() -> tuple[dict[str, set[str]], list[str]]:
         for item in shown["json"].get("requirements") or ():
             name = str(item.get("name") or "")
             if name:
-                holders.setdefault(name, set()).add(str(spec["id"]))
-            else:
+                holders.setdefault(name, []).append(str(spec["id"]))
+            elif str(spec["id"]) not in unnamed:
                 unnamed.append(str(spec["id"]))
     return holders, unnamed
 
 
 def _guard_gaps(
-    rows: dict[str, tuple[str, ...]], holders: dict[str, set[str]], tests: str
+    rows: dict[str, tuple[str, ...]], holders: dict[str, list[str]], tests: str
 ) -> list[str]:
-    """A guarded title that no spec or two specs carry, or a guarding code that no test names.
+    """A guarded title that no requirement carries, one more than one carries, or an untested code.
 
     A test names a code only as a whole identifier: `proof_plan_not_admitted` does not name
     `plan_not_admitted`.
@@ -198,7 +199,7 @@ def test_every_guarded_requirement_exists_and_a_test_names_every_guarding_code()
     """
     rows = {code: row["guards"] for code, row in records().items() if row.get("guards")}
     holders, unnamed = _accepted_requirement_holders()
-    assert unnamed == [], "a requirement carries no name"
+    assert unnamed == [], unnamed
     tests = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "tests").rglob("*.py"))
     assert _guard_gaps(rows, holders, tests) == []
 
@@ -222,7 +223,7 @@ def test_a_requirement_without_a_name_is_refused_by_its_spec(
     holders, unnamed = _accepted_requirement_holders()
 
     assert unnamed == ["alpha"]
-    assert holders == {"Known Requirement": {"alpha"}, "Shared Requirement": {"beta"}}
+    assert holders == {"Known Requirement": ["alpha"], "Shared Requirement": ["beta"]}
 
 
 def test_the_guard_check_refuses_an_unknown_or_ambiguous_title_and_an_untested_code() -> None:
@@ -230,7 +231,10 @@ def test_the_guard_check_refuses_an_unknown_or_ambiguous_title_and_an_untested_c
         "a_code": ("Known Requirement", "Missing Requirement"),
         "b_code": ("Shared Requirement",),
     }
-    holders = {"Known Requirement": {"alpha"}, "Shared Requirement": {"alpha", "beta"}}
+    holders = {
+        "Known Requirement": ["alpha"],
+        "Shared Requirement": ["alpha", "beta"],
+    }
     assert _guard_gaps(rows, holders, '"a_code:x" and "the_b_code"') == [
         "a_code:Missing Requirement",
         "b_code:ambiguous:Shared Requirement",

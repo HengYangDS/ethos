@@ -132,4 +132,18 @@ def remediation_for_gaps(gaps: tuple[str, ...] | list[str]) -> list[dict[str, ob
                     ),
                 }
             )
+        elif gap.startswith("quality_obligation_unproven:"):
+            axis = gap.partition(":")[2]
+            hints.append(
+                {
+                    "gap": gap,
+                    "kind": "quality_obligation_unproven",
+                    "next_action": (
+                        f"read data.quality_obligation_detail.{axis}.unclaimed for the subjects "
+                        f"that the {axis} evidence did not claim, make that evidence measure them "
+                        "(for the behavior axis, the coverage source its test run declares), then "
+                        "rerun the proof"
+                    ),
+                }
+            )
     return hints

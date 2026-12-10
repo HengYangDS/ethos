@@ -49,6 +49,7 @@ from ethos.contracts.semantic import canonical_json_digest
 from ethos.contracts.value import mutable_json
 from ethos.contracts.verdict import execution_succeeded
 from ethos.contracts.verdict import report_verdict
+from ethos.repository.policy.quality.obligations import quality_obligation_detail
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -246,14 +247,14 @@ def issue_proof_attestation(root: Path, payload: Mapping[str, object]) -> Attest
     ):
         raise refusal(*gaps)
     checks_pass = all(execution_succeeded(check) for check in normalized)
-    if quality_gaps := policy.result_gaps(
-        normalized, source_tree=str(plan.facts.get("tree") or "")
-    ):
+    source_tree = str(plan.facts.get("tree") or "")
+    if quality_gaps := policy.result_gaps(normalized, source_tree=source_tree):
         artifact = write_proof_artifact(local_state_root(root), head, normalized)
         declared = report_verdict({"verdict": verdict})
         refused = Outcome.of(declared, *required_gaps, *quality_gaps).combine(
             gate_outcome(normalized)
         )
+        detail = quality_obligation_detail(plan.policy, normalized, source_tree=source_tree)
         raise OutcomeError(
             refused,
             message=quality_gaps[0],
@@ -261,6 +262,7 @@ def issue_proof_attestation(root: Path, payload: Mapping[str, object]) -> Attest
                 "required_gaps": list(refused.gaps),
                 "artifact_reference": artifact,
                 "proof_attestation_selected": False,
+                **({"quality_obligation_detail": detail} if detail else {}),
             },
         )
     if verdict == "pass" and (required_gaps or not checks_pass):

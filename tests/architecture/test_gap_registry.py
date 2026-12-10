@@ -158,17 +158,21 @@ def _accepted_requirement_holders() -> tuple[dict[str, list[str]], list[str]]:
     assert (listed["exit_code"], listed["parse_error"]) == (0, ""), listed
     holders: dict[str, list[str]] = {}
     unnamed: list[str] = []
+    # One `show` for each spec rather than one batch: `run_json_batch` admits only the read shapes
+    # its own governance observation consumes, and `show --type spec` is not among them (only
+    # `--type change`), so widening it is a product change of its own. The cost was measured on
+    # this repository: twelve specs, 0.10 s each, 1.25 s in all. A repository where it grows past
+    # a few seconds is where that read shape earns its place.
     for spec in listed["json"].get("specs") or ():
-        shown = openspec_cli.run_json(
-            ROOT, command, ("show", spec["id"], "--type", "spec", "--json")
-        )
+        spec_id = str(spec["id"])
+        shown = openspec_cli.run_json(ROOT, command, ("show", spec_id, "--type", "spec", "--json"))
         assert (shown["exit_code"], shown["parse_error"]) == (0, ""), shown
         for item in shown["json"].get("requirements") or ():
             name = str(item.get("name") or "")
             if name:
-                holders.setdefault(name, []).append(str(spec["id"]))
-            elif str(spec["id"]) not in unnamed:
-                unnamed.append(str(spec["id"]))
+                holders.setdefault(name, []).append(spec_id)
+            elif spec_id not in unnamed:
+                unnamed.append(spec_id)
     return holders, unnamed
 
 
@@ -193,16 +197,27 @@ def _guard_gaps(
     return sorted(unknown + untested)
 
 
+def _test_corpus_files() -> list[Path]:
+    """Every test file but this one: it names codes only to read the table."""
+    return [
+        path
+        for path in sorted((ROOT / "tests").rglob("*.py"))
+        if path.resolve() != Path(__file__).resolve()
+    ]
+
+
 def test_every_guarded_requirement_exists_and_a_test_names_every_guarding_code() -> None:
     """Test (4): `guards` names accepted requirements, and a test file names each guarding code.
 
     A test file that names a code is a floor; it does not show that a test observes the refusal.
+    This file is left out of the corpus: it names codes only to read the table, so counting it
+    would let a newly guarded code pass on the strength of the check that asks about it.
     """
     rows = {code: row["guards"] for code, row in records().items() if row.get("guards")}
     holders, unnamed = _accepted_requirement_holders()
     assert unnamed == [], unnamed
-    tests = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "tests").rglob("*.py"))
-    assert _guard_gaps(rows, holders, tests) == []
+    corpus = "\n".join(path.read_text(encoding="utf-8") for path in _test_corpus_files())
+    assert _guard_gaps(rows, holders, corpus) == []
 
 
 def test_a_requirement_without_a_name_is_refused_by_its_spec(
@@ -238,6 +253,19 @@ def test_a_requirement_without_a_name_is_refused_by_its_spec(
         "Known Requirement": ["alpha", "beta"],
         "Shared Requirement": ["beta", "beta"],
     }
+
+
+def test_this_file_is_not_part_of_the_corpus_it_searches() -> None:
+    """A code this module names only to read the table does not count as a test that names it.
+
+    Without this, a newly guarded code would pass on the strength of the very check that asks
+    whether any test names it. The check cannot tell a code a case observes from one this file
+    prints, so the module leaves itself out; this pins that it does.
+    """
+    searched = {path.resolve() for path in _test_corpus_files()}
+    assert Path(__file__).resolve() not in searched
+    # The file is read by the other tests, so the corpus is not empty for a reason of its own.
+    assert searched
 
 
 def test_the_guard_check_refuses_an_unknown_title_and_an_untested_code() -> None:

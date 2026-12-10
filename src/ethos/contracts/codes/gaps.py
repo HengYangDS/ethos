@@ -9,6 +9,14 @@ from typing import TypedDict
 _CODE = re.compile(r"[a-z][a-z0-9_]*\Z")
 
 
+class GuardShapeError(ValueError):
+    """A registry row states `guards` in a shape the table does not allow."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(f"gaps.toml: {code} guards is not an array of titles")
+        self.code = code
+
+
 class GapRecord(TypedDict, total=False):
     """One registered code: its owner package and the facts its row states."""
 
@@ -36,13 +44,25 @@ def code_shaped(code: str) -> bool:
 
 @lru_cache(maxsize=1)
 def _registry() -> tuple[dict[str, GapRecord], dict[str, str]]:
-    """Read the packaged table once: its code rows and its family prefixes."""
+    """Read the packaged table once: its code rows and its family prefixes.
+
+    `guards` is read here, not in the check that consumes it: a scalar or an inline table in the
+    row would otherwise become a tuple of its characters or its keys, and the only symptom would
+    be a long list of unknown titles from an architecture test instead of a refusal naming the
+    row. The refusal is a `ValueError` because this module is the registry's reader and has no
+    caller that turns a gap into a verdict; the architecture test that reads the table is where a
+    malformed row has to fail.
+    """
     text = resources.files(__package__).joinpath("gaps.toml").read_text(encoding="utf-8")
     table = tomllib.loads(text)
     prefixes = table.pop("family", {})
-    for row in table.values():
-        if "guards" in row:
-            row["guards"] = tuple(row["guards"])
+    for code, row in table.items():
+        if "guards" not in row:
+            continue
+        guards = row["guards"]
+        if not isinstance(guards, list) or not all(isinstance(item, str) for item in guards):
+            raise GuardShapeError(code)
+        row["guards"] = tuple(guards)
     return table, prefixes
 
 

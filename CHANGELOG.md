@@ -14,6 +14,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- A known-defect entry is added: a Node package supply whose lock differs from the repository's is
+  reported as a missing OpenSpec CLI, because the OpenSpec adapter catches the resolver's refusal
+  as a `ValueError`. The entry names the cause, the mechanism and the workaround; the repair is
+  separate work.
 - The repository paradigm no longer restricts which license a governed repository grants. It
   names the license by one declared SPDX expression of SPDX License List or `LicenseRef-`
   identifiers, the `license` of `[project]` in `pyproject.toml`, else of `package.json`, else

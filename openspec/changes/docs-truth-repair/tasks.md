@@ -13,7 +13,7 @@
 
 ## 3. Verification
 
-- [ ] 3.1 The four docs gates pass at the lane head, run from the lane's source. Done when
+- [x] 3.1 The four docs gates pass at the lane head, run from the lane's source. Done when
       `docs-registry`, `markdown-links`, `markdown-lint` and `prose` each report pass on the
       committed head.
 - [ ] 3.2 The whole change has an independent review before its archive, by a reviewer that has

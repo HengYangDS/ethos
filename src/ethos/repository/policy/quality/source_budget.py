@@ -2,7 +2,7 @@
 
 import math
 import tomllib
-from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import Annotated
 from typing import Literal
 from typing import cast
@@ -15,8 +15,11 @@ from pydantic import model_validator
 
 from ethos.normalization.coercion import required_mapping
 from ethos.normalization.coercion import required_sequence
+from ethos.repository.policy.quality.format_selection import POLICY_PATH
 
-POLICY_PATH = Path(".config/checks/format-selection/policy.toml")
+if TYPE_CHECKING:
+    from pathlib import Path
+
 PYTHON_CATEGORIES = ("python_product", "python_tests", "python_tools", "python_other")
 AGGREGATE_TOTALS = ("python_total", "global_total")
 

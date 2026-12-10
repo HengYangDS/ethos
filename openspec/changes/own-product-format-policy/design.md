@@ -34,14 +34,14 @@ data.
 ## Decisions
 
 1. **The package manifest decides, as it does for the gate policy.** The running-product rule
-   moves from `gate_policy.py` to `repository/release/resources.py`, beside `canonical_resource`,
-   as a function of the manifest bytes, so the gate policy can keep reading them at its tree
-   reference and the format readers from the worktree. Alternatives: comparing the repository's
-   policy bytes with the shipped copy holds only while the runtime was built from the same policy,
-   so a lane that edits the policy would still be refused; moving the product's policy to a
-   product-only path would make ETHOS an adopter with an empty increment, but would change the
-   wheel projection and every reader of the path, and would judge ETHOS's lanes by the runtime's
-   older copy instead of their own.
+   moves from `gate_policy.py` to `repository/release/identity.py`, which owns product and
+   distribution identity, as a function of the manifest bytes, so the gate policy can keep reading
+   them at its tree reference and the format readers from the worktree. Alternatives: comparing
+   the repository's policy bytes with the shipped copy holds only while the runtime was built from
+   the same policy, so a lane that edits the policy would still be refused; moving the product's
+   policy to a product-only path would make ETHOS an adopter with an empty increment, but would
+   change the wheel projection and every reader of the path, and would judge ETHOS's lanes by the
+   runtime's older copy instead of their own.
 2. **One function selects the governing policy.** `format_selection.py` gains a function that
    returns the repository's own file when its manifest declares the running distribution, else
    the shipped resource; the five readers call it instead of `canonical_resource`. `_carriers`

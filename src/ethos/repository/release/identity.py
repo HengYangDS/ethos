@@ -1,15 +1,18 @@
 """Product, distribution, source, and package build identity."""
 
 import json
+import tomllib
 import zipfile
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 from typing import cast
 
+from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion
 from packaging.version import Version
 
+import ethos
 from ethos.contracts.outcome import refusal
 from ethos.contracts.outcome import refuse
 
@@ -55,6 +58,15 @@ def product_version_from_text(raw: str) -> str:
     if raw != f"{value}\n" or value != _canonical_semver(value):
         refuse(f"product_version_invalid:{load_repository_paradigm().release.version_file}")
     return value
+
+
+def declares_running_product(manifest: bytes | None) -> bool:
+    """A package manifest that names the running distribution belongs to a tree that builds it."""
+    try:
+        project = tomllib.loads((manifest or b"").decode())
+        return canonicalize_name(project["project"]["name"]) == canonicalize_name(ethos.__name__)
+    except KeyError, TypeError, UnicodeError, tomllib.TOMLDecodeError:
+        return False
 
 
 def build_identity(

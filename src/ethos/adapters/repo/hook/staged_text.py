@@ -19,9 +19,8 @@ from ethos.repository.paradigm.packages import PACKAGE_MARKER
 from ethos.repository.paradigm.packages import opens_with_docstring
 from ethos.repository.paradigm.parameters import seconds
 from ethos.repository.paradigm.text_layout import text_layout_violation
-from ethos.repository.policy.quality.format_selection import POLICY_PATH
 from ethos.repository.policy.quality.format_selection import canonical_text_paths
-from ethos.repository.release.resources import canonical_resource
+from ethos.repository.policy.quality.format_selection import governing_policy
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -31,9 +30,8 @@ if TYPE_CHECKING:
 def check_staged_text(root: Path, *, index_env: Mapping[str, str] | None = None) -> None:
     """Refuse the first staged authored file whose index blob breaks its layout rule.
 
-    The canonical-text rows come from the shipped policy: under an installed runtime the product's
-    own repository keeps a full policy file that is not a byte-bound carrier increment. A staged
-    file under a record root that a profile declares is new or changed, so it is judged.
+    The canonical-text rows come from the policy that governs the repository. A staged file under a
+    record root that a profile declares is new or changed, so it is judged.
     """
     paradigm = load_repository_paradigm()
     staged = tuple(
@@ -43,7 +41,7 @@ def check_staged_text(root: Path, *, index_env: Mapping[str, str] | None = None)
     )
     if not staged:
         return
-    canonical = canonical_text_paths(staged, canonical_resource(POLICY_PATH.as_posix()))
+    canonical = canonical_text_paths(staged, governing_policy(root))
     # A reporting obligation is the audit's to name; the hook refuses only an armed one.
     markers = paradigm.armed(PACKAGE_DOCSTRING)
     for path in sorted(set(staged) - paradigm_received_paths(root, staged)):

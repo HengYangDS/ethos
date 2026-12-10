@@ -21,6 +21,7 @@ from ethos.repository.policy.projections import projection_relations
 from ethos.repository.policy.quality.format_selection import POLICY_PATH
 from ethos.repository.policy.quality.format_selection import audit
 from ethos.repository.policy.quality.format_selection import declared_paths
+from ethos.repository.policy.quality.format_selection import governing_policy
 from ethos.repository.policy.quality.format_selection import repository_carriers
 from ethos.repository.policy.quality.source_budget import policy_for_root
 from ethos.repository.policy.quality.tool_configuration import native_tool_configuration
@@ -134,7 +135,7 @@ def authored_text_files(root: Path, files: Sequence[str]) -> tuple[str, ...]:
     A path that Git's own reading marks received keeps its bytes unread, as before the join
     read the worktree's marks: a mark that only the Git directory gives adds no refusal.
     """
-    policy = tomllib.loads(canonical_resource(POLICY_PATH.as_posix()).read_text(encoding="utf-8"))
+    policy = tomllib.loads(governing_policy(root).read_text(encoding="utf-8"))
     extensions = {extension for item in policy["format"] for extension in item["extensions"]}
     ownership = format_ownership(root, tuple(files))
     preserved = received_paths(root, tuple(files)) | {
@@ -190,9 +191,9 @@ def authored_text_report(root: Path, files: Sequence[str]) -> dict[str, object]:
 
 
 def format_ownership(root: Path, paths: tuple[str, ...]) -> CarrierAudit:
-    """Join the shipped format ownership with the repository's byte-bound carriers once."""
-    product = canonical_resource(POLICY_PATH.as_posix())
-    return audit(root, paths=paths, configuration=product, carriers=_carriers(root, product))
+    """Join the governing format ownership with the repository's byte-bound carriers once."""
+    policy = governing_policy(root)
+    return audit(root, paths=paths, configuration=policy, carriers=_carriers(root, policy))
 
 
 def paradigm_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
@@ -202,17 +203,17 @@ def paradigm_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
     carriers freeze theirs. An invalid carrier increment freezes nothing; its gate reports it.
     """
     try:
-        carriers = _carriers(root, canonical_resource(POLICY_PATH.as_posix()))
+        carriers = _carriers(root, governing_policy(root))
     except OSError, ValueError:
         carriers = ()
     return received_paths(root, paths) | declared_paths(paths, carriers)
 
 
-def _carriers(root: Path, product: Path) -> tuple[OwnerDeclaration, ...]:
-    """Read the repository's own byte-bound carriers, which the shipped policy never declares."""
+def _carriers(root: Path, policy: Path) -> tuple[OwnerDeclaration, ...]:
+    """Read the repository's carrier increment; a repository judged by its own policy has none."""
     increment = root / POLICY_PATH
     owned = increment.is_file() or increment.is_symlink()
-    if not owned or increment.resolve() == product.resolve():
+    if not owned or increment.resolve() == policy.resolve():
         return ()
     return tuple(repository_carriers(root, gate_ids=_proof_gate_ids(root)))
 

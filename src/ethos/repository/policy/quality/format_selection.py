@@ -10,6 +10,8 @@ from typing import TypeGuard
 from typing import cast
 
 from ethos.repository.policy.projections import observe_projections
+from ethos.repository.release.identity import declares_running_product
+from ethos.repository.release.resources import canonical_resource
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -173,6 +175,19 @@ def declared_paths(
     """Return the paths that any of the declarations selects."""
     selected = tuple(declarations)
     return frozenset(path for path in paths if any(_owner_matches(path, item) for item in selected))
+
+
+def governing_policy(root: Path) -> Path:
+    """Select the policy that judges a repository under any runtime.
+
+    A tree that builds the running product is judged by its own policy; any other repository by
+    the shipped one, beside which its own file is only an increment of byte-bound carriers.
+    """
+    try:
+        own = declares_running_product((root / "pyproject.toml").read_bytes())
+    except OSError:
+        own = False
+    return root / POLICY_PATH if own else canonical_resource(POLICY_PATH.as_posix())
 
 
 def repository_carriers(root: Path, *, gate_ids: frozenset[str]) -> list[OwnerDeclaration]:

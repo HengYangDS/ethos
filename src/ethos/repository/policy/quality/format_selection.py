@@ -177,17 +177,37 @@ def declared_paths(
     return frozenset(path for path in paths if any(_owner_matches(path, item) for item in selected))
 
 
-def governing_policy(root: Path) -> Path:
-    """Select the policy that judges a repository under any runtime.
+def governing_root(root: Path) -> Path:
+    """Name the root whose format policy judges a repository under any runtime.
 
-    A tree that builds the running product is judged by its own policy; any other repository by
-    the shipped one, beside which its own file is only an increment of byte-bound carriers.
+    A tree whose manifest names the running product and that holds its own policy is judged by
+    that policy; any other repository by the shipped one, beside which its own file is only an
+    increment of byte-bound carriers. As for the gate policy, a link or a file that resolves
+    outside the tree never makes it the product.
     """
+    manifest = root / "pyproject.toml"
     try:
-        own = declares_running_product((root / "pyproject.toml").read_bytes())
+        own = (
+            _regular_inside(root, root / POLICY_PATH)
+            and _regular_inside(root, manifest)
+            and declares_running_product(manifest.read_bytes())
+        )
     except OSError:
         own = False
-    return root / POLICY_PATH if own else canonical_resource(POLICY_PATH.as_posix())
+    return root if own else canonical_resource()
+
+
+def governing_policy(root: Path) -> Path:
+    """Select the format policy file of the repository's governing root."""
+    return governing_root(root) / POLICY_PATH
+
+
+def _regular_inside(root: Path, path: Path) -> bool:
+    try:
+        resolved = path.resolve(strict=True)
+    except OSError, RuntimeError:
+        return False
+    return not path.is_symlink() and resolved.is_relative_to(root.resolve()) and resolved.is_file()
 
 
 def repository_carriers(root: Path, *, gate_ids: frozenset[str]) -> list[OwnerDeclaration]:

@@ -61,7 +61,7 @@ def product_version_from_text(raw: str) -> str:
 
 
 def declares_running_product(manifest: bytes | None) -> bool:
-    """A package manifest that names the running distribution belongs to a tree that builds it."""
+    """A package manifest whose project is the running product's package builds that product."""
     try:
         project = tomllib.loads((manifest or b"").decode())
         return canonicalize_name(project["project"]["name"]) == canonicalize_name(ethos.__name__)

@@ -33,6 +33,19 @@
 - [x] 3.2 `openspec validate --all --strict` reports 66 passed, 0 failed for this Change, and the
       lane's formatter reports no diff on the committed paths.
 
+## 4. Answer the model review of the lane head
+
+- [x] 4.1 `tests/architecture/test_pytest_configuration.py` pins the seven marked cases as
+      `(file, test)` pairs and reads every test file's decorators, so a case that gains or loses
+      `host_process_table` fails the suite until the set is edited with it. Removing one marker in a
+      scratch copy made the check name the one missing case (2026-12-10).
+- [x] 4.2 `tests/architecture/test_gap_registry.py` keeps each accepted title with the specs that
+      carry it: a guarded title that two specs carry is refused as `ambiguous`, and a requirement
+      with no name is refused by its spec instead of folding into `""`. The copy test rebinds a
+      handed row's `guards` and reads the registry unchanged instead of asserting its container.
+- [x] 4.3 `tests/unit/cli/land/publication/test_effect.py` asserts the release-tag refusal's whole
+      `required_gaps` list, five gaps, instead of its first. The three files pass: 35 passed.
+
 ## Workflow follow-up
 
 - Take the independent review of the whole lane head after this Change's code is in it, then run the

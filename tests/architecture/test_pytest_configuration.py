@@ -1,5 +1,6 @@
 """ETHOS's native pytest and coverage configuration keeps the suite's obligations."""
 
+import ast
 import json
 import os
 import sys
@@ -117,6 +118,48 @@ def test_a_test_repository_commits_without_background_maintenance(
     ]
     assert started
     assert [argv for argv in started if "maintenance" in argv] == []
+
+
+# The cases that prove the host's real process table. `tests/conftest.py` binds that table empty
+# for every other case; one that needed the real table without the marker still passes on the empty
+# listing, and no static check can tell that from the code. Pinning the set here makes adding or
+# removing one a deliberate edit beside that fixture, whose docstring states the obligation.
+_EXIT = "tests/unit/adapters/repo/hook/test_exit.py"
+_RETIREMENT = "tests/unit/adapters/repo/runtime/test_retirement.py"
+_LISTING = "tests/unit/adapters/repo/runtime/test_retirement_listing.py"
+_PROCESS_TABLE_CASES = frozenset(
+    {
+        (_EXIT, "test_a_running_process_that_uses_the_runtime_blocks_the_exit"),
+        (_RETIREMENT, "test_live_native_process_keeps_generation_until_exit"),
+        (_RETIREMENT, "test_process_observer_resolves_native_authority"),
+        (_RETIREMENT, "test_unknown_operational_observation_defers_cleanup"),
+        (_LISTING, "test_a_failing_process_lister_leaves_consumers_unknown"),
+        (_LISTING, "test_a_host_without_a_process_lister_removes_no_generation"),
+        (_LISTING, "test_a_listing_can_leave_out_one_process"),
+    }
+)
+
+
+def _marked_process_table_cases() -> set[tuple[str, str]]:
+    """Every case whose decorators carry `pytest.mark.host_process_table`, as (path, name)."""
+    marked: set[tuple[str, str]] = set()
+    for path in (ROOT / "tests").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if any(
+                isinstance(item, ast.Attribute) and item.attr == "host_process_table"
+                for item in node.decorator_list
+            ):
+                marked.add((path.relative_to(ROOT).as_posix(), node.name))
+    return marked
+
+
+def test_the_host_process_table_marker_marks_exactly_the_declared_cases() -> None:
+    """One declaration names the cases that read the host's table, and the suite matches it."""
+    declared = tomllib.loads(PYTEST_CONFIG.read_text(encoding="utf-8"))["pytest"]["markers"]
+    assert any(item.startswith("host_process_table:") for item in declared)
+    assert _marked_process_table_cases() == _PROCESS_TABLE_CASES
 
 
 def test_hypothesis_runs_the_reproducible_proof_profile(pytestconfig: pytest.Config) -> None:

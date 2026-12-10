@@ -331,10 +331,17 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
         commitment=None, facts=facts, effect=effect, prior_attestations={}
     )
     refused = publication_execution.apply_remote_publication_effect(root=repo, plan=unproved)
-    # The fixture's tag is also refused at each peer; the authority's gap comes first.
-    assert (refused["verdict"], refused["required_gaps"][:1]) == (
+    # The fixture's tag is also refused at each peer; the authority's gap comes first, and the whole
+    # list is pinned so a gap that silently drops out of the refusal is seen here.
+    assert (refused["verdict"], refused["required_gaps"]) == (
         "block",
-        ["publication_proof_binding_missing"],
+        [
+            "publication_proof_binding_missing",
+            "publication_ref_unavailable:tag:other:refs/tags/v9.9.9",
+            "commit_range_trusted_baseline_required:refs/tags/v9.9.9",
+            "release_tag_immutable",
+            "publication_target_drift:github:refs/tags/v9.9.9",
+        ],
     )
     assert refused["partial_effects"]["applied_peers"] == []
 

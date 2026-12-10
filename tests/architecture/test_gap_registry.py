@@ -144,10 +144,13 @@ def test_every_registered_code_occurs_or_is_declared_reserved() -> None:
 def _accepted_requirement_holders() -> tuple[dict[str, list[str]], list[str]]:
     """Each accepted requirement's title and every occurrence of it, read through OpenSpec's JSON.
 
-    A title is kept once per requirement that carries it, not once per spec, so a duplicate inside
-    one spec is refused as well: two requirements sharing a title cannot say which one a row guards.
-    A requirement with no `name` is refused by its spec, once: folded into `""` it would match no
-    guard and only lengthen the unknown list, leaving the one cause unread.
+    A title is kept once per requirement that carries it, not once per spec, so a title carried by
+    two specs and one carried twice by a single spec are both visible as lists longer than one.
+    Neither is refused today: 62 guarded titles are shared between two specs in the accepted
+    corpus, and binding a row to one requirement is a change to the table, recorded in
+    `due/entry-coverage-at-each-cut.md`. A requirement with no `name` is refused by its spec, once:
+    folded into `""` it would match no guard and only lengthen the unknown list, leaving the one
+    cause unread.
     """
     command = openspec_cli.openspec_base_command(execution_probe=False)
     assert command is not None, "the official OpenSpec CLI is required to read a requirement title"
@@ -237,7 +240,7 @@ def test_a_requirement_without_a_name_is_refused_by_its_spec(
     }
 
 
-def test_the_guard_check_refuses_an_unknown_or_ambiguous_title_and_an_untested_code() -> None:
+def test_the_guard_check_refuses_an_unknown_title_and_an_untested_code() -> None:
     rows = {
         "a_code": ("Known Requirement", "Missing Requirement"),
         "b_code": ("Shared Requirement",),
@@ -250,7 +253,8 @@ def test_the_guard_check_refuses_an_unknown_or_ambiguous_title_and_an_untested_c
         "a_code:Missing Requirement",
         "b_code:untested",
     ]
-    # The shared title is still carried by both specs, which is what a per-spec binding would need.
+    # A shared title is accepted for now; the holders keep both specs, which is what a per-spec
+    # binding would need, and `due/entry-coverage-at-each-cut.md` records the change that adds it.
     assert holders["Shared Requirement"] == ["alpha", "beta"]
 
 
@@ -288,8 +292,11 @@ def test_a_row_handed_to_a_reader_is_its_own_copy() -> None:
     row["repair"] = "changed by one reader"
     records()["candidate_base_stale"]["repair"] = "changed by another"
     assert repair_for("candidate_base_stale:x").startswith("ethos lane refresh-base")
-    # The loader coerces each row's array to a tuple, so a nested value shared through the shallow
-    # copy cannot be changed in place by a reader; every guarded row is checked, not one sample.
+    # One named row anchors the coercion, so a loader that stopped emitting `guards` fails here,
+    # and the sweep then holds every other guarded row to the same contract.
+    anchored = record("plan_not_admitted")
+    assert anchored is not None
+    assert isinstance(anchored["guards"], tuple)
     mutable: list[str] = []
     for code, held in records().items():
         guards: object = held.get("guards")

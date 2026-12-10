@@ -25,6 +25,10 @@ QUALITY_PROVIDERS = {
 
 INTEGRITY_PROVIDER = "provider.source-integrity"
 
+# A refused axis can name hundreds of subjects; the counts carry the size, the sample names a few,
+# and the sizes keep every axis's detail under the result budget's inline entry limit.
+_DETAIL_SUBJECT_SAMPLE = 5
+
 
 def quality_obligation_gaps(
     policy: Mapping[str, object], checks: object, *, source_tree: str
@@ -98,12 +102,16 @@ def _quality_obligations(
             or (valid_expected and observed != declared)
         ):
             gaps.append(f"quality_obligation_unproven:{axis}")
+            unclaimed = sorted(declared - observed)
+            extra = sorted(observed - declared)
             detail[axis] = {
                 "gate": gate_id,
-                "expected": sorted(declared),
-                "observed": sorted(observed),
-                "unclaimed": sorted(declared - observed),
-                "extra": sorted(observed - declared),
+                "declared_subjects": len(declared),
+                "observed_subjects": len(observed),
+                "unclaimed_count": len(unclaimed),
+                "unclaimed": unclaimed[:_DETAIL_SUBJECT_SAMPLE],
+                "extra_count": len(extra),
+                "extra": extra[:_DETAIL_SUBJECT_SAMPLE],
             }
     return tuple(gaps), detail
 

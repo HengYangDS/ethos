@@ -37,6 +37,53 @@ def test_worker_loss(index):
     time.sleep(0.05)
 """
 
+# A case that reaches the guarded call without the marker must fail on an interpreter that strips
+# assertions, which is what `pytest.fail` buys over `assert` and over `refuse()`. pytest refuses to
+# run a whole session under `-O`, so this is asked of the stub itself, in its own interpreter.
+_STRAY_LISTING = """\
+import importlib.util
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+spec = importlib.util.spec_from_file_location("ethos_conftest", root / "tests/conftest.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+stub = getattr(module, "_no_command_output")
+try:
+    stub(root, ("ps", "-axww"))
+except BaseException as failure:
+    print(type(failure).__module__ + "." + type(failure).__name__)
+else:
+    print("returned")
+"""
+
+# The same call, marked and unmarked, in one session: the marker must be the only difference
+# between the empty listing and the host's. Written as one case against the host, this would pass
+# on any interpreter that never loaded the fixture at all, which is every interpreter whose
+# `--rootdir` is not this repository.
+_MARKED_LISTING = """\
+from pathlib import Path
+
+import pytest
+
+from ethos.adapters.repo.runtime import retirement
+
+
+def observe() -> str:
+    return retirement.process_commands(Path("."))
+
+
+def test_an_unmarked_case_reads_the_stub():
+    assert observe() == ""
+
+
+@pytest.mark.host_process_table
+def test_a_marked_case_reads_the_host():
+    assert observe() != ""
+"""
+
 
 def _run_native_pytest(
     tmp_path: Path, case: Path, *, workers: int = 0
@@ -232,6 +279,61 @@ def test_the_host_process_table_marker_marks_exactly_the_declared_cases(tmp_path
         f"marked but undeclared: {undeclared}; declared but unmarked: {uncollected}; "
         f"collected more than once: {repeated}"
     )
+
+
+def test_the_stray_command_guard_fails_rather_than_asserts(tmp_path: Path) -> None:
+    """The stub's refusal survives the interpreter that strips assertions.
+
+    The harness answers one command and fails the case that runs any other, so a case that reaches
+    the process runner without the marker must go red. Written as an assertion `-O` would drop it;
+    written as `refuse()`, whose `OutcomeError` is a `ValueError`, the very callers this guard
+    exists for would absorb it and the case would pass on a command it never meant to run.
+    """
+    probe = tmp_path / "probe.py"
+    probe.write_text(_STRAY_LISTING, encoding="utf-8")
+    result = run_command(
+        tmp_path,
+        (sys.executable, "-O", "-I", str(probe), str(ROOT)),
+        timeout=60,
+        remove_env=("PYTEST_ADDOPTS", "PYTHONPATH"),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    # `pytest.fail`'s own exception, which is not `AssertionError` and is not a `ValueError`.
+    assert result.stdout.strip() == "builtins.Failed", result.stdout
+
+
+def test_the_marker_is_the_only_difference_from_the_stub(tmp_path: Path) -> None:
+    """The marker is the one way to the real observation, and it is a way.
+
+    Without this, a later change that binds the two names unconditionally — or one that never
+    binds them — leaves the seven real readers testing the stub they meant to escape. Both cases
+    run in one session so the marker is the only difference between them, and the session loads
+    this repository's own `conftest.py`, without which neither case would reach the fixture.
+    """
+    (tmp_path / "conftest.py").write_text('pytest_plugins = ["tests.conftest"]\n', encoding="utf-8")
+    case = tmp_path / "test_marker.py"
+    case.write_text(_MARKED_LISTING, encoding="utf-8")
+    result = run_command(
+        tmp_path,
+        (
+            sys.executable,
+            "-m",
+            "pytest",
+            "-c",
+            str(PYTEST_CONFIG),
+            f"--rootdir={tmp_path}",
+            f"--basetemp={tmp_path / 'owned-temp'}",
+            "-o",
+            f"cache_dir={tmp_path / 'cache'}",
+            "--numprocesses=0",
+            "-q",
+            str(case),
+        ),
+        timeout=120,
+        env={"PYTHONPATH": str(ROOT)},
+        remove_env=("PYTEST_ADDOPTS", "PYTEST_XDIST_WORKER", "PYTEST_XDIST_AUTO_NUM_WORKERS"),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_hypothesis_runs_the_reproducible_proof_profile(pytestconfig: pytest.Config) -> None:

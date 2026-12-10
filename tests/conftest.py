@@ -159,7 +159,12 @@ def _hermetic_process_environment(
     listing whether or not it depends on that table. A case marked `host_process_table` keeps the
     product's own call.
     """
-    if not request.node.get_closest_marker("host_process_table"):
+    # The case's own decorator, not one it inherits: `get_closest_marker` also answers a
+    # `pytestmark` on the module or the class, so one line at the top of a file would un-bind the
+    # host table for every case in it, with no case having asked to read the host. Marking is a
+    # case's own decision, which is what the pinning test counts and what the seven real readers in
+    # `test_retirement.py`, `test_retirement_listing.py` and `test_exit.py` each carry.
+    if not any(mark.name == "host_process_table" for mark in request.node.own_markers):
         monkeypatch.setattr(retirement_runtime, "process_listing_command", _no_listing_command)
         monkeypatch.setattr(retirement_runtime, "run_command", _no_command_output)
     git_template = tmp_path / "empty-git-template"

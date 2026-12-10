@@ -3,10 +3,11 @@
 # the name does not say it; `detail` is what a code's colon carries, such as the tag, path or value
 # the refusal names; `repair` is the fixed next step where one exists.
 # `guards` names the accepted requirements the code enforces, as one array of titles; an
-# architecture test refuses a title that no accepted requirement carries, and one that two specs
-# both carry, since a title two specs share cannot say which requirement a row guards. `reserved`
-# marks a declared name that nothing raises yet. A [family] prefix registers every code it begins,
-# for names assembled from parts.
+# architecture test refuses a title that no accepted requirement carries. A title that two specs
+# both carry is not refused yet: 62 guarded titles are shared that way in the accepted corpus, and
+# binding a row to one requirement is a change to this table, recorded in the lane's due notes.
+# `reserved` marks a declared name that nothing raises yet. A [family] prefix registers every code
+# it begins, for names assembled from parts.
 absorbed_by_not_current_authority_head = { owner = "adapters.mutation" }
 absorbed_by_required = { owner = "adapters.mutation" }
 absorbed_ref_conservation_unknown = { owner = "adapters.mutation" }

@@ -14,7 +14,9 @@ unrelated documentation lane fail in the hook exit and activation tests.
 - Read a listed name whose resolution reports a bad descriptor as absent, as a name that does
   not exist or that the observer may not look at is read today. Other host failures keep
   deferring.
-- Add a scenario that states this to the reclamation requirement of `repository-governance`.
+- Add a `repository-governance` requirement that states this, with its own scenario; the
+  reclamation requirement it extends stays as it is, because a second active Change already
+  modifies it.
 - Add a regression that lists a foreign descriptor and expects the reclamation to complete.
 
 ## Capabilities

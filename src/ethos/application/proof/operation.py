@@ -495,7 +495,17 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
         required_gaps=required_gaps,
     )
     if stop is not None:
-        return _with_footprint(stop, repo, observed)
+        return _with_footprint(
+            stop.replace(
+                data={
+                    **stop.data,
+                    "openspec_lifecycle": openspec_lifecycle,
+                    "changed_paths": list(changed_paths),
+                }
+            ),
+            repo,
+            observed,
+        )
     result_state = (
         "proven"
         if verdict == "pass" and options.execute

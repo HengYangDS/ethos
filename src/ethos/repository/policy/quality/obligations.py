@@ -30,21 +30,35 @@ def quality_obligation_gaps(
     policy: Mapping[str, object], checks: object, *, source_tree: str
 ) -> tuple[str, ...]:
     """Keep execution success distinct from evidence for observed code axes."""
+    return _quality_obligations(policy, checks, source_tree=source_tree)[0]
+
+
+def quality_obligation_detail(
+    policy: Mapping[str, object], checks: object, *, source_tree: str
+) -> dict[str, object]:
+    """Name, for each unproven axis, the subjects its evidence did not claim."""
+    return _quality_obligations(policy, checks, source_tree=source_tree)[1]
+
+
+def _quality_obligations(
+    policy: Mapping[str, object], checks: object, *, source_tree: str
+) -> tuple[tuple[str, ...], dict[str, object]]:
+    """Return the unproven code axes, and per axis what its evidence left unclaimed."""
     owner = policy.get("owner")
     if not isinstance(owner, Mapping):
-        return ()
+        return (), {}
     integrity_gaps = source_integrity_gaps(policy, checks, source_tree=source_tree)
     version = owner.get("quality_floor_version")
     if version is None:
-        return integrity_gaps
+        return integrity_gaps, {}
     if version not in (1, 2):
-        return (f"quality_floor_version_unsupported:{version}",)
+        return (f"quality_floor_version_unsupported:{version}",), {}
     axes = owner.get("code_correctness_map")
     if not isinstance(axes, Mapping) or not axes:
-        return integrity_gaps
+        return integrity_gaps, {}
     gates = policy.get("gates")
     if not isinstance(gates, (list, tuple)) or not isinstance(checks, (list, tuple)):
-        return tuple(f"quality_obligation_unproven:{axis}" for axis in axes)
+        return tuple(f"quality_obligation_unproven:{axis}" for axis in axes), {}
     by_check = {
         check.get("action_id"): check
         for check in checks
@@ -52,6 +66,7 @@ def quality_obligation_gaps(
     }
     subjects = owner.get("quality_subjects")
     gaps: list[str] = list(integrity_gaps)
+    detail: dict[str, object] = {}
     for axis, gate_id in axes.items():
         expected = subjects.get(axis) if isinstance(subjects, Mapping) else None
         valid_expected = (
@@ -74,13 +89,23 @@ def quality_obligation_gaps(
             for gate in selected
         ]
         observed = {path for paths in observations for path in paths}
+        declared = (
+            {str(path) for path in expected} if isinstance(expected, (list, tuple)) else set()
+        )
         if (
             not any(gate.get("id") == gate_id for gate in selected)
             or any(not paths for paths in observations)
-            or (valid_expected and observed != set(expected))
+            or (valid_expected and observed != declared)
         ):
             gaps.append(f"quality_obligation_unproven:{axis}")
-    return tuple(gaps)
+            detail[axis] = {
+                "gate": gate_id,
+                "expected": sorted(declared),
+                "observed": sorted(observed),
+                "unclaimed": sorted(declared - observed),
+                "extra": sorted(observed - declared),
+            }
+    return tuple(gaps), detail
 
 
 def _quality_axis_gates(

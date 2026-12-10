@@ -317,8 +317,18 @@ def test_a_family_that_is_not_a_table_of_names_is_refused() -> None:
 
 
 def test_an_empty_family_prefix_is_refused() -> None:
-    """`""` matches every code through `startswith`, so the unregistered check would always pass."""
-    for body in ('family = { "" = "any" }\n', 'family = { pre = "" }\n'):
+    """A blank prefix matches every code through `startswith`, so the unregistered check would pass.
+
+    The spaced cases are the `strip` in `_read_family`, not the empty-string case: without them a
+    reversion to `prefix` and `meaning` truthiness alone would leave the suite green while
+    `family = { " " = "any" }` turned `registered()` into an unconditional pass again.
+    """
+    for body in (
+        'family = { "" = "any" }\n',
+        'family = { pre = "" }\n',
+        'family = { " " = "any" }\n',
+        'family = { pre = "  " }\n',
+    ):
         with pytest.raises(GuardShapeError) as refused:
             parse_table(body)
         assert refused.value.code == "family"

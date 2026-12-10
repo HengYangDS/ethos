@@ -1,10 +1,7 @@
 """Repository material observation for deterministic gate policy compilation."""
 
-import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
-
-from packaging.utils import canonicalize_name
 
 import ethos
 from ethos.adapters.repo.git import current_tracked_head
@@ -24,6 +21,7 @@ from ethos.repository.policy.quality.sources import PRODUCT_PROVIDER_SOURCE
 from ethos.repository.policy.quality.sources import source_paths_for_gates
 from ethos.repository.profile import INVALID_PROFILE_ERROR
 from ethos.repository.profile import load_repository_profile
+from ethos.repository.release.identity import declares_running_product
 from ethos.repository.release.resources import canonical_resource
 from ethos.repository.release.resources import packaged_resource
 from ethos.repository.release.resources import require_packaged_resource
@@ -107,7 +105,8 @@ def _resolve_policies(
         profile.declaration.proof.gate_registry if profile.declaration is not None else None
     )
     registry_source = _material(root, tree_ref, registry_path) if registry_path else None
-    own_product = _builds_running_product(root, tree_ref)
+    # A tree whose package manifest declares the running distribution supplies its own data.
+    own_product = declares_running_product(_material(root, tree_ref, "pyproject.toml"))
     packaged_source = (
         (_material(root, tree_ref, DECLARATION_PATH.as_posix()) or b"") if own_product else None
     )
@@ -182,15 +181,6 @@ def _resolve_policies(
         )
         for full in floors
     )
-
-
-def _builds_running_product(root: Path, tree_ref: str | None) -> bool:
-    """A tree whose package manifest declares the running distribution supplies its data."""
-    try:
-        project = tomllib.loads((_material(root, tree_ref, "pyproject.toml") or b"").decode())
-        return canonicalize_name(project["project"]["name"]) == canonicalize_name(ethos.__name__)
-    except KeyError, TypeError, UnicodeError, tomllib.TOMLDecodeError:
-        return False
 
 
 def _subject_path(relative: str) -> str:

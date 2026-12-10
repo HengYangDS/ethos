@@ -31,8 +31,8 @@ from ethos.adapters.repo.runtime.materialization.input_resolution import resolve
 from ethos.adapters.repo.runtime.materialization.node_package_supply import product_node_module
 from ethos.repository.paradigm.markdown_spacing import canonical_spacing
 from ethos.repository.paradigm.text_layout import canonical_text
-from ethos.repository.policy.quality.format_selection import POLICY_PATH
 from ethos.repository.policy.quality.format_selection import canonical_text_paths
+from ethos.repository.policy.quality.format_selection import governing_policy
 from ethos.repository.release.resources import canonical_resource
 
 if TYPE_CHECKING:
@@ -76,9 +76,7 @@ def _selected_files(
     root: Path, requested: tuple[str, ...], authored: list[str]
 ) -> tuple[tuple[str, str], ...]:
     selected_paths = set(authored)
-    canonical = canonical_text_paths(
-        tuple(requested or authored), canonical_resource(POLICY_PATH.as_posix())
-    )
+    canonical = canonical_text_paths(tuple(requested or authored), governing_policy(root))
     files = [
         relative
         for relative in requested or authored

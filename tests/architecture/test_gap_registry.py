@@ -291,9 +291,7 @@ def test_a_row_handed_to_a_reader_is_its_own_copy() -> None:
     # The loader coerces each row's array to a tuple, so a nested value shared through the shallow
     # copy cannot be changed in place by a reader; every guarded row is checked, not one sample.
     mutable = [
-        code
-        for code, held in records().items()
-        if held.get("guards") and not isinstance(held["guards"], tuple)
+        code for code, held in records().items() if not isinstance(held.get("guards", ()), tuple)
     ]
     assert mutable == [], mutable
 

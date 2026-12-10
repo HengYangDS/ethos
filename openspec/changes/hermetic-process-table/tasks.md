@@ -1,10 +1,13 @@
 ## 1. Bind the empty process table
 
-- [x] 1.1 `tests/conftest.py`'s `_hermetic_process_environment` binds
-      `retirement.process_commands` to `_no_processes` (returns `""`) and leaves it unbound for an
-      item that carries `host_process_table`; the fixture's docstring says why. One binding covers
-      every reader because `retention/apply.py` calls the retirement module's name instead of
-      importing it (the model review's first comment, taken in the second commit).
+- [x] 1.1 `tests/conftest.py`'s `_hermetic_process_environment` binds `retirement.run_command` to a
+      completed process with no output and leaves it unbound for an item that carries
+      `host_process_table`; the fixture's docstring says why. That one name is what
+      `process_commands` resolves in its own module on every call, so it binds every importer:
+      `retention/apply.py` imports the function itself, the other callers go through the module. The
+      model review's first comment named this binding; a first attempt at it moved `apply.py` to a
+      module import instead, which the static precheck refused on 2026-12-10
+      (`module_layout_package_root_submodule_import`), and the direct import stayed.
 - [x] 1.2 `.config/checks/pytest/pytest.toml` declares `host_process_table: the test proves the
       host's real process table; the hermetic binding leaves it unbound.` in `markers`, so the
       configuration's `strict = true` admits it.

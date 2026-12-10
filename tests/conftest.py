@@ -18,6 +18,7 @@ probes as well as the public adapter, so background requests cannot delay exit.
 
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -41,9 +42,9 @@ from tests.support.git_isolation import work_tree_refusal
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _no_processes(*_args: object, **_kwargs: object) -> str:
-    """Return the empty listing: a case's verdict must not depend on the host's other work."""
-    return ""
+def _no_command_output(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+    """Report no output from the listing command: no case depends on the host's other work."""
+    return subprocess.CompletedProcess((), 0, "", "")
 
 
 # What every case and its children inherit, set once before xdist starts its workers: hidden Git
@@ -127,12 +128,14 @@ def _hermetic_process_environment(
     """Bind deterministic identity and offline native probes without replacing repo policy.
 
     The host's process table is one of those probes: retirement reads it once per call and refuses
-    when it cannot, so a case that asserts a completed cleanup inherited the host's other work. It
-    is bound empty here; a case marked `host_process_table` keeps the product's own call. One
-    binding suffices because every reader calls the retirement module's name, `apply` included.
+    when it cannot, so a case that asserts a completed cleanup inherited the host's other work. That
+    read runs one command, `retirement.run_command`, which `process_commands` resolves in its own
+    module on every call; binding that one name leaves every importer — `retention/apply.py` imports
+    the function itself, the rest call the module — with an empty listing. A case marked
+    `host_process_table` keeps the product's own call.
     """
     if not request.node.get_closest_marker("host_process_table"):
-        monkeypatch.setattr(retirement_runtime, "process_commands", _no_processes)
+        monkeypatch.setattr(retirement_runtime, "run_command", _no_command_output)
     git_template = tmp_path / "empty-git-template"
     git_template.mkdir(parents=True, exist_ok=True)
     for role in ("AUTHOR", "COMMITTER"):

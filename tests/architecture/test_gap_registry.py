@@ -294,6 +294,12 @@ def test_a_row_that_is_not_a_record_is_refused_by_its_code() -> None:
         ("numeric_owner", "{ owner = 3 }", "states owner as 3, not a name"),
         ("numeric_meaning", '{ owner = "ethos", meaning = 3 }', "states meaning as 3"),
         ("string_reserved", '{ owner = "ethos", reserved = "false" }', "not a boolean"),
+        ("blank_guard", '{ owner = "ethos", guards = [""] }', "guards is not an array of titles"),
+        (
+            "spaced_guard",
+            '{ owner = "ethos", guards = ["  "] }',
+            "guards is not an array of titles",
+        ),
     ):
         with pytest.raises(GuardShapeError) as refused:
             parse_table(f"{name} = {body}\n")

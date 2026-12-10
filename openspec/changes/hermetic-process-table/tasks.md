@@ -81,3 +81,9 @@
       the drift gap it used to pin was the fixture's, and the list now names the real
       `release_tag_not_declared`; and the `-O` probe derives pytest's exception from
       `pytest.fail.Exception` rather than a literal. The four files pass: 47 passed.
+- [x] 4.6 The tail read's five comments are answered: the `-O` expectation mirrors the probe's
+      `__name__` rendering; `_read_family` uses `strip` so `" "` is blank like `""`; `guards` with a
+      blank title is pinned by two shape cases; the absent ref's null OID is derived with
+      `zero_oid(repo)` at the repository's native width; and a separate case keeps a nonzero
+      `expected` so `release_tag_immutable` stays covered. That case was shown red with the refusal
+      removed; the three files pass: 44 passed.

@@ -88,13 +88,14 @@ def parse_table(text: str) -> tuple[dict[str, GapRecord], dict[str, str]]:
 def _read_family(prefixes: object) -> dict[str, str]:
     """Refuse a `family` that is not a table of prefix-to-meaning strings, and return it.
 
-    An empty prefix is refused, not only a wrong type: `registered()` asks `code.startswith(prefix)`
+    A blank prefix is refused, not only a wrong type: `registered()` asks `code.startswith(prefix)`
     for every entry, so `""` matches every code and turns the unregistered-code check into an
-    unconditional pass while the table still parses. An empty meaning is refused too, because a
+    unconditional pass while the table still parses. `strip` is the emptiness test, the same one
+    `_read_guards` uses, so `" "` is refused as `""` is. A blank meaning is refused too, because a
     family with no stated purpose is one a reader cannot check against the rule it serves.
     """
     if not isinstance(prefixes, dict) or not all(
-        isinstance(prefix, str) and prefix and isinstance(meaning, str) and meaning
+        isinstance(prefix, str) and prefix.strip() and isinstance(meaning, str) and meaning.strip()
         for prefix, meaning in prefixes.items()
     ):
         family = "family"

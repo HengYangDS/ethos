@@ -19,6 +19,7 @@ import ethos.adapters.mutation.publication.observation as publication_observatio
 from ethos.adapters.admission.publication import push_admission_report
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.git_object import observe_git_object
+from ethos.adapters.repo.git_object import zero_oid
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.application.publication.operation import publish_repository
 from ethos.contracts.plan import TransitionPlan
@@ -313,14 +314,16 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
     repo, _remotes, head = branch_publication_fixture(tmp_path, proof=False)
     _plan, facts = _drafted(repo, head)
     source, oid = _tag_source(repo, head)
-    # The null OID is the repository's encoding for an absent remote ref: a nonzero `expected`
-    # would be tested against the peer's real object and produce `publication_target_drift` from
-    # the fixture rather than from the missing proof, so a real regression in the sibling gaps
-    # would be indistinguishable from it.
+    # `zero_oid` is the repository's encoding for an absent remote ref, derived at the repository's
+    # native hash width (64 zeros under a sha256 fixture), not spelled as forty zeros: a literal
+    # would not equal the observed null OID in a wide fixture, and `_peer_admission` would then emit
+    # `publication_target_drift` from the fixture instead of naming the missing proof.
     target = PublicationTarget(
         id="github",
         remote="github",
-        updates=(PublicationUpdate(target_ref="refs/tags/v9.9.9", expected="0" * 40, desired=oid),),
+        updates=(
+            PublicationUpdate(target_ref="refs/tags/v9.9.9", expected=zero_oid(repo), desired=oid),
+        ),
     )
     effect = PublicationEffect.compile(
         repository_common_dir=str(repo / ".git"), source=source, targets=(target,)
@@ -343,6 +346,39 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
             "release_tag_not_declared",
         ],
     )
+    assert refused["partial_effects"]["applied_peers"] == []
+
+
+def test_a_release_tag_that_moves_an_existing_tag_is_refused_as_immutable(
+    tmp_path: Path,
+) -> None:
+    """A release ref that already names another object cannot move: immutability refuses it.
+
+    This is the case the absent-ref test above stops covering: with the null OID the immutability
+    check passes by design, so a regression that drops `release_tag_immutable` would be seen only
+    here, where `expected` names a real peer object the prepared tag does not carry.
+    """
+    repo, _remotes, head = branch_publication_fixture(tmp_path, proof=False)
+    _plan, facts = _drafted(repo, head)
+    source, oid = _tag_source(repo, head)
+    elsewhere = "1" * len(zero_oid(repo))
+    target = PublicationTarget(
+        id="github",
+        remote="github",
+        updates=(
+            PublicationUpdate(target_ref="refs/tags/v9.9.9", expected=elsewhere, desired=oid),
+        ),
+    )
+    effect = PublicationEffect.compile(
+        repository_common_dir=str(repo / ".git"), source=source, targets=(target,)
+    )
+    unproved = compile_publication_plan(
+        commitment=None, facts=facts, effect=effect, prior_attestations={}
+    )
+
+    refused = publication_execution.apply_remote_publication_effect(root=repo, plan=unproved)
+
+    assert "release_tag_immutable" in refused["required_gaps"]
     assert refused["partial_effects"]["applied_peers"] == []
 
 

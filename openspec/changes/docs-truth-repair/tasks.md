@@ -22,7 +22,7 @@
 
 ## 4. Lane
 
-- [ ] 4.1 Precheck and readiness pass at the lane head. Done when each passes on the committed
+- [x] 4.1 Precheck and readiness pass at the lane head. Done when each passes on the committed
       head.
 
 ## Workflow follow-up

@@ -68,16 +68,13 @@ instances of those files still fail the topology audit as root generated drift.
 This keeps the gate from depending on test-gate cleanup order without turning
 repo root into an output home.
 
-Root cache homes such as `.import_linter_cache/`, `.import-linter-cache/`,
-`.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/`, `.tox/`, `.nox/`,
-`.uv-cache/`, and root `dist/` are denied even when ignored. They are local
-residue, not semantic topology. Route them to `build/runtime/tool-cache/<tool>/`
-or `build/artifacts/<kind>/`. New Work Lane Python environments belong under
-the root `.venv/` through `uv run --frozen --offline ethos`. Retired flat
-homes such as `build/cache/` and
-`build/runtime/gitlab-ci-local/` are also denied; use
-`build/runtime/tool-cache/<tool>/` and `build/runtime/work/gitlab-ci-local/`
-instead.
+Root cache homes such as `.import_linter_cache/`, `.pytest_cache/` and `.ruff_cache/`, and root
+`dist/`, are denied even when ignored; they are local residue, not semantic topology, and the
+declaration (`src/ethos/contracts/artifacts/topology.toml`) holds the full set. Route them to
+`build/runtime/tool-cache/<tool>/` or `build/artifacts/<kind>/`. New Work Lane Python environments
+belong under the root `.venv/` through `uv run --frozen --offline ethos`. Retired flat homes such as
+`build/cache/` and `build/runtime/gitlab-ci-local/` are also denied; use
+`build/runtime/tool-cache/<tool>/` and `build/runtime/work/gitlab-ci-local/` instead.
 
 ## Lifecycle classes
 

@@ -21,15 +21,16 @@ Draft 2020-12 validator. Command payloads use `system/schemas/kernel/result.sche
 as the stable envelope.
 
 Workspace topology data is governed by
-`system/schemas/kernel/workspace-status.schema.json`. The schema fixes the role
-vocabulary, candidate fields, linked worktree entries, configured `role_policy`,
-and role-policy `branch_bindings`. Release root and accepted root are separate
+[`workspace-status.schema.json`](../../system/schemas/kernel/workspace-status.schema.json). The
+schema fixes the role vocabulary, candidate fields, linked worktree entries, configured
+`role_policy`, and role-policy `branch_bindings`; the fields and the values each admits are read
+from the schema. Release root and accepted root are separate
 semantic roles. The role order is
 release_root -> accepted_root -> candidate -> work_lane. Governed `proposal/*` publication refs are not local role bindings. Bindings
 are ordered by that semantic order, then by branch name for additional bound
 branches. Work Lane bindings project the four-field Lease relation and a
-`lease_state` of exactly `valid`, `expired`, `unknown`, or `missing`;
-non-Work-Lane bindings use `none`. This keeps invalid persisted state observable
+`lease_state`; the schema lists its values, including the one that non-Work-Lane bindings carry.
+This keeps invalid persisted state observable
 without mirroring Git or OpenSpec inside Lease state.
 
 `ethos status --json` and `ethos lane status --json` validate the observed

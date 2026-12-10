@@ -92,10 +92,10 @@ much, in names, classes and counts and never in a value:
 
 - `summary.environment.mode` is `inherited`. `names` counts the variables of the process that
   ran the proof, the Change and the actor that the invocation itself sets among them, and
-  `outside_allow_list` those beside the product's list of kept names: `HOME`, `LOGNAME`, `PATH`,
-  `TEMP`, `TMP`, `TMPDIR` and `USER`.
-- `credential_classes` holds `ssh-agent`, `forge-token`, `cloud-credential` or `credential` when
-  the name of a variable has that shape. A secret under a plain name is counted and not classed.
+  `outside_allow_list` those beside the product's kept names (`KEPT_NAMES` in
+  [`child_environment.py`](../../src/ethos/adapters/gates/child_environment.py)).
+- `credential_classes` holds the class of each variable whose name has a credential's shape, by
+  the pattern beside `KEPT_NAMES`. A secret under a plain name is counted and not classed.
 - `locked_toolchain` is `declared`, `undeclared`, or `unread:` with the Mise adapter's code, or
   with the class of an error that carries none. `outside_lock` holds that adapter's own codes for
   the locked tools that the launch path resolves outside their locked install. A lock that cannot

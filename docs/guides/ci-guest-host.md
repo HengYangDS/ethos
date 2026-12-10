@@ -59,9 +59,11 @@ repository. A contended wait names its holder as
 A run or a proof keeps its place behind tickets whose holders live, however long they run, so a
 proof needs no wrapper to hold it. A ticket's lock shows that its holder lives, and a holder that
 dies frees its place. A wait ends at `--wait <seconds>`, the caller's own total for
-`ethos host run`, and at the latest at the admission ceiling, the declared maximum of
-`timeout.admission_seconds`: 36,000 seconds. A holder that lives and hangs therefore holds its
-waiters until then; this read names its process, and ending that process frees the place. The
+`ethos host run`, and at the latest at the admission ceiling: the `bound` of
+`timeout.admission_seconds` in the [repository
+paradigm](../../src/ethos/contracts/paradigm/paradigm.toml). A holder that lives and hangs
+therefore holds its waiters until then; this read names its process, and ending that process frees
+the place. The
 repository's `timeout.admission_seconds` still bounds, as one total, a full proof's waits for its
 repository's slot and for calm load; the time behind a live holder of the host slot is left out.
 An engine of an earlier release in the same queue still ends its wait at its bound in total.

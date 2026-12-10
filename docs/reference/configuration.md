@@ -266,7 +266,10 @@ Each repository surface holds one kind of fact; the owner column names the carri
 The binding layer holds only ETHOS-defined files (repository-paradigm "The binding uses only ETHOS-defined files"):
 
 - `.ethos/profile.toml`: the repository profile. The profile model (`src/ethos/repository/profile.py`) owns its fields, and repository-governance "Repository profile is a strict current binding" owns its validation. Its `record_roots` join the paradigm's immutable roots as the one record set (repository-paradigm "Record roots have one definition"): redaction rewrites under it, the source budget counts its carriers as records, and the format apply keeps the files of a declared root that the accepted branch already holds. The format policy's `immutable_record_roots` key is no longer read and stays in the shipped policy for one release.
-- `.ethos/release.toml`: `[protected_refs]`, `[host_profile]`, `[publication]` with its local verification and installation commands, `[[publication.peers]]` (identity, provider, role, Git remote, capabilities, Forge repository and CI surface), `[attestation]` and `[release]`. `src/ethos/repository/release/publication.py` owns the peer fields, and repository-governance "Declared publication peer topology" owns the topology.
+- `.ethos/release.toml`: the release, publication and attestation binding.
+  `src/ethos/repository/release/` owns its tables and fields;
+  `src/ethos/repository/release/publication.py` owns the peer fields, and repository-governance
+  "Declared publication peer topology" owns the topology.
 - `.ethos/rules.toml`: the active rule profiles and repository rules (`src/ethos/repository/policy/rules/config.py`).
 - `.ethos/workspace.toml`, when present: the workspace binding.
 

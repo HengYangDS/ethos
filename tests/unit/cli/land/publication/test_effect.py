@@ -22,6 +22,7 @@ from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.application.publication.operation import publish_repository
 from ethos.contracts.plan import TransitionPlan
+from ethos.contracts.publication import GitObjectSignature
 from ethos.contracts.publication import PublicationEffect
 from ethos.contracts.publication import PublicationSource
 from ethos.contracts.publication import PublicationTarget
@@ -284,17 +285,10 @@ def _tag_source(repo: Path, head: str) -> tuple[PublicationSource, str]:
                 "object_oid": seen["object_oid"],
                 "peeled_commit": seen["peeled_commit"],
                 "tree_oid": seen["tree_oid"],
-                "signature": {
-                    key: signature[key]
-                    for key in (
-                        "verdict",
-                        "principal",
-                        "fingerprint",
-                        "trust_anchor_sha256",
-                        "verifier",
-                        "verifier_version",
-                    )
-                },
+                # The model's own field set, not a second list of them: a field added to the
+                # signature would otherwise be filled from its default here, and the identity
+                # these cases compare against would no longer be what the observer reported.
+                "signature": {key: signature[key] for key in GitObjectSignature.model_fields},
             }
         ),
         oid,

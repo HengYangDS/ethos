@@ -6,6 +6,7 @@
 - [x] 1.2 Carry the detail in a proof refused for a quality obligation, as `data.quality_obligation_detail`, and see `tests/unit/admission/control/` and `tests/unit/gates/` pass.
 - [x] 1.3 Name the detail field and the evidence that must measure the unclaimed subjects in the remediation row for `quality_obligation_unproven:<axis>`, and see `tests/unit/repository/policy/` pass.
 - [x] 1.4 Carry `openspec_lifecycle` and `changed_paths` in a blocked proof's data where it reached its gates.
+- [x] 1.5 Bound each axis's detail to counts and five example subjects, and see the refusal's `data` keep it inline instead of the budget moving it to a side payload.
 
 ## 2. Validation
 

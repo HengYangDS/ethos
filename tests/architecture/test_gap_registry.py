@@ -137,24 +137,35 @@ def test_every_registered_code_occurs_or_is_declared_reserved() -> None:
     assert absent == [], absent[:20]
 
 
-def _accepted_requirement_titles() -> set[str]:
-    """Every accepted requirement's title, read through OpenSpec's own JSON."""
+def _accepted_requirement_holders() -> tuple[dict[str, set[str]], list[str]]:
+    """Each accepted requirement's title and the spec that carries it, read through OpenSpec's JSON.
+
+    A title carried by two specs cannot say which requirement a row guards, so the holder set is
+    kept. A requirement with no `name` is refused by its spec: folded into `""` it would match no
+    guard and only lengthen the unknown list, leaving the one cause unread.
+    """
     command = openspec_cli.openspec_base_command(execution_probe=False)
     assert command is not None, "the official OpenSpec CLI is required to read a requirement title"
     listed = openspec_cli.run_json(ROOT, command, ("list", "--specs", "--json"))["json"]
-    titles: set[str] = set()
+    holders: dict[str, set[str]] = {}
+    unnamed: list[str] = []
     for spec in listed.get("specs") or ():
         shown = openspec_cli.run_json(
             ROOT, command, ("show", spec["id"], "--type", "spec", "--json")
         )
-        titles.update(
-            str(item.get("name") or "") for item in shown["json"].get("requirements") or ()
-        )
-    return titles
+        for item in shown["json"].get("requirements") or ():
+            name = str(item.get("name") or "")
+            if name:
+                holders.setdefault(name, set()).add(str(spec["id"]))
+            else:
+                unnamed.append(str(spec["id"]))
+    return holders, unnamed
 
 
-def _guard_gaps(rows: dict[str, tuple[str, ...]], titles: set[str], tests: str) -> list[str]:
-    """A guarded title no accepted requirement carries, and a guarding code no test names.
+def _guard_gaps(
+    rows: dict[str, tuple[str, ...]], holders: dict[str, set[str]], tests: str
+) -> list[str]:
+    """A guarded title that no spec or two specs carry, or a guarding code that no test names.
 
     A test names a code only as a whole identifier: `proof_plan_not_admitted` does not name
     `plan_not_admitted`.
@@ -163,11 +174,17 @@ def _guard_gaps(rows: dict[str, tuple[str, ...]], titles: set[str], tests: str) 
         f"{code}:{title}"
         for code, guarded in rows.items()
         for title in guarded
-        if title not in titles
+        if title not in holders
+    ]
+    ambiguous = [
+        f"{code}:ambiguous:{title}"
+        for code, guarded in rows.items()
+        for title in guarded
+        if len(holders.get(title, ())) > 1
     ]
     named = {token for token in re.findall(r"[A-Za-z0-9_]+", tests) if code_shaped(token)}
     untested = [f"{code}:untested" for code in rows if code not in named]
-    return sorted(unknown + untested)
+    return sorted(unknown + ambiguous + untested)
 
 
 def test_every_guarded_requirement_exists_and_a_test_names_every_guarding_code() -> None:
@@ -176,17 +193,21 @@ def test_every_guarded_requirement_exists_and_a_test_names_every_guarding_code()
     A test file that names a code is a floor; it does not show that a test observes the refusal.
     """
     rows = {code: row["guards"] for code, row in records().items() if row.get("guards")}
+    holders, unnamed = _accepted_requirement_holders()
+    assert unnamed == [], "a requirement carries no name"
     tests = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "tests").rglob("*.py"))
-    assert _guard_gaps(rows, _accepted_requirement_titles(), tests) == []
+    assert _guard_gaps(rows, holders, tests) == []
 
 
-def test_the_guard_check_refuses_an_unknown_title_and_an_untested_code() -> None:
+def test_the_guard_check_refuses_an_unknown_or_ambiguous_title_and_an_untested_code() -> None:
     rows = {
         "a_code": ("Known Requirement", "Missing Requirement"),
-        "b_code": ("Known Requirement",),
+        "b_code": ("Shared Requirement",),
     }
-    assert _guard_gaps(rows, {"Known Requirement"}, '"a_code:x" and "the_b_code"') == [
+    holders = {"Known Requirement": {"alpha"}, "Shared Requirement": {"alpha", "beta"}}
+    assert _guard_gaps(rows, holders, '"a_code:x" and "the_b_code"') == [
         "a_code:Missing Requirement",
+        "b_code:ambiguous:Shared Requirement",
         "b_code:untested",
     ]
 
@@ -227,7 +248,9 @@ def test_a_row_handed_to_a_reader_is_its_own_copy() -> None:
     assert repair_for("candidate_base_stale:x").startswith("ethos lane refresh-base")
     guarded = record("plan_not_admitted")
     assert guarded is not None
-    assert isinstance(guarded["guards"], tuple)
+    before = records()["plan_not_admitted"]["guards"]
+    guarded["guards"] = (*before, "Not An Accepted Requirement")
+    assert records()["plan_not_admitted"]["guards"] == before
 
 
 @pytest.mark.parametrize(

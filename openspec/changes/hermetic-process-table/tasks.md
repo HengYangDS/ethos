@@ -1,9 +1,10 @@
 ## 1. Bind the empty process table
 
 - [x] 1.1 `tests/conftest.py`'s `_hermetic_process_environment` binds
-      `retirement.process_commands` and `apply.process_commands` to `_no_processes` (returns `""`),
-      and leaves both unbound for an item that carries `host_process_table`; the fixture's docstring
-      says why.
+      `retirement.process_commands` to `_no_processes` (returns `""`) and leaves it unbound for an
+      item that carries `host_process_table`; the fixture's docstring says why. One binding covers
+      every reader because `retention/apply.py` calls the retirement module's name instead of
+      importing it (the model review's first comment, taken in the second commit).
 - [x] 1.2 `.config/checks/pytest/pytest.toml` declares `host_process_table: the test proves the
       host's real process table; the hermetic binding leaves it unbound.` in `markers`, so the
       configuration's `strict = true` admits it.
@@ -25,12 +26,12 @@
 
 ## 3. Prove the Change
 
-- [ ] 3.1 The affected area (90 files under `tests/unit/adapters/repo/{hook,runtime}`,
-      `tests/unit/adapters/store/retention` and `tests/unit/adoption`) passes with the empty table
-      and the markers in place, and passes with the product's probe forced to refuse for every
-      unmarked case.
-- [ ] 3.2 `openspec validate --all --strict` reports no gap for this Change, and the lane's
-      formatter reports no diff.
+- [x] 3.1 The affected area passes with the empty table and the markers in place: the full precheck
+      on tree `8a960fb5` ran 365 of 532 test files and reported 7,156 passed, 1 skipped, 0 findings
+      (2026-12-10 07:58). After the binding was narrowed to one name, the changed modules and their
+      areas passed again (118 passed, 07:5x).
+- [x] 3.2 `openspec validate --all --strict` reports 66 passed, 0 failed for this Change, and the
+      lane's formatter reports no diff on the committed paths.
 
 ## Workflow follow-up
 

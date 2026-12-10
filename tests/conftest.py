@@ -29,7 +29,6 @@ from hypothesis.configuration import set_hypothesis_home_dir
 import ethos.adapters.gates.host_admission as host_admission
 import ethos.adapters.mutation.publication.observation as publication_observation
 import ethos.adapters.repo.runtime.retirement as retirement_runtime
-import ethos.adapters.store.retention.apply as retention_apply
 import tests.support.gate_marks as gate_marks
 import tests.support.runtime_scenarios as runtime_scenarios
 import tests.support.tier_guard as tier_guard
@@ -129,11 +128,11 @@ def _hermetic_process_environment(
 
     The host's process table is one of those probes: retirement reads it once per call and refuses
     when it cannot, so a case that asserts a completed cleanup inherited the host's other work. It
-    is bound empty here; a case marked `host_process_table` keeps the product's own call.
+    is bound empty here; a case marked `host_process_table` keeps the product's own call. One
+    binding suffices because every reader calls the retirement module's name, `apply` included.
     """
     if not request.node.get_closest_marker("host_process_table"):
         monkeypatch.setattr(retirement_runtime, "process_commands", _no_processes)
-        monkeypatch.setattr(retention_apply, "process_commands", _no_processes)
     git_template = tmp_path / "empty-git-template"
     git_template.mkdir(parents=True, exist_ok=True)
     for role in ("AUTHOR", "COMMITTER"):

@@ -304,12 +304,13 @@ boundary.
 
 ## Result Envelope
 
-JSON results use schema version `3`: `verdict` alone decides authorization, `state` projects
-command state, `required_gaps` lists every blocker, and `next_action` is singular. Derived
-`continuation` is `continue`, `await-user`, `blocked`, or `done`; `missing_facts_or_evidence`
-derives from gaps only for `verdict=unknown`. `user_decision_required` identifies needed user
-judgment, and `summary.runtime` names the product version, distribution version and source commit
-of the committed build that produced the result.
+JSON results use schema version `3` and the envelope of
+[`result.schema.json`](../../system/schemas/kernel/result.schema.json): `verdict` alone decides
+authorization, `required_gaps` lists every blocker, `next_action` is singular, and `summary.runtime`
+names the product version, distribution version and source commit of the committed build that
+produced the result. The `continuation` values and the rule for `missing_facts_or_evidence` are
+stated once, in the [Kernel Result
+Contract](../../openspec/specs/kernel/spec.md#requirement-kernel-result-contract).
 
 `next` is the step that `next_action` renders, as data, so an agent never parses text:
 
@@ -333,14 +334,14 @@ of the committed build that produced the result.
 
 A gap's code is the text before its first colon, and every code the product raises is
 registered in one packaged table, with its owning package and, where the name does not say it, its
-meaning and fixed repair. A process exit reads its number from one declared table: `pass` 0,
-`blocked` 1, `usage` 2, `undelivered` 3, `process` the child's own status, and `refused` 125
-reserved. `ethos --help --json` prints the table as `data.exits`.
+meaning and fixed repair. A process exit reads its number from one declared table, which
+`ethos --help --json` prints as `data.exits`; the numbers are declared there, not here.
 
-Every JSON result fits its budget: 16 KiB, 32 KiB for `plan` or 48 KiB for `help`. A larger result
-keeps its wire fields, its own `data` entries of at most 1 KiB and the scalar fields of a larger
+Every JSON result fits its command's byte budget; [`result.py`](../../src/ethos/result.py) declares
+the budgets and the bounding limits below. A larger result
+keeps its wire fields, its own small `data` entries and the scalar fields of a larger
 mapping, and adds a top-level `bound`. `bound.detail` names the digest-bound artifact of the full
-result; `bound` also lists each failing step's id, exit code and first 20 output lines, the entries
+result; `bound` also lists each failing step's id, exit code and first output lines, the entries
 it shortened (`partial`) or moved (`moved`), and counts of what it left out.
 `ethos.result.expand_result` reads the full result and refuses an artifact whose digest or size
 differs, or that disagrees with a field the bound keeps. It returns the result as its producer wrote

@@ -22,6 +22,7 @@ from ethos.repository.policy.quality.format_selection import POLICY_PATH
 from ethos.repository.policy.quality.format_selection import audit
 from ethos.repository.policy.quality.format_selection import declared_paths
 from ethos.repository.policy.quality.format_selection import governing_policy
+from ethos.repository.policy.quality.format_selection import governing_root
 from ethos.repository.policy.quality.format_selection import repository_carriers
 from ethos.repository.policy.quality.source_budget import policy_for_root
 from ethos.repository.policy.quality.tool_configuration import native_tool_configuration
@@ -29,7 +30,6 @@ from ethos.repository.policy.rules.config import path_matches
 from ethos.repository.profile import INVALID_PROFILE_ERROR
 from ethos.repository.profile import effective_record_roots
 from ethos.repository.profile import load_repository_profile
-from ethos.repository.release.resources import canonical_resource
 from ethos.repository.release.resources import shipped_resource
 
 if TYPE_CHECKING:
@@ -102,7 +102,7 @@ def authored_source_files(root: Path, *patterns: str, paths: tuple[str, ...] = (
         if (root / path).is_file()
     }
     generated = {item.output for item in projection_relations(declarations)}
-    policy, gaps = policy_for_root(canonical_resource())
+    policy, gaps = policy_for_root(governing_root(root))
     if policy is None or gaps:
         raise refusal(*(gaps or ["source_budget_policy_invalid"]))
     dependencies = tuple(

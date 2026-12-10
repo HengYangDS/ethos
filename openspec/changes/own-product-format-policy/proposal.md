@@ -1,7 +1,7 @@
 ## Why
 
-An installed runtime refuses ETHOS's own format policy, while a source runner accepts the same
-tree. To tell the product's own policy from an adopter's increment, the format policy readers
+An installed runtime refuses ETHOS's own format policy, while a source runner in the same checkout
+accepts it. To tell the product's own policy from an adopter's increment, the format policy readers
 compare paths: the shipped copy of an installed runtime is never the repository's file, so ETHOS's
 whole `.config/checks/format-selection/policy.toml` is read as an increment, which may declare
 only byte-bound carriers, and is refused with
@@ -14,8 +14,8 @@ readers to their own Change; the documentation plan needs them repaired before i
 ## What Changes
 
 - Every reader of the format policy selects the policy that governs the repository: the
-  repository's own file when the repository's package manifest declares the running
-  distribution, else the shipped copy. The rule that tells a tree building the running product
+  repository's own file when its package manifest names the running product and it holds that
+  file, else the shipped copy. The rule that tells a tree building the running product
   is the one the gate policy already uses; it moves to one shared owner and both read it.
 - An adopter's file at the same path stays an increment of byte-bound carriers, refused as before
   when it declares anything else.
@@ -36,8 +36,10 @@ None.
 
 ## Impact
 
-The format policy readers in `src/ethos/adapters/gates/native/inputs.py`,
+The policy selection in `src/ethos/repository/policy/quality/format_selection.py`, the format
+policy readers in `src/ethos/adapters/gates/native/inputs.py`,
 `src/ethos/adapters/gates/formatting.py` and `src/ethos/adapters/repo/hook/staged_text.py`, the
-running-product rule in `src/ethos/adapters/repo/gate_policy.py`, the source-budget reader, their
-regressions, and the `repository-governance` specification. Adopters see no change. ETHOS's own
+running-product rule, which moves from `src/ethos/adapters/repo/gate_policy.py` to
+`src/ethos/repository/release/identity.py`, the source-budget reader, their regressions, and the
+`repository-governance` specification. Adopters see no change. ETHOS's own
 lanes can run the format gates and `ethos lane format` from the installed runtime.

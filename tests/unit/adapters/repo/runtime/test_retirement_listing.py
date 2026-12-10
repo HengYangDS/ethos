@@ -142,10 +142,11 @@ def test_a_listed_path_that_cannot_be_looked_at_is_an_observed_absence(
     assert result["unproven_removals"] == []
 
 
-def test_a_host_failure_at_a_listed_name_leaves_the_observation_unknown(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("code", "state"), [(errno.EIO, "deferred"), (errno.EBADF, "complete")])
+def test_a_listed_name_answers_by_its_exact_host_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, state: str
 ) -> None:
-    """Only no entry and no permission mean absent: an input error defers the reclamation."""
+    """An input error defers; a descriptor the observer does not hold is an observed absence."""
     repo, hooks, runtime = generation_tree(tmp_path)
     obsolete = fixture_runtime_generation(runtime, "history")
     listed = tmp_path / "listed"
@@ -154,7 +155,7 @@ def test_a_host_failure_at_a_listed_name_leaves_the_observation_unknown(
 
     def failing(path: str | Path, **options: object) -> os.stat_result:
         if Path(path) == listed:
-            raise OSError(errno.EIO, os.strerror(errno.EIO))
+            raise OSError(code, os.strerror(code))
         return ask(path, **options)
 
     monkeypatch.setattr(os, "lstat", failing)
@@ -162,8 +163,26 @@ def test_a_host_failure_at_a_listed_name_leaves_the_observation_unknown(
 
     result = retirement.retire_generations(repo, hooks=hooks, runtime=runtime)
 
-    assert result["state"] == "deferred", result
-    assert obsolete.exists()
+    assert result["state"] == state, result
+    assert obsolete.exists() is (state == "deferred")
+
+
+def test_a_listed_descriptor_of_another_process_is_an_observed_absence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Host evidence: a command that names a foreign descriptor reaches no generation.
+
+    macOS answers EBADF for it and Linux ENOENT; both read as absent, so this case holds the
+    end-to-end path while the injected answer above falsifies the classification on any host.
+    """
+    repo, hooks, runtime = generation_tree(tmp_path)
+    obsolete = fixture_runtime_generation(runtime, "history")
+    monkeypatch.setattr(retirement, "process_commands", lambda _root: "bash -c 'cat /dev/fd/42'")
+
+    result = retirement.retire_generations(repo, hooks=hooks, runtime=runtime)
+
+    assert result["state"] == "complete", result
+    assert not obsolete.exists()
 
 
 def test_a_listing_can_leave_out_one_process(tmp_path: Path) -> None:

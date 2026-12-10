@@ -146,8 +146,8 @@ def _accepted_requirement_holders() -> tuple[dict[str, list[str]], list[str]]:
 
     A title is kept once per requirement that carries it, not once per spec, so a title carried by
     two specs and one carried twice by a single spec are both visible as lists longer than one.
-    Neither is refused today: 62 guarded titles are shared between two specs in the accepted
-    corpus, and binding a row to one requirement is a change to the table, recorded in
+    Neither is refused today: a title two specs both carry is accepted, and binding a row to
+    one requirement is a change to the table, recorded in
     `due/entry-coverage-at-each-cut.md`. A requirement with no `name` is refused by its spec, once:
     folded into `""` it would match no guard and only lengthen the unknown list, leaving the one
     cause unread.
@@ -177,10 +177,10 @@ def _guard_gaps(
 ) -> list[str]:
     """A guarded title that no requirement carries, and a guarding code that no test names.
 
-    A title two specs both carry is accepted here: 62 guarded titles are shared that way in the
-    accepted specs today, so binding a row to one spec is a data change recorded in
-    `due/entry-coverage-at-each-cut.md`, not a rule this check can hold yet. A test names a code
-    only as a whole identifier: `proof_plan_not_admitted` does not name `plan_not_admitted`.
+    A title two specs both carry is accepted here, so binding a row to one spec is a data change
+    recorded in `due/entry-coverage-at-each-cut.md`, not a rule this check can hold yet. A test
+    names a code only as a whole identifier: `proof_plan_not_admitted` does not name
+    `plan_not_admitted`.
     """
     unknown = [
         f"{code}:{title}"

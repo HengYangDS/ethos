@@ -121,9 +121,10 @@ def test_a_test_repository_commits_without_background_maintenance(
 
 # The cases pytest marks with `host_process_table`, one entry per collected case. The check reads
 # pytest's own collection, so every form the mark reaches counts — a decorator, a class mark, a
-# `marks=` on one param, a hook, or a name built at run time — and a case that needs the host's real
-# table cannot be added without an edit here. `tests/conftest.py` binds that table empty for every
-# case without the mark.
+# `marks=` on one param, a hook, or a name built at run time — and a case that carries the mark
+# cannot be added without an edit here. The check enforces no more than that: a case that reads the
+# host's table without the mark is not compared against anything, and `tests/conftest.py`, which
+# binds the table empty for every unmarked case, is what would answer it.
 _EXIT = "tests/unit/adapters/repo/hook/test_exit.py"
 _RETIREMENT = "tests/unit/adapters/repo/runtime/test_retirement.py"
 _LISTING = "tests/unit/adapters/repo/runtime/test_retirement_listing.py"
@@ -184,14 +185,27 @@ def _collect_marked_cases(tmp_path: Path) -> list[str]:
         ),
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    return [line for line in result.stdout.splitlines() if "::" in line]
+    lines = [line.strip() for line in result.stdout.splitlines() if "::" in line]
+    # Only collection output contributes: a module that printed at import time would otherwise pass
+    # for a collected case, and a case that vanished would look like that noise.
+    residue = [line for line in lines if not line.startswith("tests/")]
+    assert residue == [], residue
+    return lines
 
 
 def test_the_host_process_table_marker_marks_exactly_the_declared_cases(tmp_path: Path) -> None:
     """One declaration names the cases that read the host's table, and pytest agrees."""
-    declared = tomllib.loads(PYTEST_CONFIG.read_text(encoding="utf-8"))["pytest"]["markers"]
+    table = tomllib.loads(PYTEST_CONFIG.read_text(encoding="utf-8")).get("pytest")
+    assert isinstance(table, dict), "the pytest config carries a [pytest] table"
+    declared = table.get("markers")
+    assert isinstance(declared, list), "pytest.markers is a list of declared markers"
+    assert all(isinstance(item, str) for item in declared), declared
     assert any(item.startswith("host_process_table:") for item in declared)
-    assert sorted(_collect_marked_cases(tmp_path)) == sorted(_PROCESS_TABLE_CASES)
+    collected = set(_collect_marked_cases(tmp_path))
+    undeclared, uncollected = collected - _PROCESS_TABLE_CASES, _PROCESS_TABLE_CASES - collected
+    assert (undeclared, uncollected) == (set(), set()), (
+        f"marked but undeclared: {sorted(undeclared)}; declared but unmarked: {sorted(uncollected)}"
+    )
 
 
 def test_hypothesis_runs_the_reproducible_proof_profile(pytestconfig: pytest.Config) -> None:

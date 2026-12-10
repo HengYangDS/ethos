@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 import ethos.adapters.openspec.cli as openspec_cli
+from ethos.contracts.codes import gaps as registry
 from ethos.contracts.codes.gaps import code_shaped
 from ethos.contracts.codes.gaps import gap_code
 from ethos.contracts.codes.gaps import record
@@ -253,6 +254,37 @@ def test_a_requirement_without_a_name_is_refused_by_its_spec(
         "Known Requirement": ["alpha", "beta"],
         "Shared Requirement": ["beta", "beta"],
     }
+
+
+def test_a_row_that_is_not_a_record_is_refused_by_its_code() -> None:
+    """A row that is a string, an array or an empty-guarded record fails where the table is read.
+
+    Each case would otherwise pass: a string answers `"guards" not in row` as a substring test, an
+    array raises `TypeError` from the same test, and an empty array is dropped by a consumer that
+    filters on truthiness, so the row would read as guarded while no check reaches it.
+    """
+    for name, body in (
+        ("string_row", '"plain string"'),
+        ("array_row", '["owner"]'),
+        ("empty_guards", '{ owner = "ethos", guards = [] }'),
+        ("scalar_guards", '{ owner = "ethos", guards = "A Title" }'),
+        ("table_guards", '{ owner = "ethos", guards = { title = "A Title" } }'),
+        ("mixed_guards", '{ owner = "ethos", guards = ["A Title", 3] }'),
+    ):
+        with pytest.raises(registry.GuardShapeError, match=name):
+            registry.parse_table(f"{name} = {body}\n")
+
+
+def test_a_well_formed_row_reads_as_its_record() -> None:
+    """The reader keeps a good row's guards as a tuple and leaves the family prefixes aside."""
+    rows, prefixes = registry.parse_table(
+        'family = { pre ="prefix" }\n'
+        'kept = { owner = "ethos", guards = ["A Title"] }\n'
+        'plain = { owner = "ethos" }\n'
+    )
+    assert prefixes == {"pre": "prefix"}
+    assert rows["kept"]["guards"] == ("A Title",)
+    assert "guards" not in rows["plain"]
 
 
 def test_this_file_is_not_part_of_the_corpus_it_searches() -> None:

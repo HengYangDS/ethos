@@ -42,9 +42,8 @@ def code_shaped(code: str) -> bool:
     return bool(_CODE.fullmatch(code)) and code != "gap"
 
 
-@lru_cache(maxsize=1)
-def _registry() -> tuple[dict[str, GapRecord], dict[str, str]]:
-    """Read the packaged table once: its code rows and its family prefixes.
+def parse_table(text: str) -> tuple[dict[str, GapRecord], dict[str, str]]:
+    """Read the registry's text: its code rows and its family prefixes.
 
     `guards` is read here, not in the check that consumes it: a scalar or an inline table in the
     row would otherwise become a tuple of its characters or its keys, and the only symptom would
@@ -52,18 +51,36 @@ def _registry() -> tuple[dict[str, GapRecord], dict[str, str]]:
     row. The refusal is a `ValueError` because this module is the registry's reader and has no
     caller that turns a gap into a verdict; the architecture test that reads the table is where a
     malformed row has to fail.
+
+    Every top-level entry but `family` is a row, so a row that is an array, a table of tables or a
+    bare string is refused too: `"guards" not in row` is a substring test on a string, which would
+    otherwise let that row through and hand a `str` back where a record is promised. An empty
+    array is refused as well: a consumer that filters on truthiness drops it, so the row would read
+    as guarded in the table while no check reaches it.
     """
-    text = resources.files(__package__).joinpath("gaps.toml").read_text(encoding="utf-8")
     table = tomllib.loads(text)
     prefixes = table.pop("family", {})
     for code, row in table.items():
+        if not isinstance(row, dict):
+            raise GuardShapeError(code)
         if "guards" not in row:
             continue
         guards = row["guards"]
-        if not isinstance(guards, list) or not all(isinstance(item, str) for item in guards):
+        if (
+            not isinstance(guards, list)
+            or not guards
+            or not all(isinstance(item, str) for item in guards)
+        ):
             raise GuardShapeError(code)
         row["guards"] = tuple(guards)
     return table, prefixes
+
+
+@lru_cache(maxsize=1)
+def _registry() -> tuple[dict[str, GapRecord], dict[str, str]]:
+    """Read the packaged table once, through the one reader every caller shares."""
+    text = resources.files(__package__).joinpath("gaps.toml").read_text(encoding="utf-8")
+    return parse_table(text)
 
 
 def records() -> dict[str, GapRecord]:

@@ -1,8 +1,11 @@
 # The registered gap vocabulary: one row per code a site can raise.
 # `owner` is the lowest common package that raises the code; `meaning` is a one-line
-# account where the name does not say it; `repair` is the fixed next step where one exists.
-# `reserved` marks a declared name that nothing raises yet. A [family] prefix registers
-# every code it begins, for names assembled from parts.
+# account where the name does not say it; `detail` is the longer account a reader needs
+# where one line is not enough; `repair` is the fixed next step where one exists.
+# `guards` names the accepted requirements the code enforces, as one array of titles;
+# an architecture test refuses a title that no accepted requirement carries. `reserved`
+# marks a declared name that nothing raises yet. A [family] prefix registers every code
+# it begins, for names assembled from parts.
 
 absorbed_by_not_current_authority_head = { owner = "adapters.mutation" }
 absorbed_by_required = { owner = "adapters.mutation" }

@@ -129,7 +129,11 @@ def test_every_site_that_raises_a_code_registers_it_or_speaks_prose() -> None:
 
 
 def test_every_registered_code_occurs_or_is_declared_reserved() -> None:
-    """Test (2): a row names a code some source literal carries, or it is reserved on purpose."""
+    """Test (2): a row's code appears somewhere in the sources, or it is reserved on purpose.
+
+    The search is over all source text, comments and identifiers included, so this is a floor: a
+    short code such as `block` is found by prose that says the word, not only by a site raising it.
+    """
     text = "\n".join(path.read_text(encoding="utf-8") for path in _sources())
     absent = [
         code for code, row in records().items() if code not in text and not row.get("reserved")

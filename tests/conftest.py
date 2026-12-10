@@ -42,6 +42,11 @@ from tests.support.git_isolation import work_tree_refusal
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
+def _no_listing_command(*_args: object, **_kwargs: object) -> tuple[str, ...]:
+    """Name no host executable: the listing is answered here, never resolved on this host."""
+    return ("",)
+
+
 def _no_command_output(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
     """Report no output from the listing command: no case depends on the host's other work."""
     return subprocess.CompletedProcess((), 0, "", "")
@@ -128,13 +133,16 @@ def _hermetic_process_environment(
     """Bind deterministic identity and offline native probes without replacing repo policy.
 
     The host's process table is one of those probes: retirement reads it once per call and refuses
-    when it cannot, so a case that asserts a completed cleanup inherited the host's other work. That
-    read runs one command, `retirement.run_command`, which `process_commands` resolves in its own
-    module on every call; binding that one name leaves every importer — `retention/apply.py` imports
-    the function itself, the rest call the module — with an empty listing. A case marked
-    `host_process_table` keeps the product's own call.
+    when it cannot, so a case that asserts a completed cleanup inherited the host's other work. Both
+    names that read resolves in its own module are bound here: `process_listing_command`, which
+    would otherwise look for `ps` on this host and refuse where it is absent, and `run_command`,
+    which would otherwise list this host's processes. Every importer therefore sees an empty
+    listing —
+    `retention/apply.py` imports `process_commands` itself and the rest call it through the module —
+    and a case marked `host_process_table` keeps the product's own call.
     """
     if not request.node.get_closest_marker("host_process_table"):
+        monkeypatch.setattr(retirement_runtime, "process_listing_command", _no_listing_command)
         monkeypatch.setattr(retirement_runtime, "run_command", _no_command_output)
     git_template = tmp_path / "empty-git-template"
     git_template.mkdir(parents=True, exist_ok=True)

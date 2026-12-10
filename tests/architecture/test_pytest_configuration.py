@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -156,6 +157,11 @@ _PROCESS_TABLE_CASES = frozenset(
 )
 
 
+# One collected node id, exactly as pytest prints it under `-q`: no indentation, no summary
+# line, no trailing text.
+_NODE_ID = re.compile(r"tests/[^\s:]+\.py::\S+")
+
+
 def _collect_marked_cases(tmp_path: Path) -> list[str]:
     """The cases pytest itself marks with `host_process_table`, from its collection of the suite."""
     result = run_command(
@@ -185,11 +191,12 @@ def _collect_marked_cases(tmp_path: Path) -> list[str]:
         ),
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    lines = [line.strip() for line in result.stdout.splitlines() if "::" in line]
-    # Only collection output contributes: a module that printed at import time would otherwise pass
-    # for a collected case, and a case that vanished would look like that noise.
-    residue = [line for line in lines if not line.startswith("tests/")]
-    assert residue == [], residue
+    # Every line must be a node id and nothing else: import-time output, a plugin banner or an
+    # indented line is refused here rather than read as a collected case. The lines stay unstripped,
+    # so surrounding whitespace makes a line match no shape instead of matching one.
+    lines = [line for line in result.stdout.splitlines() if "::" in line]
+    unshaped = [line for line in lines if not _NODE_ID.fullmatch(line)]
+    assert unshaped == [], unshaped
     return lines
 
 
@@ -201,10 +208,14 @@ def test_the_host_process_table_marker_marks_exactly_the_declared_cases(tmp_path
     assert isinstance(declared, list), "pytest.markers is a list of declared markers"
     assert all(isinstance(item, str) for item in declared), declared
     assert any(item.startswith("host_process_table:") for item in declared)
-    collected = set(_collect_marked_cases(tmp_path))
-    undeclared, uncollected = collected - _PROCESS_TABLE_CASES, _PROCESS_TABLE_CASES - collected
-    assert (undeclared, uncollected) == (set(), set()), (
-        f"marked but undeclared: {sorted(undeclared)}; declared but unmarked: {sorted(uncollected)}"
+    collected = _collect_marked_cases(tmp_path)
+    # Lists, not sets: a node id collected twice is a difference the declaration cannot explain.
+    undeclared = sorted(set(collected) - _PROCESS_TABLE_CASES)
+    uncollected = sorted(_PROCESS_TABLE_CASES - set(collected))
+    repeated = sorted({case for case in collected if collected.count(case) > 1})
+    assert (undeclared, uncollected, repeated) == ([], [], []), (
+        f"marked but undeclared: {undeclared}; declared but unmarked: {uncollected}; "
+        f"collected more than once: {repeated}"
     )
 
 

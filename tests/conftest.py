@@ -36,7 +36,6 @@ import tests.support.tier_guard as tier_guard
 from ethos.adapters.repo.runtime.materialization.node_package_supply import (
     resolve_node_package_supply,
 )
-from ethos.contracts.outcome import refuse
 from tests.support.git_isolation import GIT_ISOLATION
 from tests.support.git_isolation import work_tree_refusal
 
@@ -58,12 +57,15 @@ def _no_command_output(
 
     `run_command` is the retirement module's general runner, so this stub is the one place a later
     caller in that module would silently stop running; the sentinel keeps the two stubs one
-    mechanism and leaves such a caller visible. A refusal rather than an assertion, because an
-    assertion is stripped under -O and the stray caller would then be answered with a synthetic
-    success instead of failing the case that ran it.
+    mechanism and leaves such a caller visible.
+
+    `pytest.fail` rather than an assertion, which `-O` strips: the stray caller then gets a
+    synthetic success instead of failing its case. Not `refuse()` either, whose `OutcomeError` is a
+    `ValueError` and is absorbed by the very callers this guard exists for — `retire_generations`
+    records a deferred cleanup, `exit_plan` an unknown observation — so the case would still pass.
     """
     if command != _NO_LISTING:
-        refuse(f"an unbound command ran in retirement: {command!r}")
+        pytest.fail(f"an unbound command ran in retirement: {command!r}")
     return subprocess.CompletedProcess((), 0, "", "")
 
 

@@ -170,7 +170,11 @@ def _accepted_requirement_holders() -> tuple[dict[str, list[str]], list[str]]:
         shown = openspec_cli.run_json(ROOT, command, ("show", spec_id, "--type", "spec", "--json"))
         assert (shown["exit_code"], shown["parse_error"]) == (0, ""), shown
         for item in shown["json"].get("requirements") or ():
-            name = str(item.get("name") or "")
+            # A non-string `name` is a shape the CLI does not produce; stringifying it would turn a
+            # schema rename into an arbitrary title that matches no guard, lengthening the unknown
+            # list instead of naming the one cause. An absent name is the one represented case.
+            name = item.get("name")
+            assert name is None or isinstance(name, str), item
             if name:
                 holders.setdefault(name, []).append(spec_id)
             elif spec_id not in unnamed:
@@ -303,7 +307,15 @@ def test_a_family_that_is_not_a_table_of_names_is_refused() -> None:
         with pytest.raises(GuardShapeError) as refused:
             parse_table(body)
         assert refused.value.code == "family"
-        assert "is not a table of prefixes to their meanings" in str(refused.value)
+        assert "is not a table of named prefixes and meanings" in str(refused.value)
+
+
+def test_an_empty_family_prefix_is_refused() -> None:
+    """`""` matches every code through `startswith`, so the unregistered check would always pass."""
+    for body in ('family = { "" = "any" }\n', 'family = { pre = "" }\n'):
+        with pytest.raises(GuardShapeError) as refused:
+            parse_table(body)
+        assert refused.value.code == "family"
 
 
 def test_a_well_formed_row_reads_as_its_record() -> None:

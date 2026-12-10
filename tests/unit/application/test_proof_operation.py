@@ -63,8 +63,14 @@ def test_a_plan_that_blocks_without_naming_a_gap_is_refused_by_name(
 ) -> None:
     """A non-passing plan always carries a gap; an empty set is itself the refusal.
 
-    The repository is observed through `_proof_context` alone; an unadopted fixture would be
-    refused by the audit before its plan, so that one observation is the fixture.
+    The repository is observed by the three functions `_proof_context` calls, not by faking
+    `_proof_context` itself: a fake of the private helper is coupled to its name and to the order
+    and arity of the tuple it returns, so a rename or a reordering keeps this case green while the
+    real unpack breaks, and a wrong element order is accepted. The plan is whatever `proof_plan`
+    returns, and this one is the state the contract forbids: a plan that blocks and names no gap.
+    It is built by `model_copy(update=...)`, which skips validation on purpose, so the fallback
+    that names `plan_not_admitted` is exercised against a plan no `compile_plan` would produce —
+    the fallback is a defensive default, and this is the one case that can reach it.
     """
     commitment = commitment_fixture(id="change:proof-command", acceptance=("acceptance:fixture",))
     plan = compile_plan(
@@ -83,12 +89,11 @@ def test_a_plan_that_blocks_without_naming_a_gap_is_refused_by_name(
         verdict="pass", authority=None, commitment=commitment, scope=CurrentScope(("changed.py",))
     )
     audit = {"verdict": "pass", "mode": "repository", "required_gaps": [], "openspec": {}}
-    lifecycle = {"verdict": "pass", "required_gaps": [], "summary": {"change_count": 0}}
     monkeypatch.setattr(
-        proof_operation,
-        "_proof_context",
-        lambda *_args, **_kwargs: ("a" * 40, audit, binding, lifecycle),
+        proof_operation, "workspace_status_observation", lambda *_a, **_k: ("status", None)
     )
+    monkeypatch.setattr(proof_operation, "resolve_current_resolution", lambda *_a, **_k: binding)
+    monkeypatch.setattr(proof_operation.status_domain, "audit_for_root", lambda *_a, **_k: audit)
     monkeypatch.setattr(proof_operation, "proof_plan", lambda *_args, **_kwargs: plan)
     result = prove_repository(tmp_path, ProofRequest())
     assert result.required_gaps == ("plan_not_admitted",)

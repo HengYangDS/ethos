@@ -298,8 +298,11 @@ def test_the_stray_command_guard_fails_rather_than_asserts(tmp_path: Path) -> No
         remove_env=("PYTEST_ADDOPTS", "PYTHONPATH"),
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    # `pytest.fail`'s own exception, which is not `AssertionError` and is not a `ValueError`.
-    assert result.stdout.strip() == "builtins.Failed", result.stdout
+    # `pytest.fail`'s own exception, derived from the attribute rather than spelled by name: pytest
+    # sets its module to `builtins`, so the literal reads `builtins.Failed` today, but a pytest-side
+    # rename of the class would silently break a literal while this stays correct.
+    expected = f"{pytest.fail.Exception.__module__}.{pytest.fail.Exception.__qualname__}"
+    assert result.stdout.strip() == expected, result.stdout
 
 
 def test_the_marker_is_the_only_difference_from_the_stub(tmp_path: Path) -> None:

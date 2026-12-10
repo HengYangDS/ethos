@@ -266,6 +266,12 @@ def test_a_row_that_is_not_a_record_is_refused_by_its_code() -> None:
     three are the same failure one level up: `guarded` is a typo for `guards` that reads as a row
     stating no guard, and a row without `owner` reaches a check that names it as a `KeyError`.
 
+    The typed fields are refused for the same reason: a value the consumer reads as if it were the
+    shape it expects. `empty_owner` passes a presence test and then satisfies the importable-package
+    check by accident; `numeric_owner` raises `AttributeError` from `split`; `string_reserved` is a
+    truthy string that exempts a code the check meant to require; `array_family` raises `TypeError`
+    from `startswith`. Each surfaces from a caller that never named the table.
+
     Every case also pins the shape its message names. One message for all of them reads as a
     complaint about `guards` while three of the rows have no `guards` at all, so a reader is sent
     to repair the wrong field.
@@ -280,11 +286,24 @@ def test_a_row_that_is_not_a_record_is_refused_by_its_code() -> None:
         ("misspelt_guards", '{ owner = "ethos", guarded = ["A Title"] }', "states 'guarded'"),
         ("unknown_key", '{ owner = "ethos", guard = ["A Title"] }', "states 'guard'"),
         ("no_owner", '{ meaning = "m" }', "states no owner"),
+        ("empty_owner", '{ owner = "" }', "states owner as '', not a name"),
+        ("numeric_owner", "{ owner = 3 }", "states owner as 3, not a name"),
+        ("numeric_meaning", '{ owner = "ethos", meaning = 3 }', "states meaning as 3"),
+        ("string_reserved", '{ owner = "ethos", reserved = "false" }', "not a boolean"),
     ):
         with pytest.raises(GuardShapeError) as refused:
             parse_table(f"{name} = {body}\n")
         assert refused.value.code == name
         assert shape in str(refused.value)
+
+
+def test_a_family_that_is_not_a_table_of_names_is_refused() -> None:
+    """`family` is read here too: `registered()` iterates it, so an array fails at a far caller."""
+    for body in ('family = ["pre"]\n', "family = { pre = 1 }\n", "family = 3\n"):
+        with pytest.raises(GuardShapeError) as refused:
+            parse_table(body)
+        assert refused.value.code == "family"
+        assert "is not a table of prefixes to their meanings" in str(refused.value)
 
 
 def test_a_well_formed_row_reads_as_its_record() -> None:

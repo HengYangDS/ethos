@@ -53,8 +53,22 @@
       handed row's `guards` and reads the registry unchanged instead of asserting its container.
 - [x] 4.3 `tests/unit/cli/land/publication/test_effect.py` asserts the release-tag refusal's whole
       `required_gaps` list, five gaps, instead of its first. The three files pass: 35 passed.
+- [x] 4.4 The second review's four findings in this lane's own code are answered: `parse_table`
+      types every field a consumer reads (`owner`, `detail`, `meaning`, `repair` as a non-empty
+      string; `reserved` as a boolean) and checks `family` as a table of string pairs, so
+      `owner = ""`, `owner = 3`, `reserved = "false"` and an array `family` each fail where the
+      table is read instead of in a distant caller. The conftest comment names `own_markers`, the
+      function the code calls. Four shape cases and one family case pin them; removing the checks
+      turned two cases red, and the restored file passed 18 of 18.
 
 ## Workflow follow-up
 
 - Take the independent review of the whole lane head after this Change's code is in it, then run the
   full proof at the archived head in one host ticket and land through the kit's chain.
+
+## Out of this Change's scope, recorded so the next Change starts from them
+
+- The suite's hermeticity covers the `ps` process table only. `open_files.observe_open_files`
+  reaches the host through `shutil.which("lsof", …)` in its own module, and
+  `tests/unit/lanes/retirement/test_content.py` asserts a complete scan without patching it. A
+  change that binds both observers belongs to a Change of its own.

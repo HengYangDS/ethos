@@ -6,4 +6,4 @@
 
 ## 2. Proof
 
-- [ ] 2.1 Prove the lane head with `ethos prove --execute --full --json` and see `verdict` `pass`.
+- [x] 2.1 Prove the lane head with `ethos prove --execute --full --json` and see `verdict` `pass`.

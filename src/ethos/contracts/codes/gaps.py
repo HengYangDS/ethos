@@ -57,11 +57,19 @@ def parse_table(text: str) -> tuple[dict[str, GapRecord], dict[str, str]]:
     otherwise let that row through and hand a `str` back where a record is promised. An empty
     array is refused as well: a consumer that filters on truthiness drops it, so the row would read
     as guarded in the table while no check reaches it.
+
+    A key outside `GapRecord` and a row without `owner` are refused for the same reason, one level
+    up: `guarded = ["A Title"]` is a typo the reader cannot tell from a row that states no guard, so
+    it would be accepted, filtered out by `row.get("guards")`, and never checked — while `owner` is
+    the one field every consumer assumes, and its absence surfaces as a `KeyError` from a check
+    that meant to name a row.
     """
     table = tomllib.loads(text)
     prefixes = table.pop("family", {})
     for code, row in table.items():
         if not isinstance(row, dict):
+            raise GuardShapeError(code)
+        if set(row) - GapRecord.__annotations__.keys() or "owner" not in row:
             raise GuardShapeError(code)
         if "guards" not in row:
             continue

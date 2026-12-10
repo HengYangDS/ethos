@@ -262,7 +262,9 @@ def test_a_row_that_is_not_a_record_is_refused_by_its_code() -> None:
 
     Each case would otherwise pass: a string answers `"guards" not in row` as a substring test, an
     array raises `TypeError` from the same test, and an empty array is dropped by a consumer that
-    filters on truthiness, so the row would read as guarded while no check reaches it.
+    filters on truthiness, so the row would read as guarded while no check reaches it. The last
+    three are the same failure one level up: `guarded` is a typo for `guards` that reads as a row
+    stating no guard, and a row without `owner` reaches a check that names it as a `KeyError`.
     """
     for name, body in (
         ("string_row", '"plain string"'),
@@ -271,6 +273,9 @@ def test_a_row_that_is_not_a_record_is_refused_by_its_code() -> None:
         ("scalar_guards", '{ owner = "ethos", guards = "A Title" }'),
         ("table_guards", '{ owner = "ethos", guards = { title = "A Title" } }'),
         ("mixed_guards", '{ owner = "ethos", guards = ["A Title", 3] }'),
+        ("misspelt_guards", '{ owner = "ethos", guarded = ["A Title"] }'),
+        ("unknown_key", '{ owner = "ethos", guard = ["A Title"] }'),
+        ("no_owner", '{ meaning = "m" }'),
     ):
         with pytest.raises(GuardShapeError, match=name):
             parse_table(f"{name} = {body}\n")

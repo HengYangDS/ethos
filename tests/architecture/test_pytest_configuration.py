@@ -141,47 +141,124 @@ _PROCESS_TABLE_CASES = frozenset(
 
 
 def _is_process_table_marker(node: ast.expr) -> bool:
-    """Whether one decorator or `pytestmark` value is the marker, called or bare."""
+    """Whether one expression is the marker: bare, called, or under an alias bound to that name."""
     inner = node.func if isinstance(node, ast.Call) else node
-    return isinstance(inner, ast.Attribute) and inner.attr == "host_process_table"
+    if isinstance(inner, ast.Attribute):
+        return inner.attr == "host_process_table"
+    return isinstance(inner, ast.Name) and inner.id == "host_process_table"
 
 
-def _module_marks_process_table(tree: ast.Module) -> bool:
-    """Whether the module assigns `pytestmark` the marker, which marks every case it collects."""
+def _site_marks(node: ast.expr) -> bool:
+    """Whether one decorator carries the marker: as itself, or in a `marks=` argument beneath it."""
+    for child in ast.walk(node):
+        if _is_process_table_marker(child):
+            return True
+        if isinstance(child, ast.Call):
+            for keyword in child.keywords:
+                values = _elements(keyword.value)
+                if keyword.arg == "marks" and any(map(_is_process_table_marker, values)):
+                    return True
+    return False
+
+
+def _elements(node: ast.expr) -> list[ast.expr]:
+    """The members of a list or tuple literal, else the expression itself."""
+    return list(node.elts) if isinstance(node, (ast.List, ast.Tuple)) else [node]
+
+
+def _scan_marker(tree: ast.Module) -> tuple[set[str], list[int]]:
+    """The cases `host_process_table` reaches in one module, and any use of it left unattributed.
+
+    Everything pytest honours is a site here: a decorator on a function or a class, a `marks=` given
+    to `parametrize` or `param`, and a module-level `pytestmark`. Every reference to the name must
+    sit inside one of them, so a form pytest honours and this scan does not cannot pass silently:
+    the scan reports it by line and the test refuses.
+    """
+    marked: set[str] = set()
+    known: set[int] = set()
+
+    def take(node: ast.expr) -> bool:
+        """Record one decorator as attributed, and say whether it carries the marker."""
+        if not _site_marks(node):
+            return False
+        known.update(
+            id(child) for child in ast.walk(node) if isinstance(child, (ast.Attribute, ast.Name))
+        )
+        return True
+
+    module_wide = False
     for node in tree.body:
-        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+        if not isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             continue
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         if not any(isinstance(item, ast.Name) and item.id == "pytestmark" for item in targets):
             continue
-        values = node.value.elts if isinstance(node.value, (ast.List, ast.Tuple)) else [node.value]
-        if any(ast.walk(value) and _is_process_table_marker(value) for value in values):
-            return True
-    return False
+        if node.value is None:
+            continue
+        module_wide = any(map(_is_process_table_marker, _elements(node.value)))
+        if module_wide:
+            known.update(
+                id(child)
+                for child in ast.walk(node.value)
+                if isinstance(child, (ast.Attribute, ast.Name))
+            )
+
+    def reaches(node: ast.AST) -> bool:
+        """Whether a definition's decorators carry the marker, attributing every one of them."""
+        found = False
+        for decorator in getattr(node, "decorator_list", ()):
+            found = take(decorator) or found
+        return found
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            if reaches(node):
+                marked.update(
+                    item.name
+                    for item in node.body
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and item.name.startswith("test")
+                )
+            continue
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if (module_wide or reaches(node)) and node.name.startswith("test"):
+            marked.add(node.name)
+
+    def is_marker_name(child: ast.AST) -> bool:
+        if isinstance(child, ast.Attribute):
+            return child.attr == "host_process_table"
+        return isinstance(child, ast.Name) and child.id == "host_process_table"
+
+    stray = sorted(
+        {
+            child.lineno
+            for child in ast.walk(tree)
+            if is_marker_name(child) and id(child) not in known
+        }
+    )
+    return marked, stray
 
 
-def _marked_process_table_cases() -> set[tuple[str, str]]:
-    """Every case the marker reaches, as (path, name), in either marker form."""
+def _marked_process_table_cases() -> tuple[set[tuple[str, str]], list[str]]:
+    """Every case the marker reaches, as (path, name), and each use left unattributed."""
     marked: set[tuple[str, str]] = set()
+    stray: list[str] = []
     for path in (ROOT / "tests").rglob("*.py"):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        module_wide = _module_marks_process_table(tree)
         relative = path.relative_to(ROOT).as_posix()
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            if module_wide and not node.name.startswith("test"):
-                continue
-            if module_wide or any(map(_is_process_table_marker, node.decorator_list)):
-                marked.add((relative, node.name))
-    return marked
+        names, lines = _scan_marker(ast.parse(path.read_text(encoding="utf-8")))
+        marked.update((relative, name) for name in names)
+        stray.extend(f"{relative}:{line}" for line in lines)
+    return marked, stray
 
 
 def test_the_host_process_table_marker_marks_exactly_the_declared_cases() -> None:
     """One declaration names the cases that read the host's table, and the suite matches it."""
     declared = tomllib.loads(PYTEST_CONFIG.read_text(encoding="utf-8"))["pytest"]["markers"]
     assert any(item.startswith("host_process_table:") for item in declared)
-    assert _marked_process_table_cases() == _PROCESS_TABLE_CASES
+    marked, stray = _marked_process_table_cases()
+    assert stray == [], stray
+    assert marked == _PROCESS_TABLE_CASES
 
 
 def test_hypothesis_runs_the_reproducible_proof_profile(pytestconfig: pytest.Config) -> None:

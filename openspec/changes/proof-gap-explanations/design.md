@@ -43,10 +43,13 @@ the per-axis comparison the same walk already computes. One private `_quality_ob
 both, so the two can never disagree. Changing the gap text to carry a path would break each reader
 that compares it whole.
 
-The detail carries `expected`, `observed`, `unclaimed` and `extra` rather than a single list,
-because the two failures a reader must tell apart are opposite: evidence that claims too little (a
-subject the axis declares and nothing measured) and evidence that claims something the policy never
-declared. `expected` is the policy's declaration, which the gap text alone never showed.
+The detail carries counts beside two samples rather than four full lists, because the two failures
+a reader must tell apart are opposite: evidence that claims too little (a subject the axis declares
+and nothing measured) and evidence that claims something the policy never declared. It reports
+`declared_subjects`, `observed_subjects`, `unclaimed_count` and `extra_count`, with up to five
+example subjects in `unclaimed` and in `extra`. The counts are the answer; the samples say what kind.
+A full list is not the answer for a large repository — this one declares 516 behaviour subjects, and
+a list of that size does not survive the result budget (below).
 
 An axis whose expected list is invalid gets the gap and no detail: the declaration is the repair
 then, and there is no observed set to compare it with.
@@ -64,6 +67,12 @@ behavior, the coverage source its test run declares), then rerun the proof. The 
 names no repair of its own, so the two cannot drift. `_proof_next_action` keeps its original
 fallback; a repair action built from `ethos status` was tried and withdrawn because the status
 payload has no field that answers it.
+
+The detail has to stay inline for that text to be true. `apply_payload_budget` keeps a `data` entry
+of at most one kilobyte and moves a larger one into a side payload, so an unbounded detail would be
+moved — measured: a first full-list version put the detail and `required_gaps` into a 680 KB side
+file, and `data` no longer held the answer. The five-subject samples keep every axis well under that
+limit, and the counts need no sample at all.
 
 ### A blocked proof keeps the context a passing one has
 

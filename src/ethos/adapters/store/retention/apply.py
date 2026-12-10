@@ -20,7 +20,7 @@ from typing import Literal
 from filelock import FileLock
 from filelock import Timeout
 
-from ethos.adapters.repo.runtime.retirement import process_commands
+from ethos.adapters.repo.runtime import retirement
 from ethos.adapters.store.custody import custody_lock
 from ethos.adapters.store.durable import sync_directory
 from ethos.adapters.store.retention.kinds import owned_directories
@@ -174,7 +174,7 @@ class Apply:
         if not stoned:
             return
         try:
-            commands = process_commands(self.repo, exclude_pid=os.getpid())
+            commands = retirement.process_commands(self.repo, exclude_pid=os.getpid())
             roots = running_writers(commands, self.writer_roots())
             writers = tuple(path.as_posix() for path in roots)
         except OSError, ValueError:

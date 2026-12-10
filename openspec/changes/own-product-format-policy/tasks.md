@@ -10,7 +10,7 @@
 ## 2. Review and proof
 
 - [x] 2.1 Have the whole change read by a reviewer that has not seen it, and answer each finding in code or in this design.
-- [ ] 2.2 Prove the lane head with `ethos prove --execute --full --json` and see `verdict` `pass`.
+- [x] 2.2 Prove the lane head with `ethos prove --execute --full --json` and see `verdict` `pass`.
 
 ## Workflow follow-up
 

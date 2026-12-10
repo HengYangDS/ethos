@@ -1,6 +1,5 @@
 """ETHOS's native pytest and coverage configuration keeps the suite's obligations."""
 
-import ast
 import json
 import os
 import sys
@@ -120,145 +119,79 @@ def test_a_test_repository_commits_without_background_maintenance(
     assert [argv for argv in started if "maintenance" in argv] == []
 
 
-# The cases that prove the host's real process table. `tests/conftest.py` binds that table empty
-# for every other case; one that needed the real table without the marker still passes on the empty
-# listing, and no static check can tell that from the code. Pinning the set here makes adding or
-# removing one a deliberate edit beside that fixture, whose docstring states the obligation.
+# The cases pytest marks with `host_process_table`, one entry per collected case. The check reads
+# pytest's own collection, so every form the mark reaches counts — a decorator, a class mark, a
+# `marks=` on one param, a hook, or a name built at run time — and a case that needs the host's real
+# table cannot be added without an edit here. `tests/conftest.py` binds that table empty for every
+# case without the mark.
 _EXIT = "tests/unit/adapters/repo/hook/test_exit.py"
 _RETIREMENT = "tests/unit/adapters/repo/runtime/test_retirement.py"
 _LISTING = "tests/unit/adapters/repo/runtime/test_retirement_listing.py"
+
+
+def _case(path: str, name: str) -> str:
+    """One collected case's node id, as pytest prints it."""
+    return f"{path}::{name}"
+
+
 _PROCESS_TABLE_CASES = frozenset(
     {
-        (_EXIT, "test_a_running_process_that_uses_the_runtime_blocks_the_exit"),
-        (_RETIREMENT, "test_live_native_process_keeps_generation_until_exit"),
-        (_RETIREMENT, "test_process_observer_resolves_native_authority"),
-        (_RETIREMENT, "test_unknown_operational_observation_defers_cleanup"),
-        (_LISTING, "test_a_failing_process_lister_leaves_consumers_unknown"),
-        (_LISTING, "test_a_host_without_a_process_lister_removes_no_generation"),
-        (_LISTING, "test_a_listing_can_leave_out_one_process"),
+        _case(_EXIT, "test_a_running_process_that_uses_the_runtime_blocks_the_exit"),
+        _case(_RETIREMENT, "test_unknown_operational_observation_defers_cleanup[exit]"),
+        _case(_RETIREMENT, "test_unknown_operational_observation_defers_cleanup[stderr]"),
+        _case(_RETIREMENT, "test_unknown_operational_observation_defers_cleanup[timeout]"),
+        _case(_RETIREMENT, "test_unknown_operational_observation_defers_cleanup[common]"),
+        _case(_RETIREMENT, "test_unknown_operational_observation_defers_cleanup[config]"),
+        _case(_RETIREMENT, "test_unknown_operational_observation_defers_cleanup[worktrees]"),
+        _case(_RETIREMENT, "test_unknown_operational_observation_defers_cleanup[binding]"),
+        _case(_RETIREMENT, "test_live_native_process_keeps_generation_until_exit[32]"),
+        _case(_RETIREMENT, "test_live_native_process_keeps_generation_until_exit[80]"),
+        _case(_RETIREMENT, "test_process_observer_resolves_native_authority"),
+        _case(_LISTING, "test_a_listing_can_leave_out_one_process"),
+        _case(_LISTING, "test_a_failing_process_lister_leaves_consumers_unknown[fails]"),
+        _case(_LISTING, "test_a_failing_process_lister_leaves_consumers_unknown[writes-errors]"),
+        _case(_LISTING, "test_a_host_without_a_process_lister_removes_no_generation"),
     }
 )
 
 
-def _is_process_table_marker(node: ast.expr) -> bool:
-    """Whether one expression is the marker: bare, called, or under an alias bound to that name."""
-    inner = node.func if isinstance(node, ast.Call) else node
-    if isinstance(inner, ast.Attribute):
-        return inner.attr == "host_process_table"
-    return isinstance(inner, ast.Name) and inner.id == "host_process_table"
-
-
-def _site_marks(node: ast.expr) -> bool:
-    """Whether one decorator carries the marker: as itself, or in a `marks=` argument beneath it."""
-    for child in ast.walk(node):
-        if _is_process_table_marker(child):
-            return True
-        if isinstance(child, ast.Call):
-            for keyword in child.keywords:
-                values = _elements(keyword.value)
-                if keyword.arg == "marks" and any(map(_is_process_table_marker, values)):
-                    return True
-    return False
-
-
-def _elements(node: ast.expr) -> list[ast.expr]:
-    """The members of a list or tuple literal, else the expression itself."""
-    return list(node.elts) if isinstance(node, (ast.List, ast.Tuple)) else [node]
-
-
-def _scan_marker(tree: ast.Module) -> tuple[set[str], list[int]]:
-    """The cases `host_process_table` reaches in one module, and any use of it left unattributed.
-
-    Everything pytest honours is a site here: a decorator on a function or a class, a `marks=` given
-    to `parametrize` or `param`, and a module-level `pytestmark`. Every reference to the name must
-    sit inside one of them, so a form pytest honours and this scan does not cannot pass silently:
-    the scan reports it by line and the test refuses.
-    """
-    marked: set[str] = set()
-    known: set[int] = set()
-
-    def take(node: ast.expr) -> bool:
-        """Record one decorator as attributed, and say whether it carries the marker."""
-        if not _site_marks(node):
-            return False
-        known.update(
-            id(child) for child in ast.walk(node) if isinstance(child, (ast.Attribute, ast.Name))
-        )
-        return True
-
-    module_wide = False
-    for node in tree.body:
-        if not isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-            continue
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-        if not any(isinstance(item, ast.Name) and item.id == "pytestmark" for item in targets):
-            continue
-        if node.value is None:
-            continue
-        module_wide = any(map(_is_process_table_marker, _elements(node.value)))
-        if module_wide:
-            known.update(
-                id(child)
-                for child in ast.walk(node.value)
-                if isinstance(child, (ast.Attribute, ast.Name))
-            )
-
-    def reaches(node: ast.AST) -> bool:
-        """Whether a definition's decorators carry the marker, attributing every one of them."""
-        found = False
-        for decorator in getattr(node, "decorator_list", ()):
-            found = take(decorator) or found
-        return found
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ClassDef):
-            if reaches(node):
-                marked.update(
-                    item.name
-                    for item in node.body
-                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
-                    and item.name.startswith("test")
-                )
-            continue
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        if (module_wide or reaches(node)) and node.name.startswith("test"):
-            marked.add(node.name)
-
-    def is_marker_name(child: ast.AST) -> bool:
-        if isinstance(child, ast.Attribute):
-            return child.attr == "host_process_table"
-        return isinstance(child, ast.Name) and child.id == "host_process_table"
-
-    stray = sorted(
-        {
-            child.lineno
-            for child in ast.walk(tree)
-            if is_marker_name(child) and id(child) not in known
-        }
+def _collect_marked_cases(tmp_path: Path) -> list[str]:
+    """The cases pytest itself marks with `host_process_table`, from its collection of the suite."""
+    result = run_command(
+        ROOT,
+        (
+            sys.executable,
+            "-m",
+            "pytest",
+            "-c",
+            str(PYTEST_CONFIG),
+            f"--rootdir={ROOT}",
+            "-o",
+            f"cache_dir={tmp_path / 'cache'}",
+            "-n",
+            "0",
+            "--collect-only",
+            "-q",
+            "-m",
+            "host_process_table",
+        ),
+        timeout=300,
+        remove_env=(
+            "PYTEST_ADDOPTS",
+            "PYTEST_XDIST_WORKER",
+            "PYTEST_XDIST_AUTO_NUM_WORKERS",
+            "PYTHONPATH",
+        ),
     )
-    return marked, stray
+    assert result.returncode == 0, result.stdout + result.stderr
+    return [line for line in result.stdout.splitlines() if "::" in line]
 
 
-def _marked_process_table_cases() -> tuple[set[tuple[str, str]], list[str]]:
-    """Every case the marker reaches, as (path, name), and each use left unattributed."""
-    marked: set[tuple[str, str]] = set()
-    stray: list[str] = []
-    for path in (ROOT / "tests").rglob("*.py"):
-        relative = path.relative_to(ROOT).as_posix()
-        names, lines = _scan_marker(ast.parse(path.read_text(encoding="utf-8")))
-        marked.update((relative, name) for name in names)
-        stray.extend(f"{relative}:{line}" for line in lines)
-    return marked, stray
-
-
-def test_the_host_process_table_marker_marks_exactly_the_declared_cases() -> None:
-    """One declaration names the cases that read the host's table, and the suite matches it."""
+def test_the_host_process_table_marker_marks_exactly_the_declared_cases(tmp_path: Path) -> None:
+    """One declaration names the cases that read the host's table, and pytest agrees."""
     declared = tomllib.loads(PYTEST_CONFIG.read_text(encoding="utf-8"))["pytest"]["markers"]
     assert any(item.startswith("host_process_table:") for item in declared)
-    marked, stray = _marked_process_table_cases()
-    assert stray == [], stray
-    assert marked == _PROCESS_TABLE_CASES
+    assert sorted(_collect_marked_cases(tmp_path)) == sorted(_PROCESS_TABLE_CASES)
 
 
 def test_hypothesis_runs_the_reproducible_proof_profile(pytestconfig: pytest.Config) -> None:

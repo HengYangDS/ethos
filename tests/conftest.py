@@ -42,13 +42,24 @@ from tests.support.git_isolation import work_tree_refusal
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
+_NO_LISTING = ("",)
+
+
 def _no_listing_command(*_args: object, **_kwargs: object) -> tuple[str, ...]:
     """Name no host executable: the listing is answered here, never resolved on this host."""
-    return ("",)
+    return _NO_LISTING
 
 
-def _no_command_output(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
-    """Report no output from the listing command: no case depends on the host's other work."""
+def _no_command_output(
+    _root: object, command: object, **_options: object
+) -> subprocess.CompletedProcess[str]:
+    """Answer the listing alone with no output; any other command fails the case that ran it.
+
+    `run_command` is the retirement module's general runner, so this stub is the one place a later
+    caller in that module would silently stop running; the sentinel keeps the two stubs one
+    mechanism and leaves such a caller visible.
+    """
+    assert command == _NO_LISTING, f"an unbound command ran in retirement: {command!r}"
     return subprocess.CompletedProcess((), 0, "", "")
 
 

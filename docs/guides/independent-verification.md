@@ -27,7 +27,10 @@ ethos prove --root <repo> --execute --full --expect-head <HEAD> --json
 
 ## 2. Declare The Policy
 
-In `.ethos/profile.toml`, `[independent_verification] mode` sets the mode for every action: `disabled` (the default), `optional` or `required`. Publication alone can take its own mode:
+In `.ethos/profile.toml`, `[independent_verification] mode` sets the mode for every action; the
+accepted values and the default belong to
+[`IndependentVerificationPolicy`](../../src/ethos/repository/profile.py). Publication alone can
+take its own mode:
 
 ```toml
 [independent_verification.actions.publish]

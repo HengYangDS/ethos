@@ -168,7 +168,7 @@ def test_another_interpreter_of_the_repository_defers_the_batch(
             raise ValueError(message)
         return f"{interpreters[listing]} -m ethos prove --json\n"
 
-    monkeypatch.setattr(apply.retirement, "process_commands", commands)
+    monkeypatch.setattr(apply, "process_commands", commands)
     result = _apply(repo, plan)
 
     deferred = listing != "elsewhere"

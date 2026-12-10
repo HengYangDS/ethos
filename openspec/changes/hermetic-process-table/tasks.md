@@ -87,3 +87,6 @@
       `zero_oid(repo)` at the repository's native width; and a separate case keeps a nonzero
       `expected` so `release_tag_immutable` stays covered. That case was shown red with the refusal
       removed; the three files pass: 44 passed.
+- [x] 4.7 The last segment's one comment is answered: the blank-family test now feeds `" "` and a
+      whitespace meaning, so `_read_family`'s `strip` is the behaviour it pins. Removing `strip`
+      turned it red; the restored file passed it.

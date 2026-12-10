@@ -157,9 +157,14 @@ _PROCESS_TABLE_CASES = frozenset(
 )
 
 
-# One collected node id, exactly as pytest prints it under `-q`: no indentation, no summary
-# line, no trailing text.
-_NODE_ID = re.compile(r"tests/[^\s:]+\.py::\S+")
+# One collected node id, exactly as pytest prints it under `-q`: no indentation, no trailing text.
+# The tail takes anything but a newline because a parametrised id keeps the parameter's own text,
+# spaces included (`test_x[hello world]`).
+_NODE_ID = re.compile(r"tests/[^\s:]+\.py::[^\n]+")
+
+# The one summary line `--collect-only -q` ends with: `15/10364 tests collected (10349
+# deselected) in 7.99s`, whose parenthesised part appears only when cases were deselected.
+_COLLECTION_SUMMARY = re.compile(r"\d+/\d+ tests? collected(?: \(\d+ deselected\))? in [\d.]+s")
 
 
 def _collect_marked_cases(tmp_path: Path) -> list[str]:
@@ -191,13 +196,23 @@ def _collect_marked_cases(tmp_path: Path) -> list[str]:
         ),
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    # Every line must be a node id and nothing else: import-time output, a plugin banner or an
-    # indented line is refused here rather than read as a collected case. The lines stay unstripped,
-    # so surrounding whitespace makes a line match no shape instead of matching one.
-    lines = [line for line in result.stdout.splitlines() if "::" in line]
-    unshaped = [line for line in lines if not _NODE_ID.fullmatch(line)]
+    # Every non-empty line is either a node id or the collection summary; anything else — an
+    # import-time print, a plugin banner, an indented line — is refused rather than read as a
+    # collected case or dropped. The lines stay unstripped, so surrounding whitespace makes a line
+    # match no shape instead of matching one.
+    collected: list[str] = []
+    unshaped: list[str] = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        if _NODE_ID.fullmatch(line):
+            collected.append(line)
+        elif _COLLECTION_SUMMARY.fullmatch(line):
+            continue
+        else:
+            unshaped.append(line)
     assert unshaped == [], unshaped
-    return lines
+    return collected
 
 
 def test_the_host_process_table_marker_marks_exactly_the_declared_cases(tmp_path: Path) -> None:

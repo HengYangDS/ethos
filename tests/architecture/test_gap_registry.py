@@ -290,9 +290,11 @@ def test_a_row_handed_to_a_reader_is_its_own_copy() -> None:
     assert repair_for("candidate_base_stale:x").startswith("ethos lane refresh-base")
     # The loader coerces each row's array to a tuple, so a nested value shared through the shallow
     # copy cannot be changed in place by a reader; every guarded row is checked, not one sample.
-    mutable = [
-        code for code, held in records().items() if not isinstance(held.get("guards", ()), tuple)
-    ]
+    mutable: list[str] = []
+    for code, held in records().items():
+        guards: object = held.get("guards")
+        if guards is not None and not isinstance(guards, tuple):
+            mutable.append(code)
     assert mutable == [], mutable
 
 

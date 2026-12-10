@@ -101,8 +101,9 @@ admits it, and exits with the command's own status; `ethos host status --json` r
   `ETHOS_HOST_CPU_CAP` and `PYTEST_XDIST_AUTO_NUM_WORKERS`, one slot's share of the CPUs not
   reserved, at least one, and the cap only lowers a count the environment already declares.
 - **The declaration.** `host.toml` declares `slots`, `reserved_cpus` and `load_limit`; their
-  defaults belong to [`host_admission.py`](../../src/ethos/adapters/gates/host_admission.py), and
-  an out-of-range value is refused, never clamped.
+  defaults belong to
+  [host_admission.py source](../../src/ethos/adapters/gates/host_admission.py "source-only"),
+  and an out-of-range value is refused, never clamped.
 - **The read.** `ethos host status [--guest-cpus <n>] --json` returns the declaration with the
   limit's source, the load and every live ticket, and removes nothing; an owner mark shows only to
   its own repository, and guests above `reserved_cpus` block with the repair that holds them.
@@ -310,9 +311,10 @@ JSON results use the envelope of
 authorization, `required_gaps` lists every blocker, `next_action` is singular, and `summary.runtime`
 names the product version, distribution version and source commit of the committed build that
 produced the result. The derivation of `continuation` and the rule for `missing_facts_or_evidence`
-are stated once, in the [Kernel Result
-Contract](../../openspec/specs/kernel/spec.md#requirement-kernel-result-contract); the [Public
-Command Plane](../../openspec/specs/command-plane/spec.md#requirement-public-command-plane)
+are stated once, in the [ETHOS source Kernel Result
+Contract](../../openspec/specs/kernel/spec.md#requirement-kernel-result-contract "source-only");
+the [ETHOS source Public Command
+Plane](../../openspec/specs/command-plane/spec.md#requirement-public-command-plane "source-only")
 requirement names the `continuation` values.
 
 `next` is the step that `next_action` renders, as data, so an agent never parses text:
@@ -340,7 +342,8 @@ registered in one packaged table, with its owning package and, where the name do
 meaning and fixed repair. A process exit reads its number from one declared table, which
 `ethos --help --json` prints as `data.exits`; the numbers are declared there, not here.
 
-Every JSON result fits its command's byte budget; [`result.py`](../../src/ethos/result.py) declares
+Every JSON result fits its command's byte budget;
+[result.py source](../../src/ethos/result.py "source-only") declares
 the budgets and the bounding limits below. A larger result
 keeps its wire fields, its own small `data` entries and the scalar fields of a larger
 mapping, and adds a top-level `bound`. `bound.detail` names the digest-bound artifact of the full

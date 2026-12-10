@@ -199,15 +199,15 @@ configuration plane, not a truth center.
 One owner decides the blank lines of each authored format; `ethos lane format --check` and the
 formatting gates check them, and `ethos lane format --apply` repairs them in a Work Lane.
 
-| Format                                                                                                    | Owner                                   | Blank lines                                                                                                 |
-| --------------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Markdown                                                                                                  | Prettier, then the paradigm's list rule | One between blocks, never two; in a list, one only around an item's second paragraph and after such an item |
-| YAML, JSON, JavaScript                                                                                    | Prettier                                | At most one in a row; none at the start or the end                                                          |
-| TOML                                                                                                      | Taplo, `allowed_blank_lines = 1`        | At most one in a row; one final newline                                                                     |
-| Python                                                                                                    | Ruff                                    | Two around top-level definitions, one between methods                                                       |
-| CUE                                                                                                       | `cue fmt`                               | At most one in a row; none at the start or the end                                                          |
-| INI, `.cfg`, Vale vocabularies, `LICENSE`, `VERSION`, Git and editor dotfiles, the CI supply `Dockerfile` | The repository's canonical text         | At most one in a row; none at the start or the end; whitespace-only lines are empty                         |
-| Locks, CI projections, OpenSpec specs                                                                     | Their generator or official owner       | As generated                                                                                                |
+| Format                                                                                                    | Owner                                     | Blank lines                                                                                                 |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Markdown                                                                                                  | Prettier, then the paradigm's list rule   | One between blocks, never two; in a list, one only around an item's second paragraph and after such an item |
+| YAML, JSON, JavaScript                                                                                    | Prettier                                  | At most one in a row; none at the start or the end                                                          |
+| TOML                                                                                                      | Taplo (`.config/checks/taplo/taplo.toml`) | At most one in a row; one final newline                                                                     |
+| Python                                                                                                    | Ruff                                      | Two around top-level definitions, one between methods                                                       |
+| CUE                                                                                                       | `cue fmt`                                 | At most one in a row; none at the start or the end                                                          |
+| INI, `.cfg`, Vale vocabularies, `LICENSE`, `VERSION`, Git and editor dotfiles, the CI supply `Dockerfile` | The repository's canonical text           | At most one in a row; none at the start or the end; whitespace-only lines are empty                         |
+| Locks, CI projections, OpenSpec specs                                                                     | Their generator or official owner         | As generated                                                                                                |
 
 Every non-empty text file ends with one newline, and `pre-commit` refuses a staged Markdown or
 canonical-text file that breaks its rule.
@@ -289,5 +289,5 @@ the project `.venv/` for the one uv-locked Python environment,
 owner of a directory that `ethos host run --work <purpose>` claimed,
 `build/evidence/` for machine evidence, `build/ethos/` for ETHOS machine
 projections, and `build/artifacts/<kind>/` for local package/build outputs.
-Root cache directories such as `.import_linter_cache/`, `.pytest_cache/`,
-`.ruff_cache/`, `.uv-cache/`, and root `dist/` are denied residue, not owners.
+Root cache directories and a root `dist/` are denied residue, not owners; the
+declaration (`src/ethos/contracts/artifacts/topology.toml`) lists every denied home.

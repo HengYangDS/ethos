@@ -8,15 +8,15 @@
 
 ## 2. Repair
 
-- [x] 2.1 Repair the ten restatements listed in decision 3. Done when each passage names its
-      owner, keeps no copy of the value, and each named owner exists in the tree.
+- [x] 2.1 Repair every restatement decision 3 lists. Done when each passage names its owner,
+      keeps no copy of the value, and each named owner exists in the tree.
 
 ## 3. Verification
 
 - [x] 3.1 The four docs gates pass at the lane head, run from the lane's source. Done when
       `docs-registry`, `markdown-links`, `markdown-lint` and `prose` each report pass on the
       committed head.
-- [ ] 3.2 The whole change has an independent review before its archive, by a reviewer that has
+- [x] 3.2 The whole change has an independent review before its archive, by a reviewer that has
       not seen it. Done when the reviewer has read every in-scope hit against decision 1 and its
       findings are answered in the pages or in this design.
 

@@ -16,8 +16,9 @@ or inventing repository-type profiles.
 See also: [Documentation Root](../README.md), [Command Plane](../reference/command-plane.md), [Glossary](../reference/glossary.md), [Configuration Plane](../reference/configuration.md) and the [repository-governance specification](../../openspec/specs/repository-governance/spec.md), whose "Repository profile is a strict current binding" owns the profile.
 
 `ethos adopt` composes one ETHOS binding with native OpenSpec initialization.
-It writes one declaration; the repository paradigm also admits optional
-`release.toml`, `rules.toml` and `workspace.toml` beside it:
+It writes one declaration; the [repository
+paradigm](../../openspec/specs/repository-paradigm/spec.md#requirement-the-binding-uses-only-ethos-defined-files)
+admits the other binding files beside it:
 
 ```text
 .ethos/profile.toml

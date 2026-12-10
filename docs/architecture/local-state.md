@@ -141,17 +141,19 @@ ethos lane status --json
 ```
 
 `ethos status` reports Lease counts only. `ethos lane status` reports each Work Lane
-Lease as exactly `valid`, `expired`,
-`unknown`, or `missing`. `unknown` means a row exists but its wire is malformed,
-retired, mismatched, or otherwise unverifiable; it is never treated as missing
-and is observe-only. These facts guide the next action but do not authorize a
-write, renewal, handoff, retirement, repair, or cleanup.
+Lease with the state
+[`workspace-status.schema.json`](../../system/schemas/kernel/workspace-status.schema.json)
+declares. `unknown` means a row exists but its wire is malformed, retired,
+mismatched, or otherwise unverifiable; it is never treated as missing and is
+observe-only. These facts guide the next action but do not authorize a write,
+renewal, handoff, retirement, repair, or cleanup.
 
-Every Lease row contains exactly `lane_ref`, `holder_ref`, `generation`, and
-`expires_at`. It coordinates one actor-lane relationship and contains no Git
+Every Lease row holds the fields
+[`lane-lease.schema.json`](../../system/schemas/kernel/lane-lease.schema.json) requires.
+It coordinates one actor-lane relationship and contains no Git
 HEAD, tree, index, worktree, OpenSpec identity, Commitment, path scope,
 handoff state, or effect outcome. Commands compile those values from fresh
-Facts and exact intent, then compare-and-swap only the four-field relation when
+Facts and exact intent, then compare-and-swap only that relation when
 ownership changes.
 
 Tool caches belong under ignored runtime locations. Evidence becomes durable only

@@ -100,8 +100,9 @@ admits it, and exits with the command's own status; `ethos host status --json` r
 - **What the child receives.** `ETHOS_HOST_ADMISSION`, so work that it starts joins the admission;
   `ETHOS_HOST_CPU_CAP` and `PYTEST_XDIST_AUTO_NUM_WORKERS`, one slot's share of the CPUs not
   reserved, at least one, and the cap only lowers a count the environment already declares.
-- **The declaration.** `host.toml` declares `slots` (1), `reserved_cpus` (0) and `load_limit` (half
-  the CPUs); an out-of-range value is refused, never clamped.
+- **The declaration.** `host.toml` declares `slots`, `reserved_cpus` and `load_limit`; their
+  defaults belong to [`host_admission.py`](../../src/ethos/adapters/gates/host_admission.py), and
+  an out-of-range value is refused, never clamped.
 - **The read.** `ethos host status [--guest-cpus <n>] --json` returns the declaration with the
   limit's source, the load and every live ticket, and removes nothing; an owner mark shows only to
   its own repository, and guests above `reserved_cpus` block with the repair that holds them.
@@ -304,13 +305,15 @@ boundary.
 
 ## Result Envelope
 
-JSON results use schema version `3` and the envelope of
+JSON results use the envelope of
 [`result.schema.json`](../../system/schemas/kernel/result.schema.json): `verdict` alone decides
 authorization, `required_gaps` lists every blocker, `next_action` is singular, and `summary.runtime`
 names the product version, distribution version and source commit of the committed build that
-produced the result. The `continuation` values and the rule for `missing_facts_or_evidence` are
-stated once, in the [Kernel Result
-Contract](../../openspec/specs/kernel/spec.md#requirement-kernel-result-contract).
+produced the result. The derivation of `continuation` and the rule for `missing_facts_or_evidence`
+are stated once, in the [Kernel Result
+Contract](../../openspec/specs/kernel/spec.md#requirement-kernel-result-contract); the [Public
+Command Plane](../../openspec/specs/command-plane/spec.md#requirement-public-command-plane)
+requirement names the `continuation` values.
 
 `next` is the step that `next_action` renders, as data, so an agent never parses text:
 

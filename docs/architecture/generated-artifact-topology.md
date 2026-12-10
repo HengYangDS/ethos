@@ -70,7 +70,8 @@ repo root into an output home.
 
 Root cache homes such as `.import_linter_cache/`, `.pytest_cache/` and `.ruff_cache/`, and root
 `dist/`, are denied even when ignored; they are local residue, not semantic topology, and the
-declaration (`src/ethos/contracts/artifacts/topology.toml`) holds the full set. Route them to
+declaration (`src/ethos/contracts/artifacts/topology.toml`) lists every denied home with the gap it
+reports. Route them to
 `build/runtime/tool-cache/<tool>/` or `build/artifacts/<kind>/`. New Work Lane Python environments
 belong under the root `.venv/` through `uv run --frozen --offline ethos`. Retired flat homes such as
 `build/cache/` and `build/runtime/gitlab-ci-local/` are also denied; use

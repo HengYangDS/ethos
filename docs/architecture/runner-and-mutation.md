@@ -240,7 +240,11 @@ pre-push and replay do not maintain their own interpretation of these roles.
 This keeps break-glass paths explicit and makes dry-run planning safe by
 default.
 
-All public command results use the closed `verdict` union `pass | block | unknown`; the top-level `ok` field is absent. Missing or unverifiable required facts produce `unknown`; conflicts, explicit failures, and warnings produce `block`; and only `verdict = "pass"` authorizes an effect. Domain lifecycle `state = "deferred"` remains distinct from the authorization verdict.
+All public command results carry the closed `verdict` union the [result
+schema](../../system/schemas/kernel/result.schema.json) declares; the top-level `ok` field is
+absent. Missing or unverifiable required facts produce `unknown`; conflicts, explicit failures,
+and warnings produce `block`; and only `verdict = "pass"` authorizes an effect. Domain lifecycle
+`state = "deferred"` remains distinct from the authorization verdict.
 
 Status: see front matter.
 

@@ -72,3 +72,12 @@
   reaches the host through `shutil.which("lsof", …)` in its own module, and
   `tests/unit/lanes/retirement/test_content.py` asserts a complete scan without patching it. A
   change that binds both observers belongs to a Change of its own.
+- [x] 4.5 The whole-window review's seven comments are answered in the lane's own code: the
+      requirement-title reader refuses a non-string `name` instead of stringifying it; `family`
+      refuses an empty prefix and an empty meaning (`""` matches every code, so `registered()`
+      would always pass); a blank `guards` title is refused with the other bad shapes; the proof
+      operation case observes through the three functions `_proof_context` calls rather than
+      faking the private helper and its tuple order; the release-tag case uses the null OID, so
+      the drift gap it used to pin was the fixture's, and the list now names the real
+      `release_tag_not_declared`; and the `-O` probe derives pytest's exception from
+      `pytest.fail.Exception` rather than a literal. The four files pass: 47 passed.

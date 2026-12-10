@@ -313,10 +313,14 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
     repo, _remotes, head = branch_publication_fixture(tmp_path, proof=False)
     _plan, facts = _drafted(repo, head)
     source, oid = _tag_source(repo, head)
+    # The null OID is the repository's encoding for an absent remote ref: a nonzero `expected`
+    # would be tested against the peer's real object and produce `publication_target_drift` from
+    # the fixture rather than from the missing proof, so a real regression in the sibling gaps
+    # would be indistinguishable from it.
     target = PublicationTarget(
         id="github",
         remote="github",
-        updates=(PublicationUpdate(target_ref="refs/tags/v9.9.9", expected="1" * 40, desired=oid),),
+        updates=(PublicationUpdate(target_ref="refs/tags/v9.9.9", expected="0" * 40, desired=oid),),
     )
     effect = PublicationEffect.compile(
         repository_common_dir=str(repo / ".git"), source=source, targets=(target,)
@@ -325,16 +329,18 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
         commitment=None, facts=facts, effect=effect, prior_attestations={}
     )
     refused = publication_execution.apply_remote_publication_effect(root=repo, plan=unproved)
-    # The fixture's tag is also refused at each peer; the authority's gap comes first, and the whole
-    # list is pinned so a gap that silently drops out of the refusal is seen here.
+    # The fixture's tag is also refused at each peer; the authority's gap comes first, and the
+    # whole list is pinned so a gap that silently drops out of the refusal is seen here. With the
+    # absent ref encoded as the null OID, `release_tag_immutable` passes (the old value is the
+    # absent object) and the next declaration check refuses the arbitrary `v9.9.9`, which is a real
+    # gap and not the drift the fixture produced while `expected` named a commit the peer lacks.
     assert (refused["verdict"], refused["required_gaps"]) == (
         "block",
         [
             "publication_proof_binding_missing",
             "publication_ref_unavailable:tag:other:refs/tags/v9.9.9",
             "commit_range_trusted_baseline_required:refs/tags/v9.9.9",
-            "release_tag_immutable",
-            "publication_target_drift:github:refs/tags/v9.9.9",
+            "release_tag_not_declared",
         ],
     )
     assert refused["partial_effects"]["applied_peers"] == []

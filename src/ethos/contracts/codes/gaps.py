@@ -86,12 +86,19 @@ def parse_table(text: str) -> tuple[dict[str, GapRecord], dict[str, str]]:
 
 
 def _read_family(prefixes: object) -> dict[str, str]:
-    """Refuse a `family` that is not a table of prefix-to-meaning strings, and return it."""
+    """Refuse a `family` that is not a table of prefix-to-meaning strings, and return it.
+
+    An empty prefix is refused, not only a wrong type: `registered()` asks `code.startswith(prefix)`
+    for every entry, so `""` matches every code and turns the unregistered-code check into an
+    unconditional pass while the table still parses. An empty meaning is refused too, because a
+    family with no stated purpose is one a reader cannot check against the rule it serves.
+    """
     if not isinstance(prefixes, dict) or not all(
-        isinstance(prefix, str) and isinstance(meaning, str) for prefix, meaning in prefixes.items()
+        isinstance(prefix, str) and prefix and isinstance(meaning, str) and meaning
+        for prefix, meaning in prefixes.items()
     ):
         family = "family"
-        raise GuardShapeError(family, "is not a table of prefixes to their meanings")
+        raise GuardShapeError(family, "is not a table of named prefixes and meanings")
     return prefixes
 
 
@@ -112,14 +119,19 @@ def _read_columns(code: str, row: object) -> None:
 
 
 def _read_guards(code: str, row: dict[str, object]) -> None:
-    """Refuse a `guards` that is not a non-empty array of titles; otherwise keep it as a tuple."""
+    """Refuse a `guards` that is not a non-empty array of titles; otherwise keep it as a tuple.
+
+    A blank title is refused with the others: `_guard_gaps` formats a miss as `f"{code}:{title}"`,
+    so `guards = [""]` would read as `"some_code:"`, a code with no guard rather than a blank
+    title in the row — the misdirected repair this reader exists to prevent.
+    """
     if "guards" not in row:
         return
     guards = row["guards"]
     if (
         not isinstance(guards, list)
         or not guards
-        or not all(isinstance(item, str) for item in guards)
+        or not all(isinstance(item, str) and item.strip() for item in guards)
     ):
         raise GuardShapeError(code, "guards is not an array of titles")
     row["guards"] = tuple(guards)

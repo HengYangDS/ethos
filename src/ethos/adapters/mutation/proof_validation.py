@@ -6,8 +6,10 @@ from typing import Any
 from typing import cast
 
 from ethos.adapters.mutation.proof_artifacts import plan_document
+from ethos.adapters.mutation.proof_artifacts import write_proof_artifact
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.outcome import Outcome
+from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import gate_outcome
 from ethos.contracts.plan import TransitionPlan
 from ethos.contracts.proof.plan import PROOF_BY_VALUE
@@ -20,6 +22,7 @@ from ethos.contracts.verdict import reduce_verdicts
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_mapping
 from ethos.normalization.coercion import string_sequence
+from ethos.repository.policy.quality.obligations import quality_obligation_detail
 from ethos.repository.policy.quality.obligations import quality_obligation_gaps
 
 if TYPE_CHECKING:
@@ -27,6 +30,7 @@ if TYPE_CHECKING:
 
     from ethos.contracts.semantic import Attestation
     from ethos.contracts.verdict import Verdict
+    from ethos.repository.policy.gates import ResolvedGatePolicy
 
 # A statement that carries its plan by value has the field `plan` besides these.
 _STATEMENT_FIELDS = {
@@ -239,3 +243,35 @@ def proof_statement_gaps(
         *_gate_gaps(plan, checks),
         *_result_gaps(attestation, checks),
     ]
+
+
+def refuse_quality_obligation(
+    root: Path,
+    head: str,
+    plan: TransitionPlan,
+    *,
+    policy: ResolvedGatePolicy,
+    normalized: tuple[dict[str, object], ...],
+    verdict: Verdict,
+    required_gaps: tuple[str, ...],
+) -> None:
+    """Raise the quality refusal with the subjects each unproven axis left unclaimed."""
+    source_tree = str(plan.facts.get("tree") or "")
+    gaps = policy.result_gaps(normalized, source_tree=source_tree)
+    if not gaps:
+        return
+    artifact = write_proof_artifact(local_state_root(root), head, normalized)
+    refused = Outcome.of(report_verdict({"verdict": verdict}), *required_gaps, *gaps).combine(
+        gate_outcome(normalized)
+    )
+    detail = quality_obligation_detail(plan.policy, normalized, source_tree=source_tree)
+    raise OutcomeError(
+        refused,
+        message=gaps[0],
+        observation={
+            "required_gaps": list(refused.gaps),
+            "artifact_reference": artifact,
+            "proof_attestation_selected": False,
+            **({"quality_obligation_detail": detail} if detail else {}),
+        },
+    )

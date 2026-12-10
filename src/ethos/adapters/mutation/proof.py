@@ -14,6 +14,7 @@ from ethos.adapters.mutation.proof_artifacts import normalize_checks
 from ethos.adapters.mutation.proof_artifacts import write_proof_artifact
 from ethos.adapters.mutation.proof_validation import plan_from_statement
 from ethos.adapters.mutation.proof_validation import proof_statement_gaps
+from ethos.adapters.mutation.proof_validation import refuse_quality_obligation
 from ethos.adapters.openspec.archive_readiness import archive_readiness_gaps
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.attestation_set import record_attestations
@@ -29,9 +30,6 @@ from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.worktree_postimage import observe_execution_source
 from ethos.adapters.store.state.schema import local_state_root
-from ethos.contracts.outcome import Outcome
-from ethos.contracts.outcome import OutcomeError
-from ethos.contracts.outcome import gate_outcome
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
 from ethos.contracts.plan import TransitionPlan
@@ -48,8 +46,6 @@ from ethos.contracts.semantic import Facts
 from ethos.contracts.semantic import canonical_json_digest
 from ethos.contracts.value import mutable_json
 from ethos.contracts.verdict import execution_succeeded
-from ethos.contracts.verdict import report_verdict
-from ethos.repository.policy.quality.obligations import quality_obligation_detail
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -247,24 +243,15 @@ def issue_proof_attestation(root: Path, payload: Mapping[str, object]) -> Attest
     ):
         raise refusal(*gaps)
     checks_pass = all(execution_succeeded(check) for check in normalized)
-    source_tree = str(plan.facts.get("tree") or "")
-    if quality_gaps := policy.result_gaps(normalized, source_tree=source_tree):
-        artifact = write_proof_artifact(local_state_root(root), head, normalized)
-        declared = report_verdict({"verdict": verdict})
-        refused = Outcome.of(declared, *required_gaps, *quality_gaps).combine(
-            gate_outcome(normalized)
-        )
-        detail = quality_obligation_detail(plan.policy, normalized, source_tree=source_tree)
-        raise OutcomeError(
-            refused,
-            message=quality_gaps[0],
-            observation={
-                "required_gaps": list(refused.gaps),
-                "artifact_reference": artifact,
-                "proof_attestation_selected": False,
-                **({"quality_obligation_detail": detail} if detail else {}),
-            },
-        )
+    refuse_quality_obligation(
+        root,
+        head,
+        plan,
+        policy=policy,
+        normalized=normalized,
+        verdict=verdict,
+        required_gaps=required_gaps,
+    )
     if verdict == "pass" and (required_gaps or not checks_pass):
         msg = "proof_attestation_verdict_mismatch"
         raise ValueError(msg)

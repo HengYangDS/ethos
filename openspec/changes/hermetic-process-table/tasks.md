@@ -31,8 +31,9 @@
 
 - [x] 3.1 The affected area passes with the empty table and the markers in place: the full precheck
       on tree `8a960fb5` ran 365 of 532 test files and reported 7,156 passed, 1 skipped, 0 findings
-      (2026-12-10 07:58). After the binding was narrowed to one name, the changed modules and their
-      areas passed again (118 passed, 07:5x).
+      (2026-12-10 07:58). After the binding was narrowed to one name, the four architecture shards
+      passed on the lane's content at 22:51 (87, 154 and 60 passed; the first shard had passed at
+      22:36), and the two files of the second repair passed on their own (17 and 26 passed).
 - [x] 3.2 `openspec validate --all --strict` reports 66 passed, 0 failed for this Change, and the
       lane's formatter reports no diff on the committed paths.
 

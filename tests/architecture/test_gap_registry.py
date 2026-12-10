@@ -8,9 +8,10 @@ from pathlib import Path
 import pytest
 
 import ethos.adapters.openspec.cli as openspec_cli
-from ethos.contracts.codes import gaps as registry
+from ethos.contracts.codes.gaps import GuardShapeError
 from ethos.contracts.codes.gaps import code_shaped
 from ethos.contracts.codes.gaps import gap_code
+from ethos.contracts.codes.gaps import parse_table
 from ethos.contracts.codes.gaps import record
 from ethos.contracts.codes.gaps import records
 from ethos.contracts.codes.gaps import registered
@@ -271,13 +272,13 @@ def test_a_row_that_is_not_a_record_is_refused_by_its_code() -> None:
         ("table_guards", '{ owner = "ethos", guards = { title = "A Title" } }'),
         ("mixed_guards", '{ owner = "ethos", guards = ["A Title", 3] }'),
     ):
-        with pytest.raises(registry.GuardShapeError, match=name):
-            registry.parse_table(f"{name} = {body}\n")
+        with pytest.raises(GuardShapeError, match=name):
+            parse_table(f"{name} = {body}\n")
 
 
 def test_a_well_formed_row_reads_as_its_record() -> None:
     """The reader keeps a good row's guards as a tuple and leaves the family prefixes aside."""
-    rows, prefixes = registry.parse_table(
+    rows, prefixes = parse_table(
         'family = { pre ="prefix" }\n'
         'kept = { owner = "ethos", guards = ["A Title"] }\n'
         'plain = { owner = "ethos" }\n'

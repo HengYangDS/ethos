@@ -44,9 +44,11 @@ def test_an_unproven_axis_names_the_subjects_its_evidence_left_unclaimed() -> No
     assert unclaimed_one == {
         "behavior": {
             "gate": "primary",
-            "expected": sorted(subjects),
-            "observed": [subjects[0]],
+            "declared_subjects": 2,
+            "observed_subjects": 1,
+            "unclaimed_count": 1,
             "unclaimed": [subjects[1]],
+            "extra_count": 0,
             "extra": [],
         }
     }

@@ -133,13 +133,14 @@ def _hermetic_process_environment(
     """Bind deterministic identity and offline native probes without replacing repo policy.
 
     The host's process table is one of those probes: retirement reads it once per call and refuses
-    when it cannot, so a case that asserts a completed cleanup inherited the host's other work. Both
-    names that read resolves in its own module are bound here: `process_listing_command`, which
-    would otherwise look for `ps` on this host and refuse where it is absent, and `run_command`,
-    which would otherwise list this host's processes. Every importer therefore sees an empty
-    listing —
-    `retention/apply.py` imports `process_commands` itself and the rest call it through the module —
-    and a case marked `host_process_table` keeps the product's own call.
+    when it cannot, so a case that asserts a completed cleanup inherited the host's other work. The
+    read resolves two names in retirement's own module, `process_listing_command` and `run_command`;
+    both are bound here, so the listing is answered without looking for `ps` or listing this host,
+    and every importer sees an empty listing — `retention/apply.py` imports `process_commands`
+    itself, the rest call it through the module. The rule that goes with it: a case that needs the
+    real table must carry `host_process_table`, because an unmarked case now passes on the empty
+    listing whether or not it depends on that table. A case marked `host_process_table` keeps the
+    product's own call.
     """
     if not request.node.get_closest_marker("host_process_table"):
         monkeypatch.setattr(retirement_runtime, "process_listing_command", _no_listing_command)

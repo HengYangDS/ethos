@@ -68,28 +68,61 @@ def parse_table(text: str) -> tuple[dict[str, GapRecord], dict[str, str]]:
     it would be accepted, filtered out by `row.get("guards")`, and never checked — while `owner` is
     the one field every consumer assumes, and its absence surfaces as a `KeyError` from a check
     that meant to name a row.
+
+    Every field a consumer reads is checked for its type here, not only `guards`, because the
+    consumer's own failure names no row: `owner = ""` passes a presence test and then satisfies the
+    importable-package check by accident (`"".split(".")` is `[""]` and `joinpath("")` is the source
+    root), `owner = 3` raises `AttributeError` out of `split`, and `reserved = "false"` is a truthy
+    string that exempts a code the check meant to require. `family` is checked too: `registered()`
+    iterates it with `startswith`, so an array or an integer value there raises `TypeError` from a
+    caller that never named the table.
     """
     table = tomllib.loads(text)
-    prefixes = table.pop("family", {})
+    prefixes = _read_family(table.pop("family", {}))
     for code, row in table.items():
-        if not isinstance(row, dict):
-            raise GuardShapeError(code, "is not a record")
-        unknown = sorted(set(row) - GapRecord.__annotations__.keys())
-        if unknown:
-            raise GuardShapeError(code, f"states {unknown[0]!r}, which no record defines")
-        if "owner" not in row:
-            raise GuardShapeError(code, "states no owner")
-        if "guards" not in row:
-            continue
-        guards = row["guards"]
-        if (
-            not isinstance(guards, list)
-            or not guards
-            or not all(isinstance(item, str) for item in guards)
-        ):
-            raise GuardShapeError(code, "guards is not an array of titles")
-        row["guards"] = tuple(guards)
+        _read_columns(code, row)
+        _read_guards(code, row)
     return table, prefixes
+
+
+def _read_family(prefixes: object) -> dict[str, str]:
+    """Refuse a `family` that is not a table of prefix-to-meaning strings, and return it."""
+    if not isinstance(prefixes, dict) or not all(
+        isinstance(prefix, str) and isinstance(meaning, str) for prefix, meaning in prefixes.items()
+    ):
+        family = "family"
+        raise GuardShapeError(family, "is not a table of prefixes to their meanings")
+    return prefixes
+
+
+def _read_columns(code: str, row: object) -> None:
+    """Refuse a row that is not a record, a key no record defines, or a column of the wrong type."""
+    if not isinstance(row, dict):
+        raise GuardShapeError(code, "is not a record")
+    unknown = sorted(set(row) - GapRecord.__annotations__.keys())
+    if unknown:
+        raise GuardShapeError(code, f"states {unknown[0]!r}, which no record defines")
+    for field in ("owner", "detail", "meaning", "repair"):
+        if field in row and (not isinstance(row[field], str) or not row[field]):
+            raise GuardShapeError(code, f"states {field} as {row[field]!r}, not a name")
+    if "owner" not in row:
+        raise GuardShapeError(code, "states no owner")
+    if "reserved" in row and not isinstance(row["reserved"], bool):
+        raise GuardShapeError(code, f"states reserved as {row['reserved']!r}, not a boolean")
+
+
+def _read_guards(code: str, row: dict[str, object]) -> None:
+    """Refuse a `guards` that is not a non-empty array of titles; otherwise keep it as a tuple."""
+    if "guards" not in row:
+        return
+    guards = row["guards"]
+    if (
+        not isinstance(guards, list)
+        or not guards
+        or not all(isinstance(item, str) for item in guards)
+    ):
+        raise GuardShapeError(code, "guards is not an array of titles")
+    row["guards"] = tuple(guards)
 
 
 @lru_cache(maxsize=1)

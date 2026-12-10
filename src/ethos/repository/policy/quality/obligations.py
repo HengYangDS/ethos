@@ -3,6 +3,8 @@
 import json
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
+from typing import NamedTuple
+from typing import cast
 
 from pydantic import ValidationError
 
@@ -60,60 +62,108 @@ def _quality_obligations(
     axes = owner.get("code_correctness_map")
     if not isinstance(axes, Mapping) or not axes:
         return integrity_gaps, {}
-    gates = policy.get("gates")
-    if not isinstance(gates, (list, tuple)) or not isinstance(checks, (list, tuple)):
+    gates, check_list = policy.get("gates"), checks
+    if not isinstance(gates, (list, tuple)) or not isinstance(check_list, (list, tuple)):
         return tuple(f"quality_obligation_unproven:{axis}" for axis in axes), {}
-    by_check = {
-        check.get("action_id"): check
-        for check in checks
-        if isinstance(check, Mapping) and check.get("action_id")
-    }
-    subjects = owner.get("quality_subjects")
-    gaps: list[str] = list(integrity_gaps)
+    state = _QualityState(
+        gates=gates,
+        by_check={
+            check.get("action_id"): check
+            for check in check_list
+            if isinstance(check, Mapping) and check.get("action_id")
+        },
+        subjects=owner.get("quality_subjects"),
+        version=version,
+        source_tree=source_tree,
+        owner=owner,
+    )
+    gaps = list(integrity_gaps)
     detail: dict[str, object] = {}
     for axis, gate_id in axes.items():
-        expected = subjects.get(axis) if isinstance(subjects, Mapping) else None
-        valid_expected = (
-            isinstance(expected, (list, tuple))
-            and bool(expected)
-            and all(isinstance(path, str) and path for path in expected)
-            and len(set(expected)) == len(expected)
-        )
-        if (
-            not isinstance(axis, str)
-            or not isinstance(gate_id, str)
-            or (version == 2 and not valid_expected)
-            or (expected is not None and not valid_expected)
-        ):
-            gaps.append(f"quality_obligation_unproven:{axis}")
-            continue
-        selected = _quality_axis_gates(gates, axis, gate_id)
-        observations = [
-            _qualified_quality_paths(gate, by_check.get(gate.get("id")), axis, source_tree, owner)
-            for gate in selected
-        ]
-        observed = {path for paths in observations for path in paths}
-        declared = (
-            {str(path) for path in expected} if isinstance(expected, (list, tuple)) else set()
-        )
-        if (
-            not any(gate.get("id") == gate_id for gate in selected)
-            or any(not paths for paths in observations)
-            or (valid_expected and observed != declared)
-        ):
-            gaps.append(f"quality_obligation_unproven:{axis}")
-            unclaimed = sorted(declared - observed)
-            extra = sorted(observed - declared)
-            detail[axis] = {
-                "gate": gate_id,
-                "declared_subjects": len(declared),
-                "observed_subjects": len(observed),
-                "unclaimed_count": len(unclaimed),
-                "unclaimed": unclaimed[:_DETAIL_SUBJECT_SAMPLE],
-                "extra_count": len(extra),
-                "extra": extra[:_DETAIL_SUBJECT_SAMPLE],
-            }
+        gap, axis_detail = _quality_axis(axis, gate_id, state)
+        if gap:
+            gaps.append(gap)
+        if axis_detail is not None:
+            detail[axis] = axis_detail
     return tuple(gaps), detail
+
+
+class _QualityState(NamedTuple):
+    """Hold the walk's shared inputs so one axis's judgement needs only its own names."""
+
+    gates: object
+    by_check: Mapping[object, object]
+    subjects: object
+    version: object
+    source_tree: str
+    owner: Mapping[str, object]
+
+
+def _quality_axis(
+    axis: object, gate_id: object, state: _QualityState
+) -> tuple[str, dict[str, object] | None]:
+    """Return one axis's gap, and its detail when its evidence left subjects unclaimed."""
+    expected = state.subjects.get(axis) if isinstance(state.subjects, Mapping) else None
+    if (
+        not isinstance(axis, str)
+        or not isinstance(gate_id, str)
+        or _invalid_expected(expected, state.version)
+    ):
+        return f"quality_obligation_unproven:{axis}", None
+    selected = _quality_axis_gates(
+        cast("list[object] | tuple[object, ...]", state.gates), axis, gate_id
+    )
+    observations = [
+        _qualified_quality_paths(
+            gate, state.by_check.get(gate.get("id")), axis, state.source_tree, state.owner
+        )
+        for gate in selected
+    ]
+    observed = {path for paths in observations for path in paths}
+    declared = {str(path) for path in expected} if isinstance(expected, (list, tuple)) else set()
+    if not _axis_unproven(
+        gate_id, selected, observations, expected=expected, observed=observed, declared=declared
+    ):
+        return "", None
+    unclaimed = sorted(declared - observed)
+    extra = sorted(observed - declared)
+    return f"quality_obligation_unproven:{axis}", {
+        "gate": gate_id,
+        "declared_subjects": len(declared),
+        "observed_subjects": len(observed),
+        "unclaimed_count": len(unclaimed),
+        "unclaimed": unclaimed[:_DETAIL_SUBJECT_SAMPLE],
+        "extra_count": len(extra),
+        "extra": extra[:_DETAIL_SUBJECT_SAMPLE],
+    }
+
+
+def _invalid_expected(expected: object, version: object) -> bool:
+    """Refuse a declaration a reader cannot compare: missing, repeated or blank subjects."""
+    valid = (
+        isinstance(expected, (list, tuple))
+        and bool(expected)
+        and all(isinstance(path, str) and path for path in expected)
+        and len(set(expected)) == len(expected)
+    )
+    return not valid and (version == 2 or expected is not None)
+
+
+def _axis_unproven(
+    gate_id: str,
+    selected: tuple[Mapping[str, object], ...],
+    observations: list[object],
+    *,
+    expected: object,
+    observed: set[str],
+    declared: set[str],
+) -> bool:
+    """Return whether this axis's evidence fails to cover its declaration."""
+    if not any(gate.get("id") == gate_id for gate in selected):
+        return True
+    if any(not paths for paths in observations):
+        return True
+    return isinstance(expected, (list, tuple)) and observed != declared
 
 
 def _quality_axis_gates(

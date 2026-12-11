@@ -9,6 +9,7 @@ from typing import cast
 from ethos.adapters.admission.current.resolution import CurrentScope
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
 from ethos.adapters.admission.ref_move_policy import first_accepted_branch_step
+from ethos.adapters.gates.native.inputs import paradigm_received_paths
 from ethos.adapters.mutation.branch_roles import pending_role_rebindings
 from ethos.adapters.mutation.branch_roles import rebinding_command
 from ethos.adapters.mutation.branch_roles import rebinding_gaps
@@ -17,6 +18,9 @@ from ethos.adapters.openspec.cli import OFFICIAL_PACKAGE_SPEC
 from ethos.adapters.openspec.cli import openspec_base_command
 from ethos.adapters.openspec.lifecycle.report import openspec_official_cli
 from ethos.adapters.openspec.selection import selected_change
+from ethos.adapters.repo.content.observation import observed_document_origins
+from ethos.adapters.repo.git import tracked_paths
+from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.adapters.repo.hook.observation import commit_policy_enforcement
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.adapters.repo.status.workspace import workspace_status_observation
@@ -34,6 +38,8 @@ from ethos.domain.prove import workspace_status_validation
 from ethos.domain.prove import workspace_status_validation_gaps
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.context import repository_context
+from ethos.repository.paradigm.report import repository_paradigm_report
+from ethos.repository.profile import load_repository_profile
 from ethos.result import EthosResult
 
 # Under two hours left, the Lease outlasts no loaded full proof, so status points at its renewal.
@@ -69,6 +75,40 @@ def renewal_action(summary: Mapping[str, object], *, root: Path) -> str:
         return ""
     verb = "renew" if left > 0 else "resume"
     return f"ethos lane lease {verb} --root {root.as_posix()}"
+
+
+def _paradigm_report(repo: Path) -> dict[str, object]:
+    """Evaluate the repository paradigm where the repository is governed by one.
+
+    A directory without a valid profile is not a governed repository: the report would name its
+    missing root carriers as required gaps, so only a governed tree is evaluated.
+    """
+    if load_repository_profile(repo).state != "valid":
+        return {}
+    tracked = tracked_paths(repo)
+    report = repository_paradigm_report(
+        repo,
+        tracked_paths=tracked,
+        received_paths=paradigm_received_paths(repo, tracked),
+        line_endings=checkout_line_endings(repo, tracked),
+        retained_origins=observed_document_origins(repo),
+    )
+    return {
+        "verdict": report["verdict"],
+        "required_gaps": string_sequence(report.get("required_gaps")),
+        "reported_gaps": string_sequence(report.get("reported_gaps")),
+        "next_action": str(report.get("next_action") or ""),
+    }
+
+
+def _paradigm_field(report: Mapping[str, object]) -> dict[str, object]:
+    """Carry the paradigm report in the payload; an ungoverned directory carries none."""
+    return {"paradigm": report} if report else {}
+
+
+def _required_gaps(report: Mapping[str, object]) -> tuple[str, ...]:
+    """The report's required gaps, which join the status gaps; reported ones never do."""
+    return tuple(string_sequence(report.get("required_gaps")))
 
 
 def _candidate_step(
@@ -154,8 +194,17 @@ def inspect_status(root: Path, request: StatusRequest) -> EthosResult:
         rebinding_action = (
             rebinding_command(repo, rebinding, str(observed.get("head") or "")) if rebinding else ""
         )
+        paradigm = _paradigm_report(repo)
         gaps = tuple(
-            dict.fromkeys((*gaps, *rebinding_gaps(rebinding), *runtime_gaps, *commit_policy_gaps))
+            dict.fromkeys(
+                (
+                    *gaps,
+                    *rebinding_gaps(rebinding),
+                    *runtime_gaps,
+                    *commit_policy_gaps,
+                    *_required_gaps(paradigm),
+                )
+            )
         )
         data = {
             "root": observed.get("root", ""),
@@ -174,6 +223,7 @@ def inspect_status(root: Path, request: StatusRequest) -> EthosResult:
             },
             "hook_runtime": runtime,
             "commit_policy_enforcement": commit_policy,
+            **_paradigm_field(paradigm),
             "coordination": {
                 "detail_state": "deferred",
                 "blocking": any(gap.startswith("coordination_gap:") for gap in gaps),

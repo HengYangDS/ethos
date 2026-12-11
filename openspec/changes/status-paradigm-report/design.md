@@ -32,7 +32,8 @@ Read 2026-12-11 in this Work Lane; each figure is one cold process on the named 
   to 2.73 s, 1.75 s added.
 - The short-circuit reports the same gap set as the full measure on both trees: 0 gaps each.
 - Thirty governed working copies (15 repositories and their candidate copies) all report
-  `verdict=pass` and `required=0`; only reported gaps exist, at most di-effect's 356 and dmgr's 197. So this Change alters no governed repository's verdict today.
+  `verdict=pass` and `required=0`; only reported gaps exist, at most di-effect's 356 and dmgr's
+  197. So this Change alters no governed repository's verdict today.
 
 ## Decisions
 

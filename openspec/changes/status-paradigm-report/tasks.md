@@ -1,6 +1,6 @@
 ## 1. Short-circuit the code ceiling
 
-- [x] 1.1 Add the regression that a tracked Python file below the ceiling is never measured while a file above it still is, and that an unparseable file of 20 lines is still a `code-size` gap.
+- [x] 1.1 Add the regression that a tracked Python file below the ceiling is never measured while a file above it still is, and that an unparsable file of 20 lines is still a `code-size` gap.
 - [x] 1.2 Decide from the physical line count in `code_size_gaps` before measuring, keeping the syntax check for Python sources at or below the ceiling.
 
 ## 2. Carry the paradigm report in status

@@ -14,6 +14,12 @@ gap of a reporting obligation SHALL change neither the status verdict nor its ne
 - **AND** the payload's paradigm section holds the same verdict and next action as the repository
   audit's paradigm report
 
+#### Scenario: A status blocked by the paradigm names its repair
+
+- **WHEN** the only required gaps of a governed accepted root are the paradigm's, such as a
+  `[branch_roles]` table left after closeout renamed its legacy refs
+- **THEN** the status next action is the paradigm report's next action
+
 #### Scenario: A reporting gap changes no status verdict
 
 - **WHEN** the only paradigm gaps of a governed repository belong to an obligation the paradigm

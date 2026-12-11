@@ -45,6 +45,7 @@ _TABLE = (
 _PLAIN = ("-c", "core.hooksPath=/dev/null")
 _RETIRED_SCHEMA = '\n[retired]\nformat = "ruff-json"\n'
 _REF = "submit/pre-adoption"
+_TABLE_GAP = "repository_paradigm_branch_roles:.ethos/workspace.toml:branch_roles."
 _ABANDON = (
     "lane",
     "retire",
@@ -264,7 +265,13 @@ def test_closeout_renames_a_legacy_release_ref_that_predates_the_table(
     heads = _heads(repo)
     assert heads.get("main") == places[master_at]
     assert "master" not in heads
-    assert _run(repo, "status")["state"] == "ready"
+    # The closeout renames refs, not the committed table: the table's legacy names are the only
+    # gaps left, they are the paradigm's, and status names the paradigm's repair as its next step.
+    status = _run(repo, "status")
+    assert status["state"] == "blocked"
+    assert status["required_gaps"]
+    assert all(gap.startswith(_TABLE_GAP) for gap in status["required_gaps"])
+    assert status["next_action"] == "ethos lane repair-paradigm --json"
 
 
 def test_closeout_renames_a_pre_adoption_release_ref_beside_a_legacy_accepted_name(

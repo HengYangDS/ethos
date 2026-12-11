@@ -240,6 +240,10 @@ def inspect_status(root: Path, request: StatusRequest) -> EthosResult:
         scope_exceeded = any(item.state == "uncovered" for item in generation_scope.attributions)
         runtime_action = runtime["next_action"] if runtime_gaps else ""
         commit_policy_action = str(commit_policy.get("next_action") or "")
+        # A required paradigm gap blocks status, so status names the paradigm's repair; without it
+        # a status blocked only by the paradigm had no next step (2026-12-11, a repository whose
+        # closeout renamed its legacy refs and whose table still declares them).
+        paradigm_action = str(paradigm.get("next_action") or "") if _required_gaps(paradigm) else ""
         candidate_action, candidate_decision = _candidate_step(repo, observed, gaps)
         next_action = rebinding_action or (
             resolution.next_action
@@ -250,6 +254,7 @@ def inspect_status(root: Path, request: StatusRequest) -> EthosResult:
             or commit_policy_action
             or renewal_action(lease, root=repo)
             or closeout_action
+            or paradigm_action
             or (
                 "repair the selected Commitment scope for the uncovered current-generation paths"
                 if scope_exceeded

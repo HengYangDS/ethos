@@ -7,7 +7,6 @@ working tree, under the lane's prewrite and an exact head compare. A verify re-d
 and number of a head from its base and records the Attestation `redaction:private-peer`.
 """
 
-import hashlib
 from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -20,6 +19,7 @@ from ethos.adapters.repo.git_patch import unified_patch
 from ethos.adapters.repo.key_generation import REDACTION
 from ethos.adapters.repo.key_generation import require_generation
 from ethos.adapters.repo.peer_feed import local_feed
+from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import refusal
 from ethos.contracts.outcome import refuse
 from ethos.contracts.semantic import Attestation
@@ -213,7 +213,7 @@ def _redacted(
     # A record that holds the digest of a changed file follows it, and so on until none moves;
     # content addresses form no cycle, so more rounds than records means a damaged tree.
     for _round in range(len(texts) + 1):
-        renamed = {_digest(texts[path]): _digest(text) for path, text in changed.items()}
+        renamed = {text_sha256(texts[path]): text_sha256(text) for path, text in changed.items()}
         followed = {
             path: moved
             for path, text in texts.items()
@@ -276,10 +276,6 @@ def _commit(root: Path, revision: str) -> str:
         root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}", check=False
     )
     return observed.stdout.strip() if observed.returncode == 0 else ""
-
-
-def _digest(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _attestation(head: str, body: Mapping[str, object]) -> Attestation:

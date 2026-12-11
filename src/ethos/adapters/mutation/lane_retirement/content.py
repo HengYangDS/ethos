@@ -13,6 +13,7 @@ from typing import cast
 from ethos.adapters.repo.git import run_git
 from ethos.contracts.artifacts.topology import artifact_origin
 from ethos.contracts.artifacts.topology import load_generated_artifact_topology_declaration
+from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import refuse
 
 if TYPE_CHECKING:
@@ -167,10 +168,6 @@ def _staged_rows(index: Path) -> str:
     return observed.stdout
 
 
-def _staged_sha256(rows: str) -> str:
-    return hashlib.sha256(rows.encode()).hexdigest()
-
-
 def _index_record(index: Path) -> None:
     """Require the reviewed index to be this user's regular file on its directory's filesystem."""
     with ExitStack() as stack:
@@ -218,12 +215,12 @@ def _index_guard(expected: dict[str, object]) -> Callable[[], None]:
         current = observe()
         if current == observed:
             return
-        if _staged_sha256(_staged_rows(index)) != staged:
+        if text_sha256(_staged_rows(index)) != staged:
             refuse("retirement_content_drift")
         observed[:] = current
 
     observed[:] = observe()
-    if _staged_sha256(_staged_rows(index)) != staged:
+    if text_sha256(_staged_rows(index)) != staged:
         refuse("retirement_content_drift")
     return require_staged
 
@@ -342,6 +339,6 @@ def reviewed_content(root: Path) -> dict[str, object]:
     return {
         "root": first["root"],
         "index_path": index.as_posix(),
-        "index": {"kind": "file", "staged_sha256": _staged_sha256(rows)},
+        "index": {"kind": "file", "staged_sha256": text_sha256(rows)},
         "entries": first["entries"],
     }

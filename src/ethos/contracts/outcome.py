@@ -17,6 +17,9 @@ if TYPE_CHECKING:
 
 # The cause codes one part keeps beside its class code; its record counts the rest.
 CAUSE_LIMIT = 5
+# The message one failed check carries into its result, and the mark that a longer one was cut.
+MESSAGE_LIMIT = 240
+CUT_MARK = "…"
 # The small facts that a failed check's cause record keeps, from its leading diagnostic and itself.
 _CAUSE_FACTS = ("kind", "timeout_seconds", "elapsed_seconds")
 _CHECK_FACTS = ("exit_code", "duration_seconds")
@@ -147,6 +150,34 @@ def os_error_gap(code: str, error: OSError) -> str:
     return f"{code}:{name}" if name else code
 
 
+def check_message(leading: Mapping[str, object]) -> str:
+    """Read a failed check's own message: its error, else its first non-empty stderr line."""
+    error = leading.get("error")
+    if isinstance(error, str) and error.strip():
+        return _cut(" ".join(error.split()))
+    stderr = leading.get("stderr")
+    line = next((text for text in (" ".join(line.split()) for line in _lines(stderr)) if text), "")
+    return _cut(line)
+
+
+def _lines(stderr: object) -> tuple[str, ...]:
+    return tuple(stderr.splitlines()) if isinstance(stderr, str) else ()
+
+
+def _cut(message: str) -> str:
+    """Bound one message, marking what it left out so a reader knows the stream is longer."""
+    return message if len(message) <= MESSAGE_LIMIT else message[:MESSAGE_LIMIT] + CUT_MARK
+
+
+def _check_facts(leading: Mapping[str, object], check: Mapping[str, object]) -> dict[str, object]:
+    """The small facts one failed check's record keeps, its own message among them."""
+    facts = {key: leading[key] for key in _CAUSE_FACTS if leading.get(key) is not None}
+    facts |= {key: check[key] for key in _CHECK_FACTS if check.get(key) is not None}
+    if message := check_message(leading):
+        facts["message"] = message
+    return facts
+
+
 def gate_outcome(checks: Iterable[Mapping[str, object]]) -> Outcome:
     """One part per executed non-pass check: its class code first, then its diagnostics' gaps."""
     parts = []
@@ -162,15 +193,13 @@ def gate_outcome(checks: Iterable[Mapping[str, object]]) -> Outcome:
             else []
         )
         leading = next((item for item in diagnostics if item.get("kind")), {})
-        facts = {key: leading[key] for key in _CAUSE_FACTS if leading.get(key) is not None}
-        facts |= {key: check[key] for key in _CHECK_FACTS if check.get(key) is not None}
         parts.append(
             Outcome.part(
                 verdict,
                 f"gate_failed:{gate}" if verdict == "block" else f"gate_unknown:{gate}",
                 (gap for item in diagnostics for gap in string_sequence(item.get("required_gaps"))),
                 subject=gate,
-                facts=facts,
+                facts=_check_facts(leading, check),
             )
         )
     return Outcome().combine(*parts)

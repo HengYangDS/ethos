@@ -205,7 +205,7 @@
   "src/ethos/assistants/skills/portfolio.py::skill_portfolio_report": 19,
   "src/ethos/contracts/gates.py::Gate::validate_executor": 32,
   "src/ethos/contracts/operations/declaration.py::Command::select": 16,
-  "src/ethos/contracts/outcome.py::gate_outcome": 25,
+  "src/ethos/contracts/outcome.py::gate_outcome": 19,
   "src/ethos/contracts/paradigm/declaration.py::RepositoryParadigm::require_unique_identities": 18,
   "src/ethos/contracts/plan.py::TransitionPlan::_resolve_nodes": 21,
   "src/ethos/contracts/plan.py::TransitionPlan::validate_canonical_projection": 17,

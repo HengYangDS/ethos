@@ -4,8 +4,11 @@ import errno
 
 from ethos.adapters.process import ProcessExecutionError
 from ethos.contracts.outcome import CAUSE_LIMIT
+from ethos.contracts.outcome import CUT_MARK
+from ethos.contracts.outcome import MESSAGE_LIMIT
 from ethos.contracts.outcome import Outcome
 from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import gate_outcome
 from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
@@ -111,3 +114,33 @@ def test_a_caught_refusal_always_names_a_gap_and_an_os_error_names_no_path() -> 
     denied = PermissionError(errno.EACCES, "Permission denied", "/host/store")
     assert os_error_gap("store_unreadable", denied) == "store_unreadable:EACCES"
     assert os_error_gap("store_unreadable", OSError("no number")) == "store_unreadable"
+
+
+def _failed(action_id: str, **diagnostic: object) -> dict[str, object]:
+    return {
+        "action_id": action_id,
+        "verdict": "block",
+        "diagnostics": [{"kind": "gate_runner_error", "required_gaps": [], **diagnostic}],
+    }
+
+
+def test_a_failed_check_keeps_the_message_from_its_error_before_its_stderr() -> None:
+    """The result names the gate's own reason; the artifact keeps the whole stream."""
+    part = gate_outcome(
+        [_failed("release-sbom", error="ProcessExecutionError: refused", stderr="second choice")]
+    ).causes[0]
+    assert part["message"] == "ProcessExecutionError: refused"
+    assert part["gaps"] == ["gate_failed:release-sbom"]
+
+
+def test_a_failed_check_falls_back_to_its_first_stderr_line_and_cuts_a_long_one() -> None:
+    part = gate_outcome([_failed("lint", stderr="\n  boom: hook_runtime  \nmore detail")]).causes[0]
+    assert part["message"] == "boom: hook_runtime"
+    long_error = gate_outcome([_failed("lint", error="x" * (MESSAGE_LIMIT + 80))]).causes[0]
+    assert long_error["message"] == "x" * MESSAGE_LIMIT + CUT_MARK
+
+
+def test_a_provider_report_on_stdout_is_not_a_failed_check_message() -> None:
+    """A gate's JSON report is how it passed, not why it failed."""
+    part = gate_outcome([_failed("local-install-smoke", stdout='{"verdict": "pass"}')]).causes[0]
+    assert "message" not in part

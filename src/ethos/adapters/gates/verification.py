@@ -4,6 +4,7 @@ import importlib
 import inspect
 import json
 import subprocess
+import sys
 import traceback
 from annotationlib import Format
 from collections.abc import Callable
@@ -24,6 +25,7 @@ from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import current_head
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import current_tree
+from ethos.adapters.repo.runtime.authority import execution_source_naming
 from ethos.adapters.repo.runtime.authority import invoking_build_identity
 from ethos.contracts.gate_providers import provider_catalog
 from ethos.contracts.gate_providers import provider_target
@@ -369,10 +371,15 @@ def assert_provider_execution_source(root: Path, gates: tuple[Gate, ...]) -> Non
     package = Path(ethos.__file__).resolve()
     if not bound or package == (root / "src/ethos/__init__.py").resolve():
         return
+    required_commit = ""
+    running_commit = ""
     try:
         identity = invoking_build_identity()
-        head = current_tracked_head(root)
-        if head == identity.source_commit and current_tree(root, head) == identity.source_tree:
+        running_commit = identity.source_commit
+        required_commit = current_tracked_head(root)
+        if required_commit == running_commit and current_tree(root, required_commit) == (
+            identity.source_tree
+        ):
             return
     except OSError, RuntimeError, ValueError, subprocess.SubprocessError:
         pass
@@ -384,7 +391,12 @@ def assert_provider_execution_source(root: Path, gates: tuple[Gate, ...]) -> Non
         cwd=str(root),
         observation={
             "runner_module_path": str(package),
+            **execution_source_naming(required_commit, running_commit),
             "required_gaps": [f"gate_provider_source_mismatch:{name}:{ref}" for name, ref in bound],
-            "next_action": "run proof from the admitted checkout's locked Python environment",
+            "next_action": (
+                f"{sys.executable} -I -m ethos.cli prove --execute --full --json"
+                f" (plan requires {required_commit or 'an unread head'},"
+                f" this build answers {running_commit or 'an unknown commit'})"
+            ),
         },
     )

@@ -1,6 +1,7 @@
 """Select the canonical package build identity for one repository runtime."""
 
 import subprocess
+import sys
 from pathlib import Path
 from typing import NamedTuple
 
@@ -55,6 +56,23 @@ def invoking_build_identity() -> BuildIdentity:
 def committed_build_identity() -> BuildIdentity:
     """Resolve the committed build the running code comes from, without its dirty overlay."""
     return _invoking_build(include_overlay=False)
+
+
+def answering_source_commit() -> str:
+    """Read the commit this build answers with, or nothing when its identity is unreadable."""
+    try:
+        return invoking_build_identity().source_commit
+    except OSError, RuntimeError, ValueError, subprocess.SubprocessError:
+        return ""
+
+
+def execution_source_naming(required_commit: str, running_commit: str) -> dict[str, str]:
+    """Name the commit a plan requires, the one this build answers with, and the interpreter."""
+    return {
+        "required_source_commit": required_commit,
+        "running_source_commit": running_commit,
+        "interpreter": sys.executable,
+    }
 
 
 def expected_runtime_build(root: Path, *, installed_runtime: Path | None = None) -> RuntimeBuild:

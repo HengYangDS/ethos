@@ -194,6 +194,16 @@ def test_topology_report_classifies_every_generated_home_and_prunes_runtime_tree
     assert report["summary"]["path_blocker_count"] >= 3
 
 
+def test_a_root_pytest_cache_names_its_own_drift_path(tmp_path: Path) -> None:
+    """A denied root cache is reported by its exact path, not only as a blocked verdict."""
+    (tmp_path / ".pytest_cache").mkdir()
+    report = generated_artifact_topology_report(
+        tmp_path, ignored_local_paths=frozenset(), tracked_untracked_paths=()
+    )
+    assert report["verdict"] == "block"
+    assert report["required_gaps"] == ["generated_artifact_root_cache_drift:.pytest_cache"]
+
+
 @pytest.mark.parametrize("operation", ["check", "format"])
 def test_native_ruff_configuration_routes_its_cache_at_the_execution_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str

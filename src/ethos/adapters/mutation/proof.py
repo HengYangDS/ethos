@@ -26,6 +26,8 @@ from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.adapters.repo.profile import repository_identity
+from ethos.adapters.repo.runtime.authority import answering_source_commit
+from ethos.adapters.repo.runtime.authority import execution_source_naming
 from ethos.adapters.repo.runtime.selection import runtime_command
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -144,14 +146,18 @@ def assert_proof_execution_source(
         gaps, cause = outcome_of(error).gaps, error
     if not gaps:
         return
+    naming = execution_source_naming(head, answering_source_commit())
     if not checks:
-        raise refusal(*gaps) from cause
+        error = refusal(*gaps)
+        error.observation = {**naming, "required_gaps": list(gaps)}
+        raise error from cause
     artifact = write_proof_artifact(local_state_root(root), head, checks)
     raise ProcessExecutionError(
         gaps[0],
         reason="execution_source_correspondence_failed",
         cwd=str(root),
         observation={
+            **naming,
             "required_gaps": list(gaps),
             "artifact_reference": artifact,
             "proof_attestation_selected": False,

@@ -142,6 +142,14 @@ unit = "lines"
 bound = 1000
 retired = ["markdown_nonblank_lines"]
 
+# A directory README is navigation; past this many nonblank lines it has become a page.
+[[parameter]]
+group = "size"
+key = "index_nonblank_lines"
+default = 100
+unit = "lines"
+bound = 500
+
 # Timeouts. A gate without its own timeout_seconds runs within gate_seconds, and every command
 # inside a gate runs within its gate's deadline. The other rows bound one native wait outside a
 # gate: a tool run, a Git command, a long Git history operation, a version or identity probe, a
@@ -356,8 +364,53 @@ lexer = "sql"
 
 # Documents under the profile docs root begin with plain YAML front matter.
 # A repository that keeps numbered decision records names each with one grammar.
+# `role_homes` are the first-level documentation directories of every governed repository (the
+# owner's decision of 2026-12-10); no gate enforces them yet. `required` lists the documents a
+# repository must hold, and `design_owner` the contract with the anchors it owns and the
+# projections that link to it through `projection_anchor`.
 [documents]
 decision_record_name = '^dr-\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$'
+role_homes = ["governance", "architecture", "reference", "guides", "decisions", "research", "plans"]
+required = [
+  "docs/README.md",
+  "docs/reference/README.md",
+  "docs/history/README.md",
+  "docs/architecture/distribution.md",
+  "docs/concepts/kernel-model.md",
+  "docs/architecture/transition-plan.md",
+  "docs/architecture/adoption-profiles.md",
+  "docs/architecture/agent-projections.md",
+  "docs/architecture/gate-runner.md",
+  "docs/architecture/local-state.md",
+  "docs/architecture/mcp-server.md",
+  "docs/architecture/fleet-and-adopters.md",
+  "docs/architecture/runner-and-mutation.md",
+  "docs/architecture/schema-validation.md",
+  "docs/governance/product-design-contract.md",
+  "docs/governance/provenance-and-attestation.md",
+  "docs/governance/docs-registry.md",
+  "docs/governance/evolution-campaign.md",
+  "docs/plans/terminal-governance-product-design.md",
+]
+
+[documents.design_owner]
+path = "docs/governance/product-design-contract.md"
+required_anchors = [
+  "semantic-kernel",
+  "model-promotion",
+  "invalid-state-taxonomy",
+  "git-native-repository-substrate",
+  "isomorphic-adopter-governance",
+  "feedback-intent-preservation",
+  "projection-homomorphism",
+]
+projections = [
+  "README.md",
+  "docs/concepts/kernel-model.md",
+  "docs/reference/glossary.md",
+  "docs/reference/command-plane.md",
+]
+projection_anchor = "semantic-kernel"
 
 # Repository-authored names are lowercase kebab-case words, after an optional leading
 # `.` or `_` marker and with dot-separated suffixes. The module files of a language with

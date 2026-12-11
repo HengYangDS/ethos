@@ -202,12 +202,42 @@ class Language(BaseModel):
         return self
 
 
+class DesignOwner(BaseModel):
+    """The design contract, the anchors it owns, and the projections that link to it."""
+
+    model_config = _DECLARATION
+
+    path: str
+    required_anchors: FrozenTuple[str] = Field(min_length=1)
+    projections: FrozenTuple[str]
+    projection_anchor: str
+
+    @model_validator(mode="after")
+    def require_owned_projection_anchor(self) -> Self:
+        """Keep the anchor every projection links to among the anchors the owner holds."""
+        if self.projection_anchor not in self.required_anchors:
+            message = "the projection anchor must be one of the design owner's required anchors"
+            raise ValueError(message)
+        return self
+
+
 class DocumentConventions(BaseModel):
-    """The name grammar of a repository's numbered decision records."""
+    """Documentation vocabulary and requirements for the governed fleet."""
 
     model_config = _DECLARATION
 
     decision_record_name: str
+    role_homes: FrozenTuple[str] = Field(min_length=1)
+    required: FrozenTuple[str]
+    design_owner: DesignOwner
+
+    @model_validator(mode="after")
+    def require_owner_among_required(self) -> Self:
+        """Keep the design owner among the documents a repository is required to hold."""
+        if self.design_owner.path not in self.required:
+            message = "the design owner must be a required document"
+            raise ValueError(message)
+        return self
 
 
 class NameConventions(BaseModel):

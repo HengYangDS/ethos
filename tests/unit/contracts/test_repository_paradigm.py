@@ -57,12 +57,46 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "research",
         "plans",
     )
-    assert "docs/governance/product-design-contract.md" in docs.required
-    assert len(docs.required) == 19
-    assert docs.design_owner.path == "docs/governance/product-design-contract.md"
-    assert len(docs.design_owner.required_anchors) == 7
-    assert len(docs.design_owner.projections) == 4
-    assert docs.design_owner.projection_anchor == "semantic-kernel"
+    assert docs.required == (
+        "docs/README.md",
+        "docs/reference/README.md",
+        "docs/history/README.md",
+        "docs/architecture/distribution.md",
+        "docs/concepts/kernel-model.md",
+        "docs/architecture/transition-plan.md",
+        "docs/architecture/adoption-profiles.md",
+        "docs/architecture/agent-projections.md",
+        "docs/architecture/gate-runner.md",
+        "docs/architecture/local-state.md",
+        "docs/architecture/mcp-server.md",
+        "docs/architecture/fleet-and-adopters.md",
+        "docs/architecture/runner-and-mutation.md",
+        "docs/architecture/schema-validation.md",
+        "docs/governance/product-design-contract.md",
+        "docs/governance/provenance-and-attestation.md",
+        "docs/governance/docs-registry.md",
+        "docs/governance/evolution-campaign.md",
+        "docs/plans/terminal-governance-product-design.md",
+    )
+    owner = docs.design_owner
+    assert owner.path == "docs/governance/product-design-contract.md"
+    assert owner.required_anchors == (
+        "semantic-kernel",
+        "model-promotion",
+        "invalid-state-taxonomy",
+        "git-native-repository-substrate",
+        "isomorphic-adopter-governance",
+        "feedback-intent-preservation",
+        "projection-homomorphism",
+    )
+    assert owner.projections == (
+        "README.md",
+        "docs/concepts/kernel-model.md",
+        "docs/reference/glossary.md",
+        "docs/reference/command-plane.md",
+    )
+    assert owner.projection_anchor == "semantic-kernel"
+    assert owner.front_matter_exempt == "README.md"
     grammar = paradigm.commit.subject_pattern(("cli",))
     assert grammar.startswith("^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)")
     assert grammar.endswith(r"(\((cli)\))?!?: .+")

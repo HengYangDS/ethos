@@ -209,14 +209,19 @@ class DesignOwner(BaseModel):
 
     path: str
     required_anchors: FrozenTuple[str] = Field(min_length=1)
-    projections: FrozenTuple[str]
+    projections: FrozenTuple[str] = Field(min_length=1)
     projection_anchor: str
+    # The one projection that carries no front matter, named rather than assumed.
+    front_matter_exempt: str
 
     @model_validator(mode="after")
     def require_owned_projection_anchor(self) -> Self:
         """Keep the anchor every projection links to among the anchors the owner holds."""
         if self.projection_anchor not in self.required_anchors:
             message = "the projection anchor must be one of the design owner's required anchors"
+            raise ValueError(message)
+        if self.front_matter_exempt not in self.projections:
+            message = "the front-matter-exempt projection must be one of the projections"
             raise ValueError(message)
         return self
 

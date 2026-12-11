@@ -4,8 +4,9 @@
 
 The paradigm's `[documents]` table SHALL declare the seven first-level documentation role homes of
 every governed repository, the documents a repository is required to hold, the design owner with
-the anchors it owns, and the projections that link to it with their anchor. Product code SHALL read
-these from the declaration and SHALL hold no second list of them.
+the anchors it owns, and the projections that link to it with their anchor. The audit,
+design-integrity and docs-health checks SHALL read these from the declaration and SHALL hold no
+second list of them.
 
 #### Scenario: A gate checks the required documents
 

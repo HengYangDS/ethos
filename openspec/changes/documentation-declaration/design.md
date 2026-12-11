@@ -108,15 +108,15 @@ now makes C4 and the fleet step findable from the paradigm without a source-sear
 ### 7. The metadata fields and the state and role vocabularies are declared, not created
 
 `[documents]` gains `metadata_fields` (`subject`, `role`, `state`, `relations`), `states`, `roles`
-and `reserved_states`. Four readers take them from the declaration: `build_docs_registry` copies
-the declared fields, `docs_health_report` reports a page that lacks one, `front_matter_ok` holds a
-required document to them, and `allowed_states`, `allowed_roles` and the visible-status check read
-the states and roles. A repository's `docs/_meta/taxonomy.toml` keeps today's precedence: a
-declared `[states].allowed` replaces the default states and `[roles].allowed` extends the declared
-roles, and the reserved states are subtracted after either choice. The plan's step names the
-metadata and state vocabularies, and a repository cannot see what a page may state without reading
-product source. Alternative: leave the tuples in the module. Rejected: that keeps the last three
-product constants the step names.
+and `reserved_states`. The readers take them from the declaration: `build_docs_registry` copies
+the declared fields, `docs_health_report` reports a page that lacks one, `front_matter_ok` (called by
+the repository audit) holds a required document to them, and `allowed_states`, `allowed_roles` and
+the visible-status check read the states and roles. A repository's `docs/_meta/taxonomy.toml` keeps
+today's precedence: a declared `[states].allowed` replaces the default states and `[roles].allowed`
+extends the declared roles, and the reserved states are subtracted after either choice. The plan's
+step names the metadata and state vocabularies, and a repository cannot see what a page may state
+without reading product source. Alternative: leave the tuples in the module. Rejected: that keeps
+the last three product constants the step names.
 
 The readers still read the four fields by name: `subject` is identity, `role` and `state` are
 checked against their vocabularies, `relations` is a mapping that may be empty. The declaration
@@ -128,8 +128,10 @@ ETHOS's own taxonomy listed the six default states and 13 of the 14 default role
 restated the states, the reserved values and the metadata keys. With the declaration as the owner,
 those copies are removed or point to it: the taxonomy keeps its retained rows only, and
 `docs/README.md`, `docs/_meta/README.md` and the docs registry's decision-record table name the
-declaration instead of its values. ETHOS's verdicts do not change, because the copies were equal
-to the defaults.
+declaration instead of its values. The decision-record form keeps its key table, because it gives
+each key the value a record carries; a Change that adds a field adds its row there. ETHOS's
+verdicts do not change: the taxonomy's states equalled the declared states, and its roles were a
+subset of the declared roles, which a taxonomy can only extend.
 
 ## Risks / Trade-offs
 
@@ -196,6 +198,22 @@ A second reviewer read the vocabulary slice cold (2026-12-11, commit `1c9d6d457`
 5. **A scenario named the registry where docs health does the check.** Answered in the spec.
 6. **Decision 7 missed the visible-status reader, and the proposal's Impact was stale.** Answered
    in this design and the proposal.
+
+A third reviewer read that answer cold (commit `b5a521ab4`). Five findings and one wording note:
+
+1. **No case showed the registry copying an added field.** Answered in code: the test also writes
+   a page that carries the added field and sees it pass both checks.
+2. **The spec named design integrity where the repository audit calls `front_matter_ok`.**
+   Answered in the spec and in decision 7.
+3. **The decision-record form still named its keys with "no other".** Answered in
+   `docs/governance/docs-registry.md` and decision 7: the form names the declared fields as its
+   source, keeps its table for the values a record gives each key, and a Change that adds a field
+   adds its row there.
+4. **A task number named a different task after the proof moved out.** Answered in `tasks.md`: 3.2
+   keeps its line without a box and says where the proof went, and the review is 3.3 again.
+5. **The taxonomy comment said a `[states]` table would narrow the states.** Answered there: it
+   replaces them.
+6. **"Equal to the defaults" was inexact for the roles.** Answered in decision 7.
 
 ## Open Questions
 

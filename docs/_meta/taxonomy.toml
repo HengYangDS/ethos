@@ -3,7 +3,8 @@ version = 1
 owner = "ethos-maintainers"
 
 # The document states and roles are the repository paradigm's `[documents]` declaration. ETHOS adds
-# no state list or role of its own; a `[states]` or `[roles]` table here would narrow or extend it.
+# no state list or role of its own; a `[states]` table here would replace the declared states, and a
+# `[roles]` table would extend the declared roles.
 
 [[retained]]
 path = "docs/history/docs-topology-contract-20260708.md"

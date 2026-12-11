@@ -54,7 +54,7 @@ def test_states_and_roles_follow_the_declaration(
 def test_a_declared_field_is_required_by_docs_health_and_design_integrity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A field the declaration adds is missing metadata on a page that lacks it."""
+    """A field the declaration adds is missing on a page without it and copied from one with it."""
     page = documentation_fixture("ethos:first", "reference", "canonical", "First")
     path = write_file(tmp_path / _PAGE, page)
     assert docs_health_report(tmp_path)["missing_metadata"] == []
@@ -64,6 +64,10 @@ def test_a_declared_field_is_required_by_docs_health_and_design_integrity(
     _declare(monkeypatch, metadata_fields=fields)
     assert docs_health_report(tmp_path)["missing_metadata"] == [_PAGE]
     assert not front_matter_ok(path)
+
+    write_file(path, page.replace("relations: {}", "owner: docs\nrelations: {}"))
+    assert docs_health_report(tmp_path)["missing_metadata"] == []
+    assert front_matter_ok(path)
 
 
 def test_a_visible_status_is_compared_with_the_declared_states(

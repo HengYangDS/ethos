@@ -75,3 +75,11 @@ def test_every_needed_job_resolves_to_running_where_the_aggregate_runs(gitlab) -
     for name in NEEDED:
         for event in MERGE_GATED:
             assert _runs(gitlab[name]["rules"], event), (name, event)
+
+
+def test_a_rule_list_that_matches_nothing_keeps_the_job_out() -> None:
+    # GitLab adds a job only when one of its rules matches, so a walk that reads "no clause
+    # matched" as "runs" reports a job as present in a pipeline that excludes it.
+    assert _runs([SCHEDULE], "schedule") is True
+    assert _runs([SCHEDULE], "merge request") is False
+    assert _runs([SCHEDULE], "push to a branch other than main") is False

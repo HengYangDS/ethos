@@ -6,11 +6,16 @@ The ceiling itself is the `size` group's declared parameter, which a repository 
 by the rule in `ethos.repository.paradigm.parameters`.
 """
 
+import ast
 from typing import TYPE_CHECKING
 
 from ethos.measure import effective_code_lines_for_source
 from ethos.measure import lexed_effective_lines
 from ethos.repository.paradigm.gap import ParadigmGap
+
+# A source at or below the ceiling in physical lines is checked, not measured: effective lines
+# are a subset of physical ones, so only such a file's unreadability can be a gap.
+_PYTHON_MEASURE = "python-syntax"
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -33,11 +38,15 @@ def code_size_gaps(
         carrier = root / path
         if language is None or not carrier.is_file():
             continue
+        unreadable = f"make {path} readable UTF-8 {language.id} source so it can be measured"
         try:
-            effective = effective_lines(language, carrier.read_text(encoding="utf-8"))
+            source = carrier.read_text(encoding="utf-8")
+            if source.count("\n") + bool(source) <= ceiling:
+                _check_readable(language, source)
+                continue
+            effective = effective_lines(language, source)
         except OSError, UnicodeError, SyntaxError, ValueError:
-            repair = f"make {path} readable UTF-8 {language.id} source so it can be measured"
-            gaps.append(ParadigmGap("code-size", path, repair))
+            gaps.append(ParadigmGap("code-size", path, unreadable))
             continue
         if effective > ceiling:
             repair = (
@@ -46,6 +55,16 @@ def code_size_gaps(
             )
             gaps.append(ParadigmGap("code-size", path, repair))
     return tuple(gaps)
+
+
+def _check_readable(language: Language, source: str) -> None:
+    """Refuse a source the measure could not read, without counting its effective lines.
+
+    A source whose physical lines fit the ceiling cannot exceed it, but one the measure cannot
+    read is still a gap, so the syntax that a measurement parses is checked alone.
+    """
+    if language.measure == _PYTHON_MEASURE:
+        ast.parse(source)
 
 
 def effective_lines(language: Language, source: str) -> int:

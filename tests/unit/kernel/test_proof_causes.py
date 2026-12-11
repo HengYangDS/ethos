@@ -82,6 +82,34 @@ def test_assessment_keeps_a_timed_out_gate_cause_after_its_class_code() -> None:
     assert _assess([unexecuted], execute=False) == Outcome()
 
 
+def test_a_failed_gate_keeps_its_own_message_in_the_composed_result() -> None:
+    """The result names the gate's reason, not only its class code and cause codes."""
+    failing = {
+        "action_id": "release-sbom",
+        "verdict": "block",
+        "exit_code": 1,
+        "trust_bearing": True,
+        "diagnostics": [
+            {
+                "kind": "gate_runner_error",
+                "error": "ProcessExecutionError: hook_runtime_interpreter_source_unavailable",
+                "stderr": "noise before\nhook_runtime_interpreter_source_unavailable\n",
+                "required_gaps": ["gate_execution_not_proven:release-sbom"],
+            }
+        ],
+    }
+    assessed = _assess([failing], execute=True)
+    (record,) = assessed.causes
+    assert record["subject"] == "release-sbom"
+    assert record["message"] == (
+        "ProcessExecutionError: hook_runtime_interpreter_source_unavailable"
+    )
+    assert assessed.gaps == (
+        "gate_failed:release-sbom",
+        "gate_execution_not_proven:release-sbom",
+    )
+
+
 def test_issuance_refuses_with_the_assessed_verdict_and_every_cause(tmp_path: Path) -> None:
     repo, head = proof_repository(tmp_path / "repo")
     plan = current_proof_plan(repo, expected_head=head)

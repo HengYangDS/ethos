@@ -110,6 +110,33 @@ def remediation_for_gaps(gaps: tuple[str, ...] | list[str]) -> list[dict[str, ob
                     ),
                 }
             )
+        elif gap.startswith("gate_provider_source_mismatch:"):
+            gate = gap.partition(":")[2]
+            hints.append(
+                {
+                    "gap": gap,
+                    "kind": "provider_source_mismatch",
+                    "next_action": (
+                        f"gate {gate} would run a provider from a build other than the admitted "
+                        "head's: read data.required_source_commit, data.running_source_commit and "
+                        "data.interpreter, then rerun the proof with the admitted checkout's own "
+                        "interpreter"
+                    ),
+                }
+            )
+        elif gap.startswith("gate_execution_not_proven:"):
+            gate = gap.partition(":")[2]
+            hints.append(
+                {
+                    "gap": gap,
+                    "kind": "gate_execution_not_proven",
+                    "next_action": (
+                        f"gate {gate} did not prove its execution: read the message of check "
+                        f"{gate} among the result diagnostics, or its whole stream in the proof "
+                        "artifact, repair what it names, then rerun the proof"
+                    ),
+                }
+            )
         elif gap.startswith("gate_timeout:"):
             hints.append(
                 {

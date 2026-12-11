@@ -1,6 +1,7 @@
 """Host-only gate observation without repository proof authority."""
 
 import os
+from collections.abc import Mapping
 from contextlib import ExitStack
 from dataclasses import asdict
 from typing import TYPE_CHECKING
@@ -49,6 +50,38 @@ def host_probe_boundary(*, host: bool, probe: bool) -> dict[str, object]:
     }
 
 
+# The observation keys these results state for themselves; every other one is a failure's own fact.
+_STATED_OBSERVATION_KEYS = frozenset(
+    {
+        "verdict",
+        "head",
+        "policy_digest",
+        "execution_source",
+        "executed",
+        "checks",
+        "not_run",
+        "required_gaps",
+        "diagnostics",
+        "admission",
+        "gate_inputs",
+        "boundary",
+        "host_probe",
+        "attestation",
+        "expected_head",
+    }
+)
+
+
+def _unstated(observed: Mapping[str, object]) -> dict[str, object]:
+    """The observation keys a result does not state for itself: the failure's own facts."""
+    return {key: value for key, value in observed.items() if key not in _STATED_OBSERVATION_KEYS}
+
+
+def _failure_facts(observation: Mapping[str, object]) -> dict[str, object]:
+    """A refusal's own observation, less the gaps the result already states."""
+    return {key: value for key, value in observation.items() if key != "required_gaps"}
+
+
 def observe_gate_execution(
     root: Path,
     *,
@@ -70,6 +103,7 @@ def observe_gate_execution(
     admission: dict[str, object] | None = None
     not_run: list[str] = []
     inputs = GateInputs({})
+    failure_observation: dict[str, object] = {}
 
     def resolve() -> ResolvedGatePolicy:
         return resolve_gate_policy(
@@ -105,6 +139,7 @@ def observe_gate_execution(
             )
     except ValueError as error:
         failure = outcome_of(error)
+        failure_observation = dict(getattr(error, "observation", {}))
         checks, not_run = _kept(error, checks)
     finally:
         forget_opened(root)
@@ -119,6 +154,7 @@ def observe_gate_execution(
         "not_run": not_run,
         "required_gaps": list(observed.gaps),
         "diagnostics": [*observed.causes, *inputs.notes],
+        **_failure_facts(failure_observation),
         **({"admission": admission} if admission is not None else {}),
         **inputs.data,
     }
@@ -225,9 +261,7 @@ def host_gate_observation(
             "boundary": "host",
             "host_probe": host_probe_boundary(host=True, probe=False),
             "checks": checks,
-            **({"admission": observed["admission"]} if "admission" in observed else {}),
-            **({"not_run": observed["not_run"]} if observed["not_run"] else {}),
-            **({"gate_inputs": observed["gate_inputs"]} if "gate_inputs" in observed else {}),
+            **_unstated(observed),
             "attestation": {},
             "expected_head": {
                 "expected": expect_head or "",
@@ -251,6 +285,7 @@ def readiness_observation(*, repo: Path, expect_head: str | None) -> EthosResult
     unexamined: dict[str, object] = {}
     digest = ""
     failure = Outcome()
+    failure_observation: dict[str, object] = {}
     inputs = GateInputs({})
     try:
         if not gaps:
@@ -284,6 +319,7 @@ def readiness_observation(*, repo: Path, expect_head: str | None) -> EthosResult
                 )
     except ValueError as error:
         failure = outcome_of(error)
+        failure_observation = dict(getattr(error, "observation", {}))
     finally:
         forget_opened(repo)
     observed = Outcome.of("pass", *gaps).combine(gate_outcome(checks), failure)
@@ -313,6 +349,7 @@ def readiness_observation(*, repo: Path, expect_head: str | None) -> EthosResult
             "not_run": not_run,
             "unexamined": {"gates": not_run, **unexamined},
             "attestation": {},
+            **_failure_facts(failure_observation),
             **inputs.data,
         },
     )

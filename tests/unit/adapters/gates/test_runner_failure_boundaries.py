@@ -527,6 +527,10 @@ def test_public_execution_rejects_foreign_provider_before_any_gate(
         else "gate_policy_source_missing:provider:src/ethos/repository/policy/schema.py"
     )
     assert observed["required_gaps"] == [expected], observed
+    if local_provider:
+        assert observed["required_source_commit"] == head
+        assert observed["running_source_commit"] not in {"", head}
+        assert observed["interpreter"] in observed["next_action"]
     assert observed["executed"] is False
     assert not marker.exists()
 

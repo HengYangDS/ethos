@@ -202,6 +202,19 @@ def test_admission_names_a_missing_repository_runtime(
     ]
 
 
+def test_remediation_names_the_source_mismatch_and_the_unproven_gate() -> None:
+    """A reader recovers from the result: the mismatch names its facts, the gate its message."""
+    mismatch = remediation_for_gaps(["gate_provider_source_mismatch:release-sbom:ethos.x:y"])[0]
+    assert mismatch["kind"] == "provider_source_mismatch"
+    assert "data.required_source_commit" in str(mismatch["next_action"])
+    assert "data.running_source_commit" in str(mismatch["next_action"])
+    assert "data.interpreter" in str(mismatch["next_action"])
+    unproven = remediation_for_gaps(["gate_execution_not_proven:release-sbom"])[0]
+    assert unproven["kind"] == "gate_execution_not_proven"
+    assert "release-sbom" in str(unproven["next_action"])
+    assert "artifact" in str(unproven["next_action"])
+
+
 def test_superseded_policy_proof_does_not_hide_tampered_binding(tmp_path: Path) -> None:
     repo, head = proof_repository(tmp_path / "repo")
     current, old = _policy_proof_pair(repo, head)

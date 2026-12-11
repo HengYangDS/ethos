@@ -1,6 +1,6 @@
 ---
 title: "A blocked proof result hides reported gaps and names one repair for many gaps"
-state: "open"
+state: "closed"
 since: "v0.2.0-beta.11"
 workaround: "Read the paradigm report itself; `ethos lane repair-paradigm --json` previews it."
 ---
@@ -34,3 +34,11 @@ Measured again 2026-12-11 under 0.2.0-beta.14, on a different gap family and at 
   `hook_runtime_interpreter_source_unavailable` with the interpreter it refused, appeared only in
   that check's `stderr` inside the artifact. The result named none of it, and its one next action
   was `ethos plan --changed --json`, which reports no gaps on that head.
+
+Repaired by the Change `proof-failure-report` (2026-12-12, on `dev`): a gapped proof result keeps
+each failed check's own message — its leading diagnostic's `error`, else the first non-empty
+`stderr` line, bounded and marked — so the refused interpreter's reason is readable in the result;
+a source refusal names the required commit, the answering commit and the interpreter; and the
+remediation table names the repairs of `gate_provider_source_mismatch:` and
+`gate_execution_not_proven:`, so the result's one next action no longer falls back to
+`ethos plan --changed --json`.

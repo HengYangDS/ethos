@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 import tomllib
 from datetime import UTC
 from datetime import datetime
@@ -13,6 +14,7 @@ import tomli_w
 import ethos.adapters.repo.worktree_postimage as source_owner
 import ethos.application.proof.operation as proof_operation
 import tests
+from ethos.adapters.mutation.proof import assert_proof_execution_source
 from ethos.adapters.mutation.proof import issue_proof_attestation
 from ethos.adapters.mutation.proof import persist_proof_attestation
 from ethos.adapters.mutation.proof import proof_gaps
@@ -185,6 +187,24 @@ def test_direct_proof_boundary_rechecks_current_source(
             persist_proof_attestation(root, proof)
     assert read_attestation_set(root) == before
     assert (root / "README.md").read_text() == "# changed after planning\n"
+
+
+def test_plan_level_source_drift_names_both_commits_and_the_interpreter(
+    proof_repository: Path,
+) -> None:
+    """A refusal before any gate says which commit was required and which one answered."""
+    root = proof_repository
+    head = git(root, "rev-parse", "HEAD")
+    plan = current_proof_plan(root, expected_head=head)
+    (root / "README.md").write_text("# moved after planning\n")
+    with pytest.raises(ValueError, match="proof_execution_source_changed") as refused:
+        assert_proof_execution_source(root, plan)
+    observation = refused.value.observation
+    assert observation["required_source_commit"] == head
+    assert len(observation["running_source_commit"]) == 40
+    assert observation["running_source_commit"] != head
+    assert observation["interpreter"] == sys.executable
+    assert observation["required_gaps"] == ["proof_execution_source_changed"]
 
 
 def test_historical_proof_without_source_binding_is_not_new_proof(proof_repository: Path) -> None:

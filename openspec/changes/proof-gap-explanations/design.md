@@ -79,8 +79,8 @@ payload has no field that answers it.
 The detail has to stay inline for that text to be true. `apply_payload_budget` keeps a `data` entry
 of at most one kilobyte and moves a larger one into a side payload, so an unbounded detail would be
 moved — measured: a first full-list version put the detail and `required_gaps` into a 680 KB side
-file, and `data` no longer held the answer. The five-subject samples keep every axis well under that
-limit, and the counts need no sample at all.
+file, and `data` no longer held the answer. The character-budget sample keeps every axis well under
+that limit, and the counts need no sample at all.
 
 ### A blocked proof keeps the context a passing one has
 

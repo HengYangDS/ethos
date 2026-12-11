@@ -110,6 +110,15 @@ class _ManifestReference(BaseModel):
     totals: dict[str, _ManifestTotals] = Field(min_length=1)
 
 
+class _StagedIndexNode(BaseModel):
+    """A Git index bound by the entries it stages, not by its file identity or bytes on disk."""
+
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+
+    kind: Literal["file"]
+    staged_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class _ReviewedContent(BaseModel):
     """A literal tree's root, native index and manifest reference, selected for disposal review."""
 
@@ -117,7 +126,7 @@ class _ReviewedContent(BaseModel):
 
     root: _ContentNode
     index_path: str
-    index: _ContentNode
+    index: _ContentNode | _StagedIndexNode
     manifest: _ManifestReference
 
     @model_validator(mode="after")

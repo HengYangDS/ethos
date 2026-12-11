@@ -71,6 +71,18 @@ def _reviewed_request(tmp_path: Path) -> dict[str, object]:
     return json.loads(json.dumps(payload))
 
 
+def test_a_receipt_binds_an_index_by_its_staged_listing(tmp_path: Path) -> None:
+    """A receipt derived now names the staged entries' digest, not the index file's identity."""
+    payload = _reviewed_request(tmp_path)
+    content = payload["reviewed_content"]
+    assert isinstance(content, dict)
+    content["index"] = {"kind": "file", "staged_sha256": "b" * 64}
+
+    request = RetirementOperation.model_validate(payload)
+
+    assert request.reviewed_content["index"] == {"kind": "file", "staged_sha256": "b" * 64}
+
+
 @pytest.mark.parametrize(
     "updates",
     [
@@ -102,6 +114,9 @@ def test_detached_receipt_rejects_invented_resources(tmp_path, updates):
     [
         (("root", "kind"), "file"),
         (("index", "kind"), "symlink"),
+        (("index",), {"kind": "file"}),
+        (("index",), {"kind": "file", "staged_sha256": "z" * 64}),
+        (("index",), {"kind": "file", "staged_sha256": "b" * 64, "sha256": "c" * 64}),
         (("index_path",), "relative/index"),
         (("manifest",), {}),
         (("manifest", "sha256"), "invalid"),

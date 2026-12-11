@@ -15,5 +15,5 @@
 
 ## 3. Review and proof
 
-- [ ] 3.1 (running: 2026-12-11, fresh reviewer) Have the whole change read by a reviewer that has not seen it, and answer each finding in code or in this design.
-- [ ] 3.2 Prove the lane head with `ethos prove --execute --full --json` and see `verdict` `pass`.
+- [x] 3.1 Have the whole change read by a reviewer that has not seen it, and answer each finding in code or in this design.
+- [x] 3.2 Prove the lane head with `ethos prove --execute --full --json` and see `verdict` `pass`.

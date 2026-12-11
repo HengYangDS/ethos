@@ -152,7 +152,7 @@ def _invalid_expected(expected: object, version: object) -> bool:
 def _axis_unproven(
     gate_id: str,
     selected: tuple[Mapping[str, object], ...],
-    observations: list[object],
+    observations: list[tuple[str, ...]],
     *,
     expected: object,
     observed: set[str],

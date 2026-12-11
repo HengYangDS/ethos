@@ -261,6 +261,8 @@ def host_gate_observation(
             "boundary": "host",
             "host_probe": host_probe_boundary(host=True, probe=False),
             "checks": checks,
+            **({"admission": observed["admission"]} if "admission" in observed else {}),
+            **({"not_run": observed["not_run"]} if observed["not_run"] else {}),
             **_unstated(observed),
             "attestation": {},
             "expected_head": {

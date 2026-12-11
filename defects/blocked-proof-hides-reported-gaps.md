@@ -20,3 +20,17 @@ Found 2026-11-22 from a governed repository's preview of `ethos prove --full` un
 
 The workaround's command is named from the source (`adapters/mutation/paradigm_repair.py` reads
 the same report); it was not run on that repository.
+
+Measured again 2026-12-11 under 0.2.0-beta.14, on a different gap family and at the gate level:
+
+- `ethos prove --execute --full` on a behaviour gap returned `block` with 20 required gaps and
+  `data.failing` empty; `bound.full_bytes` was 621697, so the whole result sat in a side payload
+  and the printed data held only `required_gaps`, `artifact_reference`,
+  `proof_attestation_selected` and `footprint`. What the refused quality axis had left unclaimed
+  was reachable only inside the artifact.
+- A later run reduced to `gate_failed:local-install-smoke`,
+  `gate_dependency_not_proven:local-install-smoke` and
+  `gate_execution_not_proven:release-sbom`. The gate's own reason,
+  `hook_runtime_interpreter_source_unavailable` with the interpreter it refused, appeared only in
+  that check's `stderr` inside the artifact. The result named none of it, and its one next action
+  was `ethos plan --changed --json`, which reports no gaps on that head.

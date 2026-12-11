@@ -28,7 +28,9 @@ None.
 ### Modified Capabilities
 
 - `quality`: the requirement "A branch-push pipeline holds the three jobs GitLab owes it" extends to
-  merge-request pipelines, and its name and text change with it.
+  merge-request pipelines in its text and its scenarios; its title stays as its identity, so it
+  still names branch pushes while the requirement now covers both events. Correction (2026-12-11,
+  review finding 3): this bullet first said the name changes with the text; it does not.
 
 ## Impact
 

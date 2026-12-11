@@ -251,6 +251,20 @@ def test_language_registry_fails_closed(mutation: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("key", "value"),
+    [("metadata_fields", ["subject", "role", "relations"]), ("reserved_states", ["archived"])],
+)
+def test_documents_declaration_keeps_its_interpreted_vocabulary(key: str, value: list[str]) -> None:
+    """Dropping a field the readers read by name, or reserving a declared state, never loads."""
+    payload = _packaged()
+    documents = payload["documents"]
+    assert isinstance(documents, dict)
+    payload["documents"] = {**documents, key: value}
+    with pytest.raises(ValidationError):
+        RepositoryParadigm.model_validate(payload)
+
+
+@pytest.mark.parametrize(
     "commit",
     [{"types": ["fix", "fix"]}, {"types": []}, {"scope": "[a-z"}, {"breaking_marker": "!!"}],
     ids=["duplicate-type", "no-types", "uncompilable-scope", "marker-length"],

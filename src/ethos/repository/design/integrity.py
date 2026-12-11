@@ -241,4 +241,4 @@ def front_matter_ok(path: Path) -> bool:
         header = front_matter(path)
     except ValueError:
         return False
-    return all(key in header for key in ("subject", "role", "state", "relations"))
+    return all(key in header for key in load_repository_paradigm().documents.metadata_fields)

@@ -2,28 +2,8 @@
 version = 1
 owner = "ethos-maintainers"
 
-[states]
-allowed = ["canonical", "active", "planned", "experimental", "superseded", "archived"]
-
-# Document roles name the FUNCTION of a document (directory names its subject
-# domain). The kernel role vocabulary is inherited from the ETHOS contract and
-# always valid; entries here are ADDED to that kernel set, never subtracted.
-[roles]
-allowed = [
-  "index",
-  "explanation",
-  "reference",
-  "decision",
-  "policy",
-  "evidence",
-  "history",
-  "template",
-  "plan",
-  "research",
-  "findings",
-  "progress",
-  "how-to",
-]
+# The document states and roles are the repository paradigm's `[documents]` declaration. ETHOS adds
+# no state list or role of its own; a `[states]` or `[roles]` table here would narrow or extend it.
 
 [[retained]]
 path = "docs/history/docs-topology-contract-20260708.md"

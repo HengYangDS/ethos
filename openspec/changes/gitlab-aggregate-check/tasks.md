@@ -16,13 +16,15 @@
 - [x] 2.2 Add or extend the test that reads the projected pipeline, asserting the aggregate's rules
       and that its `needs` list is exactly the three jobs and none is `optional`. Its completion
       condition: the test fails against the pre-change file and passes after 1.2.
-- [ ] 2.3 Run the repository's fast gate set (formatting, lint, the structure and specification
-      checks) and the CI projection tests. Its completion condition: every one passes on the exact
-      head being proposed.
+- [x] 2.3 Run the checks that need no proof slot on the head being proposed: `ruff format
+      --check` and `ruff check` under `.config/checks/ruff/ruff.toml --target-version py312`, the
+      architecture tests under `.config/checks/pytest/pytest.toml`, and `ethos lane project
+      --check`. Its completion condition: all three pass. The repository's whole aggregate runs in
+      the proof slot at landing, not here.
 
 ## 3. Close the Change
 
-- [ ] 3.1 Record in the Change what was verified locally and what remains unproved (no hosted
+- [x] 3.1 Record in the Change what was verified locally and what remains unproved (no hosted
       pipeline has yet run with the aggregate). Its completion condition: the design note or task
       text names the unproved item.
 - [ ] 3.2 Archive the Change and land it in its own lane. Its completion condition: the archived

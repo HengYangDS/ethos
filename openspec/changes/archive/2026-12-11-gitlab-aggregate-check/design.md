@@ -45,8 +45,10 @@ absence it is trying to detect. Non-optional `needs` is chosen.
 ### One aggregate, on a push to a branch other than `main`
 
 The job set that holds on every such push, without exception, is `ethos:commit-policy` (its `push`
-rule), `ethos:host-conformance` and `ethos:npm` (the last `commitScopedRules` entry). That is also
-the pipeline a GitLab merge request is gated on.
+rule), `ethos:host-conformance` and `ethos:npm` (the last `commitScopedRules` entry). That pipeline
+gates a merge request only while no merge-request pipeline exists; the configuration does enable
+one, and when it exists it is the merge request's head pipeline — see the correction below and
+`gitlab-aggregate-merge-requests`.
 
 | Event | commit-policy | host-conformance | npm | verify | external-links |
 | --- | --- | --- | --- | --- | --- |

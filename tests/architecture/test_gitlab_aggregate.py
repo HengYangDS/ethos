@@ -13,18 +13,36 @@ AGGREGATE_RULE = {
     ' || $CI_PIPELINE_SOURCE == "merge_request_event"'
 }
 NEEDED = ["ethos:commit-policy", "ethos:host-conformance", "ethos:npm"]
-MERGE_GATED = ("push to a branch other than main", "merge request")
+MERGE_GATED = (
+    "push to a branch other than main",
+    "merge request",
+    "merge request with merged results",
+)
+MR = '$CI_PIPELINE_SOURCE == "merge_request_event"'
+MR_MERGED_RESULTS = (
+    MR + " && $CI_MERGE_REQUEST_SOURCE_BRANCH_SHA && $CI_MERGE_REQUEST_TARGET_BRANCH_SHA"
+)
+MR_DIFF_BASE = MR + " && $CI_MERGE_REQUEST_DIFF_BASE_SHA"
 
 
 def _runs(rules: list[dict[str, Any]], event: str) -> bool:
-    """Resolve one ordered rule list for one event; refuse a clause this test does not know."""
+    """Resolve one ordered rule list for one event, as GitLab does.
+
+    The first matching rule decides, a rule without `if` is the catch-all, `when: never` keeps
+    the job out, and a list that matches nothing keeps it out too. A clause this test does not
+    know is an error.
+    """
     for rule in rules:
         condition = rule.get("if")
         if condition is None:
             return rule.get("when", "on_success") != "never"
         if condition == '$CI_PIPELINE_SOURCE == "push"':
             runs = event == "push to a branch other than main"
-        elif condition.startswith('$CI_PIPELINE_SOURCE == "merge_request_event"'):
+        elif condition == MR_MERGED_RESULTS:
+            # GitLab sets the source and target branch SHAs only in a merged-results pipeline.
+            runs = event == "merge request with merged results"
+        elif condition == MR_DIFF_BASE:
+            # The default detached merge-request pipeline sets only the diff base SHA.
             runs = event == "merge request"
         elif condition == SCHEDULE["if"]:
             runs = event == "schedule"
@@ -35,7 +53,7 @@ def _runs(rules: list[dict[str, Any]], event: str) -> bool:
             raise AssertionError(message)
         if runs:
             return rule.get("when", "on_success") != "never"
-    return True
+    return False
 
 
 def test_gitlab_aggregate_is_present_on_every_merge_gated_pipeline(gitlab) -> None:

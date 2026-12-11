@@ -16,7 +16,8 @@ expected result; GitLab has no equivalent.
   creation fail, so presence is the assertion and no script reads another job's result.
   Correction (2026-12-11, review finding 1): merge-request pipelines are enabled by the
   configuration too, and this Change did not cover them; `gitlab-aggregate-merge-requests` does.
-- Its script is a single `true`; the job carries no gate and produces no artifact.
+- Its script only echoes the three job names and exits zero; the job carries no gate and produces no
+  artifact.
 - No change to the five existing GitLab jobs, to their rules, or to any Forge setting.
 
 ## Capabilities

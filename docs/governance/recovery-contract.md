@@ -3,14 +3,18 @@ subject: ethos:recovery-contract
 role: policy
 state: canonical
 relations:
-  canonical_for: runtime and state authority and bounded maintainer recovery
+  canonical_for: runtime, state and supply authority, maintainer recovery and materiality
 ---
 
 # Recovery Contract
 
-Purpose: own how the selected runtime and its state stay exact and recoverable, and how a maintainer
-escapes when the governor itself is inconsistent. It is part of the
-[Product Design Contract](product-design-contract.md), whose kernel and invariants it applies.
+Purpose: own how the selected runtime, its state and its dependency supply stay exact, current and
+recoverable; how a maintainer escapes when the governor itself is inconsistent; and which changes
+are material enough to need an official Change. It is part of the
+[Product Design Contract](product-design-contract.md), whose kernel and invariants it applies. Both
+sections were subsections of the contract's
+[Isomorphic Adopter Governance](product-design-contract.md#isomorphic-adopter-governance) and keep
+the scope they had there.
 
 See also: [Adoption Contract](adoption-contract.md) and
 [Operational Roots](../reference/operational-roots.md).

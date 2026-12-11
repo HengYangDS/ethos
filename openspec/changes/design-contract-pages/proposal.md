@@ -12,7 +12,9 @@ now wraps at 100.
 
 The owner accepted on 2026-12-09 that the contract be split by reader task and rewrapped at 100
 columns (D-98). Step C2 of the documentation plan, which made the design owner and the required
-documents declared data, has landed, so the move needs no product constant to change by hand.
+documents declared data, has landed, so the paradigm's list of required documents changes in one
+place. The context reader's paths and the packaging lists are still written by hand and change with
+the move.
 
 ## What Changes
 
@@ -22,9 +24,12 @@ documents declared data, has landed, so the move needs no product constant to ch
   verbatim to `docs/governance/recovery-contract.md`.
 - `docs/governance/product-design-contract.md` stays the contract's umbrella under its own name. It
   keeps every other section and every anchor the paradigm requires, and names the two pages as
-  owners of their subjects, which under the Docs Registry makes them normative.
+  owners of their subjects, which under the Docs Registry makes them normative. Each moved section
+  keeps the scope it had in the contract.
 - All three pages are rewrapped at 100 columns. No sentence changes: every block of the old page is
   in exactly one of the new pages, word for word.
+- `CHANGELOG.md` records the split under Unreleased, since `ethos status` reports new source paths
+  for two reader roles and the packages ship two more pages.
 - The readers move with the text: the context reader names the new pages for the `adoption` and
   `recovery` roles, the wheel and the sdist carry them, the paradigm requires them, and the eight
   links to the moved sections point at their new pages.
@@ -62,5 +67,6 @@ None.
 - Links in `CONTRIBUTING.md`, `rules/skills.md`, `system/axioms.md`,
   `docs/reference/operational-roots.md` and `docs/architecture/agent-projections.md`, and the
   comment in `system/surfaces.toml`.
-- Tests: the paradigm's required documents, and the context reader's pages linked from the
-  umbrella.
+- Tests: the paradigm's required documents, the context reader's pages named by the umbrella, and
+  the writing-standard test over every page of the contract.
+- `CHANGELOG.md`: one entry under Unreleased.

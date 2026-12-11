@@ -3,14 +3,19 @@ subject: ethos:adoption-contract
 role: policy
 state: canonical
 relations:
-  canonical_for: adoption bindings, configuration boundaries and the first hour
+  canonical_for: bindings, proof selection, configuration, product surface and first hour
 ---
 
 # Adoption Contract
 
-Purpose: own what a repository meets when it adopts ETHOS: what each binding names, where
-configuration lives, and the first hour of use. It is part of the
-[Product Design Contract](product-design-contract.md), whose kernel and invariants it applies.
+Purpose: own what a repository meets when it adopts ETHOS and works under it: what each binding
+names and how proof selects its inputs, where configuration lives, the public product surface with
+its continuation and launch rules, and the first hour of use. It is part of the
+[Product Design Contract](product-design-contract.md), whose kernel and invariants it applies. Each
+section keeps the scope it had there: Binding Taxonomy and Configuration Boundaries under
+[Git-Native Repository Substrate](product-design-contract.md#git-native-repository-substrate), and
+First-Hour UX under
+[Isomorphic Adopter Governance](product-design-contract.md#isomorphic-adopter-governance).
 
 See also: [Recovery Contract](recovery-contract.md) and
 [Command Plane](../reference/command-plane.md).

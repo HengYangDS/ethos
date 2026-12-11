@@ -82,7 +82,13 @@ The sections are cut by heading, and Prettier, the repository's Markdown formatt
 three pages once with `--prose-wrap always --print-width 100`; the repository's own setting stays
 `preserve`, so later edits keep the new wrap. A block comparison of the old page with the new pages,
 whitespace normalized and heading level ignored, shows every old block exactly once and only the
-new pages' front matter, titles, purpose and see-also lines added.
+new pages' front matter, titles, purpose and see-also lines and the umbrella's paragraph naming the
+pages added.
+
+Each page's purpose line names every subject its sections carry and says that each section keeps
+the scope it had in the contract: Binding Taxonomy and Configuration Boundaries under Git-Native
+Repository Substrate, First-Hour UX and both recovery sections under Isomorphic Adopter Governance.
+A section that moves to a page named for one reader task does not narrow to that task.
 
 A tool survey on 2026-12-11 found nothing that cuts a Markdown page by heading; the cut is a one-time
 move with no product code. Prettier covers the rewrap.
@@ -117,3 +123,31 @@ transaction in one line, as it did before.
 
 One landing. A runtime built before it reads the old page from its own package, so nothing reads
 across versions.
+
+## Review Record
+
+One independent review of the whole Change, by a reviewer that had not seen it, on 2026-12-11. It
+reported one important and six minor findings; each is answered in the Change.
+
+1. Important: the recovery page carries the materiality rule and the dependency supply and
+   latest-stable policy, but its purpose, its `canonical_for` and the umbrella's naming paragraph
+   name neither, and the purpose narrows them to the runtime. Answer: all three now name dependency
+   supply and materiality, and the purpose says both sections keep the scope they had under
+   Isomorphic Adopter Governance (Decision 4). The umbrella's mention of material mutation finds its
+   owner in the naming paragraph.
+2. Minor: the adoption page's purpose narrows binding and proof selection and the public surface and
+   launch rules to adoption. Answer: its purpose and `canonical_for` name proof selection and the
+   public product surface, and the purpose says each section keeps the scope it had in the contract.
+3. Minor: the proposal says the move needs no product constant changed by hand, yet the context
+   reader's paths and the packaging lists are edited by hand. Answer: the proposal now says only the
+   paradigm's required documents change in one declared place, and the rest by hand.
+4. Minor: Decision 4 leaves the umbrella's naming paragraph out of the blocks the comparison adds.
+   Answer: Decision 4 names it.
+5. Minor: the writing-standard test reads only the umbrella, so a second citation on a new page
+   would pass. Answer: the test reads the umbrella and every page that the umbrella names as an
+   owner and that says it is part of the contract, and requires one citation across them; a page
+   the umbrella names for another subject, such as the Docs Registry, is not one of them.
+6. Minor: the context test passes on any link to a page, a see-also link included. Answer: it
+   requires the naming form, the page's link followed by "owns", in the umbrella's text.
+7. Minor: no changelog entry, though `ethos status` reports new source paths and the packages ship
+   two more files. Answer: `CHANGELOG.md` records the split under Unreleased.

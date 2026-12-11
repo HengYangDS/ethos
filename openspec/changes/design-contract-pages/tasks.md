@@ -26,8 +26,9 @@
 
 ## 3. Review
 
-- [ ] 3.1 Get one independent review of the whole Change and answer each finding in code or in the
-      design. Done when the design's Review Record lists every finding with its answer.
+- [x] 3.1 Get one independent review of the whole Change and answer each finding in code or in the
+      design. Done when the design's Review Record lists every finding with its answer. Done: seven
+      findings, each answered in the Review Record.
 
 ## Workflow follow-up
 

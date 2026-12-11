@@ -67,6 +67,20 @@ def _active_change_carriers() -> tuple[Path, ...]:
     )
 
 
+def _words(path: Path) -> str:
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def _contract_pages() -> tuple[Path, ...]:
+    """The umbrella and each page it names as an owner that says it is part of the contract."""
+    umbrella = ROOT / "docs/governance/product-design-contract.md"
+    part = f"part of the [Product Design Contract]({umbrella.name})"
+    owners = re.findall(r"\]\(([\w-]+\.md)\) owns ", _words(umbrella))
+    pages = tuple(page for name in owners if part in _words(page := umbrella.parent / name))
+    assert pages, "the umbrella names no page of the contract"
+    return (umbrella, *pages)
+
+
 @pytest.mark.parametrize("missing", [None, *DESIGN_DOCUMENTS])
 @pytest.mark.parametrize("on_disk", [False, True])
 def test_design_integrity_uses_supplied_tracked_documents_as_authority(
@@ -352,14 +366,15 @@ def test_the_writing_standard_is_the_one_definition_word_for_word() -> None:
     assert words.startswith(first)
     assert words.endswith(last)
     assert hashlib.sha256(words.encode()).hexdigest() == digest
-    contract = (ROOT / "docs/governance/product-design-contract.md").read_text(encoding="utf-8")
-    assert contract.count("信、达、雅") == 1
-    [paragraph] = [block for block in re.split(r"\n\s*\n", contract) if "信、达、雅" in block]
+    pages = [page.read_text(encoding="utf-8") for page in _contract_pages()]
+    assert sum(page.count("信、达、雅") for page in pages) == 1
+    blocks = [block for page in pages for block in re.split(r"\n\s*\n", page)]
+    [paragraph] = [block for block in blocks if "信、达、雅" in block]
     assert " ".join(paragraph.split()) == WRITING_STANDARD_CITATION
-    # No other paragraph names the standard, links to it or restates its three terms together.
-    # A paraphrase that uses none of these names is a reader's matter, not this test's.
+    # No other paragraph of the contract's pages names the standard, links to it or restates its
+    # three terms together. A paraphrase that uses none of these names is a reader's matter.
     named = r"(?i)writing[\W_]+standard|standard\s+of\s+writing|信\W*[达達]\W*雅"
-    for block in re.split(r"\n\s*\n", contract):
+    for block in blocks:
         if block == paragraph:
             continue
         words = " ".join(block.split()).lower()

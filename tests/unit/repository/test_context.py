@@ -61,6 +61,24 @@ def test_repository_context_exposes_portable_installed_guidance(tmp_path: Path) 
     assert "agent_guidance.sources" in content
 
 
+def test_a_reader_task_reads_the_contract_page_the_umbrella_names(tmp_path: Path) -> None:
+    """Adoption and recovery read pages of their own, each one the contract's umbrella links."""
+    guidance = repository_context(tmp_path)["agent_guidance"]
+    assert isinstance(guidance, dict)
+    sources = guidance["sources"]
+    umbrella = next(
+        Path(source["path"]) for source in sources if source["role"] == "product-meaning"
+    )
+    named = umbrella.read_text(encoding="utf-8")
+    pages = {
+        Path(source["path"]) for source in sources if source["role"] in {"adoption", "recovery"}
+    }
+
+    assert len(pages) == 2
+    assert umbrella not in pages
+    assert all(f"]({page.name})" in named for page in pages)
+
+
 def test_repository_context_canonicalizes_the_installed_guidance_path(
     monkeypatch, tmp_path: Path
 ) -> None:

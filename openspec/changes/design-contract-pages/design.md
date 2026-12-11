@@ -89,17 +89,17 @@ move with no product code. Prettier covers the rewrap.
 
 ### 5. Obligation map
 
-| Section | Owner after this Change |
-| --- | --- |
-| Product; Root Constraint; Construction And Evolution Discipline | umbrella |
-| Semantic Kernel and its four subsections | umbrella |
-| Invalid-State Taxonomy | umbrella |
-| Git-Native Repository Substrate; Lane, Review, And Integration Roles; Local Object Authority And Remote Projection | umbrella |
-| Binding Taxonomy; Configuration Boundaries | adoption page |
-| Isomorphic Adopter Governance; Documentation, Evidence, And Operational Resources; Evidence Planes And Completion Claims | umbrella |
-| First-Hour UX | adoption page |
-| Runtime And State Authority; Bounded Maintainer Recovery | recovery page |
-| Feedback Intent Preservation; Bounded Change Granularity; Projection Homomorphism; Invariants | umbrella |
+| Section                                                                                                                  | Owner after this Change |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| Product; Root Constraint; Construction And Evolution Discipline                                                          | umbrella                |
+| Semantic Kernel and its four subsections                                                                                 | umbrella                |
+| Invalid-State Taxonomy                                                                                                   | umbrella                |
+| Git-Native Repository Substrate; Lane, Review, And Integration Roles; Local Object Authority And Remote Projection       | umbrella                |
+| Binding Taxonomy; Configuration Boundaries                                                                               | adoption page           |
+| Isomorphic Adopter Governance; Documentation, Evidence, And Operational Resources; Evidence Planes And Completion Claims | umbrella                |
+| First-Hour UX                                                                                                            | adoption page           |
+| Runtime And State Authority; Bounded Maintainer Recovery                                                                 | recovery page           |
+| Feedback Intent Preservation; Bounded Change Granularity; Projection Homomorphism; Invariants                            | umbrella                |
 
 The Invariants list stays whole on the umbrella; invariant 11 states the recovery page's
 transaction in one line, as it did before.

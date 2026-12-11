@@ -139,10 +139,10 @@ def remediation_for_gaps(gaps: tuple[str, ...] | list[str]) -> list[dict[str, ob
                     "gap": gap,
                     "kind": "quality_obligation_unproven",
                     "next_action": (
-                        f"read data.quality_obligation_detail.{axis}.unclaimed for the subjects "
-                        f"that the {axis} evidence did not claim, make that evidence measure them "
-                        "(for the behavior axis, the coverage source its test run declares), then "
-                        "rerun the proof"
+                        f"read data.quality_obligation_detail.{axis}: unclaimed_count is how many "
+                        f"subjects the {axis} evidence did not claim and unclaimed names the first "
+                        "few, make that evidence measure all of them (for the behavior axis, the "
+                        "coverage source its test run declares), then rerun the proof"
                     ),
                 }
             )

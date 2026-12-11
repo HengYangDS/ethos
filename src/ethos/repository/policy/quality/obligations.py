@@ -27,9 +27,11 @@ QUALITY_PROVIDERS = {
 
 INTEGRITY_PROVIDER = "provider.source-integrity"
 
-# A refused axis can name hundreds of subjects; the counts carry the size, the sample names a few,
-# and the sizes keep every axis's detail under the result budget's inline entry limit.
-_DETAIL_SUBJECT_SAMPLE = 5
+# A refused axis can name hundreds of subjects; the counts carry the size and a sample names a few.
+# The sample is capped by characters, not by a count: a few long paths across two refused axes would
+# otherwise push the whole detail past the result budget's inline entry limit and move it to a side
+# payload, which is the outcome this detail exists to prevent.
+_DETAIL_SAMPLE_CHARS = 160
 
 
 def quality_obligation_gaps(
@@ -132,10 +134,22 @@ def _quality_axis(
         "declared_subjects": len(declared),
         "observed_subjects": len(observed),
         "unclaimed_count": len(unclaimed),
-        "unclaimed": unclaimed[:_DETAIL_SUBJECT_SAMPLE],
+        "unclaimed": _sample_subjects(unclaimed),
         "extra_count": len(extra),
-        "extra": extra[:_DETAIL_SUBJECT_SAMPLE],
+        "extra": _sample_subjects(extra),
     }
+
+
+def _sample_subjects(subjects: list[str]) -> list[str]:
+    """Keep leading subjects whose combined length stays within the sample's character budget."""
+    kept: list[str] = []
+    used = 0
+    for subject in subjects:
+        if kept and used + len(subject) > _DETAIL_SAMPLE_CHARS:
+            break
+        kept.append(subject)
+        used += len(subject)
+    return kept
 
 
 def _invalid_expected(expected: object, version: object) -> bool:

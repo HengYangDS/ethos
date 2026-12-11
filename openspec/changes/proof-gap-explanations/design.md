@@ -46,10 +46,18 @@ that compares it whole.
 The detail carries counts beside two samples rather than four full lists, because the two failures
 a reader must tell apart are opposite: evidence that claims too little (a subject the axis declares
 and nothing measured) and evidence that claims something the policy never declared. It reports
-`declared_subjects`, `observed_subjects`, `unclaimed_count` and `extra_count`, with up to five
-example subjects in `unclaimed` and in `extra`. The counts are the answer; the samples say what kind.
-A full list is not the answer for a large repository — this one declares 516 behaviour subjects, and
-a list of that size does not survive the result budget (below).
+`declared_subjects`, `observed_subjects`, `unclaimed_count` and `extra_count`, with example subjects
+in `unclaimed` and in `extra`. The counts are the answer; the samples say what kind. A full list is
+not the answer for a large repository — this one declares 516 behaviour subjects, and a list of that
+size does not survive the result budget (below).
+
+The sample is capped by characters, not by a count. A fixed count of five per axis was measured and
+did not hold: two refused axes, five subjects each and paths of about seventy characters came to
+1423 bytes, over the one-kilobyte inline limit, so `apply_payload_budget` moved the whole detail
+into the side payload — the same hiding this Change removes. The sample now keeps leading subjects
+until their combined length reaches 160 characters: measured at 483 to 611 bytes for two axes with
+5, 50 and 600 subjects and path tails of 30 to 120 characters. One subject longer than the budget
+is still kept, so the sample never comes back empty while a subject exists.
 
 An axis whose expected list is invalid gets the gap and no detail: the declaration is the repair
 then, and there is no observed set to compare it with.

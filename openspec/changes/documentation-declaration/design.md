@@ -11,6 +11,7 @@ Three module constants carry the documentation facts ETHOS gates enforce:
 | `REQUIRED_DOCS` | `src/ethos/repository/audit.py:35` | 19 required document paths |
 | `REQUIRED_PROJECTIONS`, `REQUIRED_OWNER_ANCHORS`, `DESIGN_OWNER`, `REQUIRED_PROJECTION_ANCHOR` | `src/ethos/repository/design/integrity.py:16-36` | 4 paths, 7 anchors, 1 path, 1 anchor |
 | `_INDEX_NONBLANK_LINES` | `src/ethos/repository/registry/docs/health.py:37` | 100 |
+| `REQUIRED_FIELDS`, `DEFAULT_STATE_VALUES`, `DEFAULT_ROLE_VALUES`, `DEFAULT_ALLOWED_STATES`, `DEFAULT_ALLOWED_ROLES`, `RESERVED_STATE_VALUES` | `src/ethos/repository/registry/docs/registry.py:37-65` | 4 fields, 6 states, 14 roles, 2 reserved states |
 
 `DocumentConventions` in `src/ethos/contracts/paradigm/declaration.py:205` today holds only
 `decision_record_name: str`. The model rejects unknown keys (`extra="forbid"`), so a `[documents]`
@@ -104,6 +105,17 @@ fails. This is the acceptance condition for the "no verdict change" claim.
 Change: the enforcing check comes from `direction-carriers` step 5, after 0.2.0. Declaring them
 now makes C4 and the fleet step findable from the paradigm without a source-search.
 
+### 7. The metadata fields and the state and role vocabularies are declared, not created
+
+`[documents]` gains `metadata_fields` (`subject`, `role`, `state`, `relations`), `states`, `roles`
+and `reserved_states`. `build_docs_registry` and `docs_health_report` read `metadata_fields`;
+`allowed_states` and `allowed_roles` read `states`, `reserved_states` and `roles`. A repository's
+`docs/_meta/taxonomy.toml` keeps today's precedence: a declared `[states].allowed` replaces the
+default states and `[roles].allowed` extends the declared roles, and the reserved states are
+subtracted after either choice. The plan's step names the metadata and state vocabularies, and a
+repository cannot see what a page may state without reading product source. Alternative: leave the
+tuples in the module. Rejected: that keeps the last three product constants the step names.
+
 ## Risks / Trade-offs
 
 - **A path is missed, duplicated or swapped.** Mitigation: the unit test asserts the exact 19-path
@@ -121,6 +133,9 @@ now makes C4 and the fleet step findable from the paradigm without a source-sear
 - **A repository could now raise its index ceiling.** That is the parameter mechanism's contract:
   a higher value needs a reason and stays within the bound of 500. No governed repository declares
   one today, so no verdict changes.
+- **A taxonomy that lists a reserved state still passes.** It does not: `allowed_states` subtracts
+  the declared reserved states after the taxonomy replaces the default, as the constant did before.
+  The new test holds both halves.
 
 ## Review Record
 
@@ -152,8 +167,8 @@ and head reads, the exact-tuple test, and the single gates run on the lane head.
 None. The three decisions deferred in the design draft ("front-matter keys", "README ceiling exact
 count", "retained rows vs absorbed pages") are settled:
 
-- Front-matter keys come from the existing `DocumentConventions` model and `documents.py`; this
-  Change does not alter them.
+- The metadata fields a page carries are `[documents].metadata_fields`: `subject`, `role`, `state`
+  and `relations` (decision 7).
 - The index ceiling is the new parameter `size.index_nonblank_lines`, counted in nonblank lines as
   today (decision 3).
 - `[[retained]]` taxonomy rows handle page absorption; `RequiredDocument` rows handle audit

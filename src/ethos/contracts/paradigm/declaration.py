@@ -234,6 +234,11 @@ class DocumentConventions(BaseModel):
     decision_record_name: str
     role_homes: FrozenTuple[str] = Field(min_length=1)
     required: FrozenTuple[str]
+    metadata_fields: FrozenTuple[str] = Field(min_length=1)
+    states: FrozenTuple[str] = Field(min_length=1)
+    roles: FrozenTuple[str] = Field(min_length=1)
+    # Values the state model reserves; a page may not declare one even where a taxonomy allows it.
+    reserved_states: FrozenTuple[str]
     design_owner: DesignOwner
 
     @model_validator(mode="after")

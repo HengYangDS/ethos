@@ -24,6 +24,7 @@ from pydantic import model_validator
 from yaml.constructor import ConstructorError
 
 from ethos.contracts.outcome import refusal
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.openspec.identifiers import parse_archived_change_root
 from ethos.repository.policy.projections import observe_projections
 from ethos.repository.profile import NonEmpty
@@ -34,35 +35,6 @@ if TYPE_CHECKING:
     from collections.abc import Collection
     from pathlib import Path
 
-DEFAULT_STATE_VALUES = (
-    "canonical",
-    "active",
-    "planned",
-    "experimental",
-    "superseded",
-    "archived",
-)
-DEFAULT_ROLE_VALUES = (
-    "index",
-    "explanation",
-    "reference",
-    "decision",
-    "policy",
-    "evidence",
-    "history",
-    "template",
-    "plan",
-    "research",
-    "findings",
-    "progress",
-    "how-to",
-    "tutorial",
-)
-
-REQUIRED_FIELDS = ("subject", "role", "state", "relations")
-DEFAULT_ALLOWED_STATES = frozenset(DEFAULT_STATE_VALUES)
-DEFAULT_ALLOWED_ROLES = frozenset(DEFAULT_ROLE_VALUES)
-RESERVED_STATE_VALUES = frozenset({"current", "future"})
 TAXONOMY_INVALID = "docs_taxonomy_invalid"
 
 
@@ -141,6 +113,7 @@ def build_docs_registry(
         }
     )
     entries = []
+    metadata_fields = load_repository_paradigm().documents.metadata_fields
     for path in sorted(sources):
         relative = path.relative_to(root).as_posix()
         if relative in outputs:
@@ -180,7 +153,7 @@ def build_docs_registry(
                 "path": relative,
                 **{
                     field: metadata[field]
-                    for field in (*REQUIRED_FIELDS, *decision_fields)
+                    for field in (*metadata_fields, *decision_fields)
                     if field in metadata
                 },
                 **({"origin": original.origin} if original is not None else {}),
@@ -281,14 +254,15 @@ def taxonomy_allowed(root: Path, section: str) -> set[str]:
 
 
 def allowed_states(root: Path) -> set[str]:
-    """Return allowed docs states from taxonomy or the kernel contract default."""
+    """Return allowed docs states from taxonomy or the declared default."""
+    documents = load_repository_paradigm().documents
     configured = taxonomy_allowed(root, "states")
-    return (configured or set(DEFAULT_ALLOWED_STATES)) - RESERVED_STATE_VALUES
+    return (configured or set(documents.states)) - set(documents.reserved_states)
 
 
 def allowed_roles(root: Path) -> set[str]:
-    """Return kernel roles plus taxonomy extension roles."""
-    return set(DEFAULT_ALLOWED_ROLES) | taxonomy_allowed(root, "roles")
+    """Return the declared roles plus taxonomy extension roles."""
+    return set(load_repository_paradigm().documents.roles) | taxonomy_allowed(root, "roles")
 
 
 class RetainedDocument(BaseModel):

@@ -8,6 +8,9 @@
       when `tests/unit/contracts/test_repository_paradigm.py` shows the loaded values equal the
       constants they replace and the size defaults include the new row. Done: `79c3cca8a`; the
       loaded values equal the five constants, and the test file passes.
+- [ ] 1.2 Declare `metadata_fields`, `states`, `roles` and `reserved_states` in `[documents]` and
+      in the model. Done when `tests/unit/contracts/test_repository_paradigm.py` shows the loaded
+      values equal the constants they replace.
 
 ## 2. Readers
 
@@ -24,10 +27,19 @@
       its base. Done: `79c3cca8a`; the Change validates, and `repository-audit`,
       `markdown-lint`, `docs-registry`, `product-boundary`, `module-layout`, `repository-hygiene`,
       `source-budget`, `ruff` and `python-types` pass.
+- [ ] 2.4 Read the metadata fields and the state and role vocabularies in `registry.py` and
+      `health.py` from the paradigm, and remove `REQUIRED_FIELDS`, `DEFAULT_STATE_VALUES`,
+      `DEFAULT_ROLE_VALUES`, `DEFAULT_ALLOWED_STATES`, `DEFAULT_ALLOWED_ROLES` and
+      `RESERVED_STATE_VALUES`. Done when no module in `src/` or `tests/` names them and
+      `tests/unit/governance/test_docs_health.py` passes, including a reserved state that a
+      taxonomy lists.
 
 ## 3. Review and proof
 
 - [x] 3.1 Have the whole change read by a reviewer that has not seen it, and answer each finding in
       code or in this design. Done: `08d708b25`; seven findings answered, in code or in the design's
       Review Record.
+- [ ] 3.3 Have the added slice — the vocabulary declaration and its two readers — read by a
+      reviewer that has not seen it, and answer each finding in code or in this design. Runs before
+      3.2's proof.
 - [ ] 3.2 Prove the lane head with `ethos prove --execute --full --json` and see `verdict` `pass`.

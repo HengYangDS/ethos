@@ -4,8 +4,9 @@
 
 The documentation facts that ETHOS's gates enforce are hard-coded in product source: 19 required
 document paths in `src/ethos/repository/audit.py`, four required projections with their seven owner
-anchors and the design owner in `src/ethos/repository/design/integrity.py`, and the README index
-ceiling of 100 nonblank lines in `src/ethos/repository/registry/docs/health.py`. None of them has a
+anchors and the design owner in `src/ethos/repository/design/integrity.py`, the README index
+ceiling of 100 nonblank lines in `src/ethos/repository/registry/docs/health.py`, and the metadata
+fields, states and roles in `src/ethos/repository/registry/docs/registry.py`. None of them has a
 declared owner, so a repository cannot see what it is held to without reading ETHOS's source, and
 the plan's later steps cannot move or absorb a required page without a product edit.
 
@@ -23,6 +24,9 @@ it does not hold those names yet. This Change gives them, and the facts above, o
   repository.
 - The README index ceiling becomes a declared parameter, `size.index_nonblank_lines` (default 100,
   bound 500), beside the page ceiling; the requirement that states it names the parameter.
+- The metadata fields every page carries, the states and roles the docs gates accept, and the
+  states the state model reserves become declared values; a repository's taxonomy still replaces
+  the states and extends the roles, as it does today.
 
 Not breaking: every verdict is unchanged, and no repository is asked to add or move anything. The
 role-home names are declared, not enforced: nothing reports a directory outside them in this
@@ -54,6 +58,7 @@ None.
 - `src/ethos/contracts/paradigm/declaration.py` and `paradigm.toml`: the `[documents]` model, its
   values and one `[[parameter]]` row.
 - `src/ethos/repository/audit.py`, `src/ethos/repository/design/integrity.py`,
-  `src/ethos/repository/registry/docs/health.py`: constants replaced by reads of the paradigm.
+  `src/ethos/repository/registry/docs/health.py` and `src/ethos/repository/registry/docs/
+  registry.py`: constants replaced by reads of the paradigm.
 - Tests for the model, the three reads and an unchanged verdict on ETHOS's own tree.
 - Governed repositories: no change in what they are asked for.

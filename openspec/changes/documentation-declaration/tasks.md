@@ -27,6 +27,7 @@
 
 ## 3. Review and proof
 
-- [ ] 3.1 Have the whole change read by a reviewer that has not seen it, and answer each finding in
-      code or in this design.
+- [x] 3.1 Have the whole change read by a reviewer that has not seen it, and answer each finding in
+      code or in this design. Done: `08d708b25`; seven findings answered, in code or in the design's
+      Review Record.
 - [ ] 3.2 Prove the lane head with `ethos prove --execute --full --json` and see `verdict` `pass`.

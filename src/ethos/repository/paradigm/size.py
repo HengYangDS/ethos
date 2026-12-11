@@ -42,11 +42,11 @@ def code_size_gaps(
         try:
             source = carrier.read_text(encoding="utf-8")
             # `read_text` opens in universal-newlines mode, so `source` holds "\n" for every
-            # terminator the file used, and counting "\n" is the physical line count exactly (the
-            # last line counts when the file does not end with one). Splitting on the other
-            # terminators Python knows would overcount a form-feed-separated file and send it to
-            # the full measure, against the point of this short-circuit.
-            if source.count("\n") + bool(source) <= ceiling:
+            # terminator the file used and this is the physical line count: each "\n" closes a
+            # line, and a non-empty source that ends without one has a last line. Splitting on
+            # every terminator Python knows would overcount a form-feed-separated file into the
+            # full measure, against the point of this short-circuit.
+            if source.count("\n") + bool(source) - source.endswith("\n") <= ceiling:
                 _check_readable(language, source)
                 continue
             effective = effective_lines(language, source)

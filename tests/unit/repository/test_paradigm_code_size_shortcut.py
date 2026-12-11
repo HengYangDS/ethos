@@ -60,6 +60,19 @@ def test_a_file_over_the_ceiling_in_physical_lines_is_still_measured(tmp_path: P
     assert paradigm_report(tmp_path, over)["required_gaps"] == [f"{_GAP}{_MODULE}"]
 
 
+def test_a_cr_only_source_over_the_ceiling_is_measured(tmp_path: Path) -> None:
+    r"""The count's safety rests on the read translating terminators; this pins that dependency.
+
+    `code_size_gaps` reads through `Path.read_text`, which opens in universal-newlines mode, so a
+    source written with CR-only terminators reaches the count as "\n"-terminated text and is
+    measured. Replacing that read with bytes, or opening with newline="", would let such a file
+    hold `_CEILING + 1` effective lines and pass the ceiling unmeasured; this case fails then.
+    """
+    source = python_lines(_CEILING + 1).replace("\n", "\r")
+    report = paradigm_report(tmp_path, {**CONFORMING, _MODULE: source})
+    assert report["required_gaps"] == [f"{_GAP}{_MODULE}"]
+
+
 def test_an_unparsable_source_is_reported_at_any_size(tmp_path: Path) -> None:
     """A source without a measurement is a gap whatever its size, as before the short-circuit."""
     report = paradigm_report(tmp_path, {**CONFORMING, _MODULE: "def invalid(\n"})

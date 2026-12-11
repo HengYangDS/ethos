@@ -9,8 +9,7 @@ by the rule in `ethos.repository.paradigm.parameters`.
 import ast
 from typing import TYPE_CHECKING
 
-from ethos.measure import effective_code_lines_for_source
-from ethos.measure import lexed_effective_lines
+from ethos.measure import effective_code_lines_for_source, lexed_effective_lines
 from ethos.repository.paradigm.gap import ParadigmGap
 
 # A source at or below the ceiling in physical lines is checked, not measured: effective lines
@@ -21,8 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
 
-    from ethos.contracts.paradigm.declaration import Language
-    from ethos.contracts.paradigm.declaration import RepositoryParadigm
+    from ethos.contracts.paradigm.declaration import Language, RepositoryParadigm
 
 
 def code_size_gaps(
@@ -41,7 +39,11 @@ def code_size_gaps(
         unreadable = f"make {path} readable UTF-8 {language.id} source so it can be measured"
         try:
             source = carrier.read_text(encoding="utf-8")
-            if source.count("\n") + bool(source) <= ceiling:
+            # Count with `splitlines`, not "\n": the measure normalizes line terminators before
+            # tokenizing, so a file written with CR-only terminators holds many lines while `"\n"`
+            # counts it as one. Splitting on every terminator Python knows can only overcount
+            # against the measure, which sends a file to the full measure rather than past it.
+            if len(source.splitlines()) <= ceiling:
                 _check_readable(language, source)
                 continue
             effective = effective_lines(language, source)

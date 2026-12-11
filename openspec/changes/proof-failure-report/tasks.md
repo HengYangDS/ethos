@@ -14,6 +14,7 @@
 
 - [x] 2.1 Run `ruff check --ignore-noqa` and `ruff format --check` under `.config/checks/ruff/ruff.toml` on every changed file, and see both pass.
 - [x] 2.2 Run `openspec validate proof-failure-report --strict` and see it pass.
+- [x] 2.3 Split the quality-tool stream custody cases out of `tests/unit/adapters/gates/test_runner_failure_boundaries.py` into `test_runner_stream_custody.py`, so each file stays within the 500-effective-line ceiling, and see both files' tests pass.
 
 ## Workflow follow-up
 

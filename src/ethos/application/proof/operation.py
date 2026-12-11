@@ -296,13 +296,17 @@ def _proof_gap(error: ValueError, *, head: str = "") -> EthosResult:
     """Project one proof failure with its carried verdict, causes and evidence, and no claim."""
     outcome = outcome_of(error)
     refresh = f"ethos lane refresh-base --apply --authorize --expect-head {head} --json"
+    observation = dict(getattr(error, "observation", {}) or {})
+    executed = observation.get("checks")
+    if isinstance(executed, list):
+        observation["checks"] = summarize_checks(executed)
     return EthosResult.from_outcome(
         "prove",
         outcome,
         state="gapped",
         next_action=refresh if outcome.gaps == (STALE,) else _gap_remedy(outcome.gaps),
         fallback="ethos plan --changed --json",
-        data=getattr(error, "observation", {}),
+        data=observation,
     )
 
 

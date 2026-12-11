@@ -30,7 +30,8 @@ Two refusals name their subject and not what a reader must know to act. Both wer
   output: the short lines its command wrote that name the cause, bounded, beside the exit status
   it already carries. `summarize_checks` keeps them for a check that did not pass; a passing
   check keeps none. The result budget's existing failing-step excerpt reads the same field, so
-  the two agree.
+  the two agree. A proof whose gates ran and then refused for a quality obligation or a source
+  change carries the same excerpts, so the refusal names the cause as well.
 - An abandonment receipt binds the external Git index by the content it holds: the staged
   listing of every path's mode, object id and stage number, read as `git ls-files --stage`. It
   stops binding the index file's inode, size, times and byte digest, which Git rewrites without a
@@ -55,7 +56,10 @@ None.
 ## Impact
 
 `src/ethos/application/proof/report.py`, `src/ethos/result.py` (the reader of the same field),
-`src/ethos/adapters/mutation/lane_retirement/content.py`, and their unit tests. A result gains
+`src/ethos/application/proof/operation.py` and the proof adapters that refuse after the gates
+ran, `src/ethos/adapters/mutation/lane_retirement/content.py`, and their unit tests.
+
+- `CHANGELOG.md`: two entries under Unreleased → Fixed. A result gains
 bounded output under a failing check and keeps the same size for a passing one. A receipt derived by this build
 records the staged listing as `reviewed_content.index.staged_sha256`; a receipt derived by an
 earlier build keeps the identity and file digest it recorded and verifies exactly as it does

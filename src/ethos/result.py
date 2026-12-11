@@ -424,21 +424,41 @@ def _failure_excerpt(value: object) -> dict[str, Any] | None:
 
 
 def output_excerpt(stdout: object, stderr: object) -> dict[str, Any]:
-    """Return the bounded first lines of the stream a command wrote, stderr when it wrote any.
+    """Return the bounded first lines a command wrote, its stderr before its stdout.
 
-    A command's reason usually reaches stderr, and a stream of only whitespace counts as none.
-    Each line is capped, the excerpt keeps at most `_INLINE_LINES` of them, and it counts the
-    rest, so an unbounded stream cannot by itself decide what stays inline.
+    A reason usually reaches stderr, so those lines lead; stdout follows rather than being dropped,
+    so a warning on stderr cannot hide a cause the command wrote to stdout. A stream of only
+    whitespace counts as none. Each line is capped, the excerpt keeps at most `_INLINE_LINES` of
+    them, and it counts the rest, so no stream alone decides what stays inline.
     """
-    lines, stream = _first_stream(stderr, stdout)
+    streams = [
+        (name, stream_lines)
+        for name, stream_lines in (
+            ("stderr", _capped_lines(stderr)),
+            ("stdout", _capped_lines(stdout)),
+        )
+        if stream_lines
+    ]
+    lines = [line for _name, stream_lines in streams for line in stream_lines]
     kept = lines[:_INLINE_LINES]
     omitted = len(lines) - len(kept)
-    while kept and _size({"stream": stream, "lines": kept, "omitted_lines": omitted}) > (
+    while kept and _size({"stream": None, "lines": kept, "omitted_lines": omitted}) > (
         _EXCERPT_BYTES
     ):
         kept.pop()
         omitted += 1
-    return {"stream": stream, "lines": kept, "omitted_lines": omitted}
+    return {
+        "stream": "+".join(name for name in dict(streams)) or None,
+        "lines": kept,
+        "omitted_lines": omitted,
+    }
+
+
+def _capped_lines(text: object) -> list[str]:
+    """Return one stream's lines with each capped, and nothing for a stream of whitespace."""
+    if not (isinstance(text, str) and text.strip()):
+        return []
+    return [line[:_EXCERPT_LINE_CHARS] for line in text.splitlines()]
 
 
 def _first_stream(stderr: object, stdout: object) -> tuple[list[str], str | None]:

@@ -307,4 +307,8 @@ def test_public_proof_preserves_native_failure_and_skipped_dependants(
     assert checks["behavior"]["exit_code"] is None
     assert "dependency" in json.dumps(checks["behavior"]["diagnostics"])
     assert payload["data"]["proof_attestation_selected"] is False
+    summaries = payload["data"].get("checks") or payload.get("bound", {}).get("failing", [])
+    static_summary = next(item for item in summaries if item["action_id"] == "static")
+    carried = static_summary.get("failure_output") or static_summary
+    assert carried.get("lines") or carried.get("output"), static_summary
     assert read_attestation_set(repo) == before

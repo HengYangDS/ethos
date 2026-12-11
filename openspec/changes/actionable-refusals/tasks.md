@@ -2,12 +2,16 @@
 
 ## 1. A proof result carries why an executed gate did not pass
 
-- [x] 1.1 `summarize_checks` keeps `failure_output` for a check whose verdict is not `pass`, and
-      no such field for a check that passed. Done when a unit test shows a check whose cause is
-      only on stderr carrying those lines, and a passing check carrying none.
+- [x] 1.1 `summarize_checks` keeps `failure_output` for an executed check whose verdict is not
+      `pass`, and no such field for a check that passed or did not run. Done when a unit test
+      shows a check whose cause is only on stderr, or only on stdout beside a stderr warning,
+      carrying those lines, and passing and unexecuted checks carrying none.
 - [x] 1.2 `result._inline_step` reads `failure_output` when the check carries it, and keeps its
       present prefix rule otherwise. Done when a result over its budget keeps the check's own
       lines in `bound.failing`.
+- [x] 1.3 A proof that refuses for a quality obligation or a source change carries the executed
+      checks, summarized, so its `data.checks` names each failed gate's excerpt. Done when the
+      end-to-end proof test of a failing static gate finds that excerpt in the blocked result.
 
 ## 2. A receipt binds the index's staged listing
 
@@ -18,8 +22,10 @@
       and removal apply the staged rule to a staged-listing receipt and the recorded binding to
       an earlier one. Done when a receipt derived by this build verifies after a rewrite, and one
       derived in the earlier shape still verifies by its identity.
-- [x] 2.3 The removal loop re-admits the index at a `stat` per node and re-reads the listing only
-      when the file moved. Done when no `git ls-files` runs while the index file is unchanged.
+- [x] 2.3 The removal loop re-admits the index per node by its stamp and reads the listing once
+      per admission, again only when the stamp moved. Done when removal of a lane with more than
+      two nodes reads the listing twice in all, and admission refuses an index that is not this
+      user's regular file.
 
 ## 3. Regressions
 

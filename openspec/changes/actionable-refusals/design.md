@@ -7,7 +7,7 @@ product knows the fact and drops it before a result or a receipt is written.
 
 A proof's gates run in `run_plan_checks` (`application/proof/operation.py`). Each check carries
 `stdout`, `stderr`, `diagnostics`, its exit status and timings. `summarize_checks`
-(`application/proof/report.py`) projects that check into `data.checks`, keeping ten fields of
+(`application/proof/report.py`) projects that check into `data.checks`, keeping eleven fields of
 which none is output. The result budget (`result.py`) already has a failing-step excerpt,
 `bound.failing`, that keeps a failing step's first 20 output lines. Its source is
 `result.data["checks"]`, so the empty projection is what makes the excerpt empty. When the proof
@@ -64,9 +64,9 @@ Non-Goals:
 
 ### 1. A failed gate's excerpt lives on its check, one rule for both readers
 
-The summary keeps, for a check whose verdict is not `pass`, a bounded excerpt of the stream its
-command wrote, stderr when it wrote any, else stdout, under `failure_output`:
-`{"stream", "lines", "omitted_lines"}`. The kept lines are the first ones, each capped, and the
+The summary keeps, for a check whose verdict is not `pass`, a bounded excerpt of what its
+command wrote, its stderr's lines before its stdout's, under `failure_output`:
+`{"stream", "lines", "omitted_lines"}`, where `stream` names the streams it drew on. The kept lines are the first ones, each capped, and the
 whole excerpt capped, exactly as the budget's native failure excerpt already reads a failure. A
 passing check keeps no such field, so a green proof's result is byte-for-byte what it was.
 
@@ -101,10 +101,12 @@ The count of entries is not stored beside the digest. The digest already covers 
 field that a check must keep agreeing with is a second source, not a summary of the first.
 
 Removal re-checks the index before unlinking each reviewed node. That loop keeps its guarantee at
-the cost of one `stat`: while the index file's identity is the one last read, its listing cannot
-have changed, and a changed identity re-reads the listing and compares the digest. The read is
-never reused within one invocation (`ls-files` is not a declared shared read), so a re-read sees
-the current index.
+the cost of one admission per node: each admission stats the index through its directory, refuses
+another owner or kind, and compares the four-field stamp. While that stamp is unchanged the
+listing is not read again; a changed stamp re-reads it and compares the digest. The guarantee
+rests on Git writing its index by rename, so a moved file carries a new stamp; an in-place write
+that kept inode, size and modification time would not be seen. Each guard reads the listing once,
+then again only when the stamp moves.
 
 Process holding stays a separate, live observation. `admit_reviewed_content` runs
 `observe_open_files`, which reports the `(st_dev, st_ino)` of every file an inspected process
@@ -132,8 +134,8 @@ derived before this Change behaves as it did — it can still refuse for a stat-
 no stored receipt becomes unreadable or needs rewriting. A receipt derived by this build can no
 longer refuse for one.
 
-The 84 requests and 61 receipts this host keeps were counted before this design; every reviewed
-content in them carries `identity`. None of them changes meaning here.
+A reviewed content recorded before this design carries `identity`; the union node keeps every one
+of them readable and compared exactly as before.
 
 This is a shrink in what a new receipt binds, in the safe direction: it admits a receipt whose
 stat cache moved and never admits a listing that differs.
@@ -148,8 +150,8 @@ stat cache moved and never admits a listing that differs.
 - A receipt derived by this build no longer proves the index file was the same file. It proves
   the staged content was the same, which is what the review is about; the file's owner and kind
   are still checked at every admission.
-- The removal loop costs one `git ls-files` at the start and one more per index rewrite, instead
-  of one `stat` per node it already paid.
+- Each admission now opens the index's directory chain to check its owner and kind, so a removal
+  pays one directory walk per node rather than one `lstat`.
 
 ## Migration Plan
 

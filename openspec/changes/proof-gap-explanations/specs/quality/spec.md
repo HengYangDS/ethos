@@ -3,11 +3,10 @@
 ### Requirement: A refused quality axis names the subjects its evidence did not claim
 
 A proof that refuses a code-correctness axis SHALL carry, in `data.quality_obligation_detail`, for
-that axis, the counts of the subjects the policy declared, the subjects the verifier's evidence
-claimed, the subjects it left unclaimed and any it claimed beyond the declaration, plus up to five
-example subjects from each of the two difference sets. The gap name
-`quality_obligation_unproven:<axis>` SHALL keep its present form, so every existing reader of it
-keeps its result.
+that axis, the counts of the subjects the policy declared, the subjects the evidence claimed, the
+subjects it left unclaimed and any it claimed beyond the declaration, plus example subjects from
+each difference set. The gap name `quality_obligation_unproven:<axis>` SHALL keep its present form,
+so every existing reader of it keeps its result.
 
 #### Scenario: A declared source is measured by no evidence
 
@@ -15,7 +14,8 @@ keeps its result.
 - **THEN** the proof refuses with `quality_obligation_unproven:behavior`
 - **AND** `data.quality_obligation_detail.behavior` carries `unclaimed_count`, the number of declared
   subjects the evidence left unclaimed
-- **AND** its `unclaimed` list holds up to five of those subjects, so a reader learns what kind they are
+- **AND** its `unclaimed` list holds an example of those subjects, short enough that the whole
+  detail stays within the result budget's inline entry limit, so a reader learns what kind they are
 - **AND** its next action names that field and the evidence that must measure those subjects
 
 #### Scenario: An axis whose declaration is invalid

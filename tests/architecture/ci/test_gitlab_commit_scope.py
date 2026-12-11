@@ -26,5 +26,5 @@ def test_each_commit_scoped_job_runs_in_its_role_by_event(gitlab) -> None:
 
 def test_every_pushed_ref_keeps_its_commit_admission(gitlab) -> None:
     jobs = {name for name in gitlab if name.startswith("ethos:")}
-    assert jobs == {*ROLES, "ethos:commit-policy"}
+    assert jobs == {*ROLES, "ethos:commit-policy", "ethos:hosted-checks"}
     assert all("changes" not in rule for rule in gitlab["ethos:commit-policy"]["rules"])

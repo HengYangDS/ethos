@@ -24,6 +24,7 @@ from ethos.adapters.repo.profile import repository_identities
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.semantic import canonical_json_digest
+from ethos.repository.paradigm.repair import REPAIR_PREVIEW
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.git_effect import plan
 from tests.support.governed_repository import git
@@ -271,7 +272,7 @@ def test_closeout_renames_a_legacy_release_ref_that_predates_the_table(
     assert status["state"] == "blocked"
     assert status["required_gaps"]
     assert all(gap.startswith(_TABLE_GAP) for gap in status["required_gaps"])
-    assert status["next_action"] == "ethos lane repair-paradigm --json"
+    assert status["next_action"] == REPAIR_PREVIEW
 
 
 def test_closeout_renames_a_pre_adoption_release_ref_beside_a_legacy_accepted_name(

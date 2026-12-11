@@ -3,8 +3,8 @@ title: "The cancellation tests' two-second socket bound fails under a loaded pro
 state: "open"
 since: "v0.2.0-beta.13"
 workaround: >-
-  Run the two tests outside the proof's concurrency; or land a change that reads the bound from
-  `seconds("tool")`.
+  Land the repair in lane `work/20261211-actionable-refusals`; until it lands, run the test outside
+  the proof's concurrency.
 ---
 
 Read on 2026-12-05 while proving lane `work/20261204-release-unchanged` at `04c673c8f`.
@@ -53,3 +53,26 @@ Scope: every lane whose full proof runs on a loaded host; the gate that blocks i
 `unit-architecture`.
 
 Read again on 2026-12-07 at the 0.2.0-beta.14 release head: the bound change is the last commit that touches either file, the entry above already records that two of three suite runs still failed under load after it, and the cause remains unproved, so this entry stays open across 0.2.0-beta.14.
+
+Read again on 2026-12-12 during the full proof of head `473a00edb`: two proofs in a row (tickets
+`35771` and `6502`) failed on this one test with `TimeoutError` after the whole 60 s bound (the
+call took 61.74 s), while the gate's other tests in the same run took 20-24 s against about 1 s.
+
+Cause, read from `src/ethos/adapters/process.py` at `473a00edb`: the test drove cancellation
+through `run_command(..., timeout=0.1)`. Its timeout cleanup sends SIGINT to the launch's process
+group, waits one second, then SIGKILLs that group. The three groups the launch owns sit in their
+own process groups (`process_group=0`), so only the launch process can end them; when it does not
+reach its own cancellation inside that second, the outer SIGKILL orphans them and their sockets
+never close. The proof's gate graph had `local-install-smoke` running beside this gate. So the test
+required a scheduling guarantee across a signal boundary that the product does not make.
+
+Repair, in lane `work/20261211-actionable-refusals`: the test lets the three children handshake,
+then interrupts the launch itself, and reads the duration the launch records around
+`command_scope`'s own cancellation. All three sockets must reach end-of-file, and that duration
+must stay under one second, so one shared grace (0.5 s) is still told apart from one grace per
+group. Red check on the same tree with a per-group grace in `cancel()`: the recorded duration was
+1.51 s and the test failed.
+
+Unchanged limit: a caller that starves a child for longer than that child's own grace can still
+orphan the child's children. This test no longer depends on that crossing, and no product change is
+made here.

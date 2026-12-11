@@ -11,8 +11,8 @@ import pytest
 from ethos.adapters.openspec.cli import openspec_base_command
 from ethos.adapters.openspec.cli import run_json
 from ethos.adapters.repo.content.observation import observed_document_origins
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.contracts.semantic import Commitment
-from ethos.repository.audit import REQUIRED_DOCS
 from ethos.repository.design.integrity import design_integrity_report
 from ethos.repository.policy.surfaces import product_surface_files
 from ethos.repository.registry.docs.decisions import decision_record_gaps
@@ -234,8 +234,9 @@ def test_command_plane_documentation_names_every_registered_root() -> None:
 
 def test_product_meaning_and_terminal_route_are_both_required_docs() -> None:
     """Repository audit keeps the two canonical semantic owners present."""
-    assert "docs/governance/product-design-contract.md" in REQUIRED_DOCS
-    assert "docs/plans/terminal-governance-product-design.md" in REQUIRED_DOCS
+    required = load_repository_paradigm().documents.required
+    assert "docs/governance/product-design-contract.md" in required
+    assert "docs/plans/terminal-governance-product-design.md" in required
 
 
 def test_semantic_capabilities_keep_their_existing_authority_boundaries() -> None:

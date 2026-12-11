@@ -39,13 +39,30 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
     assert paradigm.parameter_defaults("size") == {
         "code_effective_lines": 500,
         "document_nonblank_lines": 500,
+        "index_nonblank_lines": 100,
     }
-    assert {row.bound for row in paradigm.parameter if row.group == "size"} == {1000}
+    assert {row.bound for row in paradigm.parameter if row.group == "size"} == {500, 1000}
     assert paradigm.parameter_defaults("timeout")["gate_seconds"] == 600
     assert paradigm.immutable_roots == ("openspec/changes/archive/",)
     assert paradigm.retained_roots == ("docs/archive/", "evidence/")
     assert paradigm.captured_roots == (*paradigm.immutable_roots, *paradigm.retained_roots)
     assert paradigm.documents.decision_record_name.startswith("^dr-")
+    docs = paradigm.documents
+    assert docs.role_homes == (
+        "governance",
+        "architecture",
+        "reference",
+        "guides",
+        "decisions",
+        "research",
+        "plans",
+    )
+    assert "docs/governance/product-design-contract.md" in docs.required
+    assert len(docs.required) == 19
+    assert docs.design_owner.path == "docs/governance/product-design-contract.md"
+    assert len(docs.design_owner.required_anchors) == 7
+    assert len(docs.design_owner.projections) == 4
+    assert docs.design_owner.projection_anchor == "semantic-kernel"
     grammar = paradigm.commit.subject_pattern(("cli",))
     assert grammar.startswith("^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)")
     assert grammar.endswith(r"(\((cli)\))?!?: .+")

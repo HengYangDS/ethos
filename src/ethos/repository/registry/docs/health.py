@@ -33,8 +33,6 @@ if TYPE_CHECKING:
 
 ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 OBSERVATIONAL_ROLES = frozenset({"evidence", "history"})
-# A directory README is navigation; past this many nonblank lines it has become a page.
-_INDEX_NONBLANK_LINES = 100
 
 
 def docs_health_report(
@@ -270,6 +268,7 @@ def readme_role_gaps(
 ) -> list[str]:
     """Hold each authored README to the index role and to a navigation-sized length."""
     authored = set(authored_document_paths(registry, (), generated_outputs))
+    ceiling = repository_resolution(root).values["size"]["index_nonblank_lines"]
     gaps: list[str] = []
     for entry in registry:
         relative = str(entry["path"])
@@ -283,8 +282,8 @@ def readme_role_gaps(
         except OSError, UnicodeError:
             continue  # The length check reports an unreadable source.
         count = sum(bool(line.strip()) for line in text.splitlines())
-        if count > _INDEX_NONBLANK_LINES:
-            gaps.append(f"docs_index_too_long:{relative}:{count}>{_INDEX_NONBLANK_LINES}")
+        if count > ceiling:
+            gaps.append(f"docs_index_too_long:{relative}:{count}>{ceiling}")
     return gaps
 
 

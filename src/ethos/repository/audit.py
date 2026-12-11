@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.assistants.skills.portfolio import skill_portfolio_report
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.contracts.system.contracts import system_contracts_report
 from ethos.contracts.verdict import observation_verdict
 from ethos.contracts.verdict import reduce_verdicts
@@ -31,28 +32,6 @@ if TYPE_CHECKING:
 
 OpenSpecReporter = Callable[[Path], dict[str, object]]
 CommitPolicyObserver = Callable[[Path, CommitPolicy], dict[str, object]]
-
-REQUIRED_DOCS = (
-    "docs/README.md",
-    "docs/reference/README.md",
-    "docs/history/README.md",
-    "docs/architecture/distribution.md",
-    "docs/concepts/kernel-model.md",
-    "docs/architecture/transition-plan.md",
-    "docs/architecture/adoption-profiles.md",
-    "docs/architecture/agent-projections.md",
-    "docs/architecture/gate-runner.md",
-    "docs/architecture/local-state.md",
-    "docs/architecture/mcp-server.md",
-    "docs/architecture/fleet-and-adopters.md",
-    "docs/architecture/runner-and-mutation.md",
-    "docs/architecture/schema-validation.md",
-    "docs/governance/product-design-contract.md",
-    "docs/governance/provenance-and-attestation.md",
-    "docs/governance/docs-registry.md",
-    "docs/governance/evolution-campaign.md",
-    "docs/plans/terminal-governance-product-design.md",
-)
 
 REQUIRED_SCHEMAS = (
     "result.schema.json",
@@ -207,9 +186,10 @@ def repository_audit(
     retained_origins: DocumentOrigins | None = None,
     openspec_skills: frozenset[str] = frozenset(),
 ) -> dict[str, object]:
-    docs_missing = [doc for doc in REQUIRED_DOCS if not (root / doc).exists()]
+    required_docs = load_repository_paradigm().documents.required
+    docs_missing = [doc for doc in required_docs if not (root / doc).exists()]
     docs_without_front_matter = [
-        doc for doc in REQUIRED_DOCS if (root / doc).exists() and not front_matter_ok(root / doc)
+        doc for doc in required_docs if (root / doc).exists() and not front_matter_ok(root / doc)
     ]
     schemas_missing = [
         schema

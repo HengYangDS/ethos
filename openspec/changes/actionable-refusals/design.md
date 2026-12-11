@@ -153,6 +153,18 @@ stat cache moved and never admits a listing that differs.
 - Each admission now opens the index's directory chain to check its owner and kind, so a removal
   pays one directory walk per node rather than one `lstat`.
 
+## Risks / Trade-offs (continued)
+
+A receipt this build writes is not readable by an earlier build: its index node carries no
+identity, which the earlier contract requires. A receipt is derived and applied by one build in
+one continuation, so the downgrade this would require is not a path the product takes; the refusal
+an earlier build gives is a validation error, not a silent acceptance.
+
+A read of the staged listing that fails refuses `retirement_content_drift`. The index can no
+longer be shown to stage what was reviewed, and a fresh review is the safe remedy; the sibling
+reader of untracked content reports `retirement_content_observation_unavailable` for its own
+read, which a removal does not treat as drift.
+
 ## Migration Plan
 
 None. No stored receipt is rewritten; a receipt from an earlier build keeps the binding it

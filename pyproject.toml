@@ -112,6 +112,8 @@ packages = ["src/ethos"]
 "VERSION" = "ethos/resources/VERSION"
 "system/schemas" = "ethos/resources/system/schemas"
 "docs/governance/product-design-contract.md" = "ethos/resources/docs/governance/product-design-contract.md"
+"docs/governance/adoption-contract.md" = "ethos/resources/docs/governance/adoption-contract.md"
+"docs/governance/recovery-contract.md" = "ethos/resources/docs/governance/recovery-contract.md"
 "docs/governance/writing-standard.md" = "ethos/resources/docs/governance/writing-standard.md"
 "docs/governance/docs-registry.md" = "ethos/resources/docs/governance/docs-registry.md"
 "docs/concepts/kernel-model.md" = "ethos/resources/docs/concepts/kernel-model.md"
@@ -135,6 +137,8 @@ only-include = [
   "src",
   "system",
   "docs/governance/product-design-contract.md",
+  "docs/governance/adoption-contract.md",
+  "docs/governance/recovery-contract.md",
   "docs/governance/writing-standard.md",
   "docs/governance/docs-registry.md",
   "docs/concepts/kernel-model.md",

@@ -28,7 +28,7 @@ ethos prove --execute --gate skills --expect-head "$(git rev-parse HEAD)" --json
 ```
 
 MCP is a required delivered surface and other agent protocols are optional adapters
-([First-Hour UX](../governance/product-design-contract.md#first-hour-ux)); none is a public lifecycle. A
+([First-Hour UX](../governance/adoption-contract.md#first-hour-ux)); none is a public lifecycle. A
 projection may read and format repository facts; durable results must be
 promoted into source, tests, schemas, docs, OpenSpec, or evidence before they can
 support a claim.

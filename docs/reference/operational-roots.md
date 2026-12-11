@@ -3,13 +3,13 @@ subject: ethos:operational-roots
 role: reference
 state: active
 relations:
-  projects: ../governance/product-design-contract.md#first-hour-ux
+  projects: ../governance/adoption-contract.md#first-hour-ux
 ---
 
 # Operational Roots
 
 This reference projects the hidden operational roots `ethos lane` and `ethos hook` from the
-[Product Design Contract](../governance/product-design-contract.md#first-hour-ux), where they
+[Adoption Contract](../governance/adoption-contract.md#first-hour-ux), where they
 support admission only. The [Command Plane](command-plane.md) lists the public commands. The
 hidden root `ethos release`, described last, serves the releasing host of the product alone.
 

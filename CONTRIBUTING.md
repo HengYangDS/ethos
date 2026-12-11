@@ -74,11 +74,11 @@ Use scoped checks while editing and the standard proof at acceptance. A small
 change does not need a full proof after every edit. Choose the path by its
 effect and affected consumers, not only its line count.
 
-| Path                   | Use                                                                                                                                                        | Completion boundary                                                                                                                                                 |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Standard               | Integration, release, governance changes, or the current admission's required floor                                                                        | Exact-source proof and a separately authorized effect                                                                                                               |
-| Routine fast           | Focused repairs, documentation edits, and development feedback                                                                                             | Selected tests and gates; omitted acceptance obligations remain open                                                                                                |
-| Maintainer break-glass | Recovery when governance itself is inconsistent; see [bounded maintainer recovery](docs/governance/product-design-contract.md#bounded-maintainer-recovery) | Exact scope, explicit reason, the maintainer's non-interactive authority, a receipt, post-effect observation and re-entry; an agent never authorizes its own bypass |
+| Path                   | Use                                                                                                                                                  | Completion boundary                                                                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Standard               | Integration, release, governance changes, or the current admission's required floor                                                                  | Exact-source proof and a separately authorized effect                                                                                                               |
+| Routine fast           | Focused repairs, documentation edits, and development feedback                                                                                       | Selected tests and gates; omitted acceptance obligations remain open                                                                                                |
+| Maintainer break-glass | Recovery when governance itself is inconsistent; see [bounded maintainer recovery](docs/governance/recovery-contract.md#bounded-maintainer-recovery) | Exact scope, explicit reason, the maintainer's non-interactive authority, a receipt, post-effect observation and re-entry; an agent never authorizes its own bypass |
 
 The [verification command reference](docs/reference/command-plane.md#standard-and-fast-verification)
 owns commands, guarantees, escalation and temporary hook bypass. The routine
@@ -137,7 +137,7 @@ non-host `--gate` selection cannot accept an omitted required gate.
 ### Maintainer Break-Glass
 
 An emergency operation is a maintainer break-glass transition under
-[bounded maintainer recovery](docs/governance/product-design-contract.md#bounded-maintainer-recovery):
+[bounded maintainer recovery](docs/governance/recovery-contract.md#bounded-maintainer-recovery):
 an exact object, path or ref scope, current preconditions, an explicit reason, the
 maintainer's non-interactive authority, a deterministic receipt, and mandatory
 post-effect observation and re-entry. An agent never authorizes its own bypass. A

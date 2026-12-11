@@ -73,6 +73,8 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "docs/architecture/runner-and-mutation.md",
         "docs/architecture/schema-validation.md",
         "docs/governance/product-design-contract.md",
+        "docs/governance/adoption-contract.md",
+        "docs/governance/recovery-contract.md",
         "docs/governance/provenance-and-attestation.md",
         "docs/governance/docs-registry.md",
         "docs/governance/evolution-campaign.md",

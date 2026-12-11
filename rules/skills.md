@@ -4,7 +4,7 @@ Purpose: define the canonical skill system and projection boundary.
 
 | Field     | Rule                                                                                                               |
 | --------- | ------------------------------------------------------------------------------------------------------------------ |
-| Authority | [Product Design Contract](../docs/governance/product-design-contract.md#first-hour-ux), [Agent Rules](agents.md)   |
+| Authority | [Adoption Contract](../docs/governance/adoption-contract.md#first-hour-ux), [Agent Rules](agents.md)               |
 | Trigger   | Creating, updating, routing, projecting, or invoking repo-local skills.                                            |
 | Action    | Keep the canonical repo-local skill portfolio under `.agents/skills/` and treat host-native copies as projections. |
 | Evidence  | Activation entry, skill manifest, and post-check commands.                                                         |

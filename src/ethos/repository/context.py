@@ -52,13 +52,13 @@ def repository_context(root: Path) -> dict[str, object]:
             ),
         ),
         (
-            "docs/governance/product-design-contract.md",
+            "docs/governance/adoption-contract.md",
             "adoption",
             ("Binding Taxonomy", "Configuration Boundaries", "First-Hour UX"),
         ),
         ("rules/release.md", "release", ("Rules",)),
         (
-            "docs/governance/product-design-contract.md",
+            "docs/governance/recovery-contract.md",
             "recovery",
             ("Runtime And State Authority", "Bounded Maintainer Recovery"),
         ),

@@ -28,3 +28,8 @@ def file_sha256(path: Path) -> str:
     """Return the SHA-256 digest of one file's bytes, read in bounded chunks."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def text_sha256(text: str) -> str:
+    """Return the SHA-256 digest of one text's UTF-8 bytes."""
+    return hashlib.sha256(text.encode()).hexdigest()

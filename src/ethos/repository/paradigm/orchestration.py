@@ -12,7 +12,6 @@ text. Each job a record lists must still carry that text; review, not the paradi
 judges whether the record's evidence shows the glue is necessary.
 """
 
-import hashlib
 import posixpath
 import re
 import tomllib
@@ -21,6 +20,7 @@ from typing import NamedTuple
 
 import yaml
 
+from ethos.contracts.digest import text_sha256
 from ethos.contracts.gates import GateRegistryDeclaration
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import tracked_text
@@ -99,7 +99,7 @@ def orchestration_gaps(
     for forge, path in forge_pipeline_files(paradigm, tracked):
         for step in ci_steps(forge, path, tracked_text(root, path, tracked) or ""):
             script = next((entry for entry in scripts if entry in step.command), "")
-            key = (path, step.job, _text_digest(step.command))
+            key = (path, step.job, text_sha256(step.command))
             # Retention owns a step as a whole by file, job and digest, whatever shape it reads as.
             if not script and key in admitted:
                 matched.add(key)
@@ -188,10 +188,6 @@ def _inline_repair(record: str) -> str:
     )
 
 
-def _text_digest(command: str) -> str:
-    return hashlib.sha256(command.encode("utf-8")).hexdigest()
-
-
 def retained_step_keys(
     paradigm: RepositoryParadigm, files: Mapping[str, str]
 ) -> frozenset[tuple[str, str, str]]:
@@ -213,7 +209,7 @@ def retained_step_texts(
     retained: set[str] = set()
     unretained: set[str] = set()
     for step in ci_steps(forge, path, text):
-        key = (path, step.job, _text_digest(step.command))
+        key = (path, step.job, text_sha256(step.command))
         (retained if key in keys else unretained).add(step.command)
     return frozenset(retained - unretained)
 

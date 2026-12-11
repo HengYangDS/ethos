@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
+from typing import cast
 
 import ethos.adapters.mutation.proof_admission
 from ethos.adapters.actor import process_actor
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from ethos.adapters.admission.current.resolution import CurrentResolution
+    from ethos.contracts.verdict import Verdict
 
 
 def _proof_issue_values(
@@ -249,7 +251,7 @@ def issue_proof_attestation(root: Path, payload: Mapping[str, object]) -> Attest
         plan,
         policy=policy,
         normalized=normalized,
-        verdict=verdict,
+        verdict=cast("Verdict", verdict),
         required_gaps=required_gaps,
     )
     if verdict == "pass" and (required_gaps or not checks_pass):

@@ -53,11 +53,9 @@ Additional routes: [Governance](governance/README.md),
 [Documentation Metadata](_meta/README.md).
 The sole terminal plan is linked directly above; it needs no intermediate index.
 
-Truth state is document metadata, not path topology. Use the explicit
-front matter vocabulary (`state: canonical`, `state: active`, `state: planned`,
-`state: experimental`, `state: superseded`, or `state: archived`) to express
-lifecycle. Do not use `current` or `future` as state values, and do not create
-`current/` or `future/` documentation roots.
+Truth state is document metadata, not path topology. Express lifecycle with a front matter
+`state` from the repository paradigm's declared states, never one of its reserved values, and do
+not create documentation roots named after a reserved value.
 
 This shape describes ETHOS itself. It is not a mandatory physical layout for
 adopters. Adopters use their profile-declared documentation root and the

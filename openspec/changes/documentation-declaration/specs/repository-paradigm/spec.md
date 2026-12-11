@@ -37,15 +37,16 @@ second list of them.
 ### Requirement: The paradigm declares the document metadata and the vocabulary
 
 The paradigm's `[documents]` table SHALL declare the metadata fields a page carries, the states and
-roles the docs gates accept, and the states the state model reserves. The docs registry and the
-docs-health check SHALL read them from the declaration. A repository's taxonomy SHALL replace the
-declared states and extend the declared roles as it did before, and the reserved states SHALL stay
-refused.
+roles the docs gates accept, and the states the state model reserves. The docs registry, docs
+health and design integrity SHALL read them from the declaration. A repository's taxonomy SHALL
+replace the declared states and extend the declared roles as before, and a reserved state SHALL
+stay refused. The declaration SHALL keep `subject`, `role`, `state` and `relations`.
 
-#### Scenario: The registry requires the declared fields
+#### Scenario: A page lacks a declared field
 
-- **WHEN** the docs registry reads a page's front matter
-- **THEN** it requires exactly the fields the paradigm declares
+- **WHEN** docs health checks a page that lacks a metadata field the paradigm declares
+- **THEN** it reports the page as missing metadata
+- **AND** design integrity reports a required document without that field
 
 #### Scenario: A taxonomy narrows the declared states
 
@@ -56,3 +57,9 @@ refused.
 
 - **WHEN** a page declares a role the paradigm lists
 - **THEN** the registry accepts it without an extension row in the taxonomy
+
+#### Scenario: A declaration that drops an interpreted field does not load
+
+- **WHEN** the declared metadata fields omit `subject`, `role`, `state` or `relations`, or a
+  reserved state is also a declared state
+- **THEN** the paradigm refuses to load

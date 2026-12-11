@@ -13,9 +13,9 @@ Three module constants carry the documentation facts ETHOS gates enforce:
 | `_INDEX_NONBLANK_LINES` | `src/ethos/repository/registry/docs/health.py:37` | 100 |
 | `REQUIRED_FIELDS`, `DEFAULT_STATE_VALUES`, `DEFAULT_ROLE_VALUES`, `DEFAULT_ALLOWED_STATES`, `DEFAULT_ALLOWED_ROLES`, `RESERVED_STATE_VALUES` | `src/ethos/repository/registry/docs/registry.py:37-65` | 4 fields, 6 states, 14 roles, 2 reserved states |
 
-`DocumentConventions` in `src/ethos/contracts/paradigm/declaration.py:205` today holds only
-`decision_record_name: str`. The model rejects unknown keys (`extra="forbid"`), so a `[documents]`
-extension lands in the same commit as the new fields.
+`DocumentConventions` in `src/ethos/contracts/paradigm/declaration.py:205` held only
+`decision_record_name: str` at the base. The model rejects unknown keys (`extra="forbid"`), so a
+`[documents]` extension lands in the same commit as the new fields.
 
 The README index ceiling is a module constant, `_INDEX_NONBLANK_LINES = 100` in
 `readme_role_gaps` (`health.py:286`). The page length ceiling beside it is already a declared
@@ -108,13 +108,28 @@ now makes C4 and the fleet step findable from the paradigm without a source-sear
 ### 7. The metadata fields and the state and role vocabularies are declared, not created
 
 `[documents]` gains `metadata_fields` (`subject`, `role`, `state`, `relations`), `states`, `roles`
-and `reserved_states`. `build_docs_registry` and `docs_health_report` read `metadata_fields`;
-`allowed_states` and `allowed_roles` read `states`, `reserved_states` and `roles`. A repository's
-`docs/_meta/taxonomy.toml` keeps today's precedence: a declared `[states].allowed` replaces the
-default states and `[roles].allowed` extends the declared roles, and the reserved states are
-subtracted after either choice. The plan's step names the metadata and state vocabularies, and a
-repository cannot see what a page may state without reading product source. Alternative: leave the
-tuples in the module. Rejected: that keeps the last three product constants the step names.
+and `reserved_states`. Four readers take them from the declaration: `build_docs_registry` copies
+the declared fields, `docs_health_report` reports a page that lacks one, `front_matter_ok` holds a
+required document to them, and `allowed_states`, `allowed_roles` and the visible-status check read
+the states and roles. A repository's `docs/_meta/taxonomy.toml` keeps today's precedence: a
+declared `[states].allowed` replaces the default states and `[roles].allowed` extends the declared
+roles, and the reserved states are subtracted after either choice. The plan's step names the
+metadata and state vocabularies, and a repository cannot see what a page may state without reading
+product source. Alternative: leave the tuples in the module. Rejected: that keeps the last three
+product constants the step names.
+
+The readers still read the four fields by name: `subject` is identity, `role` and `state` are
+checked against their vocabularies, `relations` is a mapping that may be empty. The declaration
+may add a field, which every page must then carry, but it cannot drop one of the four, and a
+reserved state cannot also be a declared state; the model refuses either, so a declaration the
+readers cannot honour never loads.
+
+ETHOS's own taxonomy listed the six default states and 13 of the 14 default roles, and two pages
+restated the states, the reserved values and the metadata keys. With the declaration as the owner,
+those copies are removed or point to it: the taxonomy keeps its retained rows only, and
+`docs/README.md`, `docs/_meta/README.md` and the docs registry's decision-record table name the
+declaration instead of its values. ETHOS's verdicts do not change, because the copies were equal
+to the defaults.
 
 ## Risks / Trade-offs
 
@@ -136,6 +151,10 @@ tuples in the module. Rejected: that keeps the last three product constants the 
 - **A taxonomy that lists a reserved state still passes.** It does not: `allowed_states` subtracts
   the declared reserved states after the taxonomy replaces the default, as the constant did before.
   The new test holds both halves.
+- **Some values keep a meaning in code.** A `canonical` or `active` page needs reader guidance,
+  `evidence` and `history` are observational, and a decision record is `canonical`. The declaration
+  lists what a page may state; it is not a switch for those meanings. Removing such a value from it
+  stops pages from stating it, which is a breaking change made in a Change, not a tunable.
 
 ## Review Record
 
@@ -162,6 +181,22 @@ Read cold by an independent reviewer that had not seen the change (2026-12-11), 
 The reviewer could not run the gate suite; the equivalence of the moved values rests on the base
 and head reads, the exact-tuple test, and the single gates run on the lane head.
 
+A second reviewer read the vocabulary slice cold (2026-12-11, commit `1c9d6d457`). Six findings:
+
+1. **`front_matter_ok` kept its own copy of the four fields.** Answered in code: it reads
+   `metadata_fields`.
+2. **ETHOS's taxonomy and two pages restated the declared values.** Answered in decision 7: the
+   copies are removed or point to the declaration.
+3. **The declaration looked tunable while the readers read the four fields by name.** Answered in
+   code and decision 7: the model refuses a declaration that drops one, or that reserves a declared
+   state; Risks names the values that keep a meaning in code.
+4. **The test restated the implementation instead of proving the readers follow the
+   declaration.** Answered in code: `tests/unit/governance/test_docs_vocabulary.py` hands the
+   readers a changed declaration and sees their verdicts follow it.
+5. **A scenario named the registry where docs health does the check.** Answered in the spec.
+6. **Decision 7 missed the visible-status reader, and the proposal's Impact was stale.** Answered
+   in this design and the proposal.
+
 ## Open Questions
 
 None. The three decisions deferred in the design draft ("front-matter keys", "README ceiling exact
@@ -171,5 +206,5 @@ count", "retained rows vs absorbed pages") are settled:
   and `relations` (decision 7).
 - The index ceiling is the new parameter `size.index_nonblank_lines`, counted in nonblank lines as
   today (decision 3).
-- `[[retained]]` taxonomy rows handle page absorption; `RequiredDocument` rows handle audit
-  presence. They serve different gates and need not share a mechanism.
+- `[[retained]]` taxonomy rows handle page absorption; the `required` tuple handles audit presence.
+  They serve different gates and need not share a mechanism.

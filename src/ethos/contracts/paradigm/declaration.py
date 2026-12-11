@@ -23,6 +23,8 @@ from ethos.contracts.value import FrozenMapping
 from ethos.contracts.value import FrozenTuple
 
 _DECLARATION = ConfigDict(frozen=True, strict=True, extra="forbid")
+# The docs readers read these metadata fields by name; a declaration may add fields, not drop them.
+_INTERPRETED_METADATA = frozenset({"subject", "role", "state", "relations"})
 type BindingRole = Literal["profile", "release", "rules", "workspace"]
 
 
@@ -246,6 +248,17 @@ class DocumentConventions(BaseModel):
         """Keep the design owner among the documents a repository is required to hold."""
         if self.design_owner.path not in self.required:
             message = "the design owner must be a required document"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def require_interpreted_vocabulary(self) -> Self:
+        """Keep the fields the docs readers interpret by name, and reserved states out of states."""
+        if _INTERPRETED_METADATA.difference(self.metadata_fields):
+            message = "the metadata fields must keep subject, role, state and relations"
+            raise ValueError(message)
+        if set(self.reserved_states) & set(self.states):
+            message = "a reserved state cannot be a declared state"
             raise ValueError(message)
         return self
 

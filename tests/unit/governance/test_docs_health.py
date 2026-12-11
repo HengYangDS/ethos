@@ -6,15 +6,12 @@ from typing import TYPE_CHECKING
 import pytest
 
 from ethos.application.docs_registry import docs_registry_report
-from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.design.integrity import design_integrity_report
 from ethos.repository.design.integrity import front_matter_ok
 from ethos.repository.policy.references.closure import repository_semantic_closure
 from ethos.repository.registry.docs.health import docs_health_report
 from ethos.repository.registry.docs.health import ethos_command_tokens
 from ethos.repository.registry.docs.health import shell_commands
-from ethos.repository.registry.docs.registry import allowed_roles
-from ethos.repository.registry.docs.registry import allowed_states
 from ethos.repository.registry.docs.registry import front_matter
 from tests.support.documentation import documentation_fixture
 from tests.support.governed_repository import write_file
@@ -182,30 +179,6 @@ def test_docs_health_reports_missing_invalid_and_duplicate_metadata(tmp_path: Pa
     assert report["invalid_role"] == ["invalid_role:docs/reference/first.md:unknown"]
     assert report["duplicate_subjects"] == [
         "duplicate_subject:ethos:duplicate:docs/reference/first.md,docs/reference/second.md"
-    ]
-
-
-def test_docs_health_reads_the_declared_state_and_role_vocabulary(tmp_path: Path) -> None:
-    """States and roles come from the declaration; a taxonomy narrows, and reserved stays out."""
-    documents = load_repository_paradigm().documents
-    docs = tmp_path / "docs/reference"
-    docs.mkdir(parents=True)
-
-    assert allowed_states(tmp_path) == set(documents.states) - set(documents.reserved_states)
-    assert allowed_roles(tmp_path) == set(documents.roles)
-
-    metadata = tmp_path / "docs/_meta"
-    metadata.mkdir()
-    (metadata / "taxonomy.toml").write_text(
-        '[states]\nallowed = ["canonical", "current"]\n', encoding="utf-8"
-    )
-    (docs / "first.md").write_text(
-        documentation_fixture("ethos:current", "reference", "current", "First"), encoding="utf-8"
-    )
-
-    assert allowed_states(tmp_path) == {"canonical"}
-    assert docs_health_report(tmp_path)["invalid_state"] == [
-        "invalid_state:docs/reference/first.md:current"
     ]
 
 

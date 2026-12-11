@@ -58,7 +58,10 @@ None.
 - `src/ethos/contracts/paradigm/declaration.py` and `paradigm.toml`: the `[documents]` model, its
   values and one `[[parameter]]` row.
 - `src/ethos/repository/audit.py`, `src/ethos/repository/design/integrity.py`,
-  `src/ethos/repository/registry/docs/health.py` and `src/ethos/repository/registry/docs/
-  registry.py`: constants replaced by reads of the paradigm.
-- Tests for the model, the three reads and an unchanged verdict on ETHOS's own tree.
+  `src/ethos/repository/registry/docs/health.py` and
+  `src/ethos/repository/registry/docs/registry.py`: constants replaced by reads of the paradigm.
+- ETHOS's own `docs/_meta/taxonomy.toml`, `docs/README.md`, `docs/_meta/README.md` and
+  `docs/governance/docs-registry.md`: copies of the declared values removed or pointed to it.
+- Tests for the model and its refusals, for each reader following the declaration, and for an
+  unchanged verdict on ETHOS's own tree.
 - Governed repositories: no change in what they are asked for.

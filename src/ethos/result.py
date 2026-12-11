@@ -423,15 +423,37 @@ def _failure_excerpt(value: object) -> dict[str, Any] | None:
     return excerpt
 
 
+def output_excerpt(stdout: object, stderr: object) -> dict[str, Any]:
+    """Return the bounded first lines of the stream a command wrote, stderr when it wrote any.
+
+    A command's reason usually reaches stderr, and a stream of only whitespace counts as none.
+    Each line is capped, the excerpt keeps at most `_INLINE_LINES` of them, and it counts the
+    rest, so an unbounded stream cannot by itself decide what stays inline.
+    """
+    lines, stream = _first_stream(stderr, stdout)
+    kept = lines[:_INLINE_LINES]
+    omitted = len(lines) - len(kept)
+    while kept and _size({"stream": stream, "lines": kept, "omitted_lines": omitted}) > (
+        _EXCERPT_BYTES
+    ):
+        kept.pop()
+        omitted += 1
+    return {"stream": stream, "lines": kept, "omitted_lines": omitted}
+
+
+def _first_stream(stderr: object, stdout: object) -> tuple[list[str], str | None]:
+    """Return a command's capped output lines and their stream: stderr if any, else stdout."""
+    for name, text in (("stderr", stderr), ("stdout", stdout)):
+        if isinstance(text, str) and text.strip():
+            return [line[:_EXCERPT_LINE_CHARS] for line in text.splitlines()], name
+    return [], None
+
+
 def _failure_output(observation: object) -> tuple[list[str], str | None]:
     """Return a failure's capped output lines and their stream: stderr if any, else stdout."""
     if not isinstance(observation, Mapping):
         return [], None
-    for name in ("stderr", "stdout"):
-        text = observation.get(name)
-        if isinstance(text, str) and text.strip():
-            return [line[:_EXCERPT_LINE_CHARS] for line in text.splitlines()], name
-    return [], None
+    return _first_stream(observation.get("stderr"), observation.get("stdout"))
 
 
 def _carries_failure(value: object) -> bool:
@@ -464,12 +486,18 @@ def _bounded_entry(value: object) -> dict[str, Any] | None:
 
 
 def _inline_step(check: Mapping[str, Any]) -> dict[str, Any]:
-    """Keep one failing step's identity and its first output lines, counting the rest."""
-    lines = f"{check.get('stdout') or ''}{check.get('stderr') or ''}".splitlines()
+    """Keep one failing step's identity and the excerpt its summary recorded, counting the rest."""
+    recorded = check.get("failure_output")
+    excerpt = (
+        recorded
+        if isinstance(recorded, Mapping)
+        else output_excerpt(check.get("stdout"), check.get("stderr"))
+    )
     return {
         "action_id": check.get("action_id"),
         "verdict": check.get("verdict"),
         "exit_code": check.get("exit_code"),
-        "output": lines[:_INLINE_LINES],
-        "omitted_lines": max(0, len(lines) - _INLINE_LINES),
+        "stream": excerpt.get("stream"),
+        "output": list(excerpt.get("lines") or ()),
+        "omitted_lines": int(excerpt.get("omitted_lines") or 0),
     }

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from ethos.application.proof.report import summarize_checks
 from ethos.result import EthosResult
 from ethos.result import apply_payload_budget
 from ethos.result import expand_result
@@ -136,6 +137,31 @@ def test_a_large_entry_keeps_its_scalar_fields_and_says_what_it_shortened(tmp_pa
     assert bounded.bound["partial"] == ("candidate_update",)
     assert bounded.bound["moved"] == ("log",)
     assert "log" not in bounded.data
+
+
+def test_a_bounded_step_keeps_the_excerpt_its_summary_recorded(tmp_path: Path) -> None:
+    """A failing gate's summary is the one excerpt; the budget repeats it instead of re-slicing."""
+    raw = {
+        "action_id": "hook-runtime",
+        "command": ["sh", "-c", "exit 1"],
+        "verdict": "block",
+        "exit_code": 1,
+        "stdout": "stdout noise\n" * 200,
+        "stderr": (
+            "nox > Session install_smoke raised exception "
+            "OutcomeError('hook_runtime_interpreter_source_unavailable')\n" + "trace line\n" * 40
+        ),
+        "diagnostics": [],
+        "evidence_class": "test",
+        "trust_bearing": False,
+    }
+    bounded = apply_payload_budget(_land(summarize_checks([raw]), padding=40_000), root=tmp_path)
+
+    (failing,) = bounded.bound["failing"]
+    assert (failing["stream"], failing["omitted_lines"]) == ("stderr", 21)
+    assert failing["output"][0].startswith(
+        "nox > Session install_smoke raised exception OutcomeError"
+    )
 
 
 def _stale(root: Path) -> Path:

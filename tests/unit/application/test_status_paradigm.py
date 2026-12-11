@@ -1,25 +1,23 @@
 """`ethos status` carries the repository paradigm's verdict, required gaps and reported gaps."""
 
 import json
-from typing import TYPE_CHECKING
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from ethos.application.inspection import inspect_repository
 from ethos.domain.status import audit_for_root
-from ethos.result import EthosResult
-from ethos.result import apply_payload_budget
-from ethos.result import expand_result
-from tests.support.governed_repository import commit_fixture
-from tests.support.governed_repository import git
-from tests.support.governed_repository import start_adopted_candidate
+from ethos.result import EthosResult, apply_payload_budget, expand_result
+from tests.support.governed_repository import (
+    commit_fixture,
+    git,
+    start_adopted_candidate,
+    write_test_profile,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 _REQUIRED = "repository_paradigm_text_normalization:.gitattributes"
 _REPORTED = "repository_paradigm_agents_entry:AGENTS.md"
-# The smallest declaration that loads as a valid profile, with no proof gate to run.
-_PROFILE = 'profile_id = "claimed"\n\n[openspec]\nmaterial_paths = ["**"]\n'
 
 
 def test_a_required_paradigm_gap_blocks_status(tmp_path: Path) -> None:
@@ -34,9 +32,9 @@ def test_a_required_paradigm_gap_blocks_status(tmp_path: Path) -> None:
     after = inspect_repository(repo).to_dict()
 
     assert _REQUIRED in after["required_gaps"]
-    assert after["verdict"] != "pass"
+    assert after["verdict"] == "block"
     paradigm = after["data"]["paradigm"]
-    assert paradigm["verdict"] != "pass"
+    assert paradigm["verdict"] == "block"
     assert _REQUIRED in paradigm["required_gaps"]
     # The status section restates the audit's own paradigm report, never a second judgement.
     audit = cast("dict[str, object]", audit_for_root(repo)["paradigm"])
@@ -104,10 +102,10 @@ def test_a_bounded_status_keeps_the_paradigm_gaps_reachable(tmp_path: Path) -> N
 def test_a_valid_profile_outside_git_is_still_governed(tmp_path: Path) -> None:
     """A declared profile claims the paradigm, so its missing carriers are required gaps."""
     claimed = tmp_path / "claimed"
-    (claimed / ".ethos").mkdir(parents=True)
-    (claimed / ".ethos/profile.toml").write_text(_PROFILE, encoding="utf-8")
+    claimed.mkdir()
+    write_test_profile(claimed, openspec={"material_paths": ["**"]})
     payload = inspect_repository(claimed).to_dict()
     gap = "repository_paradigm_entry_documents:AGENTS.md"
     assert gap in payload["data"]["paradigm"]["required_gaps"]
     assert gap in payload["required_gaps"]
-    assert payload["verdict"] != "pass"
+    assert payload["verdict"] == "block"

@@ -9,7 +9,6 @@ from typing import cast
 from ethos.adapters.admission.current.resolution import CurrentScope
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
 from ethos.adapters.admission.ref_move_policy import first_accepted_branch_step
-from ethos.adapters.gates.native.inputs import paradigm_received_paths
 from ethos.adapters.mutation.branch_roles import pending_role_rebindings
 from ethos.adapters.mutation.branch_roles import rebinding_command
 from ethos.adapters.mutation.branch_roles import rebinding_gaps
@@ -18,9 +17,6 @@ from ethos.adapters.openspec.cli import OFFICIAL_PACKAGE_SPEC
 from ethos.adapters.openspec.cli import openspec_base_command
 from ethos.adapters.openspec.lifecycle.report import openspec_official_cli
 from ethos.adapters.openspec.selection import selected_change
-from ethos.adapters.repo.content.observation import observed_document_origins
-from ethos.adapters.repo.git import tracked_paths
-from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.adapters.repo.hook.observation import commit_policy_enforcement
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.adapters.repo.status.workspace import workspace_status_observation
@@ -36,9 +32,9 @@ from ethos.contracts.outcome import Outcome
 from ethos.contracts.verdict import report_verdict
 from ethos.domain.prove import workspace_status_validation
 from ethos.domain.prove import workspace_status_validation_gaps
+from ethos.domain.status import paradigm_report_for
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.context import repository_context
-from ethos.repository.paradigm.report import repository_paradigm_report
 from ethos.repository.profile import load_repository_profile
 from ethos.result import EthosResult
 
@@ -85,14 +81,7 @@ def _paradigm_report(repo: Path) -> dict[str, object]:
     """
     if load_repository_profile(repo).state != "valid":
         return {}
-    tracked = tracked_paths(repo)
-    report = repository_paradigm_report(
-        repo,
-        tracked_paths=tracked,
-        received_paths=paradigm_received_paths(repo, tracked),
-        line_endings=checkout_line_endings(repo, tracked),
-        retained_origins=observed_document_origins(repo),
-    )
+    report = paradigm_report_for(repo)
     return {
         "verdict": report["verdict"],
         "required_gaps": string_sequence(report.get("required_gaps")),

@@ -13,9 +13,32 @@ from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import tracked_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
+from ethos.repository.paradigm.report import repository_paradigm_report
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+
+def paradigm_inputs(root: Path, tracked: tuple[str, ...]) -> dict[str, object]:
+    """The paradigm report's inputs, derived one way for every caller.
+
+    The report takes four repository facts beside the tracked paths: the paths Git attributes mark
+    received, each path's effective `text`/`eol` attributes, and the retained originals the
+    observation verifies. `audit_for_root` passed them to `governance_audit` and `status` derived
+    them again at its own call site, so an input later added to one caller would have been silently
+    missed by the other (review of 2026-12-11 on the status-paradigm-report lane).
+    """
+    return {
+        "received_paths": paradigm_received_paths(root, tracked),
+        "line_endings": checkout_line_endings(root, tracked),
+        "retained_origins": observed_document_origins(root),
+    }
+
+
+def paradigm_report_for(root: Path) -> dict[str, object]:
+    """Evaluate the repository paradigm over `root` with the shared inputs."""
+    tracked = tracked_paths(root)
+    return repository_paradigm_report(root, tracked_paths=tracked, **paradigm_inputs(root, tracked))
 
 
 def audit_for_root(
@@ -39,9 +62,7 @@ def audit_for_root(
         commit_policy_observer=commit_policy_report,
         tracked_documents=tuple(git_files(root, "*.md")),
         tracked_paths=tracked,
-        retained_origins=observed_document_origins(root),
-        received_paths=paradigm_received_paths(root, tracked),
-        line_endings=checkout_line_endings(root, tracked),
+        **paradigm_inputs(root, tracked),
     )
 
 

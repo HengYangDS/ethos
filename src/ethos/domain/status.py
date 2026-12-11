@@ -1,5 +1,6 @@
 """Compose common governance and explicitly invoked product conformance."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import ethos.repository.audit as repository_audit_module
@@ -16,29 +17,47 @@ from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.repository.paradigm.report import repository_paradigm_report
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
+    from ethos.repository.registry.docs.registry import DocumentOrigins
 
-def paradigm_inputs(root: Path, tracked: tuple[str, ...]) -> dict[str, object]:
-    """The paradigm report's inputs, derived one way for every caller.
 
-    The report takes four repository facts beside the tracked paths: the paths Git attributes mark
-    received, each path's effective `text`/`eol` attributes, and the retained originals the
-    observation verifies. `audit_for_root` passed them to `governance_audit` and `status` derived
-    them again at its own call site, so an input later added to one caller would have been silently
-    missed by the other (review of 2026-12-11 on the status-paradigm-report lane).
+@dataclass(frozen=True, slots=True)
+class ParadigmInputs:
+    """The four repository facts the paradigm report takes beside its tracked paths.
+
+    One derivation for every caller: `audit_for_root` passes these to `governance_audit` and
+    `status` builds the report with them, so an input later added for one caller cannot be
+    silently missed by the other (review of 2026-12-11 on the status-paradigm-report lane). Typed
+    fields rather than a mapping, so each call site is checked against its own signature.
     """
-    return {
-        "received_paths": paradigm_received_paths(root, tracked),
-        "line_endings": checkout_line_endings(root, tracked),
-        "retained_origins": observed_document_origins(root),
-    }
+
+    received_paths: frozenset[str]
+    line_endings: Mapping[str, tuple[str, str]] | None
+    retained_origins: DocumentOrigins | None
+
+
+def paradigm_inputs(root: Path, tracked: tuple[str, ...]) -> ParadigmInputs:
+    """Derive the report's repository facts: received paths, attributes, retained originals."""
+    return ParadigmInputs(
+        received_paths=frozenset(paradigm_received_paths(root, tracked)),
+        line_endings=checkout_line_endings(root, tracked),
+        retained_origins=observed_document_origins(root),
+    )
 
 
 def paradigm_report_for(root: Path) -> dict[str, object]:
     """Evaluate the repository paradigm over `root` with the shared inputs."""
     tracked = tracked_paths(root)
-    return repository_paradigm_report(root, tracked_paths=tracked, **paradigm_inputs(root, tracked))
+    inputs = paradigm_inputs(root, tracked)
+    return repository_paradigm_report(
+        root,
+        tracked_paths=tracked,
+        received_paths=inputs.received_paths,
+        line_endings=inputs.line_endings,
+        retained_origins=inputs.retained_origins,
+    )
 
 
 def audit_for_root(
@@ -56,13 +75,16 @@ def audit_for_root(
             else {"verdict": "pass", "state": "not_applicable", "required_gaps": []}
         )
     tracked = tracked_paths(root)
+    inputs = paradigm_inputs(root, tracked)
     return repository_audit_module.governance_audit(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
         tracked_documents=tuple(git_files(root, "*.md")),
         tracked_paths=tracked,
-        **paradigm_inputs(root, tracked),
+        received_paths=inputs.received_paths,
+        line_endings=inputs.line_endings,
+        retained_origins=inputs.retained_origins,
     )
 
 

@@ -9,7 +9,8 @@ by the rule in `ethos.repository.paradigm.parameters`.
 import ast
 from typing import TYPE_CHECKING
 
-from ethos.measure import effective_code_lines_for_source, lexed_effective_lines
+from ethos.measure import effective_code_lines_for_source
+from ethos.measure import lexed_effective_lines
 from ethos.repository.paradigm.gap import ParadigmGap
 
 # A source at or below the ceiling in physical lines is checked, not measured: effective lines
@@ -20,7 +21,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
 
-    from ethos.contracts.paradigm.declaration import Language, RepositoryParadigm
+    from ethos.contracts.paradigm.declaration import Language
+    from ethos.contracts.paradigm.declaration import RepositoryParadigm
 
 
 def code_size_gaps(
@@ -39,11 +41,12 @@ def code_size_gaps(
         unreadable = f"make {path} readable UTF-8 {language.id} source so it can be measured"
         try:
             source = carrier.read_text(encoding="utf-8")
-            # Count with `splitlines`, not "\n": the measure normalizes line terminators before
-            # tokenizing, so a file written with CR-only terminators holds many lines while `"\n"`
-            # counts it as one. Splitting on every terminator Python knows can only overcount
-            # against the measure, which sends a file to the full measure rather than past it.
-            if len(source.splitlines()) <= ceiling:
+            # `read_text` opens in universal-newlines mode, so `source` holds "\n" for every
+            # terminator the file used, and counting "\n" is the physical line count exactly (the
+            # last line counts when the file does not end with one). Splitting on the other
+            # terminators Python knows would overcount a form-feed-separated file and send it to
+            # the full measure, against the point of this short-circuit.
+            if source.count("\n") + bool(source) <= ceiling:
                 _check_readable(language, source)
                 continue
             effective = effective_lines(language, source)

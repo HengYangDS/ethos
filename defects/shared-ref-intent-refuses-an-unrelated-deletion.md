@@ -59,7 +59,8 @@ for the acting identity. The exact gap code was not kept: the refusal's `data` f
 the operator's own `jq` projection dropped it before it was read.
 
 Read at `dev` `b3c4e0260` and in `v0.2.0-beta.14` on 2026-12-11; the mechanism was reproduced, not
-the incident's single cause. `v0.2.0-alpha.5` holds the same selection, which `0f8e50263` introduced.
+the incident's single cause. `v0.2.0-alpha.5` holds the same selection, which `0f8e50263`
+introduced.
 
 A repair belongs to the two carriers and needs its own Change: take the intent lock before the
 glob, skip a foreign file instead of refusing every transaction, and split the code so a held lock

@@ -22,7 +22,7 @@
 - [x] 3.1 Correct the archived Change where it stated the merge-gate premise as history rather than
       configuration, as a visible correction rather than a silent rewrite. Its completion condition:
       its proposal and design name the correction and point here.
-- [ ] 3.2 Archive this Change at the head these checks name. Its completion condition: the archive
+- [x] 3.2 Archive this Change at the head these checks name. Its completion condition: the archive
       commit exists and this Change is no longer under `openspec/changes/`.
 
 ## Workflow follow-up

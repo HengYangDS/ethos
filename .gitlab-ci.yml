@@ -205,3 +205,15 @@ ethos:npm:
     - uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook bind-trust --apply --root . --json
   script:
     - uv run --frozen --offline --no-sync python -m nox -s javascript_tests
+ethos:hosted-checks:
+  image: ghcr.io/hengyangds/ethos-ci-supply@sha256:03e7526ac2f41ce83773872c52388987b9f908163cba116eea89cec6af5370d9
+  stage: verify
+  timeout: 5 minutes
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != "main"
+  needs:
+    - ethos:commit-policy
+    - ethos:host-conformance
+    - ethos:npm
+  script:
+    - 'echo "hosted checks: ethos:commit-policy, ethos:host-conformance, ethos:npm are present in this pipeline"'

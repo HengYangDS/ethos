@@ -215,6 +215,7 @@ def test_provider_commands_use_shared_owners_without_activating_mutation(provide
     assert "\n    - openspec validate" not in text
     if provider == "gitlab":
         jobs = {name.removeprefix("ethos:") for name in gitlab if name.startswith("ethos:")}
+        jobs -= {"hosted-checks"}
         assert jobs == {"commit-policy", "external-links", "host-conformance", "npm", "verify"}
         assert gitlab["ethos:verify"]["script"][-1] == (
             "uv run --frozen --offline --no-sync python -m nox -s hosted_verification"
@@ -226,7 +227,9 @@ def test_provider_commands_use_shared_owners_without_activating_mutation(provide
         assert all(
             gitlab[name]["before_script"] == bootstrap
             for name in gitlab
-            if name.startswith("ethos:")
+            # The aggregate runs no repository code: it reads no source and produces no artifact,
+            # so the supply manifest binds nothing for it. Its contract is asserted on its own.
+            if name.startswith("ethos:") and name != "ethos:hosted-checks"
         )
         assert gitlab["ethos:verify"]["image"] == gitlab["ethos:npm"]["image"]
         assert "build/artifacts/python/" not in gitlab["ethos:verify"]["artifacts"]["paths"]

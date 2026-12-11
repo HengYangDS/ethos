@@ -367,7 +367,8 @@ lexer = "sql"
 # `role_homes` are the first-level documentation directories of every governed repository (the
 # owner's decision of 2026-12-10); no gate enforces them yet. `required` lists the documents a
 # repository must hold, and `design_owner` the contract with the anchors it owns and the
-# projections that link to it through `projection_anchor`.
+# projections that link to it through `projection_anchor`; `front_matter_exempt` is the one
+# projection that carries no front matter.
 [documents]
 decision_record_name = '^dr-\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$'
 role_homes = ["governance", "architecture", "reference", "guides", "decisions", "research", "plans"]
@@ -411,6 +412,7 @@ projections = [
   "docs/reference/command-plane.md",
 ]
 projection_anchor = "semantic-kernel"
+front_matter_exempt = "README.md"
 
 # Repository-authored names are lowercase kebab-case words, after an optional leading
 # `.` or `_` marker and with dot-separated suffixes. The module files of a language with

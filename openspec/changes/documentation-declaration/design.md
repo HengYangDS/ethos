@@ -56,12 +56,15 @@ there keeps one semantic owner. Alternative: a new top-level field on `Repositor
 Rejected: it scatters
 documentation facts across the model and adds an extra TOML key the loader must validate.
 
-### 2. Required documents are typed rows, not a tuple of paths
+### 2. The required set is one ordered tuple; the owner facts are their own table
 
-A `RequiredDocument` row carries the path and an `is_index` flag; that is enough for audit and
-integrity to replicate today's tuple look-ups with one typed sequence. It also lets a later Change
-add per-row overrides without changing the query interface. Alternative: parallel tuples or a dict.
-Rejected: harder to extend and requires callers to zip multiple sequences.
+`[documents].required` is an ordered tuple of paths, so audit iterates exactly the order it did
+before and the gap order is unchanged. The design owner's facts (path, anchors, projections and
+the projection anchor) sit in `[documents.design_owner]` as one `DesignOwner` model, because they
+belong to one subject and every one of them is about the contract, not about the required set.
+Alternative: a row object per required document carrying a role or an index flag. Rejected: no
+consumer reads either field today, so it would add a shape with no reader; the plan's later step
+that classifies the three index READMEs adds its own declaration when it has one.
 
 ### 3. The README index ceiling is a new `[[parameter]]` row
 
@@ -79,20 +82,21 @@ tunable outside the parameter mechanism, so a repository could not declare its o
 
 ### 4. Gate callers import `load_repository_paradigm()` and read `.documents` directly
 
-`audit.py` and `integrity.py` already call `load_repository_paradigm()` for other reads (for
-example `load_repository_paradigm().release.changelog` in `compile.py`). Adding one read of
-`.documents.required_docs` and `.documents.required_projections` follows the existing pattern with
-no new mechanism. Alternative: a helper in `src/ethos/repository/paradigm/documents.py`. Rejected
-for this Change: `documents.py` already handles decision-record grammar; mixing it with required-doc
+Other gate modules already call `load_repository_paradigm()` (`release/changelog.py`,
+`policy/rules/compile.py`, `release/identity.py`), and each is a module-level or call-time read of
+the packaged file. `audit.py` and `integrity.py` did not import it at the base, so this Change adds
+the import to both and reads `.documents.required` and `.documents.design_owner` where the constants
+stood. Alternative: a helper in `src/ethos/repository/paradigm/documents.py`. Rejected for this
+Change: `documents.py` already handles decision-record grammar; mixing it with required-doc
 constants would widen its scope without a clear benefit.
 
 ### 5. TOML rows reproduce today's exact values
 
-The 19 `REQUIRED_DOCS` paths, 4 `REQUIRED_PROJECTIONS`, 7 `REQUIRED_OWNER_ANCHORS`, 1
-`REQUIRED_PROJECTION_ANCHOR` and 1 `DESIGN_OWNER` become `[[documents.required]]` rows in
-`paradigm.toml`. Each row is typed by `RequiredDocument`, and the schema test verifies that loading
-the TOML file produces an identical set to the removed constant. This is the only acceptance
-condition for a "no verdict change" claim.
+The 19 `REQUIRED_DOCS` paths become `[documents].required`; `DESIGN_OWNER`, the 7
+`REQUIRED_OWNER_ANCHORS`, the 4 `REQUIRED_PROJECTIONS` and `REQUIRED_PROJECTION_ANCHOR` become
+`[documents.design_owner]`. The unit test asserts the exact 19-path tuple and the exact anchor and
+projection tuples against the values this Change removed, so a swapped, duplicated or dropped path
+fails. This is the acceptance condition for the "no verdict change" claim.
 
 ### 6. Role homes are declared but not enforced
 
@@ -102,8 +106,14 @@ now makes C4 and the fleet step findable from the paradigm without a source-sear
 
 ## Risks / Trade-offs
 
-- **A row is missed or misspelled.** Mitigation: a schema-level test asserts that each known
-  constant path appears in the loaded paradigm's row set. CI catches a mismatch before archive.
+- **A path is missed, duplicated or swapped.** Mitigation: the unit test asserts the exact 19-path
+  tuple, the exact 7 anchors and the exact 4 projections, so a duplicate that keeps the count
+  fails; CI catches it before archive.
+- **Two required paths sit outside the seven role homes.** `docs/history/README.md` and
+  `docs/concepts/kernel-model.md` are required today, and `history` and `concepts` are not among
+  the role homes. No gate enforces the homes in this Change. The step that enforces them
+  (`direction-carriers` step 5) must absorb or move those two pages first, or ETHOS's own tree
+  fails the day that check lands; the plan already names `concepts` for absorption in C7.
 - **`load_repository_paradigm()` is called outside an invocation context.** The call in
   `src/ethos/repository/release/configuration.py` is at module level. The same pattern for
   `audit.py` and `integrity.py` would fail in the same cases; both are called from gate functions
@@ -111,6 +121,31 @@ now makes C4 and the fleet step findable from the paradigm without a source-sear
 - **A repository could now raise its index ceiling.** That is the parameter mechanism's contract:
   a higher value needs a reason and stays within the bound of 500. No governed repository declares
   one today, so no verdict changes.
+
+## Review Record
+
+Read cold by an independent reviewer that had not seen the change (2026-12-11), against base
+`f7426e470` and head `6b8662082`. Seven findings, each answered here or in code.
+
+1. **The requirement claimed no second list, while two other modules still name the owner path.**
+   Answered in the spec: the sentence now binds the audit, design-integrity and docs-health checks.
+   `repository/context.py` and `policy/rules/compile.py` keep their copies for their own purposes,
+   as Risks names.
+2. **Decision 2 described a row model that does not exist.** Answered in this design: the required
+   set is one ordered tuple, and the owner facts are the `[documents.design_owner]` table.
+3. **The acceptance test was weaker than claimed.** Answered in code: the unit test asserts the
+   exact 19-path tuple, the exact 7 anchors and the exact 4 projections.
+4. **`projections` admitted an empty list.** Answered in code: `min_length=1`, and a validator
+   keeps `front_matter_exempt` among the projections.
+5. **The rationale misnamed which modules already import the paradigm.** Answered in this design.
+6. **The front-matter exemption was a new literal.** Answered in code: `front_matter_exempt` is
+   declared in `[documents.design_owner]`, validated against the projections, and read by the
+   check instead of a constant.
+7. **Two required paths sit outside the seven role homes.** Recorded in Risks: the step that
+   enforces the homes must absorb or move them first.
+
+The reviewer could not run the gate suite; the equivalence of the moved values rests on the base
+and head reads, the exact-tuple test, and the single gates run on the lane head.
 
 ## Open Questions
 

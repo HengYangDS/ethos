@@ -17,8 +17,6 @@ if TYPE_CHECKING:
     from ethos.repository.registry.docs.registry import DocumentOrigins
 
 ROOT_AXIOMS = "system/axioms.md"
-# The one projection that carries no front matter: the repository entry document.
-_ENTRY_PROJECTION = "README.md"
 FORBIDDEN_ROOT_PATHS = (
     "CLAUDE.md",
     ".ethos/decomp-recipes",
@@ -119,7 +117,7 @@ def _projection_gaps(
         path, text, _ = document
         if design.projection_anchor not in _owner_links(path, text, owner):
             gaps.append(f"design_projection_owner_link_missing:{relative}")
-        if relative != _ENTRY_PROJECTION:
+        if relative != design.front_matter_exempt:
             entry = registry.get(relative, {})
             relations = entry.get("relations", {})
             projection = relations.get("projects", [])

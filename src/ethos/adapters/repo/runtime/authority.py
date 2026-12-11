@@ -72,6 +72,11 @@ def execution_source_naming(required_commit: str, running_commit: str) -> dict[s
         "required_source_commit": required_commit,
         "running_source_commit": running_commit,
         "interpreter": sys.executable,
+        "next_action": (
+            f"{sys.executable} -I -m ethos.cli prove --execute --full --json"
+            f" (plan requires {required_commit or 'an unread head'},"
+            f" this build answers {running_commit or 'an unknown commit'})"
+        ),
     }
 
 

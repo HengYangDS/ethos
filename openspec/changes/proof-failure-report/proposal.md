@@ -29,18 +29,21 @@ said.
 ## What Changes
 
 - A failed check's cause record carries the gate's own message: the leading diagnostic's `error`
-  when it has one, else the first non-empty line of its captured `stderr`, capped and marked when
-  cut. A provider's JSON stdout is never used as a message.
-- Dependency-blocked checks follow every executed failure in the result's cause order, so the
-  earliest failure that carries a message leads `required_gaps` and `diagnostics`.
-- Both execution-source refusals name the head the plan requires, the commit that answered, and
-  the interpreter path in use, and their next action names the admitted checkout's interpreter
-  rather than a console that re-executes in a selected runtime.
+  when it has one, else the first non-empty line of that diagnostic's captured `stderr`, else the
+  check's own `stderr`, capped and marked when cut. A provider's JSON stdout is never used as a
+  message.
+- Parts keep the order the plan's dependency order gave them, so the earliest failure that carries a
+  message is the first diagnostic; no part is reordered or partitioned by this Change.
+- Both execution-source refusals name the head the plan requires, the commit that answered, and the
+  interpreter that answered, and their next action names that interpreter with both commits so the
+  operator can compare it with the admitted checkout's own.
 - The remediation table gains rows for `gate_provider_source_mismatch:<gate>:<reference>` and
-  `gate_execution_not_proven:<gate>`, naming where the message and the interpreter are read.
-- Regressions for the three cases: a source-mismatch refusal naming both commits and the
-  interpreter; a dependency chain whose blocked gate is declared first leading with the root
-  failure's message; and a root `.pytest_cache` reported as
+  `gate_execution_not_proven:<gate>`, naming the gate the operator has to fix and where the message
+  and the interpreter are read.
+- Regressions for the cases: a message kept from the error over stderr, from stderr and from the
+  check's own stderr, a 4 KiB stream cut to a bounded message, a provider report on stdout kept out
+  of it, a source-mismatch refusal naming both commits and the interpreter at both layers, a gate
+  named without its provider reference, and a root `.pytest_cache` reported as
   `generated_artifact_root_cache_drift:.pytest_cache`.
 - The defect entry `blocked-proof-hides-reported-gaps` moves to `state: "closed"`; the release
   that ships this repair deletes it.
@@ -61,9 +64,12 @@ None.
 
 ## Impact
 
-`contracts/outcome.py`, the two execution-source refusals in `adapters/gates/verification.py` and
-`adapters/mutation/proof.py`, one remediation table, the defect entry, and their tests. No
-command, gate or shipped-file reader changes its verdict.
+`contracts/outcome.py`, the shared naming fragment and the answering-commit read in
+`adapters/repo/runtime/authority.py`, the two execution-source refusals in
+`adapters/gates/verification.py` and `adapters/mutation/proof.py`, the observation passthrough in
+`application/proof/host.py` (readiness and gate results now carry a refusal's facts), one
+remediation table, the defect entry, and their tests. No command, gate or shipped-file reader
+changes its verdict.
 
 Out of scope: whether the console should stop re-executing in a selected runtime (the entry
 `console-reexecutes-in-selected-runtime` stays open), and how a repository declares its coverage

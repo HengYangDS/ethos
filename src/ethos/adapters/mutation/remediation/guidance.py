@@ -111,7 +111,7 @@ def remediation_for_gaps(gaps: tuple[str, ...] | list[str]) -> list[dict[str, ob
                 }
             )
         elif gap.startswith("gate_provider_source_mismatch:"):
-            gate = gap.partition(":")[2]
+            gate = gap.split(":", 2)[1]
             hints.append(
                 {
                     "gap": gap,

@@ -150,14 +150,16 @@ def os_error_gap(code: str, error: OSError) -> str:
     return f"{code}:{name}" if name else code
 
 
-def check_message(leading: Mapping[str, object]) -> str:
+def check_message(leading: Mapping[str, object], own: Mapping[str, object]) -> str:
     """Read a failed check's own message: its error, else its first non-empty stderr line."""
     error = leading.get("error")
     if isinstance(error, str) and error.strip():
         return _cut(" ".join(error.split()))
-    stderr = leading.get("stderr")
-    line = next((text for text in (" ".join(line.split()) for line in _lines(stderr)) if text), "")
-    return _cut(line)
+    return _cut(_first_line(leading.get("stderr")) or _first_line(own.get("stderr")))
+
+
+def _first_line(stderr: object) -> str:
+    return next((text for text in (" ".join(line.split()) for line in _lines(stderr)) if text), "")
 
 
 def _lines(stderr: object) -> tuple[str, ...]:
@@ -173,7 +175,7 @@ def _check_facts(leading: Mapping[str, object], check: Mapping[str, object]) -> 
     """The small facts one failed check's record keeps, its own message among them."""
     facts = {key: leading[key] for key in _CAUSE_FACTS if leading.get(key) is not None}
     facts |= {key: check[key] for key in _CHECK_FACTS if check.get(key) is not None}
-    if message := check_message(leading):
+    if message := check_message(leading, check):
         facts["message"] = message
     return facts
 

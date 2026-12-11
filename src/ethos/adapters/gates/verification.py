@@ -4,7 +4,6 @@ import importlib
 import inspect
 import json
 import subprocess
-import sys
 import traceback
 from annotationlib import Format
 from collections.abc import Callable
@@ -393,10 +392,5 @@ def assert_provider_execution_source(root: Path, gates: tuple[Gate, ...]) -> Non
             "runner_module_path": str(package),
             **execution_source_naming(required_commit, running_commit),
             "required_gaps": [f"gate_provider_source_mismatch:{name}:{ref}" for name, ref in bound],
-            "next_action": (
-                f"{sys.executable} -I -m ethos.cli prove --execute --full --json"
-                f" (plan requires {required_commit or 'an unread head'},"
-                f" this build answers {running_commit or 'an unknown commit'})"
-            ),
         },
     )

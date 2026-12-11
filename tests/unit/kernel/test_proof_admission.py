@@ -209,6 +209,9 @@ def test_remediation_names_the_source_mismatch_and_the_unproven_gate() -> None:
     assert "data.required_source_commit" in str(mismatch["next_action"])
     assert "data.running_source_commit" in str(mismatch["next_action"])
     assert "data.interpreter" in str(mismatch["next_action"])
+    # The gate is the first value, not the gate plus the provider reference.
+    assert "gate release-sbom " in str(mismatch["next_action"])
+    assert ":ethos.x" not in str(mismatch["next_action"])
     unproven = remediation_for_gaps(["gate_execution_not_proven:release-sbom"])[0]
     assert unproven["kind"] == "gate_execution_not_proven"
     assert "release-sbom" in str(unproven["next_action"])

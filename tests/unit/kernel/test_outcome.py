@@ -140,6 +140,20 @@ def test_a_failed_check_falls_back_to_its_first_stderr_line_and_cuts_a_long_one(
     assert long_error["message"] == "x" * MESSAGE_LIMIT + CUT_MARK
 
 
+def test_a_four_kibibyte_stderr_keeps_a_bounded_message() -> None:
+    """The record stays small; the uncapped stream stays in the artifact."""
+    message = gate_outcome([_failed("tests", stderr="x" * 4096)]).causes[0]["message"]
+    assert isinstance(message, str)
+    assert message == "x" * MESSAGE_LIMIT + CUT_MARK
+    assert len(message) == MESSAGE_LIMIT + len(CUT_MARK)
+
+
+def test_a_check_whose_own_stderr_holds_the_reason_keeps_its_message() -> None:
+    """When no diagnostic carries the reason, the check's own stream is read instead."""
+    check = {**_failed("local-install-smoke"), "stderr": "hook_runtime_source_unavailable"}
+    assert gate_outcome([check]).causes[0]["message"] == "hook_runtime_source_unavailable"
+
+
 def test_a_provider_report_on_stdout_is_not_a_failed_check_message() -> None:
     """A gate's JSON report is how it passed, not why it failed."""
     part = gate_outcome([_failed("local-install-smoke", stdout='{"verdict": "pass"}')]).causes[0]

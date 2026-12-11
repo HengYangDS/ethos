@@ -31,7 +31,8 @@ belongs in the carriers above.
 
 **Goals:**
 
-- One derivation of a failed check's message, used by the result's record and by the step it prints.
+- One derivation of a failed check's message, kept in the result's record, which the result prints
+  in its diagnostics.
 - One fragment naming a source refusal's two commits and its interpreter, used by both refusals.
 
 **Non-Goals:**
@@ -54,8 +55,8 @@ first non-empty line of that diagnostic's `stderr`, else the first non-empty lin
 the whole document rather than a sentence.
 
 The message is capped at 240 characters, cut at a character boundary and marked with a trailing
-ellipsis. The regression measures the record: a check whose stderr is 4 KiB yields a record of
-about 300 bytes, and the uncapped stream stays in the proof artifact, where it already is.
+ellipsis. The regression measures the record: a check whose stderr is 4 KiB yields a 241-character
+message, and the uncapped stream stays in the proof artifact, where it already is.
 
 ### The two refusals share one naming fragment
 
@@ -66,18 +67,21 @@ about 300 bytes, and the uncapped stream stays in the proof artifact, where it a
 refusal today raises `refusal(*gaps)` with no observation when no check ran; it becomes an
 `OutcomeError` carrying the same fragment and the gap.
 
-The next action names the interpreter rather than a path the product cannot know: `.venv/bin/python`
-is one repository's choice, and a runtime's own `python/bin/python` is the thing that answered. The
-text says to run the proof with an interpreter built from the required commit, and names
-`interpreter` and `runner_module_path` as the values to compare. Alternative rejected: repeating the
-console command, which re-executes in the selected runtime and meets the same refusal.
+The next action names the interpreter that answered rather than a path the product cannot know:
+`.venv/bin/python` is one repository's choice, and a runtime's own `python/bin/python` is the thing
+that answered. The fragment carries the next action too, so both refusals say to run the proof with
+an interpreter built from the required commit and name both commits. The gate refusal keeps
+`runner_module_path` as its own key; the plan-level refusal has no module path to name.
+Alternative rejected: repeating the console command, which re-executes in the selected runtime and
+meets the same refusal.
 
 ### The ordering stays as it is
 
 `TransitionPlan.closure` sorts nodes by `dependency_order`, so a prerequisite's check precedes every
 dependent's and `gate_outcome` yields the root failure first. This is recorded so that a later reader
-does not add a partition the plan already guarantees. A regression pins it with a plan whose blocked
-gate is declared first, and asserts that the root failure's message still leads.
+does not add a partition the plan already guarantees. No regression is added: this Change neither
+sorts nor partitions, so the order it relies on is the plan's and is already covered where the plan
+is.
 
 ## Risks / Trade-offs
 

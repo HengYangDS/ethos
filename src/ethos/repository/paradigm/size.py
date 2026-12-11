@@ -66,7 +66,11 @@ def _check_readable(language: Language, source: str) -> None:
     """Refuse a source the measure could not read, without counting its effective lines.
 
     A source whose physical lines fit the ceiling cannot exceed it, but one the measure cannot
-    read is still a gap, so the syntax that a measurement parses is checked alone.
+    read is still a gap, so the syntax that a measurement parses is checked alone. Only the
+    Python measure can refuse a source: probed on 2026-12-11 with the pinned Pygments, none of
+    the ten lexers the paradigm declares raises on an unterminated string, comment or tag, so a
+    lexer file has no unreadable state for the short-circuit to lose (review of
+    76f70129e..dd24a74df, comment 2).
     """
     if language.measure == _PYTHON_MEASURE:
         ast.parse(source)

@@ -272,6 +272,7 @@ def refuse_quality_obligation(
             "required_gaps": list(refused.gaps),
             "artifact_reference": artifact,
             "proof_attestation_selected": False,
+            "checks": list(normalized),
             **({"quality_obligation_detail": detail} if detail else {}),
         },
     )

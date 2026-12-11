@@ -158,10 +158,12 @@ def test_a_bounded_step_keeps_the_excerpt_its_summary_recorded(tmp_path: Path) -
     bounded = apply_payload_budget(_land(summarize_checks([raw]), padding=40_000), root=tmp_path)
 
     (failing,) = bounded.bound["failing"]
-    assert (failing["stream"], failing["omitted_lines"]) == ("stderr", 21)
+    assert (failing["stream"], failing["omitted_lines"]) == ("stderr+stdout", 221)
     assert failing["output"][0].startswith(
         "nox > Session install_smoke raised exception OutcomeError"
     )
+    planned = raw | {"verdict": "unknown", "exit_code": None}
+    assert "failure_output" not in summarize_checks([planned])[0]
 
 
 def _stale(root: Path) -> Path:

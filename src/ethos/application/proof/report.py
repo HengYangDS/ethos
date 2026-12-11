@@ -47,7 +47,9 @@ def summarize_checks(checks: list[dict[str, object]]) -> list[dict[str, object]]
             "executable": check.get("executable", ""),
             "supplier": check.get("supplier", ""),
         }
-        if check["verdict"] != "pass":
+        if check["verdict"] != "pass" and any(
+            check.get(name) is not None for name in ("exit_code", "started_after_seconds")
+        ):
             summary["failure_output"] = output_excerpt(check.get("stdout"), check.get("stderr"))
         summaries.append(summary)
     return summaries

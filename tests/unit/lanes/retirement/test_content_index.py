@@ -2,8 +2,6 @@
 
 import hashlib
 import json
-import os
-import traceback
 from pathlib import Path
 
 import pytest
@@ -62,42 +60,34 @@ def test_a_staged_change_after_review_refuses_the_receipt(divergent_lane):
     assert isinstance(receipt, dict)
     before = git(repo, "show-ref")
 
-    (lane / "late.txt").write_text("staged after review\n")
-    git(lane, "add", "late.txt")
+    git(lane, "update-index", "--chmod=+x", "abandoned.txt")
 
     refused = apply_retirement_receipt(repo, receipt)
     assert refused["required_gaps"] == ["retirement_content_drift"], refused
     assert lane.is_dir()
-    assert (lane / "late.txt").read_text() == "staged after review\n"
+    assert (lane / "abandoned.txt").read_text() == "abandoned\n"
     assert git(repo, "show-ref") == before
 
 
-def test_removal_rechecks_the_index_without_rereading_its_entries(divergent_lane, monkeypatch):
-    """While the index file stays put, removal re-admits it by stat and never re-reads it."""
-    repo, _lane = divergent_lane
-    derived = derive_abandonment(repo, review_content=True)
-    assert derived["verdict"] == "pass", derived
-    receipt = derived["receipt"]
-    assert isinstance(receipt, dict)
+def test_removal_reads_the_staged_listing_once_per_admission(divergent_lane, monkeypatch):
+    """Removal reads the listing twice for the whole lane, never once per removed node."""
+    _repo, lane = divergent_lane
+    expected = content.reviewed_content(lane)
+    assert len(expected["entries"]) > 2, expected["entries"]
+    reads: list[Path] = []
     git_runs = content.run_git
-    callers: list[str] = []
-    stamps: list[str] = []
 
     def counting_git(root, *arguments, **keywords):
         if "ls-files" in arguments:
-            callers.append(traceback.extract_stack(limit=2)[-2].name)
-            info = os.lstat(Path(root) / "index")
-            stamps.append(f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}")
+            reads.append(Path(root))
         return git_runs(root, *arguments, **keywords)
 
     monkeypatch.setattr(content, "run_git", counting_git)
 
-    retired = apply_retirement_receipt(repo, receipt)
+    content.remove_reviewed_content(lane, expected)
 
-    assert retired["state"] == "retired", json.dumps(retired, indent=2)
-    assert callers, "the retirement never read the staged listing"
-    assert "require_staged" not in callers, callers
-    assert len(set(stamps)) == 1, stamps
+    assert len(reads) == 2, reads
+    assert not lane.exists()
 
 
 def test_a_receipt_written_before_staged_binding_binds_the_index_file_exactly(divergent_lane):

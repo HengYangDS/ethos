@@ -157,20 +157,11 @@ def _require_node(current: object, expected: object, removed_links: int = 0) -> 
 def _staged_rows(index: Path) -> str:
     """Return the entries one index file stages, read without its worktree.
 
-    The index lives in the worktree's administrative directory, which Git reads with `--git-dir`
-    even after the worktree itself is gone, as receipt recovery needs. A read that fails is the
-    index no longer staging what it staged before.
+    The index lives in the worktree's administrative directory, so reading from that directory
+    reaches it even after the worktree itself is gone, as receipt recovery needs. A read that
+    fails is the index no longer staging what it staged before.
     """
-    observed = run_git(
-        index.parent,
-        "--git-dir",
-        index.parent.as_posix(),
-        "ls-files",
-        "--stage",
-        "-z",
-        observation=True,
-        check=False,
-    )
+    observed = run_git(index.parent, "ls-files", "--stage", "-z", observation=True, check=False)
     if observed.returncode:
         refuse("retirement_content_drift")
     return observed.stdout
@@ -210,6 +201,7 @@ def _index_guard(expected: dict[str, object]) -> Callable[[], None]:
         return require_exact
     staged = str(node["staged_sha256"])
     observed: list[str] = []
+    _index_record(index)
 
     def observe() -> list[str]:
         try:
@@ -218,6 +210,8 @@ def _index_guard(expected: dict[str, object]) -> Callable[[], None]:
             refuse("retirement_content_drift", cause=error)
         if not stat.S_ISREG(info.st_mode):
             refuse("retirement_index_unsafe")
+        if info.st_uid != os.getuid():
+            refuse("retirement_content_owner_mismatch")
         return [str(info.st_dev), str(info.st_ino), str(info.st_size), str(info.st_mtime_ns)]
 
     def require_staged() -> None:

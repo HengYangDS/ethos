@@ -155,6 +155,7 @@ def assert_proof_execution_source(
             "required_gaps": list(gaps),
             "artifact_reference": artifact,
             "proof_attestation_selected": False,
+            "checks": list(checks),
         },
     ) from cause
 

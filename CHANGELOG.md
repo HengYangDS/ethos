@@ -91,6 +91,21 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- A proof that a gate failed now says why in the result itself. Each executed gate whose verdict
+  is not `pass` carries a bounded excerpt of what its command wrote under
+  `data.checks[].failure_output` — its stderr's lines before its stdout's, each line and the
+  whole excerpt capped, with the streams drawn on and the count left out — and a proof that
+  refuses for a quality obligation or a source change carries the same excerpts. `bound.failing`
+  reuses the excerpt its check recorded, naming both streams, instead of reading the streams
+  again; a passing or unexecuted gate carries no excerpt.
+- A reviewed-content receipt for `lane retire abandon` binds the external Git index by the
+  listing it stages, not by the index file's inode, size, times or byte digest, which Git
+  rewrites whenever it refreshes its stat cache. A read-only `git status` between review and
+  apply no longer refuses `retirement_content_drift` while the staged entries stay identical;
+  a staged change after review still does. A receipt written before this build keeps its
+  identity-and-digest binding and is compared exactly as before. Each admission still refuses
+  an index that is not this user's regular file, and a process holding it open still refuses
+  `retirement_content_in_use`.
 - A runtime payload mismatch names what differs: the refusal `hook_runtime_payload_mismatch` now
   carries the runtime and the paths found unexpected, missing or changed, each list cut at 20 paths
   beside its full count, and an image whose only difference is bytecode carries the deletion of all

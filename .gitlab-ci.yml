@@ -210,10 +210,13 @@ ethos:hosted-checks:
   stage: verify
   timeout: 5 minutes
   rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != "main"
+    - if: ($CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != "main") || $CI_PIPELINE_SOURCE == "merge_request_event"
   needs:
-    - ethos:commit-policy
-    - ethos:host-conformance
-    - ethos:npm
+    - job: ethos:commit-policy
+      artifacts: false
+    - job: ethos:host-conformance
+      artifacts: false
+    - job: ethos:npm
+      artifacts: false
   script:
     - 'echo "hosted checks: ethos:commit-policy, ethos:host-conformance, ethos:npm are present in this pipeline"'

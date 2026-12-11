@@ -11,10 +11,11 @@ expected result; GitLab has no equivalent.
 - Add one job, `ethos:hosted-checks`, to the CI source `.config/ci/pipeline.cue`, whence
   `.gitlab-ci.yml` is projected.
 - It runs on a push to a branch other than `main` — the `dev` and `proposal/*` pushes GitLab
-  creates a pipeline for, and the pipelines a merge request is gated on — and `needs`
-  `ethos:commit-policy`, `ethos:host-conformance` and `ethos:npm` with non-optional `needs`. A
-  needed job absent from the pipeline makes pipeline creation fail, so presence is the assertion
-  and no script reads another job's result.
+  creates a pipeline for — and `needs` `ethos:commit-policy`, `ethos:host-conformance` and
+  `ethos:npm` with non-optional `needs`. A needed job absent from the pipeline makes pipeline
+  creation fail, so presence is the assertion and no script reads another job's result.
+  Correction (2026-12-11, review finding 1): merge-request pipelines are enabled by the
+  configuration too, and this Change did not cover them; `gitlab-aggregate-merge-requests` does.
 - Its script is a single `true`; the job carries no gate and produces no artifact.
 - No change to the five existing GitLab jobs, to their rules, or to any Forge setting.
 

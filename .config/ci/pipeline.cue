@@ -1111,23 +1111,25 @@ gitlab: {
 			"\(offlineRun) python -m nox -s javascript_tests",
 		]
 	}
-	// One aggregate asserts the job set of a branch push, as GitHub's `hosted checks` does. GitLab
-	// has no readable per-job result, so the assertion is presence: this job's `needs` is not
-	// optional, and a needed job absent from the pipeline makes pipeline creation fail. The set is
-	// the one that co-occurs on every push to a branch other than main — commit policy by its push
-	// rule, host conformance and npm by the last `commitScopedRules` entry. `main` is excluded
-	// because its set varies with the tree; external links because it is allowed to fail.
+	// One aggregate asserts the job set of the pipelines a merge is gated on, as GitHub's
+	// `hosted checks` does. GitLab has no readable per-job result, so the assertion is presence:
+	// this job's `needs` is not optional, and a needed job absent from the pipeline makes pipeline
+	// creation fail. The set is the one that co-occurs on every push to a branch other than main
+	// and on every merge request — commit policy by its push or merge-request rule, host
+	// conformance and npm by the last `commitScopedRules` entry. `main` is excluded because its
+	// set varies with the tree; external links because it is allowed to fail; the aggregate reads
+	// no artifact of the jobs it needs, so it downloads none.
 	"ethos:hosted-checks": {
 		image:   gitlabImage
 		stage:   "verify"
 		timeout: "\(timeoutMinutes.aggregate) minutes"
 		rules: [{
-			if: "$CI_PIPELINE_SOURCE == \"push\" && $CI_COMMIT_BRANCH != \"main\""
+			if: "($CI_PIPELINE_SOURCE == \"push\" && $CI_COMMIT_BRANCH != \"main\") || $CI_PIPELINE_SOURCE == \"merge_request_event\""
 		}]
 		needs: [
-			"ethos:commit-policy",
-			"ethos:host-conformance",
-			"ethos:npm",
+			{job: "ethos:commit-policy", artifacts: false},
+			{job: "ethos:host-conformance", artifacts: false},
+			{job: "ethos:npm", artifacts: false},
 		]
 		script: ["echo \"hosted checks: ethos:commit-policy, ethos:host-conformance, ethos:npm are present in this pipeline\""]
 	}

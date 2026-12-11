@@ -1,27 +1,59 @@
-"""GitLab's aggregate asserts the branch-push job set by presence, not by a readable result."""
+"""GitLab's aggregate asserts the job set of every pipeline a merge is gated on."""
 
 from typing import Any
 
+SCHEDULE = {"if": '$CI_PIPELINE_SOURCE == "schedule"'}
+MAIN = '$CI_COMMIT_BRANCH == "main"'
+MAIN_DIFFERS = {"if": MAIN, "changes": {"paths": ["**/*"], "compare_to": "refs/heads/dev"}}
+MAIN_NEVER = {"if": MAIN, "when": "never"}
+ON_SUCCESS = {"when": "on_success"}
+CONFORMANCE = [SCHEDULE, MAIN_DIFFERS, MAIN_NEVER, ON_SUCCESS]
+AGGREGATE_RULE = {
+    "if": '($CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != "main")'
+    ' || $CI_PIPELINE_SOURCE == "merge_request_event"'
+}
 NEEDED = ["ethos:commit-policy", "ethos:host-conformance", "ethos:npm"]
+MERGE_GATED = ("push to a branch other than main", "merge request")
 
 
-def test_gitlab_aggregate_asserts_the_branch_push_job_set(
-    gitlab: dict[str, Any],
-) -> None:
+def _runs(rules: list[dict[str, Any]], event: str) -> bool:
+    """Resolve one ordered rule list for one event; refuse a clause this test does not know."""
+    for rule in rules:
+        condition = rule.get("if")
+        if condition is None:
+            return rule.get("when", "on_success") != "never"
+        if condition == '$CI_PIPELINE_SOURCE == "push"':
+            runs = event == "push to a branch other than main"
+        elif condition.startswith('$CI_PIPELINE_SOURCE == "merge_request_event"'):
+            runs = event == "merge request"
+        elif condition == SCHEDULE["if"]:
+            runs = event == "schedule"
+        elif condition == MAIN:
+            runs = event == "push to main"
+        else:
+            message = f"unknown rule condition: {condition}"
+            raise AssertionError(message)
+        if runs:
+            return rule.get("when", "on_success") != "never"
+    return True
+
+
+def test_gitlab_aggregate_is_present_on_every_merge_gated_pipeline(gitlab) -> None:
     aggregate = gitlab["ethos:hosted-checks"]
-    assert aggregate["needs"] == NEEDED
-    assert all(isinstance(name, str) for name in aggregate["needs"])
-    assert aggregate["rules"] == [
-        {"if": '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != "main"'}
-    ]
+    assert aggregate["rules"] == [AGGREGATE_RULE]
+    assert aggregate["needs"] == [{"job": name, "artifacts": False} for name in NEEDED]
     assert aggregate["stage"] == "verify"
+    assert aggregate["image"] == gitlab["ethos:verify"]["image"]
+    assert aggregate["timeout"] == "5 minutes"
     script = " ".join(aggregate["script"])
     assert all(name in script for name in NEEDED)
-    # The mirror holds: each needed job runs on a non-main push by one of these two clauses. If a
-    # rule edit removed either, pipeline creation would fail rather than a job silently vanish.
+
+
+def test_every_needed_job_resolves_to_running_where_the_aggregate_runs(gitlab) -> None:
+    # The pinned lists keep the walk honest: a clause placed before the catch-all changes them,
+    # and a job that would stop running fails here rather than at the forge.
+    assert gitlab["ethos:host-conformance"]["rules"] == CONFORMANCE
+    assert gitlab["ethos:npm"]["rules"] == CONFORMANCE
     for name in NEEDED:
-        runs = any(
-            rule.get("if") == '$CI_PIPELINE_SOURCE == "push"' or rule.get("when") == "on_success"
-            for rule in gitlab[name]["rules"]
-        )
-        assert runs, name
+        for event in MERGE_GATED:
+            assert _runs(gitlab[name]["rules"], event), (name, event)

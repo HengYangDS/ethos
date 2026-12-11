@@ -7,8 +7,12 @@ See `proposal.md` — Why. What the approach turns on:
   lists (`commitScopedRules`, `conformanceRules`, `fullSetRules`) and from `ethos:commit-policy`'s
   own list.
 - The 50 most recent GitLab pipelines, read on 2026-12-11: 27 on `dev`, 18 on `main`, 6 on
-  `proposal/*`, none on `merge_request_event`. No merge-request pipeline is created, so a merge
-  request's gate reads the source branch's push pipeline.
+  `proposal/*`, none on `merge_request_event`.
+- **Correction (2026-12-11, review finding 1).** That absence is history, not configuration:
+  `workflow.rules[0]` and `ethos:commit-policy`'s two `merge_request_event` rules enable
+  merge-request pipelines, and when one exists it is the merge request's head pipeline. The job this
+  Change added does not run there; `gitlab-aggregate-merge-requests` extends its rule to cover it.
+  The paragraph below is kept as the record of what this Change decided, corrected here.
 - GitLab exposes no per-job result to a dependent job. Its only native dependency lever is `needs`:
   non-optional fails pipeline creation when the job is absent, `optional: true` ignores absence.
 
@@ -72,6 +76,10 @@ echo "hosted checks: ethos:commit-policy, ethos:host-conformance, ethos:npm are 
 
 None is created today. If the project starts creating them, the aggregate's rule needs a second
 clause; the table above is where that starts.
+
+**Correction (2026-12-11, review finding 1).** The premise was wrong: merge-request pipelines are
+already enabled by the configuration, not merely unused. `gitlab-aggregate-merge-requests` adds the
+second clause and the test that resolves each needed job's rules for a merge request.
 
 ## Risks / Trade-offs
 

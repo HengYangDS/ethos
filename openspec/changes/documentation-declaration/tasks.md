@@ -28,20 +28,24 @@
       its base. Done: `79c3cca8a`; the Change validates, and `repository-audit`,
       `markdown-lint`, `docs-registry`, `product-boundary`, `module-layout`, `repository-hygiene`,
       `source-budget`, `ruff` and `python-types` pass.
-- [ ] 2.4 Read the metadata fields and the state and role vocabularies in `registry.py`,
+- [x] 2.4 Read the metadata fields and the state and role vocabularies in `registry.py`,
       `health.py` and `integrity.py` from the paradigm, and remove `REQUIRED_FIELDS`,
       `DEFAULT_STATE_VALUES`, `DEFAULT_ROLE_VALUES`, `DEFAULT_ALLOWED_STATES`,
       `DEFAULT_ALLOWED_ROLES` and `RESERVED_STATE_VALUES`. Done when no module in `src/` or `tests/`
       names them and `tests/unit/governance/test_docs_vocabulary.py` shows each reader following a
-      changed declaration, a reserved state that a taxonomy lists included.
+      changed declaration, including a reserved state that a taxonomy lists. Done: `1c9d6d457` and
+      `b5a521ab4`; no module names them, and the vocabulary tests pass.
 
 ## 3. Review
 
 - [x] 3.1 Have the whole change read by a reviewer that has not seen it, and answer each finding in
       code or in this design. Done: `08d708b25`; seven findings answered, in code or in the design's
       Review Record.
-- [ ] 3.2 Have the vocabulary slice read by a reviewer that has not seen it, and answer each
-      finding in code or in this design.
+- 3.2 Moved to Workflow follow-up by the tasks rule of `openspec/config.yaml`: a Change keeps its
+      own proof outside the snapshot it verifies.
+- [x] 3.3 Have the vocabulary slice read by a reviewer that has not seen it, and answer each finding
+      in code or in this design. Done: `b5a521ab4` answers six findings, and the commit that ticks
+      this task answers a closing reader's five; both are in the design's Review Record.
 
 ## Workflow follow-up
 

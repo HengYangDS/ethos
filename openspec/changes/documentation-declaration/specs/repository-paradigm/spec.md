@@ -38,7 +38,7 @@ second list of them.
 
 The paradigm's `[documents]` table SHALL declare the metadata fields a page carries, the states and
 roles the docs gates accept, and the states the state model reserves. The docs registry, docs
-health and design integrity SHALL read them from the declaration. A repository's taxonomy SHALL
+health and the repository audit SHALL read them from the declaration. A repository's taxonomy SHALL
 replace the declared states and extend the declared roles as before, and a reserved state SHALL
 stay refused. The declaration SHALL keep `subject`, `role`, `state` and `relations`.
 
@@ -46,7 +46,7 @@ stay refused. The declaration SHALL keep `subject`, `role`, `state` and `relatio
 
 - **WHEN** docs health checks a page that lacks a metadata field the paradigm declares
 - **THEN** it reports the page as missing metadata
-- **AND** design integrity reports a required document without that field
+- **AND** the repository audit reports a required document without that field
 
 #### Scenario: A taxonomy narrows the declared states
 

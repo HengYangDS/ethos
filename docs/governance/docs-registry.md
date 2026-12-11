@@ -325,7 +325,9 @@ departs from it where the table says so.
   the highest in the directory plus one, taken when the record is committed in its lane. No
   number is reserved. When two lanes take the same number, the one that lands second takes the
   next. A number is never used twice and no record is ever removed.
-- **Front matter.** These keys, in this order, and no other:
+- **Front matter.** These keys, in this order, and no other: the paradigm's metadata fields with
+  the values a record gives them, and the decision keys. A field the paradigm adds gets its row
+  here in the same Change.
 
   | Key               | Value                                                                                                                                                                                                                                                                                 |
   | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

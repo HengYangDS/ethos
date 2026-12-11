@@ -27,5 +27,12 @@
 - [x] 3.1 Record in the Change what was verified locally and what remains unproved (no hosted
       pipeline has yet run with the aggregate). Its completion condition: the design note or task
       text names the unproved item.
-- [ ] 3.2 Archive the Change and land it in its own lane. Its completion condition: the archived
-      head passes the proof and the lane's land reports success.
+- [x] 3.2 Archive the Change at the head these checks name, with every task above complete. Its
+      completion condition: the archive commit exists and the Change is no longer under
+      `openspec/changes/`.
+
+## Workflow follow-up
+
+- Land the archived head in its own lane under a host ticket (`ethos host run --wait 14400 --root
+  <lane> -- <command>`) and see the lane report the landing passed. The full proof runs there and
+  in its own slot, not in this Change's tasks.

@@ -78,6 +78,32 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "docs/governance/evolution-campaign.md",
         "docs/plans/terminal-governance-product-design.md",
     )
+    assert docs.metadata_fields == ("subject", "role", "state", "relations")
+    assert docs.states == (
+        "canonical",
+        "active",
+        "planned",
+        "experimental",
+        "superseded",
+        "archived",
+    )
+    assert docs.roles == (
+        "index",
+        "explanation",
+        "reference",
+        "decision",
+        "policy",
+        "evidence",
+        "history",
+        "template",
+        "plan",
+        "research",
+        "findings",
+        "progress",
+        "how-to",
+        "tutorial",
+    )
+    assert docs.reserved_states == ("current", "future")
     owner = docs.design_owner
     assert owner.path == "docs/governance/product-design-contract.md"
     assert owner.required_anchors == (

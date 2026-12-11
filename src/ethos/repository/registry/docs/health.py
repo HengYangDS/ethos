@@ -9,6 +9,7 @@ from urllib.parse import unquote
 
 from markdown_it import MarkdownIt
 
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.contracts.verdict import close_verdict
 from ethos.repository.paradigm.parameters import repository_resolution
 from ethos.repository.policy.projections import observe_projections
@@ -16,8 +17,6 @@ from ethos.repository.profile import INVALID_PROFILE_ERROR
 from ethos.repository.profile import load_repository_profile
 from ethos.repository.registry.docs.decisions import decision_record_gaps
 from ethos.repository.registry.docs.links import markdown_links
-from ethos.repository.registry.docs.registry import DEFAULT_ALLOWED_STATES
-from ethos.repository.registry.docs.registry import REQUIRED_FIELDS
 from ethos.repository.registry.docs.registry import allowed_roles
 from ethos.repository.registry.docs.registry import allowed_states
 from ethos.repository.registry.docs.registry import authored_document_paths
@@ -54,12 +53,13 @@ def docs_health_report(
         )
         states = allowed_states(root)
         roles = allowed_roles(root)
+        metadata_fields = load_repository_paradigm().documents.metadata_fields
         missing = [
             entry["path"]
             for entry in registry
             if any(
                 field not in entry or (field != "relations" and not entry[field])
-                for field in REQUIRED_FIELDS
+                for field in metadata_fields
             )
         ]
         invalid_state = [
@@ -360,6 +360,7 @@ def _childless_readmes(root: Path, docs: Path, tracked_documents: tuple[str, ...
 def visible_section_gaps_for_registry(root: Path, registry: list[dict[str, Any]]) -> list[str]:
     """Require readable content without imposing ETHOS-specific prose labels."""
     gaps: list[str] = []
+    declared_states = frozenset(load_repository_paradigm().documents.states)
     for entry in registry:
         path = root / entry["path"]
         if not requires_reader_guidance(entry):
@@ -376,11 +377,13 @@ def visible_section_gaps_for_registry(root: Path, registry: list[dict[str, Any]]
         ]
         if not any(paragraph.strip() for paragraph in paragraphs):
             gaps.append(f"docs_visible_guidance_missing:{entry['path']}")
-        gaps.extend(_visible_state_gaps(paragraphs, entry))
+        gaps.extend(_visible_state_gaps(paragraphs, entry, declared_states))
     return gaps
 
 
-def _visible_state_gaps(paragraphs: list[str], entry: dict[str, Any]) -> list[str]:
+def _visible_state_gaps(
+    paragraphs: list[str], entry: dict[str, Any], declared_states: frozenset[str]
+) -> list[str]:
     """Keep an authored status claim consistent with its structured state."""
     gaps = []
     for paragraph in paragraphs:
@@ -391,7 +394,7 @@ def _visible_state_gaps(paragraphs: list[str], entry: dict[str, Any]) -> list[st
             gaps.append(f"docs_visible_status_empty:{entry['path']}")
             continue
         visible = statement.partition(" ")[0].rstrip(".;,")
-        if visible in DEFAULT_ALLOWED_STATES and visible != entry.get("state"):
+        if visible in declared_states and visible != entry.get("state"):
             gaps.append(f"docs_visible_state_conflict:{entry['path']}:{visible}")
     return gaps
 

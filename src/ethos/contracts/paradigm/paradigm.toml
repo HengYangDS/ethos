@@ -393,6 +393,25 @@ required = [
   "docs/governance/evolution-campaign.md",
   "docs/plans/terminal-governance-product-design.md",
 ]
+metadata_fields = ["subject", "role", "state", "relations"]
+states = ["canonical", "active", "planned", "experimental", "superseded", "archived"]
+roles = [
+  "index",
+  "explanation",
+  "reference",
+  "decision",
+  "policy",
+  "evidence",
+  "history",
+  "template",
+  "plan",
+  "research",
+  "findings",
+  "progress",
+  "how-to",
+  "tutorial",
+]
+reserved_states = ["current", "future"]
 
 [documents.design_owner]
 path = "docs/governance/product-design-contract.md"

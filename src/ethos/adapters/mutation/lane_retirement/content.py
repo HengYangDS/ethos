@@ -7,12 +7,16 @@ from collections import Counter
 from contextlib import ExitStack
 from pathlib import Path
 from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.repo.git import run_git
 from ethos.contracts.artifacts.topology import artifact_origin
 from ethos.contracts.artifacts.topology import load_generated_artifact_topology_declaration
 from ethos.contracts.outcome import refuse
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def unreviewed_content(root: Path) -> dict[str, str]:
@@ -69,7 +73,7 @@ def _directory(
     return descriptor
 
 
-def _entry(name: str, directory: int) -> dict[str, object]:
+def _entry(name: str, directory: int, *, digest: bool = True) -> dict[str, object]:
     before = os.stat(name, dir_fd=directory, follow_symlinks=False)
     if before.st_uid != os.getuid():
         refuse("retirement_content_owner_mismatch")
@@ -81,14 +85,18 @@ def _entry(name: str, directory: int) -> dict[str, object]:
     elif stat.S_ISLNK(before.st_mode):
         record.update(kind="symlink", target=os.readlink(name, dir_fd=directory))
     elif stat.S_ISREG(before.st_mode):
-        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
-        with os.fdopen(descriptor, "rb") as stream:
-            if _identity(os.fstat(stream.fileno())) != _identity(before):
-                refuse("retirement_content_drift")
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-            if _identity(os.fstat(stream.fileno())) != _identity(before):
-                refuse("retirement_content_drift")
-        record.update(kind="file", sha256=digest)
+        record["kind"] = "file"
+        if digest:
+            descriptor = os.open(
+                name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory
+            )
+            with os.fdopen(descriptor, "rb") as stream:
+                if _identity(os.fstat(stream.fileno())) != _identity(before):
+                    refuse("retirement_content_drift")
+                digest_value = hashlib.file_digest(stream, "sha256").hexdigest()
+                if _identity(os.fstat(stream.fileno())) != _identity(before):
+                    refuse("retirement_content_drift")
+            record["sha256"] = digest_value
     else:
         refuse("retirement_content_unsafe")
     if _identity(os.stat(name, dir_fd=directory, follow_symlinks=False)) != _identity(before):
@@ -96,17 +104,13 @@ def _entry(name: str, directory: int) -> dict[str, object]:
     return record
 
 
-def _snapshot(root: Path, index: Path) -> dict[str, object]:
+def _snapshot(root: Path) -> dict[str, object]:
     with ExitStack() as stack:
         root_parent = _directory(root.parent, stack)
         root_record = _entry(root.name, root_parent)
         root_fd = _directory(root, stack)
         if _identity(os.fstat(root_fd)) != root_record["identity"]:
             refuse("retirement_content_drift")
-        index_parent = _directory(index.parent, stack)
-        index_record = _entry(index.name, index_parent)
-        if index_record["kind"] != "file":
-            refuse("retirement_index_unsafe")
         entries: dict[str, dict[str, object]] = {}
         for parent, directories, files, descriptor in os.fwalk(
             ".", dir_fd=root_fd, follow_symlinks=False, onerror=_walk_error
@@ -119,17 +123,9 @@ def _snapshot(root: Path, index: Path) -> dict[str, object]:
                 if name == ".git" and (parent != "." or record["kind"] != "file"):
                     refuse("retirement_nested_repository")
                 entries[(Path(parent) / name).as_posix()] = record
-        if (
-            _entry(root.name, root_parent) != root_record
-            or _entry(index.name, index_parent) != index_record
-        ):
+        if _entry(root.name, root_parent) != root_record:
             refuse("retirement_content_drift")
-    return {
-        "root": root_record,
-        "index_path": index.as_posix(),
-        "index": index_record,
-        "entries": entries,
-    }
+    return {"root": root_record, "entries": entries}
 
 
 def _walk_error(error: OSError) -> None:
@@ -158,11 +154,93 @@ def _require_node(current: object, expected: object, removed_links: int = 0) -> 
     refuse("retirement_content_drift")
 
 
-def _require_index(expected: dict[str, object]) -> None:
-    index = Path(str(expected["index_path"]))
+def _staged_rows(index: Path) -> str:
+    """Return the entries one index file stages, read without its worktree.
+
+    The index lives in the worktree's administrative directory, which Git reads with `--git-dir`
+    even after the worktree itself is gone, as receipt recovery needs. A read that fails is the
+    index no longer staging what it staged before.
+    """
+    observed = run_git(
+        index.parent,
+        "--git-dir",
+        index.parent.as_posix(),
+        "ls-files",
+        "--stage",
+        "-z",
+        observation=True,
+        check=False,
+    )
+    if observed.returncode:
+        refuse("retirement_content_drift")
+    return observed.stdout
+
+
+def _staged_sha256(rows: str) -> str:
+    return hashlib.sha256(rows.encode()).hexdigest()
+
+
+def _index_record(index: Path) -> None:
+    """Require the reviewed index to be this user's regular file on its directory's filesystem."""
     with ExitStack() as stack:
-        if _entry(index.name, _directory(index.parent, stack)) != expected["index"]:
+        record = _entry(index.name, _directory(index.parent, stack), digest=False)
+    if record["kind"] != "file":
+        refuse("retirement_index_unsafe")
+
+
+def _index_guard(expected: dict[str, object]) -> Callable[[], None]:
+    """Return the check that a receipt's index still stages what the receipt bound.
+
+    A receipt written before staged binding names the index file's stat identity and byte digest
+    and is compared exactly. A receipt written now names only the staged listing: the file's own
+    identity, size and times change whenever Git refreshes its stat cache, so the entries decide.
+    Between removals the file is re-admitted with one `lstat`, and its entries are read again only
+    when the file itself moved.
+    """
+    index = Path(str(expected["index_path"]))
+    node = cast("dict[str, object]", expected["index"])
+    if "staged_sha256" not in node:
+        original = node
+
+        def require_exact() -> None:
+            with ExitStack() as stack:
+                if _entry(index.name, _directory(index.parent, stack)) != original:
+                    refuse("retirement_content_drift")
+
+        return require_exact
+    staged = str(node["staged_sha256"])
+    observed: list[str] = []
+
+    def observe() -> list[str]:
+        try:
+            info = os.lstat(index)
+        except OSError as error:
+            refuse("retirement_content_drift", cause=error)
+        if not stat.S_ISREG(info.st_mode):
+            refuse("retirement_index_unsafe")
+        return [str(info.st_dev), str(info.st_ino), str(info.st_size), str(info.st_mtime_ns)]
+
+    def require_staged() -> None:
+        current = observe()
+        if current == observed:
+            return
+        if _staged_sha256(_staged_rows(index)) != staged:
             refuse("retirement_content_drift")
+        observed[:] = current
+
+    observed[:] = observe()
+    if _staged_sha256(_staged_rows(index)) != staged:
+        refuse("retirement_content_drift")
+    return require_staged
+
+
+def _live_identity(path: Path) -> tuple[int, int]:
+    """Return the identity a process would hold open, refusing when the path no longer exists."""
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        refuse("retirement_content_drift", cause=error)
+    return (info.st_dev, info.st_ino)
 
 
 def verify_reviewed_content(
@@ -171,15 +249,16 @@ def verify_reviewed_content(
     *,
     open_identities: frozenset[tuple[int, int]] = frozenset(),
 ) -> Counter[tuple[str, ...]]:
-    """Verify survivors and index; count only absent reviewed inode aliases."""
-    _require_index(expected)
+    """Verify survivors and the index's staged entries; count only absent reviewed inode aliases."""
+    require_index = _index_guard(expected)
+    require_index()
+    index = Path(str(expected["index_path"]))
+    index_identity = _live_identity(index)
     removed: Counter[tuple[str, ...]] = Counter()
-    nodes: list[dict[str, object]] = [cast("dict[str, object]", expected["index"])]
+    nodes: list[dict[str, object]] = []
     if os.path.lexists(root):
-        current = _snapshot(root, Path(str(expected["index_path"])))
+        current = _snapshot(root)
         _require_node(current["root"], expected["root"])
-        if current["index"] != expected["index"]:
-            refuse("retirement_content_drift")
         entries = cast("dict[str, dict[str, object]]", expected["entries"])
         survivors = cast("dict[str, dict[str, object]]", current["entries"])
         # An empty directory holds no content, so a process holding it open loses nothing.
@@ -197,9 +276,12 @@ def verify_reviewed_content(
         )
         for name, node in survivors.items():
             _require_node(
-                node, entries.get(name, {}), removed[tuple(cast("list[str]", node["identity"])[:2])]
+                node,
+                entries.get(name, {}),
+                removed[tuple(cast("list[str]", node["identity"])[:2])],
             )
-    if any(
+        require_index()
+    if index_identity in open_identities or any(
         tuple(map(int, cast("list[str]", node["identity"])[:2])) in open_identities
         for node in nodes
     ):
@@ -210,11 +292,12 @@ def verify_reviewed_content(
 def remove_reviewed_content(root: Path, expected: dict[str, object]) -> None:
     """Unlink only reviewed survivors, retaining Git recovery data until the end."""
     removed = verify_reviewed_content(root, expected)
+    require_index = _index_guard(expected)
     entries = cast("dict[str, dict[str, object]]", expected["entries"])
     nodes = {root / name: node for name, node in entries.items()}
     nodes[root] = cast("dict[str, object]", expected["root"])
     for path in sorted(nodes, key=lambda p: (p == root, p == root / ".git", -len(p.parts), str(p))):
-        _require_index(expected)
+        require_index()
         with ExitStack() as stack:
             try:
                 parent = _directory(path.parent, stack, nodes)
@@ -233,11 +316,11 @@ def remove_reviewed_content(root: Path, expected: dict[str, object]) -> None:
             else:
                 os.unlink(path.name, dir_fd=parent)
                 removed[identity] += 1
-    _require_index(expected)
+    require_index()
 
 
 def reviewed_content(root: Path) -> dict[str, object]:
-    """Bind all literal nodes and the index; ignored files receive no exemption."""
+    """Bind all literal nodes and the index's staged entries; ignored files receive no exemption."""
     if not all(hasattr(os, name) for name in ("fwalk", "O_NOFOLLOW", "O_DIRECTORY")):
         refuse("retirement_content_observation_unavailable")
     if root.is_symlink() or not root.is_dir():
@@ -249,16 +332,22 @@ def reviewed_content(root: Path) -> dict[str, object]:
     )
     if index.is_symlink() or not index.is_file():
         refuse("retirement_index_unsafe")
-    first = _snapshot(root, index)
-    if cast("dict[str, dict[str, object]]", first["entries"]).get(".git", {}).get("kind") != "file":
-        refuse("retirement_content_unsafe")
-    entries = run_git(root, "ls-files", "--stage", "-z", observation=True).stdout
+    _index_record(index)
+    rows = _staged_rows(index)
     if any(
         row.partition("\t")[0].rsplit(" ", 1)[-1] != "0" or row.startswith("160000 ")
-        for row in entries.split("\0")
+        for row in rows.split("\0")
         if row
     ):
         refuse("retirement_index_unmerged_or_submodule")
-    if first != _snapshot(root, index):
+    first = _snapshot(root)
+    if cast("dict[str, dict[str, object]]", first["entries"]).get(".git", {}).get("kind") != "file":
+        refuse("retirement_content_unsafe")
+    if first != _snapshot(root) or rows != _staged_rows(index):
         refuse("retirement_content_drift")
-    return first
+    return {
+        "root": first["root"],
+        "index_path": index.as_posix(),
+        "index": {"kind": "file", "staged_sha256": _staged_sha256(rows)},
+        "entries": first["entries"],
+    }

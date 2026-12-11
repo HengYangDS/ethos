@@ -70,8 +70,6 @@
   "src/ethos/adapters/mutation/lane_retirement/abandonment.py::_selected_worktree": 19,
   "src/ethos/adapters/mutation/lane_retirement/abandonment.py::derive_lane_abandonment": 20,
   "src/ethos/adapters/mutation/lane_retirement/absorbed.py::retire_absorbed_ref": 36,
-  "src/ethos/adapters/mutation/lane_retirement/content.py::_snapshot": 16,
-  "src/ethos/adapters/mutation/lane_retirement/content.py::verify_reviewed_content": 17,
   "src/ethos/adapters/mutation/lane_retirement/effects.py::effect_gaps": 17,
   "src/ethos/adapters/mutation/lane_retirement/linked.py::_continuation": 17,
   "src/ethos/adapters/mutation/lane_retirement/linked.py::retire_linked_work_lane": 22,

@@ -175,7 +175,8 @@ def _change_reviewed_survivor(
     elif drift == "alias-count":
         os.link(survivor, repo.parent / "unreviewed-alias")
     elif drift == "index":
-        index.write_bytes(index.read_bytes() + b"changed after partial deletion")
+        # Truncation changes what the index stages; its identity alone no longer decides.
+        index.write_bytes(b"")
     return survivor
 
 
@@ -225,7 +226,7 @@ def test_partial_reviewed_disposal_preserves_unreviewed_survivors(
     assert observe_lease(state_database(repo), "work/abandon").state == "valid"
 
 
-@pytest.mark.parametrize("drift", ["bytes", "replacement", "symlink", "root"])
+@pytest.mark.parametrize("drift", ["bytes", "symlink", "root"])
 @pytest.mark.parametrize("detached", [False, True])
 def test_reviewed_absent_recovery_preserves_changed_index_and_recreated_content(
     divergent_lane, drift, detached
@@ -241,13 +242,10 @@ def test_reviewed_absent_recovery_preserves_changed_index_and_recreated_content(
     shutil.rmtree(lane)
     if drift == "bytes":
         index.write_bytes(b"unreviewed index bytes")
-    elif drift in {"replacement", "symlink"}:
+    elif drift == "symlink":
         retained = repo.parent / "retained-index"
         index.rename(retained)
-        if drift == "replacement":
-            index.write_bytes(retained.read_bytes())
-        else:
-            index.symlink_to(retained)
+        index.symlink_to(retained)
     else:
         lane.mkdir()
         (lane / "new.txt").write_text("unreviewed new root\n")

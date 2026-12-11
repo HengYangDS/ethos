@@ -100,6 +100,18 @@ def _required_gaps(report: Mapping[str, object]) -> tuple[str, ...]:
     return tuple(string_sequence(report.get("required_gaps")))
 
 
+def _closing_repair(closeout: str, paradigm: Mapping[str, object]) -> str:
+    """The closeout's repair, else the paradigm's when its gaps alone block status.
+
+    A required paradigm gap blocks status, so status names the paradigm's repair; without it a
+    status blocked only by the paradigm had no next step (2026-12-11, a repository whose closeout
+    renamed its legacy refs and whose table still declares them).
+    """
+    if closeout:
+        return closeout
+    return str(paradigm.get("next_action") or "") if _required_gaps(paradigm) else ""
+
+
 def _candidate_step(
     repo: Path, observed: Mapping[str, object], gaps: tuple[str, ...]
 ) -> tuple[str, bool]:
@@ -234,16 +246,12 @@ def inspect_status(root: Path, request: StatusRequest) -> EthosResult:
             owned = owned.combine(Outcome.of(resolution.verdict, *resolution.required_gaps))
         unowned = Outcome.of("pass", *(gap for gap in gaps if gap not in owned.gaps))
         verdict = owned.combine(unowned).verdict
-        closeout_action = closeout_command_from_status(repo, observed)
+        closing_repair = _closing_repair(closeout_command_from_status(repo, observed), paradigm)
         stage_gates = cast("dict[str, object]", observed.get("stage_gates") or {})
         stage_action = str(stage_gates.get("next_action") or "")
         scope_exceeded = any(item.state == "uncovered" for item in generation_scope.attributions)
         runtime_action = runtime["next_action"] if runtime_gaps else ""
         commit_policy_action = str(commit_policy.get("next_action") or "")
-        # A required paradigm gap blocks status, so status names the paradigm's repair; without it
-        # a status blocked only by the paradigm had no next step (2026-12-11, a repository whose
-        # closeout renamed its legacy refs and whose table still declares them).
-        paradigm_action = str(paradigm.get("next_action") or "") if _required_gaps(paradigm) else ""
         candidate_action, candidate_decision = _candidate_step(repo, observed, gaps)
         next_action = rebinding_action or (
             resolution.next_action
@@ -253,8 +261,7 @@ def inspect_status(root: Path, request: StatusRequest) -> EthosResult:
             or runtime_action
             or commit_policy_action
             or renewal_action(lease, root=repo)
-            or closeout_action
-            or paradigm_action
+            or closing_repair
             or (
                 "repair the selected Commitment scope for the uncovered current-generation paths"
                 if scope_exceeded

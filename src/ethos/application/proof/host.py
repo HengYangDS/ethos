@@ -263,6 +263,7 @@ def host_gate_observation(
             "checks": checks,
             **({"admission": observed["admission"]} if "admission" in observed else {}),
             **({"not_run": observed["not_run"]} if observed["not_run"] else {}),
+            **({"gate_inputs": observed["gate_inputs"]} if "gate_inputs" in observed else {}),
             **_unstated(observed),
             "attestation": {},
             "expected_head": {

@@ -208,6 +208,13 @@ def test_quality_tool_complete_streams_survive_native_proof_custody(
     assert stored["checks"][0]["verification"] == check["verification"]
     summary = summarize_checks([check])[0]
     assert not {"stdout", "stderr", "verification"}.intersection(summary)
+    failed = check | {"verdict": "block", "exit_code": 1, "stderr": "first cause\nsecond line\n"}
+    assert summarize_checks([failed])[0]["failure_output"] == {
+        "stream": "stderr",
+        "lines": ["first cause", "second line"],
+        "omitted_lines": 0,
+    }
+    assert "failure_output" not in summarize_checks([check | {"verdict": "pass"}])[0]
 
 
 @pytest.mark.parametrize("encoded", [False, True])

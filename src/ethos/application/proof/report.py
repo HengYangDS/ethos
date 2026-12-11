@@ -4,6 +4,7 @@ from typing import cast
 
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_sequence
+from ethos.result import output_excerpt
 
 KNOWN_PROOF_SCOPES = frozenset(
     {"repository", "change", "proof-kernel", "code", "docs", "openspec", "quality"}
@@ -25,9 +26,15 @@ def proof_scope_binding(scope: str) -> dict[str, object]:
 
 
 def summarize_checks(checks: list[dict[str, object]]) -> list[dict[str, object]]:
-    """Project proof checks without embedding diagnostic payloads in command output."""
-    return [
-        {
+    """Project proof checks without embedding diagnostic payloads in command output.
+
+    A gate that did not pass keeps a bounded excerpt of the output that names its cause, under
+    `failure_output`, so a reader learns why without the result holding the full streams. A gate
+    that passed keeps none.
+    """
+    summaries: list[dict[str, object]] = []
+    for check in checks:
+        summary: dict[str, object] = {
             "action_id": check["action_id"],
             "command": check["command"],
             "exit_code": check["exit_code"],
@@ -40,8 +47,10 @@ def summarize_checks(checks: list[dict[str, object]]) -> list[dict[str, object]]
             "executable": check.get("executable", ""),
             "supplier": check.get("supplier", ""),
         }
-        for check in checks
-    ]
+        if check["verdict"] != "pass":
+            summary["failure_output"] = output_excerpt(check.get("stdout"), check.get("stderr"))
+        summaries.append(summary)
+    return summaries
 
 
 def compact_proof_context(

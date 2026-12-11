@@ -15,6 +15,7 @@ from ethos.measure import require_lexer
 from ethos.repository.paradigm.gap import ParadigmGap
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Iterable
     from pathlib import Path
 
@@ -63,24 +64,32 @@ def _check_readable(language: Language, source: str) -> None:
     """Refuse what the measure could not read, without counting effective lines.
 
     A source whose physical lines fit the ceiling cannot exceed it, but one the measure cannot
-    read is still a gap, so this raises what `effective_lines` would raise, on the same dispatch.
-    A lexer measure refuses only a lexer it cannot load: probed on 2026-12-12 with the pinned
-    Pygments, none of the thirteen lexers the paradigm declares raises on an unterminated string,
-    comment, tag or control bytes (52 cases), so a lexer source itself has no unreadable state
-    (reviews of 76f70129e..dd24a74df, comment 2, and 1ad50551d..08cb37306, comments 1 and 3).
+    read is still a gap, so this raises what `effective_lines` would raise. Both read one table,
+    `MEASURES`, so a measure added there is checked and counted alike. A lexer measure refuses
+    only a lexer it cannot load: probed on 2026-12-12 with the pinned Pygments, none of the
+    thirteen lexers the paradigm declares raises on an unterminated string, comment, tag or
+    control bytes (52 cases), so a lexer source itself has no unreadable state.
     """
-    if language.measure == "lexer":
-        require_lexer(language.lexer)
-        return
-    ast.parse(source)
+    MEASURES[language.measure][0](language, source)
 
 
 def effective_lines(language: Language, source: str) -> int:
     """Return one source text's effective lines under its language's measure.
 
     Source that the measure cannot read raises the measure's `SyntaxError` or `ValueError`.
-    `_check_readable` follows this dispatch; change both together.
     """
-    if language.measure == "lexer":
-        return lexed_effective_lines(source, language.lexer)
-    return effective_code_lines_for_source(source)
+    return MEASURES[language.measure][1](language, source)
+
+
+# Each measure the declaration admits (`Language.measure`), as (check, count): the check raises
+# exactly what the count would raise on unreadable source, at a fraction of its cost.
+MEASURES: dict[str, tuple[Callable[[Language, str], object], Callable[[Language, str], int]]] = {
+    "python-syntax": (
+        lambda _language, source: ast.parse(source),
+        lambda _language, source: effective_code_lines_for_source(source),
+    ),
+    "lexer": (
+        lambda language, _source: require_lexer(language.lexer),
+        lambda language, source: lexed_effective_lines(source, language.lexer),
+    ),
+}

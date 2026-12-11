@@ -1,6 +1,7 @@
 """The code ceiling decides from physical lines before it measures effective lines."""
 
 from typing import TYPE_CHECKING
+from typing import get_args
 
 import ethos.repository.paradigm.size as size_module
 from ethos.contracts.paradigm.declaration import Language
@@ -113,3 +114,9 @@ def test_a_lexer_file_over_the_ceiling_is_reported(tmp_path: Path) -> None:
     over = "".join(f"var v{index} = {index}\n" for index in range(_CEILING + 1))
     report = paradigm_report(tmp_path, {**CONFORMING, _GO: over})
     assert report["required_gaps"] == [f"{_GAP}{_GO}"]
+
+
+def test_every_declared_measure_is_checked_and_counted() -> None:
+    """The readability check and the count read one table that covers every declared measure."""
+    declared = set(get_args(Language.model_fields["measure"].annotation))
+    assert set(size_module.MEASURES) == declared

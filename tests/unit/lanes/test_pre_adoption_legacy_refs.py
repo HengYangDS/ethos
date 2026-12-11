@@ -273,6 +273,14 @@ def test_closeout_renames_a_legacy_release_ref_that_predates_the_table(
     assert status["required_gaps"]
     assert all(gap.startswith(_TABLE_GAP) for gap in status["required_gaps"])
     assert status["next_action"] == REPAIR_PREVIEW
+    # The step it names is real: the preview plans the edits and names its apply (review of
+    # 53b07691f..bc1463227, comment 1). The closeout does not take it itself, because the table is
+    # committed content and its edit needs a Change and prewrite admission; the apply's admission
+    # gap in a protected tree is the known defect
+    # `lane-repair-paradigm-preview-passes-a-refused-apply`.
+    preview = _run(repo, "lane", "repair-paradigm")
+    assert (preview["verdict"], preview["state"]) == ("pass", "planned")
+    assert preview["next_action"] == "ethos lane repair-paradigm --apply --json"
 
 
 def test_closeout_renames_a_pre_adoption_release_ref_beside_a_legacy_accepted_name(

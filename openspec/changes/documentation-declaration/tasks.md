@@ -2,24 +2,28 @@
 
 ## 1. Declaration
 
-- [ ] 1.1 Extend `DocumentConventions` with the role homes, the required documents, the design owner
+- [x] 1.1 Extend `DocumentConventions` with the role homes, the required documents, the design owner
       and its anchors, and the projections with their anchor, and add their values to
       `paradigm.toml`'s `[documents]` table; add the `size.index_nonblank_lines` parameter row. Done
       when `tests/unit/contracts/test_repository_paradigm.py` shows the loaded values equal the
-      constants they replace and the size defaults include the new row.
+      constants they replace and the size defaults include the new row. Done: `79c3cca8a`; the
+      loaded values equal the five constants, and the test file passes.
 
 ## 2. Readers
 
-- [ ] 2.1 Read the required documents in `audit.py` and the design owner, its anchors and the
+- [x] 2.1 Read the required documents in `audit.py` and the design owner, its anchors and the
       projections in `integrity.py` from the paradigm, and remove the constants. Done when no module
       in `src/` or `tests/` names the removed constants and the audit and design-integrity tests
-      pass.
-- [ ] 2.2 Read the README index ceiling in `health.py` through `repository_resolution`, and remove
+      pass. Done: `79c3cca8a`; no module names them, and the repository unit tests pass.
+- [x] 2.2 Read the README index ceiling in `health.py` through `repository_resolution`, and remove
       `_INDEX_NONBLANK_LINES`. Done when `tests/unit/governance/test_docs_readme_index.py` passes
-      and covers a repository that declares a lower `size.index_nonblank_lines`.
-- [ ] 2.3 Run `openspec validate documentation-declaration --strict` and the documentation, audit
+      and covers a repository that declares a lower `size.index_nonblank_lines`. Done:
+      `79c3cca8a`; four cases pass, one of them a declared ceiling of 5.
+- [x] 2.3 Run `openspec validate documentation-declaration --strict` and the documentation, audit
       and design-integrity gates on the lane head, and see each pass with the same verdicts as on
-      its base.
+      its base. Done: `79c3cca8a`; the Change validates, and `repository-audit`,
+      `markdown-lint`, `docs-registry`, `product-boundary`, `module-layout`, `repository-hygiene`,
+      `source-budget`, `ruff` and `python-types` pass.
 
 ## 3. Review and proof
 

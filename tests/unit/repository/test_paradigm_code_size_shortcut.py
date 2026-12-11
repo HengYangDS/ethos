@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 
 import ethos.repository.paradigm.size as size_module
+from ethos.contracts.paradigm.declaration import Language
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.report import repository_paradigm_report
 from ethos.repository.paradigm.size import code_size_gaps
@@ -94,6 +95,17 @@ def test_a_lexer_file_under_the_ceiling_passes(tmp_path: Path) -> None:
     """A lexer language whose physical lines fit the ceiling is not measured and passes."""
     under = "".join(f"var v{index} = {index}\n" for index in range(_CEILING - 1))
     assert paradigm_report(tmp_path, {**CONFORMING, _GO: under})["required_gaps"] == []
+
+
+def test_a_lexer_the_measure_cannot_load_is_reported_at_any_size(tmp_path: Path) -> None:
+    """A lexer name Pygments cannot load is a gap for a small file, as the measure makes it."""
+    paradigm = load_repository_paradigm()
+    unknown = Language(id="go", suffixes=(".go",), measure="lexer", lexer="no-such-lexer")
+    unloadable = paradigm.model_copy(update={"language": (unknown,)})
+    (tmp_path / _GO).parent.mkdir(parents=True)
+    (tmp_path / _GO).write_text("var v = 1\n", encoding="utf-8")
+    gaps = code_size_gaps(unloadable, tmp_path, (_GO,), _CEILING)
+    assert [gap.carrier for gap in gaps] == [_GO]
 
 
 def test_a_lexer_file_over_the_ceiling_is_reported(tmp_path: Path) -> None:

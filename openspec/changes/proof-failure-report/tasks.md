@@ -19,4 +19,4 @@
 
 - [x] Have the whole change read by a reviewer that has not seen it, and answer each finding in code or
   in this design.
-- Prove the lane head with `ethos prove --execute --full --json`.
+- Prove the archived head with a full proof before landing.

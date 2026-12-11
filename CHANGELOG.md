@@ -29,6 +29,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   reported as a missing OpenSpec CLI, because the OpenSpec adapter catches the resolver's refusal
   as a `ValueError`. The entry names the cause, the mechanism and the workaround; the repair is
   separate work.
+- A known-defect entry is added: a Work Lane ref deletion can be refused with
+  `git_effect_cas_rejected` while the ref never moved, because that one code names every nonzero
+  exit of the native ref transaction and one unreadable intent file in the directory every lane
+  shares refuses an unrelated deletion. The entry names both carriers, what was reproduced and the
+  workaround; the repair is separate work.
 - The repository paradigm no longer restricts which license a governed repository grants. It
   names the license by one declared SPDX expression of SPDX License List or `LicenseRef-`
   identifiers, the `license` of `[project]` in `pyproject.toml`, else of `package.json`, else

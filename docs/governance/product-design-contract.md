@@ -11,10 +11,12 @@ relations:
 Purpose: own ETHOS product meaning, semantic roots, authority boundaries, and the invariants every
 implementation and projection must preserve.
 
-Two pages carry the parts of this contract that a reader needs for one task: the [Adoption
-Contract](adoption-contract.md) owns bindings, configuration boundaries and the first hour of
-adopting a repository, and the [Recovery Contract](recovery-contract.md) owns runtime and state
-authority and bounded maintainer recovery.
+Two pages carry the parts of this contract that a reader needs for one task, and each section on
+them keeps the scope it had here. The [Adoption Contract](adoption-contract.md) owns bindings and
+proof selection, configuration boundaries, the public product surface and the first hour of adopting
+a repository. The [Recovery Contract](recovery-contract.md) owns runtime, state and dependency
+supply authority, bounded maintainer recovery and which changes are material enough to need an
+official Change.
 
 See also: [Kernel Model](../concepts/kernel-model.md),
 [ETHOS source Terminal Governance Product Design](../plans/terminal-governance-product-design.md "source-only"),

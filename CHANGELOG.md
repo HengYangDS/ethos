@@ -63,6 +63,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   that keeps only its branch and an expired lease); two Markdown list fixes that change the
   rendering; a readiness tier that may run one gate per CPU outside any ticket; and a gate that a
   starter rule requires but a proof leaves out without saying so.
+- The product design contract is split by reader task. The Adoption Contract
+  (`docs/governance/adoption-contract.md`) and the Recovery Contract
+  (`docs/governance/recovery-contract.md`) carry, word for word, the sections that adopting a
+  repository and recovering its runtime read; the contract keeps the rest under its path and
+  anchors, and all three pages wrap at 100 columns. `ethos status` names the new pages as the
+  sources of the `adoption` and `recovery` reader roles, with the same section names, and the wheel
+  and the sdist ship them.
 
 ### Removed
 

@@ -1,11 +1,15 @@
 """Bind a refused quality axis to the subjects its evidence did not claim."""
 
 import json
+from typing import TYPE_CHECKING
 
 from ethos.repository.policy.quality.obligations import quality_obligation_detail
 from ethos.repository.policy.quality.obligations import quality_obligation_gaps
-from ethos.result import _INLINE_ENTRY_BYTES
-from ethos.result import _size
+from ethos.result import EthosResult
+from ethos.result import apply_payload_budget
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_an_unproven_axis_names_the_subjects_its_evidence_left_unclaimed() -> None:
@@ -141,7 +145,7 @@ def test_every_declared_subject_claimed_carries_no_detail() -> None:
     assert quality_obligation_gaps(policy, (observed,), source_tree=tree) == ()
 
 
-def test_a_second_refused_axis_keeps_the_detail_under_the_inline_limit() -> None:
+def test_a_second_refused_axis_keeps_the_detail_under_the_inline_limit(tmp_path: Path) -> None:
     """Two refused axes with long subjects must not push the detail into a side payload."""
     tree = "a" * 40
     reference = "ethos.adapters.gates.code_quality:behavior_report"
@@ -173,10 +177,22 @@ def test_a_second_refused_axis_keeps_the_detail_under_the_inline_limit() -> None
             {"gate": "primary", "providers": [{"provider": reference, "report": report}]}
         ),
     }
-
     detail = quality_obligation_detail(policy, (observed,), source_tree=tree)
     assert set(detail) == set(axes)
-    assert _size(detail) <= _INLINE_ENTRY_BYTES
     for axis, entry in detail.items():
         assert entry["unclaimed_count"] == len(subjects)
         assert entry["unclaimed"], f"{axis} sample must not be empty"
+
+    # The detail travels as one `data` entry; `apply_payload_budget` keeps it inline only while it
+    # fits, and the whole point is that it does. Padding makes the overall result exceed the
+    # budget, so the entry-level decision is what this asserts.
+    blocked = EthosResult(
+        command="prove",
+        verdict="block",
+        state="gapped",
+        required_gaps=("quality_obligation_unproven:behavior",),
+        data={"quality_obligation_detail": detail, "padding": "p" * 20_000},
+    )
+    bounded = apply_payload_budget(blocked, root=tmp_path)
+    assert "quality_obligation_detail" in bounded.data
+    assert "quality_obligation_detail" not in (bounded.bound or {}).get("moved", [])

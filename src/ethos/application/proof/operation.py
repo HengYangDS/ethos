@@ -500,7 +500,9 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
                 data={
                     **stop.data,
                     "openspec_lifecycle": openspec_lifecycle,
+                    # `changed_paths` is the resolved scope; `executed` says whether the gates ran.
                     "changed_paths": list(changed_paths),
+                    "executed": options.execute,
                 }
             ),
             repo,

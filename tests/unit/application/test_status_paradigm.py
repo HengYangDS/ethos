@@ -1,17 +1,18 @@
 """`ethos status` carries the repository paradigm's verdict, required gaps and reported gaps."""
 
 import json
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
+from typing import cast
 
 from ethos.application.inspection import inspect_repository
 from ethos.domain.status import audit_for_root
-from ethos.result import EthosResult, apply_payload_budget, expand_result
-from tests.support.governed_repository import (
-    commit_fixture,
-    git,
-    start_adopted_candidate,
-    write_test_profile,
-)
+from ethos.result import EthosResult
+from ethos.result import apply_payload_budget
+from ethos.result import expand_result
+from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import git
+from tests.support.governed_repository import start_adopted_candidate
+from tests.support.governed_repository import write_test_profile
 
 if TYPE_CHECKING:
     from pathlib import Path

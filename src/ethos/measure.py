@@ -90,6 +90,11 @@ def layout_invariant_code_tokens(source: str) -> int:
     )
 
 
+def require_lexer(lexer: str) -> None:
+    """Refuse a lexer that Pygments cannot load, raising what the lexed measure would raise."""
+    get_lexer_by_name(lexer)
+
+
 @lru_cache(maxsize=4_096)
 def lexed_effective_lines(source: str, lexer: str) -> int:
     """Count physical lines that hold a token which is not whitespace, comment or documentation."""

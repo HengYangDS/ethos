@@ -317,8 +317,9 @@ def test_a_timeout_reports_its_bound_whatever_the_interpreter_reports(
 def test_nested_scope_cancels_all_registered_groups_with_one_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An outer deadline cannot strand later groups while the first consumes its grace."""
+    """One interrupt spends one grace for every owned group, not one grace for each."""
     count = 3
+    budget = tmp_path / "cancellation-seconds"
     source_root = str(Path(process_adapter.__file__).resolve().parents[2])
     native_communicate = subprocess.Popen.communicate
     with ExitStack() as resources:
@@ -337,18 +338,29 @@ def test_nested_scope_cancels_all_registered_groups_with_one_budget(
         launch = (
             "import sys; from pathlib import Path; from types import SimpleNamespace; "
             "from concurrent.futures import ThreadPoolExecutor, wait; "
-            "from contextvars import copy_context; "
+            "from contextvars import copy_context; from time import monotonic; "
             f"sys.path.insert(0, {source_root!r}); "
             "from ethos.adapters.process import command_scope, run_command; from ethos import cli\n"
+            "marks={}\n"
             "def app(_):\n"
-            f"    with ThreadPoolExecutor(max_workers={count}) as pool, command_scope():\n"
-            f"        futures=[pool.submit(copy_context().run, run_command, Path.cwd(), c, "
-            f"timeout=10) for c in {commands!r}]\n"
+            f"    with ThreadPoolExecutor(max_workers={count}) as pool:\n"
+            "        try:\n"
+            "            with command_scope():\n"
+            "                try:\n"
+            f"                    futures=[pool.submit(copy_context().run, run_command, "
+            f"Path.cwd(), c, timeout=10) for c in {commands!r}]\n"
             # A bounded poll, not a blocking result(): an interrupt that a pool thread received
             # reaches this main thread at its next wake-up instead of when the pool finishes.
-            "        while not all(future.done() for future in futures): "
+            "                    while not all(future.done() for future in futures): "
             "wait(futures, timeout=0.05)\n"
-            "        for future in futures: future.result()\n"
+            "                    for future in futures: future.result()\n"
+            "                except BaseException:\n"
+            "                    marks['interrupted']=monotonic(); raise\n"
+            "        except BaseException:\n"
+            "            marks['cancelled']=monotonic(); raise\n"
+            "        finally:\n"
+            f"            Path({str(budget)!r}).write_text("
+            "str(marks['cancelled']-marks['interrupted']))\n"
             "application=SimpleNamespace(run_application=app)\n"
             "native_import=cli.import_module\n"
             "cli.import_module=lambda name: application if "
@@ -362,15 +374,18 @@ def test_nested_scope_cancels_all_registered_groups_with_one_budget(
                 connection.settimeout(seconds("tool"))
                 assert connection.recv(1) == b"R"
                 connections.append(connection)
+            # The groups ignore SIGINT, so only this scope's own cancellation can end them; the
+            # caller observes it without a deadline that could kill the scope mid-cleanup.
+            os.kill(process.pid, signal.SIGINT)
             return native_communicate(process, *args, **kwargs)
 
         monkeypatch.setattr(subprocess.Popen, "communicate", ready)
         try:
-            with pytest.raises(subprocess.TimeoutExpired):
-                process_adapter.run_command(
-                    tmp_path, (sys.executable, "-B", "-I", "-c", launch), timeout=0.1
-                )
+            process_adapter.run_command(
+                tmp_path, (sys.executable, "-B", "-I", "-c", launch), timeout=seconds("tool")
+            )
             assert all(connection.recv(1) == b"" for connection in connections)
+            assert float(budget.read_text()) < 1.0
         finally:
             for marker in markers:
                 if marker.exists():

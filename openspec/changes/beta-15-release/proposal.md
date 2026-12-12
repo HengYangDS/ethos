@@ -18,16 +18,22 @@ landed in this release deletes them in the release that ships their repairs.
 ## What Changes
 
 - `VERSION` moves to `0.2.0-beta.15`.
-- `[Unreleased]` becomes the `0.2.0-beta.15` entry, completed from the census: the ten missing
-  changes are stated (an interrupt reaching a running proof, a foreign descriptor no longer
+- `[Unreleased]` becomes the `0.2.0-beta.15` entry, completed from the census: nine of the ten
+  missing changes are stated (an interrupt reaching a running proof, a foreign descriptor no longer
   deferring reclamation, a failed gate's own message in the cause record, the detail of an
   unproven quality obligation, the README index ceiling as a parameter, the two new `bound` fields,
-  the formed starter's version and lock, the adopters' CI model pin, the raised runtime dependency
-  floors and the `css-what` advisory override), the nine flagged lines are corrected, and the
-  peer-history line moves from `[0.2.0-beta.13]`, where a commit after that tag wrote it, to this
-  entry.
-- **BREAKING** is marked on the docs line: the agent-guidance payload no longer carries `sections`,
-  as its own Change states.
+  the formed starter's version and lock, the raised runtime dependency floors and the `css-what`
+  advisory override), and the tenth, the adopters' CI model pin, leaves with its revert (design
+  decision 7). The nine flagged lines are corrected, and the peer-history line moves from
+  `[0.2.0-beta.13]`, where a commit after that tag wrote it, to this entry.
+- **BREAKING** is marked on two Removed lines: the agent-guidance payload no longer carries
+  `sections`, as its own Change states, and the docs registry result no longer carries
+  `unindexed_plans`.
+- The publication step of the GitHub release build passes `--version-file VERSION` to the asset
+  assembler, which no longer accepts `--tag`; on `dev` the step passed neither option, so a tagged
+  release could not publish (design decision 6).
+- The CI model that adopters render their workflows from keeps the `jdx/mise-action` pin of
+  0.2.0-beta.14 (design decision 7).
 - `.ethos/release.toml` records `[release.upgrade_from]` as `ethos lane upgrade-from` derives it
   after the commit that moves `VERSION`.
 - Under `defects/`, the three closed entries are deleted and named in the entry; the entries still
@@ -46,6 +52,9 @@ None. A release entry changes no requirement, so `.openspec.yaml` sets `skip_spe
 
 ## Impact
 
-`VERSION`, `CHANGELOG.md`, `.ethos/release.toml` and `defects/`. No product code and no gate row.
+`VERSION`, `CHANGELOG.md`, `.ethos/release.toml` and `defects/`; the asset assembler
+`tools/ci/delivery/release_assets.py`, the pipeline declaration `.config/ci/pipeline.cue` with its
+projection `.github/workflows/ci.yml`, and one test; and one line of the shipped CI model
+`.config/ci/verification.cue`, back to its 0.2.0-beta.14 bytes. No gate row and no requirement.
 Out of scope: `full-proof-readiness`, which has not landed and whose session asked that the release
 be cut without it; dispatching a release rehearsal (`release-rehearsal-arming` holds that rule).

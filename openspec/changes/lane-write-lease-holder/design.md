@@ -53,7 +53,7 @@ the platform's process table: `ps eww` on macOS, `/proc/<pid>/environ` on Linux)
 The result is `(runtime, session_id)` plus the anchor's pid and start time as
 evidence. Application processes above the harness (the desktop app) are never
 the anchor, because all sessions share them.
-The anchor must be a declared runtime by its executable name _and_ carry its
+The anchor must both be a declared runtime by its executable name and carry its
 marker: a shell can export the marker into its own environment, and only the
 executable identity keeps that export out of the anchor. A caller that runs a
 copy of a runtime's binary under that runtime's name, with a forged marker,

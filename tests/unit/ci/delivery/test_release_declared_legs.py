@@ -37,25 +37,43 @@ def test_the_command_line_takes_the_declared_hosts():
         release_assets.declared_hosts("linux-x64,linux-x64")
 
 
+_EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}")
+
+
 def _workflow_jobs() -> dict:
     return yaml.safe_load((_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
 
 
-def test_the_release_legs_run_the_declared_hosts():
-    """No leg tolerates a failure, and the matrix runs the declared hosts and no other."""
-    platforms = _workflow_jobs()["release-platforms"]
-    matrix = platforms["strategy"]["matrix"]
-    assert "continue-on-error" not in platforms
-    assert not [step for step in platforms["steps"] if "continue-on-error" in step]
-    assert set(matrix["host"]) == {leg["host"] for leg in matrix["include"]} == HOSTS
+def _assembler_arguments(run: str) -> tuple[list[str], dict[str, str]]:
+    """Split a step's command after the script path, each `${{ … }}` one opaque word."""
+    expressions: dict[str, str] = {}
+
+    def opaque(match: re.Match[str]) -> str:
+        word = f"@expression-{len(expressions)}@"
+        expressions[word] = match.group(1).strip()
+        return word
+
+    words = shlex.split(_EXPRESSION.sub(opaque, run))
+    return words[words.index("tools/ci/delivery/release_assets.py") + 1 :], expressions
+
+
+@pytest.mark.parametrize("job", ["release-platforms", "rehearsal-platforms"])
+def test_the_legs_run_each_declared_host_once(job):
+    """No leg tolerates a failure, and the matrix runs every declared host once and no other."""
+    legs = _workflow_jobs()[job]
+    matrix = legs["strategy"]["matrix"]
+    assert "continue-on-error" not in legs
+    assert not [step for step in legs["steps"] if "continue-on-error" in step]
+    included = sorted(leg["host"] for leg in matrix["include"])
+    assert sorted(matrix["host"]) == included == sorted(HOSTS)
 
 
 def test_every_step_that_runs_the_assembler_satisfies_its_command_line():
     """A step that drops or narrows an option of the assembler fails here.
 
     Each step parses with the assembler's own command line and names the declared version file,
-    its job's head and the declared hosts. The publication runs the tag's assembler with main's
-    workflow; this test reads the two at one commit.
+    its job's head as a workflow expression and the declared hosts. The publication runs the tag's
+    assembler with main's workflow; this test reads the two at one commit.
     """
     heads = {"release-publish": "inputs.release_head", "rehearsal-assets": "github.sha"}
     version_file = Path(load_repository_paradigm().release.version_file)
@@ -68,8 +86,11 @@ def test_every_step_that_runs_the_assembler_satisfies_its_command_line():
     assert sorted(name for name, _ in runs) == sorted(heads)
     for name, run in runs:
         assert "\n" not in run.strip(), name
-        words = shlex.split(re.sub(r"\$\{\{\s*([^}]*?)\s*\}\}", r"\1", run))
-        script = words.index("tools/ci/delivery/release_assets.py")
-        options = release_assets.parser().parse_args(words[script + 1 :])
-        assert (options.version_file, options.expect_head) == (version_file, heads[name]), name
+        arguments, expressions = _assembler_arguments(run)
+        try:
+            options = release_assets.parser().parse_args(arguments)
+        except SystemExit:
+            pytest.fail(f"{name}: the assembler refuses the step's arguments")
+        assert options.version_file == version_file, name
+        assert expressions.get(options.expect_head) == heads[name], name
         assert release_assets.declared_hosts(options.hosts) == HOSTS, name

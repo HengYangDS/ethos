@@ -72,7 +72,7 @@ def _no_command_output(
 
 # What every case and its children inherit, set once before xdist starts its workers: hidden Git
 # configuration with the isolation entries, no prompt, bytecode only under a named prefix,
-# absolute tool supplies, no inherited actor and the interrupt dispositions of an interactive start.
+# absolute tool supplies, no inherited actor and the interpreter's own SIGINT handler.
 for _name in [
     key for key in os.environ if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
 ]:
@@ -88,16 +88,13 @@ os.environ.update(
     }
 )
 os.environ.pop("ETHOS_ACTOR", None)
-# An asynchronous job of a shell without job control starts with SIGINT ignored, and an ignore
-# survives exec into every worker. The product honours it, so the cases that deliver SIGINT or
-# SIGTERM would see it discarded. Only an ignore is reset; the workers then inherit the default and
-# their interpreters install `default_int_handler` themselves.
-for _signum, _handler in (
-    (signal.SIGINT, signal.default_int_handler),
-    (signal.SIGTERM, signal.SIG_DFL),
-):
-    if signal.getsignal(_signum) is signal.SIG_IGN:
-        signal.signal(_signum, _handler)
+# An asynchronous job of a shell without job control starts with SIGINT ignored. CPython keeps an
+# inherited ignore instead of installing `default_int_handler`, the ignore survives exec into every
+# worker, and the product honours it, so the cases that deliver SIGINT would see it discarded. The
+# interpreter's own handler replaces an ignore and nothing else; a worker then inherits the default
+# and installs `default_int_handler` itself.
+if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:
+    signal.signal(signal.SIGINT, signal.default_int_handler)
 if _cache := os.environ.get("UV_CACHE_DIR"):
     os.environ["UV_CACHE_DIR"] = str((_REPO_ROOT / _cache).resolve())
 if "ETHOS_NODE_PACKAGE_SUPPLY" not in os.environ:

@@ -85,21 +85,19 @@ def test_a_marked_case_reads_the_host():
 """
 
 
-# Started the way an asynchronous job of a shell without job control is: both interrupts ignored,
-# an ignore that survives the exec into pytest and from there into every worker.
+# Started the way an asynchronous job of a shell without job control is: SIGINT ignored, an ignore
+# that survives the exec into pytest and from there into every worker.
 _IGNORING_START = (
     "import os, signal, sys\n"
-    "for signum in (signal.SIGINT, signal.SIGTERM):\n"
-    "    signal.signal(signum, signal.SIG_IGN)\n"
+    "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
     "os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
 )
-_DISPOSITIONS = """\
+_DISPOSITION = """\
 import signal
 
 
-def test_the_case_sees_an_interactive_start():
+def test_the_case_sees_the_interpreters_own_handler():
     assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
-    assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
 """
 
 
@@ -113,8 +111,8 @@ def _run_native_pytest(
 ) -> subprocess.CompletedProcess[str]:
     """Run isolated cases under ETHOS's own pytest carrier.
 
-    `suite` loads this repository's own `conftest.py` as a plugin, as the suite's cases see it;
-    `launch` is the interpreter arguments placed before `-m pytest`.
+    `suite` writes the case directory's `conftest.py` to load this repository's own as a plugin, as
+    the suite's cases see it; `launch` is the interpreter arguments placed before `-m pytest`.
     """
     if suite:
         (tmp_path / "conftest.py").write_text(
@@ -143,7 +141,7 @@ def _run_native_pytest(
             "PYTEST_ADDOPTS",
             "PYTEST_XDIST_WORKER",
             "PYTEST_XDIST_AUTO_NUM_WORKERS",
-            *(() if suite else ("PYTHONPATH",)),
+            "PYTHONPATH",
         ),
     )
 
@@ -354,20 +352,28 @@ def test_the_marker_is_the_only_difference_from_the_stub(tmp_path: Path) -> None
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_a_run_started_with_interrupts_ignored_delivers_them_to_its_cases(tmp_path: Path) -> None:
-    """The suite resets an inherited ignore, so a case's verdict does not depend on its start.
+@pytest.mark.parametrize(
+    ("suite", "workers"),
+    [(True, 0), (True, 1), (False, 0)],
+    ids=["controller", "worker", "without-the-suite"],
+)
+def test_a_run_started_with_sigint_ignored_delivers_it_to_its_cases(
+    tmp_path: Path, *, suite: bool, workers: int
+) -> None:
+    """The suite restores an inherited SIGINT ignore, so those cases do not depend on their start.
 
-    Without the reset, the cases that deliver `SIGINT` to their own process see it discarded when
-    the run is an asynchronous job of a non-interactive shell. One worker, the path the gate
-    takes: the controller resets the ignore before xdist starts it, so the worker inherits the
-    default and its interpreter installs `default_int_handler`.
+    Without it, the cases that deliver `SIGINT` to their own process see it discarded when the run
+    is an asynchronous job of a non-interactive shell. Without workers the controller runs the
+    case itself; with one, the path the gate takes, the worker inherits what the controller
+    restored. The run without the suite's `conftest.py` is the control: the ignore reaches the case
+    and fails it, so the other two are not passing by accident.
     """
-    case = tmp_path / "test_dispositions.py"
-    case.write_text(_DISPOSITIONS, encoding="utf-8")
+    case = tmp_path / "test_disposition.py"
+    case.write_text(_DISPOSITION, encoding="utf-8")
     result = _run_native_pytest(
-        tmp_path, case, workers=1, suite=True, launch=("-c", _IGNORING_START)
+        tmp_path, case, workers=workers, suite=suite, launch=("-c", _IGNORING_START)
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode == (0 if suite else 1), result.stdout + result.stderr
 
 
 def test_hypothesis_runs_the_reproducible_proof_profile(pytestconfig: pytest.Config) -> None:

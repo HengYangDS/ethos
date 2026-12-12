@@ -374,9 +374,15 @@ def _visible_state_gaps(
 
 
 def requires_reader_guidance(entry: dict[str, Any]) -> bool:
-    """Return whether a canonical document needs title and visible reader guidance."""
+    """Return whether a current document needs title and visible reader guidance.
+
+    `active` stays beside the lifecycle state while the departing values are reported, so a page
+    that has not migrated keeps the checks it had; the step that removes the departing rows
+    narrows this to the lifecycle state.
+    """
     return (
-        entry.get("state", "") == "canonical" and entry.get("role", "") not in OBSERVATIONAL_ROLES
+        entry.get("state", "") in {"canonical", "active"}
+        and entry.get("role", "") not in OBSERVATIONAL_ROLES
     )
 
 

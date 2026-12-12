@@ -122,7 +122,9 @@ def _projection_gaps(
             relations = entry.get("relations", {})
             projection = relations.get("projects", [])
             targets = projection if isinstance(projection, list) else [projection]
-            if entry.get("state") != "canonical" or not any(
+            # `active` stays admitted while the departing values are reported, so a repository
+            # that has not migrated its projections keeps the verdict it had.
+            if entry.get("state") not in {"canonical", "active"} or not any(
                 target.endswith(owner_target) for target in targets
             ):
                 gaps.append(f"design_projection_front_matter_invalid:{relative}")

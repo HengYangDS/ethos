@@ -112,6 +112,36 @@ def test_design_integrity_uses_supplied_tracked_documents_as_authority(
     assert "docs/rogue.md" not in report["references"]
 
 
+@pytest.mark.parametrize(
+    ("state", "gaps"),
+    [
+        ("canonical", []),
+        ("active", []),
+        ("archived", ["design_projection_missing:docs/concepts/kernel-model.md"]),
+    ],
+)
+def test_a_projection_keeps_its_verdict_while_its_state_is_admitted(
+    tmp_path: Path, state: str, gaps: list[str]
+) -> None:
+    """`active` stays admitted beside the lifecycle state; leaving both is refused.
+
+    An archived page is no current document, so the registry does not carry it and the projection
+    reads as missing rather than malformed. Both are refusals.
+    """
+    for relative in DESIGN_DOCUMENTS:
+        destination = tmp_path / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, destination)
+    projection = tmp_path / "docs/concepts/kernel-model.md"
+    text = projection.read_text(encoding="utf-8")
+    projection.write_text(re.sub(r"(?m)^state: \S+$", f"state: {state}", text, count=1))
+
+    report = design_integrity_report(tmp_path, tracked_documents=DESIGN_DOCUMENTS)
+
+    assert report["required_gaps"] == gaps
+    assert report["verdict"] == ("block" if gaps else "pass")
+
+
 def test_system_axioms_do_not_inherit_docs_only_comment_syntax(tmp_path: Path) -> None:
     """The title-first docs carrier cannot silently weaken axiom derivation."""
     for relative in DESIGN_DOCUMENTS:

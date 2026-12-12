@@ -63,9 +63,14 @@ def _generated_tree_gap(outputs: dict[str, str], foundation: dict[str, str]) -> 
     return "", ""
 
 
+# The command that writes the Python module's lock, which the starter runs and evolution names.
+LOCK_COMMAND = ("uv", "lock")
+
+
 def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, str]:
     """Run only the locked native uv initializer with fixed inert flags."""
     arguments = (
+        "uv",
         "init",
         "--lib",
         "--name",
@@ -98,7 +103,7 @@ def _run_uv(candidate: Path, arguments: tuple[str, ...], failed: str) -> tuple[s
     try:
         result = run_command(
             candidate,
-            (sys.executable, *PYTHON_FLAGS, "-m", "uv", *arguments),
+            (sys.executable, *PYTHON_FLAGS, "-m", *arguments),
             timeout=seconds("tool"),
             env={"UV_NO_CACHE": "1"},
             remove_env=("VIRTUAL_ENV",),
@@ -137,7 +142,7 @@ def _align_version_source(candidate: Path) -> tuple[str, str]:
     manifest.write_text(aligned, encoding="utf-8", newline="\n")
     return _run_uv(
         candidate,
-        ("lock", "--offline", "--no-python-downloads", "--no-config"),
+        (*LOCK_COMMAND, "--offline", "--no-python-downloads", "--no-config"),
         "starter_lock_exit_nonzero",
     )
 

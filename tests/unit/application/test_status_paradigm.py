@@ -83,6 +83,7 @@ def test_a_blocking_change_selection_precedes_the_paradigm_repair(tmp_path: Path
     assert (
         "openspec_active_change_ambiguous:fixture-change,second-change" in before["required_gaps"]
     )
+    assert before["verdict"] == "block"
     assert (before["next_action"], before["user_decision_required"]) == (
         "openspec list --json",
         True,

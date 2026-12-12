@@ -74,10 +74,9 @@ only that class of file is now measured instead of refused. Under DR-0029 this i
 fix that removes a false gap; it adds none. A test holds every declared measure to the rule.
 
 **The paradigm's repair is the next step only when nothing before it has its own.** A pending
-closeout comes first, since the candidate may carry the repair. A Work Lane whose resolution blocks
-with a step of its own, such as choosing among active Changes, keeps that step: the repair applies
-through prewrite, which needs the very selection, and it is no decision for a person (independent
-review, F1). A blocking resolution with no step leaves the repair named.
+closeout comes first, since the candidate may carry the repair. The repair applies through
+prewrite, which refuses while a Work Lane's resolution does not pass, so such a lane keeps the
+step it had before this report, such as choosing among active Changes (independent review, F1).
 
 ## Risks / Trade-offs
 

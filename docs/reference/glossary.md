@@ -15,7 +15,7 @@ outputs.
 
 Canonical owner: [Product Design Contract](../governance/product-design-contract.md#semantic-kernel).
 
-See also: [Command Plane](command-plane.md), [Kernel Model](../concepts/kernel-model.md),
+See also: [Command Plane](command-plane.md), [Kernel Model](../architecture/kernel-model.md),
 and [Docs Registry](../governance/docs-registry.md).
 
 ## Command Plane

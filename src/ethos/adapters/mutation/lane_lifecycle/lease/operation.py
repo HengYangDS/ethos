@@ -4,7 +4,7 @@ import sqlite3
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_actor
-from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.decision import admission_decision
@@ -139,11 +139,8 @@ def _lease_operation_gaps(
     )
     if lease_state not in {"missing", "unknown"} and expected != actual:
         gaps.append(f"lease_generation_stale:{request.branch}")
-    actor = process_actor()
-    if request.apply and actor != request.holder_ref:
-        gaps.append("lease_actor_mismatch")
-    if request.apply and (contradiction := declared_identity_gap(request.holder_ref)):
-        gaps.append(contradiction)
+    if request.apply:
+        gaps.extend(holder_gaps(observed))
     if request.operation == "transfer" and not request.target_holder_ref:
         gaps.append("target_holder_ref_required")
     if request.operation == "resume" and request.contrary_decision:

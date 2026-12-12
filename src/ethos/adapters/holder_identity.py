@@ -2,10 +2,13 @@
 
 Every tool call of an agent session runs in a shell below that session's harness process. The
 harness carries its session marker in its own environment, and a child cannot alter its parent's,
-so the nearest ancestor whose executable is a declared agent runtime is evidence no caller can
-mint: an inherited variable, a copied label or an exported marker in the caller's own shell is
-never consulted. A platform without a process-table reader yields no identity, and admission
-treats that as a weaker basis rather than as a match.
+so the nearest ancestor whose executable is a declared agent runtime is evidence the caller's own
+environment cannot mint: an inherited variable, a copied label or an exported marker in the
+caller's own shell is never consulted. A caller that runs a copy of a runtime's binary under that
+runtime's name, with a forged marker, can still become its own ancestor and present the session
+the marker names; that same-user boundary is stated in the Change's Non-Goals. A platform without
+a process-table reader yields no identity, and admission treats that as a weaker basis rather
+than as a match.
 """
 
 import os
@@ -13,17 +16,15 @@ import pathlib
 import re
 import subprocess
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import UTC
 from datetime import datetime
-from typing import TYPE_CHECKING
 
+from ethos.adapters.actor import process_actor
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
 
 # The agent runtimes this module recognises, by the accounting name the process table reports and
 # the variable that runtime sets in its own environment. A copy of a runtime binary with a forged
@@ -35,6 +36,7 @@ _PS_TIMEOUT_SECONDS = 10
 _PS_COMMAND = ("ps", "eww", "-axo", "pid=,ppid=,lstart=,ucomm=,command=")
 _PS_ENVIRONMENT = {"LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
 # `ps` pads the start time into fixed columns and the accounting name into sixteen.
+_PS_ENTRY = re.compile(r"^([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S+)$")
 _PS_LINE = re.compile(
     r"^\s*(\d+)\s+(\d+)\s+([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S+)\s+(.*)$"
 )
@@ -148,6 +150,93 @@ def declared_identity_gap(holder_ref: str) -> str:
     if ref.opaque_id == identity.session_id:
         return ""
     return f"lease_holder_ref_contradicts_derived_identity:{ref.serialize()}"
+
+
+def self_identity_gaps(declared_ref: str, branch: str) -> tuple[str, ...]:
+    """Return the gaps that keep this process from acting as the declared holder ref on `branch`.
+
+    The declared actor must name the ref, as before; where the caller's lineage carries a derived
+    identity, the ref must also not name another session than that lineage's own.
+    """
+    gaps = [] if process_actor() == declared_ref else [f"lease_holder_mismatch:{branch}"]
+    if contradiction := declared_identity_gap(declared_ref):
+        gaps.append(contradiction)
+    return tuple(gaps)
+
+
+def holder_gaps(
+    lease: Mapping[str, object],
+    *,
+    branch: str = "",
+    actor: str | None = None,
+    identity: HolderIdentity | None = None,
+) -> tuple[str, ...]:
+    """Return the gaps that keep this caller from writing the Lease's lane.
+
+    The declared actor must name the holder, as before, but that label is no longer enough:
+    where the caller's lineage carries a derived identity, the Lease must record a binding and
+    that binding must name the caller's own session. A Lease without one is refused outright;
+    recovery is the holder's `lane lease rebind --authorize --apply` or an authorized takeover.
+    A platform without an ancestry source keeps only the declared comparison.
+    """
+    observed = holder_identity() if identity is None else identity
+    branch = branch or str(lease.get("lane_ref") or "")
+    declared = process_actor() if actor is None else actor
+    matched = bool(declared) and declared == lease.get("holder_ref")
+    gaps = [] if matched else [f"lease_holder_mismatch:{branch}"]
+    if observed.derived:
+        binding = lease.get("holder_binding")
+        if not isinstance(binding, Mapping):
+            gaps.append(f"lease_binding_missing:{branch}")
+        elif (str(binding.get("runtime") or ""), str(binding.get("session_id") or "")) != (
+            observed.runtime,
+            observed.session_id,
+        ):
+            gaps.append(f"lease_holder_mismatch:{branch}")
+    return tuple(dict.fromkeys(gaps))
+
+
+def identity_holds(identity: HolderIdentity) -> bool:
+    """Return whether the anchor that minted `identity` is still the same live process.
+
+    One process's own entry is read, so a long-lived caller can check its identity on every
+    call: a restarted session leaves a dead or reused anchor, and a marker exported later does
+    not move it.
+    """
+    if not identity.derived:
+        return True
+    entry = _process_entry(identity.control_pid)
+    return bool(
+        entry and entry.started == identity.control_started_at and entry.name == identity.runtime
+    )
+
+
+def _process_entry(pid: int) -> ProcessEntry | None:
+    """Read one process's entry from the platform's own table; none when it cannot."""
+    if sys.platform == "darwin":
+        return _darwin_entry(pid)
+    if sys.platform.startswith("linux"):
+        return _linux_entry(pid)
+    return None
+
+
+def _darwin_entry(pid: int) -> ProcessEntry | None:
+    command = ("ps", "-o", "lstart=,ucomm=", "-p", str(pid))
+    try:
+        completed = subprocess.run(
+            command,
+            env=_PS_ENVIRONMENT,
+            capture_output=True,
+            check=False,
+            timeout=_PS_TIMEOUT_SECONDS,
+        )
+    except OSError, subprocess.SubprocessError:
+        return None
+    text = completed.stdout.decode(errors="replace").strip()
+    match = _PS_ENTRY.match(text)
+    if not match:
+        return None
+    return ProcessEntry(pid=pid, parent=0, started=match.group(1), name=match.group(2))
 
 
 def native_lineage() -> Mapping[int, ProcessEntry]:

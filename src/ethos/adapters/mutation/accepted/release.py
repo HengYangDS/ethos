@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 from filelock import FileLock
 from filelock import Timeout
 
-from ethos.adapters.actor import process_actor
 from ethos.adapters.actor import process_issuer
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.mutation.accepted._selection import ReleaseSelection
 from ethos.adapters.mutation.proof import proof_for_repository_transition
 from ethos.adapters.mutation.proof_validation import plan_from_statement
@@ -84,10 +84,8 @@ def _observe(
             "release_lane_birth_mismatch",
         )
         require(lease.get("lease_state") == "valid", "release_live_lease_required")
-        require(
-            lease.get("holder_ref") == process_actor(),
-            "lease_actor_mismatch",
-        )
+        identity_gaps = holder_gaps(lease)
+        require(not identity_gaps, *identity_gaps)
     gaps = (
         release_checkout_gaps(root, head, base=selection.base)
         + hook_runtime_binding(root)["required_gaps"]

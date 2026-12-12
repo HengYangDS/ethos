@@ -159,7 +159,8 @@ def _assert_archived_land_readiness(
         before = git(fixture.candidate, "rev-parse", "HEAD")
         monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:wrong-holder")
         payload = _land(fixture.worktree)
-        assert payload["required_gaps"] == ["lease_actor_mismatch"]
+        branch = git(fixture.worktree, "branch", "--show-current")
+        assert payload["required_gaps"] == [f"lease_holder_mismatch:{branch}"]
         assert git(fixture.candidate, "rev-parse", "HEAD") == before
         return
     if claim == LAND_CASES[8]:

@@ -420,6 +420,8 @@ def _candidate_cas(
 
 def _candidate_admission_gap(error: Exception) -> str:
     gap = str(error)
+    if gap.partition(":")[0] in {"lease_holder_mismatch", "lease_binding_missing"}:
+        return gap
     return (
         gap
         if gap
@@ -429,7 +431,6 @@ def _candidate_admission_gap(error: Exception) -> str:
             "git_effect_plan_prestate_mismatch",
             "git_effect_plan_prestate_stale",
             "git_effect_repository_identity_mismatch",
-            "lease_actor_mismatch",
             "proof_attestation_authority_binding_mismatch",
         }
         else "candidate_update_failed"

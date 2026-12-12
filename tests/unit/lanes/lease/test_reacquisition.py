@@ -61,7 +61,6 @@ def test_reacquire_records_the_minted_binding(tmp_path, monkeypatch):
     repo, target = _unleased_dirty_lane(tmp_path)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: BINDING)
-    monkeypatch.setattr(lease_acquisition, "declared_identity_gap", lambda _ref: "")
     planned = _reacquire(repo, target)
     applied = _reacquire(repo, target, **_reacquire_arguments(planned))
     observed = lease_projection.observe_lease(state_database(repo), "work/retained")
@@ -74,7 +73,7 @@ def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path,
     repo, target = _unleased_dirty_lane(tmp_path)
     gap = f"lease_holder_ref_contradicts_derived_identity:{TARGET}"
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    monkeypatch.setattr(lease_acquisition, "declared_identity_gap", lambda _ref: gap)
+    monkeypatch.setattr(lease_acquisition, "self_identity_gaps", lambda _ref, _branch: (gap,))
     refused = _reacquire(repo, target)
     assert refused["verdict"] == "block"
     assert refused["required_gaps"] == [gap]

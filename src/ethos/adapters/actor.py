@@ -40,6 +40,27 @@ def invocation_actor(actor: str | None) -> AbstractContextManager[None]:
     return process_input(ACTOR_VARIABLE, (actor or "").strip() or None)
 
 
+def rebind_step(root: Path | None, branch: str, lease: Mapping[str, object]) -> str:
+    """Render the preview that records the holder's binding on its unbound Lease generation.
+
+    The preview names the exact authorized apply; a Lease without readable coordinates names
+    nothing to rebind and has no step. Without a root the step runs in the lane itself.
+    """
+    generation = integer_value(lease.get("generation"))
+    expires_at = str(lease.get("expires_at") or "").strip()
+    holder_ref = str(lease.get("holder_ref") or "").strip()
+    if generation < 1 or not (expires_at and holder_ref):
+        return ""
+    return shlex.join(
+        (
+            *("ethos", "lane", "lease", "rebind", "--generation", str(generation)),
+            *("--expires-at", expires_at, "--branch", branch, "--holder-ref", holder_ref),
+            *(() if root is None else ("--root", root.resolve().as_posix())),
+            "--json",
+        )
+    )
+
+
 def handoff_step(root: Path, branch: str, lease: Mapping[str, object], target: str) -> str:
     """Render the preview that moves one held Lease generation to the target, in the lane.
 

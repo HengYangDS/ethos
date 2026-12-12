@@ -10,9 +10,9 @@ the recorded holder's explicit authorization and never by the mere presence of a
 import sqlite3
 from typing import TYPE_CHECKING
 
-from ethos.adapters.actor import process_actor
-from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -77,19 +77,18 @@ def _rebind_gaps(
         "generation": request.generation,
         "expires_at": request.expires_at,
     }
-    contradiction = declared_identity_gap(request.holder_ref)
     checks = (
         (lease_state in {"valid", "expired"}, "lease_rebind_lease_unknown"),
         (lease_generation(observed) == expected, "lease_rebind_generation_drift"),
     )
     gaps = [gap for valid, gap in checks if not valid]
     if already:
-        return tuple(gaps)
+        # A bound generation is a no-op only for the session its binding names.
+        return (*gaps, *holder_gaps(observed))
+    gaps.extend(self_identity_gaps(request.holder_ref, request.branch))
     gaps.extend(
         gap
         for valid, gap in (
-            (process_actor() == request.holder_ref, "lease_rebind_actor_mismatch"),
-            (not contradiction, contradiction),
             (not request.apply or authorize, "authorization_required"),
             (minted is not None, "lease_binding_unavailable"),
         )

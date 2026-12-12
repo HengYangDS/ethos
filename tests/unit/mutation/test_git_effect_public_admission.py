@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 import ethos.adapters.repo.git_effect_admission as admission
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -56,6 +57,12 @@ def test_observed_effect_compiler_promotes_semantic_policy_to_exact_cas_authorit
     admission.require_effect_permission(effect, carried)
 
 
+def _binding_payload() -> dict[str, object] | None:
+    """Return the minting process's binding as a Lease record carries it, or none."""
+    binding = minted_binding()
+    return binding.model_dump(mode="json") if binding else None
+
+
 def _generation(branch: str, *, generation: int = 4) -> dict[str, object]:
     return {
         "lane_ref": branch,
@@ -96,7 +103,8 @@ def test_recovery_accepts_the_same_minimal_lease_generation(
     old = git(root, "rev-parse", "HEAD")
     new = git(root, "commit-tree", "HEAD^{tree}", "-p", old, "-m", "target")
     branch = "work/example"
-    current = _generation(branch) | {"lane_ref": branch, "lease_state": "valid"}
+    registered = {"lane_ref": branch, "lease_state": "valid", "holder_binding": _binding_payload()}
+    current = _generation(branch) | registered
     generation = admission.lease_generation(current)
     effect = GitEffect(updates={f"refs/heads/{branch}": GitRefUpdate(expected=old, desired=new)})
     carried = plan(
@@ -200,7 +208,11 @@ def test_lease_generation_binds_actor_branch_and_detached_execution(
     head = git(root, "rev-parse", "HEAD")
     branch = "work/example"
     generation = _generation(branch)
-    observed = generation | {"lane_ref": branch, "lease_state": "valid"}
+    observed = generation | {
+        "lane_ref": branch,
+        "lease_state": "valid",
+        "holder_binding": _binding_payload(),
+    }
     effect = GitEffect(updates={"refs/heads/dev": GitRefUpdate(expected=head, desired=head)})
     carried = plan(
         root,

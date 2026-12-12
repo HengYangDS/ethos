@@ -86,7 +86,7 @@ def test_compensation_refuses_an_inexact_archive(
         "landed": "openspec_archive_landed:fixture-change",
         "head": "expect_head_mismatch",
         "dirty": "work_lane_dirty",
-        "actor": "lease_actor_mismatch",
+        "actor": f"lease_holder_mismatch:{lifecycle.branch}",
     }[fault]
     if fault == "landed":
         candidate = git(lifecycle.candidate, "branch", "--show-current")

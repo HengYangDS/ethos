@@ -12,6 +12,7 @@ from typing import Any
 if TYPE_CHECKING:
     import pytest
 
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import export_cross_host_handoff
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.schema import state_database
@@ -73,6 +74,8 @@ def export_handoff_fixture(
             holder_ref=HolderRef.parse(source_holder),
             generation=1,
             expires_at=now + timedelta(days=1),
+            # As `lane start` does: the minting process's binding.
+            holder_binding=minted_binding(),
         ),
     )
     source = SimpleNamespace(worktree=source_worktree)

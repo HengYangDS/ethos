@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_intent import claim_ref_intent
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
@@ -273,14 +274,7 @@ def _work_lane_ref_transition_gaps(
                 "expired": f"work_lane_lease_expired:{branch}",
             }.get(lease_state, f"work_lane_missing_lease:{branch}")
         ]
-    checks = (
-        (
-            not (holder := str(lease.get("holder_ref") or "")) or holder != actor,
-            f"lease_holder_mismatch:{branch}",
-        ),
-        (
-            integer_value(lease.get("generation")) < 1,
-            f"lease_generation_missing:{branch}",
-        ),
+    generation_gaps = [f"lease_generation_missing:{branch}"] * (
+        integer_value(lease.get("generation")) < 1
     )
-    return [gap for failed, gap in checks if failed]
+    return [*holder_gaps(lease, branch=branch, actor=actor), *generation_gaps]

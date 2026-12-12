@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
@@ -202,9 +203,8 @@ def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object],
         if observation.state != "valid":
             msg = f"work_lane_lease_{observation.state}:{branch}"
             raise ValueError(msg)
-        if record.get("holder_ref") != holder_ref:
-            msg = f"lease_holder_mismatch:{branch}"
-            raise ValueError(msg)
+        if identity_gaps := holder_gaps(record, branch=branch, actor=holder_ref):
+            raise ValueError(identity_gaps[0])
         return record, False
     now = datetime.now(UTC)
     return (

@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import ACTOR_STEP
 from ethos.adapters.actor import handoff_step
+from ethos.adapters.actor import rebind_step
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -52,6 +54,10 @@ class CurrentAuthority:
             ), True
         if self.reason.startswith("invocation_actor_missing:"):
             return ACTOR_STEP, False
+        if self.reason.startswith("lease_binding_missing:") and (
+            rebind := rebind_step(root, self.branch, self.lease)
+        ):
+            return rebind, True
         # A Lease whose coordinates cannot be read names no handoff; the step is the lane's status.
         if self.reason.startswith("lease_holder_mismatch:") and (
             handoff := handoff_step(root, self.branch, self.lease, self.actor)
@@ -107,21 +113,7 @@ def resolve_current_authority(
             required=False,
         )
     lease_state = str(lease.get("lease_state") or "missing")
-    reason = (
-        f"work_lane_lease_unknown:{branch}"
-        if lease_state == "unknown"
-        else f"work_lane_lease_expired:{branch}"
-        if lease_state == "expired"
-        else f"work_lane_missing_lease:{branch}"
-        if lease_state != "valid" or not lease.get("holder_ref")
-        else f"invocation_actor_missing:{branch}"
-        if not actor
-        else f"lease_holder_mismatch:{branch}"
-        if actor != str(lease.get("holder_ref") or "")
-        else f"lease_generation_missing:{branch}"
-        if integer_value(lease.get("generation")) < 1
-        else ""
-    )
+    reason = _authority_gap(branch, lease, lease_state, actor)
     verdict: Verdict = "unknown" if lease_state == "unknown" else "block" if reason else "pass"
     return CurrentAuthority(
         verdict,
@@ -134,6 +126,22 @@ def resolve_current_authority(
         authoritative_head,
         head_source,
     )
+
+
+def _authority_gap(branch: str, lease: dict[str, object], lease_state: str, actor: str) -> str:
+    """Return the first gap between the caller and the lane's Lease; empty when it holds it."""
+    if lease_state == "unknown":
+        return f"work_lane_lease_unknown:{branch}"
+    if lease_state == "expired":
+        return f"work_lane_lease_expired:{branch}"
+    if lease_state != "valid" or not lease.get("holder_ref"):
+        return f"work_lane_missing_lease:{branch}"
+    if not actor:
+        return f"invocation_actor_missing:{branch}"
+    if identity_gaps := holder_gaps(lease, branch=branch, actor=actor):
+        return identity_gaps[0]
+    generation = integer_value(lease.get("generation"))
+    return f"lease_generation_missing:{branch}" if generation < 1 else ""
 
 
 def observe_current_authority(

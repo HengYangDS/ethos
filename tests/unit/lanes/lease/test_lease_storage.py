@@ -22,6 +22,7 @@ from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
+from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import strict_lease
 from tests.support.semantic import attestation_fixture
 
@@ -209,7 +210,6 @@ def lease_context(tmp_path, monkeypatch):
     monkeypatch.setenv("ETHOS_ACTOR", SOURCE)
     for module in (lease_operation, lease_takeover):
         monkeypatch.setattr(module, "minted_binding", lambda: BINDING)
-        monkeypatch.setattr(module, "declared_identity_gap", lambda _ref: "")
     return root, database, acquired
 
 
@@ -279,25 +279,47 @@ def test_public_lease_operation_projects_and_applies_exact_four_coordinate_cas(
     )
 
 
-@pytest.mark.parametrize("surface", ["operation", "takeover"])
-def test_a_mint_refuses_a_ref_that_contradicts_the_observed_session(
-    lease_context, monkeypatch, surface
+def test_a_takeover_refuses_a_ref_that_contradicts_the_observed_session(
+    lease_context, monkeypatch
 ) -> None:
     root, database, acquired = lease_context
-    gap = f"lease_holder_ref_contradicts_derived_identity:{SOURCE}"
-    if surface == "takeover":
-        monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-        request = _takeover(acquired)
-        record_attestations(root, (request.authorization,))
-        monkeypatch.setattr(lease_takeover, "declared_identity_gap", lambda _ref: gap)
-        report = lease_takeover.execute_lease_takeover(root=root, request=request)
-    else:
-        request = _operation(acquired)
-        monkeypatch.setattr(lease_operation, "declared_identity_gap", lambda _ref: gap)
-        report = lease_operation.execute_lease_operation(root=root, request=request)
+    gap = f"lease_holder_ref_contradicts_derived_identity:{TARGET}"
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    request = _takeover(acquired)
+    record_attestations(root, (request.authorization,))
+    monkeypatch.setattr(lease_takeover, "self_identity_gaps", lambda _ref, _branch: (gap,))
+    report = lease_takeover.execute_lease_takeover(root=root, request=request)
     assert report["verdict"] == "block"
     assert gap in report["required_gaps"]
     assert lease_projection.observe_lease(database, "work/example").record() == acquired
+
+
+@pytest.mark.parametrize(
+    ("session", "gap"),
+    [
+        (None, "lease_binding_missing:work/example"),
+        ("local_other", "lease_holder_mismatch:work/example"),
+        ("local_real", ""),
+    ],
+)
+def test_a_renew_admits_only_the_session_its_lease_binds(
+    lease_context, monkeypatch, session, gap
+) -> None:
+    root, database, acquired = lease_context
+    observe_session(monkeypatch, "local_real")
+    binding = BINDING.model_copy(update={"session_id": session}).model_dump_json()
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(
+            "update leases set holder_binding_json = ? where lane_ref = ?",
+            (binding if session else None, acquired["lane_ref"]),
+        )
+        connection.commit()
+    before = lease_projection.observe_lease(database, "work/example").record()
+    report = lease_operation.execute_lease_operation(root=root, request=_operation(acquired))
+    # A pre-change Lease and another session's Lease are refused alike, with nothing written.
+    assert report["required_gaps"] == ([gap] if gap else [])
+    if gap:
+        assert lease_projection.observe_lease(database, "work/example").record() == before
 
 
 def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:
@@ -361,7 +383,7 @@ def test_the_lease_decision_reports_the_identity_basis(lease_context, monkeypatc
         ("renew", {"lease": "unknown"}, "work_lane_lease_unknown:work/example"),
         ("resume", {}, "lease_not_expired:work/example"),
         ("renew", {"request": {"generation": 2}}, "lease_generation_stale:work/example"),
-        ("renew", {"actor": TARGET}, "lease_actor_mismatch"),
+        ("renew", {"actor": TARGET}, "lease_holder_mismatch:work/example"),
         ("transfer", {}, "target_holder_ref_required"),
         ("resume", {"request": {"contrary_decision": True}}, "lease_resume_blocked_by_decision"),
     ],
@@ -419,7 +441,7 @@ def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent
     monkeypatch.setenv("ETHOS_ACTOR", recovery_actor)
     denied = lease_takeover.execute_lease_takeover(root=root, request=request)
     assert denied["verdict"] == "block", "recovery readmission bypassed the current actor"
-    assert denied["required_gaps"] == ["lease_takeover_actor_mismatch"]
+    assert denied["required_gaps"] == ["lease_holder_mismatch:work/example"]
     _selected, records = read_attestation_set(root)
     assert len([item for item in records if item.payload.kind == "effect:native"]) == 2
     revoked = revoke_lease(database, request=_operation(lease, "revoke"))
@@ -437,7 +459,7 @@ def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent
     ("accepted_count", "actor", "request_updates", "gap"),
     [
         (0, TARGET, {}, "lease_takeover_authorization_unaccepted"),
-        (1, SOURCE, {}, "lease_takeover_actor_mismatch"),
+        (1, SOURCE, {}, "lease_holder_mismatch:work/example"),
         (1, TARGET, {"generation": 2}, "lease_takeover_generation_drift"),
         (1, TARGET, {"source_holder_ref": TARGET}, "lease_takeover_generation_drift"),
     ],

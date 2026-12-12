@@ -476,7 +476,6 @@ handoff_export_lease_drift = { owner = "adapters.mutation" }
 handoff_import_compensation_failed = { owner = "adapters.mutation" }
 handoff_import_object_cleanup_failed = { owner = "adapters.mutation" }
 handoff_repository_identity_invalid = { owner = "adapters.mutation" }
-handoff_target_actor_mismatch = { owner = "adapters.mutation" }
 handoff_target_holder_mismatch = { owner = "adapters.mutation" }
 history_repair_attribution_selection_invalid = { owner = "adapters.repo" }
 history_repair_attribution_trailer_ambiguous = { owner = "adapters.repo" }
@@ -686,8 +685,8 @@ lcov_files_missing = { owner = "repository.policy" }
 lcov_invalid = { owner = "repository.policy" }
 lcov_line_invalid = { owner = "repository.policy" }
 lcov_record_unterminated = { owner = "repository.policy" }
-lease_actor_mismatch = { owner = "ethos" }
 lease_apply_required = { owner = "adapters.store", detail = "the value that follows the colon" }
+lease_binding_missing = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_binding_unavailable = { owner = "adapters.mutation" }
 lease_coordinates_required = { owner = "application.lane" }
 lease_expired = { owner = "adapters.store", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
@@ -697,7 +696,6 @@ lease_holder_mismatch = { owner = "adapters.mutation", detail = "the value that 
 lease_holder_ref_contradicts_derived_identity = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_not_expired = { owner = "ethos", detail = "the value that follows the colon" }
 lease_operation_unknown = { owner = "ethos", detail = "the value that follows the colon" }
-lease_reacquire_actor_mismatch = { owner = "adapters.mutation" }
 lease_reacquire_branch_drift = { owner = "adapters.mutation" }
 lease_reacquire_common_directory_mismatch = { owner = "adapters.mutation" }
 lease_reacquire_control_root_unavailable = { owner = "adapters.mutation" }
@@ -707,12 +705,10 @@ lease_reacquire_snapshot_drift = { owner = "adapters.mutation" }
 lease_reacquire_work_lane_required = { owner = "adapters.mutation" }
 lease_reacquire_worktree_locked = { owner = "adapters.mutation" }
 lease_reacquire_worktree_not_linked = { owner = "adapters.mutation" }
-lease_rebind_actor_mismatch = { owner = "adapters.mutation" }
 lease_rebind_generation_drift = { owner = "adapters.mutation" }
 lease_rebind_lease_unknown = { owner = "adapters.mutation" }
 lease_reissue_identity_mismatch = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_resume_blocked_by_decision = { owner = "adapters.mutation" }
-lease_takeover_actor_mismatch = { owner = "adapters.mutation" }
 lease_takeover_authorization_blocked = { owner = "adapters.mutation" }
 lease_takeover_authorization_drift = { owner = "adapters.mutation" }
 lease_takeover_authorization_kind = { owner = "adapters.mutation" }

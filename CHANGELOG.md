@@ -14,9 +14,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
-- The root catalog admits `CITATION.cff` as an entry document, so a governed repository may keep the
-  citation file GitHub and the Citation File Format name; a repository without one keeps none
-  (`openspec/changes/citation-root-entry/`).
+- A governed repository may keep at its root the citation file that GitHub and the Citation File
+  Format read there, `CITATION.cff`; the file stays optional.
 
 ### Changed
 

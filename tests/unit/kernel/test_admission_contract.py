@@ -25,7 +25,7 @@ def test_admission_decision_is_exact_request_bound_and_non_reusable() -> None:
     )
     basis = DecisionBasis(
         enforcement_boundary="local_process_guard",
-        identity_basis="holder_ref_equality",
+        identity_basis="derived",
         state_bindings=("root", "path", "head", "holder_ref", "generation"),
         evidence_boundary="current_local_observation",
         verifier_provenance="incumbent_runner",
@@ -69,7 +69,7 @@ def test_admission_models_reject_pass_with_required_gaps() -> None:
     subject = MutationSubject(action="lane.prewrite", resource="work/example")
     basis = DecisionBasis(
         enforcement_boundary="local_process_guard",
-        identity_basis="holder_ref_equality",
+        identity_basis="derived",
         evidence_boundary="current_local_observation",
         verifier_provenance="current_runner",
         time_basis="evaluation_time",

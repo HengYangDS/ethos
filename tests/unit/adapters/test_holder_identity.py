@@ -8,6 +8,7 @@ import pytest
 
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import holder_identity
+from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.holder_identity import native_lineage
 
 _MARKER = "CLAUDE_CODE_HOST_SESSION_ID"
@@ -69,6 +70,16 @@ def test_a_runtime_without_its_marker_is_skipped() -> None:
         80: entry(80, 1, "disclaimer"),
     }
     assert holder_identity(100, lineage=lineage).session_id == "local_outer"
+
+
+def test_the_identity_basis_names_observation_not_a_label() -> None:
+    observed = {
+        100: entry(100, 90, "zsh"),
+        90: entry(90, 1, "claude", **{_MARKER: "local_real"}),
+    }
+    assert identity_basis(100, lineage=observed) == "derived"
+    assert identity_basis(100, lineage={100: entry(100, 1, "python")}) == "declared"
+    assert identity_basis(100, lineage={}) == "unavailable"
 
 
 def test_a_broken_lineage_derives_nothing() -> None:

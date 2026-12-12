@@ -16,6 +16,7 @@ from ethos.adapters.admission.patch_admission import revalidate_staged_admission
 from ethos.adapters.admission.patch_admission import staged_artifact_admission
 from ethos.adapters.admission.paths import check_write_paths
 from ethos.adapters.admission.staged_tree import staged_tree_scope
+from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.openspec.commitment import openspec_profile_enabled
 from ethos.adapters.openspec.lifecycle.root_repair import supporting_relocation_scope
 from ethos.adapters.openspec.relocation import active_change_relocation_scope
@@ -456,7 +457,7 @@ def _prewrite_decision(
         evidence_refs=("evidence:current-worktree-and-lease-observation",),
         basis=DecisionBasis(
             enforcement_boundary="local_process_guard",
-            identity_basis="holder_ref_equality" if lease_check.get("required") else "not_required",
+            identity_basis=identity_basis() if lease_check.get("required") else "not_required",
             state_bindings=(*_STATE_BINDINGS, "index_tree") if index_tree else _STATE_BINDINGS,
             evidence_boundary="current_local_observation",
             verifier_provenance="current_worktree_runner",

@@ -4,6 +4,7 @@ import sqlite3
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.repo.git import current_head
@@ -78,7 +79,7 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
         verdict=verdict,
         basis=DecisionBasis(
             enforcement_boundary="local_sqlite_compare_and_swap",
-            identity_basis="declared_actor_ref_equality",
+            identity_basis=identity_basis(),
             state_bindings=tuple(expected_state),
             evidence_boundary="fresh_git_and_local_lease_observation",
             verifier_provenance="current_worktree_runner",

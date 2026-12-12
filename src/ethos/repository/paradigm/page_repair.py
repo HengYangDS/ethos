@@ -81,25 +81,35 @@ def departing_relation(
     retired = next(
         (index for index, line in enumerate(block) if re.match(r"\s+canonical_for:", line)), None
     )
-    if retired is None:
+    if retired is None or not _scalar_value(block[retired]):
         return None
-    value = block[retired].partition("canonical_for:")[2].strip()
-    if not value:
-        return None
-    # A block scalar owns its indented body, which goes with the key rather than staying behind.
-    extent = retired + 1
-    if value in {"|", ">", "|-", ">-", "|+", ">+"}:
-        indent = len(block[retired]) - len(block[retired].lstrip())
-        while extent < len(block) and (
-            not block[extent].strip() or len(block[extent]) - len(block[extent].lstrip()) > indent
-        ):
-            extent += 1
-    kept = block[:retired] + block[extent:]
+    kept = block[:retired] + block[_value_end(block, retired) :]
     while kept and not kept[-1].strip():
         kept.pop()
     replacement = [lines[start], *kept] if any(line.strip() for line in kept) else ["relations: {}"]
     lines[start:stop] = replacement
     return "\n".join(lines), ""
+
+
+_BLOCK_SCALAR = frozenset({"|", ">", "|-", ">-", "|+", ">+"})
+
+
+def _scalar_value(line: str) -> str:
+    """Return the retired key's own value on its line."""
+    return line.partition("canonical_for:")[2].strip()
+
+
+def _value_end(block: list[str], key: int) -> int:
+    """Return the line after a relation's value; a block scalar's indented body goes with it."""
+    if _scalar_value(block[key]) not in _BLOCK_SCALAR:
+        return key + 1
+    indent = len(block[key]) - len(block[key].lstrip())
+    extent = key + 1
+    while extent < len(block) and (
+        not block[extent].strip() or len(block[extent]) - len(block[extent].lstrip()) > indent
+    ):
+        extent += 1
+    return extent
 
 
 def _front_matter_end(lines: list[str]) -> int | None:

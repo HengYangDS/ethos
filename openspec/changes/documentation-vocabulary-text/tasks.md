@@ -27,7 +27,7 @@
 
 ## 3. Check the Change
 
-- [ ] 3.1 The repository's format check, `openspec validate --all --strict`, the `docs-registry`,
+- [x] 3.1 The repository's format check, `openspec validate --all --strict`, the `docs-registry`,
       `markdown-links`, `markdown-lint` and `prose` gates, and the installed-navigation test in
       `tests/unit/repository/test_context.py` pass on the lane's head.
 

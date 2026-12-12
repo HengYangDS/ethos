@@ -1,0 +1,202 @@
+"""Derive the holder identity a lane write can present again, from the caller's own lineage.
+
+Every tool call of an agent session runs in a shell below that session's harness process. The
+harness carries its session marker in its own environment, and a child cannot alter its parent's,
+so the nearest ancestor whose executable is a declared agent runtime is evidence no caller can
+mint: an inherited variable, a copied label or an exported marker in the caller's own shell is
+never consulted. A platform without a process-table reader yields no identity, and admission
+treats that as a weaker basis rather than as a match.
+"""
+
+import os
+import pathlib
+import re
+import subprocess
+import sys
+from dataclasses import dataclass
+from dataclasses import field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+# The agent runtimes this module recognises, by the accounting name the process table reports and
+# the variable that runtime sets in its own environment. A copy of a runtime binary with a forged
+# marker is a deliberate same-user act outside this boundary, as an owner of the host could
+# equally act inside the real session's process.
+SESSION_MARKERS = {"claude": "CLAUDE_CODE_HOST_SESSION_ID"}
+_LINEAGE_STEPS = 64
+_PS_TIMEOUT_SECONDS = 10
+_PS_COMMAND = ("ps", "eww", "-axo", "pid=,ppid=,lstart=,ucomm=,command=")
+_PS_ENVIRONMENT = {"LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
+# `ps` pads the start time into fixed columns and the accounting name into sixteen.
+_PS_LINE = re.compile(
+    r"^\s*(\d+)\s+(\d+)\s+([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S+)\s+(.*)$"
+)
+_LINUX_PROCESS = re.compile(r"^[0-9]+$")
+_PATH = "PATH"
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessEntry:
+    """One observed process: parent, start time, accounting name and whitelisted markers."""
+
+    pid: int
+    parent: int
+    started: str
+    name: str
+    markers: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class HolderIdentity:
+    """The derived holder, or the fact that the caller's lineage carries no runtime marker."""
+
+    runtime: str = ""
+    session_id: str = ""
+    control_pid: int = 0
+    control_started_at: str = ""
+
+    @property
+    def derived(self) -> bool:
+        """Return whether this identity came from an observed ancestor, not from the caller."""
+        return bool(self.session_id)
+
+
+def holder_identity(
+    process_id: int | None = None, *, lineage: Mapping[int, ProcessEntry] | None = None
+) -> HolderIdentity:
+    """Return the identity of the nearest agent runtime above a process, walking its parents."""
+    observed = native_lineage() if lineage is None else lineage
+    current = os.getpid() if process_id is None else process_id
+    entry = observed.get(current)
+    for _ in range(_LINEAGE_STEPS):
+        if entry is None or entry.parent <= 0:
+            return HolderIdentity()
+        entry = observed.get(entry.parent)
+        if entry is None:
+            return HolderIdentity()
+        marker = SESSION_MARKERS.get(entry.name)
+        value = entry.markers.get(marker, "") if marker else ""
+        if marker and value:
+            return HolderIdentity(
+                runtime=entry.name,
+                session_id=value,
+                control_pid=entry.pid,
+                control_started_at=entry.started,
+            )
+    return HolderIdentity()
+
+
+def native_lineage() -> Mapping[int, ProcessEntry]:
+    """Read the process table the current platform provides; empty when it provides none."""
+    if sys.platform == "darwin":
+        return _darwin_lineage()
+    if sys.platform.startswith("linux"):
+        return _linux_lineage()
+    return {}
+
+
+def _markers(command: str, name: str) -> dict[str, str]:
+    """Keep only the runtime's own marker from a command line that `ps` joins with its env."""
+    variable = SESSION_MARKERS.get(name)
+    if not variable:
+        return {}
+    prefix = f"{variable}="
+    for token in command.split():
+        if token.startswith(prefix):
+            value = token[len(prefix) :].strip()
+            return {variable: value} if value else {}
+    return {}
+
+
+def _darwin_lineage() -> Mapping[int, ProcessEntry]:
+    try:
+        completed = subprocess.run(
+            _PS_COMMAND,
+            env=_PS_ENVIRONMENT,
+            capture_output=True,
+            check=False,
+            timeout=_PS_TIMEOUT_SECONDS,
+        )
+    except OSError, subprocess.SubprocessError:
+        return {}
+    return _parse_darwin(completed.stdout.decode(errors="replace"))
+
+
+def _parse_darwin(text: str) -> Mapping[int, ProcessEntry]:
+    entries: dict[int, ProcessEntry] = {}
+    for line in text.splitlines():
+        match = _PS_LINE.match(line)
+        if not match:
+            continue
+        pid = int(match.group(1))
+        name = match.group(4)
+        entries[pid] = ProcessEntry(
+            pid=pid,
+            parent=int(match.group(2)),
+            started=match.group(3),
+            name=name,
+            markers=_markers(match.group(5), name),
+        )
+    return entries
+
+
+def _linux_lineage() -> Mapping[int, ProcessEntry]:
+    entries: dict[int, ProcessEntry] = {}
+    try:
+        names = [item.name for item in pathlib.Path("/proc").iterdir()]
+    except OSError:
+        return {}
+    for name in names:
+        if not _LINUX_PROCESS.match(name):
+            continue
+        entry = _linux_entry(int(name))
+        if entry is not None:
+            entries[entry.pid] = entry
+    return entries
+
+
+def _linux_entry(pid: int) -> ProcessEntry | None:
+    try:
+        stat = _read_text(f"/proc/{pid}/stat")
+        comm = _read_text(f"/proc/{pid}/comm").strip()
+    except OSError:
+        return None
+    close = stat.rfind(")")
+    fields = stat[close + 2 :].split() if close >= 0 else []
+    if len(fields) < 20:
+        return None
+    return ProcessEntry(
+        pid=pid,
+        parent=int(fields[1]),
+        started=fields[19],
+        name=comm,
+        markers=_linux_markers(pid, comm),
+    )
+
+
+def _linux_markers(pid: int, comm: str) -> dict[str, str]:
+    variable = SESSION_MARKERS.get(comm)
+    if not variable:
+        return {}
+    prefix = f"{variable}=".encode()
+    try:
+        raw = _read_bytes(f"/proc/{pid}/environ")
+    except OSError:
+        return {}
+    for token in raw.split(b"\0"):
+        if token.startswith(prefix):
+            value = token[len(prefix) :].decode(errors="replace").strip()
+            return {variable: value} if value else {}
+    return {}
+
+
+def _read_text(path: str) -> str:
+    with pathlib.Path(path).open(encoding="utf-8", errors="replace") as handle:
+        return handle.read()
+
+
+def _read_bytes(path: str) -> bytes:
+    with pathlib.Path(path).open("rb") as handle:
+        return handle.read()

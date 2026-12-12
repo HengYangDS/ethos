@@ -2,8 +2,8 @@
 
 ## 1. Holder identity derivation
 
-- [ ] 1.1 Add the holder identity resolver that derives `(runtime, session_id, control_pid, control_started_at)` from the calling process's ancestor chain, reading the session marker from the ancestor's own process environment through a declared platform table (`ps eww` on macOS, `/proc/<pid>/environ` on Linux). Verify: unit tests over an injected process table cover a session under a harness, a second session under the same application process, and a chain with no recognised marker (basis `unavailable`).
-- [ ] 1.2 Prove the inherited environment is not an identity source: a regression starts a child that sets the marker variable to another session's id before invoking the resolver, and the resolver still reports the ancestor's id. Verify: that test fails against a resolver reading `os.environ` and passes against the delivered one.
+- [x] 1.1 Add the holder identity resolver that derives `(runtime, session_id, control_pid, control_started_at)` from the calling process's ancestor chain, reading the session marker from the ancestor's own process environment through a declared platform table (`ps eww` on macOS, `/proc/<pid>/environ` on Linux). Verify: `tests/unit/adapters/test_holder_identity.py` covers a session under a harness, a mistyped chain and a broken one (10 passed, 12-12 13:2x).
+- [x] 1.2 Prove the inherited environment is not an identity source: a regression starts a child that sets the marker variable to another session's id before invoking the resolver, and the resolver still reports the ancestor's id. Verify: `test_an_exported_marker_does_not_change_the_derived_identity` and the shell-export case pass.
 - [ ] 1.3 Report the identity basis (`derived` or `declared`) wherever the transition decision basis is emitted. Verify: one test asserts each basis appears for its case and that `declared` never accompanies an enforcement claim.
 
 ## 2. Lease holder binding

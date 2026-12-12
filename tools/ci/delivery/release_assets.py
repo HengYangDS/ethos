@@ -255,29 +255,31 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def main(arguments: list[str] | None = None) -> int:
-    """Assemble the assets of one hosted pre-release from downloaded job artifacts."""
-    parser = argparse.ArgumentParser(description="Assemble one hosted ETHOS pre-release.")
-    named = parser.add_mutually_exclusive_group(required=True)
-    named.add_argument("--tag")
-    # A rehearsal's tag does not exist yet: it is the version file's version, read here so that
-    # the step stays one command.
-    named.add_argument("--version-file", type=Path)
-    parser.add_argument("--source", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+def parser() -> argparse.ArgumentParser:
+    """The assembler's command line, which both workflow steps that run it must satisfy."""
+    command = argparse.ArgumentParser(description="Assemble one hosted ETHOS pre-release.")
+    # The tag is the version file's version, as a release derives it: the publication checks out
+    # the tag, and a rehearsal's tag does not exist yet. Read here so that the step stays one
+    # command.
+    command.add_argument("--version-file", type=Path, required=True)
+    command.add_argument("--source", type=Path, required=True)
+    command.add_argument("--output", type=Path, required=True)
     # The release's download prefix; the tag is appended here, so a step names the tag once. It
     # is not `--base-url`, which held the tag: the publication runs a tag's copy of this file from
     # the default branch's workflow, and a renamed flag refuses that skew in either direction.
-    parser.add_argument("--download-prefix", required=True)
-    parser.add_argument("--changelog", type=Path, required=True)
-    parser.add_argument("--hosts", required=True)
-    parser.add_argument("--expect-head", required=True)
-    options = parser.parse_args(arguments)
+    command.add_argument("--download-prefix", required=True)
+    command.add_argument("--changelog", type=Path, required=True)
+    command.add_argument("--hosts", required=True)
+    command.add_argument("--expect-head", required=True)
+    return command
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """Assemble the assets of one hosted pre-release from downloaded job artifacts."""
+    options = parser().parse_args(arguments)
     # Only the line ending is dropped, as the shell's read did; any other padding fails the
     # prerelease form in `assemble`.
-    tag = options.tag
-    if tag is None:
-        tag = "v" + options.version_file.read_text(encoding="utf-8").rstrip("\n")
+    tag = "v" + options.version_file.read_text(encoding="utf-8").rstrip("\n")
     sums = assemble(
         options.source,
         options.output,

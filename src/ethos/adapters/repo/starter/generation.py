@@ -2,12 +2,14 @@
 
 import hashlib
 import os
+import re
 import stat
 import subprocess
 import sys
 from pathlib import Path
 
 from ethos.adapters.process import run_command
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
 from ethos.repository.paradigm.parameters import seconds
 
@@ -76,6 +78,56 @@ def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, s
     if result.returncode:
         return "formation_starter_generation_failed", (
             result.stderr.strip() or "starter_generator_exit_nonzero"
+        )
+    return _align_version_source(candidate)
+
+
+def _align_version_source(candidate: Path) -> tuple[str, str]:
+    """Repeat `VERSION` in the starter's manifest and lock it.
+
+    `uv init --lib` writes `version = "0.1.0"` and no lock, so a repository the product had just
+    formed reported the shipped paradigm's `version-source` and `module-lock` gaps, and `status`,
+    which reports the paradigm, refused the tree `adopt` had just passed (install smoke,
+    2026-12-12).
+    """
+    release = load_repository_paradigm().release
+    manifest = candidate / "pyproject.toml"
+    if not manifest.is_file() or not (candidate / release.version_file).is_file():
+        # The completeness check names a missing file with its own gap; this step adds none.
+        return "", ""
+    version = (candidate / release.version_file).read_text(encoding="utf-8").strip()
+    aligned, replaced = re.subn(
+        r'(?m)^version = "[^"]*"$',
+        f'version = "{version}"',
+        manifest.read_text(encoding="utf-8"),
+        count=1,
+    )
+    if not replaced:
+        return (
+            "formation_starter_generation_failed",
+            "the generated manifest declares no version to repeat",
+        )
+    manifest.write_text(aligned, encoding="utf-8", newline="\n")
+    locking = run_command(
+        candidate,
+        (
+            sys.executable,
+            *PYTHON_FLAGS,
+            "-m",
+            "uv",
+            "lock",
+            "--offline",
+            "--no-python-downloads",
+            "--no-config",
+        ),
+        timeout=seconds("tool"),
+        env={"UV_NO_CACHE": "1"},
+        remove_env=("VIRTUAL_ENV",),
+        remove_env_prefixes=("UV_",),
+    )
+    if locking.returncode:
+        return "formation_starter_generation_failed", (
+            locking.stderr.strip() or "starter_lock_exit_nonzero"
         )
     return "", ""
 

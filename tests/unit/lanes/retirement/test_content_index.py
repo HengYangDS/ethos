@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,23 @@ from tests.support.lane_scenarios import apply_retirement_receipt
 from tests.support.lane_scenarios import derive_abandonment
 
 
+def refresh_index(lane: Path) -> None:
+    """Make Git rewrite the lane's index, as it does whenever it refreshes its stat cache.
+
+    Git rewrites the index from `status` only for a racily clean entry, one whose recorded time is
+    not older than the index file's. Giving the index a tracked file's own time makes that entry
+    racy whatever the host's load; a time of zero would not, since Git reads it as unknown.
+    """
+    index = Path(git(lane, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+    identity = index.stat().st_ino
+    tracked = (lane / "abandoned.txt").stat().st_mtime_ns
+    os.utime(index, ns=(tracked, tracked))
+
+    git(lane, "status", "--porcelain")
+
+    assert index.stat().st_ino != identity, "Git did not rewrite the index"
+
+
 def test_a_refreshed_stat_cache_does_not_void_the_reviewed_receipt(divergent_lane):
     """Git rewrites its index whenever it refreshes the stat cache; the staged entries remain."""
     repo, lane = divergent_lane
@@ -20,12 +38,9 @@ def test_a_refreshed_stat_cache_does_not_void_the_reviewed_receipt(divergent_lan
     assert derived["verdict"] == "pass", derived
     receipt = derived["receipt"]
     assert isinstance(receipt, dict)
-    index = Path(git(lane, "rev-parse", "--path-format=absolute", "--git-path", "index"))
-    identity = index.stat().st_ino
 
-    git(lane, "status", "--porcelain")
+    refresh_index(lane)
 
-    assert index.stat().st_ino != identity, "the fixture did not rewrite the index"
     retired = apply_retirement_receipt(repo, receipt)
     assert retired["state"] == "retired", json.dumps(retired, indent=2)
     assert not lane.exists()
@@ -116,7 +131,7 @@ def test_a_receipt_written_before_staged_binding_binds_the_index_file_exactly(di
 
     content.verify_reviewed_content(lane, expected)
 
-    git(lane, "status", "--porcelain")
+    refresh_index(lane)
 
     with pytest.raises(OutcomeError) as refused:
         content.verify_reviewed_content(lane, expected)

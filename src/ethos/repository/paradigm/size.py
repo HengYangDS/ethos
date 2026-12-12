@@ -23,13 +23,15 @@ if TYPE_CHECKING:
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
 
 
-class UndeclaredMeasureError(ValueError):
-    """A `Language` names a measure `MEASURES` does not hold.
+class MeasureDeclarationError(ValueError):
+    """A `Language` declares a measure that cannot be applied.
 
-    `Language.measure` is a validated literal, and `model_copy(update=...)` reaches past it. The
-    message is written as the repair `code_size_gaps` reports, so it names the declaration; the
-    generic `ValueError` gap tells the reader to make a file readable, which a readable file cannot
-    act on (review of 4bd4d1d34..c198230e0).
+    Its name is not in `MEASURES`, or it names a lexer Pygments cannot load. The file is readable
+    and the fault is the declaration's, so the message is written as the repair `code_size_gaps`
+    reports; the generic `ValueError` gap tells the reader to make a file readable, which a
+    readable file cannot act on (reviews of 4bd4d1d34..c198230e0 and c198230e0..df7a80cae).
+    `Language.measure` is a validated literal and the contract tests load every declared lexer, so
+    only `model_copy(update=...)` or a Pygments that drops a lexer reaches it.
     """
 
 
@@ -58,7 +60,7 @@ def code_size_gaps(
                 _check_readable(language, source)
                 continue
             effective = effective_lines(language, source)
-        except UndeclaredMeasureError as error:
+        except MeasureDeclarationError as error:
             gaps.append(ParadigmGap("code-size", path, str(error)))
             continue
         except OSError, UnicodeError, SyntaxError, ValueError:
@@ -79,9 +81,10 @@ def _check_readable(language: Language, source: str) -> None:
     A source whose physical lines fit the ceiling cannot exceed it, but one the measure cannot
     read is still a gap, so this raises what `effective_lines` would raise. Both read one table,
     `MEASURES`, so a measure added there is checked and counted alike. A lexer measure refuses
-    only a lexer it cannot load: probed on 2026-12-12 with the pinned Pygments, none of the
-    thirteen lexers the paradigm declares raises on an unterminated string, comment, tag or
-    control bytes (52 cases), so a lexer source itself has no unreadable state.
+    only a lexer it cannot load, which is the declaration's fault: probed on 2026-12-12 with the
+    pinned Pygments, none of the thirteen lexers the paradigm declares raises on an unterminated
+    string, comment, tag or control bytes (52 cases), so a lexer source itself has no unreadable
+    state.
     """
     _measure(language)[0](language, source)
 
@@ -97,11 +100,10 @@ def effective_lines(language: Language, source: str) -> int:
 def _measure(
     language: Language,
 ) -> tuple[Callable[[Language, str], object], Callable[[Language, str], int]]:
-    """The check and count of one language's measure; an undeclared name is a `ValueError`.
+    """The check and count of one language's measure; an undeclared name is a declaration gap.
 
-    `Language.measure` is a validated literal, but `model_copy(update=...)` reaches past that, and a
-    bare `KeyError` from the table would escape `code_size_gaps`, which turns `ValueError` into a
-    gap, and abort the whole report for one bad declaration (review of bc1463227..cba7b2461).
+    A bare `KeyError` from the table would escape `code_size_gaps` and abort the whole report for
+    one bad declaration (review of bc1463227..cba7b2461).
     """
     try:
         return MEASURES[language.measure]
@@ -111,7 +113,7 @@ def _measure(
             f"declare {language.id}'s measure as one of {valid} in the paradigm's declaration, "
             f"in place of {language.measure!r}"
         )
-        raise UndeclaredMeasureError(message) from None
+        raise MeasureDeclarationError(message) from None
 
 
 # Each measure the declaration admits (`Language.measure`), as (check, count): the check raises
@@ -122,7 +124,24 @@ MEASURES: dict[str, tuple[Callable[[Language, str], object], Callable[[Language,
         lambda _language, source: effective_code_lines_for_source(source),
     ),
     "lexer": (
-        lambda language, _source: require_lexer(language.lexer),
-        lambda language, source: lexed_effective_lines(source, language.lexer),
+        lambda language, _source: _declared_lexer(language),
+        lambda language, source: lexed_effective_lines(source, _declared_lexer(language)),
     ),
 }
+
+
+def _declared_lexer(language: Language) -> str:
+    """Return the language's lexer name, refusing one Pygments cannot load as a declaration gap.
+
+    `require_lexer` does nothing but load the lexer, so its only `ValueError` is Pygments'
+    `ClassNotFound`; catching it here keeps this module free of a Pygments import.
+    """
+    try:
+        require_lexer(language.lexer)
+    except ValueError:
+        message = (
+            f"declare a lexer the locked Pygments provides for {language.id} in the paradigm's "
+            f"declaration, in place of {language.lexer!r}"
+        )
+        raise MeasureDeclarationError(message) from None
+    return language.lexer

@@ -2,39 +2,38 @@
 
 ## Context
 
-See proposal.md (Why) for the failure and its cause. Three facts of POSIX and CPython decide the
-approach:
+See proposal.md (Why) for the failure and its cause. Four facts of POSIX, CPython and the suite's
+runner decide the approach:
 
 - An ignored disposition survives `fork` and `exec`; a caught one returns to the default at `exec`.
   So a pytest controller that finds `SIGINT` ignored passes the ignore to every xdist worker it
   starts, and one that has installed a handler passes the default instead.
 - CPython installs `signal.default_int_handler` for `SIGINT` at start-up only when it inherits the
-  default; it leaves an inherited ignore in place.
-- `signal.signal` may only be called from the main thread.
-
-`tests/conftest.py` already sets what every case and its children inherit in one module-level block
-that runs once in the controller before xdist starts its workers: hidden Git configuration, no
-prompt, the bytecode prefix, absolute tool supplies and no inherited actor. The signal disposition
-is one more inherited value of the same kind.
+  default; it leaves an inherited ignore in place. No other signal has an interpreter default.
+- `signal.signal` may only be called from the main thread. xdist 3.8 starts its workers through
+  execnet's `main_thread_only` model, so a worker imports `conftest.py` on its main thread.
+- `tests/conftest.py` sets what every case and its children inherit in one module-level block. It
+  runs in the controller before xdist starts its workers, and again in each worker, where it finds
+  the values already in place: hidden Git configuration, no prompt, the bytecode prefix, absolute
+  tool supplies and no inherited actor. The `SIGINT` handler is one more inherited value of the
+  same kind.
 
 ## Goals / Non-Goals
 
 Goals:
 
-- A case that delivers `SIGINT` or `SIGTERM` to its own process sees the disposition an interactive
-  start gives it, whether the run was started in the foreground, as an asynchronous job or by
-  `ethos prove` under either.
+- A case that delivers `SIGINT` to its own process sees the interpreter's own handler, whether the
+  run was started in the foreground, as an asynchronous job, or by `ethos prove` under either.
 
 Non-Goals:
 
 - Changing what the product does with an inherited ignore. `defer_interruptions` installing nothing
-  for an ignored signal is the product honouring its launcher.
-- Normalising other signals. Only `SIGINT` and `SIGTERM` are handled by the product; `SIGHUP` and
-  `SIGQUIT` stay as inherited, so `nohup` still protects a run from a hangup.
+  for an ignored signal is the product honouring its launcher; a unit case now pins it.
+- Normalising other signals or the signal mask; proposal.md (Impact) names each and why.
 
 ## Decisions
 
-**The suite owns the reset, in the existing inherited-values block.** The reset runs at conftest
+**The suite owns the restoration, in the existing inherited-values block.** It runs at conftest
 import in the controller, so the workers inherit the default and their interpreters install
 `default_int_handler` themselves. Alternatives considered:
 
@@ -49,21 +48,32 @@ import in the controller, so the workers inherit the default and their interpret
 - Skipping the signal cases when the disposition is ignored. Rejected: it hides the assertions the
   proof exists to run.
 
-**Reset only an ignored disposition, to what an interactive start gives.** `SIGINT` returns to
-`signal.default_int_handler`, `SIGTERM` to `SIG_DFL`. A callable handler that a harness or plugin
-installed is left alone, and on the common path, where nothing is ignored, `signal.signal` is not
-called at all, so a process that loads the module off its main thread is unaffected.
+**Restore `SIGINT` only, and only in place of an ignore.** `SIGINT` is the one signal whose start-up
+state the interpreter itself decides, and the one an asynchronous list ignores. `SIGTERM` has no
+interpreter default and the cases that deliver it install their own handler first, so resetting it
+would serve no case. A callable handler that a harness or plugin installed is left alone, and on the
+common path, where `SIGINT` is not ignored, `signal.signal` is not called at all.
 
-**One child run pins it.** The architecture case starts a child pytest through a short launcher that
-ignores both signals and then execs the interpreter, loads the suite's conftest as a plugin, and
-runs one case under one xdist worker, the path the gate takes. The case asserts both dispositions,
-so removing the reset turns it red.
+**One parametrized child run pins it, with a control.** The architecture case starts a child pytest
+through a short launcher that ignores `SIGINT` and then execs the interpreter. With the suite's
+`conftest.py` loaded as a plugin it runs one case without workers, where the controller runs it,
+and with one xdist worker, the path the gate takes; both must see `default_int_handler`. Without the
+plugin the same case must fail, which shows that the ignore reaches it and that the other two runs
+are not passing by accident. With the restoration removed, the first two fail.
 
 ## Risks / Trade-offs
 
-- [A test run started with `SIGINT` ignored becomes interruptible by `SIGINT`] → The run is a test
-  run, and the product's own behaviour is unchanged. A background job is outside the terminal's
-  foreground process group, so a keyboard interrupt does not reach it either way; a deliberate
-  `kill -INT` now stops the suite, as it does for a foreground run.
-- [The child run costs a few seconds and one worker] → It is one case in the architecture tier,
-  which already starts child pytest runs; a controller-only run would not cover the workers' path.
+- [A suite started with `SIGINT` ignored becomes interruptible by `SIGINT`] → The run is a test run,
+  and the product's own behaviour is unchanged. A background job is outside the terminal's
+  foreground process group, so a keyboard interrupt does not reach it either way; a `SIGINT` sent
+  on purpose now stops the suite, as it does for a foreground run.
+- [A cancelled gate ends differently] → When the product cancels a gate, `_terminate_commands`
+  (`src/ethos/adapters/process.py`) sends `SIGINT` to the gate's process group before it closes the
+  group. A suite that inherited the ignore used to disregard it until the close; it now stops at
+  once with `KeyboardInterrupt`, as a suite started in the foreground already did.
+- [A worker that imported `conftest.py` off its main thread while `SIGINT` was ignored would fail at
+  import with `ValueError`] → It cannot be ignored there: the controller restores it before any
+  worker starts, and xdist 3.8 imports on the main thread. A change of either would show at the
+  first run, not silently.
+- [The child runs cost about eight seconds together] → Three cases in the architecture tier, which
+  already starts child pytest runs; a single run could not show both paths and the control.

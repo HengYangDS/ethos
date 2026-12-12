@@ -1,25 +1,37 @@
 # Tasks
 
-## 1. Reset the inherited disposition
+## 1. Restore the interpreter's handler
 
-- [ ] 1.1 `tests/conftest.py`'s inherited-values block resets `SIGINT` to
-      `signal.default_int_handler` and `SIGTERM` to `SIG_DFL` when either is inherited ignored, and
-      says why. Verified when the six cases of `test_signal_installation_already_owns_restoration`
-      and `test_process_handoff_already_owns_reaping_and_pipes`, started with both signals ignored,
-      pass; before the reset they gave one pass and four failures and were stopped at 110 s.
+- [x] 1.1 `tests/conftest.py`'s inherited-values block restores `signal.default_int_handler` in
+      place of an inherited `SIGINT` ignore, and says why. Verified: started with `SIGINT` and
+      `SIGTERM` ignored, the 47 cases of `tests/unit/adapters/test_process.py` pass with no workers
+      and with two. Before the restoration, the six signal cases, run with `--maxfail=10` and no
+      workers, gave one pass and four failures and were stopped at 110 s.
+- [x] 1.2 `test_process.py`'s `test_deferral_leaves_an_ignored_interrupt_ignored` pins that
+      `defer_interruptions` leaves an inherited ignore in place. Verified: it passes.
 
-## 2. Pin the reset
+## 2. Pin the restoration
 
-- [ ] 2.1 `tests/architecture/test_pytest_configuration.py` starts a child pytest with `SIGINT` and
-      `SIGTERM` ignored and one xdist worker, whose case asserts the interactive dispositions.
-      Verified when it passes, and fails with the reset removed.
+- [x] 2.1 `tests/architecture/test_pytest_configuration.py` starts a child pytest with `SIGINT`
+      ignored three times: with the suite's `conftest.py` and no workers, with it and one worker,
+      and without it as the control. Verified: all three pass; with the restoration removed, the
+      first two fail and the control still passes.
 
 ## 3. Check the Change
 
-- [ ] 3.1 The touched files pass the repository's ruff check and format, each stays within 500
-      effective lines, and `openspec validate --all --strict` passes.
+- [x] 3.1 The touched files pass the repository's format check and ruff check, ty finds nothing
+      new in them, each stays within 500 effective lines, the source budget passes, and `openspec validate --all --strict` passes.
+
+## 4. Answer the independent review
+
+- [x] 4.1 The review's one risk and its findings on wording are answered in the code and the
+      documents above: the restoration covers `SIGINT` alone, the pinning case adds the controller
+      path and a control, the shared helper always removes the inherited `PYTHONPATH`, and the
+      documents state the reproduction's options, the cancelled-gate behaviour and the limits. The
+      helper's bound is 120 s for every caller, the bound the case that loads the suite already
+      used.
 
 ## Workflow follow-up
 
-- Take the independent review of the lane head, then run the full proof at the archived head in one
-  host ticket; landing waits for the owner's word.
+- Run the full proof at the archived head in one host ticket, started with `SIGINT` ignored as the
+  Change's acceptance; landing waits for the owner's word.

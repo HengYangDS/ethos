@@ -36,7 +36,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   entry's form. The 16 entries repaired in 0.2.0-beta.12, beta.13 and beta.14 are deleted, and this
   release deletes the three it repairs: `blocked-proof-hides-reported-gaps`,
   `forge-accepted-history-with-foreign-unsigned-commits` and
-  `publication-ends-unknown-on-one-failed-read-back`. 99 entries stay open.
+  `publication-ends-unknown-on-one-failed-read-back`. 100 entries stay open.
 
 ### Added
 
@@ -141,10 +141,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   that keeps only its branch and an expired lease); two Markdown list fixes that change the
   rendering; a readiness tier that may run one gate per CPU outside any ticket; and a gate that a
   starter rule requires but a proof leaves out without saying so.
-- Three more known-defect entries are added: an archive preview that passes on a stale base and
+- Four more known-defect entries are added: an archive preview that passes on a stale base and
   names neither the staleness nor the repair it will need, a declared CI file path that the
-  operating system refuses and that raises instead of reading as a gap, and a plain Git merge in a
-  Work Lane that brings commits nothing judged.
+  operating system refuses and that raises instead of reading as a gap, a plain Git merge in a Work
+  Lane that brings commits nothing judged, and write admission refusing a test's bare import of a
+  module beside it that pytest's default import mode makes importable.
 - The product design contract is split by reader task. The Adoption Contract
   (`docs/governance/adoption-contract.md`) and the Recovery Contract
   (`docs/governance/recovery-contract.md`) carry, word for word, the sections that adopting a

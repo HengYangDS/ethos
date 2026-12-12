@@ -1,5 +1,6 @@
 """A verified retained original is not an authored document; anything less keeps every rule."""
 
+import stat
 from typing import TYPE_CHECKING
 
 import pytest
@@ -132,6 +133,8 @@ def test_an_original_verifies_by_its_write_and_execute_bits(
     original = "docs/history/observation.md"
     root = _repository(tmp_path, original, "# Original\n\nObserved.\n", executable=executable)
     (root / original).chmod(mode)
+    if mode & stat.S_ISGID and not (root / original).stat().st_mode & stat.S_ISGID:
+        pytest.skip("the platform dropped the setgid bit: the user is not in the directory's group")
     assert observed_document_origins(root).required_gaps == (() if verified else (_ORIGIN_GAP,))
 
 

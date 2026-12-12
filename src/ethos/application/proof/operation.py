@@ -13,7 +13,6 @@ from time import monotonic
 from typing import TYPE_CHECKING
 from typing import cast
 
-import ethos.adapters.mutation.remediation.guidance as remediation
 import ethos.domain.status as status_domain
 from ethos.adapters.actor import process_issuer
 from ethos.adapters.admission.current.resolution import CurrentResolution
@@ -44,8 +43,13 @@ from ethos.application.proof.host import host_gate_observation
 from ethos.application.proof.host import host_probe_boundary
 from ethos.application.proof.host import readiness_observation
 from ethos.application.proof.report import compact_proof_context
+from ethos.application.proof.report import gap_remedy
+from ethos.application.proof.report import plan_next_action
+from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
 from ethos.application.proof.report import summarize_checks
+from ethos.application.proof.start import ProofStart
+from ethos.application.proof.start import full_proof_start
 from ethos.contracts.operations.prove import ProofRequest
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.proof.plan import proof_acceptance_purpose
@@ -235,8 +239,8 @@ def run_plan_checks(
 
 def _admitted_plan(
     repo: Path, resolution: CurrentResolution, options: ProofRequest
-) -> TransitionPlan | EthosResult:
-    """Return the admitted TransitionPlan, or the refusal that stops the proof before any gate."""
+) -> tuple[TransitionPlan, ProofStart] | EthosResult:
+    """Return the admitted plan with its start, or the refusal that stops it before any gate."""
     try:
         plan = proof_plan(
             repo,
@@ -253,36 +257,10 @@ def _admitted_plan(
             verdict=plan.verdict,
             state="gapped",
             required_gaps=plan.required_gaps or ("plan_not_admitted",),
-            next_action=_plan_next_action(options.gate, plan.required_gaps),
+            next_action=plan_next_action(options.gate, plan.required_gaps),
         )
-    return plan
-
-
-def _plan_next_action(gate: tuple[str, ...], gaps: tuple[str, ...]) -> str:
-    """Route a focused plan refused only for axes it did not select to the full proof."""
-    if gate and gaps and all(gap.startswith("quality_obligation_unproven:") for gap in gaps):
-        return "ethos prove --execute --json"
-    return "repair the Commitment or repository facts"
-
-
-def _proof_next_action(
-    *,
-    options: ProofRequest,
-    result_state: str,
-    gaps: tuple[str, ...] = (),
-) -> str:
-    """Return the next public lifecycle command for one proof outcome."""
-    if result_state == "proven":
-        focused = bool(options.gate) or proof_scope_binding(options.scope)["scope"] != "repository"
-        return "ethos prove --json" if focused else "ethos land"
-    if result_state == "ready":
-        return "ethos prove --execute"
-    return _gap_remedy(gaps) or "ethos plan --changed --json"
-
-
-def _gap_remedy(gaps: tuple[str, ...]) -> str:
-    """Return the first remedy that the gaps' owner declares, if any."""
-    return next((str(hint["next_action"]) for hint in remediation.remediation_for_gaps(gaps)), "")
+    start = full_proof_start(repo, resolution, plan) if options.full else ProofStart()
+    return start.refusal() or (plan, start)
 
 
 def _with_footprint(
@@ -304,7 +282,7 @@ def _proof_gap(error: ValueError, *, head: str = "") -> EthosResult:
         "prove",
         outcome,
         state="gapped",
-        next_action=refresh if outcome.gaps == (STALE,) else _gap_remedy(outcome.gaps),
+        next_action=refresh if outcome.gaps == (STALE,) else gap_remedy(outcome.gaps),
         fallback="ethos plan --changed --json",
         data=observation,
     )
@@ -428,9 +406,10 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
             user_decision_required=resolution.user_decision_required if unresolved else False,
         )
     changed_paths = resolution.scope.paths
-    plan = _admitted_plan(repo, resolution, options)
-    if isinstance(plan, EthosResult):
-        return plan
+    admitted = _admitted_plan(repo, resolution, options)
+    if isinstance(admitted, EthosResult):
+        return admitted
+    plan, start = admitted
     # A full proof runs its readiness gates first, then waits for its repository's slot and host
     # capacity before its test and package gates.
     granted: list[SlotAdmission] = []
@@ -568,9 +547,12 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
             **inherited_environment(repo, executed=options.execute),
         },
         required_gaps=required_gaps,
-        diagnostics=(*assessed.causes, *inputs.notes),
-        next_action=_proof_next_action(
-            options=options, result_state=result_state, gaps=required_gaps
+        diagnostics=(*assessed.causes, *inputs.notes, *start.notes),
+        next_action=proof_next_action(
+            options=options,
+            result_state=result_state,
+            gaps=required_gaps,
+            preview=start.next_action,
         ),
         governance_context=cast("dict[str, object]", audit["governance_context"]),
         data=data,

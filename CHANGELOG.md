@@ -81,6 +81,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   anchors, and all three pages wrap at 100 columns. `ethos status` names the new pages as the
   sources of the `adoption` and `recovery` reader roles, with the same section names, and the wheel
   and the sdist ship them.
+- `ethos status` evaluates the repository paradigm in a repository with a valid profile and
+  carries the report's verdict, required gaps, reported gaps and next action under `paradigm` in
+  its `data`. Required paradigm gaps join `required_gaps` and the verdict, so a governed tree that
+  fails the paradigm now reads `block` from `status`, where it read `pass` before; `prove`, `land`
+  and `publish` already refused that tree. Reported gaps join neither, and a plain Git checkout is
+  not evaluated. The per-file code ceiling decides from physical lines first and measures only a
+  file that can exceed it; a file the measure cannot read is still reported at any size.
 
 ### Removed
 

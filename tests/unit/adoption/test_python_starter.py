@@ -90,7 +90,36 @@ def test_python_library_starter_conforms_to_the_paradigm_it_ships(
     assert applied.verdict == "pass"
     assert (target / "uv.lock").is_file()
     assert 'version = "0.1.0-alpha.0"' in (target / "pyproject.toml").read_text()
-    assert "uv.lock" in git(target, "ls-files")
+    assert "uv.lock" in git(target, "ls-files").splitlines()
+
+
+def test_python_library_composition_requires_the_version_source(tmp_path: Path) -> None:
+    """A caller that supplies no `VERSION` gets a gap, not uv's own default and no lock."""
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+
+    _outputs, generated, gap, detail = generator_effect.compose_starter(
+        candidate, "python-library", "A governed project."
+    )
+
+    assert gap == "formation_starter_generation_failed"
+    assert "VERSION" in detail
+    assert generated == {}
+
+
+def test_python_library_composition_validates_the_version_source(tmp_path: Path) -> None:
+    """The version text is validated by its release owner before it reaches the manifest."""
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "VERSION").write_text("0.1\n", encoding="ascii", newline="\n")
+
+    _outputs, generated, gap, detail = generator_effect.compose_starter(
+        candidate, "python-library", "A governed project."
+    )
+
+    assert gap == "formation_starter_generation_failed"
+    assert "product_version_invalid" in detail
+    assert generated == {}
 
 
 def test_python_library_changed_input_invalidates_preview(tmp_path: Path) -> None:

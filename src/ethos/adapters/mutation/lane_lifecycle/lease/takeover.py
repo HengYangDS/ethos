@@ -5,9 +5,8 @@ from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from ethos.adapters.actor import process_actor
-from ethos.adapters.holder_identity import declared_identity_gap
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -148,13 +147,8 @@ def _takeover_authorization_gaps(
     except ValueError:
         accepted = None
     now = datetime.now(UTC)
-    contradiction = declared_identity_gap(request.target_holder_ref)
     checks = (
-        (
-            process_actor() == request.target_holder_ref,
-            "lease_takeover_actor_mismatch",
-        ),
-        (not contradiction, contradiction),
+        *((not gap, gap) for gap in self_identity_gaps(request.target_holder_ref, request.branch)),
         (accepted == authorization, "lease_takeover_authorization_unaccepted"),
         (
             authorization.predicate == "lane-resolution:takeover",

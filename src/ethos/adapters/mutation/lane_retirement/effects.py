@@ -8,6 +8,7 @@ from typing import cast
 
 from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_move_policy import prepared_deletion_gaps
+from ethos.adapters.holder_identity import holder_gaps as lease_holder_gaps
 from ethos.adapters.mutation.lane_retirement.content import unreviewed_content
 from ethos.adapters.mutation.lane_retirement.content import verify_reviewed_content
 from ethos.adapters.mutation.lane_retirement.linked_effect import linked_retirement_plan
@@ -191,12 +192,18 @@ def lane(
         "branch": branch,
         "path": path.as_posix(),
         "head": head,
-        "lease": {key: value for key, value in lease_generation(lease).items() if key != "lane_ref"}
-        | {"mints_authority": False},
+        "lease": retirement_lease(lease),
         "lease_state": lease_state,
         "retire_ready": not gaps,
         "required_gaps": gaps,
     }
+
+
+def retirement_lease(lease: dict[str, object]) -> dict[str, object]:
+    """Project a Lease for a retirement record: its generation and, where recorded, its binding."""
+    generation = {key: value for key, value in lease_generation(lease).items() if key != "lane_ref"}
+    binding = {"holder_binding": lease["holder_binding"]} if lease.get("holder_binding") else {}
+    return generation | binding | {"mints_authority": False}
 
 
 def holder_ref(lane: dict[str, object]) -> str:
@@ -212,8 +219,11 @@ def holder_gaps(lane: dict[str, object]) -> list[str]:
         return [f"invocation_actor_missing:{branch}"]
     if lane.get("lease_state") in {"expired", "missing"}:
         return []
-    required = holder_ref(lane)
-    return [] if required and actor == required else ["foreign_work_lane_retire_authority_required"]
+    lease = cast("dict[str, object]", lane.get("lease") or {})
+    identity_gaps = lease_holder_gaps(lease, branch=branch, actor=actor)
+    # An unbound Lease of the caller's own lane names its rebind; any other gap is a foreign lane.
+    unbound = [gap for gap in identity_gaps if gap.startswith("lease_binding_missing:")]
+    return unbound or ["foreign_work_lane_retire_authority_required"] * bool(identity_gaps)
 
 
 def effect_gaps(

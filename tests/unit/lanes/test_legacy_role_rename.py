@@ -9,6 +9,7 @@ import ethos.adapters.mutation.branch_roles as branch_roles
 from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.admission.role_rename import ROLE_RENAME_OPERATION
 from ethos.adapters.admission.role_rename import role_rename_ref_report
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
@@ -499,6 +500,7 @@ def test_retained_topic_recovery_requires_the_same_fresh_lease_generation(
             expires_at=row["expires_at"],
             apply=True,
         ),
+        binding=minted_binding(),
     )
 
     refused = run_ethos_blocked("lane", "repair-paradigm", "--apply", "--json", cwd=lane)

@@ -35,8 +35,10 @@ on 2026-12-12:
 **Non-Goals:**
 
 - Distributed or provider fencing, and defending against a same-user process
-  that deliberately detaches from its ancestry (it can only lose its own
-  authority).
+  that deliberately leaves its lineage: a copy of a declared runtime's binary,
+  named after it and given a forged marker, can become the caller's parent and
+  present that session's derived identity. The mechanism raises the cost of
+  copying a ref; it does not authenticate the binary.
 - Making the holder ref human-meaningless: it stays the display label in status,
   handoff packages and receipts.
 
@@ -51,11 +53,15 @@ the platform's process table: `ps eww` on macOS, `/proc/<pid>/environ` on Linux)
 The result is `(runtime, session_id)` plus the anchor's pid and start time as
 evidence. Application processes above the harness (the desktop app) are never
 the anchor, because all sessions share them.
-The anchor must be a declared runtime by its executable name *and* carry its
+The anchor must be a declared runtime by its executable name _and_ carry its
 marker: a shell can export the marker into its own environment, and only the
-executable identity keeps that export out of the anchor. The capability was
-surveyed with `tool-survey` on 2026-12-12 before the first code file; its
-marketplace results cover no process-ancestry identity reader.
+executable identity keeps that export out of the anchor. A caller that runs a
+copy of a runtime's binary under that runtime's name, with a forged marker,
+makes the copy its own ancestor and so presents the session that marker names;
+the resolver trusts the process table, and that boundary is stated in
+Non-Goals rather than defended. The capability was surveyed with `tool-survey`
+on 2026-12-12 before the first code file; its marketplace results cover no
+process-ancestry identity reader.
 
 Alternatives rejected: a secret file readable only by the holder (all of this
 user's processes read every file, so it distinguishes nothing); a flock held by

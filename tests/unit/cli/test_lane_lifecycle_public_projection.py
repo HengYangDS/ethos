@@ -215,9 +215,11 @@ class _WorkLanePolicy:
                 "holder_ref": "agent:other",
                 "generation": 1,
                 "expires_at": "2026-08-30T00:00:00Z",
+                # Bound to the other session that holds it, so only the holder gap remains.
+                "holder_binding": {"runtime": "claude", "session_id": "local_other"},
             },
             "agent:test",
-            "lease_actor_mismatch",
+            f"lease_holder_mismatch:{ARCHIVE_BRANCH}",
             "different_holder",
             (
                 "ethos attestation query --predicate lane-resolution:takeover "

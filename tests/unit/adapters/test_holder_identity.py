@@ -6,15 +6,21 @@ import sys
 
 import pytest
 
+from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import holder_identity
 from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import identity_holds
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import native_lineage
+from ethos.adapters.holder_identity import self_identity_gaps
+from tests.support.lifecycle_cases import OBSERVED_STARTED
+from tests.support.lifecycle_cases import observe_session
 
 _MARKER = "CLAUDE_CODE_HOST_SESSION_ID"
-_STARTED = "Thu Dec 11 20:55:00 2026"
+_STARTED = OBSERVED_STARTED
 _PRIVATE = "ANTHROPIC_AUTH_TOKEN"
 
 
@@ -96,11 +102,7 @@ def test_a_cyclic_lineage_terminates_without_identity() -> None:
 @pytest.fixture
 def observed_session(monkeypatch: pytest.MonkeyPatch) -> None:
     """Put this process below a runtime ancestor that carries a fixed session marker."""
-    lineage = {
-        os.getpid(): entry(os.getpid(), 90, "zsh"),
-        90: entry(90, 1, "claude", **{_MARKER: "local_real"}),
-    }
-    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", lambda: lineage)
+    observe_session(monkeypatch, "local_real")
 
 
 @pytest.mark.usefixtures("observed_session")
@@ -115,10 +117,7 @@ def test_a_minted_binding_names_the_observed_session() -> None:
 def test_a_process_without_an_observed_session_mints_no_binding(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        "ethos.adapters.holder_identity.native_lineage",
-        lambda: {os.getpid(): entry(os.getpid(), 1, "python")},
-    )
+    observe_session(monkeypatch, None)
     assert minted_binding() is None
 
 
@@ -130,6 +129,62 @@ def test_a_ref_naming_another_session_contradicts_the_observed_one() -> None:
         "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other"
     )
     assert declared_identity_gap("agent:codex:session:local_other") == ""
+
+
+_HOLDER = "agent:test:case:holder"
+_DERIVED = holder_identity(
+    100, lineage={100: entry(100, 90, "zsh"), 90: entry(90, 1, "claude", **{_MARKER: "local_real"})}
+)
+_UNDERIVED = holder_identity(100, lineage={100: entry(100, 1, "python")})
+
+
+@pytest.mark.parametrize(
+    ("identity", "actor", "session", "expected"),
+    [
+        (_UNDERIVED, _HOLDER, None, ()),
+        (_UNDERIVED, "agent:test:case:other", None, ("lease_holder_mismatch:work/example",)),
+        (_UNDERIVED, "", None, ("lease_holder_mismatch:work/example",)),
+        (_DERIVED, _HOLDER, None, ("lease_binding_missing:work/example",)),
+        (_DERIVED, _HOLDER, "local_other", ("lease_holder_mismatch:work/example",)),
+        (_DERIVED, "agent:test:case:other", "local_other", ("lease_holder_mismatch:work/example",)),
+        (_DERIVED, _HOLDER, "local_real", ()),
+    ],
+)
+def test_a_lease_admits_only_the_holder_its_binding_names(identity, actor, session, expected):
+    binding = None if session is None else {"runtime": "claude", "session_id": session}
+    lease = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding": binding}
+    assert holder_gaps(lease, actor=actor, identity=identity) == expected
+
+
+@pytest.mark.usefixtures("observed_session")
+def test_a_mint_acts_only_as_its_declared_and_observed_self(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    other, real = "agent:claude:session:local_other", "agent:claude:session:local_real"
+    monkeypatch.setenv("ETHOS_ACTOR", other)
+    contradiction = f"lease_holder_ref_contradicts_derived_identity:{other}"
+    assert self_identity_gaps(other, "work/example") == (contradiction,)
+    assert self_identity_gaps(real, "work/example") == ("lease_holder_mismatch:work/example",)
+    monkeypatch.setenv("ETHOS_ACTOR", real)
+    assert self_identity_gaps(real, "work/example") == ()
+
+
+@pytest.mark.parametrize(
+    ("entry", "expected"),
+    [
+        (None, False),
+        (entry(90, 1, "claude", **{_MARKER: "local_real"}), True),
+        (entry(90, 1, "codex"), False),
+    ],
+)
+def test_a_holding_identity_reads_only_its_anchor(monkeypatch: pytest.MonkeyPatch, entry, expected):
+    """The guard's check is one process entry: alive, same start and runtime, nothing more."""
+    monkeypatch.setattr("ethos.adapters.holder_identity._process_entry", lambda _pid: entry)
+    assert identity_holds(HolderIdentity("claude", "local_real", 90, _STARTED)) is expected
+    # An unbound identity names no anchor; an anchor whose start moved was reused by another.
+    assert identity_holds(HolderIdentity())
+    replaced = HolderIdentity("claude", "local_real", 90, "Thu Dec 11 20:55:01 2026")
+    assert not identity_holds(replaced)
 
 
 def test_a_declared_identity_contradicts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

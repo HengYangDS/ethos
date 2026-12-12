@@ -12,6 +12,7 @@ from typing import Literal
 from typing import NamedTuple
 
 from ethos.adapters.gates.formatting import prepare_source_format
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.process import run_command
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.schema import state_database
@@ -660,4 +661,5 @@ def exact_lease(*, branch: str, holder_ref: str, ttl_seconds: int = 86_400) -> L
         holder_ref=holder_ref,
         generation=1,
         expires_at=now + timedelta(seconds=ttl_seconds),
+        holder_binding=minted_binding(),
     )

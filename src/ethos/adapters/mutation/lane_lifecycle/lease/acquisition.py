@@ -9,9 +9,8 @@ from datetime import datetime
 from datetime import timedelta
 from pathlib import Path
 
-from ethos.adapters.actor import process_actor
-from ethos.adapters.holder_identity import declared_identity_gap
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -139,13 +138,9 @@ def reacquire_lease(
     committed = False
     try:
         holder = HolderRef.parse(holder_ref)
-        _require_reacquire(
-            condition=process_actor() == holder.serialize(),
-            gap="lease_reacquire_actor_mismatch",
-        )
-        contradiction = declared_identity_gap(holder_ref)
-        _require_reacquire(condition=not contradiction, gap=contradiction)
         coordinates = _reacquire_coordinates(root, path)
+        for gap in self_identity_gaps(holder.serialize(), coordinates["branch"]):
+            _require_reacquire(condition=False, gap=gap)
         now = datetime.now(UTC)
         # The snapshot freezes the four coordinates, never the binding: the binding is a fact
         # about the applying process, so a preview and the apply it names cannot share one.
@@ -169,7 +164,7 @@ def reacquire_lease(
         def recheck() -> None:
             _require_reacquire(
                 condition=coordinates == _reacquire_coordinates(root, path)
-                and process_actor() == holder.serialize(),
+                and not self_identity_gaps(holder.serialize(), coordinates["branch"]),
                 gap="lease_reacquire_snapshot_drift",
             )
 

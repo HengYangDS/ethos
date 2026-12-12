@@ -8,6 +8,7 @@ import pytest
 import ethos.adapters.mutation.lane_retirement.effects as effects
 import ethos.adapters.mutation.lane_retirement.linked as linked
 import ethos.adapters.mutation.lane_retirement.linked_admission as linked_admission
+from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.retirement import LinkedRetirementRequest
@@ -17,6 +18,12 @@ SUCCESSOR = "work/successor"
 SOURCE_HEAD = "a" * 40
 ACCEPTED = "b" * 40
 SUCCESSOR_HEAD = "c" * 40
+
+
+@pytest.fixture(autouse=True)
+def _declared_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These projections are read on the declared basis; the derived one has its own tests."""
+    monkeypatch.setattr("ethos.adapters.holder_identity.holder_identity", HolderIdentity)
 
 
 def _worktree(branch: str = SOURCE, head: str = SOURCE_HEAD) -> dict[str, object]:

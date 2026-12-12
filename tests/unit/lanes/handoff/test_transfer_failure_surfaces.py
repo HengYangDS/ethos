@@ -78,7 +78,7 @@ def test_import_reports_invalid_holder_before_effects(
     assert report["required_gaps"] == [
         "target_holder_ref_invalid",
         "handoff_target_holder_mismatch",
-        "handoff_target_actor_mismatch",
+        "lease_holder_mismatch:work/example",
     ]
 
 

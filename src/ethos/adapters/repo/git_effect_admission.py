@@ -6,6 +6,7 @@ from typing import cast
 
 from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_move_policy import resolve_ref_move_policy
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.mutation.proof_admission import proof_attestation
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import current_tree
@@ -197,7 +198,7 @@ def require_lease_generation(
     ):
         message = "git_effect_lease_generation_stale"
         raise ValueError(message)
-    _require_lease_actor(plan, generation, operation=operation, state=expected_state)
+    _require_lease_actor(plan, generation, lease=current, operation=operation, state=expected_state)
     _require_lease_execution_branch(
         root,
         plan,
@@ -211,6 +212,7 @@ def _require_lease_actor(
     plan: TransitionPlan,
     generation: Mapping[str, object],
     *,
+    lease: Mapping[str, object],
     operation: str,
     state: str,
 ) -> None:
@@ -238,15 +240,12 @@ def _require_lease_actor(
         ):
             message = "git_effect_expired_lease_not_admitted"
             raise ValueError(message)
-    else:
-        actor = (
-            str(plan.policy.get("holder_ref") or "")
-            if operation.startswith("lane.start")
-            else process_actor()
-        )
-        if actor != str(generation.get("holder_ref") or ""):
-            message = "lease_actor_mismatch"
+    elif operation.startswith("lane.start"):
+        if str(plan.policy.get("holder_ref") or "") != str(generation.get("holder_ref") or ""):
+            message = f"lease_holder_mismatch:{generation.get('lane_ref') or ''}"
             raise ValueError(message)
+    elif identity_gaps := holder_gaps(lease):
+        raise ValueError(identity_gaps[0])
 
 
 def _require_lease_execution_branch(

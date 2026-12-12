@@ -11,6 +11,7 @@ import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.start as lane_start
 import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
@@ -61,6 +62,13 @@ def start_case(tmp_path, monkeypatch):
     monkeypatch.setattr(lane_start, "install_hook_launchers", lambda _root: {"state": "current"})
     monkeypatch.setattr(lane_start, "minted_binding", lambda: BINDING)
     monkeypatch.setattr(lane_start, "declared_identity_gap", lambda _ref: "")
+    # The process that starts, resumes and re-enters is the session this test mints for.
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.holder_identity",
+        lambda *_args, **_kwargs: HolderIdentity(
+            BINDING.runtime, BINDING.session_id, BINDING.control_pid, BINDING.control_started_at
+        ),
+    )
     start = partial(
         lane_start.start_work_lane, root=repo, name="feature", path=target, holder_ref=HOLDER
     )

@@ -20,6 +20,8 @@ from mcp.types import CallToolRequestParams
 from mcp.types import ToolAnnotations
 
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import holder_identity
+from ethos.adapters.holder_identity import identity_holds
 from ethos.application.adoption import adopt_repository
 from ethos.application.inspection import inspect_repository
 from ethos.application.land.operation import land_repository
@@ -38,6 +40,7 @@ class _BoundCalls(Middleware):
     ) -> None:
         self.timeout_seconds = timeout_seconds
         self.actor = process_actor()
+        self.identity = holder_identity()
         self.target_binding = target_binding
         self.lock = anyio.Lock()
 
@@ -50,7 +53,8 @@ class _BoundCalls(Middleware):
         try:
             with anyio.fail_after(self.timeout_seconds):
                 async with self.lock:
-                    if process_actor() != self.actor:
+                    # Both reads are cheap: the declared actor and one anchor process entry.
+                    if process_actor() != self.actor or not identity_holds(self.identity):
                         message = "MCP process identity changed; restart with the intended actor."
                         raise ToolError(message)
                     if self.target_binding is not None:

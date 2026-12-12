@@ -18,6 +18,7 @@ from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import init_git_repo
 from tests.support.lane_scenarios import leased_worktree
+from tests.support.lifecycle_cases import observe_session
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -147,6 +148,23 @@ def test_a_foreign_lease_names_the_generation_that_its_read_model_reads(tmp_path
     generation = authority.projection()["generation"]
     assert (generation, decision) == (3, True)
     assert f"--generation {generation} --expires-at" in step
+
+
+def test_an_unbound_lease_continues_to_its_rebind_preview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Lease minted before identity was recorded is refused and names the holder's rebind."""
+    observe_session(monkeypatch, "local_real")
+    lease: dict[str, object] = {"lease_state": "valid", "lane_ref": "work/feature"}
+    lease |= {"holder_ref": _HOLDER, "generation": 2, "expires_at": "2099-01-01T00:00:00Z"}
+    authority = resolve_current_authority(
+        root=tmp_path, branch="work/feature", lease=lease, actor=_HOLDER, current_head=""
+    )
+    assert authority.reason == "lease_binding_missing:work/feature"
+    rebind = ("ethos", "lane", "lease", "rebind", "--generation", "2")
+    rebind += ("--expires-at", "2099-01-01T00:00:00Z", "--branch", "work/feature")
+    rebind += ("--holder-ref", _HOLDER, "--root", tmp_path.resolve().as_posix(), "--json")
+    assert authority.recovery(tmp_path) == (shlex.join(rebind), True)
 
 
 def test_the_actor_a_step_asks_for_is_supplied_by_its_flag(

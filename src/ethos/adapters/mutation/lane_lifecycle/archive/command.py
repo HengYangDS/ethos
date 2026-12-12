@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 import ethos.adapters.mutation.lane_lifecycle.archive.effect as archive_effect
 import ethos.adapters.openspec.cli as openspec_cli
+from ethos.adapters.actor import rebind_step
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
 from ethos.adapters.mutation.lane_lifecycle.archive.compensation import compensate_archive
@@ -422,6 +423,13 @@ def _apply_archive(
     )
 
 
+# The holder gaps every lane write shares, by the archive state each projects.
+_IDENTITY_STATES = {
+    "lease_holder_mismatch": "different_holder",
+    "lease_binding_missing": "lease_unbound",
+}
+
+
 def archive_preflight_report(
     branch: str,
     head: str,
@@ -437,16 +445,17 @@ def archive_preflight_report(
     state = {
         f"work_lane_missing_lease:{branch}": "lease_missing",
         f"work_lane_lease_expired:{branch}": "lease_expired",
-        "lease_actor_mismatch": "different_holder",
-    }.get(first, "blocked")
+    }.get(first) or _IDENTITY_STATES.get(first.partition(":")[0], "blocked")
     generation = lease or {}
     resolved_action = next_action or "ethos lane status --json"
     decision_required = (
-        state in {"lease_missing", "different_holder"}
+        state in {"lease_missing", "different_holder", "lease_unbound"}
         if user_decision_required is None
         else user_decision_required
     )
-    if next_action is None and state == "different_holder":
+    if next_action is None and state == "lease_unbound":
+        resolved_action = rebind_step(None, branch, generation) or resolved_action
+    elif next_action is None and state == "different_holder":
         resolved_action = (
             "ethos attestation query --predicate lane-resolution:takeover "
             f"--subject git:branch:{branch} --json"

@@ -9,6 +9,7 @@ import pytest
 from fastmcp import Client
 
 import ethos.adapters.mutation.lane_lifecycle.candidate_projection as candidate_projection
+from ethos.adapters.holder_identity import HolderIdentity
 from ethos.application.adoption import adopt_repository
 from ethos.application.result_projection import with_runtime
 from ethos.surface.mcp.server import create_server
@@ -73,6 +74,25 @@ def test_bound_tools_reject_spoofing_and_preserve_results(tmp_path, monkeypatch)
                 rejected = await client.call_tool(name, raise_on_error=False)
                 assert rejected.is_error
                 assert not (root / ".ethos").exists()
+
+    asyncio.run(exercise())
+
+
+def test_bound_tools_reject_a_changed_lineage(tmp_path, monkeypatch):
+    """A server whose session anchor no longer holds its identity refuses to act."""
+    root = init_git_repo(tmp_path / "bound")
+    monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
+    monkeypatch.setattr("ethos.surface.mcp.server.holder_identity", HolderIdentity)
+    server = create_server(root)
+
+    async def exercise():
+        async with Client(server) as client:
+            assert not (await client.call_tool("status")).is_error
+            monkeypatch.setattr("ethos.surface.mcp.server.identity_holds", lambda _self: False)
+            rejected = await client.call_tool("adopt", raise_on_error=False)
+            assert rejected.is_error
+            assert "restart" in str(rejected.content)
+            assert not (root / ".ethos").exists()
 
     asyncio.run(exercise())
 

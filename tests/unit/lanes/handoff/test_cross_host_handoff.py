@@ -18,6 +18,7 @@ from pydantic import BaseModel
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_objects as destination_objects
 import ethos.adapters.repo.git_effects as git_effects
+from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import import_cross_host_handoff
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import revoke_cross_host_source
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -414,6 +415,13 @@ def test_cross_host_handoff_enforces_authority_compensates_and_revokes_exact_sou
     source_holder = "agent:test:case:source"
     target_holder = "agent:test:case:target"
     branch = "work/handoff"
+    # The process that exports, imports and revokes is the session this test mints for.
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.holder_identity",
+        lambda *_args, **_kwargs: HolderIdentity(
+            "claude", BINDING.session_id, BINDING.control_pid, BINDING.control_started_at
+        ),
+    )
     source, destination, package, head, lease = export_handoff_fixture(
         tmp_path, monkeypatch, source_holder, target_holder, branch
     )
@@ -423,7 +431,7 @@ def test_cross_host_handoff_enforces_authority_compensates_and_revokes_exact_sou
     assert denied["verdict"] == "block"
     assert "ok" not in denied
     assert denied["mutation"]["decision"]["verdict"] == denied["verdict"]
-    assert "handoff_target_actor_mismatch" in denied["required_gaps"]
+    assert f"lease_holder_mismatch:{branch}" in denied["required_gaps"]
 
     expected_worktree = destination.with_name(f"{destination.name}-{branch.replace('/', '-')}")
     object_probe = ["git", "cat-file", "-e", f"{head}^{{commit}}"]

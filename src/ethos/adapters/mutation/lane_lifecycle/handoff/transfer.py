@@ -9,8 +9,9 @@ from typing import Any
 from typing import cast
 
 import ethos.adapters.mutation.lane_lifecycle.handoff.package as handoff_package
-from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_import import apply_handoff_import
@@ -72,16 +73,13 @@ def export_cross_host_handoff(request: CrossHostHandoffExportRequest) -> dict[st
             and str(lease.get("expires_at") or "") == request.expires_at,
             "lease_generation_stale",
         ),
-        (
-            process_actor() == request.holder_ref,
-            "lease_actor_mismatch",
-        ),
         (not dirty_paths, "handoff_export_requires_clean_lane"),
     )
     gaps = list(
         dict.fromkeys(
             [context_gap] * bool(context_gap)
             + _holder_ref_gaps(request.holder_ref, request.target_holder_ref)
+            + list(holder_gaps(lease))
             + [gap for ok, gap in checks if not ok]
         )
     )
@@ -139,9 +137,8 @@ def import_cross_host_handoff(request: CrossHostHandoffImportRequest) -> dict[st
         normalized_target = request.target_holder_ref
     if manifest and normalized_target != str(manifest.get("target_holder_ref") or ""):
         gaps.append("handoff_target_holder_mismatch")
-    if process_actor() != normalized_target:
-        gaps.append("handoff_target_actor_mismatch")
     branch = str(manifest.get("source_lane_ref") or "")
+    gaps.extend(self_identity_gaps(normalized_target, branch))
     checks = (
         (status.get("role") == ROLE_ACCEPTED_ROOT, "handoff_import_requires_accepted_root"),
         (not bool(status.get("dirty")), "handoff_import_requires_clean_destination"),
@@ -186,6 +183,8 @@ def revoke_cross_host_source(
     source_binding = manifest.get("source_lease_binding")
     binding = source_binding if isinstance(source_binding, dict) else {}
     lease = leases_by_branch(repo).get(branch, {})
+    if lease:
+        gaps.extend(holder_gaps(lease, branch=branch))
     expected_state: dict[str, object] = {
         "root": repo.resolve().as_posix(),
         "package_id": str(manifest.get("package_id") or ""),
@@ -234,7 +233,6 @@ def revoke_cross_host_source(
             str(binding.get("expires_at") or ""),
             "handoff_source_lease_mismatch",
         ),
-        (process_actor(), request.holder_ref, "lease_actor_mismatch"),
     )
     static_checks = (
         (

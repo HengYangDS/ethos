@@ -8,9 +8,9 @@ role declarations, current refs and, for a topic, fresh linked-worktree coordina
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.ref_intent import plan_ref_intents
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import git_stdout
@@ -117,9 +117,9 @@ def require_owned_topic(
     if lease.state != "valid" or lease.row is None:
         msg = f"retained_topic_lease_{lease.state}:{source}"
         raise ValueError(msg)
-    if lease.row.holder_ref != process_actor():
-        msg = "lease_actor_mismatch"
-        raise ValueError(msg)
+    identity_gaps = holder_gaps(lease.record())
+    if identity_gaps:
+        raise ValueError(identity_gaps[0])
     if observe_lease(db, target).state != "missing":
         msg = f"retained_topic_target_lease_present:{target}"
         raise ValueError(msg)

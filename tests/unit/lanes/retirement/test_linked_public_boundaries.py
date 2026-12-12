@@ -5,12 +5,15 @@ from unittest.mock import Mock
 
 import pytest
 
+import ethos.adapters.holder_identity as holder_identity
 import ethos.adapters.mutation.lane_retirement.effects as effects
 import ethos.adapters.mutation.lane_retirement.linked as linked
 import ethos.adapters.mutation.lane_retirement.linked_admission as linked_admission
+from ethos.adapters.holder_identity import holder_identity as derive_holder_identity
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.retirement import LinkedRetirementRequest
+from tests.support.lifecycle_cases import observe_session
 
 SOURCE = "work/source"
 SUCCESSOR = "work/successor"
@@ -239,6 +242,27 @@ def test_a_foreign_actor_is_offered_the_handoff_or_keeps_the_lane_status_step(
     status = f"ethos lane status --root {tmp_path.as_posix()} --json"
     assert report["next_action"] == (handoff if offered else status)
     assert report["user_decision_required"] is offered
+
+
+def test_the_holders_unbound_lease_continues_to_its_rebind(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The holder's own Lease minted before the binding names the rebind, not the status."""
+    lane = _lane()
+    lane["lease"] = {"holder_ref": "agent:test:holder"} | _READABLE
+    _stub_retirement(
+        monkeypatch, worktrees=[_worktree()], lanes={SOURCE: lane}, stub_holder_gaps=False
+    )
+    # This case reads the caller's session, which the module's declared basis takes away.
+    monkeypatch.setattr(holder_identity, "holder_identity", derive_holder_identity)
+    observe_session(monkeypatch, "local_real")
+    request = LinkedRetirementRequest(branch=SOURCE, expect_head=SOURCE_HEAD)
+
+    report = retire_linked_work_lane(root=tmp_path, mode="landed", request=request)
+
+    assert f"lease_binding_missing:{SOURCE}" in report["required_gaps"]
+    assert str(report["next_action"]).startswith("ethos lane lease rebind --generation 3 ")
+    assert report["user_decision_required"] is True
 
 
 @pytest.mark.parametrize(

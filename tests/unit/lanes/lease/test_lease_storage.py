@@ -357,6 +357,29 @@ def test_a_binding_left_for_another_holder_never_attaches(lease_context) -> None
     assert observed.lease.holder_binding is None
 
 
+@pytest.mark.parametrize(("session", "recognized"), [("local_test", True), ("local_other", False)])
+def test_a_generation_is_recognised_only_by_the_session_it_binds(
+    lease_context, session, recognized
+) -> None:
+    _root, database, _acquired = lease_context
+    lease = lease_projection.observe_lease(database, "work/example").lease
+    assert lease is not None
+    with closing(sqlite3.connect(database)) as connection:
+        record_binding(connection, lease, BINDING)
+        connection.commit()
+    incoming = lease.model_copy(
+        update={"holder_binding": BINDING.model_copy(update={"session_id": session})}
+    )
+    if recognized:
+        _result, seen = lease_storage.acquire_or_recognize_lease(
+            database, lease=incoming, recheck=lambda: None
+        )
+        assert seen is True
+    else:
+        with pytest.raises(ValueError, match="lease_reacquire_existing_lease:valid"):
+            lease_storage.acquire_or_recognize_lease(database, lease=incoming, recheck=lambda: None)
+
+
 def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:
     repo, _candidate = init_repo_with_candidate(tmp_path)
     root = tmp_path / "owned"

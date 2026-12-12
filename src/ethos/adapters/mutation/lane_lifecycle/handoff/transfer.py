@@ -79,7 +79,7 @@ def export_cross_host_handoff(request: CrossHostHandoffExportRequest) -> dict[st
         dict.fromkeys(
             [context_gap] * bool(context_gap)
             + _holder_ref_gaps(request.holder_ref, request.target_holder_ref)
-            + list(holder_gaps(lease))
+            + list(holder_gaps(lease, branch=request.branch))
             + [gap for ok, gap in checks if not ok]
         )
     )

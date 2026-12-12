@@ -38,6 +38,17 @@ def same_generation(left: LaneLease, right: LaneLease) -> bool:
     )
 
 
+def same_session(left: LaneLease, right: LaneLease) -> bool:
+    """Return whether no binding of either Lease names another session than the other's.
+
+    A generation recorded with a binding is recognised only by the session it names; one side
+    without a binding decides on the four coordinates alone, as the declared basis does.
+    """
+    bindings = (left.holder_binding, right.holder_binding)
+    sessions = {(binding.runtime, binding.session_id) for binding in bindings if binding}
+    return len(sessions) <= 1
+
+
 def acquire_lease(db_path: Path, *, lease: LaneLease) -> dict[str, object]:
     """Persist one minimal lane-to-holder relation."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -85,6 +96,7 @@ def acquire_or_recognize_lease(
             observed.state == "valid"
             and observed.lease is not None
             and same_generation(observed.lease, lease)
+            and same_session(observed.lease, lease)
         )
         if observed.state != "missing" and not recognized:
             message = f"lease_reacquire_existing_lease:{observed.state}"

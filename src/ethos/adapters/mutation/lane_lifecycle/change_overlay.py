@@ -125,4 +125,5 @@ def work_lane_transition_gaps(
         (head == expect_head, "expect_head_mismatch"),
         (not require_clean or not git_stdout(root, "status", "--short"), "work_lane_dirty"),
     )
-    return [gap for valid, gap in checks if not valid] + list(holder_gaps(lease, actor=actor))
+    identity_gaps = holder_gaps(lease, branch=branch, actor=actor)
+    return [gap for valid, gap in checks if not valid] + list(identity_gaps)

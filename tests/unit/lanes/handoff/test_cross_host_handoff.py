@@ -245,6 +245,13 @@ def _assert_source_revoked(
     source_holder = "agent:test:case:source"
     branch = "work/handoff"
     request = _import_request(destination, package, "agent:test:case:target")
+    # The repeated import re-reads the Lease this import mints, as the session the binding names.
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.holder_identity",
+        lambda *_args, **_kwargs: HolderIdentity(
+            BINDING.runtime, BINDING.session_id, BINDING.control_pid, BINDING.control_started_at
+        ),
+    )
     monkeypatch.setattr(destination_import, "minted_binding", lambda: BINDING)
     monkeypatch.setattr(destination_import, "declared_identity_gap", lambda _ref: "")
     imported = import_cross_host_handoff(request)

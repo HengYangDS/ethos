@@ -87,6 +87,7 @@ def rebind_lease(
             if recorded != (binding.runtime, binding.session_id):
                 message = f"lease_rebind_raced:{row.lane_ref}"
                 raise ValueError(message)
+            connection.commit()
             return lease_record(
                 (
                     row.lane_ref,

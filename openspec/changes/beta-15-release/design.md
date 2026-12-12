@@ -65,12 +65,19 @@ not publish or would add a gap (decisions 6 and 7).
    and no word covers this one, so the model line returns to its beta.14 bytes. ETHOS's own
    workflows do not use the action. The move returns after 0.2.0, or earlier by the owner's word,
    with the regeneration it needs stated as breaking. Reverting this line restores the move.
-8. **The review's findings are answered in the entry, except two.** M1 by decision 6; M2, S1,
+8. **The review's findings are answered in the entry, except three.** M1 by decision 6; M2, S1,
    S2, S4 to S11 and N2 to N6 by edits to the entry; S12 by decisions 2 and 3 and task 1.2; N7
    by task 1.4's record. S3, the GitLab job `ethos:hosted-checks`, gets no line: it belongs to
    ETHOS's own pipeline, and no installer, session or adopter's check sees it. N1 gets no edit:
    DR-0041 is a dated record, not edited after acceptance, and the deleted entry is named in this
    release's entry.
+   The independent read of the three CI diffs, which the model review does not read, confirmed
+   them and found one nit: the publication names the GitHub release by the dispatched
+   `release_tag` and its download addresses by `v` and the version file, and no step compares the
+   two. It gets no change: the release builds before it admit their bytes only by the signed tag
+   `v<version>` at the dispatched head, since a hosted runner holds no repository proof, and
+   `ethos land --release` signs no other name, so the two differ only when a second tag names the
+   same head.
 
 ## Risks / Trade-offs
 

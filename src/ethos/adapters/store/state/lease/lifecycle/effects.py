@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from ethos.adapters.store.state.lease.lifecycle.transitions import expected_current_lease
+from ethos.adapters.store.state.lease.projection import binding_json
 from ethos.adapters.store.state.lease.projection import lease_record
 from ethos.adapters.store.state.lease.projection import observe_lease_from_connection
 
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+    from ethos.contracts.coordination import HolderBinding
     from ethos.contracts.coordination import LeaseOperationRequest
 
 
@@ -53,6 +55,47 @@ def migrate_lease(
         recheck()
         connection.commit()
     return lease_record((target, row.holder_ref, row.generation + 1, row.expires_at))
+
+
+def rebind_lease(
+    db_path: Path,
+    *,
+    request: LeaseOperationRequest,
+    binding: HolderBinding | None,
+) -> dict[str, Any]:
+    """Record one process binding on an unbound exact generation; a bound one is left as is."""
+    if request.operation != "rebind" or not request.apply:
+        message = "lease_apply_required:rebind"
+        raise ValueError(message)
+    if binding is None:
+        message = "lease_binding_unavailable"
+        raise ValueError(message)
+    with closing(sqlite3.connect(db_path)) as connection:
+        connection.execute("pragma foreign_keys = on")
+        connection.execute("begin immediate")
+        row, lease = expected_current_lease(connection, request=request, require_expired=None)
+        if lease.holder_binding is not None:
+            return lease_record(
+                (
+                    row.lane_ref,
+                    row.holder_ref,
+                    row.generation,
+                    row.expires_at,
+                    row.holder_binding_json,
+                )
+            )
+        text = binding_json(binding)
+        cursor = connection.execute(
+            "update leases set holder_binding_json = ? "
+            "where lane_ref = ? and holder_ref = ? and generation = ? and expires_at = ? "
+            "and holder_binding_json is null",
+            (text, row.lane_ref, row.holder_ref, row.generation, row.expires_at),
+        )
+        if cursor.rowcount != 1:
+            msg = f"lease_generation_stale:{row.lane_ref}"
+            raise ValueError(msg)
+        connection.commit()
+    return lease_record((row.lane_ref, row.holder_ref, row.generation, row.expires_at, text))
 
 
 def revoke_lease(

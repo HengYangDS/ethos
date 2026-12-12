@@ -688,6 +688,7 @@ lcov_line_invalid = { owner = "repository.policy" }
 lcov_record_unterminated = { owner = "repository.policy" }
 lease_actor_mismatch = { owner = "ethos" }
 lease_apply_required = { owner = "adapters.store", detail = "the value that follows the colon" }
+lease_binding_unavailable = { owner = "adapters.mutation" }
 lease_coordinates_required = { owner = "application.lane" }
 lease_expired = { owner = "adapters.store", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
 lease_generation_missing = { owner = "adapters.admission", detail = "the value that follows the colon" }
@@ -706,6 +707,9 @@ lease_reacquire_snapshot_drift = { owner = "adapters.mutation" }
 lease_reacquire_work_lane_required = { owner = "adapters.mutation" }
 lease_reacquire_worktree_locked = { owner = "adapters.mutation" }
 lease_reacquire_worktree_not_linked = { owner = "adapters.mutation" }
+lease_rebind_actor_mismatch = { owner = "adapters.mutation" }
+lease_rebind_generation_drift = { owner = "adapters.mutation" }
+lease_rebind_lease_unknown = { owner = "adapters.mutation" }
 lease_reissue_identity_mismatch = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_resume_blocked_by_decision = { owner = "adapters.mutation" }
 lease_takeover_actor_mismatch = { owner = "adapters.mutation" }

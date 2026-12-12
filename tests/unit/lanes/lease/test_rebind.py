@@ -1,0 +1,148 @@
+"""An authorized holder records its binding on one unbound Lease generation of its own lane."""
+
+from datetime import UTC
+from datetime import datetime
+from typing import TYPE_CHECKING
+from typing import Any
+
+import ethos.adapters.mutation.lane_lifecycle.lease.rebind as lease_rebind
+import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
+import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.coordination import HolderBinding
+from ethos.contracts.coordination import LeaseOperationRequest
+from tests.support.governed_repository import init_repo_with_candidate
+from tests.support.lifecycle_cases import strict_lease
+
+if TYPE_CHECKING:
+    import pytest
+
+HOLDER = "agent:test:case:holder"
+OTHER = "agent:test:case:other"
+BINDING = HolderBinding(
+    runtime="claude",
+    session_id="local_test",
+    control_pid=4242,
+    control_started_at="Thu Dec 11 20:55:00 2026",
+    recorded_at=datetime.now(UTC),
+)
+
+
+def _lease(tmp_path, **updates: Any):
+    repo, _candidate = init_repo_with_candidate(tmp_path)
+    lease = strict_lease(holder=HOLDER, **updates)
+    lease_storage.acquire_lease(state_database(repo), lease=lease)
+    return repo, lease
+
+
+def _request(lease, *, apply: bool) -> LeaseOperationRequest:
+    return LeaseOperationRequest(
+        operation="rebind",
+        branch=lease.lane_ref,
+        holder_ref=lease.holder_ref.serialize(),
+        generation=lease.generation,
+        expires_at=lease.expires_at.isoformat(),
+        apply=apply,
+    )
+
+
+def _observe(repo) -> dict[str, object]:
+    return lease_projection.observe_lease(state_database(repo), "work/example").record()
+
+
+def _patch_identity(monkeypatch: pytest.MonkeyPatch, *, holder: str = HOLDER) -> None:
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+    monkeypatch.setattr(lease_rebind, "minted_binding", lambda: BINDING)
+    monkeypatch.setattr(lease_rebind, "declared_identity_gap", lambda _ref: "")
+
+
+def test_a_rebind_preview_names_the_authorized_apply_it_would_perform(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, lease = _lease(tmp_path)
+    _patch_identity(monkeypatch)
+    preview = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=False), authorize=False
+    )
+    assert preview["verdict"] == "pass"
+    assert preview["state"] == "planned"
+    assert preview["required_gaps"] == []
+    assert preview["lease"] == _observe(repo)
+
+
+def test_rebind_records_the_minted_binding_without_moving_the_generation(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, lease = _lease(tmp_path)
+    _patch_identity(monkeypatch)
+    applied = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=True
+    )
+    observed = lease_projection.observe_lease(state_database(repo), "work/example")
+    assert applied["verdict"] == "pass"
+    assert observed.lease is not None
+    assert observed.lease.holder_binding == BINDING
+    assert (
+        observed.lease.generation,
+        observed.lease.expires_at,
+        observed.lease.holder_ref.serialize(),
+    ) == (lease.generation, lease.expires_at, lease.holder_ref.serialize())
+
+
+def test_rebind_refuses_a_caller_that_is_not_the_lease_holder(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, lease = _lease(tmp_path)
+    before = _observe(repo)
+    _patch_identity(monkeypatch, holder=OTHER)
+    refused = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=True
+    )
+    assert refused["verdict"] == "block"
+    assert "lease_rebind_actor_mismatch" in refused["required_gaps"]
+    assert _observe(repo) == before
+
+
+def test_rebind_requires_an_explicit_authorization_to_apply(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, lease = _lease(tmp_path)
+    before = _observe(repo)
+    _patch_identity(monkeypatch)
+    refused = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=False
+    )
+    assert refused["verdict"] == "block"
+    assert "authorization_required" in refused["required_gaps"]
+    assert _observe(repo) == before
+
+
+def test_rebind_leaves_an_already_bound_generation_unchanged(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, lease = _lease(tmp_path, holder_binding=BINDING)
+    _patch_identity(monkeypatch)
+    applied = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=True
+    )
+    assert applied["verdict"] == "pass"
+    assert applied["state"] == "already_bound"
+    observed = lease_projection.observe_lease(state_database(repo), "work/example")
+    assert observed.lease is not None
+    assert observed.lease.holder_binding == BINDING
+
+
+def test_rebind_names_an_unavailable_derived_identity(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, lease = _lease(tmp_path)
+    before = _observe(repo)
+    monkeypatch.setenv("ETHOS_ACTOR", HOLDER)
+    monkeypatch.setattr(lease_rebind, "minted_binding", lambda: None)
+    monkeypatch.setattr(lease_rebind, "declared_identity_gap", lambda _ref: "")
+    refused = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=True
+    )
+    assert refused["verdict"] == "block"
+    assert "lease_binding_unavailable" in refused["required_gaps"]
+    assert _observe(repo) == before

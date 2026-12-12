@@ -19,14 +19,13 @@ specifications.
 
 ## Decisions
 
-1. **The peer-history line moves to this release; beta.13's entry keeps a sentence.** The line was
-   written under `[0.2.0-beta.13]` by a commit after that tag, and neither beta.13 nor beta.14 ships
-   the behaviour (census F1: the commits are not ancestors of `v0.2.0-beta.14`, and the merge at
-   that tag admits only `refs/heads/` Work Lane refs). The entry already has a precedent: the
-   beta.13 section says of two lines that the entry of 0.2.0-beta.12 stated them and that release
-   does not have them. The alternative, deleting the line from beta.13 silently, would leave a
-   reader of the beta.13 release notes on the Forges with no record of the correction. The Forges'
-   release pages are not edited here: a published page changes only with the owner's word.
+1. **The peer-history line moves to this release, with no note under beta.13.** The line was
+   written under `[0.2.0-beta.13]` by a commit after that tag (`35c22a930`, 2026-12-08), and neither
+   beta.13 nor beta.14 ships the behaviour (census F1: the commits are not ancestors of
+   `v0.2.0-beta.14`, and the merge at that tag admits only `refs/heads/` Work Lane refs). The
+   `CHANGELOG.md` of neither tag holds the line, so no published release page stated it either. A
+   note under beta.13, as that section keeps for two lines of 0.2.0-beta.12 that were published,
+   would correct a statement no release made; the line moves without one.
 2. **The docs-state line carries BREAKING.** Its Change marks the removal of
    `agent_guidance.sources[].sections` as breaking, and a session that read `sections` on beta.14
    stops finding it. The line also names the `writing` role, `nonblank_lines` and the migration by

@@ -36,7 +36,8 @@ def departing_state(
         return None
     for index in range(1, end):
         name, separator, value = lines[index].partition(":")
-        if name.strip() != "state" or not separator:
+        # Only the block's own top-level key is the page's state; a nested key is its parent's.
+        if name != "state" or not separator:
             continue
         target = paradigm.documents.departing_target(value.strip())
         if target is not None:
@@ -82,9 +83,18 @@ def departing_relation(
     )
     if retired is None:
         return None
-    if not re.match(r"\s+canonical_for:\s+\S", block[retired]):
+    value = block[retired].partition("canonical_for:")[2].strip()
+    if not value:
         return None
-    kept = block[:retired] + block[retired + 1 :]
+    # A block scalar owns its indented body, which goes with the key rather than staying behind.
+    extent = retired + 1
+    if value in {"|", ">", "|-", ">-", "|+", ">+"}:
+        indent = len(block[retired]) - len(block[retired].lstrip())
+        while extent < len(block) and (
+            not block[extent].strip() or len(block[extent]) - len(block[extent].lstrip()) > indent
+        ):
+            extent += 1
+    kept = block[:retired] + block[extent:]
     while kept and not kept[-1].strip():
         kept.pop()
     replacement = [lines[start], *kept] if any(line.strip() for line in kept) else ["relations: {}"]

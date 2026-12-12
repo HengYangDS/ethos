@@ -59,16 +59,15 @@ def acquire_lease_from_connection(
     initialize_state_connection(connection)
     holder = lease.holder_ref.serialize()
     expires_at = lease.expires_at.isoformat()
-    binding = binding_json(lease.holder_binding)
     try:
         connection.execute(
-            "insert into leases(lane_ref, holder_ref, generation, expires_at, holder_binding_json) "
-            "values (?, ?, ?, ?, ?)",
-            (lease.lane_ref, holder, lease.generation, expires_at, binding),
+            "insert into leases(lane_ref, holder_ref, generation, expires_at) values (?, ?, ?, ?)",
+            (lease.lane_ref, holder, lease.generation, expires_at),
         )
     except sqlite3.IntegrityError as exc:
         msg = f"lane_lease_conflict:{lease.lane_ref}"
         raise ValueError(msg) from exc
+    binding = record_binding(connection, lease.lane_ref, lease.generation, lease.holder_binding)
     return lease_record((lease.lane_ref, holder, lease.generation, expires_at, binding))
 
 
@@ -235,16 +234,13 @@ def replace_exact_lease_from_connection(
         raise ValueError(msg)
     holder = replacement.holder_ref.serialize()
     expires_at = replacement.expires_at.isoformat()
-    binding = binding_json(replacement.holder_binding)
     cursor = connection.execute(
-        "update leases set holder_ref = ?, generation = ?, expires_at = ?, "
-        "holder_binding_json = ? "
+        "update leases set holder_ref = ?, generation = ?, expires_at = ? "
         "where lane_ref = ? and holder_ref = ? and generation = ? and expires_at = ?",
         (
             holder,
             replacement.generation,
             expires_at,
-            binding,
             current.lane_ref,
             current.holder_ref,
             current.generation,
@@ -254,6 +250,33 @@ def replace_exact_lease_from_connection(
     if cursor.rowcount != 1:
         msg = f"lease_generation_stale:{current.lane_ref}"
         raise ValueError(msg)
-    return lease_record(
-        (current.lane_ref, holder, replacement.generation, expires_at, binding or "")
+    binding = record_binding(
+        connection, current.lane_ref, replacement.generation, replacement.holder_binding
+    )
+    return lease_record((current.lane_ref, holder, replacement.generation, expires_at, binding))
+
+
+def record_binding(
+    connection: sqlite3.Connection, lane_ref: str, generation: int, binding: HolderBinding | None
+) -> str:
+    """Record the binding a mint carries for its generation and drop the lane's older ones.
+
+    A generation's binding is written once, by the process that mints it; a later generation of
+    the same lane supersedes it, so the table holds at most the current generation's row.
+    """
+    drop_bindings(connection, lane_ref, keep=generation)
+    text = binding_json(binding)
+    if text is None:
+        return ""
+    connection.execute(
+        "insert into lease_bindings(lane_ref, generation, binding_json) values (?, ?, ?)",
+        (lane_ref, generation, text),
+    )
+    return text
+
+
+def drop_bindings(connection: sqlite3.Connection, lane_ref: str, *, keep: int = 0) -> None:
+    """Remove the lane's recorded bindings except the generation `keep`; 0 keeps none."""
+    connection.execute(
+        "delete from lease_bindings where lane_ref = ? and generation <> ?", (lane_ref, keep)
     )

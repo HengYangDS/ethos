@@ -82,13 +82,13 @@ def test_bound_tools_reject_a_changed_lineage(tmp_path, monkeypatch):
     """A server whose session anchor no longer holds its identity refuses to act."""
     root = init_git_repo(tmp_path / "bound")
     monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
-    monkeypatch.setattr("ethos.surface.mcp.server.holder_identity", HolderIdentity)
+    monkeypatch.setattr("ethos.application.caller.holder_identity", HolderIdentity)
     server = create_server(root)
 
     async def exercise():
         async with Client(server) as client:
             assert not (await client.call_tool("status")).is_error
-            monkeypatch.setattr("ethos.surface.mcp.server.identity_holds", lambda _self: False)
+            monkeypatch.setattr("ethos.application.caller.identity_holds", lambda _self: False)
             rejected = await client.call_tool("adopt", raise_on_error=False)
             assert rejected.is_error
             assert "restart" in str(rejected.content)

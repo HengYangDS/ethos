@@ -26,7 +26,6 @@ forbidden_modules = [
 ]
 allow_indirect_imports = true
 ignore_imports = [
-  "ethos.surface.mcp.server -> ethos.adapters.actor",
   "ethos.surface.mcp.server -> ethos.repository.paradigm.parameters",
 ]
 

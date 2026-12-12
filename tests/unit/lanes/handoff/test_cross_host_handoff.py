@@ -29,6 +29,7 @@ from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
 from ethos.contracts.coordination import HolderBinding
 from tests.support.governed_repository import git
+from tests.support.lifecycle_cases import advance_generation
 from tests.support.runtime_scenarios import git_process
 from tests.unit.lanes.handoff.support import export_handoff_fixture
 
@@ -316,9 +317,7 @@ def test_handoff_source_revoke_rejects_live_generation_drift(
     )
     database = state_database(source.worktree)
     with closing(sqlite3.connect(database)) as connection, connection:
-        connection.execute(
-            "update leases set generation = generation + 1 where lane_ref = ?", ("work/handoff",)
-        )
+        advance_generation(connection, "work/handoff")
     monkeypatch.setenv("ETHOS_ACTOR", source_holder)
     report = revoke_cross_host_source(
         _revoke_request(source.worktree, package, acknowledgement, source_holder, lease)

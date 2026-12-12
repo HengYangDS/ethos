@@ -15,6 +15,7 @@ import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import record_binding
 from ethos.adapters.store.state.schema import initialize_state_connection
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import HolderBinding
@@ -307,12 +308,11 @@ def test_a_renew_admits_only_the_session_its_lease_binds(
 ) -> None:
     root, database, acquired = lease_context
     observe_session(monkeypatch, "local_real")
-    binding = BINDING.model_copy(update={"session_id": session}).model_dump_json()
+    binding = BINDING.model_copy(update={"session_id": session}) if session else None
     with closing(sqlite3.connect(database)) as connection:
-        connection.execute(
-            "update leases set holder_binding_json = ? where lane_ref = ?",
-            (binding if session else None, acquired["lane_ref"]),
-        )
+        # Replace the fixture's own binding with the case's: none, another session's, or ours.
+        connection.execute("delete from lease_bindings where lane_ref = ?", (acquired["lane_ref"],))
+        record_binding(connection, acquired["lane_ref"], acquired["generation"], binding)
         connection.commit()
     before = lease_projection.observe_lease(database, "work/example").record()
     report = lease_operation.execute_lease_operation(root=root, request=_operation(acquired))
@@ -350,7 +350,7 @@ def test_a_corrupt_holder_binding_reads_as_unknown(lease_context) -> None:
     _root, database, acquired = lease_context
     with closing(sqlite3.connect(database)) as connection:
         connection.execute(
-            "update leases set holder_binding_json = ? where lane_ref = ?",
+            "update lease_bindings set binding_json = ? where lane_ref = ?",
             ('{"runtime": ""}', acquired["lane_ref"]),
         )
         connection.commit()

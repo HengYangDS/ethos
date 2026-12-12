@@ -12,6 +12,8 @@ from ethos.adapters.holder_identity import minted_binding
 from ethos.contracts.coordination import LaneLease
 
 if TYPE_CHECKING:
+    import sqlite3
+
     import pytest
 
 OBSERVED_STARTED = "Thu Dec 11 20:55:00 2026"
@@ -64,3 +66,23 @@ def strict_lease(
     }
     values.update(updates)
     return LaneLease.model_validate(values)
+
+
+def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = None) -> None:
+    """Move a Lease one generation on, as another mint would, keeping its recorded binding.
+
+    A test that simulates foreign authority drift must not also make the Lease unbound, or the
+    binding check answers before the generation check the test means to exercise.
+    """
+    lanes = (
+        [lane_ref]
+        if lane_ref
+        else [str(row[0]) for row in connection.execute("select lane_ref from leases")]
+    )
+    for lane in lanes:
+        connection.execute(
+            "update leases set generation = generation + 1 where lane_ref = ?", (lane,)
+        )
+        connection.execute(
+            "update lease_bindings set generation = generation + 1 where lane_ref = ?", (lane,)
+        )

@@ -78,6 +78,17 @@ segment must equal `session_id` where the runtime defines one). Admission
 compares the derived `(runtime, session_id)` with `holder_binding.session_id`;
 `holder_ref` equality is no longer evidence of anything.
 
+The binding is stored beside the Lease, not in it: one row of
+`lease_bindings (lane_ref, generation, binding_json)` per bound generation, read
+by joining on the Lease's lane ref and generation. The `leases` relation keeps
+its four columns, which every earlier ETHOS validates exactly and which every
+session on the host reads through one shared state file; a fifth column would
+make those releases refuse every Lease until they upgraded. A generation that a
+release without this table mints, renews or moves reads as unbound, because no
+binding row names its new generation. Alternative rejected: an added column on
+`leases` (proved on a copy of this host's state on 2026-12-13 to break the
+installed release for five other lanes).
+
 ### D3 — One admission function for every lane write
 
 `work_lane_transition_gaps`, the lease operations, reacquire, takeover,
@@ -131,13 +142,15 @@ basis. This is stated rather than papered over.
 
 ## Migration Plan
 
-1. Land the Change; existing active lanes report `lease_binding_missing` until
+1. The first mint under this Change creates `lease_bindings` in the shared state
+   file; `leases` is not altered, so sessions still on the earlier release keep
+   reading and writing their Leases unchanged.
+2. After landing, existing active lanes report `lease_binding_missing` until
    their holder runs `lane lease rebind` (preview, then `--authorize --apply`).
-2. Roll back by reverting the Change: leases carrying the extra field are still
-   valid `LaneLease` payloads for the previous code, which ignores unknown keys
-   on read only if the schema permits; the record schema evolution keeps the
-   old shape readable, so rollback loses the binding and restores the old check.
-3. Owners of agent workflows that passed another session's ref (this session's
+3. Roll back by reverting the Change: the earlier release never reads
+   `lease_bindings`, so the table is inert and the old check returns; the table
+   may be dropped once no lane carries a binding.
+4. Owners of agent workflows that passed another session's ref (this session's
    notes, `lease-actor-must-be-own-session`) update their instruction to derive
    or to use handoff.
 

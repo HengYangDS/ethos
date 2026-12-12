@@ -119,7 +119,7 @@ def require_owned_topic(
     if lease.state != "valid" or lease.row is None:
         msg = f"retained_topic_lease_{lease.state}:{source}"
         raise ValueError(msg)
-    if identity_gaps := holder_gaps(lease.record()):
+    if identity_gaps := holder_gaps(lease.record(), branch=source):
         raise refusal(*identity_gaps)
     if observe_lease(db, target).state != "missing":
         msg = f"retained_topic_target_lease_present:{target}"

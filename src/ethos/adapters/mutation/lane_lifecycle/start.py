@@ -36,6 +36,7 @@ from ethos.adapters.repo.worktree_effects import remove_worktree
 from ethos.adapters.repo.worktree_list import listed_worktrees
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
+from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
@@ -196,20 +197,20 @@ def _require_base(repo: Path, base: str | None) -> None:
         raise ValueError(message or "lane_start_base_commit_untrusted")
 
 
-def _identity_gaps(repo: Path, branch: str, holder_ref: str) -> tuple[str, ...]:
+def _identity_gaps(branch: str, holder_ref: str, observation: LeaseObservation) -> tuple[str, ...]:
     """Return the gaps that keep the caller from starting or re-entering the lane as the ref."""
     if gap := declared_identity_gap(holder_ref):
         return (gap,)
-    observation = observe_lease(state_database(repo), branch)
     if observation.state != "valid":
         return ()
     return holder_gaps(observation.record(), branch=branch, actor=holder_ref)
 
 
 def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object], bool]:
-    if identity_gaps := _identity_gaps(repo, branch, holder_ref):
-        raise refusal(*identity_gaps)
+    # One observation decides both who may enter and whether a Lease is minted.
     observation = observe_lease(state_database(repo), branch)
+    if identity_gaps := _identity_gaps(branch, holder_ref, observation):
+        raise refusal(*identity_gaps)
     if observation.state != "missing":
         record = observation.record()
         if observation.state != "valid":
@@ -399,7 +400,8 @@ def start_work_lane(
                 *outcome_of(error, fallback="hook_runtime_current_invalid").gaps,
             )
     # Who may start or re-enter the lane is decided before the preview and before any effect.
-    if admission_block is None and (identity_gaps := _identity_gaps(repo, branch, holder_ref)):
+    observed = observe_lease(state_database(repo), branch)
+    if admission_block is None and (identity_gaps := _identity_gaps(branch, holder_ref, observed)):
         admission_block = _blocked(branch, target, *identity_gaps)
     if admission_block is not None:
         return admission_block | {

@@ -10,6 +10,7 @@ import ethos.adapters.mutation.lane_retirement.effects as effects
 from ethos.adapters.actor import ACTOR_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import process_actor
+from ethos.adapters.actor import rebind_step
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_retirement.continuation import content_review_command
@@ -278,8 +279,8 @@ def _continuation(
 ) -> dict[str, object]:
     """Return the sole public continuation owned by linked retirement."""
     gaps = tuple(string_sequence(report.get("required_gaps")))
-    if "foreign_work_lane_retire_authority_required" in gaps:
-        return _foreign_actor_step(repo, gaps, authority)
+    if step := _identity_step(repo, gaps, authority):
+        return step
     if "lane_retirement_receipt_required" in gaps:
         return _continuation(
             repo,
@@ -320,6 +321,26 @@ def _continuation(
         parts.extend(("--authorize", "--apply"))
     parts.extend(("--root", shlex.quote(repo.as_posix()), "--json"))
     return {"next_action": " ".join(parts), "user_decision_required": True}
+
+
+def _identity_step(
+    repo: Path, gaps: tuple[str, ...], authority: dict[str, object]
+) -> dict[str, object] | None:
+    """Return the step of a refusal about who holds the lane, or none for any other refusal.
+
+    Another holder's lane continues to its handoff; the caller's own Lease that predates the
+    binding continues to the rebind preview, as every other admission path names it.
+    """
+    if "foreign_work_lane_retire_authority_required" in gaps:
+        return _foreign_actor_step(repo, gaps, authority)
+    unbound = any(gap.startswith("lease_binding_missing:") for gap in gaps)
+    lease = cast("dict[str, object]", authority.get("lease") or {})
+    rebind = (
+        rebind_step(Path(str(authority["path"])), str(authority["branch"]), lease)
+        if (unbound and authority)
+        else ""
+    )
+    return {"next_action": rebind, "user_decision_required": True} if rebind else None
 
 
 def _foreign_actor_step(

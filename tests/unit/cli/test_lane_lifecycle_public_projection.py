@@ -22,6 +22,7 @@ from ethos.application.lane.result import lane_result
 from ethos.contracts.operations.catalog import COMMANDS
 from tests.support.ethos_cli_runner import PYTHONPATH
 from tests.support.ethos_cli_runner import run_ethos_raw
+from tests.support.lifecycle_cases import observe_session
 
 ARCHIVE_BRANCH = "work/feature"
 ARCHIVE_HEAD = "old-head"
@@ -215,7 +216,6 @@ class _WorkLanePolicy:
                 "holder_ref": "agent:other",
                 "generation": 1,
                 "expires_at": "2026-08-30T00:00:00Z",
-                # Bound to the other session that holds it, so only the holder gap remains.
                 "holder_binding": {"runtime": "claude", "session_id": "local_other"},
             },
             "agent:test",
@@ -239,6 +239,8 @@ def test_work_lane_transition_reports_the_first_exact_lease_state(
 ) -> None:
     monkeypatch.setattr(overlay, "load_branch_role_policy", lambda _root: _WorkLanePolicy())
     monkeypatch.setattr(overlay, "git_stdout", lambda *_args: "")
+    # The caller is the session the binding names, so a label that differs is the one gap.
+    observe_session(monkeypatch, "local_other")
 
     gaps = overlay.work_lane_transition_gaps(
         tmp_path,
@@ -256,3 +258,30 @@ def test_work_lane_transition_reports_the_first_exact_lease_state(
     )
     assert report["state"] == expected_state
     assert report["next_action"] == expected_action
+
+
+def test_a_lease_bound_to_another_session_projects_the_other_holders_takeover(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The caller presents the holder's label, but another session holds the lane."""
+    monkeypatch.setattr(overlay, "load_branch_role_policy", lambda _root: _WorkLanePolicy())
+    monkeypatch.setattr(overlay, "git_stdout", lambda *_args: "")
+    observe_session(monkeypatch, "local_real")
+    lease = {"lease_state": "valid", "lane_ref": ARCHIVE_BRANCH, "holder_ref": "agent:test"}
+    lease |= {"generation": 1, "expires_at": "2099-01-01T00:00:00Z"}
+    lease["holder_binding"] = {"runtime": "claude", "session_id": "local_other"}
+    gaps = overlay.work_lane_transition_gaps(
+        tmp_path,
+        branch=ARCHIVE_BRANCH,
+        head=ARCHIVE_HEAD,
+        expect_head=ARCHIVE_HEAD,
+        lease=lease,
+        actor="agent:test",
+        role_gap="archive_requires_work_lane",
+    )
+    assert gaps == [f"lease_binding_mismatch:{ARCHIVE_BRANCH}"]
+    report = archive.archive_preflight_report(
+        ARCHIVE_BRANCH, ARCHIVE_HEAD, ARCHIVE_CHANGE, gaps, lease=lease
+    )
+    assert (report["state"], report["user_decision_required"]) == ("different_holder", True)
+    assert "lane-resolution:takeover" in str(report["next_action"])

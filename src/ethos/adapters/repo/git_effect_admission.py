@@ -18,6 +18,7 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
 from ethos.contracts.outcome import refusal
+from ethos.contracts.outcome import require
 from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.proof.plan import proof_acceptance_purpose
 from ethos.contracts.semantic import Attestation
@@ -241,9 +242,11 @@ def _require_lease_actor(
             message = "git_effect_expired_lease_not_admitted"
             raise ValueError(message)
     elif operation.startswith("lane.start"):
-        if str(plan.policy.get("holder_ref") or "") != str(generation.get("holder_ref") or ""):
-            message = f"lease_holder_mismatch:{generation.get('lane_ref') or ''}"
-            raise ValueError(message)
+        declared = str(plan.policy.get("holder_ref") or "")
+        require(
+            declared == str(generation.get("holder_ref") or ""),
+            f"lease_holder_mismatch:{generation.get('lane_ref') or ''}",
+        )
     elif identity_gaps := holder_gaps(lease):
         raise refusal(*identity_gaps)
 

@@ -175,6 +175,12 @@ it joins at `holder_gaps` and `minted_binding` and changes no other caller.
   with 1,189 processes on this host (2026-12-13); a command derives a few
   times, and the long-lived MCP process derives once and re-reads only its
   anchor.
+- [A decision reads the lineage twice: once to admit, once to report its
+  basis] → both reads walk the same process's ancestors, which change only
+  when an ancestor exits and the process is re-parented. In that window the
+  report can say `declared` for an admission that compared the binding; the
+  admission itself is never weaker than either read, so the cost of one more
+  0.077 s read was not paid to close it.
 - [Legacy leases block work until rebound] → the refusal is one command for the
   holder, and the migration runs on this host's lanes first.
 

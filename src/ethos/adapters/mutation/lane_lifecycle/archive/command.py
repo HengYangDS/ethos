@@ -426,6 +426,7 @@ def _apply_archive(
 # The holder gaps every lane write shares, by the archive state each projects.
 _IDENTITY_STATES = {
     "lease_holder_mismatch": "different_holder",
+    "lease_binding_mismatch": "different_holder",
     "lease_binding_missing": "lease_unbound",
 }
 

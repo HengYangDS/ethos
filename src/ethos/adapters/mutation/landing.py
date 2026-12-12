@@ -97,7 +97,7 @@ def apply_land_to_candidate(
     if isinstance(transition, dict):
         return transition
     policy, _base_report, candidate_path, candidate_head, plan, attestation = transition
-    failure: tuple[str, str] | None = None
+    failure: tuple[tuple[str, ...], str] | None = None
     observed_candidate_head = ""
     cas_attempts = 0
     extra: dict[str, object] = {}
@@ -110,7 +110,7 @@ def apply_land_to_candidate(
                 candidate_head=candidate_head,
             )
         except ProcessExecutionError as error:
-            failure = (str(error), str(error))
+            failure = ((str(error),), str(error))
             unknown = error.observation.get("outcome") != "unchanged"
             extra.update(
                 process_failure=error.evidence(),
@@ -118,19 +118,19 @@ def apply_land_to_candidate(
                 state="partial_transition" if unknown else "blocked",
             )
         except (TypeError, ValueError) as error:
-            failure = (_candidate_admission_gaps(error)[0], str(error))
+            failure = (tuple(_candidate_admission_gaps(error)), str(error))
     if failure is not None or (cas_attempts and attestation is None):
-        gap, stderr = failure or ("candidate_update_failed", "candidate attestation missing")
+        gaps, stderr = failure or (("candidate_update_failed",), "candidate attestation missing")
         extra["stderr"] = stderr
-        if gap.startswith("candidate_cas_"):
+        if gaps[0].startswith("candidate_cas_"):
             extra["candidate_head"] = observed_candidate_head
             extra["cas_attempts"] = cas_attempts
         return _blocked(
             policy,
             current_head,
-            [gap],
+            list(gaps),
             path=candidate_path.as_posix(),
-            remediation=remediation.remediation_for_gaps([gap]),
+            remediation=remediation.remediation_for_gaps(list(gaps)),
             **extra,
         )
     try:
@@ -395,7 +395,7 @@ def _candidate_cas(
     policy: BranchRolePolicy,
     plan: TransitionPlan,
     candidate_head: str,
-) -> tuple[Attestation | None, tuple[str, str] | None, str, int]:
+) -> tuple[Attestation | None, tuple[tuple[str, ...], str] | None, str, int]:
     issuer = process_issuer()
     try:
         return execute_git_effect(root, plan, issuer=issuer), None, "", 1
@@ -406,7 +406,7 @@ def _candidate_cas(
             raise
         observed = run_git(root, "rev-parse", policy.candidate_branch, check=False).stdout.strip()
         if observed != candidate_head:
-            return None, ("candidate_cas_stale", str(error)), observed, 1
+            return None, (("candidate_cas_stale",), str(error)), observed, 1
         try:
             return execute_git_effect(root, plan, issuer=issuer), None, observed, 2
         except ProcessExecutionError:
@@ -416,7 +416,7 @@ def _candidate_cas(
                 current = run_git(
                     root, "rev-parse", policy.candidate_branch, check=False
                 ).stdout.strip()
-                return None, ("candidate_cas_retry_exhausted", str(retry_error)), current, 2
+                return None, (("candidate_cas_retry_exhausted",), str(retry_error)), current, 2
             raise
 
 

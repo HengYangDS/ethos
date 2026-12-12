@@ -10,6 +10,7 @@ relations:
   updates:
     - DR-0011
     - DR-0012
+  updated_by: DR-0042
 ---
 
 # DR-0027: Common Semantic Structure
@@ -73,7 +74,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
 - **Two limits hold throughout.** No rule requires a directory to exist, so every repair merges,
   moves, renames or removes, and a file placed alone in a new directory is itself a gap. No rule
   compares one repository's subjects with another's, so subjects, their names and their number stay
-  with each repository.
+  with each repository. (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 - **S1, the root is closed.** A non-dot root directory is a home whose name a shared responsibility
   binds, a source root of an applied ecosystem module, a product root that the profile declares with
   a name and a one-line purpose, or the directory that a package entry ships, which is the slot of a
@@ -131,6 +132,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
   product structure, test organization and documentation subject layout wholly to the repository,
   and the Consequences item that DR-0011 remains valid for documentation subject layout. The domain
   model, the subjects, names and axes of a layout, and the provider shape stay repository-owned.
+  (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 - **Standing texts that this record narrows.** In DR-0011, the Decision's sentence that each
   repository chooses its physical structure and the two Consequences items that ETHOS cannot reject
   an adopter for lacking ETHOS-specific roots and that ETHOS's physical layout does not become an

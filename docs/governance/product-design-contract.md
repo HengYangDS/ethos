@@ -328,8 +328,9 @@ Failure of any question means the entity is not admitted.
 ### Documentation, Evidence, And Operational Resources
 
 Documentation follows reader purpose and semantic ownership; the [Docs Registry](docs-registry.md)
-owns its entrypoints, directory routes and Decision Records. Evidence survives only with a producer,
-consumer, exact binding and retention lifecycle. Attestations retain results while a reader can
+owns its entrypoints, directory routes, vocabularies and Decision Records, and the repository
+paradigm declares the vocabularies' values. Evidence survives only with a producer, consumer, exact
+binding and retention lifecycle. Attestations retain results while a reader can
 still select them, custody retains the files they bind until release, Git retains history, and
 current owners retain still-valid obligations.
 

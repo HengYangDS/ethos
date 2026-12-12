@@ -245,7 +245,7 @@ def _require_lease_actor(
             message = f"lease_holder_mismatch:{generation.get('lane_ref') or ''}"
             raise ValueError(message)
     elif identity_gaps := holder_gaps(lease):
-        raise ValueError(identity_gaps[0])
+        raise refusal(*identity_gaps)
 
 
 def _require_lease_execution_branch(

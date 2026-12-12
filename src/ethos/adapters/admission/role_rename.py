@@ -22,6 +22,7 @@ from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import declared_role_names
+from ethos.contracts.outcome import refusal
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import GitRefUpdate
 
@@ -117,9 +118,8 @@ def require_owned_topic(
     if lease.state != "valid" or lease.row is None:
         msg = f"retained_topic_lease_{lease.state}:{source}"
         raise ValueError(msg)
-    identity_gaps = holder_gaps(lease.record())
-    if identity_gaps:
-        raise ValueError(identity_gaps[0])
+    if identity_gaps := holder_gaps(lease.record()):
+        raise refusal(*identity_gaps)
     if observe_lease(db, target).state != "missing":
         msg = f"retained_topic_target_lease_present:{target}"
         raise ValueError(msg)

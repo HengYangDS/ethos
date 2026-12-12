@@ -12,7 +12,6 @@ import ethos.adapters.repo.git_effects as runtime
 from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.ref_intent import ref_intent_dir
 from ethos.adapters.admission.ref_intent import write_ref_intent
-from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git_effect_observation import resolve_git_effect_repository
 from ethos.adapters.repo.git_effects import admit_git_effect
@@ -21,6 +20,7 @@ from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.value import mutable_json
+from tests.support.git_effect import binding_payload
 from tests.support.git_effect import effect
 from tests.support.git_effect import fixture
 from tests.support.git_effect import generation
@@ -38,12 +38,6 @@ ISSUER = "agent:test:case:one"
 
 
 ZERO_OID, ZERO_DIGEST = "0" * 40, "0" * 64
-
-
-def _binding_payload() -> dict[str, object] | None:
-    """Return the minting process's binding as a Lease record carries it, or none."""
-    binding = minted_binding()
-    return binding.model_dump(mode="json") if binding else None
 
 
 def reject(error: str, call: Any) -> None:
@@ -258,7 +252,7 @@ def test_stale_lease_recovery_and_detached_matrix(
         "lane_ref": branch,
         "lease_state": state,
         # The stored record carries the minting process's binding; the plan fact does not.
-        "holder_binding": _binding_payload(),
+        "holder_binding": binding_payload(),
     }
     carried = plan(case.repo, case.effect, values={"lease_generation": recorded})
     monkeypatch.setenv("ETHOS_ACTOR", ISSUER)

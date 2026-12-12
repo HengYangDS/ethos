@@ -1,7 +1,6 @@
 {
   "src/ethos/adapters/admission/control/replacement.py::_changed_obligations": 24,
   "src/ethos/adapters/admission/control/replacement.py::control_replacement_report": 16,
-  "src/ethos/adapters/admission/current/authority.py::resolve_current_authority": 31,
   "src/ethos/adapters/admission/current/resolution.py::CurrentResolution::scope_report": 16,
   "src/ethos/adapters/admission/current/resolution.py::resolve_current_resolution": 39,
   "src/ethos/adapters/admission/evidence/external.py::_is_protected_from_current_identity": 17,
@@ -60,8 +59,7 @@
   "src/ethos/adapters/mutation/lane_lifecycle/candidate_projection.py::bootstrap_candidate": 27,
   "src/ethos/adapters/mutation/lane_lifecycle/candidate_projection.py::refresh_candidate_from_accepted": 39,
   "src/ethos/adapters/mutation/lane_lifecycle/handoff/package.py::_artifact_gaps": 18,
-  "src/ethos/adapters/mutation/lane_lifecycle/handoff/transfer.py::revoke_cross_host_source": 22,
-  "src/ethos/adapters/mutation/lane_lifecycle/lease/operation.py::_lease_operation_gaps": 16,
+  "src/ethos/adapters/mutation/lane_lifecycle/handoff/transfer.py::revoke_cross_host_source": 21,
   "src/ethos/adapters/mutation/lane_lifecycle/lease/takeover.py::execute_lease_takeover": 18,
   "src/ethos/adapters/mutation/lane_lifecycle/merge.py::_context": 20,
   "src/ethos/adapters/mutation/lane_lifecycle/merge.py::merge_work_lane": 18,

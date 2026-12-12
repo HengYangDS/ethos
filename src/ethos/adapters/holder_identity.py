@@ -25,6 +25,7 @@ from datetime import datetime
 from ethos.adapters.actor import process_actor
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
+from ethos.repository.paradigm.parameters import seconds
 
 # The agent runtimes this module recognises, by the accounting name the process table reports and
 # the variable that runtime sets in its own environment. A copy of a runtime binary with a forged
@@ -32,7 +33,6 @@ from ethos.contracts.coordination import HolderRef
 # equally act inside the real session's process.
 SESSION_MARKERS = {"claude": "CLAUDE_CODE_HOST_SESSION_ID"}
 _LINEAGE_STEPS = 64
-_PS_TIMEOUT_SECONDS = 10
 _PS_COMMAND = ("ps", "eww", "-axo", "pid=,ppid=,lstart=,ucomm=,command=")
 _PS_ENVIRONMENT = {"LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
 # `ps` pads the start time into fixed columns and the accounting name into sixteen.
@@ -228,7 +228,7 @@ def _darwin_entry(pid: int) -> ProcessEntry | None:
             env=_PS_ENVIRONMENT,
             capture_output=True,
             check=False,
-            timeout=_PS_TIMEOUT_SECONDS,
+            timeout=seconds("probe"),
         )
     except OSError, subprocess.SubprocessError:
         return None
@@ -268,7 +268,7 @@ def _darwin_lineage() -> Mapping[int, ProcessEntry]:
             env=_PS_ENVIRONMENT,
             capture_output=True,
             check=False,
-            timeout=_PS_TIMEOUT_SECONDS,
+            timeout=seconds("probe"),
         )
     except OSError, subprocess.SubprocessError:
         return {}

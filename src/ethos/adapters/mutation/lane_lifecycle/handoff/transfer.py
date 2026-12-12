@@ -183,8 +183,6 @@ def revoke_cross_host_source(
     source_binding = manifest.get("source_lease_binding")
     binding = source_binding if isinstance(source_binding, dict) else {}
     lease = leases_by_branch(repo).get(branch, {})
-    if lease:
-        gaps.extend(holder_gaps(lease, branch=branch))
     expected_state: dict[str, object] = {
         "root": repo.resolve().as_posix(),
         "package_id": str(manifest.get("package_id") or ""),
@@ -243,14 +241,6 @@ def revoke_cross_host_source(
         *((actual == expected, gap) for actual, expected, gap in static_comparisons),
     )
     lease_state = str(lease.get("lease_state") or "missing")
-    live_comparisons = (
-        (integer_value(lease.get("generation")), request.generation, "lease_generation_stale"),
-        (
-            str(lease.get("expires_at") or ""),
-            request.expires_at,
-            "lease_generation_stale",
-        ),
-    )
     checks = (
         *static_checks,
         (
@@ -259,11 +249,7 @@ def revoke_cross_host_source(
             if lease_state == "missing"
             else _lease_state_gap(branch, lease),
         ),
-        *(
-            tuple((actual == expected, gap) for actual, expected, gap in live_comparisons)
-            if lease_state != "missing"
-            else ()
-        ),
+        *_live_source_checks(lease, request, branch),
     )
     required_gaps = _guarded(tuple(gaps), checks=checks)
     report = _handoff_report(branch=branch, gaps=required_gaps, apply=request.apply)
@@ -314,6 +300,22 @@ def _holder_ref_gaps(holder_ref: str, target_holder_ref: str) -> list[str]:
         except ValueError:
             gaps.append(gap)
     return gaps
+
+
+def _live_source_checks(
+    lease: dict[str, object], request: CrossHostHandoffSourceRevocationRequest, branch: str
+) -> tuple[tuple[bool, str], ...]:
+    """Compare a present source Lease with the revoked generation and admit its holder alone."""
+    if str(lease.get("lease_state") or "missing") == "missing":
+        return ()
+    comparisons = (
+        (integer_value(lease.get("generation")), request.generation, "lease_generation_stale"),
+        (str(lease.get("expires_at") or ""), request.expires_at, "lease_generation_stale"),
+    )
+    return (
+        *((actual == expected, gap) for actual, expected, gap in comparisons),
+        *((False, gap) for gap in holder_gaps(lease, branch=branch)),
+    )
 
 
 def _guarded(

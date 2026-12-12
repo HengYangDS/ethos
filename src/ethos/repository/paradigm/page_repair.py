@@ -12,6 +12,9 @@ if TYPE_CHECKING:
     from ethos.repository.paradigm.gap import ParadigmGap
     from ethos.repository.paradigm.gap import Repair
 
+_BLOCK_SCALAR = frozenset({"|", ">", "|-", ">-", "|+", ">+"})
+_FENCE = frozenset({"```", "~~~"})
+
 
 def front_matter(
     _paradigm: RepositoryParadigm, _gap: ParadigmGap, text: str | None
@@ -39,16 +42,28 @@ def departing_state(
         # Only the block's own top-level key is the page's state; a nested key is its parent's.
         if name != "state" or not separator:
             continue
-        target = paradigm.documents.departing_target(value.strip())
+        target = paradigm.documents.departing_target(_unquote(value.strip()))
         if target is not None:
             lines[index] = f"state: {target}"
             break
     else:
         return None
+    return "\n".join(_visible_status(paradigm, lines, end)), ""
+
+
+def _visible_status(paradigm: RepositoryParadigm, lines: list[str], end: int) -> list[str]:
+    """Return the body with its visible Status claim on the lifecycle target it now holds.
+
+    An example inside a fenced block quotes the vocabulary; it is the page's text, not its claim.
+    """
+    fence = ""
     for index in range(end + 1, len(lines)):
         line = lines[index]
         stripped = line.lstrip()
-        if not stripped.startswith("Status:"):
+        if stripped[:3] in _FENCE:
+            fence = "" if fence == stripped[:3] else fence or stripped[:3]
+            continue
+        if fence or not stripped.startswith("Status:"):
             continue
         indent = line[: len(line) - len(stripped)]
         word, _, tail = stripped.removeprefix("Status:").strip().partition(" ")
@@ -57,7 +72,7 @@ def departing_state(
         if target is None:
             continue
         lines[index] = f"{indent}Status: {target}{word[len(bare) :]}{f' {tail}' if tail else ''}"
-    return "\n".join(lines), ""
+    return lines
 
 
 def departing_relation(
@@ -79,29 +94,56 @@ def departing_relation(
         stop += 1
     block = lines[start + 1 : stop]
     retired = next(
-        (index for index, line in enumerate(block) if re.match(r"\s+canonical_for:", line)), None
+        (
+            (index, value)
+            for index, name, value in _mapping_entries(block)
+            if name == "canonical_for"
+        ),
+        None,
     )
-    if retired is None or not _scalar_value(block[retired]):
+    if retired is None or not retired[1]:
         return None
-    kept = block[:retired] + block[_value_end(block, retired) :]
+    kept = block[: retired[0]] + block[_value_end(block, *retired) :]
     while kept and not kept[-1].strip():
         kept.pop()
-    replacement = [lines[start], *kept] if any(line.strip() for line in kept) else ["relations: {}"]
+    # A comment alone parses as null, so an emptied mapping states the empty mapping it means;
+    # the comments beside it stay, since a comment is no mapping line.
+    replacement = [lines[start], *kept] if _mapping_entries(kept) else ["relations: {}", *kept]
     lines[start:stop] = replacement
     return "\n".join(lines), ""
 
 
-_BLOCK_SCALAR = frozenset({"|", ">", "|-", ">-", "|+", ">+"})
+def _mapping_entries(block: list[str]) -> list[tuple[int, str, str]]:
+    """Return the block's own keys as (line, name, value), skipping a block scalar's body.
+
+    A `canonical_for:` inside another key's block scalar is that key's text, not a relation, so
+    it is never the retired key and never goes with it.
+    """
+    entries: list[tuple[int, str, str]] = []
+    body = -1
+    for index, line in enumerate(block):
+        stripped = line.lstrip()
+        if not stripped:
+            continue
+        indent = len(line) - len(stripped)
+        if body >= 0 and indent > body:
+            continue
+        body = -1
+        if stripped.startswith("#"):
+            continue
+        name, separator, value = stripped.partition(":")
+        if not separator:
+            continue
+        value = _unquote(value.strip())
+        entries.append((index, name.strip(), value))
+        if value in _BLOCK_SCALAR:
+            body = indent
+    return entries
 
 
-def _scalar_value(line: str) -> str:
-    """Return the retired key's own value on its line."""
-    return line.partition("canonical_for:")[2].strip()
-
-
-def _value_end(block: list[str], key: int) -> int:
+def _value_end(block: list[str], key: int, value: str) -> int:
     """Return the line after a relation's value; a block scalar's indented body goes with it."""
-    if _scalar_value(block[key]) not in _BLOCK_SCALAR:
+    if value not in _BLOCK_SCALAR:
         return key + 1
     indent = len(block[key]) - len(block[key].lstrip())
     extent = key + 1
@@ -110,6 +152,13 @@ def _value_end(block: list[str], key: int) -> int:
     ):
         extent += 1
     return extent
+
+
+def _unquote(value: str) -> str:
+    """Return a scalar's value without the quotes that wrapped it."""
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
 
 
 def _front_matter_end(lines: list[str]) -> int | None:

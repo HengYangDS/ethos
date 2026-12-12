@@ -226,6 +226,43 @@ _REPAIRS = {
             "relations:\n  current_owner: sample:page\n---\n\n# Page\n"
         ),
     ),
+    # A comment beside the retired key is not a mapping, so the key states the empty one it means.
+    "relation-departed-comment-only": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations:\n  # note\n  canonical_for: a scope\n---\n\n# Page\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations: {}\n  # note\n---\n\n# Page\n"
+        ),
+    ),
+    # A `canonical_for:` inside a sibling's block scalar is that key's text, never the key.
+    "relation-departed-decoy": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations:\n  notes: |\n    canonical_for: decoy\n  canonical_for: a scope\n"
+            "---\n\n# Page\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations:\n  notes: |\n    canonical_for: decoy\n---\n\n# Page\n"
+        ),
+    ),
+    # A quoted state is the same value, and its quoted spelling is replaced by the lifecycle one.
+    "state-departed-quoted": (
+        _PAGE,
+        (
+            '---\nsubject: sample:page\nrole: reference\nstate: "active"\nrelations: {}\n---\n\n'
+            "# Page\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
+            "# Page\n"
+        ),
+    ),
     # Beside another relation, only the retired line goes and the rest stays as written.
     "relation-departed-beside": (
         _PAGE,
@@ -248,6 +285,20 @@ def test_a_deterministic_repair_edits_only_its_carrier(
     """The plan edits or removes the one carrier, and the repaired tree reports no gap."""
     plan, files = _plan(tmp_path, {path: before})
     assert [(edit.path, edit.after) for edit in plan.edits] == [(path, after)]
+    assert _apply(tmp_path, plan, files) == []
+
+
+def test_a_fenced_status_example_keeps_its_wording(tmp_path: Path) -> None:
+    """An example that quotes the old vocabulary is the page's text, not its claim."""
+
+    def page(state: str) -> str:
+        return (
+            f"---\nsubject: sample:page\nrole: reference\nstate: {state}\nrelations: {{}}\n---\n\n"
+            f"# Page\n\nStatus: {state}.\n\n```yaml\nstate: active\nStatus: active\n```\n"
+        )
+
+    plan, files = _plan(tmp_path, {_PAGE: page("active")})
+    assert [edit.after for edit in plan.edits] == [page("canonical")]
     assert _apply(tmp_path, plan, files) == []
 
 

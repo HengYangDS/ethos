@@ -69,6 +69,41 @@ def test_docs_health_leaves_plan_navigation_to_the_plan_owners(tmp_path: Path) -
     assert "unindexed_plans" not in report
 
 
+def test_docs_health_admits_a_plan_the_directory_readme_routes_to(tmp_path: Path) -> None:
+    """A plan is found through its directory's link and its declared role, not an index check."""
+    plans = tmp_path / "docs" / "plans"
+    plans.mkdir(parents=True)
+    (plans / "README.md").write_text(
+        documentation_fixture("docs:plans", "index", "canonical", "Plans")
+        + "\nStart with [Orphan](orphan.md).\n",
+        encoding="utf-8",
+    )
+    (plans / "orphan.md").write_text(
+        documentation_fixture("ethos:orphan-plan", "plan", "active", "Orphan Plan"),
+        encoding="utf-8",
+    )
+
+    report = docs_registry_report(tmp_path)
+
+    assert report["verdict"] == "pass", report["required_gaps"]
+    assert "unindexed_plans" not in report
+
+
+def test_a_departing_value_keeps_the_content_checks_it_had(tmp_path: Path) -> None:
+    """A page still on `active`, which the lifecycle alone no longer admits, keeps every check."""
+    path = tmp_path / "docs/reference/example.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "---\nsubject: ethos:example\nrole: reference\nstate: active\nrelations: {}\n---\n\n"
+        "no title, no guidance, and a Status that names nothing.\n"
+    )
+
+    report = docs_registry_report(tmp_path)
+
+    assert report["verdict"] == "block"
+    assert "docs_visible_title_missing:docs/reference/example.md" in report["required_gaps"]
+
+
 @pytest.mark.parametrize("boundary", [False, True])
 def test_docs_health_retains_only_meaningful_readme_boundaries(tmp_path, boundary) -> None:
     """An empty directory cannot use metadata to masquerade as navigation."""

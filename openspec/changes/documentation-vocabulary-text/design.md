@@ -32,13 +32,13 @@ Non-Goals:
 ## Decisions
 
 **D1. The Docs Registry owns the meaning, the paradigm the values, and no page that states the law
-lists the values again.** The new section and the corrected sentences name `[documents]` and say
-what a state, a role and a role home are for; they list neither the roles nor the seven names, and
-name the two lifecycle states only to define them. DR-0042 lists the seven names because a record is
-fixed at acceptance and is the decision's evidence, not a maintained copy. The documentation root's
-table names ETHOS's own directories as navigation, as it did before.
-*Alternative*: list the values on the page for the reader's convenience. Rejected: a second list
-beside the declaration drifts unless a check compares them, and C2 removed exactly such copies.
+lists the values again.** The Registry's new section and the corrected sentences of the Registry
+and the contract name `[documents]` and say what a state, a role and a role home are for; they list
+neither the roles nor the seven names, and name the two lifecycle states only to define them.
+DR-0042 lists the seven names because a record is fixed at acceptance and is the decision's
+evidence, not a maintained copy. The documentation root routes readers rather than stating the
+law: it points to DR-0042 and the Registry and lists ETHOS's own seven directories, as it listed
+them before.
 
 **D2. The owner's decision gets its own record, which updates DR-0027.** The test of the record form
 is whether DR-0027 still says something in force that the new record does not carry: it does (its
@@ -46,11 +46,11 @@ invariants, rules and order), so the new record updates it rather than supersedi
 gains `updated_by` and the mark "(Added to by DR-0042.)" on each item it adds to: the two limits,
 the standing texts it succeeds and narrows, the contract sentence it approved, and its rejection of
 a closed vocabulary of planes, whose three reasons DR-0042's Context answers from the direction
-design that the three seats signed on 2026-11-15. DR-0011's affected sentence already carries a mark
-from DR-0027, whose narrowing item now carries DR-0042's mark, so it is left alone. *Alternative*:
-leave the decision in the archived design of `documentation-declaration`. Rejected: an archived
-design is not where a reader looks for a choice that outlives one Change, and DR-0027 would keep
-contradicting the owner.
+design that the three seats signed on 2026-11-15, on the condition that each role maps to one home.
+DR-0011's affected sentence already carries a mark from DR-0027, whose narrowing item now carries
+DR-0042's mark, so it is left alone. *Alternative*: leave the decision in the archived design of
+`documentation-declaration`. Rejected: an archived design is not where a reader looks for a choice
+that outlives one Change, and DR-0027 would keep contradicting the owner.
 
 **D3. The law text comes now; the reader stays with its later Change.** The decision is made and
 the paradigm already declares the names, so the page that explains the documentation law says so
@@ -71,17 +71,17 @@ the documentation plan, not an owner decision, so it is not written. How a split
 combines with the role homes is left to the Change that brings their check, and the page says so.
 No gate reads the rule.
 
+**D5. No meaning table for the fourteen document roles.** The plan's "role vocabulary" is met by
+distinguishing a page's role from the home it lives in and by naming where each is declared. A
+per-role meaning table would be a second list beside `roles` with no check. If readers need each
+role's meaning, the paradigm's declaration is the place for it, as a description per value.
+
 **D6. The documentation root and the rest of the law say the same.** The documentation root and the
 Registry's portability boundary said that ETHOS's shape binds no adopter, a sentence DR-0027 had
 already listed as narrowed; both now name the role homes as the one fleet-wide part of the layout.
 The Registry's history carrier is named by role rather than by a directory outside the homes. The
 root names `_meta/` as the taxonomy's place under DR-0027 and `concepts/` and `history/` as pages
 that ETHOS moves in its own lane; the moves stay out of scope.
-
-**D5. No meaning table for the fourteen document roles.** The plan's "role vocabulary" is met by
-distinguishing a page's role from the home it lives in and by naming where each is declared. A
-per-role meaning table would be a second list beside `roles` with no check. If readers need each
-role's meaning, the paradigm's declaration is the place for it, as a description per value.
 
 ## Risks / Trade-offs
 

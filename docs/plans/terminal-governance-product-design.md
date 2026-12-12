@@ -344,7 +344,8 @@ passes; its own official Change must close the stated exit boundary.
    budgets. Source-bound 24/48-hour observations must show stable growth and
    bounded dead-owner reclamation while preserving live and unknown consumers;
    short green tests cannot establish that claim. The
-   [resource recurrence record](../history/README.md#terminal-plan-observations)
+   resource recurrence record — section "Terminal Plan Observations" at
+   `bac73426b63865b5bad07323e1eaaa35ae8164d1:docs/history/README.md` —
    supplies the confirmed crash counterexample, ownership boundaries and required
    runtime acceptance; manual cleanup does not close this batch.
 8. **Close assurance and adopter conformance.** Compile requirement coverage

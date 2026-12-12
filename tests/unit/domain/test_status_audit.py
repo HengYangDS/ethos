@@ -28,7 +28,7 @@ def test_product_source_audit_does_not_observe_local_hook_runtime(
     profile = root / ".ethos/profile.toml"
     profile.parent.mkdir()
     profile.write_text("", encoding="utf-8")
-    tracked = ["README.md", "docs/concepts/kernel-model.md"]
+    tracked = ["README.md", "docs/architecture/kernel-model.md"]
     received: dict[str, object] = {}
 
     monkeypatch.setattr(

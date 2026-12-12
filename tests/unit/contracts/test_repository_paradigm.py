@@ -60,9 +60,8 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
     assert docs.required == (
         "docs/README.md",
         "docs/reference/README.md",
-        "docs/history/README.md",
         "docs/architecture/distribution.md",
-        "docs/concepts/kernel-model.md",
+        "docs/architecture/kernel-model.md",
         "docs/architecture/transition-plan.md",
         "docs/architecture/adoption-profiles.md",
         "docs/architecture/agent-projections.md",
@@ -131,7 +130,7 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
     )
     assert owner.projections == (
         "README.md",
-        "docs/concepts/kernel-model.md",
+        "docs/architecture/kernel-model.md",
         "docs/reference/glossary.md",
         "docs/reference/command-plane.md",
     )

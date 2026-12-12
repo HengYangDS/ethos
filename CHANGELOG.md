@@ -12,6 +12,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- The root catalog admits `CITATION.cff` as an entry document, so a governed repository may keep the
+  citation file GitHub and the Citation File Format name; a repository without one keeps none
+  (`openspec/changes/citation-root-entry/`).
+
 ### Changed
 
 - The docs state vocabulary is the lifecycle, `canonical` and `archived`: `active`, `planned`,

@@ -63,6 +63,12 @@ def test_community_health_documents_are_admitted_at_the_root(tmp_path: Path) -> 
     assert report["verdict"] == "pass", report["required_gaps"]
 
 
+def test_citation_file_keeps_its_fixed_name_at_the_root(tmp_path: Path) -> None:
+    """The Citation File Format fixes the name; the root catalog admits it, and none is required."""
+    report = paradigm_report(tmp_path, {**CONFORMING, "CITATION.cff": "cff-version: 1.2.0\n"})
+    assert report["verdict"] == "pass", report["required_gaps"]
+
+
 _CARRIER_GAPS = {
     "misplaced-config": (
         {"pytest.ini": "[pytest]\n"},

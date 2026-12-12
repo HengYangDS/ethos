@@ -125,6 +125,30 @@ def test_starter_evolution_leaves_a_lock_the_formation_did_not_write(
     assert report["actions"] == ["uv lock"]
 
 
+def test_starter_evolution_verifies_a_lock_before_withholding_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lock left out of the merge is still checked against the regenerated inventory.
+
+    Withholding it first would let a lock that differs from the inventory pass unread (review of
+    b3e574907..703ab0aa2, comment 2, and the independent reading of 703ab0aa2..ab0bf41da).
+    """
+    with monkeypatch.context() as earlier:
+        earlier.setattr(generator_effect, "_align_version_source", lambda _candidate: ("", ""))
+        repo = _formed_python_repo(tmp_path, earlier)
+    composing = evolution.compose_starter
+
+    def misreported(candidate: Path, starter: str, purpose: str) -> tuple[object, ...]:
+        outputs, generated, gap, detail = composing(candidate, starter, purpose)
+        return outputs, {**generated, "uv.lock": "0" * 64}, gap, detail
+
+    monkeypatch.setattr(evolution, "compose_starter", misreported)
+
+    report = plan_starter_evolution(repo, purpose="New purpose.")
+
+    assert report["required_gaps"] == ["starter_evolution_generation_changed"]
+
+
 def test_formed_starter_evolution_requires_the_version_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -345,8 +369,11 @@ def test_starter_evolution_public_preview_is_read_only(
     assert result["verdict"] == "pass"
     assert result["data"]["changed_paths"] == ["pyproject.toml"]
     assert "New purpose." in result["data"]["patch"]
-    # The manifest changes, so the step names the relock that follows its application.
-    assert result["next_action"].endswith("; then run uv lock")
+    # The manifest changes, so the step admits the lock with it and names the relock after it.
+    assert result["next_action"] == (
+        "Review the patch, then obtain exact-path prewrite for pyproject.toml uv.lock in an owned"
+        " Work Lane; then run uv lock"
+    )
     assert git(repo, "rev-parse", "HEAD") == before
     assert git(repo, "show-ref") == refs
 

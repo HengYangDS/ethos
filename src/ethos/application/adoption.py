@@ -210,11 +210,17 @@ def leave_ethos(root: Path, request: AdoptRequest) -> EthosResult:
 
 
 def _apply_step(report: Mapping[str, object]) -> str:
-    """Name how a reviewed starter patch is applied, and the commands that follow it."""
+    """Name how a reviewed starter patch is applied: the paths to admit, the commands after it."""
+    paths = string_sequence(report.get("prewrite_paths")) or string_sequence(
+        report.get("changed_paths")
+    )
     follow_ups = "".join(
         f"; then run {command}" for command in string_sequence(report.get("actions"))
     )
-    return "Review the patch, then obtain exact-path prewrite in an owned Work Lane" + follow_ups
+    return (
+        f"Review the patch, then obtain exact-path prewrite for {' '.join(paths)} in an owned Work"
+        " Lane" + follow_ups
+    )
 
 
 def propose_starter_evolution(root: Path, request: AdoptRequest) -> EthosResult:

@@ -1,6 +1,7 @@
 """Compose versioned starter bytes against authored Git history without effects."""
 
 import hashlib
+import shlex
 import subprocess
 import tomllib
 from collections.abc import Mapping
@@ -17,6 +18,7 @@ from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import read_objects
 from ethos.adapters.repo.git_object_sandbox import isolated_git_objects
 from ethos.adapters.repo.profile import repository_identity
+from ethos.adapters.repo.starter.generation import LOCK_COMMAND
 from ethos.adapters.repo.starter.generation import compose_starter
 from ethos.contracts.digest import is_object_id
 from ethos.contracts.digest import is_sha256_hex
@@ -397,9 +399,13 @@ def plan_starter_evolution(root: Path, *, purpose: str) -> dict[str, object]:
             )
         # A manifest the patch changes leaves the lock to regenerate after applying it: a text
         # merge of the lock, or the repository's own kept lock, describes the manifest before
-        # (review of b3e574907..703ab0aa2, comment 8).
-        if _python_module().manifest in string_sequence(report.get("changed_paths")):
-            report["actions"] = ["uv lock"]
+        # (review of b3e574907..703ab0aa2, comment 8). The relock writes the lock, so the paths to
+        # admit name it too (independent reading of 703ab0aa2..ab0bf41da).
+        changed = string_sequence(report.get("changed_paths"))
+        module = _python_module()
+        if module.manifest in changed:
+            report["actions"] = [shlex.join(LOCK_COMMAND)]
+            report["prewrite_paths"] = sorted({*changed, module.lock})
         inputs = report.get("source_inputs")
         if isinstance(inputs, dict):
             inputs.update(

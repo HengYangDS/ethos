@@ -7,8 +7,10 @@ import sys
 import pytest
 
 from ethos.adapters.holder_identity import ProcessEntry
+from ethos.adapters.holder_identity import declared_identity_gap
 from ethos.adapters.holder_identity import holder_identity
 from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import native_lineage
 
 _MARKER = "CLAUDE_CODE_HOST_SESSION_ID"
@@ -89,6 +91,50 @@ def test_a_broken_lineage_derives_nothing() -> None:
 def test_a_cyclic_lineage_terminates_without_identity() -> None:
     lineage = {100: entry(100, 101, "zsh"), 101: entry(101, 100, "claude")}
     assert not holder_identity(100, lineage=lineage).derived
+
+
+@pytest.fixture
+def observed_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Put this process below a runtime ancestor that carries a fixed session marker."""
+    lineage = {
+        os.getpid(): entry(os.getpid(), 90, "zsh"),
+        90: entry(90, 1, "claude", **{_MARKER: "local_real"}),
+    }
+    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", lambda: lineage)
+
+
+@pytest.mark.usefixtures("observed_session")
+def test_a_minted_binding_names_the_observed_session() -> None:
+    binding = minted_binding()
+    assert binding is not None
+    assert (binding.runtime, binding.session_id) == ("claude", "local_real")
+    assert binding.control_pid == 90
+    assert binding.control_started_at == _STARTED
+
+
+def test_a_process_without_an_observed_session_mints_no_binding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.native_lineage",
+        lambda: {os.getpid(): entry(os.getpid(), 1, "python")},
+    )
+    assert minted_binding() is None
+
+
+@pytest.mark.usefixtures("observed_session")
+def test_a_ref_naming_another_session_contradicts_the_observed_one() -> None:
+    assert declared_identity_gap("agent:claude:session:local_real") == ""
+    other = declared_identity_gap("agent:claude:session:local_other")
+    assert other == (
+        "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other"
+    )
+    assert declared_identity_gap("agent:codex:session:local_other") == ""
+
+
+def test_a_declared_identity_contradicts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", dict)
+    assert declared_identity_gap("agent:claude:session:local_other") == ""
 
 
 def test_the_native_reader_parses_padded_columns_and_keeps_only_the_marker(

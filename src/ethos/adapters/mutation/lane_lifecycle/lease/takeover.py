@@ -6,6 +6,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -47,7 +49,11 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
             "dirty_content_sha256": dirty_content_sha256(repo),
         }
         try:
-            lease = observed if recovered else takeover_lease(state_database(repo), request=request)
+            lease = (
+                observed
+                if recovered
+                else takeover_lease(state_database(repo), request=request, binding=minted_binding())
+            )
         except (sqlite3.Error, ValueError) as error:
             verdict, gaps = "block", [str(error)]
         else:
@@ -142,11 +148,13 @@ def _takeover_authorization_gaps(
     except ValueError:
         accepted = None
     now = datetime.now(UTC)
+    contradiction = declared_identity_gap(request.target_holder_ref)
     checks = (
         (
             process_actor() == request.target_holder_ref,
             "lease_takeover_actor_mismatch",
         ),
+        (not contradiction, contradiction),
         (accepted == authorization, "lease_takeover_authorization_unaccepted"),
         (
             authorization.predicate == "lane-resolution:takeover",

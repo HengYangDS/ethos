@@ -27,6 +27,13 @@ from tests.support.semantic import attestation_fixture
 
 SOURCE = "agent:test:case:source"
 TARGET = "agent:test:case:target"
+BINDING = HolderBinding(
+    runtime="claude",
+    session_id="local_test",
+    control_pid=4242,
+    control_started_at="Thu Dec 11 20:55:00 2026",
+    recorded_at=datetime.now(UTC),
+)
 
 
 def _operation(
@@ -200,6 +207,9 @@ def lease_context(tmp_path, monkeypatch):
     database = state_database(root)
     acquired = lease_storage.acquire_lease(database, lease=strict_lease(holder=SOURCE))
     monkeypatch.setenv("ETHOS_ACTOR", SOURCE)
+    for module in (lease_operation, lease_takeover):
+        monkeypatch.setattr(module, "minted_binding", lambda: BINDING)
+        monkeypatch.setattr(module, "declared_identity_gap", lambda _ref: "")
     return root, database, acquired
 
 
@@ -256,17 +266,38 @@ def test_public_lease_operation_projects_and_applies_exact_four_coordinate_cas(
     )
     assert lease["generation"] == 2
     assert lease["holder_ref"] == (TARGET if operation == "transfer" else SOURCE)
-    assert set(lease) == {
-        "subject",
-        "lease_state",
-        "lane_ref",
-        "holder_ref",
-        "generation",
-        "expires_at",
-    }
+    coordinates = {"subject", "lease_state", "lane_ref", "holder_ref", "generation", "expires_at"}
+    # A renew mints the running process's generation; a transfer mints the target's, whose
+    # binding the source cannot observe, so that generation stays unbound until it re-anchors.
+    assert set(lease) == (
+        coordinates if operation == "transfer" else coordinates | {"holder_binding"}
+    )
+    if operation == "renew":
+        assert lease["holder_binding"] == BINDING.model_dump(mode="json")
     assert mutation["decision"]["decision_basis"]["enforcement_boundary"] == (
         "local_sqlite_compare_and_swap"
     )
+
+
+@pytest.mark.parametrize("surface", ["operation", "takeover"])
+def test_a_mint_refuses_a_ref_that_contradicts_the_observed_session(
+    lease_context, monkeypatch, surface
+) -> None:
+    root, database, acquired = lease_context
+    gap = f"lease_holder_ref_contradicts_derived_identity:{SOURCE}"
+    if surface == "takeover":
+        monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+        request = _takeover(acquired)
+        record_attestations(root, (request.authorization,))
+        monkeypatch.setattr(lease_takeover, "declared_identity_gap", lambda _ref: gap)
+        report = lease_takeover.execute_lease_takeover(root=root, request=request)
+    else:
+        request = _operation(acquired)
+        monkeypatch.setattr(lease_operation, "declared_identity_gap", lambda _ref: gap)
+        report = lease_operation.execute_lease_operation(root=root, request=request)
+    assert report["verdict"] == "block"
+    assert gap in report["required_gaps"]
+    assert lease_projection.observe_lease(database, "work/example").record() == acquired
 
 
 def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:

@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import cast
 
+from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.dirty.change_provenance import changed_paths
@@ -192,6 +194,8 @@ def _require_base(repo: Path, base: str | None) -> None:
 
 
 def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object], bool]:
+    if gap := declared_identity_gap(holder_ref):
+        raise ValueError(gap)
     observation = observe_lease(state_database(repo), branch)
     if observation.state != "missing":
         record = observation.record()
@@ -211,6 +215,7 @@ def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object],
                 holder_ref=HolderRef.parse(holder_ref),
                 generation=1,
                 expires_at=now + timedelta(days=1),
+                holder_binding=minted_binding(),
             ),
         ),
         True,

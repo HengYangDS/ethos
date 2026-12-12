@@ -34,6 +34,7 @@ from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_object import zero_oid
 from ethos.adapters.repo.profile import adoption_classification
 from ethos.adapters.repo.profile import historical_repository_identity
+from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.worktree_list import listed_worktrees
 from ethos.adapters.store.state.lease.lifecycle.effects import migrate_lease
 from ethos.adapters.store.state.lease.projection import observe_lease
@@ -226,7 +227,8 @@ def _topic_plan(
     recovered: TransitionPlan | None,
 ) -> TransitionPlan:
     """Bind a new rename to fresh coordination, or recheck the exact recovered binding."""
-    generation = asdict(row)
+    # The generation binds the four coordinates only; the holder binding is not one of them.
+    generation = lease_generation(asdict(row))
     if recovered is not None:
         if (
             recovered.policy.get("worktree") != root.resolve().as_posix()

@@ -10,6 +10,8 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 from typing import Any
 
+from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup import (
     compensate_failed_import,
 )
@@ -142,6 +144,8 @@ def _acquire_or_recover_lease(
     worktree_path: Path,
 ) -> tuple[dict[str, Any], bool]:
     branch = str(manifest["source_lane_ref"])
+    contradiction = declared_identity_gap(target_holder_ref)
+    require(not contradiction, contradiction)
     observed = observe_lease(state_database(destination), branch)
     if observed.state != "missing":
         recovered = _recover_import_lease(observed, target_holder_ref)
@@ -175,6 +179,7 @@ def _acquire_or_recover_lease(
                 holder_ref=HolderRef.parse(target_holder_ref),
                 generation=1,
                 expires_at=now + timedelta(days=1),
+                holder_binding=minted_binding(),
             ),
         ),
         True,
@@ -198,6 +203,7 @@ def _resume_import_lease(
             apply=True,
             ttl_seconds=86_400,
         ),
+        binding=minted_binding(),
     )
 
 

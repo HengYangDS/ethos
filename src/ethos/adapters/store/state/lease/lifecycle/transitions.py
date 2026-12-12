@@ -12,6 +12,7 @@ from ethos.adapters.store.state.lease.projection import binding_json
 from ethos.adapters.store.state.lease.projection import lease_record
 from ethos.adapters.store.state.lease.projection import observe_lease_from_connection
 from ethos.adapters.store.state.schema import initialize_state_connection
+from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
@@ -20,6 +21,21 @@ from ethos.contracts.coordination import LeaseTakeoverRequest
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+
+def same_generation(left: LaneLease, right: LaneLease) -> bool:
+    """Compare the four coordinates that name a Lease generation; the binding is not one."""
+    return (
+        left.lane_ref,
+        left.holder_ref.serialize(),
+        left.generation,
+        left.expires_at,
+    ) == (
+        right.lane_ref,
+        right.holder_ref.serialize(),
+        right.generation,
+        right.expires_at,
+    )
 
 
 def acquire_lease(db_path: Path, *, lease: LaneLease) -> dict[str, object]:
@@ -59,14 +75,18 @@ def acquire_lease_from_connection(
 def acquire_or_recognize_lease(
     db_path: Path, *, lease: LaneLease, recheck: Callable[[], None]
 ) -> tuple[dict[str, object], bool]:
-    """Insert missing coordination or recognize its exact four-field postimage."""
+    """Insert missing coordination or recognize its exact four-coordinate postimage."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(db_path)) as connection:
         connection.execute("pragma foreign_keys = on")
         connection.execute("begin immediate")
         initialize_state_connection(connection)
         observed = observe_lease_from_connection(connection, lease.lane_ref)
-        recognized = observed.state == "valid" and observed.lease == lease
+        recognized = (
+            observed.state == "valid"
+            and observed.lease is not None
+            and same_generation(observed.lease, lease)
+        )
         if observed.state != "missing" and not recognized:
             message = f"lease_reacquire_existing_lease:{observed.state}"
             raise ValueError(message)
@@ -85,8 +105,14 @@ def apply_lease_operation(
     db_path: Path,
     *,
     request: LeaseOperationRequest,
+    binding: HolderBinding | None = None,
 ) -> dict[str, object]:
-    """Apply one exact renew, resume, or holder-transfer CAS."""
+    """Apply one exact renew, resume, or holder-transfer CAS.
+
+    A renew or a resume mints the generation for the process that runs it, so it carries that
+    process's binding. A transfer mints the target's generation, whose binding the source cannot
+    derive: that generation stays unbound until the target re-anchors it.
+    """
     if request.operation not in {"renew", "resume", "transfer"}:
         msg = f"lease_operation_unknown:{request.operation}"
         raise ValueError(msg)
@@ -111,6 +137,7 @@ def apply_lease_operation(
             holder_ref=holder,
             generation=current.generation + 1,
             expires_at=datetime.now(UTC) + timedelta(seconds=request.ttl_seconds),
+            holder_binding=None if request.operation == "transfer" else binding,
         )
         result = replace_exact_lease_from_connection(
             connection,
@@ -125,6 +152,7 @@ def takeover_lease(
     db_path: Path,
     *,
     request: LeaseTakeoverRequest,
+    binding: HolderBinding | None = None,
 ) -> dict[str, object]:
     """Apply one authorized holder replacement against the exact generation."""
     if not request.apply:
@@ -153,6 +181,7 @@ def takeover_lease(
             holder_ref=HolderRef.parse(request.target_holder_ref),
             generation=current.generation + 1,
             expires_at=datetime.now(UTC) + timedelta(seconds=request.ttl_seconds),
+            holder_binding=binding,
         )
         result = replace_exact_lease_from_connection(
             connection,

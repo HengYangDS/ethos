@@ -693,6 +693,7 @@ lease_expired = { owner = "adapters.store", detail = "the value that follows the
 lease_generation_missing = { owner = "adapters.admission", detail = "the value that follows the colon" }
 lease_generation_stale = { owner = "ethos", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
 lease_holder_mismatch = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+lease_holder_ref_contradicts_derived_identity = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_not_expired = { owner = "ethos", detail = "the value that follows the colon" }
 lease_operation_unknown = { owner = "ethos", detail = "the value that follows the colon" }
 lease_reacquire_actor_mismatch = { owner = "adapters.mutation" }

@@ -4,7 +4,9 @@ import sqlite3
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import declared_identity_gap
 from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.repo.git import current_head
@@ -48,7 +50,9 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
     lease: dict[str, object] = {}
     if request.apply and verdict == "pass":
         try:
-            lease = apply_lease_operation(state_database(repo), request=request)
+            lease = apply_lease_operation(
+                state_database(repo), request=request, binding=minted_binding()
+            )
         except (sqlite3.Error, ValueError) as error:
             verdict, gaps = "block", (str(error),)
     state = (
@@ -138,6 +142,8 @@ def _lease_operation_gaps(
     actor = process_actor()
     if request.apply and actor != request.holder_ref:
         gaps.append("lease_actor_mismatch")
+    if request.apply and (contradiction := declared_identity_gap(request.holder_ref)):
+        gaps.append(contradiction)
     if request.operation == "transfer" and not request.target_holder_ref:
         gaps.append("target_holder_ref_required")
     if request.operation == "resume" and request.contrary_decision:

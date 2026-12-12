@@ -14,6 +14,7 @@ import ethos.adapters.mutation.lane_lifecycle.lease.acquisition as lease_acquisi
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.coordination import HolderBinding
 from ethos.repository.profile import load_repository_profile
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.governed_repository import git
@@ -22,6 +23,13 @@ from tests.support.lifecycle_cases import strict_lease
 
 SOURCE = "agent:test:case:source"
 TARGET = "agent:test:case:target"
+BINDING = HolderBinding(
+    runtime="claude",
+    session_id="local_test",
+    control_pid=4242,
+    control_started_at="Thu Dec 11 20:55:00 2026",
+    recorded_at=datetime.now(UTC),
+)
 
 
 def _unleased_dirty_lane(tmp_path):
@@ -47,6 +55,30 @@ def _reacquire_arguments(planned):
         "authorize": True,
         "apply": True,
     }
+
+
+def test_reacquire_records_the_minted_binding(tmp_path, monkeypatch):
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: BINDING)
+    monkeypatch.setattr(lease_acquisition, "declared_identity_gap", lambda _ref: "")
+    planned = _reacquire(repo, target)
+    applied = _reacquire(repo, target, **_reacquire_arguments(planned))
+    observed = lease_projection.observe_lease(state_database(repo), "work/retained")
+    assert applied["state"] == "acquired"
+    assert observed.lease is not None
+    assert observed.lease.holder_binding == BINDING
+
+
+def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path, monkeypatch):
+    repo, target = _unleased_dirty_lane(tmp_path)
+    gap = f"lease_holder_ref_contradicts_derived_identity:{TARGET}"
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    monkeypatch.setattr(lease_acquisition, "declared_identity_gap", lambda _ref: gap)
+    refused = _reacquire(repo, target)
+    assert refused["verdict"] == "block"
+    assert refused["required_gaps"] == [gap]
+    assert lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
 
 
 @pytest.mark.parametrize("stale_policy", [False, True])

@@ -10,6 +10,7 @@ from functools import partial
 import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.start as lane_start
+import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
@@ -18,6 +19,7 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.worktree_effects import remove_worktree
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -31,6 +33,13 @@ HOLDER = "agent:test:case:lane-start"
 COMMAND = "/runtime/python -B -I -m ethos.cli"
 NOW = datetime.now(UTC)
 BRANCH = f"work/{NOW:%Y%m%d}-feature"
+BINDING = HolderBinding(
+    runtime="claude",
+    session_id="local_test",
+    control_pid=4242,
+    control_started_at="Thu Dec 11 20:55:00 2026",
+    recorded_at=NOW,
+)
 
 
 class _StartClock(datetime):
@@ -50,6 +59,8 @@ def start_case(tmp_path, monkeypatch):
     monkeypatch.setattr(lane_start, "require_runtime_wheel_provenance", lambda: None)
     monkeypatch.setattr(lane_start, "runtime_command", lambda _root: COMMAND)
     monkeypatch.setattr(lane_start, "install_hook_launchers", lambda _root: {"state": "current"})
+    monkeypatch.setattr(lane_start, "minted_binding", lambda: BINDING)
+    monkeypatch.setattr(lane_start, "declared_identity_gap", lambda _ref: "")
     start = partial(
         lane_start.start_work_lane, root=repo, name="feature", path=target, holder_ref=HOLDER
     )
@@ -189,13 +200,27 @@ def test_start_preserves_candidate_identity_minimal_lease_and_exact_bootstrap(
         "holder_ref",
         "generation",
         "expires_at",
+        "holder_binding",
     }
     assert (lease["lane_ref"], lease["holder_ref"], lease["generation"]) == (BRANCH, HOLDER, 1)
+    assert lease["holder_binding"] == BINDING.model_dump(mode="json")
     assert first["lease"] == second["lease"]
     assert first["ref_attestation"]["commitment_digest"] is None
     body = first["ref_attestation"]["payload"]["body"]
     assert body["plan"]["facts"]["head"] == body["input"]["head"] == accepted
     assert second["ref_attestation"] == {}
+
+
+def test_start_refuses_a_ref_that_contradicts_the_observed_session(start_case, monkeypatch):
+    repo, _candidate, target, start = start_case
+    gap = f"lease_holder_ref_contradicts_derived_identity:{HOLDER}"
+    monkeypatch.setattr(lane_start, "declared_identity_gap", lambda _ref: gap)
+    result = start(apply=True)
+    assert result["verdict"] == "block"
+    assert gap in result["required_gaps"]
+    assert ref_head(repo, BRANCH) == ""
+    assert lease_projection.observe_lease(state_database(repo), BRANCH).state == "missing"
+    assert _observe(repo, target) == ("", False, None)
 
 
 @pytest.mark.parametrize("existing", [False, True])

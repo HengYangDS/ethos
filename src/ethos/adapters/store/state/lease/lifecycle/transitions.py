@@ -67,7 +67,7 @@ def acquire_lease_from_connection(
     except sqlite3.IntegrityError as exc:
         msg = f"lane_lease_conflict:{lease.lane_ref}"
         raise ValueError(msg) from exc
-    binding = record_binding(connection, lease.lane_ref, lease.generation, lease.holder_binding)
+    binding = record_binding(connection, lease, lease.holder_binding)
     return lease_record((lease.lane_ref, holder, lease.generation, expires_at, binding))
 
 
@@ -109,8 +109,10 @@ def apply_lease_operation(
     """Apply one exact renew, resume, or holder-transfer CAS.
 
     A renew or a resume mints the generation for the process that runs it, so it carries that
-    process's binding. A transfer mints the target's generation, whose binding the source cannot
-    derive: that generation stays unbound until the target re-anchors it.
+    process's binding; a process whose lineage carries none, such as the holder's detached run,
+    keeps the binding the generation already had. A transfer mints the target's generation, whose
+    binding the source cannot derive: that generation stays unbound until the target re-anchors
+    it.
     """
     if request.operation not in {"renew", "resume", "transfer"}:
         msg = f"lease_operation_unknown:{request.operation}"
@@ -136,7 +138,9 @@ def apply_lease_operation(
             holder_ref=holder,
             generation=current.generation + 1,
             expires_at=datetime.now(UTC) + timedelta(seconds=request.ttl_seconds),
-            holder_binding=None if request.operation == "transfer" else binding,
+            holder_binding=None
+            if request.operation == "transfer"
+            else binding or current.holder_binding,
         )
         result = replace_exact_lease_from_connection(
             connection,
@@ -250,33 +254,31 @@ def replace_exact_lease_from_connection(
     if cursor.rowcount != 1:
         msg = f"lease_generation_stale:{current.lane_ref}"
         raise ValueError(msg)
-    binding = record_binding(
-        connection, current.lane_ref, replacement.generation, replacement.holder_binding
-    )
+    binding = record_binding(connection, replacement, replacement.holder_binding)
     return lease_record((current.lane_ref, holder, replacement.generation, expires_at, binding))
 
 
 def record_binding(
-    connection: sqlite3.Connection, lane_ref: str, generation: int, binding: HolderBinding | None
+    connection: sqlite3.Connection, lease: LaneLease, binding: HolderBinding | None
 ) -> str:
-    """Record the binding a mint carries for its generation and drop the lane's older ones.
+    """Record the binding a mint carries for its Lease, replacing whatever the lane had.
 
-    A generation's binding is written once, by the process that mints it; a later generation of
-    the same lane supersedes it, so the table holds at most the current generation's row.
+    A generation's binding is written by the process that mints it, in the same transaction; the
+    row names the holder and generation it belongs to, so the lane's earlier row never survives
+    a later mint and never attaches to a Lease written without one.
     """
-    drop_bindings(connection, lane_ref, keep=generation)
+    drop_bindings(connection, lease.lane_ref)
     text = binding_json(binding)
     if text is None:
         return ""
     connection.execute(
-        "insert into lease_bindings(lane_ref, generation, binding_json) values (?, ?, ?)",
-        (lane_ref, generation, text),
+        "insert into lease_bindings(lane_ref, holder_ref, generation, binding_json) "
+        "values (?, ?, ?, ?)",
+        (lease.lane_ref, lease.holder_ref.serialize(), lease.generation, text),
     )
     return text
 
 
-def drop_bindings(connection: sqlite3.Connection, lane_ref: str, *, keep: int = 0) -> None:
-    """Remove the lane's recorded bindings except the generation `keep`; 0 keeps none."""
-    connection.execute(
-        "delete from lease_bindings where lane_ref = ? and generation <> ?", (lane_ref, keep)
-    )
+def drop_bindings(connection: sqlite3.Connection, lane_ref: str) -> None:
+    """Remove the lane's recorded binding, if any."""
+    connection.execute("delete from lease_bindings where lane_ref = ?", (lane_ref,))

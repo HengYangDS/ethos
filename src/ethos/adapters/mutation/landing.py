@@ -7,6 +7,7 @@ from typing import cast
 
 import ethos.adapters.mutation.remediation.guidance as remediation
 from ethos.adapters.actor import process_issuer
+from ethos.adapters.holder_identity import identity_refusal
 from ethos.adapters.mutation.decision import evaluate_mutation
 from ethos.adapters.mutation.proof_admission import predecessor_policy_gaps
 from ethos.adapters.mutation.proof_admission import proof_attestation
@@ -29,6 +30,7 @@ from ethos.adapters.repo.worktree_effects import sync_worktree
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.plan import TransitionPlan
 from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.proof.plan import proof_acceptance_purpose
@@ -85,12 +87,12 @@ def apply_land_to_candidate(
             admitted_decision=decision,
         )
     except (TypeError, ValueError) as error:
-        gap = _candidate_admission_gap(error)
+        gaps = _candidate_admission_gaps(error)
         return _blocked(
             load_branch_role_policy(root),
             current_head,
-            [gap],
-            **({"stderr": str(error)} if gap != str(error) else {}),
+            gaps,
+            **({"stderr": str(error)} if gaps[0] != str(error) else {}),
         )
     if isinstance(transition, dict):
         return transition
@@ -116,7 +118,7 @@ def apply_land_to_candidate(
                 state="partial_transition" if unknown else "blocked",
             )
         except (TypeError, ValueError) as error:
-            failure = (_candidate_admission_gap(error), str(error))
+            failure = (_candidate_admission_gaps(error)[0], str(error))
     if failure is not None or (cas_attempts and attestation is None):
         gap, stderr = failure or ("candidate_update_failed", "candidate attestation missing")
         extra["stderr"] = stderr
@@ -181,12 +183,12 @@ def candidate_transition_readiness(
     except (TypeError, ValueError) as error:
         policy = load_branch_role_policy(root)
         current_head = run_git(root, "rev-parse", "HEAD").stdout.strip()
-        gap = _candidate_admission_gap(error)
+        gaps = _candidate_admission_gaps(error)
         return _blocked(
             policy,
             current_head,
-            [gap],
-            **({"stderr": str(error)} if gap != str(error) else {}),
+            gaps,
+            **({"stderr": str(error)} if gaps[0] != str(error) else {}),
         )
     if isinstance(transition, dict):
         return transition
@@ -202,13 +204,13 @@ def candidate_transition_readiness(
     try:
         admit_git_effect(root, plan)
     except (TypeError, ValueError) as error:
-        gap = _candidate_admission_gap(error)
+        gaps = _candidate_admission_gaps(error)
         return _blocked(
             policy,
             str(base_report["head"]),
-            [gap],
+            gaps,
             path=candidate_path.as_posix(),
-            **({"stderr": str(error)} if gap != str(error) else {}),
+            **({"stderr": str(error)} if gaps[0] != str(error) else {}),
         )
     return {
         **base_report,
@@ -418,11 +420,10 @@ def _candidate_cas(
             raise
 
 
-def _candidate_admission_gap(error: Exception) -> str:
-    gap = str(error)
-    if gap.partition(":")[0] in {"lease_holder_mismatch", "lease_binding_missing"}:
-        return gap
-    return (
+def _candidate_admission_gaps(error: Exception) -> list[str]:
+    """Name a refused candidate admission: every identity gap it carries, else its one gap."""
+    gap = refused_gaps(error)[0]
+    known = (
         gap
         if gap
         in {
@@ -435,6 +436,7 @@ def _candidate_admission_gap(error: Exception) -> str:
         }
         else "candidate_update_failed"
     )
+    return identity_refusal(error, otherwise=known)
 
 
 def _blocked(

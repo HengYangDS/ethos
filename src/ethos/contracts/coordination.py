@@ -118,8 +118,9 @@ class LaneLease(BaseModel):
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> Self:
-        """Parse only the strict terminal persisted Lease wire."""
-        if not set(payload) <= set(cls.model_fields):
+        """Parse only the strict terminal persisted Lease wire; only the binding may be absent."""
+        fields = set(cls.model_fields)
+        if not fields - {"holder_binding"} <= set(payload) <= fields:
             raise ValueError(_LANE_LEASE_PAYLOAD_FIELDS_INVALID)
         try:
             _JSON_OBJECT.validate_python(payload, strict=True)

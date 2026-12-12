@@ -89,7 +89,8 @@ def test_a_process_under_another_session_cannot_write_the_holders_lane(
     blocked = _run_prewrite(worktree, session=SESSION_B, actor=HOLDER_A)
     payload = json.loads(blocked.stdout)
     assert (blocked.returncode != 0, payload["verdict"]) == (True, "block")
-    assert payload["required_gaps"] == [f"lease_holder_mismatch:{BRANCH}"]
+    # The declared actor names the holder, so the one gap is the binding that names another.
+    assert payload["required_gaps"] == [f"lease_binding_mismatch:{BRANCH}"]
     assert observe_lease(database, BRANCH).record() == lease
     assert git(worktree, "rev-parse", "HEAD") == head
     assert git(worktree, "status", "--porcelain") == ""

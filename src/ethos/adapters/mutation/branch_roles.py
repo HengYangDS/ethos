@@ -42,6 +42,7 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import declared_role_names
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -207,7 +208,7 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
             source, target, head, _plan = selected
             if not ref_head(root, source) and ref_head(root, target) == head:
                 report.update(state="partial_transition", applied=True)
-        return {**report, "required_gaps": [str(error)]}
+        return {**report, "required_gaps": list(refused_gaps(error))}
     return {
         **report,
         "verdict": "pass",

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.ref_intent import plan_ref_intents
 from ethos.adapters.holder_identity import holder_gaps
+from ethos.adapters.holder_identity import identity_refusal
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import git_stdout
@@ -206,8 +207,8 @@ def _rename_shape_gaps(repo: Path, intents: tuple[tuple[str, str, str], ...]) ->
                 target.removeprefix("refs/heads/"),
             )
             expected = topics
-    except TypeError, ValueError:
-        return ["legacy_role_rename_policy_unavailable"]
+    except (TypeError, ValueError) as error:
+        return identity_refusal(error, otherwise="legacy_role_rename_policy_unavailable")
     if (
         not expected
         or len(intents) != len(deleted) + len(created)

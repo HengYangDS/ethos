@@ -54,7 +54,8 @@ def migrate_lease(
             msg = f"lease_generation_stale:{row.lane_ref}"
             raise ValueError(msg)
         drop_bindings(connection, row.lane_ref)
-        binding = record_binding(connection, target, row.generation + 1, lease.holder_binding)
+        moved = lease.model_copy(update={"lane_ref": target, "generation": row.generation + 1})
+        binding = record_binding(connection, moved, lease.holder_binding)
         recheck()
         connection.commit()
     return lease_record((target, row.holder_ref, row.generation + 1, row.expires_at, binding))
@@ -66,7 +67,11 @@ def rebind_lease(
     request: LeaseOperationRequest,
     binding: HolderBinding | None,
 ) -> dict[str, Any]:
-    """Record one process binding on an unbound exact generation; a bound one is left as is."""
+    """Record one process binding on an unbound exact generation.
+
+    A generation that another rebind bound first is left as it is: the same session's binding is
+    the no-op it asked for, and another session's is a race this rebind lost.
+    """
     if request.operation != "rebind" or not request.apply:
         message = "lease_apply_required:rebind"
         raise ValueError(message)
@@ -78,6 +83,10 @@ def rebind_lease(
         connection.execute("begin immediate")
         row, lease = expected_current_lease(connection, request=request, require_expired=None)
         if lease.holder_binding is not None:
+            recorded = (lease.holder_binding.runtime, lease.holder_binding.session_id)
+            if recorded != (binding.runtime, binding.session_id):
+                message = f"lease_rebind_raced:{row.lane_ref}"
+                raise ValueError(message)
             return lease_record(
                 (
                     row.lane_ref,
@@ -87,7 +96,7 @@ def rebind_lease(
                     row.holder_binding_json,
                 )
             )
-        text = record_binding(connection, row.lane_ref, row.generation, binding)
+        text = record_binding(connection, lease, binding)
         connection.commit()
     return lease_record((row.lane_ref, row.holder_ref, row.generation, row.expires_at, text))
 

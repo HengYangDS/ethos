@@ -299,7 +299,7 @@ def test_a_takeover_refuses_a_ref_that_contradicts_the_observed_session(
     ("session", "gap"),
     [
         (None, "lease_binding_missing:work/example"),
-        ("local_other", "lease_holder_mismatch:work/example"),
+        ("local_other", "lease_binding_mismatch:work/example"),
         ("local_real", ""),
     ],
 )
@@ -311,8 +311,9 @@ def test_a_renew_admits_only_the_session_its_lease_binds(
     binding = BINDING.model_copy(update={"session_id": session}) if session else None
     with closing(sqlite3.connect(database)) as connection:
         # Replace the fixture's own binding with the case's: none, another session's, or ours.
-        connection.execute("delete from lease_bindings where lane_ref = ?", (acquired["lane_ref"],))
-        record_binding(connection, acquired["lane_ref"], acquired["generation"], binding)
+        lease = lease_projection.observe_lease_from_connection(connection, "work/example").lease
+        assert lease is not None
+        record_binding(connection, lease, binding)
         connection.commit()
     before = lease_projection.observe_lease(database, "work/example").record()
     report = lease_operation.execute_lease_operation(root=root, request=_operation(acquired))
@@ -320,6 +321,40 @@ def test_a_renew_admits_only_the_session_its_lease_binds(
     assert report["required_gaps"] == ([gap] if gap else [])
     if gap:
         assert lease_projection.observe_lease(database, "work/example").record() == before
+
+
+def test_a_renew_without_an_observed_session_keeps_the_generations_binding(
+    lease_context, monkeypatch
+) -> None:
+    """The holder's detached run renews its own Lease and leaves the binding where it was."""
+    root, database, acquired = lease_context
+    lease = lease_projection.observe_lease(database, "work/example").lease
+    assert lease is not None
+    with closing(sqlite3.connect(database)) as connection:
+        record_binding(connection, lease, BINDING)
+        connection.commit()
+    observe_session(monkeypatch, None)
+    monkeypatch.setattr(lease_operation, "minted_binding", lambda: None)
+    renewed = lease_operation.execute_lease_operation(root=root, request=_operation(acquired))
+    assert renewed["required_gaps"] == []
+    assert renewed["lease"]["generation"] == 2
+    assert renewed["lease"]["holder_binding"] == BINDING.model_dump(mode="json")
+
+
+def test_a_binding_left_for_another_holder_never_attaches(lease_context) -> None:
+    """A Lease an earlier release rewrote for another holder reads as unbound, not as theirs."""
+    _root, database, acquired = lease_context
+    lease = lease_projection.observe_lease(database, "work/example").lease
+    assert lease is not None
+    with closing(sqlite3.connect(database)) as connection:
+        record_binding(connection, lease, BINDING)
+        connection.execute(
+            "update leases set holder_ref = ? where lane_ref = ?", (TARGET, acquired["lane_ref"])
+        )
+        connection.commit()
+    observed = lease_projection.observe_lease(database, "work/example")
+    assert observed.lease is not None
+    assert observed.lease.holder_binding is None
 
 
 def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:
@@ -348,7 +383,10 @@ def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:
 
 def test_a_corrupt_holder_binding_reads_as_unknown(lease_context) -> None:
     _root, database, acquired = lease_context
+    lease = lease_projection.observe_lease(database, "work/example").lease
+    assert lease is not None
     with closing(sqlite3.connect(database)) as connection:
+        record_binding(connection, lease, BINDING)
         connection.execute(
             "update lease_bindings set binding_json = ? where lane_ref = ?",
             ('{"runtime": ""}', acquired["lane_ref"]),

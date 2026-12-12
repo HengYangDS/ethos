@@ -14,6 +14,7 @@ from ethos.adapters.holder_identity import holder_identity
 from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.holder_identity import identity_holds
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.holder_identity import names_own_session
 from ethos.adapters.holder_identity import native_lineage
 from ethos.adapters.holder_identity import self_identity_gaps
 from tests.support.lifecycle_cases import OBSERVED_STARTED
@@ -129,9 +130,32 @@ def test_a_ref_naming_another_session_contradicts_the_observed_one() -> None:
         "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other"
     )
     assert declared_identity_gap("agent:codex:session:local_other") == ""
+    # A runtime may name its sessions as the ref's kind as well as its namespace.
+    desktop = "claude:desktop:session:local_other"
+    assert declared_identity_gap(desktop) == (
+        f"lease_holder_ref_contradicts_derived_identity:{desktop}"
+    )
+    assert declared_identity_gap("claude:desktop:session:local_real") == ""
+
+
+@pytest.mark.parametrize(
+    ("ref", "expected"),
+    [
+        ("agent:claude:session:local_real", True),
+        ("claude:desktop:session:local_real", True),
+        ("agent:claude:session:real", False),
+        ("agent:claude:thread:local_real", False),
+        ("agent:test:case:holder", False),
+        ("not-a-ref", False),
+    ],
+)
+def test_only_a_ref_naming_the_derived_session_exactly_is_its_own(ref, expected):
+    assert names_own_session(ref, HolderIdentity("claude", "local_real", 90, _STARTED)) is expected
+    assert not names_own_session(ref, HolderIdentity())
 
 
 _HOLDER = "agent:test:case:holder"
+_MISMATCH = "lease_holder_mismatch:work/example"
 _DERIVED = holder_identity(
     100, lineage={100: entry(100, 90, "zsh"), 90: entry(90, 1, "claude", **{_MARKER: "local_real"})}
 )
@@ -145,8 +169,13 @@ _UNDERIVED = holder_identity(100, lineage={100: entry(100, 1, "python")})
         (_UNDERIVED, "agent:test:case:other", None, ("lease_holder_mismatch:work/example",)),
         (_UNDERIVED, "", None, ("lease_holder_mismatch:work/example",)),
         (_DERIVED, _HOLDER, None, ("lease_binding_missing:work/example",)),
-        (_DERIVED, _HOLDER, "local_other", ("lease_holder_mismatch:work/example",)),
-        (_DERIVED, "agent:test:case:other", "local_other", ("lease_holder_mismatch:work/example",)),
+        (_DERIVED, _HOLDER, "local_other", ("lease_binding_mismatch:work/example",)),
+        (
+            _DERIVED,
+            "agent:test:case:other",
+            "local_other",
+            (_MISMATCH, "lease_binding_mismatch:work/example"),
+        ),
         (_DERIVED, _HOLDER, "local_real", ()),
     ],
 )
@@ -197,7 +226,7 @@ def test_the_native_reader_parses_padded_columns_and_keeps_only_the_marker(
 ) -> None:
     text = (
         "  54496   54495 Thu Dec 11 20:55:00 2026 claude          /bin/claude"
-        f" {_MARKER}=local_real {_PRIVATE}=secret\n"
+        f" --note {_MARKER}=local_argument {_MARKER}=local_real {_PRIVATE}=secret\n"
         "  54495    7044 Thu Dec 11 20:55:00 2026 disclaimer      /app/disclaimer"
         f" {_MARKER}=local_forged\n"
         "  7044        1 Thu Dec 11 20:55:00 2026 Claude          /app/Claude\n"

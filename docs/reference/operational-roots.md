@@ -1,7 +1,7 @@
 ---
 subject: ethos:operational-roots
 role: reference
-state: active
+state: canonical
 relations:
   projects: ../governance/adoption-contract.md#first-hour-ux
 ---

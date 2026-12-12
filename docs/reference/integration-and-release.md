@@ -1,7 +1,7 @@
 ---
 subject: ethos:integration-and-release
 role: reference
-state: active
+state: canonical
 relations:
   part_of: command-plane.md
 ---

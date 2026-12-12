@@ -2,8 +2,7 @@
 subject: ethos:recovery-contract
 role: policy
 state: canonical
-relations:
-  canonical_for: runtime, state and supply authority, maintainer recovery and materiality
+relations: {}
 ---
 
 # Recovery Contract

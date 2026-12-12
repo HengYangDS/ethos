@@ -2,8 +2,7 @@
 subject: docs:guides
 role: index
 state: canonical
-relations:
-  canonical_for: task guides
+relations: {}
 ---
 
 # Guides

@@ -2,8 +2,7 @@
 subject: docs:reference
 role: index
 state: canonical
-relations:
-  canonical_for: reference documentation
+relations: {}
 ---
 
 # Reference Documentation

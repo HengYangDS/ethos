@@ -1,14 +1,13 @@
 ---
 subject: ethos:brand-kit
 role: reference
-state: active
-relations:
-  canonical_for: public identity assets and hosted-forge presentation
+state: canonical
+relations: {}
 ---
 
 # ETHOS Brand Kit
 
-Status: active.
+Status: canonical.
 
 Purpose: provide repository-owned source assets and factual usage rules for
 ETHOS public presentation. These assets are a presentation layer; the Product

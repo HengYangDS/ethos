@@ -2,8 +2,7 @@
 subject: ethos:mcp-adapter
 role: explanation
 state: canonical
-relations:
-  canonical_for: MCP adapter boundary
+relations: {}
 ---
 
 # MCP Adapter

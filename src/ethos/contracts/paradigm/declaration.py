@@ -228,6 +228,24 @@ class DesignOwner(BaseModel):
         return self
 
 
+class ReaderRole(BaseModel):
+    """One reader role and the whole page it reads."""
+
+    model_config = _DECLARATION
+
+    role: str = Field(min_length=1)
+    path: str = Field(min_length=1)
+
+
+class DepartingState(BaseModel):
+    """One state leaving a page, with the lifecycle state its page takes on."""
+
+    model_config = _DECLARATION
+
+    state: str = Field(min_length=1)
+    becomes: str = Field(min_length=1)
+
+
 class DocumentConventions(BaseModel):
     """Documentation vocabulary and requirements for the governed fleet."""
 
@@ -238,9 +256,14 @@ class DocumentConventions(BaseModel):
     required: FrozenTuple[str]
     metadata_fields: FrozenTuple[str] = Field(min_length=1)
     states: FrozenTuple[str] = Field(min_length=1)
+    # States that still enter a page while they are reported; each names the lifecycle state its
+    # page takes on, so a repair carries the page to the right one. Empty once they are removed.
+    departing: FrozenTuple[DepartingState] = ()
     roles: FrozenTuple[str] = Field(min_length=1)
     # Values the state model reserves; a page may not declare one even where a taxonomy allows it.
     reserved_states: FrozenTuple[str]
+    # Each reader role with its whole page; the agent guidance is generated from these rows.
+    reader: FrozenTuple[ReaderRole] = ()
     design_owner: DesignOwner
 
     @model_validator(mode="after")
@@ -259,6 +282,36 @@ class DocumentConventions(BaseModel):
             raise ValueError(message)
         if set(self.reserved_states) & set(self.states):
             message = "a reserved state cannot be a declared state"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def require_departing_vocabulary(self) -> Self:
+        """Keep each departing value distinct, out of the other sets, and successor to a state."""
+        states = self.departing_states
+        if (
+            len(set(states)) != len(states)
+            or set(states) & (set(self.states) | set(self.reserved_states))
+            or any(row.becomes not in self.states for row in self.departing)
+        ):
+            message = "a departing state is named once, outside the declared and reserved states"
+            raise ValueError(message)
+        return self
+
+    @property
+    def departing_states(self) -> tuple[str, ...]:
+        """Return the states that leave a page while they are reported."""
+        return tuple(row.state for row in self.departing)
+
+    def departing_target(self, state: str) -> str | None:
+        """Return the lifecycle state a departing value's page takes on, else None."""
+        return next((row.becomes for row in self.departing if row.state == state), None)
+
+    @model_validator(mode="after")
+    def require_one_page_per_reader(self) -> Self:
+        """Give each reader role exactly one page."""
+        if len({row.role for row in self.reader}) != len(self.reader):
+            message = "each reader role names one page"
             raise ValueError(message)
         return self
 

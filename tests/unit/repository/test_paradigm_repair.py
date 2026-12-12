@@ -26,6 +26,7 @@ _PRETTIER = ".config/checks/prettier/prettier.toml"
 _TAPLO = ".config/checks/taplo/taplo.toml"
 _EDITOR_DEFAULTS = "[*]\ncharset = utf-8\nend_of_line = lf\ninsert_final_newline = true\n"
 _WORKSPACE = ".ethos/workspace.toml"
+_PAGE = "docs/page.md"
 _SCOPES = '[commit_policy]\nscopes = ["cli"]\n'
 _OWN_GRAMMAR = "[commit_policy]\nsubject_pattern = '^(feat|fix): .+'\n"
 _MULTI_LINE_WIDTH = 'printWidth = [\n  80,\n]\nproseWrap = "preserve"\n'
@@ -152,6 +153,66 @@ _REPAIRS = {
         '[commit_policy]\nscopes = ["cli"]\nsigning_required = true\nsigning_format = "ssh"\n',
         _SCOPES,
     ),
+    # A departing state moves to the lifecycle value, and so does the visible claim repeating it.
+    "state-departed": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: active\nrelations: {}\n---\n\n"
+            "# Page\n\nStatus: active.\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
+            "# Page\n\nStatus: canonical.\n"
+        ),
+    ),
+    # A state that records history takes the lifecycle state that closed it.
+    "state-departed-history": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: history\nstate: superseded\nrelations: {}\n---\n\n"
+            "# Page\n\nStatus: historical and superseded.\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: history\nstate: archived\nrelations: {}\n---\n\n"
+            "# Page\n\nStatus: historical and superseded.\n"
+        ),
+    ),
+    # A qualifier after the state word is the page's own and stays.
+    "state-departed-qualified": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: active\nrelations: {}\n---\n\n"
+            "# Page\n\nStatus: active projection.\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
+            "# Page\n\nStatus: canonical projection.\n"
+        ),
+    ),
+    # The retired relation alone leaves an empty mapping, never an empty key.
+    "relation-departed-alone": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations:\n  canonical_for: a scope\n---\n\n# Page\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
+            "# Page\n"
+        ),
+    ),
+    # Beside another relation, only the retired line goes and the rest stays as written.
+    "relation-departed-beside": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations:\n  current_owner: sample:page\n  canonical_for: a scope\n---\n\n# Page\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations:\n  current_owner: sample:page\n---\n\n# Page\n"
+        ),
+    ),
 }
 
 
@@ -163,6 +224,21 @@ def test_a_deterministic_repair_edits_only_its_carrier(
     plan, files = _plan(tmp_path, {path: before})
     assert [(edit.path, edit.after) for edit in plan.edits] == [(path, after)]
     assert _apply(tmp_path, plan, files) == []
+
+
+def test_departures_report_without_blocking(tmp_path: Path) -> None:
+    """A departing state and the retired relation are named apart from the required gaps."""
+    text = (
+        "---\nsubject: sample:page\nrole: reference\nstate: active\n"
+        "relations:\n  canonical_for: a scope\n---\n\n# Page\n\nStatus: active.\n"
+    )
+    report = paradigm_report(tmp_path, {**CONFORMING, _PAGE: text})
+    assert report["verdict"] == "pass"
+    assert report["required_gaps"] == []
+    assert report["reported_gaps"] == [
+        f"repository_paradigm_document_state_departed:{_PAGE}",
+        f"repository_paradigm_document_relation_departed:{_PAGE}",
+    ]
 
 
 def test_an_untracked_carrier_leaves_the_baseline_in_force(tmp_path: Path) -> None:

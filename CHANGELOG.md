@@ -14,6 +14,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- The docs state vocabulary is the lifecycle, `canonical` and `archived`: `active`, `planned`,
+  `experimental` and `superseded` remain accepted while they are reported, and
+  `relations.canonical_for` is retired, because the design contract's links own which page is
+  normative. `repository_context` emits each declared reader role with its whole page and no
+  selected sections, and docs health no longer checks that plans are reachable from a hand-kept
+  plan index.
 - The product design contract states what ETHOS guarantees: the loop
   `status → plan → prove → land → publish` and its evidence. Every promise to a governed repository
   is a kernel guarantee, an extension, which rules and OpenSpec records carry and ETHOS neither

@@ -52,8 +52,8 @@ def test_docs_health_resolves_commands_through_the_live_command_tree(
     )
 
 
-def test_docs_health_rejects_unindexed_plan(tmp_path: Path) -> None:
-    """Every active or planned plan must be reachable from the plan index."""
+def test_docs_health_leaves_plan_navigation_to_the_plan_owners(tmp_path: Path) -> None:
+    """Plan discoverability comes from the registry links, not a hand-kept index check."""
     plans = tmp_path / "docs" / "plans"
     plans.mkdir(parents=True)
     (plans / "README.md").write_text(
@@ -66,7 +66,7 @@ def test_docs_health_rejects_unindexed_plan(tmp_path: Path) -> None:
 
     report = docs_registry_report(tmp_path)
 
-    assert report["unindexed_plans"] == ["unindexed_plan:docs/plans/orphan.md"]
+    assert "unindexed_plans" not in report
 
 
 @pytest.mark.parametrize("boundary", [False, True])

@@ -2,8 +2,7 @@
 subject: ethos:product-design-contract
 role: policy
 state: canonical
-relations:
-  canonical_for: product meaning, semantic kernel, and carrier authority
+relations: {}
 ---
 
 # Product Design Contract

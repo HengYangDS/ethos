@@ -38,6 +38,7 @@ def test_repository_context_exposes_portable_installed_guidance(tmp_path: Path) 
         "rules",
         "agent-method",
         "documentation",
+        "writing",
         "adoption",
         "release",
         "recovery",
@@ -49,15 +50,10 @@ def test_repository_context_exposes_portable_installed_guidance(tmp_path: Path) 
         source["sha256"] == hashlib.sha256(Path(source["path"]).read_bytes()).hexdigest()
         for source in sources
     )
+    assert all("sections" not in source for source in sources)
     for source in sources:
-        tokens = markdown_tokens(Path(source["path"]).read_text(encoding="utf-8"))
-        assert tokens is not None
-        headings = {
-            tokens[index + 1].content
-            for index, token in enumerate(tokens)
-            if token.type == "heading_open"
-        }
-        assert set(source["sections"]) <= headings
+        text = Path(source["path"]).read_text(encoding="utf-8")
+        assert source["nonblank_lines"] == sum(bool(line.strip()) for line in text.splitlines())
     assert "agent_guidance.sources" in content
 
 

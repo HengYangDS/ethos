@@ -2,8 +2,7 @@
 subject: ethos:generated-artifact-topology
 role: reference
 state: canonical
-relations:
-  canonical_for: generated artifact path ownership and drift detection
+relations: {}
 ---
 
 # Generated Artifact Topology

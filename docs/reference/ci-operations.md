@@ -1,7 +1,7 @@
 ---
 subject: ethos:ci-operations
 role: reference
-state: active
+state: canonical
 relations:
   part_of: command-plane.md
 ---

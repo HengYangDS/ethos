@@ -1,14 +1,13 @@
 ---
 subject: ethos:quickstart
 role: how-to
-state: active
-relations:
-  canonical_for: first run
+state: canonical
+relations: {}
 ---
 
 # Quickstart
 
-Status: active.
+Status: canonical.
 
 Purpose: give a first-run path for forming or binding a repository, inspecting
 its state, and reading proof without confusing preview with mutation.

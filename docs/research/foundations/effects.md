@@ -1,7 +1,7 @@
 ---
 subject: ethos:foundations-effects
 role: research
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
   informs: ../../plans/terminal-governance-product-design.md
@@ -10,7 +10,7 @@ relations:
 
 # State, Effects And Recovery
 
-Status: active research; dated observations retain their original evidence limits.
+Status: canonical research; dated observations retain their original evidence limits.
 
 Purpose: Compare transition models, native hooks and effect-lifetime guarantees.
 

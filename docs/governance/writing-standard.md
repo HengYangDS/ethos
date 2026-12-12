@@ -2,8 +2,7 @@
 subject: ethos:writing-standard
 role: policy
 state: canonical
-relations:
-  canonical_for: writing standard
+relations: {}
 ---
 
 # Writing Standard

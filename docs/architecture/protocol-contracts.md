@@ -2,8 +2,7 @@
 subject: ethos:protocol-contracts
 role: explanation
 state: canonical
-relations:
-  canonical_for: ecosystem compatibility
+relations: {}
 ---
 
 # Protocol Contracts

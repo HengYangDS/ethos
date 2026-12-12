@@ -31,8 +31,8 @@ from ethos.repository.policy.projections import PROJECTION_DECLARATIONS
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from ethos.repository.paradigm.gap import Handler
     from ethos.repository.paradigm.repair import CarrierEdit
-    from ethos.repository.paradigm.repair import Handler
     from ethos.repository.paradigm.repair import RepairPlan
 
 _APPLY = "ethos lane repair-paradigm --apply --json"

@@ -14,6 +14,7 @@ from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.gap import words
 from ethos.repository.profile import RepositoryRoots
 from ethos.repository.profile import load_repository_profile
+from ethos.repository.registry.docs.registry import front_matter
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -41,6 +42,7 @@ def document_gaps(
             continue
         opening = (tracked_text(root, path, tracked) or "").splitlines()[:2]
         if opening[:1] == ["---"]:
+            yield from _departure_gaps(paradigm, root, path)
             continue
         repair = (
             f"remove the <!-- and --> lines so YAML front matter starts {path}"
@@ -50,6 +52,26 @@ def document_gaps(
         yield ParadigmGap("front-matter", path, repair)
     yield from _decision_record_gaps(paradigm, tracked)
     yield from _agents_entry_gaps(paradigm, root, tracked)
+
+
+def _departure_gaps(paradigm: RepositoryParadigm, root: Path, path: str) -> Iterator[ParadigmGap]:
+    """Report a page's departing state or the retired relation, leaving malformed metadata alone."""
+    try:
+        metadata = front_matter(root / path)
+    except ValueError:
+        return
+    state = metadata.get("state")
+    target = paradigm.documents.departing_target(state) if isinstance(state, str) else None
+    if target is not None:
+        yield ParadigmGap("document-state-departed", path, f"write {path}'s state as {target}")
+    relations = metadata.get("relations")
+    if isinstance(relations, dict) and "canonical_for" in relations:
+        yield ParadigmGap(
+            "document-relation-departed",
+            path,
+            f"remove canonical_for from {path}'s relations; the design contract's links own"
+            " which page is normative",
+        )
 
 
 def _agents_entry_gaps(

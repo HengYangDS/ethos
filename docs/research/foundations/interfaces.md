@@ -1,7 +1,7 @@
 ---
 subject: ethos:foundations-interfaces
 role: research
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
   informs: ../../plans/terminal-governance-product-design.md
@@ -10,7 +10,7 @@ relations:
 
 # Interfaces, Extensions And Product Languages
 
-Status: active research; dated observations retain their original evidence limits.
+Status: canonical research; dated observations retain their original evidence limits.
 
 Purpose: Evaluate replaceable capability boundaries and implementation-language choices.
 

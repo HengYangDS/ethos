@@ -1,7 +1,7 @@
 ---
 subject: ethos:foundations-adoption
 role: research
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
   informs: ../../plans/terminal-governance-product-design.md
@@ -10,7 +10,7 @@ relations:
 
 # Intent, Adoption And Learning
 
-Status: active research; dated observations retain their original evidence limits.
+Status: canonical research; dated observations retain their original evidence limits.
 
 Purpose: Evaluate intent fidelity, provenance, repository formation and outcome feedback.
 

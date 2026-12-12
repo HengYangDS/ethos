@@ -2,8 +2,7 @@
 subject: ethos:agent-projections
 role: explanation
 state: canonical
-relations:
-  canonical_for: assistant and protocol surfaces
+relations: {}
 ---
 
 # Agent Projections

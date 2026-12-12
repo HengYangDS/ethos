@@ -3,7 +3,6 @@ subject: ethos:transition-plan
 role: explanation
 state: canonical
 relations:
-  canonical_for: transient transition planning
   derives_from: ../governance/product-design-contract.md#semantic-kernel
 ---
 

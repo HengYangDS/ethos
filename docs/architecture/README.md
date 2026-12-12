@@ -2,8 +2,7 @@
 subject: docs:architecture
 role: index
 state: canonical
-relations:
-  canonical_for: architecture documentation navigation
+relations: {}
 ---
 
 # Architecture

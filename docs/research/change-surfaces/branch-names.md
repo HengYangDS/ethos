@@ -1,7 +1,7 @@
 ---
 subject: ethos:research-change-surfaces-branch-names
 role: research
-state: active
+state: canonical
 relations:
   part_of: README.md
   constrained_by: ../../governance/product-design-contract.md

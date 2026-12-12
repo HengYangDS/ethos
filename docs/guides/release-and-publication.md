@@ -1,14 +1,13 @@
 ---
 subject: ethos:guide:release-and-publication
 role: how-to
-state: active
-relations:
-  canonical_for: cutting an ETHOS release and activating a second Forge
+state: canonical
+relations: {}
 ---
 
 # Release And Publication
 
-Status: active.
+Status: canonical.
 
 Purpose: cut an ETHOS product release from accepted source, and add a second Forge to a repository's publication topology.
 

@@ -2,8 +2,7 @@
 subject: docs:decisions
 role: index
 state: canonical
-relations:
-  canonical_for: durable decision navigation
+relations: {}
 ---
 
 # Decisions

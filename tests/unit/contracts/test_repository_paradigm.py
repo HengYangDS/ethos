@@ -81,14 +81,26 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "docs/plans/terminal-governance-product-design.md",
     )
     assert docs.metadata_fields == ("subject", "role", "state", "relations")
-    assert docs.states == (
-        "canonical",
-        "active",
-        "planned",
-        "experimental",
-        "superseded",
-        "archived",
-    )
+    assert docs.states == ("canonical", "archived")
+    assert docs.departing_states == ("active", "planned", "experimental", "superseded")
+    assert [(row.state, row.becomes) for row in docs.departing] == [
+        ("active", "canonical"),
+        ("planned", "canonical"),
+        ("experimental", "canonical"),
+        ("superseded", "archived"),
+    ]
+    assert {row.role for row in docs.reader} == {
+        "product-meaning",
+        "rules",
+        "agent-method",
+        "resources",
+        "documentation",
+        "writing",
+        "adoption",
+        "recovery",
+        "release",
+        "commands",
+    }
     assert docs.roles == (
         "index",
         "explanation",
@@ -262,6 +274,50 @@ def test_documents_declaration_keeps_its_interpreted_vocabulary(key: str, value:
     documents = payload["documents"]
     assert isinstance(documents, dict)
     payload["documents"] = {**documents, key: value}
+    with pytest.raises(ValidationError):
+        RepositoryParadigm.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "departing",
+    [
+        [{"state": "canonical", "becomes": "archived"}],
+        [{"state": "current", "becomes": "canonical"}],
+        [{"state": "active", "becomes": "retired"}],
+        [{"state": "active", "becomes": "canonical"}, {"state": "active", "becomes": "archived"}],
+    ],
+    ids=["declared", "reserved", "unled-target", "named-twice"],
+)
+def test_a_departing_state_is_neither_declared_nor_reserved(
+    departing: list[dict[str, str]],
+) -> None:
+    """A leaving state is named once, out of the other sets, and leads to a declared one."""
+    payload = _packaged()
+    documents = payload["documents"]
+    assert isinstance(documents, dict)
+    payload["documents"] = {**documents, "departing": departing}
+    with pytest.raises(ValidationError):
+        RepositoryParadigm.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "reader",
+    [
+        [
+            {"role": "rules", "path": "rules/README.md"},
+            {"role": "rules", "path": "rules/agents.md"},
+        ],
+        [{"role": "", "path": "rules/README.md"}],
+        [{"role": "rules", "path": ""}],
+    ],
+    ids=["duplicate-role", "empty-role", "empty-path"],
+)
+def test_each_reader_role_names_one_page(reader: list[dict[str, str]]) -> None:
+    """A reader role or path is never empty, and one role reads one page."""
+    payload = _packaged()
+    documents = payload["documents"]
+    assert isinstance(documents, dict)
+    payload["documents"] = {**documents, "reader": reader}
     with pytest.raises(ValidationError):
         RepositoryParadigm.model_validate(payload)
 

@@ -1,7 +1,7 @@
 ---
 subject: ethos:research-direction-carriers-tools
 role: research
-state: active
+state: canonical
 relations:
   part_of: README.md
   informs: ../../decisions/dr-0011-documentation-portability.md

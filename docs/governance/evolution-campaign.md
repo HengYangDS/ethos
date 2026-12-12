@@ -1,7 +1,7 @@
 ---
 subject: ethos:learning-relations
 role: explanation
-state: active
+state: canonical
 relations:
   projects:
     - product-design-contract.md#recursive-domain-feedback

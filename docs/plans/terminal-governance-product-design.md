@@ -3,7 +3,6 @@ subject: ethos:terminal-governance-product-design
 role: plan
 state: canonical
 relations:
-  canonical_for: terminal architecture and convergence route
   projects: ../governance/product-design-contract.md#model-promotion
 ---
 

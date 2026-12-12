@@ -2,8 +2,7 @@
 subject: ethos:schema-validation
 role: explanation
 state: canonical
-relations:
-  canonical_for: JSON protocol validation
+relations: {}
 ---
 
 # Schema Validation

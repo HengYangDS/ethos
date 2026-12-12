@@ -91,7 +91,7 @@ def _owner_gaps(
     _, _, anchors = document
     entry = registry.get(design.path, {})
     gaps = []
-    if entry.get("state") != "canonical" or "canonical_for" not in entry.get("relations", {}):
+    if entry.get("state") != "canonical":
         gaps.append("design_canonical_owner_front_matter_invalid")
     gaps.extend(
         f"design_canonical_owner_anchor_missing:{anchor}"
@@ -122,10 +122,8 @@ def _projection_gaps(
             relations = entry.get("relations", {})
             projection = relations.get("projects", [])
             targets = projection if isinstance(projection, list) else [projection]
-            if (
-                entry.get("state") != "active"
-                or not any(target.endswith(owner_target) for target in targets)
-                or "canonical_for" in relations
+            if entry.get("state") != "canonical" or not any(
+                target.endswith(owner_target) for target in targets
             ):
                 gaps.append(f"design_projection_front_matter_invalid:{relative}")
     return gaps

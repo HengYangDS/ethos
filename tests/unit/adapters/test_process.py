@@ -170,6 +170,20 @@ def test_signal_installation_already_owns_restoration(monkeypatch, boundary):
             install(number, handler)
 
 
+def test_deferral_leaves_an_ignored_interrupt_ignored():
+    """An inherited ignore is the launcher's instruction: deferral installs nothing in its place.
+
+    The suite's `conftest.py` restores SIGINT before any case runs, so only this case meets one.
+    """
+    original = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        with process_adapter.defer_interruptions():
+            assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+        assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGINT, original)
+
+
 @pytest.mark.parametrize("boundary", ["registered-return", "process-context"])
 @pytest.mark.parametrize("outer_scope", [False, True])
 def test_process_handoff_already_owns_reaping_and_pipes(

@@ -10,6 +10,7 @@ relations:
   updates:
     - DR-0011
     - DR-0012
+  updated_by: DR-0042
 ---
 
 # DR-0027: Common Semantic Structure
@@ -73,7 +74,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
 - **Two limits hold throughout.** No rule requires a directory to exist, so every repair merges,
   moves, renames or removes, and a file placed alone in a new directory is itself a gap. No rule
   compares one repository's subjects with another's, so subjects, their names and their number stay
-  with each repository.
+  with each repository. (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 - **S1, the root is closed.** A non-dot root directory is a home whose name a shared responsibility
   binds, a source root of an applied ecosystem module, a product root that the profile declares with
   a name and a one-line purpose, or the directory that a package entry ships, which is the slot of a
@@ -131,6 +132,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
   product structure, test organization and documentation subject layout wholly to the repository,
   and the Consequences item that DR-0011 remains valid for documentation subject layout. The domain
   model, the subjects, names and axes of a layout, and the provider shape stay repository-owned.
+  (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 - **Standing texts that this record narrows.** In DR-0011, the Decision's sentence that each
   repository chooses its physical structure and the two Consequences items that ETHOS cannot reject
   an adopter for lacking ETHOS-specific roots and that ETHOS's physical layout does not become an
@@ -138,6 +140,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
   shape a self-audit concern and the documentation root's sentence that the shape is not mandatory
   for adopters. What remains of them: subjects stay the repository's and no ETHOS root is required
   of an adopter, while S3, S4 and S7 apply inside every documentation home.
+  (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 - **Standing texts that the later Changes amend.** In the paradigm specification, the requirements
   that product layout remains repository-owned, that the root carries only protocol entries, that
   received names keep their form, that conformance is a blocking verdict and that deterministic gaps
@@ -153,6 +156,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
   paragraph's link kept, and approved naming the paradigm beside the Module Layout Rules as the
   owner of the three invariants. The contract changes in the Change that ships the first rule,
   together with the paradigm specification, and not in the planning Change.
+  (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 
 > This is not product cloning: each repository keeps its domain model, the subjects, names and axes
 > of its layout, and its provider shape; the ETHOS source repository paradigm fixes the shared
@@ -164,7 +168,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
 - **A closed vocabulary of planes:** rejected because one table would name every root and second
   level, so path equality would again stand for meaning, which DR-0011 rejected; each mixture would
   need a kind of its own, which DR-0017 rejected; and the contract's three questions for a new
-  carrier fail.
+  carrier fail. (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 - **Invariants only, with no home and no declaration:** rejected because it is the smallest design
   but cannot close the root or give a responsibility one home, the first two findings of the census.
 - **A declared map for each repository:** rejected because it is a second tree over every directory

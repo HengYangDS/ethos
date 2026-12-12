@@ -13,6 +13,7 @@ from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import import_cross
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import revoke_cross_host_source
 from ethos.adapters.mutation.lane_lifecycle.lease.acquisition import reacquire_lease
 from ethos.adapters.mutation.lane_lifecycle.lease.operation import execute_lease_operation
+from ethos.adapters.mutation.lane_lifecycle.lease.rebind import execute_lease_rebind
 from ethos.adapters.mutation.lane_lifecycle.lease.takeover import execute_lease_takeover
 from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import repository_root
@@ -29,6 +30,7 @@ from ethos.contracts.operations.handoff import ImportRequest
 from ethos.contracts.operations.handoff import RevokeSourceRequest
 from ethos.contracts.operations.handoff import TransferRequest
 from ethos.contracts.operations.lease import ReacquireRequest
+from ethos.contracts.operations.lease import RebindRequest
 from ethos.contracts.operations.lease import RenewRequest
 from ethos.contracts.operations.lease import ResumeRequest
 from ethos.contracts.operations.lease import TakeoverRequest
@@ -71,7 +73,9 @@ def current_lease_coordinates(root: Path) -> dict[str, object]:
     return {"branch": branch, **{name: lease[name] for name in _COORDINATES if name != "branch"}}
 
 
-def _coordinates(root: Path, request: RenewRequest | ResumeRequest) -> dict[str, object]:
+def _coordinates(
+    root: Path, request: RenewRequest | ResumeRequest | RebindRequest
+) -> dict[str, object]:
     """Return the request's coordinates; a preview reads those it omits from the current Lease."""
     given = request.model_dump(include=set(_COORDINATES))
     read = None in given.values() and not request.apply
@@ -124,6 +128,37 @@ def reacquire_lane_lease(root: Path, request: ReacquireRequest) -> EthosResult:
     return lane_result(
         "lane lease reacquire", report | {"user_decision_required": decision}, data=report
     )
+
+
+def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
+    """Record the caller's binding on one unbound generation; an already-bound one is a no-op."""
+    given = _coordinates(root, request)
+    branch, unset = given["branch"] or "", None in given.values()
+    if unset or not isinstance(given["generation"], int) or given["generation"] < 1:
+        gap = "lease_coordinates_required" if unset else f"work_lane_lease_missing:{branch}"
+        refusal = {"verdict": "block", "state": "blocked", "branch": branch, "lease": {}}
+        return lease_result("lane lease rebind", refusal | {"required_gaps": [gap]})
+    operation = LeaseOperationRequest.model_validate(
+        {"operation": "rebind", **given, "apply": request.apply}
+    )
+    report = execute_lease_rebind(root=root, request=operation, authorize=request.authorize)
+    if request.apply or report["verdict"] != "pass":
+        return lease_result("lane lease rebind", report)
+    flags = [
+        part for name in _COORDINATES for part in (f"--{name.replace('_', '-')}", str(given[name]))
+    ]
+    argv = [
+        "ethos",
+        "lane",
+        "lease",
+        "rebind",
+        *flags,
+        "--authorize",
+        "--root",
+        root.as_posix(),
+        "--apply",
+    ]
+    return lease_result("lane lease rebind", report, next_action=shlex.join(argv))
 
 
 def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:

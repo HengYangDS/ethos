@@ -149,8 +149,10 @@ def test_python_library_composition_names_the_running_interpreter(
     with monkeypatch.context() as patch:
         patch.setenv("HOME", str(home))
         patch.setenv("PATH", str(tools))
-        patch.delenv("VIRTUAL_ENV", raising=False)
-        patch.delenv("UV_PYTHON", raising=False)
+        # uv also finds an interpreter through an active conda environment and through managed
+        # installs under XDG_DATA_HOME; the acceptance's environment offers neither.
+        for name in ("VIRTUAL_ENV", "UV_PYTHON", "CONDA_PREFIX", "XDG_DATA_HOME"):
+            patch.delenv(name, raising=False)
         _outputs, generated, gap, detail = generator_effect.compose_starter(
             candidate, "python-library", "A governed project."
         )

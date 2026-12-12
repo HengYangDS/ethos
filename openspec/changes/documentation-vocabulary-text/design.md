@@ -37,26 +37,27 @@ what a state, a role and a role home are for; they list neither the roles nor th
 name the two lifecycle states only to define them. DR-0042 lists the seven names because a record is
 fixed at acceptance and is the decision's evidence, not a maintained copy. The documentation root's
 table names ETHOS's own directories as navigation, as it did before.
-_Alternative_: list the values on the page for the reader's convenience. Rejected: a second list
+*Alternative*: list the values on the page for the reader's convenience. Rejected: a second list
 beside the declaration drifts unless a check compares them, and C2 removed exactly such copies.
 
 **D2. The owner's decision gets its own record, which updates DR-0027.** The test of the record form
 is whether DR-0027 still says something in force that the new record does not carry: it does (its
 invariants, rules and order), so the new record updates it rather than superseding it, and DR-0027
-gains `updated_by` and the mark "(Added to by DR-0042.)" on each item it adds to: the two limits, the
-standing texts it succeeds and narrows, the contract sentence it approved, and its rejection of a
-closed vocabulary of planes, whose three reasons DR-0042's Context answers from the direction design
-that the three seats signed on 2026-11-15. DR-0011's affected sentence already carries a mark from
-DR-0027, whose narrowing item now carries DR-0042's mark, so it is left alone. _Alternative_: leave the decision in the archived design of
-`documentation-declaration`. Rejected: an archived design is not where a reader looks for a choice
-that outlives one Change, and DR-0027 would keep contradicting the owner.
+gains `updated_by` and the mark "(Added to by DR-0042.)" on each item it adds to: the two limits,
+the standing texts it succeeds and narrows, the contract sentence it approved, and its rejection of
+a closed vocabulary of planes, whose three reasons DR-0042's Context answers from the direction
+design that the three seats signed on 2026-11-15. DR-0011's affected sentence already carries a mark
+from DR-0027, whose narrowing item now carries DR-0042's mark, so it is left alone. *Alternative*:
+leave the decision in the archived design of `documentation-declaration`. Rejected: an archived
+design is not where a reader looks for a choice that outlives one Change, and DR-0027 would keep
+contradicting the owner.
 
 **D3. The law text comes now; the reader stays with its later Change.** The decision is made and
 the paradigm already declares the names, so the page that explains the documentation law says so
 now, with the plain sentence that no gate reads the role homes yet and that the check reports before
 it refuses, in DR-0027's order. This takes from the direction-carriers step 5 only its two text
 rows (the successor for DR-0027's sentence and the amended portability sentence); the reader, the
-role-to-home table and the refusal stay there. _Alternative_: wait for step 5. Rejected: until
+role-to-home table and the refusal stay there. *Alternative*: wait for step 5. Rejected: until
 then the current law contradicts an owner decision, and the text changes no verdict, so it is
 admitted before the freeze (DR-0035).
 

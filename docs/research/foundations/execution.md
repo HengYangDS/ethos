@@ -1,7 +1,7 @@
 ---
 subject: ethos:foundations-execution
 role: research
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
   informs: ../../plans/terminal-governance-product-design.md
@@ -10,7 +10,7 @@ relations:
 
 # Execution And Evidence Reuse
 
-Status: active research; observations are qualified only for their named scope.
+Status: canonical research; observations are qualified only for their named scope.
 
 Purpose: compare native and container execution foundations on actual ETHOS inputs.
 

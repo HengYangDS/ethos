@@ -2,8 +2,7 @@
 subject: ethos:adoption-contract
 role: policy
 state: canonical
-relations:
-  canonical_for: bindings, proof selection, configuration, product surface and first hour
+relations: {}
 ---
 
 # Adoption Contract

@@ -2,8 +2,7 @@
 subject: ethos:adoption-profiles
 role: explanation
 state: canonical
-relations:
-  canonical_for: repository adoption
+relations: {}
 ---
 
 # Adoption Binding

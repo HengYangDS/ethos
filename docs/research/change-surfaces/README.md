@@ -1,14 +1,14 @@
 ---
 subject: docs:research-change-surfaces
 role: index
-state: active
+state: canonical
 relations:
   part_of: ../README.md
 ---
 
 # Change Surfaces
 
-Status: active research; findings are inputs, not accepted product behavior.
+Status: canonical research; findings are inputs, not accepted product behavior.
 
 Purpose: find the evidence behind the names and forms through which a change meets a forge and
 its readers: branch names, issue forms, the description of a pull or merge request, and the

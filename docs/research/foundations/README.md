@@ -1,14 +1,14 @@
 ---
 subject: docs:research-foundations
 role: index
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
 ---
 
 # Foundation Topics
 
-Status: active research; dated observations do not certify current product delivery.
+Status: canonical research; dated observations do not certify current product delivery.
 
 Purpose: route a concrete engineering question to its source-backed comparison.
 

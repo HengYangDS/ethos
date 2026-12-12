@@ -2,8 +2,7 @@
 subject: docs:metadata
 role: index
 state: canonical
-relations:
-  canonical_for: documentation metadata navigation
+relations: {}
 ---
 
 # Documentation Metadata

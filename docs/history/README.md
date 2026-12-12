@@ -2,8 +2,7 @@
 subject: docs:history
 role: index
 state: canonical
-relations:
-  canonical_for: historical documentation
+relations: {}
 ---
 
 # History Documentation

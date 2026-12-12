@@ -39,7 +39,13 @@ def test_states_and_roles_follow_the_declaration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A taxonomy replaces the declared states and extends the roles; a reserved state stays out."""
-    _declare(monkeypatch, states=("draft", "final"), roles=("note",), reserved_states=("gone",))
+    _declare(
+        monkeypatch,
+        states=("draft", "final"),
+        departing=(),
+        roles=("note",),
+        reserved_states=("gone",),
+    )
     assert allowed_states(tmp_path) == {"draft", "final"}
     assert allowed_roles(tmp_path) == {"note"}
 

@@ -2,8 +2,7 @@
 subject: docs:root
 role: index
 state: canonical
-relations:
-  canonical_for: ethos documentation physical shape
+relations: {}
 ---
 
 # ETHOS Documentation

@@ -2,8 +2,7 @@
 subject: ethos:provenance
 role: explanation
 state: canonical
-relations:
-  canonical_for: evidence attestation
+relations: {}
 ---
 
 # Provenance And Attestation

@@ -1,14 +1,14 @@
 ---
 subject: ethos:glossary
 role: reference
-state: active
+state: canonical
 relations:
   projects: ../governance/product-design-contract.md#semantic-kernel
 ---
 
 # Glossary
 
-Status: active projection.
+Status: canonical projection.
 
 Purpose: keep ETHOS terms discoverable for humans, agents, docs, and command
 outputs.

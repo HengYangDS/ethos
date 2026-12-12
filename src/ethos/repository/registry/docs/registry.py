@@ -254,10 +254,11 @@ def taxonomy_allowed(root: Path, section: str) -> set[str]:
 
 
 def allowed_states(root: Path) -> set[str]:
-    """Return allowed docs states from taxonomy or the declared default."""
+    """Return allowed docs states: the lifecycle, the departing ones, less the reserved."""
     documents = load_repository_paradigm().documents
     configured = taxonomy_allowed(root, "states")
-    return (configured or set(documents.states)) - set(documents.reserved_states)
+    declared = set(documents.states) | set(documents.departing_states)
+    return (configured or declared) - set(documents.reserved_states)
 
 
 def allowed_roles(root: Path) -> set[str]:

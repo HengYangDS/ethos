@@ -2,8 +2,7 @@
 subject: ethos:runner-mutation
 role: explanation
 state: canonical
-relations:
-  canonical_for: workspace execution boundary
+relations: {}
 ---
 
 # Runner And Mutation Boundary

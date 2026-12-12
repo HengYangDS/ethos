@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "ethos"
 HELPERS = {"refuse": 0, "refusal": 0, "require": 1, "present": 1, "instance": 2}
 RAISED = {"ValueError", "TypeError", "RuntimeError"}
-PROSE_CEILING = 127
+PROSE_CEILING = 129
 _STRINGS = (ast.Constant, ast.JoinedStr)
 
 

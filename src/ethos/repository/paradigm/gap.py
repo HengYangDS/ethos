@@ -6,9 +6,12 @@ from typing import NamedTuple
 from markdown_it import MarkdownIt
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from markdown_it.token import Token
+
+    from ethos.contracts.paradigm.declaration import RepositoryParadigm
 
 
 class ParadigmGap(NamedTuple):
@@ -22,6 +25,11 @@ class ParadigmGap(NamedTuple):
     def required_gap(self) -> str:
         """Return the stable gap identity that proof, land and publish report."""
         return f"repository_paradigm_{self.obligation.replace('-', '_')}:{self.carrier}"
+
+
+# The repaired text, or None when the repair removes the carrier, and a follow-up command.
+type Repair = tuple[str | None, str]
+type Handler = Callable[[RepositoryParadigm, ParadigmGap, str | None], Repair | None]
 
 
 def words(text: str) -> str:

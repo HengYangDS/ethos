@@ -1,7 +1,7 @@
 ---
 subject: ethos:foundations-documentation
 role: research
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
   informs: ../../governance/docs-registry.md
@@ -10,7 +10,7 @@ relations:
 
 # Documentation And Knowledge Interchange
 
-Status: active research; target requirements are not implemented guarantees.
+Status: canonical research; target requirements are not implemented guarantees.
 
 Purpose: evaluate human and agent comprehension, metadata and navigation
 without creating another authority.

@@ -35,7 +35,7 @@ authorization, proof, or an Agent-specific command channel.
 ## Common Principles And Task Methods
 
 Use `governance_context.agent_guidance.sources` from the current product result
-for common principles and rule references. Open its selected sections first,
+for common principles and rule references. Read the whole page each row names,
 then follow only the rule owner needed for the task. These exact references
 travel with the installed product; users need not repeat them per repository.
 The selection is not a complete ETHOS checkout or a transitive reference bundle.
@@ -47,7 +47,7 @@ labelled `source-only` are ETHOS-maintenance context, not installed prerequisite
 unlabelled required links must resolve inside the selected product.
 
 Select the relevant source by its `role` in that result; open the advertised
-absolute path and selected sections. The package supplies the common contract,
+absolute path and read the page whole. The package supplies the common contract,
 while the target supplies business meaning and native implementation. Do not
 copy a contract into another rule, Skill, template or gate to make it available.
 

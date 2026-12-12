@@ -16,6 +16,8 @@ retained_roots = ["docs/archive/", "evidence/"]
 reporting = [
   "agents-entry",
   "changelog-preamble",
+  "document-relation-departed",
+  "document-state-departed",
   "identifier-source",
   "license-declaration",
   "release-rehearsal",
@@ -396,7 +398,7 @@ required = [
   "docs/plans/terminal-governance-product-design.md",
 ]
 metadata_fields = ["subject", "role", "state", "relations"]
-states = ["canonical", "active", "planned", "experimental", "superseded", "archived"]
+states = ["canonical", "archived"]
 roles = [
   "index",
   "explanation",
@@ -414,6 +416,67 @@ roles = [
   "tutorial",
 ]
 reserved_states = ["current", "future"]
+
+# Each state a page still declares while it is reported, with the lifecycle state its page takes
+# on. The strict rows leave after 0.2.0, when the two departure obligations are armed and the
+# values stop being admitted.
+[[documents.departing]]
+state = "active"
+becomes = "canonical"
+
+[[documents.departing]]
+state = "planned"
+becomes = "canonical"
+
+[[documents.departing]]
+state = "experimental"
+becomes = "canonical"
+
+[[documents.departing]]
+state = "superseded"
+becomes = "archived"
+
+# Each reader role with the whole page it reads; the agent guidance is generated from these rows, so
+# a heading renamed on a page changes no role's content. The role names are the external contract.
+[[documents.reader]]
+role = "product-meaning"
+path = "docs/governance/product-design-contract.md"
+
+[[documents.reader]]
+role = "rules"
+path = "rules/README.md"
+
+[[documents.reader]]
+role = "agent-method"
+path = "rules/agents.md"
+
+[[documents.reader]]
+role = "resources"
+path = "system/README.md"
+
+[[documents.reader]]
+role = "documentation"
+path = "docs/governance/docs-registry.md"
+
+[[documents.reader]]
+role = "writing"
+path = "docs/governance/writing-standard.md"
+
+[[documents.reader]]
+role = "adoption"
+path = "docs/governance/adoption-contract.md"
+
+[[documents.reader]]
+role = "recovery"
+path = "docs/governance/recovery-contract.md"
+
+[[documents.reader]]
+role = "release"
+path = "rules/release.md"
+
+[[documents.reader]]
+role = "commands"
+path = "docs/reference/command-plane.md"
 
 [documents.design_owner]
 path = "docs/governance/product-design-contract.md"

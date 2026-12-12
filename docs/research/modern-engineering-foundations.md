@@ -1,7 +1,7 @@
 ---
 subject: ethos:modern-engineering-foundations
 role: research
-state: active
+state: canonical
 relations:
   informs: ../plans/terminal-governance-product-design.md
   constrained_by: ../governance/product-design-contract.md
@@ -9,7 +9,7 @@ relations:
 
 # Modern Engineering Foundations
 
-Status: active research; recommendations are not accepted implementation.
+Status: canonical research; recommendations are not accepted implementation.
 
 Purpose: compare foundations against the complete product mission, identify
 replacement opportunities, and distinguish measured results from unresolved claims.

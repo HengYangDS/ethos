@@ -1663,7 +1663,6 @@ trust_bearing_proof_missing = { owner = "adapters.mutation" }
 ty_config_missing = { owner = "adapters.gates" }
 ty_execution_failed = { owner = "adapters.gates", detail = "the value that follows the colon" }
 ty_zero_tolerance_violation = { owner = "adapters.gates", detail = "the value that follows the colon" }
-unindexed_plan = { owner = "repository.registry", detail = "the value that follows the colon" }
 unknown = { owner = "ethos" }
 unknown_ethos_command_example = { owner = "repository.registry", detail = "the value that follows the colon" }
 unknown_proof_scope = { owner = "application.proof", detail = "the value that follows the colon" }

@@ -2,8 +2,7 @@
 subject: ethos:docs-registry
 role: policy
 state: canonical
-relations:
-  canonical_for: documentation governance
+relations: {}
 ---
 
 # Docs Registry
@@ -491,9 +490,9 @@ policy. Synthetic examples use descriptive sample identities. Named native tools
 remain appropriate where their actual protocol or behavior is the subject.
 
 The registry owns portable document metadata, role/state vocabulary, taxonomy
-extensions, visible sections, command examples, and plan discoverability. It
-reads the documentation root declared by the adopter profile, defaulting to
-`docs/`; it does not require ETHOS's physical directories.
+extensions, visible sections, and command examples. It reads the documentation
+root declared by the adopter profile, defaulting to `docs/`; it does not require
+ETHOS's physical directories.
 
 ETHOS's own physical documentation shape is a product self-audit concern. It is
 not an adopter contract and is not exposed as a second topology gate. An

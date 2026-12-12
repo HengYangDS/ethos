@@ -1,7 +1,7 @@
 ---
 subject: ethos:foundations-semantics
 role: research
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
   informs: ../../plans/terminal-governance-product-design.md
@@ -10,7 +10,7 @@ relations:
 
 # Executable Constraints And Program Semantics
 
-Status: active research; dated observations retain their original evidence limits.
+Status: canonical research; dated observations retain their original evidence limits.
 
 Purpose: Distinguish declarative validation, name binding, flow and proof obligations.
 

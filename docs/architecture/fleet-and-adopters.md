@@ -2,8 +2,7 @@
 subject: ethos:fleet-adopters
 role: explanation
 state: canonical
-relations:
-  canonical_for: external repository governance
+relations: {}
 ---
 
 # Adopters

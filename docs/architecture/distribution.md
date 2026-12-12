@@ -2,8 +2,7 @@
 subject: ethos:distribution
 role: explanation
 state: canonical
-relations:
-  canonical_for: package distribution adapters
+relations: {}
 ---
 
 # Distribution

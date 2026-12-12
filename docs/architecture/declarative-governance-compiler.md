@@ -3,7 +3,6 @@ subject: ethos:declarative-governance-compiler
 role: explanation
 state: canonical
 relations:
-  canonical_for: declarative governance compiler architecture
   derives_from: ../governance/product-design-contract.md#semantic-kernel
 ---
 

@@ -1,7 +1,7 @@
 ---
 subject: ethos:foundations-hosted-ci
 role: research
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
   informs: ../../plans/terminal-governance-product-design.md

@@ -12,7 +12,6 @@
     "duplicate_subjects": { "type": "array", "items": { "type": "string" } },
     "missing_visible_sections": { "type": "array", "items": { "type": "string" } },
     "invalid_command_examples": { "type": "array", "items": { "type": "string" } },
-    "unindexed_plans": { "type": "array", "items": { "type": "string" } },
     "readme_disposition": { "type": "array", "items": { "type": "string" } },
     "required_gaps": { "type": "array", "items": { "type": "string" } },
     "registry": {

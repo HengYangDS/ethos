@@ -2,8 +2,7 @@
 subject: docs:governance
 role: index
 state: canonical
-relations:
-  canonical_for: governance documentation
+relations: {}
 ---
 
 # Governance Documentation

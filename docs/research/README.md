@@ -1,14 +1,13 @@
 ---
 subject: docs:research
 role: index
-state: active
-relations:
-  canonical_for: research navigation
+state: canonical
+relations: {}
 ---
 
 # Research
 
-Status: active research; findings are inputs, not accepted product behavior.
+Status: canonical research; findings are inputs, not accepted product behavior.
 
 Purpose: select the right foundation comparison without reading every experiment.
 

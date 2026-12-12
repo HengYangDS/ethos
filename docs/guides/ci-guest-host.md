@@ -1,14 +1,13 @@
 ---
 subject: ethos:guide:ci-guest-host
 role: how-to
-state: active
-relations:
-  canonical_for: running CI guests beside ETHOS on one host
+state: canonical
+relations: {}
 ---
 
 # CI Guest Host
 
-Status: active.
+Status: canonical.
 Purpose: size and read the host declaration on a host that also runs CI guests.
 
 See also: [Command Plane](../reference/command-plane.md) for the exact commands and results.

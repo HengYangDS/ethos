@@ -1,7 +1,7 @@
 ---
 subject: ethos:foundations-verification
 role: research
-state: active
+state: canonical
 relations:
   part_of: ../modern-engineering-foundations.md
   informs: ../../plans/terminal-governance-product-design.md
@@ -10,7 +10,7 @@ relations:
 
 # Verification, Reporting And Observability
 
-Status: active research; dated observations retain their original evidence limits.
+Status: canonical research; dated observations retain their original evidence limits.
 
 Purpose: Evaluate falsifying tests, Allure reporting, telemetry and measurement.
 

@@ -22,6 +22,9 @@ from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.openspec import common_rules_repair
 from ethos.repository.paradigm.openspec import schema_repair
+from ethos.repository.paradigm.page_repair import departing_relation
+from ethos.repository.paradigm.page_repair import departing_state
+from ethos.repository.paradigm.page_repair import front_matter
 from ethos.repository.paradigm.records import ROOTS
 from ethos.repository.paradigm.records import TABLE
 from ethos.repository.policy.commit import RETIRED_COMMIT_POLICY_FIELDS
@@ -33,7 +36,6 @@ from ethos.repository.release.pin import declared_pin
 from ethos.repository.toml_layout import render_toml
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from collections.abc import Iterable
     from collections.abc import Iterator
     from collections.abc import Mapping
@@ -41,7 +43,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
+    from ethos.repository.paradigm.gap import Handler
     from ethos.repository.paradigm.gap import ParadigmGap
+    from ethos.repository.paradigm.gap import Repair
 
 _TABLE = re.compile(r"\s*\[\s*([^\[\]]+?)\s*\]\s*(?:#.*)?")
 _ARRAY_TABLE = re.compile(r"\s*\[\[\s*([^\[\]]+?)\s*\]\]\s*(?:#.*)?")
@@ -59,9 +63,6 @@ _RETIRED_FIELDS = frozenset(
     }
 )
 
-# The repaired text, or None when the repair removes the carrier, and a follow-up command.
-Repair = tuple[str | None, str]
-type Handler = Callable[[RepositoryParadigm, ParadigmGap, str | None], Repair | None]
 # The command that previews every deterministic repair of a repository's paradigm gaps.
 REPAIR_PREVIEW = "ethos lane repair-paradigm --json"
 
@@ -268,19 +269,6 @@ def _verified(text: str) -> str | None:
     except tomllib.TOMLDecodeError:
         return None
     return text
-
-
-def _front_matter(
-    _paradigm: RepositoryParadigm, _gap: ParadigmGap, text: str | None
-) -> Repair | None:
-    """Remove the <!-- and --> lines that wrap a document's leading YAML front matter."""
-    lines = (text or "").split("\n")
-    if lines[:2] != ["<!--", "---"]:
-        return None
-    closing = next((index for index in range(2, len(lines)) if lines[index] == "---"), None)
-    if closing is None or lines[closing + 1 : closing + 2] != ["-->"]:
-        return None
-    return "\n".join([*lines[1 : closing + 1], *lines[closing + 2 :]]), ""
 
 
 def _peer_blocks(lines: list[str]) -> Iterator[tuple[int, int, dict[str, Any] | None]]:
@@ -606,7 +594,9 @@ def _fixed(paradigm: RepositoryParadigm, table: str, name: str) -> object:
 _HANDLERS: dict[str, Handler] = {
     "text-normalization": _normalization,
     "formatter-setting": _formatter,
-    "front-matter": _front_matter,
+    "front-matter": front_matter,
+    "document-state-departed": departing_state,
+    "document-relation-departed": departing_relation,
     "peer-remote": _peer_remote,
     "publication-declaration": _publication_declaration,
     "branch-roles": _restated_field,

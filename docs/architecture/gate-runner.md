@@ -2,8 +2,7 @@
 subject: ethos:gate-runner
 role: explanation
 state: canonical
-relations:
-  canonical_for: proof execution
+relations: {}
 ---
 
 # Gate Runner

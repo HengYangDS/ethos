@@ -1,14 +1,14 @@
 ---
 subject: docs:research-direction-carriers
 role: index
-state: active
+state: canonical
 relations:
   part_of: ../README.md
 ---
 
 # Direction Carriers
 
-Status: active research; findings are inputs, not accepted product behavior.
+Status: canonical research; findings are inputs, not accepted product behavior.
 
 Purpose: find the evidence behind the design of carriers for a repository's direction: its end
 state, roadmap, intake, proposals and research, and one documentation shape for every governed

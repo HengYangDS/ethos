@@ -85,7 +85,6 @@ def docs_health_report(
         invalid_command_examples = (
             command_example_gaps(root, registry, command_validator) if command_validator else []
         )
-        unindexed_plans = plan_index_gaps(root, registry)
         readme_disposition = readme_disposition_gaps(
             root,
             registry,
@@ -103,7 +102,6 @@ def docs_health_report(
             + duplicate_subjects
             + visible_section_gaps
             + invalid_command_examples
-            + unindexed_plans
             + readme_disposition
             + decision_identity
             + length_gaps
@@ -139,7 +137,6 @@ def docs_health_report(
         "duplicate_subjects": duplicate_subjects,
         "missing_visible_sections": visible_section_gaps,
         "invalid_command_examples": invalid_command_examples,
-        "unindexed_plans": unindexed_plans,
         "readme_disposition": readme_disposition,
         "required_gaps": required_gaps,
         "registry": registry,
@@ -157,7 +154,6 @@ def empty_docs_health_report(gap: str) -> dict[str, object]:
         "duplicate_subjects": [],
         "missing_visible_sections": [],
         "invalid_command_examples": [],
-        "unindexed_plans": [],
         "readme_disposition": [],
         "required_gaps": [gap],
         "registry": [],
@@ -233,30 +229,6 @@ def _normative_route_gaps(
     return [
         f"docs_normative_source_unreachable:{path.relative_to(root).as_posix()}"
         for path in sorted(required - reached)
-    ]
-
-
-def plan_index_gaps(root: Path, registry: list[dict[str, Any]]) -> list[str]:
-    """Return active or planned documents absent from the plan index."""
-    docs = docs_root(root)
-    docs_prefix = docs.relative_to(root).as_posix().rstrip("/")
-    plans_prefix = f"{docs_prefix}/plans/"
-    index = docs / "plans" / "README.md"
-    if not index.exists():
-        return []
-    indexed = {
-        (index.parent / target.partition("#")[0]).resolve()
-        for _lineno, target in markdown_links(index)
-        if target.partition("#")[0].endswith(".md")
-    }
-    return [
-        f"unindexed_plan:{entry['path']}"
-        for entry in registry
-        if entry["path"].startswith(plans_prefix)
-        and entry["path"] != f"{plans_prefix}README.md"
-        and entry.get("role", "") == "plan"
-        and entry.get("state", "") in {"active", "planned"}
-        and (root / entry["path"]).resolve() not in indexed
     ]
 
 
@@ -360,7 +332,9 @@ def _childless_readmes(root: Path, docs: Path, tracked_documents: tuple[str, ...
 def visible_section_gaps_for_registry(root: Path, registry: list[dict[str, Any]]) -> list[str]:
     """Require readable content without imposing ETHOS-specific prose labels."""
     gaps: list[str] = []
-    declared_states = frozenset(load_repository_paradigm().documents.states)
+    declared_states = frozenset(load_repository_paradigm().documents.states) | frozenset(
+        load_repository_paradigm().documents.departing_states
+    )
     for entry in registry:
         path = root / entry["path"]
         if not requires_reader_guidance(entry):
@@ -400,10 +374,9 @@ def _visible_state_gaps(
 
 
 def requires_reader_guidance(entry: dict[str, Any]) -> bool:
-    """Return whether an active document needs title and visible reader guidance."""
+    """Return whether a canonical document needs title and visible reader guidance."""
     return (
-        entry.get("state", "") in {"canonical", "active"}
-        and entry.get("role", "") not in OBSERVATIONAL_ROLES
+        entry.get("state", "") == "canonical" and entry.get("role", "") not in OBSERVATIONAL_ROLES
     )
 
 

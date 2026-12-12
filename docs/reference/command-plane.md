@@ -1,7 +1,7 @@
 ---
 subject: ethos:command-plane
 role: reference
-state: active
+state: canonical
 relations:
   projects: ../governance/product-design-contract.md#semantic-kernel
 ---

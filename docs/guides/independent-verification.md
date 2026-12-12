@@ -1,14 +1,13 @@
 ---
 subject: ethos:guide:independent-verification
 role: how-to
-state: active
-relations:
-  canonical_for: optional independent proof re-execution setup
+state: canonical
+relations: {}
 ---
 
 # Independent Verification
 
-Status: active.
+Status: canonical.
 
 Purpose: set up optional re-execution of proof under an independent trust identity for one governed repository.
 

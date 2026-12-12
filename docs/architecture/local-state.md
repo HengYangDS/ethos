@@ -2,8 +2,7 @@
 subject: ethos:local-state
 role: explanation
 state: canonical
-relations:
-  canonical_for: ignored runtime state
+relations: {}
 ---
 
 # Local State

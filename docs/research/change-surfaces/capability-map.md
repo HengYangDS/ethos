@@ -1,7 +1,7 @@
 ---
 subject: ethos:research-change-surfaces-forge-capability-map
 role: research
-state: active
+state: canonical
 relations:
   part_of: README.md
 ---

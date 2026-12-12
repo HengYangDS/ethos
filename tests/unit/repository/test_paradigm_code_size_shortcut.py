@@ -114,6 +114,23 @@ def test_a_lexer_file_under_the_ceiling_passes(
     assert measured == []
 
 
+def test_an_undeclared_measure_is_a_gap_rather_than_an_abort(tmp_path: Path) -> None:
+    """A measure name outside the table is refused as a gap, not left to escape as a KeyError.
+
+    `Language.measure` is a validated literal, but `model_copy(update=...)` reaches past it, so an
+    undeclared name is reachable; `code_size_gaps` turns `ValueError` into a gap and would let a
+    bare `KeyError` abort the whole report (review of bc1463227..cba7b2461).
+    """
+    paradigm = load_repository_paradigm()
+    unknown = Language(id="go", suffixes=(".go",), measure="python-syntax")
+    broken = unknown.model_copy(update={"measure": "no-such-measure"})
+    declared = paradigm.model_copy(update={"language": (broken,)})
+    (tmp_path / _GO).parent.mkdir(parents=True)
+    (tmp_path / _GO).write_text("var v = 1\n", encoding="utf-8")
+    gaps = code_size_gaps(declared, tmp_path, (_GO,), _CEILING)
+    assert [gap.carrier for gap in gaps] == [_GO]
+
+
 def test_a_lexer_the_measure_cannot_load_is_reported_at_any_size(tmp_path: Path) -> None:
     """A lexer name Pygments cannot load is a gap for a small file, as the measure makes it."""
     paradigm = load_repository_paradigm()

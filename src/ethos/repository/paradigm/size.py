@@ -70,7 +70,7 @@ def _check_readable(language: Language, source: str) -> None:
     thirteen lexers the paradigm declares raises on an unterminated string, comment, tag or
     control bytes (52 cases), so a lexer source itself has no unreadable state.
     """
-    MEASURES[language.measure][0](language, source)
+    _measure(language)[0](language, source)
 
 
 def effective_lines(language: Language, source: str) -> int:
@@ -78,7 +78,24 @@ def effective_lines(language: Language, source: str) -> int:
 
     Source that the measure cannot read raises the measure's `SyntaxError` or `ValueError`.
     """
-    return MEASURES[language.measure][1](language, source)
+    return _measure(language)[1](language, source)
+
+
+def _measure(
+    language: Language,
+) -> tuple[Callable[[Language, str], object], Callable[[Language, str], int]]:
+    """The check and count of one language's measure; an undeclared name is a `ValueError`.
+
+    `Language.measure` is a validated literal, but `model_copy(update=...)` reaches past that, and a
+    bare `KeyError` from the table would escape `code_size_gaps`, which turns `ValueError` into a
+    gap, and abort the whole report for one bad declaration (review of bc1463227..cba7b2461).
+    """
+    try:
+        return MEASURES[language.measure]
+    except KeyError:
+        raise ValueError(
+            f"measure {language.measure!r} is not one of {', '.join(sorted(MEASURES))}"
+        ) from None
 
 
 # Each measure the declaration admits (`Language.measure`), as (check, count): the check raises

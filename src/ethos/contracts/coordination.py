@@ -76,6 +76,18 @@ class HolderRef(BaseModel):
         return f"{self.kind}:{self.namespace}:{self.instance_kind}:{self.opaque_id}"
 
 
+class HolderBinding(BaseModel):
+    """The process identity one minting process presented, as observed at mint."""
+
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+
+    runtime: str = Field(min_length=1)
+    session_id: str = Field(min_length=1)
+    control_pid: int = Field(ge=1)
+    control_started_at: str = Field(min_length=1)
+    recorded_at: AwareDatetime
+
+
 class LaneLease(BaseModel):
     """One expiring lane-to-holder coordination relation."""
 
@@ -85,6 +97,7 @@ class LaneLease(BaseModel):
     holder_ref: HolderRef
     generation: int = Field(ge=1)
     expires_at: AwareDatetime
+    holder_binding: HolderBinding | None = None
 
     @field_validator("holder_ref", mode="before")
     @classmethod
@@ -92,18 +105,21 @@ class LaneLease(BaseModel):
         return HolderRef.parse(value) if isinstance(value, str) else value
 
     def to_payload(self) -> dict[str, Any]:
-        """Return the minimal canonical persisted Lease payload."""
-        return {
+        """Return the minimal canonical persisted Lease payload; the binding only when recorded."""
+        payload: dict[str, Any] = {
             "lane_ref": self.lane_ref,
             "holder_ref": self.holder_ref.serialize(),
             "generation": self.generation,
             "expires_at": self.expires_at.isoformat(),
         }
+        if self.holder_binding is not None:
+            payload["holder_binding"] = self.holder_binding.model_dump(mode="json")
+        return payload
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> Self:
         """Parse only the strict terminal persisted Lease wire."""
-        if set(payload) != set(cls.model_fields):
+        if not set(payload) <= set(cls.model_fields):
             raise ValueError(_LANE_LEASE_PAYLOAD_FIELDS_INVALID)
         try:
             _JSON_OBJECT.validate_python(payload, strict=True)

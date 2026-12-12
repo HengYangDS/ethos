@@ -8,7 +8,7 @@
 
 ## 2. Lease holder binding
 
-- [ ] 2.1 Extend the Lease payload with `holder_binding` through the repository's versioned local-state evolution path, leaving older payloads readable. Verify: tests read a pre-change payload, a bound payload, and reject a malformed binding.
+- [x] 2.1 Extend the Lease payload with `holder_binding` through the repository's versioned local-state evolution path, leaving older payloads readable. Verify: tests read a pre-change payload, a bound payload, and reject a malformed binding. (contract, previous-schema extension and storage round-trip tests pass, 120 passed 12-12 15:2x)
 - [ ] 2.2 Record the binding at every mint: `lane start`, `lane lease reacquire`, `lane lease takeover`, and the target side of `lane handoff transfer`. Each refuses when the declared `--holder-ref` contradicts the derived identity. Verify: one test per mint asserts the stored binding and the refusal when the ref is another session's.
 - [ ] 2.3 Add `lane lease rebind` (preview, then `--authorize --apply`) that adds the binding to an unbound generation of the caller's own lane and refuses otherwise. Verify: tests cover preview, apply, wrong caller, and already-bound no-op.
 

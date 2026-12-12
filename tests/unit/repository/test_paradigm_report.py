@@ -63,10 +63,13 @@ def test_community_health_documents_are_admitted_at_the_root(tmp_path: Path) -> 
     assert report["verdict"] == "pass", report["required_gaps"]
 
 
-def test_citation_file_keeps_its_fixed_name_at_the_root(tmp_path: Path) -> None:
-    """The Citation File Format fixes the name; the root catalog admits it, and none is required."""
+def test_citation_file_is_admitted_at_the_root_and_not_required(tmp_path: Path) -> None:
+    """The root catalog admits `CITATION.cff` for prewrite and the report, and requires none."""
     report = paradigm_report(tmp_path, {**CONFORMING, "CITATION.cff": "cff-version: 1.2.0\n"})
-    assert report["verdict"] == "pass", report["required_gaps"]
+    assert (report["verdict"], report["gaps"]) == ("pass", []), report["gaps"]
+    assert paradigm_path_gaps("CITATION.cff") == ()
+    without = paradigm_report(tmp_path / "without", CONFORMING)
+    assert (without["verdict"], without["gaps"]) == ("pass", []), without["gaps"]
 
 
 _CARRIER_GAPS = {

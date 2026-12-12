@@ -268,6 +268,21 @@ def test_public_lease_operation_projects_and_applies_exact_four_coordinate_cas(
     )
 
 
+def test_the_lease_decision_reports_the_identity_basis(lease_context, monkeypatch) -> None:
+    root, _database, acquired = lease_context
+    request = _operation(acquired).model_copy(update={"apply": False})
+    for basis in ("derived", "declared"):
+        monkeypatch.setattr(lease_operation, "identity_basis", lambda value=basis: value)
+        decided = lease_operation.execute_lease_operation(root=root, request=request)
+        decision = decided["mutation"]["decision"]
+        assert decision["decision_basis"]["identity_basis"] == basis
+        # A declared basis keeps the decision at the lease row's own boundary: no identity
+        # enforcement is claimed on top of the state comparison.
+        assert decision["decision_basis"]["enforcement_boundary"] == (
+            "local_sqlite_compare_and_swap"
+        )
+
+
 @pytest.mark.parametrize(
     ("operation", "changes", "gap"),
     [

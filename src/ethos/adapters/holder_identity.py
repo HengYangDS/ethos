@@ -48,6 +48,11 @@ class ProcessEntry:
     markers: Mapping[str, str] = field(default_factory=dict)
 
 
+DERIVED = "derived"
+DECLARED = "declared"
+UNAVAILABLE = "unavailable"
+
+
 @dataclass(frozen=True, slots=True)
 class HolderIdentity:
     """The derived holder, or the fact that the caller's lineage carries no runtime marker."""
@@ -86,6 +91,21 @@ def holder_identity(
                 control_started_at=entry.started,
             )
     return HolderIdentity()
+
+
+def identity_basis(
+    process_id: int | None = None, *, lineage: Mapping[int, ProcessEntry] | None = None
+) -> str:
+    """Return how the caller's identity is known: derived from an ancestor, or only declared.
+
+    A platform that provides no process table, or one the reader cannot read, yields
+    `unavailable` rather than a weaker claim: the decision states that nothing about the caller
+    was observed instead of treating the caller's own label as an observation.
+    """
+    observed = native_lineage() if lineage is None else lineage
+    if holder_identity(process_id, lineage=observed).derived:
+        return DERIVED
+    return DECLARED if observed else UNAVAILABLE
 
 
 def native_lineage() -> Mapping[int, ProcessEntry]:

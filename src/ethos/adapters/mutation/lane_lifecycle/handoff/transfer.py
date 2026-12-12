@@ -10,6 +10,7 @@ from typing import cast
 
 import ethos.adapters.mutation.lane_lifecycle.handoff.package as handoff_package
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_import import apply_handoff_import
@@ -399,7 +400,7 @@ def _finish_report(
         verdict=cast("Any", report["verdict"]),
         basis=DecisionBasis(
             enforcement_boundary="local_package_and_git_ref_transition",
-            identity_basis="holder_ref_equality",
+            identity_basis=identity_basis(),
             state_bindings=tuple(expected_state),
             evidence_boundary="content_addressed_git_and_context",
             verifier_provenance="current_worktree_runner",

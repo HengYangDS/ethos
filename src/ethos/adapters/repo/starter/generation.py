@@ -140,9 +140,19 @@ def _align_version_source(candidate: Path) -> tuple[str, str]:
     if detail:
         return "formation_starter_generation_failed", detail
     manifest.write_text(aligned, encoding="utf-8", newline="\n")
+    # The lock names the interpreter that runs the product, as the generator names its floor:
+    # the acceptance forms a starter on a host whose minimal environment offers no Python to
+    # discover, and there discovery alone failed `uv lock` (2026-12-12, dev 6abe2b33f).
     return _run_uv(
         candidate,
-        (*LOCK_COMMAND, "--offline", "--no-python-downloads", "--no-config"),
+        (
+            *LOCK_COMMAND,
+            "--offline",
+            "--no-python-downloads",
+            "--no-config",
+            "--python",
+            sys.executable,
+        ),
         "starter_lock_exit_nonzero",
     )
 

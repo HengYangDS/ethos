@@ -1,6 +1,7 @@
 """Qualify native Python starter generation under one formation owner."""
 
 import os
+import shutil
 import subprocess
 from contextlib import nullcontext
 from importlib import metadata
@@ -121,6 +122,42 @@ def test_python_library_composition_validates_the_version_source(tmp_path: Path)
     assert gap == "formation_starter_generation_failed"
     assert "product_version_invalid" in detail
     assert generated == {}
+
+
+def test_python_library_composition_names_the_running_interpreter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A host that offers no discoverable Python still forms the starter.
+
+    The acceptance runs `adopt --create` with a fresh HOME and a PATH holding only git and
+    ssh-keygen. Both forges' host-conformance jobs blocked there with
+    `formation_starter_generation_failed`, and `uv lock` reported "No interpreter found for
+    Python >=3.12 in managed installations or search path" (2026-12-12, dev 6abe2b33f).
+    """
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "VERSION").write_text("0.1.0-alpha.0\n", encoding="ascii", newline="\n")
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name in ("git", "ssh-keygen"):
+        resolved = shutil.which(name)
+        assert resolved is not None, name
+        (tools / name).symlink_to(resolved)
+    home = tmp_path / "home"
+    home.mkdir()
+
+    with monkeypatch.context() as patch:
+        patch.setenv("HOME", str(home))
+        patch.setenv("PATH", str(tools))
+        patch.delenv("VIRTUAL_ENV", raising=False)
+        patch.delenv("UV_PYTHON", raising=False)
+        _outputs, generated, gap, detail = generator_effect.compose_starter(
+            candidate, "python-library", "A governed project."
+        )
+
+    assert (gap, detail) == ("", "")
+    assert (candidate / "uv.lock").is_file()
+    assert "uv.lock" in generated
 
 
 def _generated(manifest: str) -> Callable[[Path, str], tuple[str, str]]:

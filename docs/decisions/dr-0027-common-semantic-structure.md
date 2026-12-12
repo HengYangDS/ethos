@@ -140,6 +140,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
   shape a self-audit concern and the documentation root's sentence that the shape is not mandatory
   for adopters. What remains of them: subjects stay the repository's and no ETHOS root is required
   of an adopter, while S3, S4 and S7 apply inside every documentation home.
+  (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 - **Standing texts that the later Changes amend.** In the paradigm specification, the requirements
   that product layout remains repository-owned, that the root carries only protocol entries, that
   received names keep their form, that conformance is a blocking verdict and that deterministic gaps
@@ -155,6 +156,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
   paragraph's link kept, and approved naming the paradigm beside the Module Layout Rules as the
   owner of the three invariants. The contract changes in the Change that ships the first rule,
   together with the paradigm specification, and not in the planning Change.
+  (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 
 > This is not product cloning: each repository keeps its domain model, the subjects, names and axes
 > of its layout, and its provider shape; the ETHOS source repository paradigm fixes the shared
@@ -166,7 +168,7 @@ design contract. The owner approved all three recommendations on 2026-11-14.
 - **A closed vocabulary of planes:** rejected because one table would name every root and second
   level, so path equality would again stand for meaning, which DR-0011 rejected; each mixture would
   need a kind of its own, which DR-0017 rejected; and the contract's three questions for a new
-  carrier fail.
+  carrier fail. (Added to by [DR-0042](dr-0042-seven-role-homes.md).)
 - **Invariants only, with no home and no declaration:** rejected because it is the smallest design
   but cannot close the root or give a responsibility one home, the first two findings of the census.
 - **A declared map for each repository:** rejected because it is a second tree over every directory

@@ -30,12 +30,12 @@ payload sits inside a leading HTML comment declares no metadata; the repository
 paradigm reports the wrapper, and `ethos lane repair-paradigm --apply` removes it.
 This does not change OpenSpec, Skills, or system-axiom syntax.
 
-For canonical non-observational pages, and pages that still declare the departing `active`, the
-portable reader floor is a visible H1 and non-empty text outside headings and code fences, not fixed
-English `Status`, `Purpose`, or `See also` labels. An authored `Status:` claim
-must not be empty or contradict `state`. Evidence and history may omit reader
-guidance, but the commented carrier still requires its H1 first. This structural
-floor does not certify that the text is useful or understood.
+For non-observational pages whose state is `canonical` or the departing `active`, the portable
+reader floor is a visible H1 and non-empty text outside headings and code fences, not fixed English
+`Status`, `Purpose`, or `See also` labels. An authored `Status:` claim must not be empty or
+contradict `state`. Evidence and history may omit reader guidance, but the commented carrier still
+requires its H1 first. This structural floor does not certify that the text is useful or
+understood.
 
 `ethos prove --gate docs-registry --json` is the reader-facing and machine
 quality entrypoint.
@@ -59,7 +59,7 @@ observe -> shape -> canonize -> project -> retire
 Archive material may preserve old vocabulary. Canonical docs must lead with the
 single `ethos ...` command plane.
 
-Git retains superseded document bytes. Keep a `docs/history/` carrier only when
+Git retains superseded document bytes. Keep a page of role `history` only when
 its historical explanation or retrieval instructions have a current consumer;
 otherwise cite the exact Git revision. Current architecture, governance,
 reference, guides, and plan surfaces must not retain redirect or locator pages
@@ -153,27 +153,28 @@ for repository-first continuation and domain transfer.
 
 ## Page State, Role Homes And Language Variants
 
-A page's `state` says where it is in its life, its `role` says what it is for, and the role home it
-sits in gathers the pages of one kind. The repository paradigm's `[documents]` table declares each
-vocabulary's values; this section owns their meaning.
+A page's `state` says where it is in its life and its `role` says what it is for; the role homes are
+the first-level directories of a documentation home.
 
 - **State is lifecycle only.** `canonical`: the page is the current carrier of its subject.
-  `archived`: the page keeps history and states nothing current. A state grants no authority and
-  proves no currentness; the Product Design Contract's links decide which pages are normative. The
-  values of the earlier vocabulary are departing: a page that still declares one is accepted and
-  reported with the lifecycle state it takes on, as the paradigm's `[[documents.departing]]` rows
-  name it, until a step after 0.2.0 removes the rows.
+  `archived`: the page keeps history and states nothing current. A repository's taxonomy may
+  replace the allowed states, never with a reserved value; otherwise the values of the earlier
+  vocabulary are departing: a page that still declares one is accepted and reported with the
+  lifecycle state it takes on, as the paradigm's `[[documents.departing]]` rows name it, until a
+  step after 0.2.0 removes the rows.
 - **A role says what a page is for.** Every page declares one of the declared roles, which a
   repository's taxonomy may extend. The role belongs to the page, wherever the page lives.
-- **The first level of a documentation home is the seven role homes**
-  ([DR-0042](../decisions/dr-0042-seven-role-homes.md)), declared as `role_homes`. Below a role
-  home a repository keeps its own subjects, their names and their number, and a role without
-  documents has no home directory. No gate reads the role homes yet: a check after 0.2.0 brings
-  the table from each role to its home and reports before it refuses, in DR-0027's order.
-- **Language variants are siblings.** A set of documents kept in more than one language keeps each
-  language in its own directory, and those directories are siblings of equal depth under one
-  parent; no language's tree sits inside another's, and any number of languages is admitted. No
-  gate reads this rule yet.
+- **The first-level directories of a documentation home are the seven role homes**
+  ([DR-0042](../decisions/dr-0042-seven-role-homes.md)), declared as `role_homes`. A file directly
+  in the home stays where [DR-0027](../decisions/dr-0027-common-semantic-structure.md) admits it,
+  and the taxonomy's place follows DR-0027's design. Below a role home a repository keeps its own
+  subjects, their names and their number, and no role home is required to exist. No gate reads the
+  role homes yet: a check after 0.2.0 brings the table from each role to its home and reports
+  before it refuses, in DR-0027's order.
+- **Language variants are parallel.** The variants of a document, or of a tree of documents, in
+  different languages are siblings under one parent, and no language's variant sits inside
+  another's; any number of languages is admitted. How a split by language combines with the role
+  homes is decided with the check that reads them. No gate reads this rule yet.
 
 ## Semantic Organization And Progressive Disclosure
 
@@ -513,16 +514,16 @@ evidence; they identify the source, not an integration dependency or a special
 policy. Synthetic examples use descriptive sample identities. Named native tools
 remain appropriate where their actual protocol or behavior is the subject.
 
-The registry owns the meaning of the portable document metadata and of its vocabularies, taxonomy
-extensions, visible sections, and command examples; the repository paradigm declares the
-vocabularies' values. It reads the documentation
-root declared by the adopter profile, defaulting to `docs/`; it does not require
-ETHOS's physical directories.
+The registry owns the taxonomy extensions, the visible sections, the command examples and the
+meaning of the portable document metadata and its vocabularies. It reads the documentation root
+declared by the adopter profile, defaulting to `docs/`, and requires none of ETHOS's directories to
+exist.
 
-ETHOS's own physical documentation shape is a product self-audit concern. It is
-not an adopter contract and is not exposed as a second topology gate. Below the role homes, an
-adopter organizes its documentation by its own subject domains while retaining the same metadata
-and authority semantics.
+The role homes are the one part of a documentation home's layout that binds every governed
+repository, and no gate reads them yet. The rest of ETHOS's own documentation shape is a product
+self-audit concern: it is not an adopter contract and is not exposed as a second topology gate.
+Below the role homes, an adopter organizes its documentation by its own subject domains while
+retaining the same metadata and authority semantics.
 
 Installed product navigation retains required links inside the version-matched
 package. A Markdown link titled `source-only` is optional ETHOS development or

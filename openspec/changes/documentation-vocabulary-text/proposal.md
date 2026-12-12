@@ -13,18 +13,23 @@ The pages that explain these vocabularies still say what was true before:
   2026-12-12.
 - It says the registry owns the role and state vocabulary, while the paradigm now declares their
   values.
-- It says an adopter organizes its documentation by its own subject domains, with no word of the
-  first level that the owner fixed fleet-wide on 2026-12-10 (the seven role-home names), and
-  DR-0027 still says that the names of a layout stay with each repository.
-- No page states the owner's direction of 2026-11-23 that language variants are siblings.
+- It says an adopter organizes its documentation by its own subject domains, and that ETHOS's
+  documentation shape is not an adopter contract, with no word of the first level that the owner
+  fixed fleet-wide on 2026-12-10 (the seven role-home names). The documentation root says the same
+  of ETHOS's shape, and DR-0027 still says that the names of a layout stay with each repository.
+- No page states the owner's direction of 2026-11-23 that language variants are parallel.
 
 ## What Changes
 
 - The Docs Registry gains one section on page state, role homes and language variants, and its
-  stale sentences are corrected: the state list, the ownership of the vocabularies, and the
-  portability boundary's sentence on an adopter's own structure.
+  stale sentences are corrected: the state list, the reader floor's states, the ownership of the
+  vocabularies, the history carrier, and the portability boundary's sentences on an adopter's own
+  structure and on ETHOS's shape.
+- The documentation root replaces its two tables of ETHOS's own shape and its sentence that the
+  shape binds no adopter with the role homes, ETHOS's pages in them and the three directories
+  outside them.
 - A new decision record, DR-0042, records the owner's decision of 2026-12-10 on the seven role
-  homes and updates DR-0027, whose two affected passages are marked; the decisions index gains its
+  homes and updates DR-0027, whose affected passages are marked; the decisions index gains its
   row.
 - The Product Design Contract's documentation paragraph names the vocabularies among what the Docs
   Registry owns and the paradigm as the declarer of their values.
@@ -44,9 +49,9 @@ and the vocabularies as declared values, so no requirement changes.
 
 ## Impact
 
-`docs/governance/docs-registry.md`, `docs/governance/product-design-contract.md`,
+`docs/README.md`, `docs/governance/docs-registry.md`, `docs/governance/product-design-contract.md`,
 `docs/decisions/dr-0042-seven-role-homes.md` (new), `docs/decisions/dr-0027-common-semantic-structure.md`
-(relation and two marks only) and `docs/decisions/README.md`.
+(relation and five marks only) and `docs/decisions/README.md`.
 
 Out of scope:
 

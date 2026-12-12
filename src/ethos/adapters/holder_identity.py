@@ -15,7 +15,12 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import UTC
+from datetime import datetime
 from typing import TYPE_CHECKING
+
+from ethos.contracts.coordination import HolderBinding
+from ethos.contracts.coordination import HolderRef
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -51,6 +56,8 @@ class ProcessEntry:
 DERIVED = "derived"
 DECLARED = "declared"
 UNAVAILABLE = "unavailable"
+# The ref segment a runtime that names sessions uses for its own session instance.
+SESSION_INSTANCE_KIND = "session"
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +113,41 @@ def identity_basis(
     if holder_identity(process_id, lineage=observed).derived:
         return DERIVED
     return DECLARED if observed else UNAVAILABLE
+
+
+def minted_binding(*, recorded_at: datetime | None = None) -> HolderBinding | None:
+    """Return the binding this process can mint, or none when its lineage carries no identity."""
+    identity = holder_identity()
+    if not identity.derived:
+        return None
+    return HolderBinding(
+        runtime=identity.runtime,
+        session_id=identity.session_id,
+        control_pid=identity.control_pid,
+        control_started_at=identity.control_started_at,
+        recorded_at=datetime.now(UTC) if recorded_at is None else recorded_at,
+    )
+
+
+def declared_identity_gap(holder_ref: str) -> str:
+    """Return the gap when a declared ref names another session than the caller's own lineage.
+
+    A runtime that names sessions must be named by the session its ancestor carries: the ref's
+    session segment has to equal the observed id. Any other ref shape is left to the caller's own
+    validation, and a platform without a derived identity has nothing to contradict.
+    """
+    identity = holder_identity()
+    if not identity.derived:
+        return ""
+    try:
+        ref = HolderRef.parse(holder_ref)
+    except ValueError:
+        return ""
+    if ref.namespace != identity.runtime or ref.instance_kind != SESSION_INSTANCE_KIND:
+        return ""
+    if ref.opaque_id == identity.session_id:
+        return ""
+    return f"lease_holder_ref_contradicts_derived_identity:{ref.serialize()}"
 
 
 def native_lineage() -> Mapping[int, ProcessEntry]:

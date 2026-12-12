@@ -10,6 +10,8 @@ from datetime import timedelta
 from pathlib import Path
 
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -26,6 +28,7 @@ from ethos.adapters.repo.native_effect_attestation import issue_native_effect
 from ethos.adapters.repo.profile import historical_repository_identity
 from ethos.adapters.repo.status.workspace import worktree_records
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_or_recognize_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import same_generation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
@@ -140,8 +143,12 @@ def reacquire_lease(
             condition=process_actor() == holder.serialize(),
             gap="lease_reacquire_actor_mismatch",
         )
+        contradiction = declared_identity_gap(holder_ref)
+        _require_reacquire(condition=not contradiction, gap=contradiction)
         coordinates = _reacquire_coordinates(root, path)
         now = datetime.now(UTC)
+        # The snapshot freezes the four coordinates, never the binding: the binding is a fact
+        # about the applying process, so a preview and the apply it names cannot share one.
         expected_lease = LaneLease(
             lane_ref=coordinates["branch"],
             holder_ref=holder,
@@ -170,8 +177,14 @@ def reacquire_lease(
         database = state_database(Path(coordinates["control_root"]))
         observed = observe_lease(database, coordinates["branch"])
         _require_reacquire(
-            condition=observed.state == "missing"
-            or (observed.state == "valid" and observed.lease == expected_lease),
+            condition=(
+                observed.state == "missing"
+                or (
+                    observed.state == "valid"
+                    and observed.lease is not None
+                    and same_generation(observed.lease, expected_lease)
+                )
+            ),
             gap=f"lease_reacquire_existing_lease:{observed.state}",
         )
         _require_reacquire(condition=not apply or authorize, gap="authorization_required")
@@ -206,7 +219,7 @@ def reacquire_lease(
             }
         lease, recognized = acquire_or_recognize_lease(
             database,
-            lease=expected_lease,
+            lease=expected_lease.model_copy(update={"holder_binding": minted_binding()}),
             recheck=recheck,
         )
         committed = True

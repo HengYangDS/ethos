@@ -26,9 +26,18 @@ from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
+from ethos.contracts.coordination import HolderBinding
 from tests.support.governed_repository import git
 from tests.support.runtime_scenarios import git_process
 from tests.unit.lanes.handoff.support import export_handoff_fixture
+
+BINDING = HolderBinding(
+    runtime="claude",
+    session_id="local_test",
+    control_pid=4242,
+    control_started_at="Thu Dec 11 20:55:00 2026",
+    recorded_at=datetime.now(UTC),
+)
 
 
 def _write_object(destination: Path, content: str) -> str:
@@ -234,12 +243,16 @@ def _assert_source_revoked(
     source_holder = "agent:test:case:source"
     branch = "work/handoff"
     request = _import_request(destination, package, "agent:test:case:target")
+    monkeypatch.setattr(destination_import, "minted_binding", lambda: BINDING)
+    monkeypatch.setattr(destination_import, "declared_identity_gap", lambda _ref: "")
     imported = import_cross_host_handoff(request)
     assert (imported["verdict"], imported.get("ok")) == ("pass", None)
     assert imported["object_attestation"]["payload"]["body"]["result"]["state"] == "applied"
     assert imported["mutation"]["decision"]["verdict"] == imported["verdict"]
     assert imported["lease"]["lane_ref"] == branch
     assert imported["lease"]["holder_ref"] == "agent:test:case:target"
+    # The destination mints its own generation, so its lease carries the destination's identity.
+    assert imported["lease"]["holder_binding"]["session_id"] == "local_test"
     first_generation = imported["lease"]["generation"]
     assert imported["acknowledgement"]["destination_lease_generation"] == first_generation
     repeated_import = import_cross_host_handoff(request)

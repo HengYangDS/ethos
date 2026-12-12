@@ -8,38 +8,47 @@ from pathlib import Path
 import pytest
 
 import ethos.adapters.mutation.lane_retirement.content as content
+from ethos.adapters.process import run_command
 from ethos.contracts.outcome import OutcomeError
+from tests.support.fixture_signer import GIT_SECONDS
 from tests.support.governed_repository import git
 from tests.support.lane_scenarios import apply_retirement_receipt
 from tests.support.lane_scenarios import derive_abandonment
 
 
-def refresh_index(lane: Path) -> None:
-    """Make Git rewrite the lane's index, as it does whenever it refreshes its stat cache.
+def _force_index_rewrite(lane: Path) -> None:
+    """Make Git rewrite the lane's index after a stat refresh, whatever the host's load.
 
-    Git rewrites the index from `status` only for a racily clean entry, one whose recorded time is
-    not older than the index file's. Giving the index a tracked file's own time makes that entry
-    racy whatever the host's load; a time of zero would not, since Git reads it as unknown.
+    `git status` writes the index only when it may take its optional lock and the refresh changed
+    an entry or an entry is racily clean, one whose recorded time is not older than the index
+    file's. The helper allows the lock and gives the index a tracked file's own time, which makes
+    that entry racy; a time of zero would not, since Git reads it as unknown.
     """
     index = Path(git(lane, "rev-parse", "--path-format=absolute", "--git-path", "index"))
     identity = index.stat().st_ino
-    tracked = (lane / "abandoned.txt").stat().st_mtime_ns
+    tracked = (lane / git(lane, "ls-files").splitlines()[0]).lstat().st_mtime_ns
     os.utime(index, ns=(tracked, tracked))
 
-    git(lane, "status", "--porcelain")
+    run_command(
+        lane,
+        ("git", "-c", "core.hooksPath=.git/test-hooks", "status", "--porcelain"),
+        env={"GIT_OPTIONAL_LOCKS": "1"},
+        check=True,
+        timeout=GIT_SECONDS,
+    )
 
     assert index.stat().st_ino != identity, "Git did not rewrite the index"
 
 
 def test_a_refreshed_stat_cache_does_not_void_the_reviewed_receipt(divergent_lane):
-    """Git rewrites its index whenever it refreshes the stat cache; the staged entries remain."""
+    """When Git rewrites its index after a stat refresh, the staged entries remain."""
     repo, lane = divergent_lane
     derived = derive_abandonment(repo, review_content=True)
     assert derived["verdict"] == "pass", derived
     receipt = derived["receipt"]
     assert isinstance(receipt, dict)
 
-    refresh_index(lane)
+    _force_index_rewrite(lane)
 
     retired = apply_retirement_receipt(repo, receipt)
     assert retired["state"] == "retired", json.dumps(retired, indent=2)
@@ -131,7 +140,7 @@ def test_a_receipt_written_before_staged_binding_binds_the_index_file_exactly(di
 
     content.verify_reviewed_content(lane, expected)
 
-    refresh_index(lane)
+    _force_index_rewrite(lane)
 
     with pytest.raises(OutcomeError) as refused:
         content.verify_reviewed_content(lane, expected)

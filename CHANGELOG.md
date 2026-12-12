@@ -74,6 +74,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   the retired relation, is reported as `document-state-departed` or `document-relation-departed`
   without blocking, and `ethos lane repair-paradigm` rewrites its state and removes the relation.
   The reader roles of the agent guidance change as well (see Removed).
+- The shipped Docs Registry states what the documentation vocabularies mean: a page's state is its
+  lifecycle, its role says what it is for, the first-level directories of a documentation home are
+  the seven role homes, below which a repository keeps its own subjects, and the language variants
+  of a document are siblings under one parent. DR-0042, in the source, records the decision of
+  2026-12-10 that fixes the seven names for every governed repository. The shipped Product Design
+  Contract names the paradigm as the declarer of the vocabularies' values. No gate reads the role
+  homes or the language rule yet, so no verdict changes.
 - Within one command, a repeated read-only Git query with the same repository, arguments and
   environment is answered from the first query's result instead of starting Git again. Any Git
   command with an effect ends the sharing, so a read after a write runs again, and nothing is

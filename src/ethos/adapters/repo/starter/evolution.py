@@ -20,6 +20,7 @@ from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.starter.generation import compose_starter
 from ethos.contracts.digest import is_object_id
 from ethos.contracts.digest import is_sha256_hex
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
@@ -315,6 +316,19 @@ def _formation_source(root: Path) -> tuple[str, dict[str, str], str, str]:
     return baseline, dict(old_files), old_version, project_name
 
 
+def _seed_version_source(root: Path, candidate: Path) -> None:
+    """Repeat the repository's current version in the candidate before it is composed.
+
+    Formation writes the version identity before it composes a starter, so regeneration needs
+    the same input. Without it the generator writes its own default version and no lock, and the
+    merge reverts `pyproject.toml`'s version and deletes `uv.lock` (install smoke, 2026-12-12).
+    """
+    release = load_repository_paradigm().release
+    source = root / release.version_file
+    if source.is_file():
+        (candidate / release.version_file).write_bytes(source.read_bytes())
+
+
 def plan_starter_evolution(root: Path, *, purpose: str) -> dict[str, object]:
     """Regenerate a recorded starter as a read-only, reviewable Git proposal."""
     try:
@@ -341,6 +355,7 @@ def plan_starter_evolution(root: Path, *, purpose: str) -> dict[str, object]:
         with TemporaryDirectory(prefix="ethos-starter-evolution-") as temporary:
             candidate = Path(temporary) / project_name
             candidate.mkdir()
+            _seed_version_source(root, candidate)
             _outputs, generated, gap, detail = compose_starter(
                 candidate, "python-library", purpose.strip()
             )

@@ -64,7 +64,33 @@ def test_python_library_starter_uses_pinned_native_generator(
         "pyproject.toml",
         "src/new_project/__init__.py",
         "src/new_project/py.typed",
+        "uv.lock",
     }
+
+
+def test_python_library_starter_conforms_to_the_paradigm_it_ships(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A formed library passes the paradigm that `status` reports for it.
+
+    The starter once shipped a `pyproject.toml` repeating `0.1.0` against `VERSION`'s
+    `0.1.0-alpha.0`, and no `uv.lock`, so a repository the product had just formed read `block`
+    from `status` while `adopt` passed it (install smoke, 2026-12-12).
+    """
+    target = tmp_path / "new-project"
+    request = starter_request("python-library", "A verifiable Python library.")
+    preview = adopt_repository(target, **request)
+    assert preview.verdict == "pass"
+    assert preview.data["paradigm_gaps"] == ()
+
+    monkeypatch.setattr(
+        candidate_projection, "install_hook_launchers", install_fixture_hook_runtime
+    )
+    applied = apply_reviewed_adoption(target, request, preview)
+    assert applied.verdict == "pass"
+    assert (target / "uv.lock").is_file()
+    assert 'version = "0.1.0-alpha.0"' in (target / "pyproject.toml").read_text()
+    assert "uv.lock" in git(target, "ls-files")
 
 
 def test_python_library_changed_input_invalidates_preview(tmp_path: Path) -> None:

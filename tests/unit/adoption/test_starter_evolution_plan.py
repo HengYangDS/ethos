@@ -67,13 +67,35 @@ def test_formed_starter_evolution_preserves_authored_customization(
     refs = git(repo, "show-ref")
 
     report = plan_starter_evolution(repo, purpose="New purpose.")
+    patch = str(report["patch"])
 
     assert report["verdict"] == "pass"
     assert report["changed_paths"] == ["pyproject.toml"]
-    assert "New purpose." in report["patch"]
+    assert "New purpose." in patch
+    assert not any(
+        "version =" in line
+        for line in patch.splitlines()
+        if line[:1] in {"+", "-"} and not line.startswith(("+++", "---"))
+    )
     assert git(repo, "rev-parse", "HEAD") == current
     assert git(repo, "show-ref") == refs
     assert custom.read_text(encoding="utf-8") == "value = 1\n"
+
+
+def test_formed_starter_evolution_repeats_the_current_version_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A regenerated manifest repeats the version `VERSION` holds now, not the formation's."""
+    repo = _formed_python_repo(tmp_path, monkeypatch)
+    (repo / "VERSION").write_text("0.2.0-alpha.0\n", encoding="utf-8", newline="\n")
+    git(repo, "add", "VERSION")
+    git(repo, "commit", "-m", "chore: bump version")
+
+    report = plan_starter_evolution(repo, purpose="New purpose.")
+
+    assert report["verdict"] == "pass"
+    assert '+version = "0.2.0-alpha.0"' in str(report["patch"])
+    assert report["changed_paths"] == ["pyproject.toml", "uv.lock"]
 
 
 def test_formed_starter_evolution_reports_conflicting_authorship(

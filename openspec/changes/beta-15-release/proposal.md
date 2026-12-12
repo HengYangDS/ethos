@@ -24,8 +24,8 @@ landed in this release deletes them in the release that ships their repairs.
   unproven quality obligation, the README index ceiling as a parameter, the two new `bound` fields,
   the formed starter's version and lock, the adopters' CI model pin, the raised runtime dependency
   floors and the `css-what` advisory override), the nine flagged lines are corrected, and the
-  peer-history line moves from `[0.2.0-beta.13]` to this entry with a sentence under beta.13 saying
-  that release does not have it.
+  peer-history line moves from `[0.2.0-beta.13]`, where a commit after that tag wrote it, to this
+  entry.
 - **BREAKING** is marked on the docs line: the agent-guidance payload no longer carries `sections`,
   as its own Change states.
 - `.ethos/release.toml` records `[release.upgrade_from]` as `ethos lane upgrade-from` derives it

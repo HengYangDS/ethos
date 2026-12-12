@@ -10,8 +10,7 @@
       entry, each flag is answered by an edit, and `git diff 95e88ea5a..<lane base>` shows no other
       landing that needs a line.
 - [ ] 1.3 Move the peer-history line from `[0.2.0-beta.13]` to the entry (design decision 1). Done
-      when the line stands under Added in `0.2.0-beta.15` and beta.13 holds one sentence naming the
-      move.
+      when the line stands under Added in `0.2.0-beta.15` and no longer under `0.2.0-beta.13`.
 - [ ] 1.4 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed `[release.upgrade_from]`,
       and the entry names the release with its counts.

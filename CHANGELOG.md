@@ -12,19 +12,62 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0-beta.15] - 2026-12-13
+
+### Removed
+
+- **BREAKING**: `ethos land --release` no longer accepts `--tag`. The release request carries no tag
+  field: the name always derives from the committed version, and the release next action no longer
+  renders the option, so a reader is never handed a form the product refuses. The release build's
+  three call sites, Nox `build`, Nox `install_smoke` and `tools/ci/delivery/release_assets.py`,
+  derive the name the same way, and an adopter whose own workflow still passes `--tag` has it
+  refused as an unknown argument.
+- **BREAKING**: the agent guidance that `ethos status` carries no longer has `sections`. Each
+  reader role that the paradigm declares, now with `writing` among them, carries the whole page it
+  reads, bound by its digest, and the page's count of non-blank lines as `nonblank_lines`; a session
+  or tool that read `agent_guidance.sources[].sections` finds no such field.
+- Known defects that a release has repaired no longer stay in `defects/`: the release that ships a
+  repair deletes its entry and names it in its changelog entry, and the field `fixed_in` leaves the
+  entry's form. The 16 entries repaired in 0.2.0-beta.12, beta.13 and beta.14 are deleted, and this
+  release deletes the three it repairs: `blocked-proof-hides-reported-gaps`,
+  `forge-accepted-history-with-foreign-unsigned-commits` and
+  `publication-ends-unknown-on-one-failed-read-back`. 99 entries stay open.
+
 ### Added
 
 - A governed repository may keep at its root the citation file that GitHub and the Citation File
   Format read there, `CITATION.cff`; the file stays optional.
+- A Work Lane takes the accepted history of a declared publication peer through the product.
+  `ethos lane refresh-base --strategy merge --source-ref refs/remotes/<remote>/<accepted branch>`
+  names the peer's accepted branch as the checkout last observed it, when the publication
+  declaration that the Lane's head holds before the merge reads and has no gap in that commit and
+  the checkout configures that peer's remote; every other tracking ref stays refused with
+  `merge_source_ref_invalid`, and a declaration, or a file that it names, that the merged history
+  changes exempts nothing. The merge continuation no longer judges a commit that such a branch
+  already holds, whichever source brings it, and judges every other commit as before. Until now the
+  merge took a Work Lane ref alone and judged the peer's own history, so a peer history that holds
+  a commit without a trusted signature, such as a Forge's merge commit, could not enter a Lane
+  through the product. Each branch is still judged for itself: history that one peer accepted is
+  introduced to another peer whose accepted branch lacks it and to any peer's release branch that
+  lacks it, so a proof that runs the commit-range gate refuses while that branch is behind. DR-0041
+  records the owner's ruling.
+- A repository can set the ceiling of its README index, `index_nonblank_lines` under
+  `[paradigm.size]` in `.ethos/rules.toml`: 100 non-blank lines unless set, lower at will, and
+  higher up to 500 when `[paradigm.size.reasons]` states why, as for the page ceiling beside it.
+  The shipped docs-registry standard names it. The paradigm also declares the seven role homes, the
+  required documents with their anchors and the metadata vocabulary that the docs gates read; the
+  declared values are those the gates used, so no verdict changes.
+- Every bounded result's `bound` carries `required_gaps_total`, the number of required gaps before
+  the bound, and `omitted_gaps`, the number it left out.
 
 ### Changed
 
 - The docs state vocabulary is the lifecycle, `canonical` and `archived`: `active`, `planned`,
   `experimental` and `superseded` remain accepted while they are reported, and
   `relations.canonical_for` is retired, because the design contract's links own which page is
-  normative. `repository_context` emits each declared reader role with its whole page and no
-  selected sections, and docs health no longer checks that plans are reachable from a hand-kept
-  plan index.
+  normative. `ethos lane repair-paradigm` rewrites a page's state and removes the retired
+  relation, and docs health no longer checks that plans are reachable from a hand-kept plan index.
+  The reader roles of the agent guidance change as well (see Removed).
 - The product design contract states what ETHOS guarantees: the loop
   `status → plan → prove → land → publish` and its evidence. Every promise to a governed repository
   is a kernel guarantee, an extension, which rules and OpenSpec records carry and ETHOS neither
@@ -34,8 +77,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   CI When Remote Is Unavailable" is renamed "Remote unavailability keeps local readiness and claims
   no hosted result". A gap registry row names under `guards` the kernel requirements its code keeps,
   43 codes in all; the registry test refuses a title that no accepted requirement carries and a
-  guarded code that no test file names. The 18 kernel refusals that no test named have tests, each
-  failing when its refusal is removed.
+  guarded code that no test file names. The 21 kernel refusals that no test named are named by one
+  now: 18 by a new test that fails when its refusal is removed, 3 by an existing test.
 - A known-defect entry is added: a Node package supply whose lock differs from the repository's is
   reported as a missing OpenSpec CLI, because the OpenSpec adapter catches the resolver's refusal
   as a `ValueError`. The entry names the cause, the mechanism and the workaround; the repair is
@@ -62,10 +105,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `jdx/mise-action` v5.5.0, pinned by commit. `cross-spawn` stays at 7.1.2 because 8.0.0 is an
   ES module that breaks its consumers, and `minimatch` 11.0.11 and `tar` 8.1.5 wait for the
   bound to lift. The CI supply image is rebuilt at the new supply and rebound by digest. The two
-  npm-bundled advisories keep their acceptances, rebound to the moved lock.
+  npm-bundled advisories keep their acceptances, rebound to the moved lock. The distribution's
+  runtime floors rise with the lock: `cyclopts>=5.7.3`, `fastmcp>=4.2.7`, `filelock>=4.3.3`,
+  `semver>=3.2.1` and `uv>=0.13.13`.
+- The CI model that adopters render their workflows from pins `jdx/mise-action` v5.5.0 (was
+  v5.3.0). A repository whose GitHub workflow is a projection of the model keeps its old pin until
+  it regenerates the file: in the lane that binds this release, `ethos lane project --json`
+  previews the one-line patch, and `ethos lane project --check` reports the drift meanwhile.
 - The Mise lock's Python moves from python-build-standalone build 20261110 to 20261201, still
   CPython 3.14.10, on its four platforms, each checksum equal to the release's published digest.
-  Build 20261208 carries only 3.14.11 and is under a day old, so it waits.
+  Build 20261208 carries only 3.14.11 and waits for the fleet's next supply wave, which takes one
+  build for every repository.
 - The known-defect entries under `defects/` open with YAML front matter instead of a `+++` TOML
   header, each value double-quoted and a long value folded, so no header line passes 100 columns.
   Five entries are added: an edit to an archived Change is not refused, the hosted artifact
@@ -84,8 +134,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   (`docs/governance/recovery-contract.md`) carry, word for word, the sections that adopting a
   repository and recovering its runtime read; the contract keeps the rest under its path and
   anchors, and all three pages wrap at 100 columns. `ethos status` names the new pages as the
-  sources of the `adoption` and `recovery` reader roles, with the same section names, and the wheel
-  and the sdist ship them.
+  sources of the `adoption` and `recovery` reader roles, and the wheel and the sdist ship them.
 - `ethos status` evaluates the repository paradigm in a repository with a valid profile and
   carries the report's verdict, required gaps, reported gaps and next action under `paradigm` in
   its `data`. Required paradigm gaps join `required_gaps` and the verdict, so a governed tree that
@@ -93,26 +142,19 @@ historical bindings are governed by the [distribution specification](openspec/sp
   and `publish` already refused that tree. Reported gaps join neither, and a plain Git checkout is
   not evaluated. The per-file code ceiling decides from physical lines first and measures only a
   file that can exceed it; a file the measure cannot read is still reported at any size.
-
-### Removed
-
-- **BREAKING** `ethos land --release` no longer accepts `--tag`. The release request carries no tag
-  field: the name always derives from the committed version, and the release next action no longer
-  renders the option, so a reader is never handed a form the product refuses. The release build's
-  three call sites, Nox `build`, Nox `install_smoke` and `tools/ci/delivery/release_assets.py`,
-  derive the name the same way, and an adopter whose own workflow still passes `--tag` has it
-  refused as an unknown argument.
-- Known defects that a release has repaired no longer stay in `defects/`: the release that ships a
-  repair deletes its entry and names it in its changelog entry, and the field `fixed_in` leaves the
-  entry's form. The 16 entries repaired in 0.2.0-beta.12, beta.13 and beta.14 are deleted; 79 stay,
-  of which two are repaired on `dev` and wait for the release that ships them.
+- `ethos adopt --evolve-starter` repeats the repository's `VERSION` in the regenerated starter
+  before it composes it, so a proposal no longer reverts the version in `pyproject.toml` or
+  deletes `uv.lock`. A repository without the version file is refused with
+  `starter_evolution_version_source_missing`; formation writes that file for every repository it
+  forms, and the paradigm reports its absence already.
 
 ### Fixed
 
 - A proof that a gate failed now says why in the result itself. Each executed gate whose verdict
   is not `pass` carries a bounded excerpt of what its command wrote under
   `data.checks[].failure_output` — its stderr's lines before its stdout's, each line and the
-  whole excerpt capped, with the streams drawn on and the count left out — and a proof that
+  whole excerpt capped, naming the streams it drew on and how many lines it left out — and a
+  proof that
   refuses for a quality obligation or a source change carries the same excerpts. `bound.failing`
   reuses the excerpt its check recorded, naming both streams, instead of reading the streams
   again; a passing or unexecuted gate carries no excerpt.
@@ -139,6 +181,38 @@ historical bindings are governed by the [distribution specification](openspec/sp
   every read is reported unavailable with the number of reads made. This covers the reads before
   and after each push and every listing of a peer's refs. A read that times out, cannot start or
   returns a malformed advertisement is not read again, and no push is repeated.
+- An interrupt during a proof reaches its cancellation within a quarter of a second instead of
+  when the running gate finishes, which could take as long as that gate's deadline. Owned process
+  groups are still cancelled before the executor joins its workers, and an interrupted proof claims
+  no pass.
+- Adoption exit and the reclamation of runtime generations no longer defer with
+  `adoption_exit_runtime_use_unknown` because one listed process names another process's
+  descriptor, such as `/dev/fd/42`: that name is read as absent, as a name that does not exist is.
+  Other failures to read the host still defer.
+- A failed check's cause record carries the gate's own message: the leading diagnostic's error,
+  else the first non-empty line of its stderr, else the check's stderr, cut at 240 characters and
+  marked when cut, and never a provider's JSON report. The refusals
+  `gate_provider_source_mismatch` and `gate_execution_not_proven` name the head the plan requires,
+  the commit that answered and the interpreter that answered, and the remediation table says what
+  to fix for each. A `.pytest_cache` at the root is reported as
+  `generated_artifact_root_cache_drift:.pytest_cache`.
+- A proof refused for an unproven quality obligation carries `data.quality_obligation_detail`: for
+  each unproven axis, the declared, observed, unclaimed and extra subjects. Its next action names
+  that field and the evidence that must measure the unclaimed subjects, where it named
+  `ethos plan --changed --json` before, and a blocked proof that reached its gates carries
+  `openspec_lifecycle` and `changed_paths` as a passing one does.
+- A repository formed from the `python-library` starter meets the paradigm it is formed under:
+  `ethos adopt` repeats `VERSION` in the generated `pyproject.toml` and writes `uv.lock`, locked
+  offline with the product's own interpreter, so a new repository no longer reports the
+  `version-source` and `module-lock` gaps that `ethos status` now blocks on.
+
+### Security
+
+- The product npm lock moves `css-what` from 7.0.0 to 8.1.0 by an override, because three moderate
+  advisories name releases below 8.1.0: GHSA-4x64-245j-54h4 (a selector escaping its scope), and
+  GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff (stack exhaustion on deeply nested selectors). It
+  arrives through `svgo` 4.1.0, directly and through `css-select` 6.0.0, and no `svgo` release
+  declares `css-what` 8. Releases through 0.2.0-beta.14 lock 7.0.0.
 
 ## [0.2.0-beta.14] - 2026-12-07
 
@@ -334,20 +408,6 @@ historical bindings are governed by the [distribution specification](openspec/sp
   is never planned. The cleanup that ends `ethos hook install` names such a consumer in `unread`
   too, and one whose selection it could not read as `selection_unread`. The entry of
   0.2.0-beta.12 stated these lines, which that release does not have.
-- A Work Lane takes the accepted history of a declared publication peer through the product.
-  `ethos lane refresh-base --strategy merge --source-ref refs/remotes/<remote>/<accepted branch>`
-  names the peer's accepted branch as the checkout last observed it, when the publication
-  declaration that the Lane's head holds before the merge reads and has no gap in that commit and
-  the checkout configures that peer's remote; every other tracking ref stays refused with
-  `merge_source_ref_invalid`, and a declaration, or a file that it names, that the merged history
-  changes exempts nothing. The merge continuation no longer judges a commit that such a branch
-  already holds, whichever source brings it, and judges every other commit as before. Until now the
-  merge took a Work Lane ref alone and judged the peer's own history, so a peer history that holds
-  a commit without a trusted signature, such as a Forge's merge commit, could not enter a Lane
-  through the product. Each branch is still judged for itself: history that one peer accepted is
-  introduced to another peer whose accepted branch lacks it and to any peer's release branch that
-  lacks it, so a proof that runs the commit-range gate refuses while that branch is behind. DR-0041
-  records the owner's ruling.
 
 ### Changed
 

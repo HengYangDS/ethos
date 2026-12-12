@@ -21,6 +21,7 @@ from tests.support.governed_repository import starter_request
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 
@@ -120,6 +121,69 @@ def test_python_library_composition_validates_the_version_source(tmp_path: Path)
     assert gap == "formation_starter_generation_failed"
     assert "product_version_invalid" in detail
     assert generated == {}
+
+
+def _generated(manifest: str) -> Callable[[Path, str], tuple[str, str]]:
+    """A generator stand-in that writes `manifest` and a package, as the native one would."""
+
+    def generate(candidate: Path, _purpose: str) -> tuple[str, str]:
+        (candidate / "pyproject.toml").write_text(manifest, encoding="utf-8", newline="\n")
+        package = candidate / "src" / "sample"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("", encoding="utf-8")
+        return "", ""
+
+    return generate
+
+
+def test_python_library_composition_repeats_only_the_project_version_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only `[project]`'s `version = "…"` line is rewritten, and another form is named as such.
+
+    Another table's version line is never touched, and a version written in another form is
+    refused for its form, not reported as missing (independent review of b0a735de6..27add0225, F6).
+    """
+    manifest = '[tool.sample]\nversion = "9"\n\n[project]\nname = "sample"\nversion = \'0.1.0\'\n'
+    monkeypatch.setattr(generator_effect, "_run_python_library_generator", _generated(manifest))
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "VERSION").write_text("0.1.0\n", encoding="ascii", newline="\n")
+
+    _outputs, generated, gap, detail = generator_effect.compose_starter(
+        candidate, "python-library", "A governed project."
+    )
+
+    assert (gap, generated) == ("formation_starter_generation_failed", {})
+    assert "version line" in detail
+    assert "declares no version" not in detail
+    assert (candidate / "pyproject.toml").read_text(encoding="utf-8") == manifest
+
+
+def test_python_library_composition_reports_a_lock_that_cannot_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lock step that times out is a composition gap, not an exception out of adoption.
+
+    Review of b0a735de6..27add0225, F3: the generator's own call was guarded and the lock's was not.
+    """
+    manifest = '[project]\nname = "sample"\nversion = "0.1.0"\n'
+    monkeypatch.setattr(generator_effect, "_run_python_library_generator", _generated(manifest))
+
+    def expired(*_args: object, **_kwargs: object) -> object:
+        command = "uv"
+        raise subprocess.TimeoutExpired(command, 1)
+
+    monkeypatch.setattr(generator_effect, "run_command", expired)
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "VERSION").write_text("0.1.0\n", encoding="ascii", newline="\n")
+
+    _outputs, generated, gap, _detail = generator_effect.compose_starter(
+        candidate, "python-library", "A governed project."
+    )
+
+    assert (gap, generated) == ("formation_starter_generation_failed", {})
 
 
 def test_python_library_changed_input_invalidates_preview(tmp_path: Path) -> None:

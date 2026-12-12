@@ -8,6 +8,7 @@ import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.candidate_projection as candidate_projection
 import ethos.adapters.repo.starter.evolution as evolution
+import ethos.adapters.repo.starter.generation as generator_effect
 from ethos.adapters.mutation.lane_lifecycle.start import default_worktree_path
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.starter.evolution import plan_starter_evolution
@@ -96,6 +97,28 @@ def test_formed_starter_evolution_repeats_the_current_version_source(
     assert report["verdict"] == "pass"
     assert '+version = "0.2.0-alpha.0"' in str(report["patch"])
     assert report["changed_paths"] == ["pyproject.toml", "uv.lock"]
+
+
+def test_starter_evolution_leaves_a_lock_the_formation_did_not_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A repository formed before the starter wrote `uv.lock` keeps the lock it made itself.
+
+    The lock is derived from the manifest, so a starter lock merged over the repository's own would
+    only collide with it (independent review of b0a735de6..27add0225, F2). The formation here runs
+    the starter as it was before, without the version step that writes the lock.
+    """
+    with monkeypatch.context() as earlier:
+        earlier.setattr(generator_effect, "_align_version_source", lambda _candidate: ("", ""))
+        repo = _formed_python_repo(tmp_path, earlier)
+    assert "uv.lock" not in git(repo, "ls-files").splitlines()
+    own_lock = "version = 1\n# the repository's own lock\n"
+    commit_fixture_file(repo, "uv.lock", own_lock, "build: lock the repository")
+
+    report = plan_starter_evolution(repo, purpose="New purpose.")
+
+    assert report["verdict"] == "pass", report.get("required_gaps")
+    assert "uv.lock" not in report["changed_paths"]
 
 
 def test_formed_starter_evolution_requires_the_version_source(

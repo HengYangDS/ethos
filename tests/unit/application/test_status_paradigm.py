@@ -10,7 +10,9 @@ from ethos.result import EthosResult
 from ethos.result import apply_payload_budget
 from ethos.result import expand_result
 from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
+from tests.support.governed_repository import prepared_work_lane
 from tests.support.governed_repository import start_adopted_candidate
 from tests.support.governed_repository import write_test_profile
 
@@ -33,8 +35,12 @@ def test_a_required_paradigm_gap_blocks_status(tmp_path: Path) -> None:
     after = inspect_repository(repo).to_dict()
 
     assert _REQUIRED in after["required_gaps"]
-    assert after["verdict"] == "block"
+    assert (after["verdict"], after["state"]) == ("block", "blocked")
     paradigm = after["data"]["paradigm"]
+    # Nothing else blocks, so status names the paradigm's repair as its next step.
+    assert paradigm["next_action"]
+    assert after["next_action"] == paradigm["next_action"]
+    assert after["user_decision_required"] is False
     assert paradigm["verdict"] == "block"
     assert _REQUIRED in paradigm["required_gaps"]
     # The status section restates the audit's own paradigm report, never a second judgement.
@@ -42,6 +48,55 @@ def test_a_required_paradigm_gap_blocks_status(tmp_path: Path) -> None:
     assert paradigm["verdict"] == audit["verdict"]
     assert paradigm["required_gaps"] == list(audit["required_gaps"])
     assert paradigm["next_action"] == audit["next_action"]
+
+
+def test_a_pending_closeout_precedes_the_paradigm_repair(tmp_path: Path) -> None:
+    """With a closeout to take and a required paradigm gap, status names the closeout first.
+
+    The closeout moves accepted to the candidate, which may carry the repair itself; the paradigm's
+    repair is the next step only when nothing else blocks (review of b0a735de6..27add0225).
+    """
+    repo, candidate = start_adopted_candidate(tmp_path)
+    (repo / ".gitattributes").unlink()
+    git(repo, "add", "-A")
+    accepted = commit_fixture(repo, "chore: drop the protocol carrier")
+    git(candidate, "merge", "--ff-only", accepted)
+    commit_fixture_file(candidate, "notes.txt", "pending\n", "docs: one candidate commit")
+
+    payload = inspect_repository(repo).to_dict()
+
+    assert _REQUIRED in payload["data"]["paradigm"]["required_gaps"]
+    assert payload["data"]["paradigm"]["next_action"]
+    assert "--closeout" in payload["next_action"]
+
+
+def test_a_blocking_change_selection_precedes_the_paradigm_repair(tmp_path: Path) -> None:
+    """A lane whose Change selection blocks keeps that step; a paradigm gap does not replace it.
+
+    The paradigm's repair applies through prewrite, which needs the very selection that blocks, and
+    it is no decision for a person (independent review of b0a735de6..27add0225, F1).
+    """
+    lane = prepared_work_lane(tmp_path).worktree
+    for name in ("first", "second"):
+        change = lane / "openspec" / "changes" / name
+        change.mkdir(parents=True)
+        (change / "proposal.md").write_text(f"## Why\n\n{name}.\n", encoding="utf-8")
+        (change / ".openspec.yaml").write_text("schema: spec-driven\n", encoding="utf-8")
+    git(lane, "add", "-A")
+    commit_fixture(lane, "chore: open two unfinished Changes")
+    before = inspect_repository(lane).to_dict()
+    assert before["verdict"] == "block"
+    assert before["data"]["paradigm"]["required_gaps"] == []
+
+    (lane / ".gitattributes").unlink()
+    git(lane, "add", "-A")
+    commit_fixture(lane, "chore: drop the protocol carrier")
+    after = inspect_repository(lane).to_dict()
+
+    assert _REQUIRED in after["required_gaps"]
+    assert after["next_action"] == before["next_action"]
+    assert after["next_action"] != after["data"]["paradigm"]["next_action"]
+    assert after["user_decision_required"] == before["user_decision_required"]
 
 
 def test_a_conforming_tree_reports_a_passing_paradigm(tmp_path: Path) -> None:

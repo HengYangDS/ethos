@@ -3,6 +3,8 @@
 from typing import TYPE_CHECKING
 from typing import get_args
 
+import pytest
+
 import ethos.repository.paradigm.size as size_module
 from ethos.contracts.paradigm.declaration import Language
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
@@ -14,9 +16,8 @@ from tests.support.paradigm import paradigm_report
 from tests.support.paradigm import python_lines
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
-
-    import pytest
 
 _CEILING = load_repository_paradigm().parameter_defaults("size")["code_effective_lines"]
 _MODULE = "src/sample/module.py"
@@ -71,6 +72,17 @@ def test_a_cr_only_source_over_the_ceiling_is_measured(tmp_path: Path) -> None:
     hold `_CEILING + 1` effective lines and pass the ceiling unmeasured; this case fails then.
     """
     source = python_lines(_CEILING + 1).replace("\n", "\r")
+    report = paradigm_report(tmp_path, {**CONFORMING, _MODULE: source})
+    assert report["required_gaps"] == [f"{_GAP}{_MODULE}"]
+
+
+def test_a_last_line_without_a_newline_counts_as_a_line(tmp_path: Path) -> None:
+    """A source over the ceiling whose last line has no terminator is still measured.
+
+    Counting terminators alone would read `_CEILING + 1` lines as `_CEILING` and skip the measure
+    (independent review of b0a735de6..27add0225, F5).
+    """
+    source = python_lines(_CEILING + 1).removesuffix("\n")
     report = paradigm_report(tmp_path, {**CONFORMING, _MODULE: source})
     assert report["required_gaps"] == [f"{_GAP}{_MODULE}"]
 
@@ -181,3 +193,39 @@ def test_every_declared_measure_is_checked_and_counted() -> None:
     """The readability check and the count read one table that covers every declared measure."""
     declared = set(get_args(Language.model_fields["measure"].annotation))
     assert set(size_module.MEASURES) == declared
+
+
+# Sources the check and the count must refuse alike: valid code, a syntax error, an unterminated
+# string, a null byte, a form feed between statements, and a string expression that shares a line
+# with a statement after an indented block, which the count once refused while `ast.parse` took it
+# (independent review of b0a735de6..27add0225, F4).
+_READINGS = (
+    "x = 1\n",
+    "def broken(:\n",
+    '"""unterminated\n',
+    "x = 1\x00\n",
+    'x = 1\f\n"""doc"""\ny = 2\n',
+    'if x:\n        a = 1\n"doc"; b = 2\n',
+)
+
+
+def _refusal(measure: Callable[[Language, str], object], language: Language, source: str) -> str:
+    """The class of what `code_size_gaps` reads as unreadable; any other exception fails."""
+    try:
+        measure(language, source)
+    except (OSError, UnicodeError, SyntaxError, ValueError) as error:
+        return type(error).__name__
+    return ""
+
+
+@pytest.mark.parametrize("measure", sorted(size_module.MEASURES))
+@pytest.mark.parametrize("source", _READINGS)
+def test_each_measure_checks_what_its_count_refuses(measure: str, source: str) -> None:
+    """Under the ceiling only the check runs, so it refuses exactly what the count would refuse.
+
+    Otherwise the verdict on one file would depend on its size (review of b0a735de6..27add0225,
+    comment 3). Each declared measure is held to it, so a measure added later is too.
+    """
+    language = next(item for item in load_repository_paradigm().language if item.measure == measure)
+    check, count = size_module.MEASURES[measure]
+    assert _refusal(check, language, source) == _refusal(count, language, source)

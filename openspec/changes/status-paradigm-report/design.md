@@ -60,9 +60,23 @@ physical lines, and the report falls from 2.53 s to 1.55 s (cold, ETHOS's tree).
 **A source the measure cannot read or parse stays a gap at any size.** The short-circuit keeps the
 syntax check for Python files below the ceiling, so the gap set is exactly what it was: a 20-line
 file that does not parse is still reported. Dropping that check would cut a further 0.6 s but would
-remove a gap that a passing predecessor tree may hold, which DR-0029 forbids inside the freeze.
-This is the trade the measurement supports: about 1.5 s instead of 2.5 s, with no change to any
-verdict.
+stop reporting a file that cannot be measured at all, a real defect. This is the trade the
+measurement supports: about 1.5 s instead of 2.5 s, with no change to any verdict.
+
+**The check refuses exactly what the count refuses.** Below the ceiling only the check runs, so a
+source that the count refuses and the check accepts would pass or fail by its size. The count used
+to blank each standalone string in the text and tokenize the result, which broke the indentation
+of a statement that followed the string on its line: valid Python such as `"doc"; b = 2` after an
+indented block raised `IndentationError` (independent review of `b0a735de6..27add0225`, F4). The
+count now tokenizes the source as it is and leaves the strings out by their position in the tree.
+Over ETHOS's 1,153 Python files the effective lines and the layout-invariant tokens are unchanged;
+only that class of file is now measured instead of refused. Under DR-0029 this is a ruled defect
+fix that removes a false gap; it adds none. A test holds every declared measure to the rule.
+
+**The paradigm's repair is the next step only when nothing before it has its own.** A pending
+closeout comes first, since the candidate may carry the repair. A Work Lane whose Change selection
+blocks keeps that selection's step: the repair applies through prewrite, which needs the very
+selection, and it is no decision for a person (independent review, F1).
 
 ## Risks / Trade-offs
 
@@ -70,6 +84,12 @@ verdict.
   tracked files) and 1.75 s in ETHOS's checkout, against a `status` of about 1.1 s. A repository
   with fewer tracked files pays proportionally less. A later Change may cache the measure by blob
   identity; this one does not.
+- A derived lock in starter evolution → a repository formed with this release's starter records
+  `uv.lock` among its starter outputs, so evolution merges the lock as text with the repository's
+  own. A merge without conflict can still leave a lock that does not match the merged manifest;
+  `uv lock --check` after applying the evolution shows it and `uv lock` repairs it. A repository
+  formed before the starter wrote a lock keeps its own and gets no template lock (independent
+  review, F2). A later Change may regenerate the lock of the merged manifest; this one does not.
 - Two evaluations of one fact → `audit_for_root` keeps its own call for proof, land and closeout.
   They read different roots, and one Change should not widen into both owners.
 - A dirty worktree → the paradigm reads the worktree copy of a tracked file, as `lane prewrite`

@@ -97,6 +97,7 @@ def test_formed_starter_evolution_repeats_the_current_version_source(
     assert report["verdict"] == "pass"
     assert '+version = "0.2.0-alpha.0"' in str(report["patch"])
     assert report["changed_paths"] == ["pyproject.toml", "uv.lock"]
+    assert report["actions"] == ["uv lock"]
 
 
 def test_starter_evolution_leaves_a_lock_the_formation_did_not_write(
@@ -119,6 +120,9 @@ def test_starter_evolution_leaves_a_lock_the_formation_did_not_write(
 
     assert report["verdict"] == "pass", report.get("required_gaps")
     assert "uv.lock" not in report["changed_paths"]
+    # The repository's own lock now describes the manifest before the patch.
+    assert "pyproject.toml" in report["changed_paths"]
+    assert report["actions"] == ["uv lock"]
 
 
 def test_formed_starter_evolution_requires_the_version_source(
@@ -341,6 +345,8 @@ def test_starter_evolution_public_preview_is_read_only(
     assert result["verdict"] == "pass"
     assert result["data"]["changed_paths"] == ["pyproject.toml"]
     assert "New purpose." in result["data"]["patch"]
+    # The manifest changes, so the step names the relock that follows its application.
+    assert result["next_action"].endswith("; then run uv lock")
     assert git(repo, "rev-parse", "HEAD") == before
     assert git(repo, "show-ref") == refs
 

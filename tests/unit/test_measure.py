@@ -24,6 +24,9 @@ from ethos.measure import lexed_effective_lines
         ('payload = f"""\n;\n{value}\n"""\n', 4),
         ('# comment\n"""documentation\nmore documentation"""\nvalue = 1 # inline\n', 1),
         ('"only a string";\n', 0),
+        # A standalone string before a statement on its line, after an indented block: blanking
+        # the string once broke the statement's indentation (review of b0a735de6..27add0225, F4).
+        ('if x:\n        a = 1\n"doc"; b = 2\n', 3),
     ],
 )
 def test_effective_lines_preserve_code_and_literal_data(source: str, expected: int) -> None:

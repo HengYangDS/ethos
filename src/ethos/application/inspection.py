@@ -104,17 +104,18 @@ def _required_gaps(report: Mapping[str, object]) -> tuple[str, ...]:
 def _closing_repair(
     closeout: str, paradigm: Mapping[str, object], resolution: CurrentResolution | None
 ) -> str:
-    """The closeout's repair, else the paradigm's when no Change selection blocks before it.
+    """The closeout's repair, else the paradigm's when no blocking resolution has a step first.
 
     A required paradigm gap blocks status, so status names the paradigm's repair; without it a
     status blocked only by the paradigm had no next step (2026-12-11, a repository whose closeout
-    renamed its legacy refs and whose table still declares them). A lane whose Change selection
-    blocks keeps that selection's step: the repair applies through prewrite, which needs the very
-    selection (independent review of b0a735de6..27add0225, F1).
+    renamed its legacy refs and whose table still declares them). A lane whose resolution blocks
+    with a step of its own, such as choosing among active Changes, keeps that step: the repair
+    applies through prewrite, which needs the very selection (independent review of
+    b0a735de6..27add0225, F1). A blocking resolution with no step leaves the repair named.
     """
     if closeout:
         return closeout
-    if resolution is not None and resolution.verdict != "pass":
+    if resolution is not None and resolution.verdict != "pass" and resolution.next_action:
         return ""
     return str(paradigm.get("next_action") or "") if _required_gaps(paradigm) else ""
 

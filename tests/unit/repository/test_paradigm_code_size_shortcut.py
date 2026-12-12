@@ -150,15 +150,24 @@ def test_unreadable_source_keeps_the_readable_repair(tmp_path: Path) -> None:
     assert gap.repair == expected
 
 
-def test_a_lexer_the_measure_cannot_load_is_reported_at_any_size(tmp_path: Path) -> None:
-    """A lexer name Pygments cannot load is a gap for a small file, as the measure makes it."""
+def test_a_lexer_the_measure_cannot_load_is_a_declaration_gap_at_any_size(tmp_path: Path) -> None:
+    """A lexer name Pygments cannot load is the declaration's fault, under the ceiling and over it.
+
+    The file is readable, so the repair names the declaration: the check and the count both refuse
+    the lexer the same way (review of c198230e0..df7a80cae).
+    """
     paradigm = load_repository_paradigm()
     unknown = Language(id="go", suffixes=(".go",), measure="lexer", lexer="no-such-lexer")
     unloadable = paradigm.model_copy(update={"language": (unknown,)})
+    over = "cmd/sample/over.go"
     (tmp_path / _GO).parent.mkdir(parents=True)
     (tmp_path / _GO).write_text("var v = 1\n", encoding="utf-8")
-    gaps = code_size_gaps(unloadable, tmp_path, (_GO,), _CEILING)
-    assert [gap.carrier for gap in gaps] == [_GO]
+    (tmp_path / over).write_text("var v = 1\n" * (_CEILING + 1), encoding="utf-8")
+    gaps = code_size_gaps(unloadable, tmp_path, (_GO, over), _CEILING)
+    assert [gap.carrier for gap in gaps] == sorted((_GO, over))
+    for gap in gaps:
+        assert "readable" not in gap.repair
+        assert "'no-such-lexer'" in gap.repair
 
 
 def test_a_lexer_file_over_the_ceiling_is_reported(tmp_path: Path) -> None:

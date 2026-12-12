@@ -20,7 +20,9 @@ from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.starter.generation import compose_starter
 from ethos.contracts.digest import is_object_id
 from ethos.contracts.digest import is_sha256_hex
+from ethos.contracts.paradigm.declaration import EcosystemModule
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.normalization.coercion import string_sequence
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
@@ -316,9 +318,9 @@ def _formation_source(root: Path) -> tuple[str, dict[str, str], str, str]:
     return baseline, dict(old_files), old_version, project_name
 
 
-def _python_lock() -> str:
-    """The lock the paradigm declares for the Python module, which the starter writes."""
-    return next(item.lock for item in load_repository_paradigm().module if item.id == "python")
+def _python_module() -> EcosystemModule:
+    """The paradigm's Python module, whose manifest and lock the starter writes."""
+    return next(item for item in load_repository_paradigm().module if item.id == "python")
 
 
 def _seed_version_source(root: Path, candidate: Path) -> None:
@@ -370,19 +372,22 @@ def plan_starter_evolution(root: Path, *, purpose: str) -> dict[str, object]:
             )
             if gap:
                 _fail(gap, detail=detail)
-            # The lock is derived from the manifest. A repository formed before the starter wrote
-            # one has locked itself since, so a template lock would only collide with its own
-            # (independent review of b0a735de6..27add0225, F2).
-            new_files = {
-                path: (candidate / path).read_bytes()
-                for path in generated
-                if path != _python_lock() or path in old_files
-            }
-            if not new_files or any(
+            regenerated = {path: (candidate / path).read_bytes() for path in generated}
+            if not regenerated or any(
                 hashlib.sha256(content).hexdigest() != generated[path]
-                for path, content in new_files.items()
+                for path, content in regenerated.items()
             ):
                 _fail("starter_evolution_generation_changed")
+            # The lock is derived from the manifest. A repository formed before the starter wrote
+            # one has locked itself since, so a template lock would only collide with its own
+            # (independent review of b0a735de6..27add0225, F2). Withheld only after its digest
+            # was verified with the rest (review of b3e574907..703ab0aa2, comment 2).
+            module = _python_module()
+            new_files = {
+                path: content
+                for path, content in regenerated.items()
+                if path != module.lock or path in old_files
+            }
             report = compose_starter_evolution(
                 root,
                 baseline=baseline,
@@ -390,6 +395,11 @@ def plan_starter_evolution(root: Path, *, purpose: str) -> dict[str, object]:
                 old_files=old_files,
                 new_files=new_files,
             )
+        # A manifest the patch changes leaves the lock to regenerate after applying it: a text
+        # merge of the lock, or the repository's own kept lock, describes the manifest before
+        # (review of b3e574907..703ab0aa2, comment 8).
+        if _python_module().manifest in string_sequence(report.get("changed_paths")):
+            report["actions"] = ["uv lock"]
         inputs = report.get("source_inputs")
         if isinstance(inputs, dict):
             inputs.update(

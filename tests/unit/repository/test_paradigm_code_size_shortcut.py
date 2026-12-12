@@ -224,8 +224,12 @@ def test_each_measure_checks_what_its_count_refuses(measure: str, source: str) -
     """Under the ceiling only the check runs, so it refuses exactly what the count would refuse.
 
     Otherwise the verdict on one file would depend on its size (review of b0a735de6..27add0225,
-    comment 3). Each declared measure is held to it, so a measure added later is too.
+    comment 3). Each declared measure is held to it, so a measure added later is too. The lexer
+    measure's check reads no source: these readings hold it only as far as no declared lexer raises
+    on content, the probe `_check_readable` records (review of b3e574907..703ab0aa2, comment 5).
     """
-    language = next(item for item in load_repository_paradigm().language if item.measure == measure)
+    languages = load_repository_paradigm().language
+    language = next((item for item in languages if item.measure == measure), None)
+    assert language is not None, f"no declared language uses the measure {measure!r}"
     check, count = size_module.MEASURES[measure]
     assert _refusal(check, language, source) == _refusal(count, language, source)

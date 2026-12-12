@@ -9,6 +9,7 @@ from ethos.domain.status import audit_for_root
 from ethos.result import EthosResult
 from ethos.result import apply_payload_budget
 from ethos.result import expand_result
+from tests.support.governed_repository import commit_active_change
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
@@ -77,15 +78,15 @@ def test_a_blocking_change_selection_precedes_the_paradigm_repair(tmp_path: Path
     it is no decision for a person (independent review of b0a735de6..27add0225, F1).
     """
     lane = prepared_work_lane(tmp_path).worktree
-    for name in ("first", "second"):
-        change = lane / "openspec" / "changes" / name
-        change.mkdir(parents=True)
-        (change / "proposal.md").write_text(f"## Why\n\n{name}.\n", encoding="utf-8")
-        (change / ".openspec.yaml").write_text("schema: spec-driven\n", encoding="utf-8")
-    git(lane, "add", "-A")
-    commit_fixture(lane, "chore: open two unfinished Changes")
+    commit_active_change(lane, change_id="second-change")
     before = inspect_repository(lane).to_dict()
-    assert before["verdict"] == "block"
+    assert (
+        "openspec_active_change_ambiguous:fixture-change,second-change" in before["required_gaps"]
+    )
+    assert (before["next_action"], before["user_decision_required"]) == (
+        "openspec list --json",
+        True,
+    )
     assert before["data"]["paradigm"]["required_gaps"] == []
 
     (lane / ".gitattributes").unlink()

@@ -74,9 +74,10 @@ only that class of file is now measured instead of refused. Under DR-0029 this i
 fix that removes a false gap; it adds none. A test holds every declared measure to the rule.
 
 **The paradigm's repair is the next step only when nothing before it has its own.** A pending
-closeout comes first, since the candidate may carry the repair. A Work Lane whose Change selection
-blocks keeps that selection's step: the repair applies through prewrite, which needs the very
-selection, and it is no decision for a person (independent review, F1).
+closeout comes first, since the candidate may carry the repair. A Work Lane whose resolution blocks
+with a step of its own, such as choosing among active Changes, keeps that step: the repair applies
+through prewrite, which needs the very selection, and it is no decision for a person (independent
+review, F1). A blocking resolution with no step leaves the repair named.
 
 ## Risks / Trade-offs
 
@@ -86,10 +87,11 @@ selection, and it is no decision for a person (independent review, F1).
   identity; this one does not.
 - A derived lock in starter evolution → a repository formed with this release's starter records
   `uv.lock` among its starter outputs, so evolution merges the lock as text with the repository's
-  own. A merge without conflict can still leave a lock that does not match the merged manifest;
-  `uv lock --check` after applying the evolution shows it and `uv lock` repairs it. A repository
-  formed before the starter wrote a lock keeps its own and gets no template lock (independent
-  review, F2). A later Change may regenerate the lock of the merged manifest; this one does not.
+  own; one formed before the starter wrote a lock keeps its own and gets no template lock
+  (independent review, F2). Either way the lock describes the manifest before the patch, so a
+  patch that changes the manifest reports `uv lock` as the action after it, and the preview's
+  next step names it. Regenerating the lock inside the plan would need the merged tree checked out
+  and a resolver run in the preview; this Change does not.
 - Two evaluations of one fact → `audit_for_root` keeps its own call for proof, land and closeout.
   They read different roots, and one Change should not widen into both owners.
 - A dirty worktree → the paradigm reads the worktree copy of a tracked file, as `lane prewrite`

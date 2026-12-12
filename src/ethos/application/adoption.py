@@ -1,6 +1,7 @@
 """Compose adoption requests, exact admission and typed results for every surface."""
 
 import shlex
+from collections.abc import Mapping
 from pathlib import Path
 
 import ethos.adapters.repo.git as git
@@ -208,6 +209,14 @@ def leave_ethos(root: Path, request: AdoptRequest) -> EthosResult:
     )
 
 
+def _apply_step(report: Mapping[str, object]) -> str:
+    """Name how a reviewed starter patch is applied, and the commands that follow it."""
+    follow_ups = "".join(
+        f"; then run {command}" for command in string_sequence(report.get("actions"))
+    )
+    return "Review the patch, then obtain exact-path prewrite in an owned Work Lane" + follow_ups
+
+
 def propose_starter_evolution(root: Path, request: AdoptRequest) -> EthosResult:
     """Expose a reviewed starter proposal; its changes apply through an owned Work Lane."""
     target = root.resolve()
@@ -234,7 +243,7 @@ def propose_starter_evolution(root: Path, request: AdoptRequest) -> EthosResult:
     gaps = tuple(string_sequence(report.get("required_gaps")))
     changed = tuple(string_sequence(report.get("changed_paths")))
     action = (
-        "Review the patch, then obtain exact-path prewrite in an owned Work Lane"
+        _apply_step(report)
         if verdict == "pass" and changed
         else "No starter changes to apply"
         if verdict == "pass"

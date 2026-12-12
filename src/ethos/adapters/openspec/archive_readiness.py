@@ -1,6 +1,7 @@
 """Require the selected Change to archive into strictly valid accepted specifications."""
 
 import re
+from collections.abc import Mapping
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 from typing import Any
@@ -20,6 +21,17 @@ if TYPE_CHECKING:
 
 _SPEC_VALIDATION = ("validate", "--specs", "--strict", "--json")
 _REQUIREMENT_PATH = re.compile(r"requirements\[(\d+)\]")
+
+
+def complete_change(openspec: Mapping[str, object]) -> str:
+    """Return the one selected Change whose every task is done, or an empty name."""
+    lifecycle = openspec.get("lifecycle")
+    rows = lifecycle.get("changes") if isinstance(lifecycle, Mapping) else None
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], Mapping):
+        return ""
+    progress = rows[0].get("progress")
+    remaining = progress.get("remaining") if isinstance(progress, Mapping) else None
+    return str(rows[0].get("name") or "") if remaining == 0 else ""
 
 
 def archive_readiness_gaps(root: Path, *, change: str, tree: str) -> tuple[str, ...]:

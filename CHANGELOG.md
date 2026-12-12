@@ -93,6 +93,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
   and `publish` already refused that tree. Reported gaps join neither, and a plain Git checkout is
   not evaluated. The per-file code ceiling decides from physical lines first and measures only a
   file that can exceed it; a file the measure cannot read is still reported at any size.
+- A full proof reads three things before its first gate and before it asks for admission. When a
+  planned gate declares the generated-artifacts provider, residue that the provider refuses, such
+  as a `.pytest_cache` at the root, ends the proof at once with the provider's own gaps instead of
+  inside `repository-audit` after the readiness gates. A work lane's valid Lease that ends before
+  `timeout.admission_seconds` plus the longest deadline among the planned gates is reported as a
+  note, and so is a bound Change whose every task is done and that is not archived. The notes
+  change no verdict, state or gap. A preview gapped only by `full_proof_requires_execute` names the
+  Lease renewal, or else the Change's archive, as its next action. `ethos lane archive-change`
+  reads the Change's completeness from the same predicate.
 
 ### Removed
 

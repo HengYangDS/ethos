@@ -1,7 +1,9 @@
-"""Project proof scope, executed checks, and compact context for readers."""
+"""Project proof scope, executed checks, compact context and next actions for readers."""
 
 from typing import cast
 
+import ethos.adapters.mutation.remediation.guidance as remediation
+from ethos.contracts.operations.prove import ProofRequest
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_sequence
 from ethos.result import output_excerpt
@@ -81,3 +83,36 @@ def compact_proof_context(
             "required_gaps": list(string_sequence(lifecycle.get("required_gaps"))),
         },
     }
+
+
+def plan_next_action(gate: tuple[str, ...], gaps: tuple[str, ...]) -> str:
+    """Route a focused plan refused only for axes it did not select to the full proof."""
+    if gate and gaps and all(gap.startswith("quality_obligation_unproven:") for gap in gaps):
+        return "ethos prove --execute --json"
+    return "repair the Commitment or repository facts"
+
+
+def proof_next_action(
+    *,
+    options: ProofRequest,
+    result_state: str,
+    gaps: tuple[str, ...] = (),
+    preview: str = "",
+) -> str:
+    """Return the next public lifecycle command for one proof outcome.
+
+    A full proof's preview that is gapped only for not executing takes what its start names.
+    """
+    if preview and not options.execute and gaps == ("full_proof_requires_execute",):
+        return preview
+    if result_state == "proven":
+        focused = bool(options.gate) or proof_scope_binding(options.scope)["scope"] != "repository"
+        return "ethos prove --json" if focused else "ethos land"
+    if result_state == "ready":
+        return "ethos prove --execute"
+    return gap_remedy(gaps) or "ethos plan --changed --json"
+
+
+def gap_remedy(gaps: tuple[str, ...]) -> str:
+    """Return the first remedy that the gaps' owner declares, if any."""
+    return next((str(hint["next_action"]) for hint in remediation.remediation_for_gaps(gaps)), "")

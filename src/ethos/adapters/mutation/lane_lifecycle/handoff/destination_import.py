@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup import (
     compensate_failed_import,
@@ -134,6 +135,9 @@ def _recover_import_lease(
         if observed.state == "unknown"
         else "handoff_import_lease_conflict",
     )
+    # A recovered import resumes the Lease an earlier attempt minted, so it is that attempt's own.
+    identity_gaps = holder_gaps(record, actor=target_holder_ref)
+    require(not identity_gaps, *identity_gaps)
     return record
 
 

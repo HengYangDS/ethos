@@ -86,13 +86,23 @@ identities and Attestations.
 
 #### Scenario: A caller declares another generation's holder label
 
-- **WHEN** a mutation presents a holder label equal to the current Lease's
-  holder but is not made by the holding process
+- **WHEN** a process under another session of a declared agent runtime presents
+  a holder label equal to the current Lease's holder
 - **THEN** ETHOS reports the holder mismatch, admits nothing, and names the
   transfer or takeover that would make the caller the holder
 - **AND** a Lease minted before the holder identity was recorded reports the
   missing identity and admits nothing until its holder rebinds or a takeover
-  mints a new generation.
+  mints a new generation
+- **AND** a rebind is admitted only to the session that the Lease's holder label
+  names exactly.
+
+#### Scenario: A caller without a derived identity presents the holder label
+
+- **WHEN** a process whose lineage carries no declared agent runtime presents
+  the current Lease's holder label
+- **THEN** ETHOS decides on that label alone and reports a declared or
+  unavailable identity basis for the decision
+- **AND** it does not claim that the caller was observed as the holder.
 
 #### Scenario: Unavailable-holder recovery is admitted
 

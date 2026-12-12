@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.admission.current.authority import resolve_current_authority
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
@@ -165,6 +166,13 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     rebind += ("--expires-at", "2099-01-01T00:00:00Z", "--branch", "work/feature")
     rebind += ("--holder-ref", _HOLDER, "--root", tmp_path.resolve().as_posix(), "--json")
     assert authority.recovery(tmp_path) == (shlex.join(rebind), True)
+    # A Lease bound to another session names the decision a takeover needs, never a handoff.
+    lease["holder_binding"] = {"runtime": "claude", "session_id": "local_other"}
+    authority = resolve_current_authority(
+        root=tmp_path, branch="work/feature", lease=lease, actor=_HOLDER, current_head=""
+    )
+    assert authority.reason == "lease_binding_mismatch:work/feature"
+    assert authority.recovery(tmp_path) == (TAKEOVER_STEP, True)
 
 
 def test_the_actor_a_step_asks_for_is_supplied_by_its_flag(

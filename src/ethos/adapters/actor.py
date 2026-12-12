@@ -22,6 +22,12 @@ ACTOR_FLAG = "--actor"
 ACTOR_HELP = "The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback."
 # Prose, so the step is an instruction; the invocation names the flag as the step's input.
 ACTOR_STEP = f"rerun the command with {ACTOR_FLAG} <your own identity>"
+# Prose as well: a takeover needs an accepted authorization, which no preview can supply.
+TAKEOVER_STEP = (
+    "the lane is bound to another session: its holder hands it off with "
+    "`ethos lane handoff transfer`, or an accepted takeover authorization admits "
+    "`ethos lane lease takeover`"
+)
 LOCAL_ISSUER = "agent:local:process:ethos"
 
 

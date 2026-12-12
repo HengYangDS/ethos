@@ -44,6 +44,7 @@ from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -195,17 +196,25 @@ def _require_base(repo: Path, base: str | None) -> None:
         raise ValueError(message or "lane_start_base_commit_untrusted")
 
 
-def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object], bool]:
+def _identity_gaps(repo: Path, branch: str, holder_ref: str) -> tuple[str, ...]:
+    """Return the gaps that keep the caller from starting or re-entering the lane as the ref."""
     if gap := declared_identity_gap(holder_ref):
-        raise ValueError(gap)
+        return (gap,)
+    observation = observe_lease(state_database(repo), branch)
+    if observation.state != "valid":
+        return ()
+    return holder_gaps(observation.record(), branch=branch, actor=holder_ref)
+
+
+def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object], bool]:
+    if identity_gaps := _identity_gaps(repo, branch, holder_ref):
+        raise refusal(*identity_gaps)
     observation = observe_lease(state_database(repo), branch)
     if observation.state != "missing":
         record = observation.record()
         if observation.state != "valid":
             msg = f"work_lane_lease_{observation.state}:{branch}"
             raise ValueError(msg)
-        if identity_gaps := holder_gaps(record, branch=branch, actor=holder_ref):
-            raise refusal(*identity_gaps)
         return record, False
     now = datetime.now(UTC)
     return (
@@ -387,8 +396,11 @@ def start_work_lane(
             admission_block = _blocked(
                 branch,
                 target,
-                str(error) or "hook_runtime_current_invalid",
+                *outcome_of(error, fallback="hook_runtime_current_invalid").gaps,
             )
+    # Who may start or re-enter the lane is decided before the preview and before any effect.
+    if admission_block is None and (identity_gaps := _identity_gaps(repo, branch, holder_ref)):
+        admission_block = _blocked(branch, target, *identity_gaps)
     if admission_block is not None:
         return admission_block | {
             "next_action": f"ethos status --root {shlex.quote(repo.as_posix())} --json"
@@ -454,7 +466,7 @@ def start_work_lane(
         return _blocked(
             branch,
             target,
-            str(error) or "lane_start_failed",
+            *outcome_of(error, fallback="lane_start_failed").gaps,
             *cleanup_gaps,
             head=head,
             ref_state="present" if ref_head(repo, branch) == head else "absent",

@@ -165,10 +165,11 @@ _BOUND_SELECT = (
     "select leases.lane_ref, leases.holder_ref, leases.generation, leases.expires_at, "
     "lease_bindings.binding_json from leases "
     "left join lease_bindings on lease_bindings.lane_ref = leases.lane_ref "
+    "and lease_bindings.holder_ref = leases.holder_ref "
     "and lease_bindings.generation = leases.generation"
 )
 
 
 def _lease_select(connection: sqlite3.Connection) -> str:
-    """Select each Lease with the binding recorded for its exact generation, if any."""
+    """Select each Lease with the binding recorded for its exact holder and generation, if any."""
     return _BOUND_SELECT if binding_table_exists(connection) else _UNBOUND_SELECT

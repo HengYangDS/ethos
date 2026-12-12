@@ -1,5 +1,7 @@
 """An authorized holder records its binding on one unbound Lease generation of its own lane."""
 
+import sqlite3
+from contextlib import closing
 from datetime import UTC
 from datetime import datetime
 from typing import Any
@@ -9,6 +11,7 @@ import pytest
 import ethos.adapters.mutation.lane_lifecycle.lease.rebind as lease_rebind
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters.store.state.lease.lifecycle.effects import rebind_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LeaseOperationRequest
@@ -16,8 +19,9 @@ from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import strict_lease
 
-HOLDER = "agent:test:case:holder"
-OTHER = "agent:test:case:other"
+# The holder names the session its binding carries, as a session's own ref does.
+HOLDER = "agent:claude:session:local_test"
+OTHER = "agent:claude:session:local_other"
 BINDING = HolderBinding(
     runtime="claude",
     session_id="local_test",
@@ -134,6 +138,43 @@ def test_rebind_leaves_an_already_bound_generation_unchanged(
     observed = lease_projection.observe_lease(state_database(repo), "work/example")
     assert observed.lease is not None
     assert observed.lease.holder_binding == BINDING
+
+
+@pytest.mark.parametrize(
+    "holder", ["agent:claude:session:test", "agent:test:case:holder", "codex:desktop:session:x"]
+)
+def test_rebind_refuses_a_ref_that_names_no_session_of_its_own(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, holder: str
+) -> None:
+    """A ref that names another session, or none, is moved by takeover, not rebound."""
+    repo, lease = _lease(tmp_path, holder_ref=holder)
+    before = _observe(repo)
+    _patch_identity(monkeypatch, holder=holder)
+    refused = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=True
+    )
+    assert refused["required_gaps"] == ["lease_rebind_ref_not_own_session:work/example"]
+    assert _observe(repo) == before
+
+
+def test_rebind_names_a_missing_lease_and_a_lost_race(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, lease = _lease(tmp_path)
+    _patch_identity(monkeypatch)
+    missing = lease.model_copy(update={"lane_ref": "work/absent"})
+    absent = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(missing, apply=False), authorize=False
+    )
+    assert absent["required_gaps"] == ["work_lane_missing_lease:work/absent"]
+    # Another session bound the generation between this rebind's read and its write.
+    other = BINDING.model_copy(update={"session_id": "local_other"})
+    request = _request(lease, apply=True)
+    with closing(sqlite3.connect(state_database(repo))) as connection:
+        lease_storage.record_binding(connection, lease, other)
+        connection.commit()
+    with pytest.raises(ValueError, match="lease_rebind_raced:work/example"):
+        rebind_lease(state_database(repo), request=request, binding=BINDING)
 
 
 def test_rebind_names_an_unavailable_derived_identity(

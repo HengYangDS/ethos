@@ -4,15 +4,19 @@ A Lease minted before holder identity was recorded carries no binding and is ref
 write. Its holder recovers by re-running `lane lease rebind` (preview, then `--authorize --apply`):
 the four coordinates stay exactly as they are and the generation gains the binding of the process
 that runs the command. Trust-on-first-write is rejected by design, so an apply is admitted only by
-the recorded holder's explicit authorization and never by the mere presence of a matching ref.
+the recorded holder's explicit authorization and never by the mere presence of a matching ref: the
+recorded ref must name exactly the session the caller's lineage carries. A ref that names another
+session, or no session at all, is moved by an authorized takeover instead.
 """
 
 import sqlite3
 from typing import TYPE_CHECKING
 
+from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
-from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.adapters.holder_identity import names_own_session
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -72,6 +76,8 @@ def _rebind_gaps(
     minted: HolderBinding | None,
 ) -> tuple[str, ...]:
     lease_state = str(observed.get("lease_state") or "missing")
+    if lease_state == "missing":
+        return (f"work_lane_missing_lease:{request.branch}",)
     expected = {
         "lane_ref": request.branch,
         "holder_ref": request.holder_ref,
@@ -86,10 +92,14 @@ def _rebind_gaps(
     if already:
         # A bound generation is a no-op only for the session its binding names.
         return (*gaps, *holder_gaps(observed))
-    gaps.extend(self_identity_gaps(request.holder_ref, request.branch))
+    own = minted is not None and names_own_session(
+        request.holder_ref, HolderIdentity(minted.runtime, minted.session_id)
+    )
     gaps.extend(
         gap
         for valid, gap in (
+            (process_actor() == request.holder_ref, f"lease_holder_mismatch:{request.branch}"),
+            (minted is None or own, f"lease_rebind_ref_not_own_session:{request.branch}"),
             (not request.apply or authorize, "authorization_required"),
             (minted is not None, "lease_binding_unavailable"),
         )

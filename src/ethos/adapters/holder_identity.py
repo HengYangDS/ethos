@@ -25,6 +25,7 @@ from datetime import datetime
 from ethos.adapters.actor import process_actor
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
+from ethos.contracts.outcome import refused_gaps
 from ethos.repository.paradigm.parameters import seconds
 
 # The agent runtimes this module recognises, by the accounting name the process table reports and
@@ -60,6 +61,15 @@ DECLARED = "declared"
 UNAVAILABLE = "unavailable"
 # The ref segment a runtime that names sessions uses for its own session instance.
 SESSION_INSTANCE_KIND = "session"
+# The refusals that say who may write a lane, as opposed to the state of the lane itself.
+_IDENTITY_GAPS = frozenset(
+    {
+        "lease_holder_mismatch",
+        "lease_binding_missing",
+        "lease_binding_mismatch",
+        "lease_holder_ref_contradicts_derived_identity",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,23 +141,36 @@ def minted_binding(*, recorded_at: datetime | None = None) -> HolderBinding | No
     )
 
 
+def _session_ref(holder_ref: str, runtime: str) -> HolderRef | None:
+    """Return the ref when it names a session of `runtime`, as its kind or as its namespace.
+
+    Both shapes are in use: `agent:claude:session:<id>` names the runtime as its namespace and
+    `claude:desktop:session:<id>` as its kind. Any other ref names no session of that runtime.
+    """
+    try:
+        ref = HolderRef.parse(holder_ref)
+    except ValueError:
+        return None
+    named = runtime in {ref.kind, ref.namespace} and ref.instance_kind == SESSION_INSTANCE_KIND
+    return ref if named else None
+
+
+def names_own_session(holder_ref: str, identity: HolderIdentity) -> bool:
+    """Return whether a ref names exactly the session a derived identity carries."""
+    ref = _session_ref(holder_ref, identity.runtime) if identity.derived else None
+    return ref is not None and ref.opaque_id == identity.session_id
+
+
 def declared_identity_gap(holder_ref: str) -> str:
     """Return the gap when a declared ref names another session than the caller's own lineage.
 
     A runtime that names sessions must be named by the session its ancestor carries: the ref's
-    session segment has to equal the observed id. Any other ref shape is left to the caller's own
-    validation, and a platform without a derived identity has nothing to contradict.
+    session segment has to equal the observed id exactly. Any other ref shape is left to the
+    caller's own validation, and a platform without a derived identity has nothing to contradict.
     """
     identity = holder_identity()
-    if not identity.derived:
-        return ""
-    try:
-        ref = HolderRef.parse(holder_ref)
-    except ValueError:
-        return ""
-    if ref.namespace != identity.runtime or ref.instance_kind != SESSION_INSTANCE_KIND:
-        return ""
-    if ref.opaque_id == identity.session_id:
+    ref = _session_ref(holder_ref, identity.runtime) if identity.derived else None
+    if ref is None or ref.opaque_id == identity.session_id:
         return ""
     return f"lease_holder_ref_contradicts_derived_identity:{ref.serialize()}"
 
@@ -177,7 +200,10 @@ def holder_gaps(
     where the caller's lineage carries a derived identity, the Lease must record a binding and
     that binding must name the caller's own session. A Lease without one is refused outright;
     recovery is the holder's `lane lease rebind --authorize --apply` or an authorized takeover.
-    A platform without an ancestry source keeps only the declared comparison.
+    A caller whose lineage carries no identity keeps only the declared comparison, and every
+    decision says so through its identity basis: a platform without an ancestry source, a
+    runtime without a declared marker, and the holder's own detached runs (a proof or a landing
+    that outlives the session's process tree) are all such callers.
     """
     observed = holder_identity() if identity is None else identity
     branch = branch or str(lease.get("lane_ref") or "")
@@ -192,8 +218,18 @@ def holder_gaps(
             observed.runtime,
             observed.session_id,
         ):
-            gaps.append(f"lease_holder_mismatch:{branch}")
+            gaps.append(f"lease_binding_mismatch:{branch}")
     return tuple(dict.fromkeys(gaps))
+
+
+def identity_refusal(error: BaseException, *, otherwise: str) -> list[str]:
+    """Return every identity gap a refusal carries, or `otherwise` for any other refusal.
+
+    Who may write the lane is the one fact its caller can act on, so a handler that names its own
+    failures passes these on whole instead of folding them into its own code.
+    """
+    gaps = [gap for gap in refused_gaps(error) if gap.partition(":")[0] in _IDENTITY_GAPS]
+    return gaps or [otherwise]
 
 
 def identity_holds(identity: HolderIdentity) -> bool:
@@ -249,16 +285,18 @@ def native_lineage() -> Mapping[int, ProcessEntry]:
 
 
 def _markers(command: str, name: str) -> dict[str, str]:
-    """Keep only the runtime's own marker from a command line that `ps` joins with its env."""
+    """Keep only the runtime's own marker from a command line that `ps` joins with its env.
+
+    `ps` prints the arguments before the environment, so the last token that sets the variable is
+    the environment's; an argument that spells the same assignment comes earlier and is ignored.
+    """
     variable = SESSION_MARKERS.get(name)
     if not variable:
         return {}
     prefix = f"{variable}="
-    for token in command.split():
-        if token.startswith(prefix):
-            value = token[len(prefix) :].strip()
-            return {variable: value} if value else {}
-    return {}
+    values = [token[len(prefix) :] for token in command.split() if token.startswith(prefix)]
+    value = values[-1].strip() if values else ""
+    return {variable: value} if value else {}
 
 
 def _darwin_lineage() -> Mapping[int, ProcessEntry]:

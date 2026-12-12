@@ -215,6 +215,7 @@ def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
         with pytest.raises(RuntimeError, match="state_schema_migration_requires_reset"):
             schema.prepare_state_transition(connection)
         connection.rollback()
+        connection.execute(schema.BINDING_SCHEMA)
 
         connection.execute("begin immediate")
         transition = schema.prepare_state_transition(connection, reset=True)
@@ -225,6 +226,8 @@ def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
             "row_count": 0,
         }
         assert connection.execute("select * from leases").fetchall() == []
+        # A rebuilt relation keeps no binding a later Lease of the same lane could inherit.
+        assert schema.binding_table_exists(connection) is False
 
 
 def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path) -> None:

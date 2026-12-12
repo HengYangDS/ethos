@@ -78,65 +78,103 @@ segment must equal `session_id` where the runtime defines one). Admission
 compares the derived `(runtime, session_id)` with `holder_binding.session_id`;
 `holder_ref` equality is no longer evidence of anything.
 
-The binding is stored beside the Lease, not in it: one row of
-`lease_bindings (lane_ref, generation, binding_json)` per bound generation, read
-by joining on the Lease's lane ref and generation. The `leases` relation keeps
-its four columns, which every earlier ETHOS validates exactly and which every
-session on the host reads through one shared state file; a fifth column would
-make those releases refuse every Lease until they upgraded. A generation that a
-release without this table mints, renews or moves reads as unbound, because no
-binding row names its new generation. Alternative rejected: an added column on
-`leases` (proved on a copy of this host's state on 2026-12-13 to break the
-installed release for five other lanes).
+The binding is stored beside the Lease, not in it: one row per lane in
+`lease_bindings (lane_ref, holder_ref, generation, binding_json)`, read by
+joining on all three of the Lease's lane ref, holder ref and generation. The
+`leases` relation keeps its four columns, which every earlier ETHOS validates
+exactly and which every session on the host reads through one shared state
+file; a fifth column would make those releases refuse every Lease until they
+upgraded. A generation that a release without this table mints, renews or moves
+reads as unbound, because no row names its new holder and generation together;
+every mint replaces the lane's row in the same transaction, and a revoke, a
+rename or a rebuilt Lease relation removes it, so a row left behind by an
+earlier release never attaches to a later Lease. Alternative rejected: an added
+column on `leases` (proved on a copy of this host's state on 2026-12-13 to break
+the installed release for five other lanes).
 
 ### D3 — One admission function for every lane write
 
 `work_lane_transition_gaps`, the lease operations, reacquire, takeover,
-`landing` and `merge` call one `holder_gaps(lease, identity)` that returns
-`lease_holder_mismatch:<holder>` (replacing `lease_actor_mismatch` where it
-means identity) or `lease_binding_missing:<branch>` and, in the recovery field,
-the exact `ethos lane handoff transfer` or `lane lease takeover` request. The
-MCP server's self-actor guard (`surface/mcp/server.py`) uses the same resolver
-so a long-lived MCP process does not re-admit a changed caller.
+`landing` and `merge` call one `holder_gaps(lease, identity)`. It returns
+`lease_holder_mismatch:<branch>` when the declared label is not the holder's
+(replacing `lease_actor_mismatch`), `lease_binding_missing:<branch>` when the
+Lease carries no binding, and `lease_binding_mismatch:<branch>` when the
+binding names another session; a refusal carries every gap that applies, and
+each handler passes them all on. The recovery field names the handoff to the
+caller for a label mismatch, the rebind preview for a missing binding, and the
+lane's status for a binding of another session, whose only recovery is an
+authorized takeover. The MCP server's self-actor guard (`surface/mcp/server.py`)
+uses the same resolver so a long-lived MCP process does not re-admit a changed
+caller. `lane start` decides the same gaps before its preview and before it
+creates any ref, Lease or worktree.
 
 ### D4 — Minting records the binding of the process that mints it
 
 `lane start` and every takeover/reacquire record the derived identity of the
-minting process. `handoff transfer` records the **target** session's binding
-only when the target's identity can be derived; the transfer package names the
-target ref, and the destination session re-anchors the lease on first write
-under a one-time `handoff` admission that requires the derived identity to match
-the package's target. No path copies a binding from somewhere else.
+minting process. `handoff transfer` mints the **target's** generation unbound,
+because the source cannot derive the target's identity; the target re-anchors
+it with `lane lease rebind`. A renew, resume or rename by a caller without a
+derived identity keeps the binding the generation already had, so the holder's
+own detached run does not strip it. No path takes a binding from another lane
+or another holder.
 
 ### D5 — A lease without a binding is refused, not upgraded in place
 
 A pre-Change lease reports `lease_binding_missing:<branch>`. Recovery is the
-holder running `lane lease rebind --authorize --apply` (a takeover-shaped mint
-that keeps the holder ref but adds the binding), or the existing takeover.
-Trust-on-first-write would reopen exactly the window this Change closes, so it
-is rejected.
+holder running `lane lease rebind --authorize --apply`, which keeps the four
+coordinates and adds the binding, or the existing takeover. Rebind is admitted
+only when the recorded ref names exactly the session the caller's lineage
+carries, in either shape a runtime uses (`agent:claude:session:<id>` or
+`claude:desktop:session:<id>`); a ref that names another session, a different
+spelling of the same id, or no session (`lease_rebind_ref_not_own_session`)
+moves by takeover. Without that rule any session presenting the label could
+bind the lane to itself, which is trust-on-first-write and reopens exactly the
+window this Change closes. A rebind that finds the generation bound to another
+session by a concurrent rebind refuses (`lease_rebind_raced`) rather than
+reporting success.
 
-### D6 — Platforms without an ancestry source report a weaker basis
+### D6 — A caller without a derived identity is admitted on the declared basis
 
-Where no process-table source exists (proved Windows support would need another
-mechanism), the resolver returns `identity_basis: unavailable`; writes fall back
-to the declared-ref comparison and the transition decision basis reports
-`identity basis: declared`, not enforcement. macOS and Linux get the derived
-basis. This is stated rather than papered over.
+The derived check binds callers whose lineage carries a declared runtime's
+marker. Every other caller keeps the declared-ref comparison, and the
+transition decision basis says so: `identity basis: unavailable` where no
+process table can be read (Windows would need another mechanism), and
+`declared` where the table was read but no ancestor is a declared runtime with
+its marker. That second class includes the holder's own detached runs (a full
+proof or a landing chain launched as a launchd job outlives the session's
+process tree), runtimes without a declared marker such as Codex, and a process
+that left its lineage on purpose, which Non-Goals already exclude.
+
+Refusing those callers against a bound Lease was rejected: the proof issuer
+(`mutation/proof.py`) and the landing admission run the same holder check, so
+every detached proof and landing of a bound lane would be refused, and the only
+alternative identity for them, a label, is what this Change stops trusting. The
+extension, when a detached writer must be refused too, is a delegation the
+derived holder records for one detached root process (its pid and start time,
+for one lane and generation), read by `holder_identity` as that root's identity;
+it joins at `holder_gaps` and `minted_binding` and changes no other caller.
 
 ## Risks / Trade-offs
 
-- [A restarted session process is a new identity and cannot write its lane] →
-  recovery is `lease takeover` (authorized) and the refusal names it; a session
-  restart mid-lane is already a coordination event, and the incident showed the
-  cost of the alternative.
+- [The identity is the session, not the process] → admission compares the
+  runtime and session id, so a session the application resumes after a restart
+  keeps writing its lane; a new session is a new identity and needs a handoff
+  or a takeover, and the refusal names it. The anchor's pid and start time are
+  evidence in the binding and are re-checked only by the long-lived MCP
+  process.
 - [Reading `ps eww`/`/proc` env of an ancestor could leak a secret into
   diagnostics] → the resolver reads only the whitelisted session-marker
   variables and never copies the environment into output; evidence fields are
   the id, pid and start time only.
 - [A harness upgrade renames its marker variable] → the marker set is one
-  declared table with its reader, and a missing marker yields
-  `identity_basis: unavailable` with a named gap, not silent admission.
+  declared table with its reader. Until it is updated, that runtime's sessions
+  are admitted on the declared basis (D6) and every decision reports
+  `identity basis: declared`, so the lapse is visible rather than silent; a
+  Lease they mint in that window is unbound.
+- [Each derivation reads the whole process table] → about 0.077 s per call
+  with 1,189 processes on this host (2026-12-13); a command derives a few
+  times, and the long-lived MCP process derives once and re-reads only its
+  anchor.
 - [Legacy leases block work until rebound] → the refusal is one command for the
   holder, and the migration runs on this host's lanes first.
 
@@ -147,6 +185,9 @@ basis. This is stated rather than papered over.
    reading and writing their Leases unchanged.
 2. After landing, existing active lanes report `lease_binding_missing` until
    their holder runs `lane lease rebind` (preview, then `--authorize --apply`).
+   A Lease whose ref spells the session differently from its marker cannot
+   rebind and moves by takeover, or retires first; on 2026-12-13 two of this
+   host's five Leases name a bare uuid where the marker reads `local_<uuid>`.
 3. Roll back by reverting the Change: the earlier release never reads
    `lease_bindings`, so the table is inert and the old check returns; the table
    may be dropped once no lane carries a binding.

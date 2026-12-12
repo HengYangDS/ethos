@@ -221,9 +221,11 @@ def holder_gaps(lane: dict[str, object]) -> list[str]:
         return []
     lease = cast("dict[str, object]", lane.get("lease") or {})
     identity_gaps = lease_holder_gaps(lease, branch=branch, actor=actor)
-    # An unbound Lease of the caller's own lane names its rebind; any other gap is a foreign lane.
-    unbound = [gap for gap in identity_gaps if gap.startswith("lease_binding_missing:")]
-    return unbound or ["foreign_work_lane_retire_authority_required"] * bool(identity_gaps)
+    # An unbound Lease of the caller's own lane names its rebind; any other gap, an unbound Lease
+    # that another holder's ref names among them, is a foreign lane.
+    if all(gap.startswith("lease_binding_missing:") for gap in identity_gaps):
+        return list(identity_gaps)
+    return ["foreign_work_lane_retire_authority_required"]
 
 
 def effect_gaps(

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import ACTOR_STEP
+from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import rebind_step
 from ethos.adapters.holder_identity import holder_gaps
@@ -58,6 +59,10 @@ class CurrentAuthority:
             rebind := rebind_step(root, self.branch, self.lease)
         ):
             return rebind, True
+        # The caller's label is the holder's, but another session holds the lane: no handoff to
+        # the caller can make it the holder, so the step names who decides.
+        if self.reason.startswith("lease_binding_mismatch:"):
+            return TAKEOVER_STEP, True
         # A Lease whose coordinates cannot be read names no handoff; the step is the lane's status.
         if self.reason.startswith("lease_holder_mismatch:") and (
             handoff := handoff_step(root, self.branch, self.lease, self.actor)

@@ -19,14 +19,16 @@ SCHEMA = (
     )
     """,
 )
-# The holder binding a mint records lives beside the Lease, keyed by its lane ref and generation,
-# so the Lease relation keeps the four columns that every earlier ETHOS reads and validates.
+# The holder binding a mint records lives beside the Lease, one row per lane, so the Lease relation
+# keeps the four columns that every earlier ETHOS reads and validates. The row names the holder and
+# generation it was minted for, and a reader joins on both: a Lease that an earlier release wrote
+# for another holder or generation never inherits a binding left behind.
 BINDING_SCHEMA = """
     create table if not exists lease_bindings (
-      lane_ref text not null,
+      lane_ref text primary key,
+      holder_ref text not null,
       generation integer not null check (generation >= 1),
-      binding_json text not null,
-      primary key (lane_ref, generation)
+      binding_json text not null
     )
     """
 _COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at")
@@ -188,6 +190,8 @@ def prepare_state_transition(
     if before == "current":
         row_count = int(connection.execute("select count(*) from leases").fetchone()[0])
         return {"before": before, "after": "current", "state": "recognized", "row_count": row_count}
+    # A Lease relation rebuilt from nothing or from the legacy shape has no binding to keep.
+    connection.execute("drop table if exists lease_bindings")
     if before == "absent":
         connection.execute(SCHEMA[0])
         _validate_lease_schema(connection)

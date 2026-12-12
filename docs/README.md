@@ -47,9 +47,10 @@ says what they mean and that no gate reads them yet. ETHOS has pages in all seve
 | `research/`     | Engineering foundation evaluation and change-surface research.                                     |
 | `plans/`        | The terminal plan.                                                                                 |
 
-Three first-level directories of ETHOS sit outside the role homes. `concepts/` and `history/` hold
-pages that ETHOS moves in its own lane. `_meta/` holds the documentation taxonomy at the path the
-tool fixes; its place follows [DR-0027](decisions/dr-0027-common-semantic-structure.md).
+Three first-level directories of ETHOS sit outside the role homes. ETHOS moves the pages of
+`concepts/` and `history/` in its own lane. `_meta/` holds the documentation taxonomy at the path
+the tool fixes today; it moves in the Change that
+[DR-0027](decisions/dr-0027-common-semantic-structure.md) names for it.
 
 Additional routes: [Governance](governance/README.md), [Reference](reference/README.md),
 [History](history/README.md), and [Documentation Metadata](_meta/README.md). The sole terminal plan

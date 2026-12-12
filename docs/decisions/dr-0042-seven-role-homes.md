@@ -37,13 +37,15 @@ states no figure for another repository.
 
 DR-0027 rejected a closed vocabulary of planes, one table that would name every root and second
 level, for three reasons. The direction design whose text the three review seats signed on
-2026-11-15 answers them for the first level of a documentation home, and this decision rests on its
-answers. The role stays declared in each page, and the check compares a page's first-level
-directory with the home of its role, so a path does not stand for meaning. A directory that holds
-pages of two kinds splits by each page's role, so no mixture needs a kind of its own. The
-contract's three questions are met: no carrier fixed where a role's pages live, without one a role
-could not be shown to have one home across repositories, and the paradigm owns the names while the
-roles stand. Every level below the first stays the repository's.
+2026-11-15 (commit 6f6165611) answered them for a first level named by document role. Its answers
+carry over with one condition: seven homes serve fourteen roles, so they hold once each role maps to
+one home, which is the table the later check brings. With that table, a page's first-level directory
+is compared with the home of its declared role, so a path does not stand for meaning; pages of two
+kinds in one directory separate only where their roles map to different homes, so no mixture needs a
+kind of its own; and the contract's three questions are met, since no carrier fixed where a role's
+pages live, without one a role could not be shown to have one home across repositories, and the
+paradigm owns the names while the roles stand. This reasoning is the record's; the owner's decision
+answered the plan's question without addressing DR-0027's reasons.
 
 ## Decision
 
@@ -51,9 +53,10 @@ roles stand. Every level below the first stays the repository's.
   repository are role homes named `governance`, `architecture`, `reference`, `guides`,
   `decisions`, `research` and `plans`. The paradigm's `[documents]` table declares them as
   `role_homes`.
-- **Files at the root and the taxonomy keep their places.** A file directly in the documentation
-  home, such as its index or a normative source that DR-0027 admits there, stays where it is. The
-  taxonomy, whose path under `_meta` the tool fixes, follows DR-0027's design.
+- **A file at the home's root and the taxonomy follow DR-0027.** A file directly in the
+  documentation home, such as its index, stays there where DR-0027 admits it. The taxonomy, whose
+  path under `_meta` the tool fixes today, moves in the Change that DR-0027 names for it; this
+  record does not place it.
 - **Subjects stay below.** Below a role home, a repository keeps its own subjects, their names and
   their number, as DR-0027 states for a layout.
 - **No home is required to exist.** DR-0027's first limit holds: no rule requires a directory to

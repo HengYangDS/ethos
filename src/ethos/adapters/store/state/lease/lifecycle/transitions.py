@@ -8,6 +8,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from ethos.adapters.store.state.lease.projection import LeaseRow
+from ethos.adapters.store.state.lease.projection import binding_json
 from ethos.adapters.store.state.lease.projection import lease_record
 from ethos.adapters.store.state.lease.projection import observe_lease_from_connection
 from ethos.adapters.store.state.schema import initialize_state_connection
@@ -42,15 +43,17 @@ def acquire_lease_from_connection(
     initialize_state_connection(connection)
     holder = lease.holder_ref.serialize()
     expires_at = lease.expires_at.isoformat()
+    binding = binding_json(lease.holder_binding)
     try:
         connection.execute(
-            "insert into leases(lane_ref, holder_ref, generation, expires_at) values (?, ?, ?, ?)",
-            (lease.lane_ref, holder, lease.generation, expires_at),
+            "insert into leases(lane_ref, holder_ref, generation, expires_at, holder_binding_json) "
+            "values (?, ?, ?, ?, ?)",
+            (lease.lane_ref, holder, lease.generation, expires_at, binding),
         )
     except sqlite3.IntegrityError as exc:
         msg = f"lane_lease_conflict:{lease.lane_ref}"
         raise ValueError(msg) from exc
-    return lease_record((lease.lane_ref, holder, lease.generation, expires_at))
+    return lease_record((lease.lane_ref, holder, lease.generation, expires_at, binding))
 
 
 def acquire_or_recognize_lease(
@@ -203,13 +206,16 @@ def replace_exact_lease_from_connection(
         raise ValueError(msg)
     holder = replacement.holder_ref.serialize()
     expires_at = replacement.expires_at.isoformat()
+    binding = binding_json(replacement.holder_binding)
     cursor = connection.execute(
-        "update leases set holder_ref = ?, generation = ?, expires_at = ? "
+        "update leases set holder_ref = ?, generation = ?, expires_at = ?, "
+        "holder_binding_json = ? "
         "where lane_ref = ? and holder_ref = ? and generation = ? and expires_at = ?",
         (
             holder,
             replacement.generation,
             expires_at,
+            binding,
             current.lane_ref,
             current.holder_ref,
             current.generation,
@@ -219,4 +225,6 @@ def replace_exact_lease_from_connection(
     if cursor.rowcount != 1:
         msg = f"lease_generation_stale:{current.lane_ref}"
         raise ValueError(msg)
-    return lease_record((current.lane_ref, holder, replacement.generation, expires_at))
+    return lease_record(
+        (current.lane_ref, holder, replacement.generation, expires_at, binding or "")
+    )

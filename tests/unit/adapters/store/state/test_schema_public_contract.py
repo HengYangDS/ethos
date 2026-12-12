@@ -44,6 +44,40 @@ def _legacy_connection(path: Path, *, payload: dict[str, object]) -> sqlite3.Con
     return connection
 
 
+def _previous_connection(path: Path) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "create table leases (lane_ref text primary key, holder_ref text not null, "
+        "generation integer not null check (generation >= 1), expires_at text not null)"
+    )
+    connection.execute(
+        "insert into leases values (?, ?, ?, ?)",
+        ("work/example", "agent:test:case:owner", 2, "2026-08-31T00:00:00+00:00"),
+    )
+    connection.commit()
+    return connection
+
+
+def test_a_previous_lease_schema_is_extended_in_place(tmp_path: Path) -> None:
+    with closing(_previous_connection(tmp_path / "state.sqlite")) as connection:
+        assert schema.state_schema_state(connection) == "previous"
+        with pytest.raises(RuntimeError, match="state_schema_migration_required"):
+            schema.validate_current_lease_schema(connection)
+        connection.execute("begin immediate")
+        transition = schema.prepare_state_transition(connection)
+        connection.commit()
+
+        assert transition == {
+            "before": "previous",
+            "after": "current",
+            "state": "extended",
+            "row_count": 1,
+        }
+        assert schema.state_schema_state(connection) == "current"
+        assert connection.execute("select holder_binding_json from leases").fetchone() == (None,)
+
+
 def test_state_schema_public_paths_are_git_common_and_read_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -74,7 +108,13 @@ def test_state_schema_report_exposes_observed_and_expected_shape(
     assert schema.state_schema_report(tmp_path) == {
         "path": (common / "ethos/state.sqlite").as_posix(),
         "expected_state": "current",
-        "expected_columns": ["lane_ref", "holder_ref", "generation", "expires_at"],
+        "expected_columns": [
+            "lane_ref",
+            "holder_ref",
+            "generation",
+            "expires_at",
+            "holder_binding_json",
+        ],
         "observed_state": "legacy",
         "observed_columns": ["id", "subject", "owner", "expires_at", "payload_json"],
         "row_count": 1,

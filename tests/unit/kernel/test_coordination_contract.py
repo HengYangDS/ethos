@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError
 
 from ethos.adapters.repo.coordination import collaboration_competition_projection
+from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import RepositoryRelativePath
@@ -71,6 +72,53 @@ def test_lane_lease_binds_only_lane_holder_generation_and_expiry() -> None:
         "expires_at": now.isoformat(),
     }
     assert LaneLease.from_payload(payload) == lease
+
+
+def _binding(**updates: object) -> dict[str, object]:
+    return {
+        "runtime": "claude",
+        "session_id": "local_real",
+        "control_pid": 4242,
+        "control_started_at": "Thu Dec 11 20:55:00 2026",
+        "recorded_at": "2026-07-10T00:00:00+00:00",
+    } | updates
+
+
+def test_a_bound_lease_round_trips_and_an_old_wire_stays_readable() -> None:
+    now = datetime(2026, 7, 10, tzinfo=UTC)
+    lease = LaneLease(
+        lane_ref="work/example",
+        holder_ref=HolderRef.parse("agent:claude:session:abc"),
+        generation=4,
+        expires_at=now,
+        holder_binding=HolderBinding(
+            runtime="claude",
+            session_id="local_real",
+            control_pid=4242,
+            control_started_at="Thu Dec 11 20:55:00 2026",
+            recorded_at=now,
+        ),
+    )
+
+    wire = lease.to_payload()
+
+    assert wire["holder_binding"]["session_id"] == "local_real"
+    assert LaneLease.from_payload(wire) == lease
+    assert LaneLease.from_payload(_lease_payload()).holder_binding is None
+
+
+@pytest.mark.parametrize(
+    "binding",
+    [
+        pytest.param(_binding(session_id=None) | {}, id="missing-session"),
+        pytest.param(_binding(control_pid="4242"), id="text-pid"),
+        pytest.param(_binding(parallel_authority="forbidden"), id="extra-field"),
+    ],
+)
+def test_a_malformed_holder_binding_is_refused(binding: dict[str, object]) -> None:
+    payload = _lease_payload(holder_binding={k: v for k, v in binding.items() if v is not None})
+    with pytest.raises((ValueError, TypeError)):
+        LaneLease.from_payload(payload)
 
 
 def _lease_payload(**updates: object) -> dict[str, object]:

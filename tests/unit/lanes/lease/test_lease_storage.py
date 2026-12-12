@@ -17,6 +17,7 @@ from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.schema import initialize_state_connection
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.governed_repository import git
@@ -266,6 +267,42 @@ def test_public_lease_operation_projects_and_applies_exact_four_coordinate_cas(
     assert mutation["decision"]["decision_basis"]["enforcement_boundary"] == (
         "local_sqlite_compare_and_swap"
     )
+
+
+def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:
+    repo, _candidate = init_repo_with_candidate(tmp_path)
+    root = tmp_path / "owned"
+    git(repo, "worktree", "add", "-b", "work/example", str(root), "dev")
+    database = state_database(root)
+    binding = HolderBinding(
+        runtime="claude",
+        session_id="local_real",
+        control_pid=4242,
+        control_started_at="Thu Dec 11 20:55:00 2026",
+        recorded_at=datetime.now(UTC),
+    )
+
+    acquired = lease_storage.acquire_lease(
+        database, lease=strict_lease(holder=SOURCE, holder_binding=binding)
+    )
+
+    assert acquired["holder_binding"]["session_id"] == "local_real"
+    observed = lease_projection.observe_lease(database, "work/example")
+    assert observed.state == "valid"
+    assert observed.lease is not None
+    assert observed.lease.holder_binding == binding
+
+
+def test_a_corrupt_holder_binding_reads_as_unknown(lease_context) -> None:
+    _root, database, acquired = lease_context
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(
+            "update leases set holder_binding_json = ? where lane_ref = ?",
+            ('{"runtime": ""}', acquired["lane_ref"]),
+        )
+        connection.commit()
+
+    assert lease_projection.observe_lease(database, acquired["lane_ref"]).state == "unknown"
 
 
 def test_the_lease_decision_reports_the_identity_basis(lease_context, monkeypatch) -> None:

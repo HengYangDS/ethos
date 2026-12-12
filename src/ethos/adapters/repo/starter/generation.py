@@ -6,12 +6,15 @@ import re
 import stat
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 from ethos.adapters.process import run_command
-from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.parameters import seconds
+from ethos.repository.release.identity import product_version_from_text
 
 
 def compose_starter(
@@ -24,17 +27,30 @@ def compose_starter(
     generator_gap, detail = _run_python_library_generator(candidate, purpose)
     if generator_gap:
         return {}, {}, generator_gap, detail
-    outputs, gap, detail = _candidate_outputs(candidate)
+    outputs, gap, detail = _composed_outputs(candidate, foundation)
     if gap:
         return outputs, {}, gap, detail
+    generated = {path: digest for path, digest in outputs.items() if path not in foundation}
+    return outputs, generated, "", ""
+
+
+def _composed_outputs(
+    candidate: Path, foundation: dict[str, str]
+) -> tuple[dict[str, str], str, str]:
+    """Judge the generator's tree, then repeat the version source and inventory it again."""
+    outputs, gap, detail = _candidate_outputs(candidate)
+    if gap:
+        return outputs, gap, detail
     if any(outputs.get(path) != digest for path, digest in foundation.items()):
-        return {}, {}, "formation_starter_overwrote_foundation", ""
+        return {}, "formation_starter_overwrote_foundation", ""
     if "pyproject.toml" not in outputs or not any(
         path.startswith("src/") and path.endswith("/__init__.py") for path in outputs
     ):
-        return {}, {}, "formation_starter_output_incomplete", "Python library files missing"
-    generated = {path: digest for path, digest in outputs.items() if path not in foundation}
-    return outputs, generated, "", ""
+        return {}, "formation_starter_output_incomplete", "Python library files missing"
+    gap, detail = _align_version_source(candidate)
+    if not gap:
+        outputs, gap, detail = _candidate_outputs(candidate)
+    return outputs, gap, detail
 
 
 def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, str]:
@@ -79,34 +95,34 @@ def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, s
         return "formation_starter_generation_failed", (
             result.stderr.strip() or "starter_generator_exit_nonzero"
         )
-    return _align_version_source(candidate)
+    return "", ""
 
 
 def _align_version_source(candidate: Path) -> tuple[str, str]:
-    """Repeat `VERSION` in the starter's manifest and lock it.
+    """Repeat the validated `VERSION` in the starter's manifest and lock it.
 
     `uv init --lib` writes `version = "0.1.0"` and no lock, so a repository the product had just
     formed reported the shipped paradigm's `version-source` and `module-lock` gaps, and `status`,
     which reports the paradigm, refused the tree `adopt` had just passed (install smoke,
-    2026-12-12).
+    2026-12-12). Formation writes the version identity before it composes, so a caller that hands
+    this step no version source is refused rather than left with uv's own default.
     """
     release = load_repository_paradigm().release
     manifest = candidate / "pyproject.toml"
     if not manifest.is_file() or not (candidate / release.version_file).is_file():
-        # The completeness check names a missing file with its own gap; this step adds none.
-        return "", ""
-    version = (candidate / release.version_file).read_text(encoding="utf-8").strip()
-    aligned, replaced = re.subn(
-        r'(?m)^version = "[^"]*"$',
-        f'version = "{version}"',
-        manifest.read_text(encoding="utf-8"),
-        count=1,
-    )
-    if not replaced:
         return (
             "formation_starter_generation_failed",
-            "the generated manifest declares no version to repeat",
+            f"the formed starter has no {release.version_file} to repeat",
         )
+    try:
+        version = product_version_from_text(
+            (candidate / release.version_file).read_text(encoding="ascii")
+        )
+    except OutcomeError as error:
+        return "formation_starter_generation_failed", " ".join(error.outcome.gaps) or str(error)
+    detail, aligned = _manifest_repeating(manifest, version)
+    if detail:
+        return "formation_starter_generation_failed", detail
     manifest.write_text(aligned, encoding="utf-8", newline="\n")
     locking = run_command(
         candidate,
@@ -130,6 +146,27 @@ def _align_version_source(candidate: Path) -> tuple[str, str]:
             locking.stderr.strip() or "starter_lock_exit_nonzero"
         )
     return "", ""
+
+
+def _manifest_repeating(manifest: Path, version: str) -> tuple[str, str]:
+    """Return `[project]`'s manifest text repeating `version`, or the reason it cannot."""
+    try:
+        declared = tomllib.loads(manifest.read_text(encoding="utf-8")).get("project")
+    except OSError, UnicodeError, tomllib.TOMLDecodeError:
+        return "the generated manifest is unreadable", ""
+    unversioned = "the generated manifest declares no version to repeat"
+    if not isinstance(declared, dict) or "version" not in declared:
+        return unversioned, ""
+    lines = manifest.read_text(encoding="utf-8").splitlines(keepends=True)
+    in_project = False
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            in_project = stripped == "[project]"
+        elif in_project and re.fullmatch(r'version = "[^"]*"', stripped):
+            lines[index] = f'version = "{version}"\n'
+            return "", "".join(lines)
+    return unversioned, ""
 
 
 def _candidate_outputs(candidate: Path) -> tuple[dict[str, str], str, str]:

@@ -322,11 +322,15 @@ def _seed_version_source(root: Path, candidate: Path) -> None:
     Formation writes the version identity before it composes a starter, so regeneration needs
     the same input. Without it the generator writes its own default version and no lock, and the
     merge reverts `pyproject.toml`'s version and deletes `uv.lock` (install smoke, 2026-12-12).
+    A repository without the version source is refused: regeneration cannot seed what is absent.
     """
     release = load_repository_paradigm().release
     source = root / release.version_file
-    if source.is_file():
-        (candidate / release.version_file).write_bytes(source.read_bytes())
+    if not source.is_file():
+        _fail(
+            "starter_evolution_version_source_missing", verdict="block", detail=release.version_file
+        )
+    (candidate / release.version_file).write_bytes(source.read_bytes())
 
 
 def plan_starter_evolution(root: Path, *, purpose: str) -> dict[str, object]:

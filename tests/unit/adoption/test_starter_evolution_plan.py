@@ -98,6 +98,20 @@ def test_formed_starter_evolution_repeats_the_current_version_source(
     assert report["changed_paths"] == ["pyproject.toml", "uv.lock"]
 
 
+def test_formed_starter_evolution_requires_the_version_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regeneration refuses a repository with no version source instead of reverting it."""
+    repo = _formed_python_repo(tmp_path, monkeypatch)
+    git(repo, "rm", "VERSION")
+    git(repo, "commit", "-m", "chore: drop the version source")
+
+    report = plan_starter_evolution(repo, purpose="New purpose.")
+
+    assert report["verdict"] == "block"
+    assert report["required_gaps"] == ["starter_evolution_version_source_missing"]
+
+
 def test_formed_starter_evolution_reports_conflicting_authorship(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

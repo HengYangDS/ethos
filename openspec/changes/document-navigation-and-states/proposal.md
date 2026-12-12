@@ -16,9 +16,10 @@ registry can derive from the front matter it already reads.
   emits one digest-bound row per declaration row with `nonblank_lines` instead of heading-derived
   `sections`. **BREAKING**: the agent-guidance payload no longer carries `sections`.
 - The declared page states become the lifecycle `canonical` and `archived`. `active`, `planned`,
-  `experimental` and `superseded` join a departing list: two new paradigm obligations report each
-  page that still uses one, and the values stay admitted. After 0.2.0 the list is removed from
-  reporting and the values stop being admitted. This Change changes no verdict.
+  `experimental` and `superseded` join a departing list, each naming the lifecycle state its page
+  takes on (`superseded` records history, so it becomes `archived`): two new paradigm obligations
+  report each page that still uses one, and the values stay admitted. After 0.2.0 the rows are
+  removed from reporting and the values stop being admitted. This Change changes no verdict.
 - `canonical_for` retires: 34 pages lose the key, design integrity requires `state: canonical` for
   the design owner and for each projection, and the contract's links are the only claim of
   normativity.

@@ -7,7 +7,6 @@ from typing import Literal
 import pytest
 
 import ethos.adapters.mutation.lane_retirement.effects as effects
-from ethos.adapters.holder_identity import HolderIdentity
 from ethos.contracts.branch.roles import BranchRolePolicy
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
@@ -20,10 +19,8 @@ openspec/changes/archive/2026-08-29-other
 """
 
 
-@pytest.fixture(autouse=True)
-def _declared_identity(monkeypatch: pytest.MonkeyPatch) -> None:
-    """These projections are read on the declared basis; the derived one has its own tests."""
-    monkeypatch.setattr("ethos.adapters.holder_identity.holder_identity", HolderIdentity)
+# These projections are read on the declared basis; the derived one has its own tests.
+pytestmark = pytest.mark.usefixtures("declared_identity")
 
 
 def test_archive_absorption_selects_exact_official_change_identity(tmp_path: Path) -> None:

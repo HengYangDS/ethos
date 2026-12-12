@@ -18,6 +18,7 @@ from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.effects import rebind_lease
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.outcome import refused_gaps
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -43,23 +44,23 @@ def execute_lease_rebind(
         try:
             lease = rebind_lease(state_database(repo), request=request, binding=minted)
         except (sqlite3.Error, ValueError) as error:
-            verdict, gaps = "block", [str(error)]
-    state = (
-        "already_bound"
-        if verdict == "pass" and already
-        else "rebound"
-        if verdict == "pass" and request.apply
-        else "planned"
-        if verdict == "pass"
-        else "blocked"
-    )
+            verdict, gaps = "block", list(refused_gaps(error))
     return {
         "verdict": verdict,
-        "state": state,
+        "state": _rebind_state(verdict, already=already, applied=request.apply),
         "branch": request.branch,
         "lease": lease,
         "required_gaps": gaps,
     }
+
+
+def _rebind_state(verdict: str, *, already: bool, applied: bool) -> str:
+    """Name what the command did: nothing to do, the binding written, a plan, or a refusal."""
+    if verdict != "pass":
+        return "blocked"
+    if already:
+        return "already_bound"
+    return "rebound" if applied else "planned"
 
 
 def _rebind_gaps(

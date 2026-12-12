@@ -35,6 +35,8 @@ from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_text
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
+from ethos.contracts.outcome import refused_gaps
+from ethos.contracts.outcome import require
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.semantic import canonical_json_digest
 
@@ -139,8 +141,8 @@ def reacquire_lease(
     try:
         holder = HolderRef.parse(holder_ref)
         coordinates = _reacquire_coordinates(root, path)
-        for gap in self_identity_gaps(holder.serialize(), coordinates["branch"]):
-            _require_reacquire(condition=False, gap=gap)
+        identity_gaps = self_identity_gaps(holder.serialize(), coordinates["branch"])
+        require(not identity_gaps, *identity_gaps)
         now = datetime.now(UTC)
         # The snapshot freezes the four coordinates, never the binding: the binding is a fact
         # about the applying process, so a preview and the apply it names cannot share one.
@@ -266,6 +268,6 @@ def reacquire_lease(
             "state": "partial_transition" if committed else "blocked",
             "lease": lease if committed else {},
             "coordinates": coordinates,
-            "required_gaps": [str(error)],
+            "required_gaps": list(refused_gaps(error)),
             "next_action": continuation,
         }

@@ -44,6 +44,7 @@ from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import refusal
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.normalization.coercion import integer_value
@@ -204,7 +205,7 @@ def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object],
             msg = f"work_lane_lease_{observation.state}:{branch}"
             raise ValueError(msg)
         if identity_gaps := holder_gaps(record, branch=branch, actor=holder_ref):
-            raise ValueError(identity_gaps[0])
+            raise refusal(*identity_gaps)
         return record, False
     now = datetime.now(UTC)
     return (

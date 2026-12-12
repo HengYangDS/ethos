@@ -1,7 +1,8 @@
-"""Shared owned divergent-lane setup for retirement observation and recovery cases."""
+"""Shared retirement setup: an owned divergent lane, and cases read on the declared basis."""
 
 import pytest
 
+from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.schema import state_database
 from tests.support.governed_repository import adopted_repository
@@ -22,3 +23,9 @@ def divergent_lane(tmp_path, monkeypatch):
     acquire_lease(state_database(repo), lease=exact_lease(branch="work/abandon", holder_ref=actor))
     monkeypatch.setenv("ETHOS_ACTOR", actor)
     return repo, lane
+
+
+@pytest.fixture
+def declared_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read a case on the declared basis: no process lineage is observed as the holder's."""
+    monkeypatch.setattr("ethos.adapters.holder_identity.holder_identity", HolderIdentity)

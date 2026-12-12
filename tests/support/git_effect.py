@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import Any
 
+from ethos.adapters.holder_identity import minted_binding
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.plan import TransitionPlan
@@ -23,6 +24,12 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 ISSUER = "agent:test:case:one"
+
+
+def binding_payload() -> dict[str, object] | None:
+    """Return the minting process's binding as a Lease record carries it, or none."""
+    binding = minted_binding()
+    return binding.model_dump(mode="json") if binding else None
 
 
 def oid(label: str) -> str:

@@ -12,7 +12,6 @@ import pytest
 import ethos.adapters.mutation.lane_retirement.effects as effects
 import ethos.adapters.mutation.lane_retirement.linked_effect as linked_effect
 import ethos.adapters.mutation.lane_retirement.operation as operation
-from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
 from ethos.adapters.repo.git_effects import admit_git_effect
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
@@ -34,10 +33,8 @@ BRANCH = "work/superseded"
 ACTOR = "agent:test:case:retirement"
 
 
-@pytest.fixture(autouse=True)
-def _declared_identity(monkeypatch: pytest.MonkeyPatch) -> None:
-    """These projections are read on the declared basis; the derived one has its own tests."""
-    monkeypatch.setattr("ethos.adapters.holder_identity.holder_identity", HolderIdentity)
+# These projections are read on the declared basis; the derived one has its own tests.
+pytestmark = pytest.mark.usefixtures("declared_identity")
 
 
 def _retirement_request(

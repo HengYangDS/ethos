@@ -14,6 +14,7 @@ from ethos.adapters.mutation.branch_roles import pending_role_rebindings
 from ethos.adapters.mutation.branch_roles import rebinding_command
 from ethos.adapters.mutation.branch_roles import rebinding_gaps
 from ethos.adapters.mutation.lane_lifecycle.candidate_projection import bootstrap_candidate
+from ethos.adapters.mutation.remediation.guidance import lease_command
 from ethos.adapters.openspec.cli import OFFICIAL_PACKAGE_SPEC
 from ethos.adapters.openspec.cli import openspec_base_command
 from ethos.adapters.openspec.lifecycle.report import openspec_official_cli
@@ -70,8 +71,7 @@ def renewal_action(summary: Mapping[str, object], *, root: Path) -> str:
     left = summary.get("lease_seconds_left")
     if not isinstance(left, int) or left >= _RENEWAL_THRESHOLD_SECONDS:
         return ""
-    verb = "renew" if left > 0 else "resume"
-    return f"ethos lane lease {verb} --root {root.as_posix()}"
+    return lease_command("renew" if left > 0 else "resume", root)
 
 
 def _paradigm_report(repo: Path) -> dict[str, object]:

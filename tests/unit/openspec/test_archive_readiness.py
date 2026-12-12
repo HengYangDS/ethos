@@ -209,10 +209,10 @@ def test_a_tree_without_openspec_artifacts_has_no_projection(tmp_path: Path) -> 
         pass
 
 
-def _row(name: str, remaining: int) -> dict[str, object]:
+def _row(name: str, remaining: int, total: int = 3) -> dict[str, object]:
     return {
         "name": name,
-        "progress": {"total": 3, "complete": 3 - remaining, "remaining": remaining},
+        "progress": {"total": total, "complete": total - remaining, "remaining": remaining},
     }
 
 
@@ -232,3 +232,11 @@ def test_the_complete_change_is_the_one_row_with_no_remaining_task(
 ) -> None:
     """Completeness names one selected Change only when its every task is done."""
     assert complete_change(openspec) == named
+
+
+def test_a_change_without_tasks_is_complete_unless_tasks_are_required() -> None:
+    """The archive verb accepts a Change without tasks; a caller may ask for at least one."""
+    openspec = {"lifecycle": {"changes": [_row("fixture", 0, total=0)]}}
+    assert complete_change(openspec) == "fixture"
+    assert complete_change(openspec, with_tasks=True) == ""
+    assert complete_change({"lifecycle": {"changes": [_row("fixture", 0)]}}, with_tasks=True)

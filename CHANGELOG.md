@@ -93,15 +93,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
   and `publish` already refused that tree. Reported gaps join neither, and a plain Git checkout is
   not evaluated. The per-file code ceiling decides from physical lines first and measures only a
   file that can exceed it; a file the measure cannot read is still reported at any size.
-- A full proof reads three things before its first gate and before it asks for admission. When a
-  planned gate declares the generated-artifacts provider, residue that the provider refuses, such
-  as a `.pytest_cache` at the root, ends the proof at once with the provider's own gaps instead of
-  inside `repository-audit` after the readiness gates. A work lane's valid Lease that ends before
+- A full proof reads three things before its first gate. When a planned gate runs the
+  generated-artifacts provider, residue that the provider refuses, such as a `.pytest_cache` at the
+  root, ends an executed full proof at once with the provider's own gaps instead of in the
+  readiness tier, and a preview reports those gaps in a note without adding them to its own, so
+  `ethos land` refuses nothing new. A work lane's valid Lease that ends before
   `timeout.admission_seconds` plus the longest deadline among the planned gates is reported as a
-  note, and so is a bound Change whose every task is done and that is not archived. The notes
-  change no verdict, state or gap. A preview gapped only by `full_proof_requires_execute` names the
-  Lease renewal, or else the Change's archive, as its next action. `ethos lane archive-change`
-  reads the Change's completeness from the same predicate.
+  note, and so is a bound Change with tasks, all done, that is not archived. The notes change no
+  verdict, state or gap. A preview gapped only by `full_proof_requires_execute` names the residue's
+  removal, the Lease renewal or the Change's archive, in that order, as its next action.
+  `ethos lane archive-change` reads the Change's completeness from the same predicate, and
+  `ethos status` spells its renewal hint from the same place as the proof.
 
 ### Removed
 

@@ -525,9 +525,16 @@ def _run_ready_gate(
 
 def gate_timeout(gate: Gate) -> tuple[float, str]:
     """Return a gate's deadline and its source: the gate, its repository or the default."""
-    if gate.timeout_seconds:
-        return gate.timeout_seconds, "gate"
-    return seconds("gate"), parameter_source("timeout", "gate_seconds")
+    return declared_timeout(gate.timeout_seconds)
+
+
+def declared_timeout(declared: int | None) -> tuple[float, str]:
+    """Return the deadline of a gate that declares `declared` seconds, or none, and its source."""
+    return (
+        (declared, "gate")
+        if declared
+        else (seconds("gate"), parameter_source("timeout", "gate_seconds"))
+    )
 
 
 def _run_providers(

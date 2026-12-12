@@ -14,7 +14,7 @@ from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.parameters import seconds
-from ethos.repository.release.identity import product_version_from_text
+from ethos.repository.release.identity import product_version
 
 
 def compose_starter(
@@ -37,20 +37,30 @@ def compose_starter(
 def _composed_outputs(
     candidate: Path, foundation: dict[str, str]
 ) -> tuple[dict[str, str], str, str]:
-    """Judge the generator's tree, then repeat the version source and inventory it again."""
+    """Judge the generator's tree, then repeat the version source and judge its tree again."""
     outputs, gap, detail = _candidate_outputs(candidate)
     if gap:
         return outputs, gap, detail
-    if any(outputs.get(path) != digest for path, digest in foundation.items()):
-        return {}, "formation_starter_overwrote_foundation", ""
-    if "pyproject.toml" not in outputs or not any(
-        path.startswith("src/") and path.endswith("/__init__.py") for path in outputs
-    ):
-        return {}, "formation_starter_output_incomplete", "Python library files missing"
+    gap, detail = _generated_tree_gap(outputs, foundation)
+    if gap:
+        return {}, gap, detail
     gap, detail = _align_version_source(candidate)
     if not gap:
         outputs, gap, detail = _candidate_outputs(candidate)
-    return outputs, gap, detail
+        if not gap:
+            gap, detail = _generated_tree_gap(outputs, foundation)
+    return ({} if gap else outputs), gap, detail
+
+
+def _generated_tree_gap(outputs: dict[str, str], foundation: dict[str, str]) -> tuple[str, str]:
+    """Refuse a tree that rewrote the foundation's bytes or is not a library starter."""
+    if any(outputs.get(path) != digest for path, digest in foundation.items()):
+        return "formation_starter_overwrote_foundation", ""
+    if "pyproject.toml" not in outputs or not any(
+        path.startswith("src/") and path.endswith("/__init__.py") for path in outputs
+    ):
+        return "formation_starter_output_incomplete", "Python library files missing"
+    return "", ""
 
 
 def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, str]:
@@ -115,9 +125,7 @@ def _align_version_source(candidate: Path) -> tuple[str, str]:
             f"the formed starter has no {release.version_file} to repeat",
         )
     try:
-        version = product_version_from_text(
-            (candidate / release.version_file).read_text(encoding="ascii")
-        )
+        version = product_version(candidate)
     except OutcomeError as error:
         return "formation_starter_generation_failed", " ".join(error.outcome.gaps) or str(error)
     detail, aligned = _manifest_repeating(manifest, version)
@@ -151,13 +159,14 @@ def _align_version_source(candidate: Path) -> tuple[str, str]:
 def _manifest_repeating(manifest: Path, version: str) -> tuple[str, str]:
     """Return `[project]`'s manifest text repeating `version`, or the reason it cannot."""
     try:
-        declared = tomllib.loads(manifest.read_text(encoding="utf-8")).get("project")
+        text = manifest.read_text(encoding="utf-8")
+        declared = tomllib.loads(text).get("project")
     except OSError, UnicodeError, tomllib.TOMLDecodeError:
         return "the generated manifest is unreadable", ""
     unversioned = "the generated manifest declares no version to repeat"
     if not isinstance(declared, dict) or "version" not in declared:
         return unversioned, ""
-    lines = manifest.read_text(encoding="utf-8").splitlines(keepends=True)
+    lines = text.splitlines(keepends=True)
     in_project = False
     for index, line in enumerate(lines):
         stripped = line.strip()

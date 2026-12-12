@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 
+from ethos.adapters.store.state.schema import binding_table_exists
 from ethos.adapters.store.state.schema import read_only_state_uri
 from ethos.adapters.store.state.schema import validate_current_lease_schema
 from ethos.contracts.coordination import HolderBinding
@@ -86,9 +87,7 @@ def observe_lease_from_connection(
     observed_at: datetime | None = None,
 ) -> LeaseObservation:
     row = connection.execute(
-        "select lane_ref, holder_ref, generation, expires_at, holder_binding_json "
-        "from leases where lane_ref = ?",
-        (subject,),
+        f"{_lease_select(connection)} where leases.lane_ref = ?", (subject,)
     ).fetchone()
     return (
         LeaseObservation(state="missing", subject=subject)
@@ -145,7 +144,7 @@ def lease_row(row: sqlite3.Row | tuple[Any, ...]) -> LeaseRow:
 
 
 def binding_json(binding: HolderBinding | None) -> str | None:
-    """Serialize one holder binding for the state row; an unbound Lease keeps no text."""
+    """Serialize one holder binding for its own row; an unbound Lease keeps none."""
     return None if binding is None else binding.model_dump_json()
 
 
@@ -155,7 +154,21 @@ def binding_from_json(text: str) -> HolderBinding | None:
 
 
 def _select_lease_rows(connection: sqlite3.Connection) -> list[sqlite3.Row | tuple[Any, ...]]:
-    return connection.execute(
-        "select lane_ref, holder_ref, generation, expires_at, holder_binding_json "
-        "from leases order by lane_ref"
-    ).fetchall()
+    return connection.execute(f"{_lease_select(connection)} order by leases.lane_ref").fetchall()
+
+
+_UNBOUND_SELECT = (
+    "select leases.lane_ref, leases.holder_ref, leases.generation, leases.expires_at, null "
+    "from leases"
+)
+_BOUND_SELECT = (
+    "select leases.lane_ref, leases.holder_ref, leases.generation, leases.expires_at, "
+    "lease_bindings.binding_json from leases "
+    "left join lease_bindings on lease_bindings.lane_ref = leases.lane_ref "
+    "and lease_bindings.generation = leases.generation"
+)
+
+
+def _lease_select(connection: sqlite3.Connection) -> str:
+    """Select each Lease with the binding recorded for its exact generation, if any."""
+    return _BOUND_SELECT if binding_table_exists(connection) else _UNBOUND_SELECT

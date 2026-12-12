@@ -15,14 +15,21 @@ SCHEMA = (
       lane_ref text primary key,
       holder_ref text not null,
       generation integer not null check (generation >= 1),
-      expires_at text not null,
-      holder_binding_json text
+      expires_at text not null
     )
     """,
 )
-_COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at", "holder_binding_json")
-# The four-column shape this schema extends; its rows read as unbound leases until migrated.
-_PREVIOUS_COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at")
+# The holder binding a mint records lives beside the Lease, keyed by its lane ref and generation,
+# so the Lease relation keeps the four columns that every earlier ETHOS reads and validates.
+BINDING_SCHEMA = """
+    create table if not exists lease_bindings (
+      lane_ref text not null,
+      generation integer not null check (generation >= 1),
+      binding_json text not null,
+      primary key (lane_ref, generation)
+    )
+    """
+_COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at")
 _LEGACY_COLUMNS = ("id", "subject", "owner", "expires_at", "payload_json")
 
 
@@ -64,23 +71,6 @@ def _legacy_lease_schema(connection: sqlite3.Connection) -> bool:
     )
 
 
-def _lease_schema_shape(connection: sqlite3.Connection, columns: tuple[str, ...]) -> bool:
-    if _column_names(connection) != columns:
-        return False
-    indexes = tuple(
-        (bool(row[2]), str(row[3]), bool(row[4]))
-        for row in connection.execute("pragma index_list(leases)")
-    )
-    if indexes != ((True, "pk", False),):
-        return False
-    return (
-        connection.execute(
-            "select 1 from sqlite_master where type = 'trigger' and tbl_name = 'leases'"
-        ).fetchone()
-        is None
-    )
-
-
 def _validate_lease_schema(connection: sqlite3.Connection) -> None:
     if _column_names(connection) != _COLUMNS:
         msg = "state_schema_lease_table_definition_mismatch"
@@ -97,10 +87,6 @@ def _validate_lease_schema(connection: sqlite3.Connection) -> None:
     ).fetchone():
         msg = "state_schema_lease_trigger_present"
         raise RuntimeError(msg)
-
-
-def _previous_lease_schema(connection: sqlite3.Connection) -> bool:
-    return _lease_schema_shape(connection, _PREVIOUS_COLUMNS)
 
 
 def read_only_state_uri(db_path: Path) -> str:
@@ -130,6 +116,17 @@ def initialize_state_connection(connection: sqlite3.Connection) -> None:
     if not _lease_table_exists(connection):
         connection.execute(SCHEMA[0])
     _validate_lease_schema(connection)
+    connection.execute(BINDING_SCHEMA)
+
+
+def binding_table_exists(connection: sqlite3.Connection) -> bool:
+    """Return whether any mint has recorded a binding table; a reader never creates one."""
+    return (
+        connection.execute(
+            "select 1 from sqlite_master where type = 'table' and name = 'lease_bindings'"
+        ).fetchone()
+        is not None
+    )
 
 
 def state_schema_state(connection: sqlite3.Connection) -> str:
@@ -139,9 +136,7 @@ def state_schema_state(connection: sqlite3.Connection) -> str:
     try:
         _validate_lease_schema(connection)
     except RuntimeError:
-        if _legacy_lease_schema(connection):
-            return "legacy"
-        return "previous" if _previous_lease_schema(connection) else "incompatible"
+        return "legacy" if _legacy_lease_schema(connection) else "incompatible"
     return "current"
 
 
@@ -202,11 +197,6 @@ def prepare_state_transition(
         connection.execute(SCHEMA[0])
         _validate_lease_schema(connection)
         return {"before": before, "after": "current", "state": "reset", "row_count": 0}
-    if before == "previous":
-        connection.execute("alter table leases add column holder_binding_json text")
-        _validate_lease_schema(connection)
-        row_count = int(connection.execute("select count(*) from leases").fetchone()[0])
-        return {"before": before, "after": "current", "state": "extended", "row_count": row_count}
     if before != "legacy":
         msg = "state_schema_migration_requires_reset"
         raise RuntimeError(msg)
@@ -270,7 +260,7 @@ def validate_current_lease_schema(connection: sqlite3.Connection) -> bool:
     """Validate an existing terminal Lease table without mutating it."""
     if not _lease_table_exists(connection):
         return False
-    if _legacy_lease_schema(connection) or _previous_lease_schema(connection):
+    if _legacy_lease_schema(connection):
         msg = "state_schema_migration_required"
         raise RuntimeError(msg)
     _validate_lease_schema(connection)

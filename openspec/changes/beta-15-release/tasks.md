@@ -46,8 +46,10 @@
       Done 2026-12-13 at `37e18e0ae`: 2 must-fix, 12 should-fix and 7 nits
       (`build/runtime/work/beta-15/review-lane-20261213.md`), each with its verdict in design
       decision 8.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done when none reports a finding on the committed head. Passed at
+      `4fc284bea` on 2026-12-13: static checks 0 findings, then 129 of 540 test files, 2168 passed
+      and 1 skipped in 472.72 s, in one host ticket.
 - [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
       every gate it runs on the committed head.
 - [x] 2.4 Write the step list of the release after this one with each step this release taught.

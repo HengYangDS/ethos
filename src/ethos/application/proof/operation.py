@@ -259,7 +259,11 @@ def _admitted_plan(
             required_gaps=plan.required_gaps or ("plan_not_admitted",),
             next_action=plan_next_action(options.gate, plan.required_gaps),
         )
-    start = full_proof_start(repo, resolution, plan) if options.full else ProofStart()
+    start = (
+        full_proof_start(repo, resolution, plan, execute=options.execute)
+        if options.full
+        else ProofStart()
+    )
     return start.refusal() or (plan, start)
 
 

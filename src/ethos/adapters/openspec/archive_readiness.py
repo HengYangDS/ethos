@@ -23,15 +23,22 @@ _SPEC_VALIDATION = ("validate", "--specs", "--strict", "--json")
 _REQUIREMENT_PATH = re.compile(r"requirements\[(\d+)\]")
 
 
-def complete_change(openspec: Mapping[str, object]) -> str:
-    """Return the one selected Change whose every task is done, or an empty name."""
+def complete_change(openspec: Mapping[str, object], *, with_tasks: bool = False) -> str:
+    """Return the one selected Change whose every task is done, or an empty name.
+
+    A Change without tasks counts as complete unless `with_tasks` asks for at least one.
+    """
     lifecycle = openspec.get("lifecycle")
     rows = lifecycle.get("changes") if isinstance(lifecycle, Mapping) else None
     if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], Mapping):
         return ""
     progress = rows[0].get("progress")
-    remaining = progress.get("remaining") if isinstance(progress, Mapping) else None
-    return str(rows[0].get("name") or "") if remaining == 0 else ""
+    counts = progress if isinstance(progress, Mapping) else {}
+    total = counts.get("total")
+    done = counts.get("remaining") == 0 and (
+        not with_tasks or (isinstance(total, int) and total > 0)
+    )
+    return str(rows[0].get("name") or "") if done else ""
 
 
 def archive_readiness_gaps(root: Path, *, change: str, tree: str) -> tuple[str, ...]:

@@ -110,6 +110,8 @@ def test_formed_starter_evolution_requires_the_version_source(
 
     assert report["verdict"] == "block"
     assert report["required_gaps"] == ["starter_evolution_version_source_missing"]
+    assert report["patch"] == ""
+    assert 'version = "0.1.0-alpha.0"' in (repo / "pyproject.toml").read_text()
 
 
 def test_formed_starter_evolution_reports_conflicting_authorship(

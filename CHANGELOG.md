@@ -205,6 +205,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `ethos adopt` repeats `VERSION` in the generated `pyproject.toml` and writes `uv.lock`, locked
   offline with the product's own interpreter, so a new repository no longer reports the
   `version-source` and `module-lock` gaps that `ethos status` now blocks on.
+- 0.2.0-beta.15 upgrades from 0.2.0-beta.14 and 0.2.0-beta.12. `ethos lane upgrade-from` reads 15
+  subjects on the releasing host: 14 pin 0.2.0-beta.14, 13 of them selecting it and one a
+  development build of it, and 1 pins and selects 0.2.0-beta.12; 6 consumer records could not be
+  read and name no release. The release binding records the two it upgrades from under
+  `[release.upgrade_from]` as `attested-main`. The release keeps result schema 3.
 
 ### Security
 

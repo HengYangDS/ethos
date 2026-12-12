@@ -224,6 +224,8 @@ def apply_payload_budget(result: EthosResult, *, root: Path | Callable[[], Path]
         "failing": failing,
         "passing_count": len(checks) - len(failing),
         "omitted_failing": 0,
+        "required_gaps_total": len(result.required_gaps),
+        "omitted_gaps": 0,
         "partial": partial,
         "moved": moved,
     }

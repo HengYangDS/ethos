@@ -79,5 +79,6 @@ verdict.
 - Payload budget → `status` is bounded at 16 KiB. A repository with many reported gaps (dmgr 197,
   di-effect 356) exceeds it, so `bound.partial` names `paradigm` and the inline entry keeps only
   its scalar fields: the verdict and the next action. Both gap lists stay in the digest-bound
-  detail artifact, and a required gap is never lost, because it also sits in the top-level
-  `required_gaps`, which the budget never moves.
+  detail artifact. Required gaps go too when the top-level list is what crosses the budget: the
+  inline payload keeps at least half of them and reports `bound.required_gaps_total` and
+  `bound.omitted_gaps`, so the count is never lost, and the artifact holds every one.

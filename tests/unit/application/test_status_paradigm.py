@@ -100,6 +100,34 @@ def test_a_bounded_status_keeps_the_paradigm_gaps_reachable(tmp_path: Path) -> N
     assert full["data"]["paradigm"]["required_gaps"] == large
 
 
+def test_a_bounded_status_names_how_many_required_gaps_it_left_out(tmp_path: Path) -> None:
+    """A large top-level gap list is halved inline, and the counts and the artifact keep every gap.
+
+    This change feeds every paradigm required gap into `required_gaps`, so a tree with several
+    hundred of them meets the budget with the gap list as the last thing to give up. The inline
+    payload then holds half; `bound` reports the total and the omitted count, and the detail
+    artifact holds all of them (whole-patch review of 53b07691f, finding 1).
+    """
+    large = tuple(f"{_REQUIRED.rsplit(':', 1)[0]}:file{index}.md" for index in range(400))
+    result = EthosResult.model_validate(
+        {
+            "command": "status",
+            "verdict": "block",
+            "state": "blocked",
+            "required_gaps": large,
+            "data": {},
+        }
+    )
+    bounded = apply_payload_budget(result, root=tmp_path)
+
+    assert 0 < len(bounded.required_gaps) < len(large)
+    assert bounded.bound is not None
+    assert bounded.bound["required_gaps_total"] == len(large)
+    assert bounded.bound["omitted_gaps"] == len(large) - len(bounded.required_gaps)
+    full = expand_result(json.loads(bounded.to_json()))
+    assert list(full["required_gaps"]) == list(large)
+
+
 def test_a_valid_profile_outside_git_is_still_governed(tmp_path: Path) -> None:
     """A declared profile claims the paradigm, so its missing carriers are required gaps."""
     claimed = tmp_path / "claimed"

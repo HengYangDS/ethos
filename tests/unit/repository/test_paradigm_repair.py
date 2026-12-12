@@ -201,6 +201,31 @@ _REPAIRS = {
             "# Page\n"
         ),
     ),
+    # A nested key that happens to be named state belongs to its parent and is left alone.
+    "state-nested-key": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: reference\nrelations:\n  state: active\n"
+            "state: active\n---\n\n# Page\n\nStatus: active.\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nrelations:\n  state: active\n"
+            "state: canonical\n---\n\n# Page\n\nStatus: canonical.\n"
+        ),
+    ),
+    # A block scalar owns its body, so removing the key removes the body with it.
+    "relation-departed-block-scalar": (
+        _PAGE,
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations:\n  canonical_for: |\n    a scope\n    and its reason\n"
+            "  current_owner: sample:page\n---\n\n# Page\n"
+        ),
+        (
+            "---\nsubject: sample:page\nrole: reference\nstate: canonical\n"
+            "relations:\n  current_owner: sample:page\n---\n\n# Page\n"
+        ),
+    ),
     # Beside another relation, only the retired line goes and the rest stays as written.
     "relation-departed-beside": (
         _PAGE,

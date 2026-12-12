@@ -43,6 +43,19 @@ required observation does not pass. Hosted CI is a separate post-publication
 observation, not an in-flight pipeline waiting on itself. Read the declaration
 for current membership instead of copying gate lists here.
 
+## The Start Of A Full Proof
+
+A full proof reads three things where its plan is admitted, before its first gate. When a planned
+gate runs the generated-artifacts provider, the proof applies that provider's policy to the root: an
+executed proof refuses with the policy's own gaps and runs no gate, and a preview reports the gaps
+in a note without adding them to its own, because `ethos land` reads a full proof's preview and
+refuses on its gaps. A work lane's valid Lease that ends before `timeout.admission_seconds` plus the
+longest deadline among the planned gates is noted, because a proof that outlives its Lease is not
+attested. A bound Change with tasks, all done, and not archived is noted, because an archive made
+after the proof needs a proof of its own. No note changes the verdict, state or gaps. A preview
+whose only gap is `full_proof_requires_execute` names, in this order, the residue's removal, the
+Lease renewal or the Change's archive as its next action.
+
 ## Lane Footprint
 
 An executed proof observes its lane before its first gate and after its last, and reports the

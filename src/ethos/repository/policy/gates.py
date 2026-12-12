@@ -40,6 +40,8 @@ from ethos.repository.profile import SourceContract
 
 _PACKAGED_GATE_DECLARATION = load_gate_registry_declaration()
 _NATIVE_DEPENDENCY_AUDIT_COMMAND = ("python", "-m", "nox", "-s", "vulnerabilities")
+# The execution identity of a gate that runs providers names them after this word.
+_PROVIDED = "provider"
 
 
 @dataclass(frozen=True, slots=True)
@@ -456,7 +458,12 @@ def _execution_gate(gate: Gate, purpose: AcceptancePurpose) -> Gate:
 
 
 def gate_execution_identity(gate: Gate) -> tuple[str, ...]:
-    return canonical_gate_command(gate.command) if gate.command else ("provider", *gate.providers)
+    return canonical_gate_command(gate.command) if gate.command else (_PROVIDED, *gate.providers)
+
+
+def identity_providers(identity: tuple[str, ...]) -> tuple[str, ...]:
+    """Return the providers that an execution identity runs, none for a declared command."""
+    return identity[1:] if identity[:1] == (_PROVIDED,) else ()
 
 
 def gate_policy_fields(gate: Gate, sources: tuple[tuple[str, str], ...] = ()) -> dict[str, object]:

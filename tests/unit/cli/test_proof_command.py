@@ -14,6 +14,7 @@ import ethos.surface.cli.catalog as proof_cli
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import CurrentScope
 from ethos.adapters.gates.proof_slot import SlotAdmission
+from ethos.application.proof.start import ProofStart
 from ethos.contracts.operations.prove import ProofRequest
 from ethos.contracts.outcome import Outcome
 from ethos.contracts.outcome import OutcomeError
@@ -140,6 +141,7 @@ def _arrange(
     monkeypatch.setattr(
         proof_operation, "run_plan_checks", lambda **_kwargs: (list(checks or (_check(),)), runs_ok)
     )
+    monkeypatch.setattr(proof_operation, "full_proof_start", lambda *_args, **_kwargs: ProofStart())
     monkeypatch.setattr(proof_cli, "emit", lambda result, **_kwargs: emitted.append(result))
     return repo, emitted
 
@@ -475,6 +477,7 @@ def test_prove_compiles_one_shared_repository_and_openspec_context(
 
     monkeypatch.setattr(proof_operation, "proof_plan", compile_plan)
     monkeypatch.setattr(proof_operation, "run_plan_checks", lambda **_kwargs: ([_check()], True))
+    monkeypatch.setattr(proof_operation, "full_proof_start", lambda *_args, **_kwargs: ProofStart())
     monkeypatch.setattr(proof_cli, "emit", lambda result, **_kwargs: emitted.append(result))
 
     _prove(_options(full=True), root=tmp_path, json_output=True)

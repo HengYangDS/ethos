@@ -17,6 +17,7 @@ from ethos.adapters.mutation.lane_lifecycle.change_overlay import lifecycle_repo
 from ethos.adapters.mutation.remediation.guidance import archive_recovery_command
 from ethos.adapters.openspec.archive_projection import normalize_projected_specs
 from ethos.adapters.openspec.archive_readiness import archive_readiness_gaps
+from ethos.adapters.openspec.archive_readiness import complete_change
 from ethos.adapters.openspec.lifecycle.archive_binding import collision_preservation_path
 from ethos.adapters.openspec.lifecycle.archive_transition import archive_postimage
 from ethos.adapters.repo.commit.admission import commit_subject_gap
@@ -334,20 +335,8 @@ def _archive_readiness(resolution: CurrentResolution, change: str) -> list[str]:
     gaps = list(resolution.required_gaps)
     if resolution.commitment is None and not gaps:
         gaps.append(f"commitment_invalid:{change}")
-    lifecycle = resolution.openspec.get("lifecycle")
-    if isinstance(lifecycle, dict):
-        rows = lifecycle.get("changes", [])
-        complete = (
-            isinstance(rows, list)
-            and len(rows) == 1
-            and isinstance(rows[0], dict)
-            and rows[0].get("name") == change
-            and isinstance(rows[0].get("progress"), dict)
-            and rows[0]["progress"].get("remaining") == 0
-        )
-        if not complete:
-            gaps.append(f"openspec_change_incomplete:{change}")
-    elif not gaps:
+    observed = isinstance(resolution.openspec.get("lifecycle"), dict)
+    if (observed or not gaps) and complete_change(resolution.openspec) != change:
         gaps.append(f"openspec_change_incomplete:{change}")
     return list(dict.fromkeys(gaps))
 

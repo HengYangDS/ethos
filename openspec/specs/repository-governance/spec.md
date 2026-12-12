@@ -7627,3 +7627,14 @@ reviewed content.
 - **WHEN** the path a receipt names for the index is a symlink, not a regular file, or owned by
   another user
 - **THEN** admission refuses with `retirement_index_unsafe` or `retirement_content_owner_mismatch`
+
+### Requirement: Starter composition names its interpreter
+
+The starter's package-manager steps SHALL name the interpreter that runs the product rather
+than discovering one on the host.
+
+#### Scenario: A host offers no interpreter to discover
+
+- **WHEN** the Python library starter is composed where no Python is discoverable
+- **THEN** the composition writes the starter's lock with the interpreter that runs the product
+- **AND** no formation gap is reported

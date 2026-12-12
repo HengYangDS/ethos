@@ -46,15 +46,21 @@
   or `canonical_for`; the one verified retained original keeps its captured `superseded` bytes and
   its taxonomy row, because a rewrite would contradict its Git origin and the row must agree with
   the page.
-- [ ] 4.2 Prove the migrated tree's docs: `docs_health_report` reports no `invalid_state` and no
+- [x] 4.2 Prove the migrated tree's docs: `docs_health_report` reports no `invalid_state` and no
   departing value, `design_integrity_report` passes, and `repository_paradigm_report` reports no
   departing gap. Verify: the three reports run on this tree, and the full gate set passes.
+  Evidence (head `ea595312f`): docs health `pass`, design integrity `pass`, paradigm report `pass`
+  with empty `required_gaps` and `reported_gaps`, `audit_for_root` `pass`; the full gate set is
+  recorded under 5.1.
 
 ## 5. Verification
 
-- [ ] 5.1 Run the Change's static checks on its head: formatting, lint, `openspec validate --strict`,
+- [x] 5.1 Run the Change's static checks on its head: formatting, lint, `openspec validate --strict`,
   the fast gate batch and the affected test modules. Verify: every command exits zero and the gate
-  reports record `pass`.
+  reports record `pass`. Evidence (head `ea595312f`): `nox -s lint` successful (1151 files
+  formatted), `mise run check` `passed` with no changed paths, `openspec validate --strict` valid,
+  `ty` gate report empty, `tests/architecture` 333 passed, `tests/unit/repository`
+  `tests/unit/contracts` `tests/unit/governance` 1542 passed, and the host gate batch `pass`.
 
 ## Workflow follow-up
 

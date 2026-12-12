@@ -85,14 +85,46 @@ def test_a_marked_case_reads_the_host():
 """
 
 
+# Started the way an asynchronous job of a shell without job control is: both interrupts ignored,
+# an ignore that survives the exec into pytest and from there into every worker.
+_IGNORING_START = (
+    "import os, signal, sys\n"
+    "for signum in (signal.SIGINT, signal.SIGTERM):\n"
+    "    signal.signal(signum, signal.SIG_IGN)\n"
+    "os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
+)
+_DISPOSITIONS = """\
+import signal
+
+
+def test_the_case_sees_an_interactive_start():
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+"""
+
+
 def _run_native_pytest(
-    tmp_path: Path, case: Path, *, workers: int = 0
+    tmp_path: Path,
+    case: Path,
+    *,
+    workers: int = 0,
+    suite: bool = False,
+    launch: tuple[str, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
-    """Run isolated cases under ETHOS's own pytest carrier."""
+    """Run isolated cases under ETHOS's own pytest carrier.
+
+    `suite` loads this repository's own `conftest.py` as a plugin, as the suite's cases see it;
+    `launch` is the interpreter arguments placed before `-m pytest`.
+    """
+    if suite:
+        (tmp_path / "conftest.py").write_text(
+            'pytest_plugins = ["tests.conftest"]\n', encoding="utf-8"
+        )
     return run_command(
         tmp_path,
         (
             sys.executable,
+            *launch,
             "-m",
             "pytest",
             "-c",
@@ -105,12 +137,13 @@ def _run_native_pytest(
             "-q",
             str(case),
         ),
-        timeout=60,
+        timeout=120,
+        env={"PYTHONPATH": str(ROOT)} if suite else None,
         remove_env=(
             "PYTEST_ADDOPTS",
             "PYTEST_XDIST_WORKER",
             "PYTEST_XDIST_AUTO_NUM_WORKERS",
-            "PYTHONPATH",
+            *(() if suite else ("PYTHONPATH",)),
         ),
     )
 
@@ -315,28 +348,24 @@ def test_the_marker_is_the_only_difference_from_the_stub(tmp_path: Path) -> None
     run in one session so the marker is the only difference between them, and the session loads
     this repository's own `conftest.py`, without which neither case would reach the fixture.
     """
-    (tmp_path / "conftest.py").write_text('pytest_plugins = ["tests.conftest"]\n', encoding="utf-8")
     case = tmp_path / "test_marker.py"
     case.write_text(_MARKED_LISTING, encoding="utf-8")
-    result = run_command(
-        tmp_path,
-        (
-            sys.executable,
-            "-m",
-            "pytest",
-            "-c",
-            str(PYTEST_CONFIG),
-            f"--rootdir={tmp_path}",
-            f"--basetemp={tmp_path / 'owned-temp'}",
-            "-o",
-            f"cache_dir={tmp_path / 'cache'}",
-            "--numprocesses=0",
-            "-q",
-            str(case),
-        ),
-        timeout=120,
-        env={"PYTHONPATH": str(ROOT)},
-        remove_env=("PYTEST_ADDOPTS", "PYTEST_XDIST_WORKER", "PYTEST_XDIST_AUTO_NUM_WORKERS"),
+    result = _run_native_pytest(tmp_path, case, suite=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_a_run_started_with_interrupts_ignored_delivers_them_to_its_cases(tmp_path: Path) -> None:
+    """The suite resets an inherited ignore, so a case's verdict does not depend on its start.
+
+    Without the reset, the cases that deliver `SIGINT` to their own process see it discarded when
+    the run is an asynchronous job of a non-interactive shell. One worker, the path the gate
+    takes: the controller resets the ignore before xdist starts it, so the worker inherits the
+    default and its interpreter installs `default_int_handler`.
+    """
+    case = tmp_path / "test_dispositions.py"
+    case.write_text(_DISPOSITIONS, encoding="utf-8")
+    result = _run_native_pytest(
+        tmp_path, case, workers=1, suite=True, launch=("-c", _IGNORING_START)
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

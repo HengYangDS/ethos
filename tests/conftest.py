@@ -18,6 +18,7 @@ probes as well as the public adapter, so background requests cannot delay exit.
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -71,7 +72,7 @@ def _no_command_output(
 
 # What every case and its children inherit, set once before xdist starts its workers: hidden Git
 # configuration with the isolation entries, no prompt, bytecode only under a named prefix,
-# absolute tool supplies and no inherited actor.
+# absolute tool supplies, no inherited actor and the interrupt dispositions of an interactive start.
 for _name in [
     key for key in os.environ if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
 ]:
@@ -87,6 +88,16 @@ os.environ.update(
     }
 )
 os.environ.pop("ETHOS_ACTOR", None)
+# An asynchronous job of a shell without job control starts with SIGINT ignored, and an ignore
+# survives exec into every worker. The product honours it, so the cases that deliver SIGINT or
+# SIGTERM would see it discarded. Only an ignore is reset; the workers then inherit the default and
+# their interpreters install `default_int_handler` themselves.
+for _signum, _handler in (
+    (signal.SIGINT, signal.default_int_handler),
+    (signal.SIGTERM, signal.SIG_DFL),
+):
+    if signal.getsignal(_signum) is signal.SIG_IGN:
+        signal.signal(_signum, _handler)
 if _cache := os.environ.get("UV_CACHE_DIR"):
     os.environ["UV_CACHE_DIR"] = str((_REPO_ROOT / _cache).resolve())
 if "ETHOS_NODE_PACKAGE_SUPPLY" not in os.environ:

@@ -23,6 +23,16 @@ if TYPE_CHECKING:
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
 
 
+class UndeclaredMeasureError(ValueError):
+    """A `Language` names a measure `MEASURES` does not hold.
+
+    `Language.measure` is a validated literal, and `model_copy(update=...)` reaches past it. The
+    message is written as the repair `code_size_gaps` reports, so it names the declaration; the
+    generic `ValueError` gap tells the reader to make a file readable, which a readable file cannot
+    act on (review of 4bd4d1d34..c198230e0).
+    """
+
+
 def code_size_gaps(
     paradigm: RepositoryParadigm,
     root: Path,
@@ -48,6 +58,9 @@ def code_size_gaps(
                 _check_readable(language, source)
                 continue
             effective = effective_lines(language, source)
+        except UndeclaredMeasureError as error:
+            gaps.append(ParadigmGap("code-size", path, str(error)))
+            continue
         except OSError, UnicodeError, SyntaxError, ValueError:
             gaps.append(ParadigmGap("code-size", path, unreadable))
             continue
@@ -93,9 +106,12 @@ def _measure(
     try:
         return MEASURES[language.measure]
     except KeyError:
-        raise ValueError(
-            f"measure {language.measure!r} is not one of {', '.join(sorted(MEASURES))}"
-        ) from None
+        valid = ", ".join(sorted(MEASURES))
+        message = (
+            f"declare {language.id}'s measure as one of {valid} in the paradigm's declaration, "
+            f"in place of {language.measure!r}"
+        )
+        raise UndeclaredMeasureError(message) from None
 
 
 # Each measure the declaration admits (`Language.measure`), as (check, count): the check raises

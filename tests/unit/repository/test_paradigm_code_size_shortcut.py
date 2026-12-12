@@ -114,21 +114,40 @@ def test_a_lexer_file_under_the_ceiling_passes(
     assert measured == []
 
 
-def test_an_undeclared_measure_is_a_gap_rather_than_an_abort(tmp_path: Path) -> None:
-    """A measure name outside the table is refused as a gap, not left to escape as a KeyError.
+def test_an_undeclared_measure_is_a_gap_that_names_the_declaration(tmp_path: Path) -> None:
+    """A measure name outside the table is a gap whose repair is the declaration, not the file.
 
     `Language.measure` is a validated literal, but `model_copy(update=...)` reaches past it, so an
-    undeclared name is reachable; `code_size_gaps` turns `ValueError` into a gap and would let a
-    bare `KeyError` abort the whole report (review of bc1463227..cba7b2461).
+    undeclared name is reachable; `code_size_gaps` turns `ValueError` into a readability gap, whose
+    repair asks for a file that is already readable and so is never carried out, so the detail
+    needs its own exception (reviews of bc1463227..cba7b2461 and 4bd4d1d34..c198230e0). The source
+    is valid Python, so a lost `model_copy` update gives no gap at all and this stays on the
+    `_measure` path.
     """
     paradigm = load_repository_paradigm()
     unknown = Language(id="go", suffixes=(".go",), measure="python-syntax")
     broken = unknown.model_copy(update={"measure": "no-such-measure"})
     declared = paradigm.model_copy(update={"language": (broken,)})
     (tmp_path / _GO).parent.mkdir(parents=True)
-    (tmp_path / _GO).write_text("var v = 1\n", encoding="utf-8")
-    gaps = code_size_gaps(declared, tmp_path, (_GO,), _CEILING)
-    assert [gap.carrier for gap in gaps] == [_GO]
+    (tmp_path / _GO).write_text(python_lines(1), encoding="utf-8")
+    (gap,) = code_size_gaps(declared, tmp_path, (_GO,), _CEILING)
+    assert gap.carrier == _GO
+    assert "readable" not in gap.repair
+    assert "'no-such-measure'" in gap.repair
+    assert "python-syntax" in gap.repair
+
+
+def test_unreadable_source_keeps_the_readable_repair(tmp_path: Path) -> None:
+    """The declaration repair is for an undeclared measure only; unreadable source keeps its own.
+
+    A wrong declaration must not read as an unreadable file, and an unreadable file must not read
+    as a wrong declaration.
+    """
+    (tmp_path / _MODULE).parent.mkdir(parents=True)
+    (tmp_path / _MODULE).write_text("def invalid(\n", encoding="utf-8")
+    (gap,) = code_size_gaps(load_repository_paradigm(), tmp_path, (_MODULE,), _CEILING)
+    expected = f"make {_MODULE} readable UTF-8 python source so it can be measured"
+    assert gap.repair == expected
 
 
 def test_a_lexer_the_measure_cannot_load_is_reported_at_any_size(tmp_path: Path) -> None:

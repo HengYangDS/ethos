@@ -1,5 +1,6 @@
 """A release publishes every declared platform and refuses an undeclared one."""
 
+import re
 import shlex
 from pathlib import Path
 
@@ -50,3 +51,19 @@ def test_the_workflow_reads_one_declaration_of_the_release_legs():
     assert "--expect-head ${{ inputs.release_head }}" in step
     words = shlex.split(step)
     assert release_assets.declared_hosts(words[words.index("--hosts") + 1]) == declared
+
+
+def test_every_step_that_runs_the_assembler_satisfies_its_command_line():
+    """A step that drops a required option fails here, not when a tag is published."""
+    jobs = yaml.safe_load((_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    runs = {
+        name: step["run"]
+        for name, job in jobs.items()
+        for step in job.get("steps", ())
+        if "release_assets.py" in step.get("run", "")
+    }
+    assert set(runs) == {"release-publish", "rehearsal-assets"}
+    for name, run in runs.items():
+        words = shlex.split(re.sub(r"\$\{\{[^}]*\}\}", "expression", run))
+        arguments = words[words.index("tools/ci/delivery/release_assets.py") + 1 :]
+        assert release_assets.parser().parse_args(arguments).version_file == Path("VERSION"), name

@@ -330,9 +330,9 @@ Failure of any question means the entity is not admitted.
 Documentation follows reader purpose and semantic ownership; the [Docs Registry](docs-registry.md)
 owns its entrypoints, directory routes, vocabularies and Decision Records, and the repository
 paradigm declares the vocabularies' values. Evidence survives only with a producer, consumer, exact
-binding and retention lifecycle. Attestations retain results while a reader can
-still select them, custody retains the files they bind until release, Git retains history, and
-current owners retain still-valid obligations.
+binding and retention lifecycle. Attestations retain results while a reader can still select them,
+custody retains the files they bind until release, Git retains history, and current owners retain
+still-valid obligations.
 
 [Module Layout Rules](../../rules/module-layout.md) own physical source shape. Each quality property
 has one executable owner, using native tools where they suffice. Documentation explains contracts

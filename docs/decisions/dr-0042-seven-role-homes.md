@@ -12,8 +12,8 @@ relations:
 
 # DR-0042: The First Level of Every Documentation Home Is One of Seven Role Homes
 
-Purpose: record the owner's decision of 2026-12-10 on the names at the first level of a governed
-repository's documentation home, what it adds to DR-0027, and when a check reads it.
+Purpose: record the owner's decision of 2026-12-10 on the directories at the first level of a
+governed repository's documentation home, what it adds to DR-0027, and when a check reads it.
 
 See also: [DR-0027: Common semantic structure](dr-0027-common-semantic-structure.md), [DR-0011:
 Documentation portability](dr-0011-documentation-portability.md) and the
@@ -30,19 +30,34 @@ The owner asked on 2026-11-23 that the documentation of every governed repositor
 paradigm, provided by ETHOS as the common base. The documentation plan of 2026-12-09 put the one
 question that this left open: fix the first-level names across the fleet, or keep free names with
 the role carried only in each page's front matter, or fix the names for new repositories only. With
-it, the plan gave the measured count of pages that fixed names would move. In ETHOS, four pages sit
-outside the names chosen: `_meta` 1, `concepts` 1 and `history` 2. The census of the other governed
-repositories is a local document, so this record states no figure for another repository.
+it, the plan gave the measured count of pages that fixed names would move. In ETHOS at 33fadb0ca,
+four pages sit in first-level directories outside the names chosen: `_meta` 1, `concepts` 1 and
+`history` 2. The census of the other governed repositories is a local document, so this record
+states no figure for another repository.
+
+DR-0027 rejected a closed vocabulary of planes, one table that would name every root and second
+level, for three reasons. The direction design whose text the three review seats signed on
+2026-11-15 answers them for the first level of a documentation home, and this decision rests on its
+answers. The role stays declared in each page, and the check compares a page's first-level
+directory with the home of its role, so a path does not stand for meaning. A directory that holds
+pages of two kinds splits by each page's role, so no mixture needs a kind of its own. The
+contract's three questions are met: no carrier fixed where a role's pages live, without one a role
+could not be shown to have one home across repositories, and the paradigm owns the names while the
+roles stand. Every level below the first stays the repository's.
 
 ## Decision
 
-- **Seven role homes.** The first level of the documentation home of every governed repository is
-  a set of role homes named `governance`, `architecture`, `reference`, `guides`, `decisions`,
-  `research` and `plans`. The paradigm's `[documents]` table declares them as `role_homes`.
+- **Seven role homes.** The first-level directories of the documentation home of every governed
+  repository are role homes named `governance`, `architecture`, `reference`, `guides`,
+  `decisions`, `research` and `plans`. The paradigm's `[documents]` table declares them as
+  `role_homes`.
+- **Files at the root and the taxonomy keep their places.** A file directly in the documentation
+  home, such as its index or a normative source that DR-0027 admits there, stays where it is. The
+  taxonomy, whose path under `_meta` the tool fixes, follows DR-0027's design.
 - **Subjects stay below.** Below a role home, a repository keeps its own subjects, their names and
   their number, as DR-0027 states for a layout.
-- **No home is required to exist.** DR-0027's first limit holds: a role without documents has no
-  home directory.
+- **No home is required to exist.** DR-0027's first limit holds: no rule requires a directory to
+  exist, so a repository has a role home only where it has pages for it.
 
 ## Alternatives Rejected
 
@@ -60,8 +75,8 @@ repositories is a local document, so this record states no figure for another re
   0.2.0. It brings the table from each document role to its home; this record does not decide
   that table.
 - Each repository moves its own pages in its own lane, ETHOS included.
-- DR-0027 stays in force; this record adds to its two passages that keep a layout's names with
-  each repository, and they are marked.
+- DR-0027 stays in force. This record adds to its passages that keep a layout's names with each
+  repository and to its rejection of a closed vocabulary of planes, and each is marked.
 
 ## Evidence and Revisit
 

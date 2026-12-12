@@ -39,6 +39,7 @@ entry_documents = [
   "ACCESSIBILITY.md",
   "AGENTS.md",
   "CHANGELOG.md",
+  "CITATION.cff",
   "CODE_OF_CONDUCT.md",
   "CONTRIBUTING.md",
   "LICENSE",

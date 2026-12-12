@@ -63,7 +63,10 @@ def _generated_tree_gap(outputs: dict[str, str], foundation: dict[str, str]) -> 
     return "", ""
 
 
-# The command that writes the Python module's lock, which the starter runs and evolution names.
+# The command that writes the Python module's lock, as evolution names it for the adopter to run
+# in its own environment, where uv finds the project's interpreter. Formation runs it inside the
+# product, offline, apart from ambient settings and with the product's interpreter named
+# (`_align_version_source`); that path would mean nothing on the adopter's host.
 LOCK_COMMAND = ("uv", "lock")
 
 

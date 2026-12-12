@@ -65,11 +65,7 @@ def _generated_tree_gap(outputs: dict[str, str], foundation: dict[str, str]) -> 
 
 def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, str]:
     """Run only the locked native uv initializer with fixed inert flags."""
-    command = (
-        sys.executable,
-        *PYTHON_FLAGS,
-        "-m",
-        "uv",
+    arguments = (
         "init",
         "--lib",
         "--name",
@@ -90,10 +86,19 @@ def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, s
         "3.12",
         ".",
     )
+    return _run_uv(candidate, arguments, "starter_generator_exit_nonzero")
+
+
+def _run_uv(candidate: Path, arguments: tuple[str, ...], failed: str) -> tuple[str, str]:
+    """Run the locked uv in the candidate, apart from ambient uv settings; a failure is a gap.
+
+    A process that cannot start or that times out is a composition gap like a nonzero exit: the
+    lock step once let both escape adoption (independent review of b0a735de6..27add0225, F3).
+    """
     try:
         result = run_command(
             candidate,
-            command,
+            (sys.executable, *PYTHON_FLAGS, "-m", "uv", *arguments),
             timeout=seconds("tool"),
             env={"UV_NO_CACHE": "1"},
             remove_env=("VIRTUAL_ENV",),
@@ -102,9 +107,7 @@ def _run_python_library_generator(candidate: Path, purpose: str) -> tuple[str, s
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         return "formation_starter_generation_failed", str(error)
     if result.returncode:
-        return "formation_starter_generation_failed", (
-            result.stderr.strip() or "starter_generator_exit_nonzero"
-        )
+        return "formation_starter_generation_failed", result.stderr.strip() or failed
     return "", ""
 
 
@@ -132,28 +135,11 @@ def _align_version_source(candidate: Path) -> tuple[str, str]:
     if detail:
         return "formation_starter_generation_failed", detail
     manifest.write_text(aligned, encoding="utf-8", newline="\n")
-    locking = run_command(
+    return _run_uv(
         candidate,
-        (
-            sys.executable,
-            *PYTHON_FLAGS,
-            "-m",
-            "uv",
-            "lock",
-            "--offline",
-            "--no-python-downloads",
-            "--no-config",
-        ),
-        timeout=seconds("tool"),
-        env={"UV_NO_CACHE": "1"},
-        remove_env=("VIRTUAL_ENV",),
-        remove_env_prefixes=("UV_",),
+        ("lock", "--offline", "--no-python-downloads", "--no-config"),
+        "starter_lock_exit_nonzero",
     )
-    if locking.returncode:
-        return "formation_starter_generation_failed", (
-            locking.stderr.strip() or "starter_lock_exit_nonzero"
-        )
-    return "", ""
 
 
 def _manifest_repeating(manifest: Path, version: str) -> tuple[str, str]:
@@ -175,7 +161,9 @@ def _manifest_repeating(manifest: Path, version: str) -> tuple[str, str]:
         elif in_project and re.fullmatch(r'version = "[^"]*"', stripped):
             lines[index] = f'version = "{version}"\n'
             return "", "".join(lines)
-    return unversioned, ""
+    # tomllib read a version that no line holds in the form uv writes (independent review of
+    # b0a735de6..27add0225, F6): name the form, not a missing version.
+    return 'the generated manifest\'s [project] version line is not in the form version = "…"', ""
 
 
 def _candidate_outputs(candidate: Path) -> tuple[dict[str, str], str, str]:

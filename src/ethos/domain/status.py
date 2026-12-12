@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class ParadigmInputs:
-    """The four repository facts the paradigm report takes beside its tracked paths.
+    """The three repository facts the paradigm report takes beside its tracked paths.
 
     One derivation for every caller: `audit_for_root` passes these to `governance_audit` and
     `status` builds the report with them, so an input later added for one caller cannot be

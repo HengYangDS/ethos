@@ -35,35 +35,55 @@ _LAYOUT = frozenset(
     }
 )
 _CLOSERS = frozenset({")", "]", "}"})
+type _Position = tuple[int, int]
 
 
-def _without_string_expressions(source: str, tree: ast.AST) -> str:
-    """Mask exact AST byte spans, preserving line structure and neighboring code."""
-    lines = [bytearray(line.encode("utf-8")) for line in io.StringIO(source)]
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Expr)
-            and isinstance(node.value, ast.Constant)
-            and isinstance(node.value.value, str)
-        ):
-            end = node.end_lineno or node.lineno
-            for row in range(node.lineno, end + 1):
-                line = lines[row - 1]
-                first = node.col_offset if row == node.lineno else 0
-                last = node.end_col_offset if row == end else len(line.rstrip(b"\r\n"))
-                line[first:last] = b" " * (len(line[first:last]))
-    return b"".join(lines).decode("utf-8")
+def _string_expressions(source: str, tree: ast.AST) -> list[tuple[_Position, _Position]]:
+    """The tokenize start and end of every standalone string expression, in source order.
+
+    The tree counts columns in UTF-8 bytes and tokenize in characters, so each column is read back
+    through its line's bytes.
+    """
+    lines = io.StringIO(source).readlines()
+
+    def column(row: int, offset: int) -> int:
+        return len(lines[row - 1].encode("utf-8")[:offset].decode("utf-8"))
+
+    return sorted(
+        (
+            (node.lineno, column(node.lineno, node.col_offset)),
+            (
+                node.end_lineno or node.lineno,
+                column(node.end_lineno or node.lineno, node.end_col_offset or 0),
+            ),
+        )
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Expr)
+        and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, str)
+    )
 
 
 def _code_tokens(source: str) -> list[tokenize.TokenInfo]:
-    """Tokens that are code: no comment, layout, standalone string or statement semicolon."""
+    """Tokens that are code: no comment, layout, standalone string or statement semicolon.
+
+    The source is tokenized as it is and the standalone strings are left out by their position.
+    Blanking them in the text instead broke the indentation of a statement that followed one on
+    its line, so valid Python such as `"doc"; b = 2` after an indented block raised
+    `IndentationError` (independent review of b0a735de6..27add0225, F4).
+    """
     source = io.StringIO(source, newline=None).read()
-    masked = _without_string_expressions(source, ast.parse(source))
-    return [
-        token
-        for token in tokenize.generate_tokens(io.StringIO(masked).readline)
-        if token.type not in _LAYOUT and not (token.type == tokenize.OP and token.string == ";")
-    ]
+    spans = _string_expressions(source, ast.parse(source))
+    kept: list[tokenize.TokenInfo] = []
+    index = 0
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        while index < len(spans) and spans[index][1] <= token.start:
+            index += 1
+        inside = index < len(spans) and spans[index][0] <= token.start
+        semicolon = token.type == tokenize.OP and token.string == ";"
+        if not inside and not semicolon and token.type not in _LAYOUT:
+            kept.append(token)
+    return kept
 
 
 @lru_cache(maxsize=4_096)

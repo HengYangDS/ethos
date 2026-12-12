@@ -213,7 +213,6 @@
   "src/ethos/domain/source_budget/measurement.py::_carrier": 18,
   "src/ethos/domain/source_budget/measurement.py::_cross_check": 20,
   "src/ethos/domain/source_budget/measurement.py::_measure": 38,
-  "src/ethos/measure.py::_without_string_expressions": 17,
   "src/ethos/repository/audit.py::repository_audit": 23,
   "src/ethos/repository/openspec/audit.py::accepted_spec_root_gaps": 17,
   "src/ethos/repository/openspec/audit.py::compile_governed_branch_intent_report": 17,

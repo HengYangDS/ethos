@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import CurrentScope
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
 from ethos.adapters.admission.ref_move_policy import first_accepted_branch_step
@@ -100,15 +101,21 @@ def _required_gaps(report: Mapping[str, object]) -> tuple[str, ...]:
     return tuple(string_sequence(report.get("required_gaps")))
 
 
-def _closing_repair(closeout: str, paradigm: Mapping[str, object]) -> str:
-    """The closeout's repair, else the paradigm's when its gaps alone block status.
+def _closing_repair(
+    closeout: str, paradigm: Mapping[str, object], resolution: CurrentResolution | None
+) -> str:
+    """The closeout's repair, else the paradigm's when no Change selection blocks before it.
 
     A required paradigm gap blocks status, so status names the paradigm's repair; without it a
     status blocked only by the paradigm had no next step (2026-12-11, a repository whose closeout
-    renamed its legacy refs and whose table still declares them).
+    renamed its legacy refs and whose table still declares them). A lane whose Change selection
+    blocks keeps that selection's step: the repair applies through prewrite, which needs the very
+    selection (independent review of b0a735de6..27add0225, F1).
     """
     if closeout:
         return closeout
+    if resolution is not None and resolution.verdict != "pass":
+        return ""
     return str(paradigm.get("next_action") or "") if _required_gaps(paradigm) else ""
 
 
@@ -246,7 +253,9 @@ def inspect_status(root: Path, request: StatusRequest) -> EthosResult:
             owned = owned.combine(Outcome.of(resolution.verdict, *resolution.required_gaps))
         unowned = Outcome.of("pass", *(gap for gap in gaps if gap not in owned.gaps))
         verdict = owned.combine(unowned).verdict
-        closing_repair = _closing_repair(closeout_command_from_status(repo, observed), paradigm)
+        closing_repair = _closing_repair(
+            closeout_command_from_status(repo, observed), paradigm, resolution
+        )
         stage_gates = cast("dict[str, object]", observed.get("stage_gates") or {})
         stage_action = str(stage_gates.get("next_action") or "")
         scope_exceeded = any(item.state == "uncovered" for item in generation_scope.attributions)

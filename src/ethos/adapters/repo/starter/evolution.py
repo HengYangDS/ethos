@@ -316,6 +316,11 @@ def _formation_source(root: Path) -> tuple[str, dict[str, str], str, str]:
     return baseline, dict(old_files), old_version, project_name
 
 
+def _python_lock() -> str:
+    """The lock the paradigm declares for the Python module, which the starter writes."""
+    return next(item.lock for item in load_repository_paradigm().module if item.id == "python")
+
+
 def _seed_version_source(root: Path, candidate: Path) -> None:
     """Repeat the repository's current version in the candidate before it is composed.
 
@@ -365,7 +370,14 @@ def plan_starter_evolution(root: Path, *, purpose: str) -> dict[str, object]:
             )
             if gap:
                 _fail(gap, detail=detail)
-            new_files = {path: (candidate / path).read_bytes() for path in generated}
+            # The lock is derived from the manifest. A repository formed before the starter wrote
+            # one has locked itself since, so a template lock would only collide with its own
+            # (independent review of b0a735de6..27add0225, F2).
+            new_files = {
+                path: (candidate / path).read_bytes()
+                for path in generated
+                if path != _python_lock() or path in old_files
+            }
             if not new_files or any(
                 hashlib.sha256(content).hexdigest() != generated[path]
                 for path, content in new_files.items()

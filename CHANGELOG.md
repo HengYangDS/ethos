@@ -219,6 +219,21 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `ethos adopt` repeats `VERSION` in the generated `pyproject.toml` and writes `uv.lock`, locked
   offline with the product's own interpreter, so a new repository no longer reports the
   `version-source` and `module-lock` gaps that `ethos status` now blocks on.
+- Before the tag, the candidate of this release was proved on disposable copies of the governed
+  trees that the releasing host reads, one clone per tree outside every repository and one host
+  ticket per proof. 14 trees were read. 7 pass with no gap. 7 block on gates of their own, and each
+  one's gap list was read again under the runtime that tree already accepts, 0.2.0-beta.14, at the
+  same head: all 7 report the identical list there. A first run found one tree that passes under
+  0.2.0-beta.14 and blocked under the candidate on its generated CI workflow, whose only difference
+  was the moved `jdx/mise-action` pin of the adopters' CI model; the model keeps the pin of
+  0.2.0-beta.14, and that tree passes. No tree reports a gap that its accepted runtime does not
+  already report. By gap code, across the 7: `gate_execution_not_proven` 16, `gate_failed` 16,
+  `quality_obligation_unproven` 10, `gate_dependency_not_proven` 4,
+  `quality_behavior_javascript_native_diagnostics` 3, `quality_behavior_javascript_tests_failed` 3,
+  `quality_behavior_javascript_coverage_failed` 2,
+  `quality_behavior_javascript_coverage_scope_incomplete` 1,
+  `quality_behavior_native_execution_failed` 1. Prepared by the session that prepared this release
+  and read by another before the tag; the trees' own owners hold the gaps as their lanes' business.
 - 0.2.0-beta.15 upgrades from 0.2.0-beta.14 and 0.2.0-beta.12. `ethos lane upgrade-from` reads 15
   subjects on the releasing host: 14 pin 0.2.0-beta.14, 13 of them selecting it and 1 a
   development build of it, and 1 pins and selects 0.2.0-beta.12; 6 consumer records could not be

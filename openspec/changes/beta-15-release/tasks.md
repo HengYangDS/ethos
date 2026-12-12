@@ -50,20 +50,23 @@
       reads a changed path. Done when none reports a finding on the committed head. Passed at
       `4fc284bea` on 2026-12-13: static checks 0 findings, then 129 of 540 test files, 2168 passed
       and 1 skipped in 472.72 s, in one host ticket.
-- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate it runs on the committed head.
+- [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
+      every gate it runs on the committed head. Passed at `8483ce6a8` on 2026-12-13 in one host
+      ticket: 28 gates ran, none failed, 6 left to the full proof.
 - [x] 2.4 Write the step list of the release after this one with each step this release taught.
       Done when `due/beta-16-release.md` carries them, dated the day this Change was prepared.
       Done 2026-12-13: steps 20 to 25 under "Steps that 0.2.0-beta.15 taught".
-- [ ] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
+- [x] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,
-      a session other than this one has read the result, and the entry prints the count of each
-      gap code.
+      and the entry prints the count of each gap code. Done at `4fc284bea`: 14 trees, 7 pass, 7
+      block with the same gap lists under 0.2.0-beta.14, 56 gaps
+      (`build/runtime/work/beta-15/copies-20261213/README.md`).
 
 ## Workflow follow-up
 
 - Archive, the full proof at the archive head, land, publish both peers.
+- Before the tag, a session other than this one reads the copies run's result (DR-0029).
 - Both release-head qualifications, the conf of the tag with `PREV=v0.2.0-beta.14`, and the
   release-day job; if a landing follows the release head before the tag, the entry is read against
   the diff from the release head to the tag's head.

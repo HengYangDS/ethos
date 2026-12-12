@@ -92,10 +92,26 @@ def test_an_undecodable_source_is_reported_at_any_size(tmp_path: Path) -> None:
     assert report["required_gaps"] == [f"{_GAP}{_MODULE}"]
 
 
-def test_a_lexer_file_under_the_ceiling_passes(tmp_path: Path) -> None:
-    """A lexer language whose physical lines fit the ceiling is not measured and passes."""
+def test_a_lexer_file_under_the_ceiling_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lexer language whose physical lines fit the ceiling is not measured and passes.
+
+    The empty gap list alone would also hold for a file that was measured and fits, so the lexer's
+    measure is made to record its calls: no call is the shortcut's whole effect (review finding 2
+    of the independent reader, 2026-12-12).
+    """
     under = "".join(f"var v{index} = {index}\n" for index in range(_CEILING - 1))
+    measured: list[str] = []
+
+    def record(source: str, _lexer: str) -> int:
+        measured.append(source)
+        message = "a lexer file under the ceiling must not be measured"
+        raise AssertionError(message)
+
+    monkeypatch.setattr(size_module, "lexed_effective_lines", record)
     assert paradigm_report(tmp_path, {**CONFORMING, _GO: under})["required_gaps"] == []
+    assert measured == []
 
 
 def test_a_lexer_the_measure_cannot_load_is_reported_at_any_size(tmp_path: Path) -> None:

@@ -560,7 +560,7 @@
       "authorization": "none",
       "destructive": false,
       "exit": "observe",
-      "source": "src/ethos/repository/paradigm/release_age.py:54"
+      "source": "src/ethos/repository/paradigm/release_age.py:55"
     },
     {
       "argv": ["ethos", "lane", "repair-paradigm", "--fill", "release-age", "--apply", "--json"],
@@ -568,7 +568,7 @@
       "authorization": "apply",
       "destructive": false,
       "exit": "verdict",
-      "source": "src/ethos/adapters/mutation/paradigm_repair.py:65"
+      "source": "src/ethos/adapters/mutation/paradigm_repair.py:185"
     },
     {
       "argv": ["ethos", "lane", "repair-signature"],

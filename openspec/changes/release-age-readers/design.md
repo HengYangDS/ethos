@@ -94,18 +94,21 @@ Non-Goals:
      which holds its zero in Renovate's root, declares it in its Mise file or is held to the
      default.
    - **Applies to:** the paradigm's declared Mise carrier (`.config/mise/config.toml`) and no other
-     Mise file. A repository without that file takes the default; the fill creates it only to hold
-     npm's age in its environment (decision 3). The root names that the paradigm already names as
-     rivals of that carrier (`.mise.toml`, `.tool-versions`, `mise.toml`) are not read.
+     Mise file. A repository without that file takes the default and runs npm outside Mise, so
+     npm's age is named and nothing creates the file: a tracked Mise file hands the toolchain's
+     verbs to Mise (case `…npm_outside_mise_is_named_and_no_mise_file_is_created`). The root names
+     that the paradigm already names as rivals of that carrier (`.mise.toml`, `.tool-versions`,
+     `mise.toml`) are not read.
 2. **A resolver in use is compared where it reads its settings, as text in one form.**
    - **In use:** a repository uses uv or npm when it tracks that module's root lock (`uv.lock`,
      `package-lock.json`), and Renovate when it tracks the paradigm's declared policy file. A
      manifest without a lock owes nothing; Mise is never a gap for holding no line.
-   - **Where:** uv in the file that the Mise `[env]` binds as `UV_CONFIG_FILE`, else in a tracked
-     root `uv.toml` (uv reads it before the manifest's table: measured 2026-11-26 with the locked uv
-     0.13.8, which warns that the manifest's `exclude-newer` "will be ignored in favor of the
-     `uv.toml` file" and locks the span of the `uv.toml`; case
-     `…root_settings_file_before_the_manifest_table`), else in the manifest's `[tool.uv]`. npm in
+   - **Where:** uv in the file that the Mise `[env]` binds as `UV_CONFIG_FILE`, else in the
+     manifest's `[tool.uv]`. A root `uv.toml` is not read (case
+     `…root_uv_settings_file_is_not_read`): uv reads it before the manifest's table (measured
+     2026-11-26 with the locked uv 0.13.8), but
+     the paradigm admits no such root entry and its root catalog refuses a tracked one, whose repair
+     leaves the manifest as uv's place; an untracked one is the developer's own. npm in
      the Mise environment itself, `[env] npm_config_min_release_age`: npm reads its environment
      before every configuration file, so the value binds every npm that runs under Mise, and a
      developer's own `~/.npmrc` (registry, token, proxy) is still read for everything else (measured
@@ -174,14 +177,17 @@ Non-Goals:
    - **Chosen because:** `--fill release-age` adds the handler through the planner's `requested`
      parameter, as `--pin` adds the pin move. Without the switch the plan has no release-age edit
      and no follow-up (case `…fills_what_it_can…`, and the runs below). With it: uv's line where it
-     is absent or holds `"<M> hours"`, with the follow-up `uv lock`; npm's `[env]` value where it is
+     is absent or holds `"<M> hours"`, with the follow-up `mise --cd <repo> exec -- uv lock`, so
+     that uv reads a settings file that Mise's `[env]` binds; npm's `[env]` value where it is
      absent or holds the text of whole days. The switch fills EVERY resolver in use at once; a
      keeper who wants one edited asks for the preview and edits by hand. The preview's next action
      repeats the switch. Renovate's policy and the Mise line are their authors'.
-   - **What the fill writes for an adopter:** it may create a carrier (a bound uv settings file, the
-     declared Mise file to hold npm's value), and a created carrier begins at its first line with no
-     leading blank line (case `…created_carrier_begins_at_its_first_line`); it never replaces a
-     date, a duration or a value in another form, or a binding in another form.
+   - **What the fill writes for an adopter:** it may create a bound uv settings file, never the Mise
+     file, and a created carrier holds its lines with no blank line around them (case
+     `…created_carrier_holds_its_line_and_nothing_around_it`); it never replaces a date, a duration
+     or a value in another form, or a binding in another form. A table written in a form the writer
+     cannot set in place (an inline table, a dotted key) is asked of its author by hand (case
+     `…table_the_fill_cannot_write_asks_for_a_hand_edit`).
    - **Applies to:** `ethos lane repair-paradigm --fill release-age`, with or without `--pin`.
      dmgr's lock was last written on 2026-06-28 (its copy's log, 2026-11-26); its relock belongs to
      its keeper's lane, which asks for the fill there.
@@ -195,11 +201,10 @@ Non-Goals:
      named with the repair "track <carrier>, so its release age is read"; nothing reads, shows or
      edits its text, so a preview never prints its lines and no fill overwrites a binding written
      there. This holds for every place a resolver reads from the working tree: the declared Mise
-     file (which also holds npm's value), a bound uv settings file, a root `uv.toml` (which is then
-     uv's place and is not passed over for the manifest) and the manifest itself (four places, each
-     with a case). Only a path that is neither tracked nor present is absent. Renovate is the
-     exception by its own reading: it reads its policy from the repository's committed tree, so an
-     untracked policy is neither compared nor shown (one case).
+     file (which also holds npm's value), a bound uv settings file and the manifest itself (three
+     places, each with a case). Only a path that is neither tracked nor present is absent.
+     Renovate is the exception by its own reading: it reads its policy from the repository's
+     committed tree, so an untracked policy is neither compared nor shown (one case).
    - **Renovate:** the paradigm's declared carrier is `renovate.json5`. The product reads the JSON
      subset of JSON5; a policy that uses JSON5-only syntax is named with the repair "write … in the
      JSON subset of JSON5". Considered: a JSON5 reader (a dependency of the runtime, or a grammar of
@@ -279,7 +284,8 @@ Non-Goals:
    - **Shown, holding nothing:** ETHOS does not know when a release was published (the release
      archive records no time, and the pin move asks no forge), so a declared wait cannot hold a
      release yet. `repair-paradigm` shows the value, and a value above 0 adds a reporting obligation
-     that says it is shown and holds no release; the verdict does not change. Holding a release by
+     that says it is shown and holds no release; the verdict does not change. Its repair is the
+     author's choice, to keep or remove the declaration, and nothing fills it. Holding a release by
      the declared wait is a later Change, after 0.2.0.
 
 ## What each day changes, a carrier
@@ -298,10 +304,10 @@ changes for a reader who follows it):
   `report_only` and `continue` with an INSTRUCTION that names the request where it ended
   `conforming` and `done` (ETHOS's tree, `ethos-plain-unasked.json` against
   `ethos-proto-unasked.json`). That instruction is the request itself
-  (`ethos lane repair-paradigm --fill release-age --apply`), never a hand edit; whoever follows it
-  asks for the fill, and the consent is the preview's diff and the lane's prewrite admission. No
-  edit and no action happen without that request. What the copies run makes of `continue` is read
-  before the first tag that ships this.
+  (`ethos lane repair-paradigm --fill release-age --json`, its preview), never a hand edit;
+  whoever follows it asks for the fill, and the consent is the preview's diff and the lane's
+  prewrite admission. No edit and no action happen without that request. What the copies run makes
+  of `continue` is read before the first tag that ships this.
 
 Day a keeper runs `repair-paradigm --fill release-age --apply`:
 
@@ -309,7 +315,7 @@ Day a keeper runs `repair-paradigm --fill release-age --apply`:
 | ----------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Mise line         | nothing, ever                                                                              | nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | uv's setting      | `exclude-newer = "<N> hours"` where absent or `"<M> hours"`                                | `uv lock --check` and `uv sync --locked` exit 1 with uv's own message; `uv sync --frozen` runs. `uv lock` then adds two lines to the lock (a placeholder `exclude-newer` and `exclude-newer-span`) and moved no version in ETHOS's tree (122 packages). A lock that holds a release younger than the age would be resolved back to an older one, and against an index that publishes no upload time the resolution is expected to fail until the package is exempted: neither measured (no such lock at hand; my knowledge of uv's settings reference, not read today). Before a keeper outside ETHOS is asked for the fill, one relock runs against the private Forge's index (Migration Plan). |
-| npm's value       | `[env] npm_config_min_release_age = "<days>"` in the declared Mise file, created if absent | nothing: npm under Mise's environment reads the value before every npm file, and a developer's own `~/.npmrc` is still read (measured 2026-11-26 with npm 12.2.3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| npm's value       | `[env] npm_config_min_release_age = "<days>"` in the declared Mise file, never created     | nothing: npm under Mise's environment reads the value before every npm file, and a developer's own `~/.npmrc` is still read (measured 2026-11-26 with npm 12.2.3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Renovate's policy | nothing, ever                                                                              | nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 On the dmgr copy with the switch: one more repaired gap
@@ -318,9 +324,10 @@ On the dmgr copy with the switch: one more repaired gap
 draft 5 alike). On ETHOS's tree at `cdb51d469`, draft 5: two edits, `pyproject.toml` (uv's line) and
 `.config/mise/config.toml` (npm's value), and `uv lock`. The `--pin` runs were of a build that is no
 release (its own `distribution_version`), so no pin moved in them; that a real pin move carries no
-fill is by construction (`paradigm_repair.py:82`: the handler is added only when the request asks
-for it) and is a reading, not a run. A lane case asks for both switches at once and asserts the
-order of the follow-ups (`mise lock` before `uv lock`) and one composed edit of the Mise file.
+fill is by construction (`_asked` in `paradigm_repair.py`: the handler is added only when the
+request asks for it) and is a reading, not a run. The lane case
+`…pin_and_a_fill_are_one_edit_and_relock_in_order` asks for both switches at once and asserts the
+order of the follow-ups (`mise lock` before uv's relock) and one composed edit of the Mise file.
 
 ## Risks / Trade-offs
 
@@ -353,7 +360,7 @@ not hold: the repair sentence of a fillable gap names the request (`ethos lane r
 `tests/fixtures/next-golden.json`; one reader for a TOML carrier (`release_age.py` holds a second
 one beside `gap.py`'s, whose sentence "absent or unreadable declares nothing" is the opposite of
 decision 4); one resolution run that shows Mise's own default, and the lowest Mise version in the
-fleet that has it; one run that shows uv reading a root `uv.toml` before the manifest's table; one
+fleet that has it; one
 relock with `exclude-newer` against the private Forge's package index in a copy, by the release
 lead, before a keeper outside ETHOS is asked for the fill. No governed repository must change on the
 day of shipping. Who writes the lines: ETHOS by hand in its supply lane, before the product ships

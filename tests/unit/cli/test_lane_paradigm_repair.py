@@ -32,6 +32,7 @@ _RELEASE = (
 )
 _OLD, _NEW, _AHEAD = "0.2.0-beta.10", "0.2.0-beta.11", "0.2.0-beta.12"
 _PROJECTION = ".config/checks/architecture-projection/policy.toml"
+_FILL_PREVIEW = "ethos lane repair-paradigm --fill release-age --json"
 _MISE = CONFORMING[MISE_CONFIG]
 # The table that a release published for adopters to paste, and the bare entry that replaces it.
 _TABLE = (
@@ -371,11 +372,34 @@ def test_an_upgrade_blocks_on_a_selection_of_a_newer_release(
     # An unknown fill asked with it keeps the pin's refusal before its own.
     both = run_ethos(*arguments, "--fill", "code-size")["required_gaps"]
     assert both == [f"runtime_pin_ahead:{_AHEAD}", "repair_fill_unknown:code-size"]
+    # A known fill asked with it is part of the request that its rerun repeats.
+    filled = run_ethos(*arguments, "--fill", "release-age")["next_action"]
+    assert filled == rerun.replace(" --pin ", " --pin --fill release-age ")
     assert (calls, (repo / MISE_CONFIG).read_text(encoding="utf-8")) == ([], before)
     plain = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
     assert (plain["state"], [edit["path"] for edit in plain["edits"]]) == (
         "planned",
         [".editorconfig"],
+    )
+
+
+def test_a_pin_and_a_fill_are_one_edit_and_relock_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Mise file takes the pin and npm's age in one edit; Mise relocks before uv."""
+    mise = _BARE.format(_OLD).replace('npm_config_min_release_age = "1"\n', "")
+    manifest = CONFORMING["pyproject.toml"].replace('exclude-newer = "24 hours"\n', "")
+    changes = {MISE_CONFIG: mise, "pyproject.toml": manifest, "package-lock.json": "{}\n"}
+    repo, _calls, arguments = _upgrade(tmp_path, monkeypatch, changes, release=True)
+    data = run_ethos(*arguments, "--fill", "release-age")["data"]
+    diffs = {edit["path"]: edit["diff"] for edit in data["edits"]}
+    assert sorted(diffs) == sorted([MISE_CONFIG, "pyproject.toml"])
+    assert f"+{pin_line(_NEW)}" in diffs[MISE_CONFIG]
+    assert '+npm_config_min_release_age = "1"' in diffs[MISE_CONFIG]
+    relocks = [f"mise --cd {repo} lock", f"mise --cd {repo} exec -- uv lock"]
+    assert data["actions"][:2] == relocks
+    assert (
+        data["next_action"] == "ethos lane repair-paradigm --pin --fill release-age --apply --json"
     )
 
 
@@ -400,15 +424,20 @@ def test_a_fill_is_planned_only_when_the_request_names_it(
 ) -> None:
     """A reporting obligation's repair joins the plan by `--fill`, and the apply repeats it."""
     manifest = CONFORMING["pyproject.toml"].replace('exclude-newer = "24 hours"\n', "")
-    repo = _repository(tmp_path, {"pyproject.toml": manifest})
+    wait = "[paradigm.supply]\nethos_release_age_seconds = 3600\n"
+    repo = _repository(tmp_path, {"pyproject.toml": manifest, ".ethos/rules.toml": wait})
     monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", []))
     plain = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
     asked = run_ethos(
         "lane", "repair-paradigm", "--fill", "release-age", "--root", repo.as_posix(), "--json"
     )["data"]
-    assert (plain["edits"], plain["ethos_release_age_seconds"]) == ([], 0)
+    # Unasked, the gap stays reported and names its fill; the declared wait is shown beside it.
+    assert (plain["edits"], plain["ethos_release_age_seconds"]) == ([], 3600)
+    reported = [gap["repair"].split(":")[0] for gap in plain["report_only"]]
+    assert reported == [_FILL_PREVIEW, "keep or remove ethos_release_age_seconds"]
+    assert plain["next_action"] == _FILL_PREVIEW
     assert [edit["path"] for edit in asked["edits"]] == ["pyproject.toml"]
-    assert asked["actions"] == ["uv lock"]
+    assert asked["actions"] == [f"mise --cd {repo} exec -- uv lock"]
     assert asked["next_action"] == "ethos lane repair-paradigm --fill release-age --apply --json"
 
 

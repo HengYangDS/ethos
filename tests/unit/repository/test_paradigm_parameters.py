@@ -37,10 +37,20 @@ def test_an_invocation_reads_its_repository_values_and_otherwise_the_defaults(
         ("record_seconds = 2419200\n", 2_419_200, []),
         ("record_seconds = 86400\n", 1_209_600, ["retention-declaration"]),
         ("record_seconds = 40000000\n", 1_209_600, ["retention-declaration"]),
+        ("record_seconds = 0\n", 1_209_600, ["retention-declaration"]),
         ("decode_depth = 3\n", 3, []),
+        ("decode_depth = 0\n", 6, ["retention-declaration"]),
         ("host_bytes = 1024\n", 1024, []),
     ],
-    ids=["floor-raised", "floor-lowered", "floor-beyond-bound", "ordinary-lowered", "host-budget"],
+    ids=[
+        "floor-raised",
+        "floor-lowered",
+        "floor-beyond-bound",
+        "floor-zero",
+        "ordinary-lowered",
+        "ordinary-zero",
+        "host-budget",
+    ],
 )
 def test_a_retention_floor_rises_without_a_reason_and_never_falls(
     declared: str, applied: int, gaps: list[str]

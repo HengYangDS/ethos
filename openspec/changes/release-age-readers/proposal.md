@@ -18,8 +18,8 @@ mechanism land before 0.2.0.
 - The paradigm report shows each resolver's native exemption entries, read where the age is
   compared. The paradigm itself holds no entry.
 - `ethos lane repair-paradigm --fill <obligation>` plans the repairs a reporting obligation offers
-  only on request. `--fill release-age` writes uv's and npm's age and names `uv lock` as its
-  follow-up. Without the request nothing new is planned.
+  only on request. `--fill release-age` writes uv's and npm's age and names uv's relock, run
+  under Mise's environment, as its follow-up. Without the request nothing new is planned.
 - A floor parameter may start at 0. The new floor `supply.ethos_release_age_seconds` defaults to 0,
   so a new ETHOS release waits for nothing. A repository that declares a wait sees the value shown
   and is told that it holds no release.

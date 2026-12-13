@@ -279,11 +279,13 @@ A repository's release age is its Mise configuration's `minimum_release_age` in 
 as `24h`; without one it is the paradigm's default of 24 hours, and `0s` waits for nothing. The
 paradigm report names, as a reporting obligation that changes no verdict, each resolver in use whose
 own setting differs: uv's `exclude-newer` (`"<N> hours"`) in the file that Mise binds as
-`UV_CONFIG_FILE`, else a root `uv.toml`, else `[tool.uv]`; npm's `npm_config_min_release_age`
-(whole days, as text) under Mise's `[env]`; Renovate's root `minimumReleaseAge`.
-`ethos lane repair-paradigm --fill release-age` writes the uv and npm lines that are absent or
-already in that form, and names `uv lock` as its follow-up. A value in another form, and Renovate's
-policy, stay with their author.
+`UV_CONFIG_FILE`, else `[tool.uv]` (a root `uv.toml` is not admitted, so it is not read); npm's
+`npm_config_min_release_age` (whole days, as text) under Mise's `[env]`; Renovate's root
+`minimumReleaseAge`. `ethos lane repair-paradigm --fill release-age` writes the uv and npm lines
+that are absent or already in that form, and names `mise --cd <repo> exec -- uv lock` as its
+follow-up. It never creates the Mise file: without it npm runs outside Mise, and its age is only
+named. A value in another form, a table the fill cannot set in place, and Renovate's policy stay
+with their author.
 
 An exemption belongs in the resolver's own list in the repository's tracked configuration (Mise's
 `minimum_release_age_excludes`, uv's `[tool.uv.exclude-newer-package]`, npm's

@@ -25,7 +25,7 @@ shown and named, and holds no release.
 """
 
 import json
-import math
+import posixpath
 import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.gap import tracked_text
+from ethos.repository.paradigm.repair import set_toml_value
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -47,7 +48,6 @@ ETHOS_WAIT = "ethos_release_age_seconds"
 _HOURS = re.compile(r"(0|[1-9]\d*)h")
 _SPAN = re.compile(r"(0|[1-9]\d*) hours")
 _DAYS = re.compile(r"0|[1-9]\d*")
-_ROOT_UV = "uv.toml"
 _BOUND = re.compile(r"\{\{\s*config_root\s*\}\}/(.+)")
 _HOURS_PER_DAY = 24
 _NPM_AGE = "npm_config_min_release_age"
@@ -85,9 +85,9 @@ def release_age_gaps(
         if uv == "":
             yield _foreign(carriers["mise"], "UV_CONFIG_FILE")
         else:
-            yield from _uv_gap(root, tracked, uv or _root_uv(root, tracked), python.manifest, hours)
+            yield from _uv_gap(root, tracked, uv, python.manifest, hours)
     if node.lock in tracked:
-        yield from _npm_gap(env, mise_path, hours)
+        yield from _npm_gap(root, tracked, env, mise_path, hours)
     renovate = carriers["renovate"]
     if renovate in tracked:
         yield from _renovate_gap(tracked_text(root, renovate, tracked), renovate, hours)
@@ -97,7 +97,9 @@ def ethos_wait_gaps(paradigm: RepositoryParadigm, seconds: int) -> Iterator[Para
     """Name a declared wait for ETHOS's own release: it is shown and holds no release yet."""
     if seconds:
         carrier = f"{paradigm.binding.path('rules')}:paradigm.supply.{ETHOS_WAIT}"
-        repair = f"none: the wait of {seconds} seconds is shown and holds no ETHOS release yet"
+        repair = (
+            f"keep or remove {ETHOS_WAIT}: {seconds} seconds, shown, holds no ETHOS release yet"
+        )
         yield ParadigmGap(OBLIGATION, carrier, repair)
 
 
@@ -133,8 +135,7 @@ def _uv_exemptions(
     bound = _bound(env, "UV_CONFIG_FILE")
     if python.lock not in tracked or bound == "":
         return []
-    place = bound or _root_uv(root, tracked)
-    packages = (_uv_settings(root, tracked, place, python.manifest)[0] or {}).get(
+    packages = (_uv_settings(root, tracked, bound, python.manifest)[0] or {}).get(
         "exclude-newer-package"
     )
     return _pairs(packages) if isinstance(packages, dict) else []
@@ -209,23 +210,14 @@ def _bound(env: Mapping[str, object], name: str) -> str | None:
     if value is None:
         return None
     match = _BOUND.fullmatch(value) if isinstance(value, str) else None
-    path = PurePosixPath(match[1]) if match else PurePosixPath("/")
-    return "" if path.is_absolute() or ".." in path.parts else str(match[1] if match else "")
+    path = PurePosixPath(posixpath.normpath(match[1]) if match else "/")
+    return "" if path.is_absolute() or ".." in path.parts else str(path)
 
 
 def _foreign(mise: str, name: str) -> ParadigmGap:
     """Name a binding in a form that names no repository file; no repair overwrites it."""
     repair = f"bind {name} as {{{{config_root}}}}/<a path inside the repository>"
     return ParadigmGap(OBLIGATION, f"{mise}:env.{name}", repair)
-
-
-def _root_uv(root: Path, tracked: frozenset[str]) -> str | None:
-    """Return the root settings file that uv reads before the manifest's table, if it stands.
-
-    uv reads the working tree, so a root file that is present and untracked is that place too;
-    it is then named unread and asked to be tracked, never passed over for the manifest.
-    """
-    return _ROOT_UV if _ROOT_UV in tracked or (root / _ROOT_UV).exists() else None
 
 
 def _uv_gap(
@@ -240,10 +232,12 @@ def _uv_gap(
     age = held.get("exclude-newer")
     if age != wanted:
         key = f"{carrier}exclude-newer"
-        if age is None or (isinstance(age, str) and _SPAN.fullmatch(age)):
+        if (age is None or (isinstance(age, str) and _SPAN.fullmatch(age))) and _writable(
+            root, tracked, key, wanted
+        ):
             yield ParadigmGap(OBLIGATION, f"{key}={wanted}", _FILL)
         else:
-            repair = f'set exclude-newer = "{wanted}", then run uv lock'
+            repair = f'set exclude-newer = "{wanted}", then run mise exec -- uv lock'
             yield ParadigmGap(OBLIGATION, key, repair)
 
 
@@ -284,21 +278,41 @@ def _unread(
     return ParadigmGap(OBLIGATION, carrier, repair)
 
 
-def _npm_gap(env: Mapping[str, object], mise: str, hours: int) -> Iterator[ParadigmGap]:
+def _writable(root: Path, tracked: frozenset[str], carrier: str, value: str) -> bool:
+    """Whether the fill can set `<path>:<key>` in place, else the gap asks for a hand edit.
+
+    A table written in another form, such as an inline table or a dotted key, it cannot set.
+    """
+    path, _, key = carrier.partition(":")
+    return set_toml_value(tracked_text(root, path, tracked) or "", key, value) is not None
+
+
+def _npm_gap(
+    root: Path, tracked: frozenset[str], env: Mapping[str, object], mise: str, hours: int
+) -> Iterator[ParadigmGap]:
     """Compare npm's age in the Mise environment, the one place every npm under Mise reads first.
 
     npm reads its environment names in any case and takes the spelling set last, so a second
     spelling of either key beside the lower-case one is named for removal and never filled.
+    Without the Mise file npm runs outside Mise, and creating the file would hand the toolchain
+    to Mise, so nothing is filled there.
     """
     for name in sorted(env):
         if name.lower() in {_NPM_AGE, _NPM_EXCLUDE} and name not in {_NPM_AGE, _NPM_EXCLUDE}:
             repair = f"remove {name} from [env] in {mise}; npm reads only one spelling"
             yield ParadigmGap(OBLIGATION, f"{mise}:env.{name}", repair)
-    wanted = str(math.ceil(hours / _HOURS_PER_DAY))
+    wanted = str(-(-hours // _HOURS_PER_DAY))
     held = env.get(_NPM_AGE)
     if held != wanted:
         key = f"{mise}:env.{_NPM_AGE}"
-        if held is None or (isinstance(held, str) and _DAYS.fullmatch(held)):
+        if mise not in tracked:
+            repair = (
+                f"npm runs outside Mise here; {mise} holds its age once Mise owns the toolchain"
+            )
+            yield ParadigmGap(OBLIGATION, key, repair)
+        elif (held is None or (isinstance(held, str) and _DAYS.fullmatch(held))) and _writable(
+            root, tracked, key, wanted
+        ):
             yield ParadigmGap(OBLIGATION, f"{key}={wanted}", _FILL)
         else:
             repair = f'set {_NPM_AGE} = "{wanted}" under [env] in {mise}'

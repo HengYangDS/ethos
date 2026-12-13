@@ -6,6 +6,7 @@ report-only with the report's canonical repair.
 """
 
 import re
+import shlex
 import tomllib
 from typing import TYPE_CHECKING
 from typing import Any
@@ -37,6 +38,7 @@ from ethos.repository.release.pin import declared_pin
 from ethos.repository.toml_layout import render_toml
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Iterable
     from collections.abc import Iterator
     from collections.abc import Mapping
@@ -451,20 +453,24 @@ def _absent_changelog(
     return (new_changelog(), "") if text is None else None
 
 
-def _release_age(
-    _paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None
-) -> Repair | None:
+def release_age_fill(repo: Path) -> Handler:
     """Fill a resolver's own setting with the value its gap names; any other gap is its author's.
 
-    uv's setting changes what a lock may hold, so its fill names the relock as the next command.
+    uv's setting changes what a lock may hold, so its fill names the relock, run in the repository
+    under Mise's environment, which may bind the settings file that uv reads.
     """
-    key, _, wanted = gap.carrier.partition(":")[2].partition("=")
-    if not wanted:
-        return None
-    repaired = set_toml_value(text or "", key, wanted)
-    relock = "uv lock" if key.endswith("exclude-newer") else ""
-    # A carrier created from nothing begins at its first line: no leading blank line.
-    return None if repaired is None else (repaired if text else repaired.lstrip("\n"), relock)
+    relock = shlex.join(("mise", "--cd", str(repo), "exec", "--", "uv", "lock"))
+
+    def fill(_paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None) -> Repair | None:
+        key, _, wanted = gap.carrier.partition(":")[2].partition("=")
+        repaired = set_toml_value(text or "", key, wanted) if wanted else None
+        if repaired is None:
+            return None
+        # A carrier created from nothing holds its lines and no blank line around them.
+        created = repaired if text else repaired.strip("\n") + "\n"
+        return created, relock if key.endswith("exclude-newer") else ""
+
+    return fill
 
 
 def _record_binding(
@@ -603,7 +609,7 @@ def _fixed(paradigm: RepositoryParadigm, table: str, name: str) -> object:
 # The repairs a reporting obligation offers only when a request names it (`--fill <obligation>`):
 # each changes more than its carrier (a lock, a runner selection), so no plan carries it unasked,
 # and without the request the obligation's gaps are named and left.
-ON_REQUEST: dict[str, Handler] = {"release-age": _release_age}
+ON_REQUEST: dict[str, Callable[[Path], Handler]] = {"release-age": release_age_fill}
 
 _HANDLERS: dict[str, Handler] = {
     "text-normalization": _normalization,

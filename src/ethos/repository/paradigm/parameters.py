@@ -100,7 +100,8 @@ def _declaration_gap(
         return ParadigmGap(
             kind, place, f"rename {key} to {renamed}" if renamed else f"remove {key}"
         )
-    # 0 is a value only where it is the default: a floor row that starts at 0, where it restates it.
+    # 0 is a value only where it is the default, where it restates it; only a floor row starts at 0
+    # (`Parameter.require_room_above_default`).
     if type(value) is not int or value < 0 or value == 0 != row.default:
         return ParadigmGap(kind, place, f"declare {key} as a positive integer")
     if value == row.default:

@@ -1,7 +1,7 @@
 """The release age of supply updates: one value a repository, held by each resolver in use."""
 
 import json
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
@@ -14,14 +14,11 @@ from tests.support.governed_repository import write_tree
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import paradigm_report
 
-if TYPE_CHECKING:
-    from pathlib import Path
-
 _MISE = ".config/mise/config.toml"
 _NPM = ".config/mise/config.toml:env.npm_config_min_release_age"
 _UV = ".config/mise/uv.toml"
 _RENOVATE = ".config/checks/renovate/renovate.json5"
-_FILL = ("release-age", ON_REQUEST["release-age"])
+_FILL = ("release-age", ON_REQUEST["release-age"](Path("repo")))
 _AGED = '[settings]\nminimum_release_age = "24h"\n\n'
 _BOUND = '[env]\nnpm_config_min_release_age = "1"\n'
 _CONFORMING = {
@@ -144,6 +141,14 @@ def test_uv_is_read_from_the_settings_file_that_the_environment_binds(tmp_path: 
     bound = f'{_CONFORMING[_MISE]}UV_CONFIG_FILE = "{{{{config_root}}}}/{_UV}"\n'
     files = {**_CONFORMING, _MISE: bound, _UV: 'exclude-newer = "72 hours"\n'}
     assert _gaps(tmp_path, files) == [f"{_UV}:exclude-newer=24 hours"]
+    # The manifest is passed over, and a binding spelled with `./` names the same tracked file.
+    held = {
+        **files,
+        _MISE: bound.replace("}}/", "}}/./"),
+        _UV: 'exclude-newer = "24 hours"\n',
+        "pyproject.toml": '[tool.uv]\nexclude-newer = "72 hours"\n',
+    }
+    assert _gaps(tmp_path / "held", held) == []
 
 
 def test_the_repair_fills_what_it_can_and_leaves_the_policy_to_its_author(tmp_path: Path) -> None:
@@ -168,7 +173,7 @@ def test_the_repair_fills_what_it_can_and_leaves_the_policy_to_its_author(tmp_pa
         "pyproject.toml": '[project]\nname = "sample"\n\n[tool.uv]\nexclude-newer = "24 hours"\n',
         _MISE: files[_MISE].replace('"3"', '"1"'),
     }
-    assert plan.actions == ("uv lock",)
+    assert plan.actions == ("mise --cd repo exec -- uv lock",)
     assert [gap.carrier for gap in plan.report_only] == [f"{_RENOVATE}:minimumReleaseAge"]
     write_tree(tmp_path, repaired)
     assert [gap.carrier for gap in release_age_gaps(paradigm, tmp_path, frozenset(files))] == [
@@ -294,10 +299,53 @@ def test_a_binding_that_names_no_repository_file_is_named_and_is_never_overwritt
     assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
 
 
-def test_uv_is_read_from_a_root_settings_file_before_the_manifest_table(tmp_path: Path) -> None:
-    """A root `uv.toml` comes before the manifest's table for uv, so the age is compared there."""
+def test_a_root_uv_settings_file_is_not_read(tmp_path: Path) -> None:
+    """The paradigm admits no root `uv.toml`, so uv's place stays the manifest, tracked or not."""
     files = {**_CONFORMING, "uv.toml": 'exclude-newer = "72 hours"\n'}
-    assert _gaps(tmp_path, files) == ["uv.toml:exclude-newer=24 hours"]
+    assert _gaps(tmp_path, files) == []
+    tracked = frozenset(path for path in files if path != "uv.toml")
+    assert list(release_age_gaps(load_repository_paradigm(), tmp_path, tracked)) == []
+
+
+def test_npm_outside_mise_is_named_and_no_mise_file_is_created(tmp_path: Path) -> None:
+    """Without the Mise file npm runs outside Mise; creating one would hand Mise the toolchain."""
+    files = {**_CONFORMING}
+    files.pop(_MISE)
+    write_tree(tmp_path, files)
+    gaps = list(release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(files)))
+    assert [(gap.carrier, gap.repair.split(";")[0]) for gap in gaps] == [
+        (_NPM, "npm runs outside Mise here")
+    ]
+    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
+
+
+@pytest.mark.parametrize(
+    ("carrier", "text"),
+    [
+        (_MISE, 'env = { FOO = "x" }\n' + _AGED),
+        ("pyproject.toml", '[tool]\nuv = { exclude-newer = "36 hours" }\n'),
+        ("pyproject.toml", '[tool]\nuv.exclude-newer = "36 hours"\n'),
+    ],
+    ids=["inline-env", "inline-uv", "dotted-uv"],
+)
+def test_a_table_the_fill_cannot_write_asks_for_a_hand_edit(
+    tmp_path: Path, carrier: str, text: str
+) -> None:
+    """A table in another form is its author's to edit; the fill would write nothing there."""
+    files = {**_CONFORMING, carrier: text}
+    write_tree(tmp_path, files)
+    gaps = list(release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(files)))
+    assert [gap.repair.startswith("set ") for gap in gaps] == [True]
+    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
+
+
+def test_a_tracked_policy_gone_from_the_tree_is_named_unread(tmp_path: Path) -> None:
+    """A tracked Renovate policy the working tree lacks is unread, not absent."""
+    write_tree(tmp_path, {path: text for path, text in _CONFORMING.items() if path != _RENOVATE})
+    gaps = release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(_CONFORMING))
+    assert [(gap.carrier, gap.repair) for gap in gaps] == [
+        (_RENOVATE, f"restore a readable {_RENOVATE}, so its release age is read")
+    ]
 
 
 def test_a_repository_that_declares_zero_hours_owes_no_line(tmp_path: Path) -> None:
@@ -397,15 +445,16 @@ def test_a_repository_that_declares_no_age_owes_no_line(tmp_path: Path, declared
     assert _gaps(tmp_path, files) == []
 
 
-def test_a_created_carrier_begins_at_its_first_line(tmp_path: Path) -> None:
-    """The fill writes a carrier that does not exist beginning at its first line, no blank above."""
-    files = {"pyproject.toml": "", "uv.lock": "", "package-lock.json": "{}\n"}
+def test_a_created_carrier_holds_its_line_and_nothing_around_it(tmp_path: Path) -> None:
+    """The fill writes a bound settings file that does not exist as its one line, no blank line."""
+    bound = f'{_CONFORMING[_MISE]}UV_CONFIG_FILE = "{{{{config_root}}}}/{_UV}"\n'
+    files = {**_CONFORMING, _MISE: bound}
     write_tree(tmp_path, files)
-    paradigm = load_repository_paradigm()
-    gaps = list(release_age_gaps(paradigm, tmp_path, frozenset(files)))
-    plan = paradigm_repair_plan(tmp_path, gaps, [_FILL])
-    created = {(edit.path, edit.after) for edit in plan.edits if edit.before is None}
-    assert (_MISE, '[env]\nnpm_config_min_release_age = "1"\n') in created
+    gaps = list(release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(files)))
+    created = [
+        (e.path, e.before, e.after) for e in paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits
+    ]
+    assert created == [(_UV, None, 'exclude-newer = "24 hours"\n')]
 
 
 def test_every_nested_renovate_age_is_shown_by_its_path(tmp_path: Path) -> None:
@@ -422,23 +471,8 @@ def test_every_nested_renovate_age_is_shown_by_its_path(tmp_path: Path) -> None:
     }
 
 
-def test_a_root_uv_settings_file_present_but_untracked_is_named_not_passed_over(
-    tmp_path: Path,
-) -> None:
-    """A root `uv.toml` is read from the working tree, so the manifest is not compared instead."""
-    files = {**_CONFORMING, "uv.toml": 'exclude-newer = "72 hours"\n'}
-    write_tree(tmp_path, files)
-    tracked = frozenset(path for path in files if path != "uv.toml")
-    paradigm = load_repository_paradigm()
-    gaps = list(release_age_gaps(paradigm, tmp_path, tracked))
-    assert [(gap.carrier, gap.repair) for gap in gaps] == [
-        ("uv.toml", "track uv.toml, so its release age is read")
-    ]
-    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
-
-
 def test_an_untracked_manifest_is_named_and_never_read(tmp_path: Path) -> None:
-    """With no binding and no root `uv.toml`, uv reads the manifest; untracked, it is named."""
+    """With no binding uv reads the manifest; untracked, it is named."""
     files = {**_CONFORMING, "pyproject.toml": '[tool.uv]\nexclude-newer = "72 hours"\n'}
     write_tree(tmp_path, files)
     tracked = frozenset(path for path in files if path != "pyproject.toml")

@@ -247,6 +247,17 @@ it joins at `holder_gaps` and `minted_binding` and changes no other caller.
   report can say `declared` for an admission that compared the binding; the
   admission itself is never weaker than either read, so the cost of one more
   0.050 s read was not paid to close it.
+- [A process the platform hides is a missing entry] → on Linux with `/proc`
+  mounted `hidepid=1` or `2`, another user's process (an `sshd` privilege
+  parent, `cron`, `sudo`) is absent from the caller's table, so a caller whose
+  chain passes one reads as unavailable and is refused against a bound Lease
+  rather than admitted on its label. The failure is closed; a mount option
+  this reader cannot see through is where a hidden-parent rule would join.
+- [A reader that fails while a Lease is minted records it unbound] → the
+  identity cannot tell a platform without a reader from a read that failed
+  once, so a mint during a failed read writes no binding. The Lease is then
+  decided on its label, as before this Change, until its holder rebinds it;
+  telling the two apart is where a refusing mint would join.
 - [Legacy leases block work until rebound] → the refusal is one command for the
   holder, and the migration runs on this host's lanes first.
 

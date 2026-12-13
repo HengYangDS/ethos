@@ -12,6 +12,7 @@ from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
+from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from tests.support.lifecycle_cases import bound_observation
 from tests.support.lifecycle_cases import observe_session
@@ -90,9 +91,23 @@ def test_import_reports_invalid_holder_before_effects(
     ]
 
 
+@pytest.mark.parametrize(
+    ("gaps", "expected"),
+    [
+        (("destination_cas_stale",), ["handoff_import_failed:destination_cas_stale"]),
+        (
+            ("import_ref_failed", "handoff_import_compensation_failed"),
+            ["handoff_import_failed:import_ref_failed", "handoff_import_compensation_failed"],
+        ),
+    ],
+)
 def test_import_wraps_effect_failure_in_public_gap(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    gaps: tuple[str, ...],
+    expected: list[str],
 ) -> None:
+    """The effect's leading failure is named as the import's; what its refusal adds follows."""
     holder = "agent:test:case:target"
     package = tmp_path / "package"
     package.mkdir()
@@ -100,8 +115,7 @@ def test_import_wraps_effect_failure_in_public_gap(
     _verified_package(monkeypatch, tmp_path, holder)
 
     def fail_import(**_kwargs):
-        message = "destination_cas_stale"
-        raise ValueError(message)
+        refuse(*gaps)
 
     monkeypatch.setattr(transfer, "apply_handoff_import", fail_import)
 
@@ -116,7 +130,7 @@ def test_import_wraps_effect_failure_in_public_gap(
 
     assert report["verdict"] == "block"
     assert report["state"] == "blocked"
-    assert report["required_gaps"] == ["handoff_import_failed:destination_cas_stale"]
+    assert report["required_gaps"] == expected
     assert report["mutation"]["decision"]["verdict"] == "block"
 
 
@@ -205,6 +219,35 @@ def test_the_apply_refuses_a_destination_lease_with_the_preview_code(
         )
 
 
+def _failing_import(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, minted: dict[str, object]
+) -> None:
+    """Fail an import at its ref step, after its mint returned `minted`."""
+
+    def acquire(*_args: object) -> tuple[dict[str, object], bool]:
+        return minted, True
+
+    def fail_ref(*_args: object, **_kwargs: object) -> None:
+        message = "import_ref_failed"
+        raise ValueError(message)
+
+    missing = LeaseObservation("missing", "work/example")
+    monkeypatch.setattr(destination_import, "state_database", lambda _root: tmp_path / "s.sqlite")
+    monkeypatch.setattr(destination_import, "observe_lease", lambda *_a: missing)
+    monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext((None, None)))
+    monkeypatch.setattr(destination_import, "_acquire_or_recover_lease", acquire)
+    monkeypatch.setattr(destination_import, "_ensure_import_ref", fail_ref)
+
+
+def _apply_import(tmp_path: Path) -> None:
+    destination_import.apply_handoff_import(
+        destination=tmp_path,
+        package=tmp_path / "package",
+        manifest={"source_lane_ref": "work/example", "source_head": "a" * 40},
+        target_holder_ref="agent:claude:session:mine",
+    )
+
+
 def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -244,6 +287,22 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
             target_holder_ref="agent:claude:session:mine",
         )
     assert refused_gaps(raised.value) == ("import_acquire_failed", "handoff_import_lease_unknown")
+
+
+def test_a_failed_compensation_follows_the_import_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The import's own failure leads its refusal; the compensation that failed follows it."""
+    _failing_import(monkeypatch, tmp_path, minted={"lane_ref": "work/example", "generation": 1})
+
+    def fail_compensation(**_kwargs: object) -> None:
+        message = "handoff_import_compensation_failed"
+        raise ValueError(message)
+
+    monkeypatch.setattr(destination_import, "compensate_failed_import", fail_compensation)
+    with pytest.raises(ValueError, match=r"^import_ref_failed$") as raised:
+        _apply_import(tmp_path)
+    assert refused_gaps(raised.value) == ("import_ref_failed", "handoff_import_compensation_failed")
 
 
 def test_export_reports_each_invalid_holder_identity(

@@ -112,15 +112,19 @@ def apply_handoff_import(
                 # The import's own failure leads; why its Lease was left uncompensated follows.
                 refuse(*refused_gaps(error), *unresumable, cause=error)
             if lease and compensate_on_failure:
-                compensate_failed_import(
-                    destination=destination,
-                    manifest=manifest,
-                    worktree_path=worktree_path,
-                    lease=lease,
-                    object_environment=object_environment,
-                    run_git=run_git,
-                    verify_destination_identity=_verify_destination_identity,
-                )
+                try:
+                    compensate_failed_import(
+                        destination=destination,
+                        manifest=manifest,
+                        worktree_path=worktree_path,
+                        lease=lease,
+                        object_environment=object_environment,
+                        run_git=run_git,
+                        verify_destination_identity=_verify_destination_identity,
+                    )
+                except ValueError as compensation:
+                    # The import's own failure leads; the compensation that failed follows it.
+                    refuse(*refused_gaps(error), *refused_gaps(compensation), cause=error)
             raise
     return {
         "state": "imported",

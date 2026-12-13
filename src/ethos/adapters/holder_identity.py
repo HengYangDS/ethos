@@ -137,9 +137,10 @@ def _nearest_runtime(
 ) -> tuple[bool, ProcessEntry | None]:
     """Walk up from one process to its nearest agent runtime; the process itself is not one.
 
-    Return whether every step was read, and the runtime, none when the walk reaches the root or
-    its step bound first. A missing entry on the way, the starting process's own included, means
-    the runtime above it was not observed.
+    Return whether every step was read, and the runtime, none when the walk reaches the root. A
+    missing entry on the way, the starting process's own included, means the runtime above it
+    was not observed, and so does a walk its step bound ends: a cycle in a table read while it
+    changed, or a chain deeper than any process tree, reached no root.
     """
     entry = entries.get(start)
     if entry is None:
@@ -151,7 +152,7 @@ def _nearest_runtime(
         if parent.name in AGENT_RUNTIMES:
             return True, parent
         entry = parent
-    return True, None
+    return False, None
 
 
 def _runtime_identity(entry: ProcessEntry) -> HolderIdentity:

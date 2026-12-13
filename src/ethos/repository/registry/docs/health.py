@@ -41,8 +41,13 @@ def docs_health_report(
     command_validator: Callable[[list[str]], str] | None = None,
     tracked_documents: tuple[str, ...] | None = None,
     retained_origins: DocumentOrigins | None = None,
+    received_paths: frozenset[str] = frozenset(),
 ) -> dict[str, object]:
-    """Report docs metadata, structure, and live-command-example health."""
+    """Report docs metadata, structure, and live-command-example health.
+
+    A received page, which the repository's attributes mark vendored or generated, is judged like
+    any other except for the length ceiling, which bounds authored pages only.
+    """
     root = root.resolve()
     try:
         generated_outputs = frozenset(item.output for item in observe_projections(root))
@@ -94,7 +99,7 @@ def docs_health_report(
         ) + readme_role_gaps(root, registry, generated_outputs=generated_outputs)
         decision_identity = decision_record_gaps(root, registry)
         length_gaps = current_document_length_gaps(
-            root, registry, generated_outputs, tracked_documents or ()
+            root, registry, generated_outputs | received_paths, tracked_documents or ()
         )
         required_gaps = (
             missing

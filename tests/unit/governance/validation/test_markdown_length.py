@@ -101,14 +101,29 @@ def test_current_markdown_uses_the_repository_ceiling(
     assert [gap for gap in gaps if gap.startswith("docs_length_exceeded:")] == expected
 
 
-def test_a_page_marked_generated_is_neither_registered_nor_bounded(tmp_path: Path) -> None:
-    """A generator owns a received page: no metadata is asked of it and no ceiling binds it."""
+@pytest.mark.parametrize(
+    ("attribute", "registered", "expected"),
+    [
+        ("linguist-generated", True, []),
+        ("text", True, [f"docs_length_exceeded:docs/generated.md:{_CEILING + 1}>{_CEILING}"]),
+        ("linguist-generated", False, ["docs/generated.md"]),
+    ],
+)
+def test_a_page_marked_generated_is_registered_but_not_bounded(
+    tmp_path: Path, *, attribute: str, registered: bool, expected: list[str]
+) -> None:
+    """A received page keeps its metadata; only the ceiling on authored pages leaves it."""
     root = init_git_repo(tmp_path / "repo")
-    write_file(root / ".gitattributes", "docs/generated.md linguist-generated\n")
-    write_file(root / "docs/generated.md", "# Generated\n" + "line\n" * (_CEILING + 1))
+    write_file(root / ".gitattributes", f"docs/generated.md {attribute}\n")
+    if registered:
+        _write_topic(root, "docs/generated.md", "canonical", _CEILING + 1)
+    else:
+        write_file(root / "docs/generated.md", "# Generated\n\nlines\n" * (_CEILING + 1))
     commit_fixture(root, "generated page")
+    status = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
 
-    assert docs_registry_report(root)["required_gaps"] == []
+    assert docs_registry_report(root)["required_gaps"] == expected
+    assert status["docs"]["required_gaps"] == expected
 
 
 def test_release_history_is_not_bounded_by_document_length(tmp_path: Path) -> None:

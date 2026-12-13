@@ -11,8 +11,8 @@ from ethos.adapters.openspec.governance import openspec_governance_report
 from ethos.adapters.openspec.observation import openspec_shape_report
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.content.observation import observed_document_origins
+from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import tracked_paths
-from ethos.adapters.repo.git_attributes import authored_documents
 from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.repository.paradigm.report import repository_paradigm_report
 
@@ -80,7 +80,7 @@ def audit_for_root(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
-        tracked_documents=authored_documents(root),
+        tracked_documents=tuple(git_files(root, "*.md")),
         tracked_paths=tracked,
         received_paths=inputs.received_paths,
         line_endings=inputs.line_endings,
@@ -95,7 +95,7 @@ def product_audit(root: Path, *, openspec_mode: str = "shape") -> dict[str, obje
         root,
         openspec_mode=openspec_mode,
         openspec_reporter=reporter,
-        tracked_documents=authored_documents(root),
+        tracked_documents=tuple(git_files(root, "*.md")),
         openspec_shape=openspec_shape_report(root),
         commit_policy_observer=commit_policy_report,
         retained_origins=observed_document_origins(root),

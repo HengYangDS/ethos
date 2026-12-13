@@ -139,7 +139,10 @@ def governance_audit(
         "commit_policy": _commit_policy_report(root, commit_policy_observer),
         "release_policy": release_role_policy_report(root),
         "docs": docs_health_report(
-            root, tracked_documents=tracked_documents, retained_origins=retained_origins
+            root,
+            tracked_documents=tracked_documents,
+            retained_origins=retained_origins,
+            received_paths=received_paths,
         ),
         "paradigm": repository_paradigm_report(
             root,

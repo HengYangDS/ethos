@@ -8,6 +8,8 @@ manifest declares the license. The version comes from `VERSION` and the tag rule
 from `[protected_refs] tags`. Every other key of `[release]` is a declaration that no reader
 consults, whether or not the binding protects release tags. A record of predecessors that its
 reader refuses is reported under the same obligation, as the key was before it had a reader.
+
+The `[publication]` table names each peer's remote after the peer and holds no retired field.
 """
 
 from typing import TYPE_CHECKING
@@ -18,6 +20,8 @@ from ethos.contracts.branch.roles import RELEASE_UPGRADE_FROM_KEY
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.release.predecessors import recorded
+from ethos.repository.release.publication import RETIRED_PEER_FIELDS
+from ethos.repository.release.publication import RETIRED_PUBLICATION_FIELDS
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -101,3 +105,53 @@ def release_binding_gaps(
         )
         key = f"{carrier}:release.{RELEASE_UPGRADE_FROM_KEY}"
         yield ParadigmGap("release-binding", key, repair)
+
+
+def peer_remote_gaps(
+    paradigm: RepositoryParadigm, declared: Mapping[str, object]
+) -> Iterator[ParadigmGap]:
+    """Name each peer's remote after the peer; only a sole peer may keep its clone's name."""
+    publication = declared.get("publication", {})
+    peers = publication.get("peers", []) if isinstance(publication, dict) else []
+    named = [
+        peer
+        for peer in (peers if isinstance(peers, list) else ())
+        if isinstance(peer, dict) and isinstance(peer.get("id"), str)
+    ]
+    for peer in named:
+        identity, remote = peer["id"], peer.get("git_remote")
+        if remote != identity and (len(named) > 1 or remote != paradigm.release.clone_remote):
+            yield ParadigmGap(
+                "peer-remote",
+                f"{paradigm.binding.path('release')}:publication.peers.{identity}",
+                f'set git_remote = "{identity}" and run git remote rename {remote} {identity}',
+            )
+
+
+def publication_declaration_gaps(
+    paradigm: RepositoryParadigm, declared: Mapping[str, object]
+) -> Iterator[ParadigmGap]:
+    """Name each retired publication field by its carrier; a gap never repeats a value."""
+    publication = declared.get("publication", {})
+    if not isinstance(publication, dict):
+        return
+    carrier = paradigm.binding.path("release")
+    for field in RETIRED_PUBLICATION_FIELDS:
+        if field in publication:
+            yield ParadigmGap(
+                "publication-declaration",
+                f"{carrier}:publication.{field}",
+                f"remove {field} with ethos lane repair-paradigm --apply; "
+                "publish admits the proof Attestation instead",
+            )
+    peers = publication.get("peers", [])
+    for peer in peers if isinstance(peers, list) else ():
+        identity = peer.get("id", peer.get("provider")) if isinstance(peer, dict) else None
+        for field in RETIRED_PEER_FIELDS if isinstance(identity, str) else ():
+            if field in peer:
+                yield ParadigmGap(
+                    "publication-declaration",
+                    f"{carrier}:publication.peers.{identity}.{field}",
+                    f"remove {field} with ethos lane repair-paradigm --apply; review "
+                    "observation reads the peer's web repository from local Git metadata",
+                )

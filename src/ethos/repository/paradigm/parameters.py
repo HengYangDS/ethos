@@ -8,7 +8,6 @@ repository's resolution to the invocation; adapters read a value with `parameter
 to the declared default where no repository is bound.
 """
 
-import tomllib
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import cached_property
@@ -18,6 +17,7 @@ from typing import Literal
 from typing import NamedTuple
 
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import toml_document
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -38,10 +38,7 @@ class ParameterResolution(NamedTuple):
 def parameter_resolution(rules: str | None, paradigm: RepositoryParadigm) -> ParameterResolution:
     """Resolve every declared group from the contract and the binding's `rules.toml` text."""
     carrier = paradigm.binding.path("rules")
-    try:
-        table = tomllib.loads(rules or "")
-    except tomllib.TOMLDecodeError:
-        table = {}
+    table = toml_document(rules) or {}
     gaps: list[ParadigmGap] = []
     if "code_size" in _table(table, "quality"):
         repair = "replace [quality.code_size] with a repository value in [paradigm.size]"
@@ -103,7 +100,9 @@ def _declaration_gap(
         return ParadigmGap(
             kind, place, f"rename {key} to {renamed}" if renamed else f"remove {key}"
         )
-    if type(value) is not int or value <= 0:
+    # 0 is a value only where it is the default, where it restates it; only a floor row starts at 0
+    # (`Parameter.require_room_above_default`).
+    if type(value) is not int or value < 0 or value == 0 != row.default:
         return ParadigmGap(kind, place, f"declare {key} as a positive integer")
     if value == row.default:
         repair = f"remove {key}; {row.default} is the paradigm's default"

@@ -14,6 +14,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
+- The paradigm report names each resolver in use whose release-age setting differs from the
+  repository's (`release-age`, a reporting obligation that changes no verdict) and shows each
+  resolver's own exemption entries under `release_age_exemptions`.
+- `ethos lane repair-paradigm --fill <obligation>` plans the repairs that a reporting obligation
+  offers only on request. `--fill release-age` writes uv's and npm's release-age lines and names
+  uv's relock, run under Mise's environment, as the follow-up; a name that offers none blocks with
+  `repair_fill_unknown`.
+- The parameter `supply.ethos_release_age_seconds`, a repository's wait after an ETHOS release: 0
+  by default, at most seven days. `ethos lane repair-paradigm` shows it; a value above 0 is named
+  and holds no release yet.
 - The paradigm reports `pipeline-proof`: on each Forge a governed repository runs CI on, a job runs
   ETHOS's full proof (`ethos prove` or `-m ethos.cli prove` with `--execute` and `--full` and no
   other argument than `--host` or `--json`, written in plain words: no quote or escape, no expansion
@@ -31,6 +41,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails
   one side or the other. The entry names the condition, what was reproduced with Prettier 3.10.2
   and the workaround; the repair waits for the shared rules' owner.
+- A known-defect entry is added: a full proof waiting for its repository's proof slot reads the
+  candidate once per invocation, so it never sees the candidate move and runs to the end on a stale
+  base. The entry names the shared read, the observed wait of about 30 minutes, the reproduction and
+  the workaround.
 
 ## [0.2.0-beta.15] - 2026-12-13
 

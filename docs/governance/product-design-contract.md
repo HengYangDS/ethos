@@ -17,7 +17,7 @@ a repository. The [Recovery Contract](recovery-contract.md) owns runtime, state 
 supply authority, bounded maintainer recovery and which changes are material enough to need an
 official Change.
 
-See also: [Kernel Model](../concepts/kernel-model.md),
+See also: [Kernel Model](../architecture/kernel-model.md),
 [ETHOS source Terminal Governance Product Design](../plans/terminal-governance-product-design.md "source-only"),
 and [Command Plane](../reference/command-plane.md).
 

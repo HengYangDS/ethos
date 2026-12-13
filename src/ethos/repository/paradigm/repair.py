@@ -6,6 +6,7 @@ report-only with the report's canonical repair.
 """
 
 import re
+import shlex
 import tomllib
 from typing import TYPE_CHECKING
 from typing import Any
@@ -20,6 +21,8 @@ from ethos.contracts.branch.roles import ROLE_NAME_FIELDS
 from ethos.contracts.branch.roles import SIBLING_WORKTREE_FIELD
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import linked
+from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.openspec import common_rules_repair
 from ethos.repository.paradigm.openspec import schema_repair
 from ethos.repository.paradigm.page_repair import departing_relation
@@ -36,6 +39,7 @@ from ethos.repository.release.pin import declared_pin
 from ethos.repository.toml_layout import render_toml
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Iterable
     from collections.abc import Iterator
     from collections.abc import Mapping
@@ -143,9 +147,16 @@ def paradigm_next_action(root: Path, gaps: Sequence[ParadigmGap]) -> str:
 
 
 def carrier_text(root: Path, path: str) -> str | None:
-    """Read a carrier's working text as UTF-8; only a missing file reads as absent."""
+    """Read a carrier's working text as UTF-8; only a missing file reads as absent.
+
+    Only a regular file that no link leads to is read: Git tracks a link, not the text it leads to,
+    and another kind of file may never end. Either raises, so its gap stays reported.
+    """
+    carrier = root / path
+    if linked(root, path) or (carrier.exists() and not carrier.is_file()):
+        raise OSError(path)
     try:
-        return (root / path).read_text(encoding="utf-8")
+        return carrier.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
 
@@ -225,7 +236,10 @@ def _formatter(paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None)
 
 
 def set_toml_value(text: str, key: str, value: object) -> str | None:
-    """Set one dotted TOML key in place, keeping comments and every other line."""
+    """Set one dotted TOML key in place, keeping comments and every other line.
+
+    None when the edit would change anything but that key, as a line inside a multi-line string.
+    """
     *tables, leaf = key.split(".")
     table = ".".join(tables)
     line = render_toml({leaf: value}).rstrip("\n")
@@ -236,18 +250,63 @@ def set_toml_value(text: str, key: str, value: object) -> str | None:
         found_table = next((index for index in headers if _table(lines[index]) == table), None)
         if found_table is None:
             lines.extend(["", f"[{table}]", line])
-            return _verified("\n".join(lines) + "\n")
+            return _settled(text, lines, key, value)
         start = found_table + 1
     end = next((index for index in headers if index >= start), len(lines))
     found = next((index for index in range(start, end) if _key(lines[index]) == leaf), None)
     if found is not None:
-        lines[found] = line
+        lines[found] = line + _comment(lines[found])
     else:
         position = end
         while position > start and not lines[position - 1].strip():
             position -= 1
         lines.insert(position, line)
-    return _verified("\n".join(lines) + "\n")
+    return _settled(text, lines, key, value)
+
+
+def _settled(before: str, lines: list[str], key: str, value: object) -> str | None:
+    """Keep an edited document that parses and holds the value at its key, and nothing else new.
+
+    When `before` parses, the edited document differs from it in that key alone.
+    """
+    after = "\n".join(lines) + "\n"
+    try:
+        edited = tomllib.loads(after)
+    except tomllib.TOMLDecodeError:
+        return None
+    try:
+        expected = tomllib.loads(before)
+    except tomllib.TOMLDecodeError:
+        # A document that did not parse has no other value to keep, and the repair may mend it;
+        # the mended one still holds the value at its key, which a line inside a string does not.
+        expected = tomllib.loads(after)
+    *tables, leaf = key.split(".")
+    table: object = expected
+    for name in tables:
+        table = table.setdefault(name, {}) if isinstance(table, dict) else None
+    if not isinstance(table, dict):
+        return None
+    table[leaf] = value
+    return after if edited == expected else None
+
+
+def _comment(line: str) -> str:
+    """Return a key line's trailing comment with the space before it, or nothing.
+
+    A line that does not parse keeps all from its first `#`, since nothing tells its comment apart.
+    """
+    hashes = [position for position, char in enumerate(line) if char == "#"]
+    for index in hashes:
+        try:
+            tomllib.loads(line[:index])
+        except tomllib.TOMLDecodeError:
+            continue
+        return line[len(line[:index].rstrip()) :].rstrip()
+    try:
+        tomllib.loads(line)
+    except tomllib.TOMLDecodeError:
+        return line[len(line[: hashes[0]].rstrip()) :].rstrip() if hashes else ""
+    return ""
 
 
 def _table(line: str) -> str | None:
@@ -260,15 +319,6 @@ def _key(line: str) -> str | None:
     if not stripped or stripped.startswith(("#", "[")) or "=" not in stripped:
         return None
     return stripped.partition("=")[0].strip().strip("\"'")
-
-
-def _verified(text: str) -> str | None:
-    """Keep a repaired document only when it still parses as TOML."""
-    try:
-        tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        return None
-    return text
 
 
 def _peer_blocks(lines: list[str]) -> Iterator[tuple[int, int, dict[str, Any] | None]]:
@@ -318,7 +368,7 @@ def _publication_declaration(
     declaration without that field; any other shape stays report-only.
     """
     key = gap.carrier.partition(":")[2]
-    declared = _parsed(text)
+    declared = toml_document(text)
     publication = declared.get("publication") if declared is not None else None
     if declared is None or not isinstance(publication, dict):
         return None
@@ -395,7 +445,7 @@ def _restated_field(
     closeout has renamed its ref. A table left empty goes with the comments above it.
     """
     table, _, name = gap.carrier.partition(":")[2].partition(".")
-    declared = _parsed(text)
+    declared = toml_document(text)
     if declared is None:
         return None
     section = declared.get(table)
@@ -414,7 +464,7 @@ def _unread_field(
     A key that a reader consults is reported for its value, which only its author corrects.
     """
     table, _, name = gap.carrier.partition(":")[2].partition(".")
-    declared = _parsed(text)
+    declared = toml_document(text)
     section = declared.get(table) if declared is not None else None
     unread = isinstance(section, dict) and name in section and name not in RELEASE_KEYS
     if declared is None or not unread:
@@ -450,6 +500,26 @@ def _absent_changelog(
     return (new_changelog(), "") if text is None else None
 
 
+def release_age_fill(repo: Path) -> Handler:
+    """Fill a resolver's own setting with the value its gap names; any other gap is its author's.
+
+    uv's setting changes what a lock may hold, so its fill names the relock, run in the repository
+    under Mise's environment, which may bind the settings file that uv reads.
+    """
+    relock = shlex.join(("mise", "--cd", str(repo), "exec", "--", "uv", "lock"))
+
+    def fill(_paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None) -> Repair | None:
+        key, _, wanted = gap.carrier.partition(":")[2].partition("=")
+        repaired = set_toml_value(text, key, wanted) if wanted and text is not None else None
+        if repaired is None:
+            return None
+        # An empty carrier gains its lines and no blank line around them.
+        created = repaired if text else repaired.strip("\n") + "\n"
+        return created, relock if key.endswith("exclude-newer") else ""
+
+    return fill
+
+
 def _record_binding(
     paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None
 ) -> Repair | None:
@@ -467,7 +537,7 @@ def _unread_table(
 ) -> Repair | None:
     """Delete every header block of a binding table that no reader consults."""
     table = gap.carrier.partition(":")[2]
-    declared = _parsed(text)
+    declared = toml_document(text)
     if declared is None or table not in declared:
         return None
     return _exact(_without_table(text or "", table), _without(declared, table))
@@ -560,14 +630,6 @@ def _header(line: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _parsed(text: str | None) -> dict[str, Any] | None:
-    """Parse a TOML carrier, absent as empty; None when it does not parse."""
-    try:
-        return tomllib.loads(text or "")
-    except tomllib.TOMLDecodeError:
-        return None
-
-
 def _without(declared: Mapping[str, Any], table: str) -> dict[str, Any]:
     return {key: value for key, value in declared.items() if key != table}
 
@@ -577,7 +639,7 @@ def _exact(repaired: str, expected: Mapping[str, Any]) -> Repair | None:
 
     A binding left with no declaration is removed rather than kept empty.
     """
-    if _parsed(repaired) != expected:
+    if toml_document(repaired) != expected:
         return None
     return (repaired if expected else None), ""
 
@@ -590,6 +652,11 @@ def _fixed(paradigm: RepositoryParadigm, table: str, name: str) -> object:
         return paradigm.commit.subject_pattern()
     return _UNFIXED
 
+
+# The repairs a reporting obligation offers only when a request names it (`--fill <obligation>`):
+# each changes more than its carrier (a lock, a runner selection), so no plan carries it unasked,
+# and without the request the obligation's gaps are named and left.
+ON_REQUEST: dict[str, Callable[[Path], Handler]] = {"release-age": release_age_fill}
 
 _HANDLERS: dict[str, Handler] = {
     "text-normalization": _normalization,

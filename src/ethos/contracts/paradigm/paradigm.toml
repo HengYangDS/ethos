@@ -20,6 +20,7 @@ reporting = [
   "document-state-departed",
   "identifier-source",
   "license-declaration",
+  "release-age",
   "release-rehearsal",
   "package-docstring",
   "pipeline-proof",
@@ -272,6 +273,16 @@ default = 4294967296
 unit = "bytes"
 bound = 1099511627776
 
+# A wait after an ETHOS release before a lane may move to it. It is shown and holds no release yet:
+# the release archive records no publication time.
+[[parameter]]
+group = "supply"
+key = "ethos_release_age_seconds"
+default = 0
+unit = "seconds"
+bound = 604800
+floor = true
+
 # Code languages. A tracked file whose suffix a language lists is code: it stays within the
 # code ceiling unless Git attributes mark it vendored or generated. Python is measured by its
 # syntax tree and every other language by the named Pygments lexer. `module_names` keeps the
@@ -379,9 +390,8 @@ role_homes = ["governance", "architecture", "reference", "guides", "decisions", 
 required = [
   "docs/README.md",
   "docs/reference/README.md",
-  "docs/history/README.md",
   "docs/architecture/distribution.md",
-  "docs/concepts/kernel-model.md",
+  "docs/architecture/kernel-model.md",
   "docs/architecture/transition-plan.md",
   "docs/architecture/adoption-profiles.md",
   "docs/architecture/agent-projections.md",
@@ -493,7 +503,7 @@ required_anchors = [
 ]
 projections = [
   "README.md",
-  "docs/concepts/kernel-model.md",
+  "docs/architecture/kernel-model.md",
   "docs/reference/glossary.md",
   "docs/reference/command-plane.md",
 ]
@@ -601,6 +611,8 @@ tasks = [
 # with locked resolution, or else npm, the only package manager here that runs tasks.
 [toolchain]
 verbs = ["bootstrap", "check", "fix"]
+# The release age of supply updates, in hours, of a repository whose Mise configuration declares none.
+release_age_hours = 24
 
 # A tracked file of a `script` language, or with an interpreter line, conforms only as
 # the recorded output of a catalogued official generator. Its record names the output,

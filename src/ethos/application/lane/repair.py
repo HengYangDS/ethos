@@ -72,7 +72,7 @@ def repair_lane_paradigm(root: Path, request: RepairParadigmRequest) -> EthosRes
     if request.pin:
         build = invoking_build_identity()
         release = build.product_version if is_release_build(build) else ""
-    report = repair_paradigm(root=root, apply=request.apply, release=release)
+    report = repair_paradigm(root=root, apply=request.apply, release=release, fill=request.fill)
     return lane_result("lane repair-paradigm", report)
 
 

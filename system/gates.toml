@@ -15,7 +15,13 @@ policy = "required"
 profile = "repository"
 toolchain = "ethos"
 asset_classes = ["markdown-docs"]
-dimensions = ["front-matter", "taxonomy", "visible-sections", "command-examples"]
+dimensions = [
+  "front-matter",
+  "taxonomy",
+  "visible-sections",
+  "command-examples",
+  "installed-navigation",
+]
 execution_mode = "provider"
 evidence_class = "contract"
 trust_bearing = true

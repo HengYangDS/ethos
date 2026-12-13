@@ -18,8 +18,8 @@ Purpose: preserve why portable documentation governance standardizes meaning
 and discovery without standardizing every repository's physical tree.
 
 See also: [Documentation Root](../README.md),
-[Docs Registry](../governance/docs-registry.md), and
-[Historical Topology Contract](../history/docs-topology-contract-20260708.md).
+[Docs Registry](../governance/docs-registry.md), and the historical topology contract of 2026-07-08
+at `a74d01910e0ce01850ca1b2e224cf126230bb3a3:docs/history/docs-topology-contract-20260708.md`.
 
 ## Context
 
@@ -76,7 +76,8 @@ while the portable registry audits adopter meaning and discoverability.
   root and builds the semantic registry.
 - `tests/unit/governance/test_docs_health.py` proves custom docs roots and
   repository-native layouts without requiring ETHOS's physical tree.
-- [Historical Topology Contract](../history/docs-topology-contract-20260708.md)
+- The historical topology contract of 2026-07-08 sits at
+  `a74d01910e0ce01850ca1b2e224cf126230bb3a3:docs/history/docs-topology-contract-20260708.md`; it
   preserves the superseded fixed-tree context without making it current.
 
 Revisit if a real adopter demonstrates that profile-rooted metadata and native

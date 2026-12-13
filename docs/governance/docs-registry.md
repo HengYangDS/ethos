@@ -41,6 +41,9 @@ understood.
 quality entrypoint.
 Missing metadata is a required gap because agents need to know what each page is for and to tell
 a page that states current truth from one that keeps history before they act.
+Where the repository's Python package declaration ships pages below the ETHOS resource root, the
+gate also follows each relative link in a shipped page and reports one that an installed reader
+cannot follow; a link titled `source-only` is optional and names its source in its text.
 
 `ledger` is not a document role. Raw feedback, transcripts, host memory, agent
 summaries, generated classifications, and temporary recovery matrices are

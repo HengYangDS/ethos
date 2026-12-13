@@ -1396,6 +1396,7 @@ remote_tracking_branch_unknown = { owner = "adapters.repo" }
 remote_tracking_missing = { owner = "adapters.repo", detail = "the value that follows the colon" }
 remote_unavailable = { owner = "adapters.repo", detail = "the value that follows the colon" }
 remote_unconfigured = { owner = "adapters.repo", detail = "the value that follows the colon" }
+repair_fill_unknown = { owner = "adapters.mutation", detail = "the value that follows the colon", meaning = "A repair was asked for an obligation that offers no repair on request." }
 report_invalid = { owner = "adapters.gates" }
 repository_audit_not_passed = { owner = "application.proof" }
 repository_historical_identity_invalid = { owner = "adapters.repo", detail = "the value that follows the colon" }

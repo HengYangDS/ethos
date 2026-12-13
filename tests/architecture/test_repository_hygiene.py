@@ -117,7 +117,6 @@ def test_hygiene_rejects_directory_indexes_across_authored_roots(
         "docs/README.md",
         "docs/guide.md",
         "openspec/changes/archive/old/index.md",
-        "docs/history/index.md",
         "node_modules/dependency/index.md",
     )
     for relative in (*denied, *retained):

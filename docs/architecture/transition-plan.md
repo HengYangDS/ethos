@@ -13,7 +13,7 @@ Status: canonical.
 Purpose: define the one transient planning algebra without creating a durable
 workflow or truth store.
 
-See also: [Kernel Model](../concepts/kernel-model.md), [Declarative Governance Compiler](declarative-governance-compiler.md), and [Protocol Contracts](protocol-contracts.md).
+See also: [Kernel Model](kernel-model.md), [Declarative Governance Compiler](declarative-governance-compiler.md), and [Protocol Contracts](protocol-contracts.md).
 
 A `TransitionPlan` is the transient, deterministic projection of one three-field
 `Commitment`, freshly observed `Facts`, policy, and applicable `Attestations`.

@@ -51,7 +51,11 @@ CONFORMING = {
         "root = true\n\n# all files\n[*]\ncharset = UTF-8\nend_of_line = lf\n"
         "insert_final_newline = true\n\n[*.py]\nindent_size = 4\n"
     ),
-    "pyproject.toml": '[project]\nname = "sample"\nrequires-python = ">=3.12,<3.15"\n',
+    # The project table stays last: a case that appends a line to this text adds a project field.
+    "pyproject.toml": (
+        '[tool.uv]\nexclude-newer = "24 hours"\n\n'
+        '[project]\nname = "sample"\nrequires-python = ">=3.12,<3.15"\n'
+    ),
     "uv.lock": "version = 1\n",
     "noxfile.py": "",
     "package.json": '{"scripts": {"check": "node check.mjs"}}\n',
@@ -68,7 +72,8 @@ CONFORMING = {
     ".config/miserc.toml": "",
     ".config/mise/config.toml": (
         '[settings]\nlocked = true\n\n[tasks]\nbootstrap = "uv sync --locked"\n'
-        'check = "uv run nox -s check"\nfix = "uv run nox -s fix"\n'
+        'check = "uv run nox -s check"\nfix = "uv run nox -s fix"\n\n'
+        '[env]\nnpm_config_min_release_age = "1"\n'
     ),
     ".config/mise/mise.lock": "",
     ".config/npm/npmrc": "",

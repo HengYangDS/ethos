@@ -176,8 +176,8 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     rebind += ("--holder-ref", own, "--root", tmp_path.resolve().as_posix(), "--json")
     assert authority.recovery(tmp_path) == (shlex.join(rebind), True)
     # A label that names another holder is that holder's to hand off, whatever else is refused.
-    # The takeover cases, an unbound Lease of another label and one bound elsewhere, are the
-    # identity step's own (`test_holder_identity.py`); this test proves the step is wired here.
+    # The takeover cases are the identity step's own (`test_holder_identity.py`); the lane prewrite
+    # of `test_lane_write_lease_holder.py` names that step through this authority end to end.
     lease["holder_ref"] = _HOLDER
     lease["holder_binding"] = {"runtime": "claude", "session_id": "local_other"}
     authority = resolve_current_authority(

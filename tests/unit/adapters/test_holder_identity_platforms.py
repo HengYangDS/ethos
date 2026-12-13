@@ -51,6 +51,7 @@ def test_the_linux_table_names_the_runtime_session_and_keeps_its_anchor(
     (tmp_path / "self").mkdir()
     (tmp_path / "200").mkdir()
     (tmp_path / "200" / "stat").write_text("200 (short) S 1\n", encoding="utf-8")
+    (tmp_path / "200" / "comm").write_text("short\n", encoding="utf-8")
     monkeypatch.setattr("ethos.adapters.holder_identity._PROC", tmp_path)
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(os, "getpid", lambda: 100)
@@ -105,9 +106,13 @@ def test_a_macos_table_that_cannot_be_read_has_no_process(
     assert holder_identity() == HolderIdentity(unavailable=True)
 
 
-def test_a_platform_without_a_process_table_derives_nothing(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("platform", ["linux", "win32"])
+def test_a_missing_process_table_is_unavailable(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, platform: str
 ) -> None:
-    monkeypatch.setattr(sys, "platform", "win32")
+    """No `/proc` on Linux, or a platform without a table: no identity, and none that holds."""
+    monkeypatch.setattr("ethos.adapters.holder_identity._PROC", tmp_path / "absent")
+    monkeypatch.setattr(sys, "platform", platform)
     assert native_lineage() == {}
+    assert holder_identity() == HolderIdentity(unavailable=True)
     assert not identity_holds(HolderIdentity("claude", "local_real", 90, _STARTED))

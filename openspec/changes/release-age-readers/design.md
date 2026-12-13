@@ -371,10 +371,12 @@ order of the follow-ups (`mise lock` before uv's relock) and one composed edit o
   Mise documents for no age); uv's forms other than `"<N> hours"`; a relock that moves a version
   back or fails on an index without upload times; Renovate following `extends` (the root key is owed
   beside it, and an age a preset sets is not shown).
-- Size: the prototype added 344 product and 475 test lines on 2026-11-26. On this lane's base the
-  enforced counts are 86,448 of 90,000 product and 119,225 of 120,000 test lines (budget report,
-  2026-12-13), so the tests have 775 lines of room. The patch is measured again before the cut of
-  2026-12-17; tests are kept within that room by reusing the shared sample tree.
+- Size: the prototype added 344 product and 475 test lines on 2026-11-26. On the lane's first base
+  the enforced counts were 86,448 of 90,000 product and 119,225 of 120,000 test lines (budget
+  report, 2026-12-13), 775 lines of room for tests. DR-0043 then moved the test ceiling one step to
+  125,000, with this lane named among those to come. At the head before the archive the enforced
+  counts are 86,933 of 90,000 product and 119,960 of 125,000 test lines (budget report, 2026-12-13
+  22:5x); the tests reuse the shared sample tree.
 
 ## Migration Plan
 

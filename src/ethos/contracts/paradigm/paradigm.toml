@@ -20,6 +20,7 @@ reporting = [
   "document-state-departed",
   "identifier-source",
   "license-declaration",
+  "release-age",
   "release-rehearsal",
   "package-docstring",
   "retained-step-platform",
@@ -270,6 +271,16 @@ key = "host_bytes"
 default = 4294967296
 unit = "bytes"
 bound = 1099511627776
+
+# A wait after an ETHOS release before a lane may move to it. It is shown and holds no release yet:
+# the release archive records no publication time.
+[[parameter]]
+group = "supply"
+key = "ethos_release_age_seconds"
+default = 0
+unit = "seconds"
+bound = 604800
+floor = true
 
 # Code languages. A tracked file whose suffix a language lists is code: it stays within the
 # code ceiling unless Git attributes mark it vendored or generated. Python is measured by its
@@ -585,6 +596,8 @@ tasks = [
 # with locked resolution, or else npm, the only package manager here that runs tasks.
 [toolchain]
 verbs = ["bootstrap", "check", "fix"]
+# The release age of supply updates, in hours, of a repository whose Mise configuration declares none.
+release_age_hours = 24
 
 # A tracked file of a `script` language, or with an interpreter line, conforms only as
 # the recorded output of a catalogued official generator. Its record names the output,

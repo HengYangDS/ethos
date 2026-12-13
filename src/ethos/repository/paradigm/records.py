@@ -6,10 +6,10 @@ while the profile lacks one of them, the only gap is the profile's, and the tabl
 once the profile holds every root, so no repair drops a root on the way.
 """
 
-import tomllib
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.gap import tracked_text
 
 if TYPE_CHECKING:
@@ -27,7 +27,7 @@ def record_binding_gaps(
     paradigm: RepositoryParadigm, root: Path, tracked: frozenset[str], rules: str | None
 ) -> list[ParadigmGap]:
     """Report the roots the profile still lacks, and only then the table that retires."""
-    table = _parsed(rules).get(TABLE)
+    table = (toml_document(rules) or {}).get(TABLE)
     if not isinstance(table, dict):
         return []
     profile, carrier = paradigm.binding.path("profile"), paradigm.binding.path("rules")
@@ -37,7 +37,7 @@ def record_binding_gaps(
     ):
         repair = f"name each durable evidence root as a repository directory in {carrier}"
         return [ParadigmGap(OBLIGATION, f"{carrier}:{TABLE}.durable_evidence_roots", repair)]
-    held = _parsed(tracked_text(root, profile, tracked)).get(ROOTS, [])
+    held = (toml_document(tracked_text(root, profile, tracked)) or {}).get(ROOTS, [])
     held = [path for path in held if isinstance(path, str)] if isinstance(held, list) else []
     if missing := [path for path in folded_roots(paths) if not path.startswith(tuple(held))]:
         roots = folded_roots([*held, *missing])
@@ -64,10 +64,3 @@ def _relative(path: str) -> bool:
     """Whole segments under the repository root; no empty, `.` or `..` segment."""
     parts = path.removesuffix("/").split("/")
     return not path.startswith("/") and all(part not in {"", ".", ".."} for part in parts)
-
-
-def _parsed(text: str | None) -> dict[str, object]:
-    try:
-        return tomllib.loads(text or "")
-    except tomllib.TOMLDecodeError:
-        return {}

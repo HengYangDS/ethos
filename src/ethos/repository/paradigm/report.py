@@ -28,7 +28,13 @@ from ethos.repository.paradigm.packages import package_docstring_gaps
 from ethos.repository.paradigm.parameters import parameter_resolution
 from ethos.repository.paradigm.pipelines import pipeline_model_gaps
 from ethos.repository.paradigm.records import record_binding_gaps
+from ethos.repository.paradigm.release import peer_remote_gaps
+from ethos.repository.paradigm.release import publication_declaration_gaps
 from ethos.repository.paradigm.release import release_binding_gaps
+from ethos.repository.paradigm.release_age import ETHOS_WAIT
+from ethos.repository.paradigm.release_age import ethos_wait_gaps
+from ethos.repository.paradigm.release_age import release_age_exemptions
+from ethos.repository.paradigm.release_age import release_age_gaps
 from ethos.repository.paradigm.repair import paradigm_next_action
 from ethos.repository.paradigm.rules import rules_binding_gaps
 from ethos.repository.paradigm.scripts import tracked_script_gaps
@@ -38,8 +44,6 @@ from ethos.repository.paradigm.workspace import workspace_gaps
 from ethos.repository.registry.docs.registry import verified_originals
 from ethos.repository.release.changelog import changelog_errors
 from ethos.repository.release.changelog import preamble_errors
-from ethos.repository.release.publication import RETIRED_PEER_FIELDS
-from ethos.repository.release.publication import RETIRED_PUBLICATION_FIELDS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -86,6 +90,7 @@ def repository_paradigm_report(
     authored = tracked - verified_originals(root, retained_origins)
     rules = tracked_text(root, paradigm.binding.path("rules"), tracked)
     parameters = parameter_resolution(rules, paradigm)
+    ethos_wait = parameters.values["supply"][ETHOS_WAIT]
     release = _release_binding(paradigm, root, tracked)
     identifiers = identifier_names(root, tracked)
     gaps = [
@@ -104,8 +109,8 @@ def repository_paradigm_report(
         *_formatter_gaps(paradigm, root, authored),
         *document_gaps(paradigm, root, authored),
         *openspec_gaps(paradigm, root, tracked),
-        *_peer_remote_gaps(paradigm, release),
-        *_publication_declaration_gaps(paradigm, release),
+        *peer_remote_gaps(paradigm, release),
+        *publication_declaration_gaps(paradigm, release),
         *workspace_gaps(paradigm, root, tracked),
         *record_binding_gaps(paradigm, root, tracked, rules),
         *rules_binding_gaps(paradigm, rules),
@@ -115,8 +120,11 @@ def repository_paradigm_report(
         *authored_name_gaps(paradigm, authored, received, identifiers),
         *pipeline_model_gaps(paradigm, tracked),
         *toolchain_gaps(paradigm, root, tracked),
+        *release_age_gaps(paradigm, root, tracked),
         *tracked_script_gaps(paradigm, root, tracked),
         *orchestration_gaps(paradigm, root, tracked),
+        # Last: its repair is no step, so no other gap's repair is hidden behind it.
+        *ethos_wait_gaps(paradigm, ethos_wait),
     ]
     # A reporting obligation is named and does not block; only an armed one is required.
     armed = [gap for gap in gaps if paradigm.armed(gap.obligation)]
@@ -129,6 +137,8 @@ def repository_paradigm_report(
         "reported_gaps": [gap.required_gap for gap in gaps if not paradigm.armed(gap.obligation)],
         "deviations": list(parameters.deviations),
         "name_admissions": identifiers.admissions,
+        "release_age_exemptions": release_age_exemptions(paradigm, root, tracked),
+        ETHOS_WAIT: ethos_wait,
         "next_action": paradigm_next_action(root, armed),
     }
 
@@ -407,56 +417,6 @@ def _release_tags(declared: Mapping[str, object]) -> object:
     """Return the release tags the binding protects; a repository without them tags no release."""
     protected = declared.get("protected_refs", {})
     return protected.get("tags") if isinstance(protected, dict) else None
-
-
-def _peer_remote_gaps(
-    paradigm: RepositoryParadigm, declared: Mapping[str, object]
-) -> Iterator[ParadigmGap]:
-    """Name each peer's remote after the peer; only a sole peer may keep its clone's name."""
-    publication = declared.get("publication", {})
-    peers = publication.get("peers", []) if isinstance(publication, dict) else []
-    named = [
-        peer
-        for peer in (peers if isinstance(peers, list) else ())
-        if isinstance(peer, dict) and isinstance(peer.get("id"), str)
-    ]
-    for peer in named:
-        identity, remote = peer["id"], peer.get("git_remote")
-        if remote != identity and (len(named) > 1 or remote != paradigm.release.clone_remote):
-            yield ParadigmGap(
-                "peer-remote",
-                f"{paradigm.binding.path('release')}:publication.peers.{identity}",
-                f'set git_remote = "{identity}" and run git remote rename {remote} {identity}',
-            )
-
-
-def _publication_declaration_gaps(
-    paradigm: RepositoryParadigm, declared: Mapping[str, object]
-) -> Iterator[ParadigmGap]:
-    """Name each retired publication field by its carrier; a gap never repeats a value."""
-    publication = declared.get("publication", {})
-    if not isinstance(publication, dict):
-        return
-    carrier = paradigm.binding.path("release")
-    for field in RETIRED_PUBLICATION_FIELDS:
-        if field in publication:
-            yield ParadigmGap(
-                "publication-declaration",
-                f"{carrier}:publication.{field}",
-                f"remove {field} with ethos lane repair-paradigm --apply; "
-                "publish admits the proof Attestation instead",
-            )
-    peers = publication.get("peers", [])
-    for peer in peers if isinstance(peers, list) else ():
-        identity = peer.get("id", peer.get("provider")) if isinstance(peer, dict) else None
-        for field in RETIRED_PEER_FIELDS if isinstance(identity, str) else ():
-            if field in peer:
-                yield ParadigmGap(
-                    "publication-declaration",
-                    f"{carrier}:publication.peers.{identity}.{field}",
-                    f"remove {field} with ethos lane repair-paradigm --apply; review "
-                    "observation reads the peer's web repository from local Git metadata",
-                )
 
 
 def _release_gaps(

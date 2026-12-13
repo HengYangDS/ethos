@@ -12,6 +12,18 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- The paradigm report names each resolver in use whose release-age setting differs from the
+  repository's (`release-age`, a reporting obligation that changes no verdict) and shows each
+  resolver's own exemption entries under `release_age_exemptions`.
+- `ethos lane repair-paradigm --fill <obligation>` plans the repairs that a reporting obligation
+  offers only on request. `--fill release-age` writes uv's and npm's release-age lines and names
+  `uv lock` as the follow-up; a name that offers none blocks with `repair_fill_unknown`.
+- The parameter `supply.ethos_release_age_seconds`, a repository's wait after an ETHOS release: 0
+  by default, at most seven days. `ethos lane repair-paradigm` shows it; a value above 0 is named
+  and holds no release yet.
+
 ### Changed
 
 - A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a

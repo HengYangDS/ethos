@@ -17,6 +17,7 @@ from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import object_sequence
 from ethos.normalization.coercion import string_mapping
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.repair import ON_REQUEST
 from ethos.repository.paradigm.repair import carrier_text
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.repair import pin_move
@@ -42,7 +43,11 @@ _WITHHELD = re.compile(r"^([ +-]\s*forge_repository\s*=).*$")
 
 
 def repair_paradigm(
-    *, root: Path, apply: bool = False, release: str | None = None
+    *,
+    root: Path,
+    apply: bool = False,
+    release: str | None = None,
+    fill: tuple[str, ...] = (),
 ) -> dict[str, object]:
     """Derive the repair plan, and apply it only after exact-path prewrite admission.
 
@@ -52,7 +57,7 @@ def repair_paradigm(
     """
     repo = root.resolve()
     tracked = tracked_paths(repo)
-    upgrade = _upgrade(repo, tracked, release)
+    upgrade = _asked(_upgrade(repo, tracked, release), fill)
     if ended := _before_plan(repo, upgrade, apply=apply):
         return ended
     received = paradigm_received_paths(repo, tracked)
@@ -82,6 +87,8 @@ def repair_paradigm(
         "actions": upgrade.actions(plan),
         "required_gaps": [],
         "next_action": upgrade.command if plan.edits else repair_next_action(plan),
+        # ETHOS's own release age is shown; nothing holds a release by it yet.
+        "ethos_release_age_seconds": report["ethos_release_age_seconds"],
     }
     effect = apply_carrier_edits(
         root=repo,
@@ -159,6 +166,34 @@ def _upgrade(repo: Path, tracked: tuple[str, ...], release: str | None) -> _Upgr
         (project,) if PROJECTION_DECLARATIONS.keys() & set(tracked) else (),
         _PIN_APPLY,
     )
+
+
+def _asked(upgrade: _Upgrade, fill: tuple[str, ...]) -> _Upgrade:
+    """Add the repairs that the request names by `--fill`; an obligation offering none refuses.
+
+    A reporting obligation's repair is planned only when the request names it. The request is
+    repeated whole, so its apply and a rename before it carry the fills.
+    """
+    if unknown := sorted(set(fill) - ON_REQUEST.keys()):
+        return upgrade._replace(refusal=_unknown_fill(unknown))
+    named = dict.fromkeys(fill)
+    flags = "".join(f" --fill {obligation}" for obligation in named)
+    return upgrade._replace(
+        handlers=(*upgrade.handlers, *((name, ON_REQUEST[name]) for name in named)),
+        command=upgrade.command.replace(" --apply", f"{flags} --apply"),
+    )
+
+
+def _unknown_fill(unknown: list[str]) -> dict[str, object]:
+    """Block a request that names an obligation offering no repair on request, and plan nothing."""
+    offered = ", ".join(sorted(ON_REQUEST))
+    return {
+        "verdict": "block",
+        "state": "blocked",
+        "applied": False,
+        "required_gaps": [f"repair_fill_unknown:{name}" for name in unknown],
+        "next_action": f"name an obligation that offers a repair on request: {offered}",
+    }
 
 
 def _refused(repo: Path, ahead: str) -> dict[str, object]:

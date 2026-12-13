@@ -555,6 +555,22 @@
       "exit": "verdict"
     },
     {
+      "argv": ["ethos", "lane", "repair-paradigm", "--fill", "release-age", "--json"],
+      "effects": ["local-evidence-write"],
+      "authorization": "none",
+      "destructive": false,
+      "exit": "observe",
+      "source": "src/ethos/repository/paradigm/release_age.py:54"
+    },
+    {
+      "argv": ["ethos", "lane", "repair-paradigm", "--fill", "release-age", "--apply", "--json"],
+      "effects": ["local-evidence-write", "local-write"],
+      "authorization": "apply",
+      "destructive": false,
+      "exit": "verdict",
+      "source": "src/ethos/adapters/mutation/paradigm_repair.py:65"
+    },
+    {
       "argv": ["ethos", "lane", "repair-signature"],
       "effects": ["local-evidence-write"],
       "authorization": "none",

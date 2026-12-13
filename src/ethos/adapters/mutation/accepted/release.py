@@ -79,7 +79,8 @@ def _observe(
             "release_mirror_requires_accepted_closeout",
         )
     require(not apply or authorized, "authorization_required")
-    lease = leases_by_branch(root).get(current_branch(root), {}) if selection.base else {}
+    branch = current_branch(root) if selection.base else ""
+    lease = leases_by_branch(root).get(branch, {}) if selection.base else {}
     if selection.base:
         require(not selection.identity_transition, "release_maintenance_identity_transition")
         require(
@@ -88,8 +89,8 @@ def _observe(
         )
         require(lease.get("lease_state") == "valid", "release_live_lease_required")
         actor = process_actor()
-        require(actor, f"invocation_actor_missing:{current_branch(root)}")
-        identity_gaps = holder_gaps(lease, actor=actor)
+        require(actor, f"invocation_actor_missing:{branch}")
+        identity_gaps = holder_gaps(lease, branch=branch, actor=actor)
         require(not identity_gaps, *identity_gaps)
     gaps = (
         release_checkout_gaps(root, head, base=selection.base)

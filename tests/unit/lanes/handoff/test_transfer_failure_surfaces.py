@@ -12,6 +12,7 @@ from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
+from ethos.contracts.outcome import refused_gaps
 from tests.support.lifecycle_cases import bound_observation
 from tests.support.lifecycle_cases import observe_session
 
@@ -207,7 +208,10 @@ def test_the_apply_refuses_a_destination_lease_with_the_preview_code(
 def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Compensation reads the Lease as the apply does; one it cannot read is left, not raised."""
+    """Compensation reads the Lease as the apply does; one it cannot read is left and named.
+
+    The import's own failure leads the refusal, and the unread Lease follows it.
+    """
     reads = iter([LeaseObservation("missing", "work/example"), None])
 
     def observe(_database: Path, _branch: str) -> LeaseObservation:
@@ -232,13 +236,14 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
     )
     manifest = {"source_lane_ref": "work/example", "source_head": "a" * 40}
 
-    with pytest.raises(ValueError, match=r"^import_acquire_failed$"):
+    with pytest.raises(ValueError, match=r"^import_acquire_failed$") as raised:
         destination_import.apply_handoff_import(
             destination=tmp_path,
             package=tmp_path / "package",
             manifest=manifest,
             target_holder_ref="agent:claude:session:mine",
         )
+    assert refused_gaps(raised.value) == ("import_acquire_failed", "handoff_import_lease_unknown")
 
 
 def test_export_reports_each_invalid_holder_identity(

@@ -228,7 +228,10 @@ def _formatter(paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None)
 
 
 def set_toml_value(text: str, key: str, value: object) -> str | None:
-    """Set one dotted TOML key in place, keeping comments and every other line."""
+    """Set one dotted TOML key in place, keeping comments and every other line.
+
+    None when the edit would change anything but that key, as a line inside a multi-line string.
+    """
     *tables, leaf = key.split(".")
     table = ".".join(tables)
     line = render_toml({leaf: value}).rstrip("\n")
@@ -239,18 +242,46 @@ def set_toml_value(text: str, key: str, value: object) -> str | None:
         found_table = next((index for index in headers if _table(lines[index]) == table), None)
         if found_table is None:
             lines.extend(["", f"[{table}]", line])
-            return _verified("\n".join(lines) + "\n")
+            return _settled(text, lines, key, value)
         start = found_table + 1
     end = next((index for index in headers if index >= start), len(lines))
     found = next((index for index in range(start, end) if _key(lines[index]) == leaf), None)
     if found is not None:
-        lines[found] = line
+        lines[found] = line + _comment(lines[found])
     else:
         position = end
         while position > start and not lines[position - 1].strip():
             position -= 1
         lines.insert(position, line)
-    return _verified("\n".join(lines) + "\n")
+    return _settled(text, lines, key, value)
+
+
+def _settled(before: str, lines: list[str], key: str, value: object) -> str | None:
+    """Keep an edited document only when it parses and differs from `before` in the key alone."""
+    after = "\n".join(lines) + "\n"
+    try:
+        expected, edited = tomllib.loads(before), tomllib.loads(after)
+    except tomllib.TOMLDecodeError:
+        return None
+    *tables, leaf = key.split(".")
+    table: object = expected
+    for name in tables:
+        table = table.setdefault(name, {}) if isinstance(table, dict) else None
+    if not isinstance(table, dict):
+        return None
+    table[leaf] = value
+    return after if edited == expected else None
+
+
+def _comment(line: str) -> str:
+    """Return a key line's trailing comment with the space before it, or nothing."""
+    for index in (position for position, char in enumerate(line) if char == "#"):
+        try:
+            tomllib.loads(line[:index])
+        except tomllib.TOMLDecodeError:
+            continue
+        return line[len(line[:index].rstrip()) :]
+    return ""
 
 
 def _table(line: str) -> str | None:
@@ -263,15 +294,6 @@ def _key(line: str) -> str | None:
     if not stripped or stripped.startswith(("#", "[")) or "=" not in stripped:
         return None
     return stripped.partition("=")[0].strip().strip("\"'")
-
-
-def _verified(text: str) -> str | None:
-    """Keep a repaired document only when it still parses as TOML."""
-    try:
-        tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        return None
-    return text
 
 
 def _peer_blocks(lines: list[str]) -> Iterator[tuple[int, int, dict[str, Any] | None]]:

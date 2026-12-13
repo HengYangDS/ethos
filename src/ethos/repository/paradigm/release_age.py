@@ -3,8 +3,8 @@
 A repository's value is the age its Mise configuration declares; one that declares none has the
 paradigm's default. uv, npm and Renovate hold no default of their own, so each one that the
 repository uses is compared where it reads its settings: for uv the file that the Mise environment
-binds, a root `uv.toml`, else the manifest's own table; for npm the Mise environment itself, which
-outranks every npm configuration file and leaves a developer's own one read. A setting is found
+binds, else the manifest's own table; for npm the Mise environment itself, which outranks every npm
+configuration file and leaves a developer's own one read. A setting is found
 where its resolver reads it and compared as text in one form: `<N> hours` for uv and Renovate,
 whole days for npm. A repository that declares zero hours owes no line.
 
@@ -49,6 +49,8 @@ _HOURS = re.compile(r"(0|[1-9]\d*)h")
 _SPAN = re.compile(r"(0|[1-9]\d*) hours")
 _DAYS = re.compile(r"0|[1-9]\d*")
 _BOUND = re.compile(r"\{\{\s*config_root\s*\}\}/(.+)")
+# A Mise template, a colon, a backslash or a NUL in a bound path names no file the fill can edit.
+_UNNAMED = re.compile(r"[{}:\\\0]")
 _HOURS_PER_DAY = 24
 _NPM_AGE = "npm_config_min_release_age"
 _NPM_EXCLUDE = "npm_config_min_release_age_exclude"
@@ -210,9 +212,11 @@ def _bound(env: Mapping[str, object], name: str) -> str | None:
     if value is None:
         return None
     match = _BOUND.fullmatch(value) if isinstance(value, str) else None
-    # The path is read as spelled: `..` names no file, and only `.` parts drop.
+    # The path is read as spelled, and only `.` parts drop: it names a plain file inside the
+    # repository and outside Git's own directory, as the carrier edit admits one, or none.
     path = PurePosixPath(match[1] if match else "/")
-    return "" if path.is_absolute() or ".." in path.parts else str(path)
+    foreign = path.is_absolute() or ".." in path.parts or path.parts[:1] in {(), (".git",)}
+    return "" if foreign or _UNNAMED.search(str(path)) else str(path)
 
 
 def _foreign(mise: str, name: str) -> ParadigmGap:
@@ -233,8 +237,9 @@ def _uv_gap(
     age = held.get("exclude-newer")
     if age != wanted:
         key = f"{carrier}exclude-newer"
+        # The fill creates the bound settings file, never the manifest.
         if (age is None or (isinstance(age, str) and _SPAN.fullmatch(age))) and _writable(
-            root, key, wanted
+            root, key, wanted, create=settings is not None
         ):
             yield ParadigmGap(OBLIGATION, f"{key}={wanted}", _FILL)
         else:
@@ -279,18 +284,23 @@ def _unread(
     return ParadigmGap(OBLIGATION, carrier, repair)
 
 
-def _writable(root: Path, carrier: str, value: str) -> bool:
+def _writable(root: Path, carrier: str, value: str, *, create: bool = False) -> bool:
     """Whether the fill can set `<path>:<key>` in place, else the gap asks for a hand edit.
 
-    The text is read as the fill reads it, so the two cannot disagree: a table written in another
-    form, such as an inline table or a dotted key, or a leading byte-order mark, it cannot set.
+    It tries the fill's own edit on the text the fill reads, so both decide on the same text: a
+    table written in another form, such as an inline table or a dotted key, or a leading byte-order
+    mark, it cannot set. A file reached through a link is not edited, as the carrier edit refuses
+    it, and an absent file is created only where `create` says the fill may create it.
     """
     path, _, key = carrier.partition(":")
+    parts = PurePosixPath(path).parts
+    if any(root.joinpath(*parts[:depth]).is_symlink() for depth in range(1, len(parts) + 1)):
+        return False
     try:
         text = carrier_text(root, path)
     except OSError, UnicodeError:
         return False
-    return set_toml_value(text or "", key, value) is not None
+    return (create or text is not None) and set_toml_value(text or "", key, value) is not None
 
 
 def _npm_gap(

@@ -32,6 +32,7 @@ if TYPE_CHECKING:
         "ethos prove --json > build/report.json 2>&1",
         "FOO=1 mise run check",
         "mise run check  # one task; no chaining && here",
+        "mise run check \\\n  # one task || no chain",
         "find . -name '*.orig' -exec rm {} \\;",
     ],
 )
@@ -56,6 +57,9 @@ def test_one_native_command_with_arguments_is_not_inline_shell(command: str) -> 
         "echo `date`",
         "uv sync --locked\nnpm ci",
         "server & client",
+        "npm ci \\ #x || true",
+        "npm ci\u00a0#x || true",
+        "make \\\\\nnpm ci",
     ],
 )
 def test_a_shell_program_in_one_step_is_inline_shell(command: str) -> None:

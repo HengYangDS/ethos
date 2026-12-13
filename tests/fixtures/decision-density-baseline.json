@@ -217,7 +217,6 @@
   "src/ethos/repository/openspec/audit.py::accepted_spec_root_gaps": 17,
   "src/ethos/repository/openspec/audit.py::compile_governed_branch_intent_report": 17,
   "src/ethos/repository/openspec/template_outline.py::markdown_outline": 20,
-  "src/ethos/repository/paradigm/orchestration.py::inline_shell": 17,
   "src/ethos/repository/paradigm/orchestration.py::orchestration_gaps": 26,
   "src/ethos/repository/paradigm/parameters.py::_declaration_gap": 16,
   "src/ethos/repository/paradigm/parameters.py::parameter_resolution": 23,

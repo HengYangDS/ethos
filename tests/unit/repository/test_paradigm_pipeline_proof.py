@@ -23,6 +23,9 @@ _JOB = PROOF_JOBS["gitlab"]
 _TEMPLATE = f".proof:\n  script:\n    - {PROOF_STEP}\n"
 _EXTENDS = "verify:\n  extends: [.proof"
 _RUN = "jobs:\n  v:\n    steps:\n      - run: "
+_BLOCK = f"{_RUN}|\n          "
+_ESCAPED_BLANK = PROOF_STEP.replace("report.json", "report\\ #x --gate lint")
+_CONTINUED = PROOF_STEP.replace("report.json", "r\\\n          #y --gate lint")
 _UNPROVEN = f"{_RUN}pytest\n"
 
 
@@ -57,8 +60,13 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         ({_GITLAB: _JOB.replace("--full", "--full=false")}, [_GITLAB]),
         ({_GITLAB: _JOB.replace("--json", "--json --help")}, [_GITLAB]),
         ({_GITLAB: _JOB.replace("report.json", "report.json --gate lint")}, [_GITLAB]),
-        ({_GITHUB: f"{_RUN}|\n          {PROOF_STEP}  # ETHOS's full proof\n"}, []),
+        ({_GITHUB: f"{_BLOCK}{PROOF_STEP}  # ETHOS's full proof\n"}, []),
         ({_GITLAB: _JOB.replace("report.json", "report#1.json --gate lint")}, [_GITLAB]),
+        ({_GITLAB: _JOB.replace("report.json", "report\\#x --gate lint")}, [_GITLAB]),
+        ({_GITLAB: _JOB.replace("report.json", "report\\\\#x --gate lint")}, [_GITLAB]),
+        ({_GITHUB: f"{_BLOCK}{_ESCAPED_BLANK}\n"}, [_WORKFLOWS]),
+        ({_GITLAB: _JOB.replace("report.json", "r\u00a0#x --gate lint")}, [_GITLAB]),
+        ({_GITHUB: f"{_BLOCK}{_CONTINUED}\n"}, [_WORKFLOWS]),
         ({_GITLAB: _JOB.replace("> report.json", "> '#report.json' --gate lint")}, [_GITLAB]),
         ({_GITHUB: f"{_RUN}{PROOF_STEP.replace('> ', '> ${{ runner.temp }}/')}\n"}, []),
         (
@@ -93,7 +101,7 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         ),
         ({_GITLAB: "verify:\n  script: python -I -m ethos.cli  prove --execute --full\n"}, []),
         (
-            {_GITHUB: f"{_RUN}|\n          ethos prove \\\n            --execute --full\n"},
+            {_GITHUB: f"{_BLOCK}ethos prove \\\n            --execute --full\n"},
             [],
         ),
     ],
@@ -109,6 +117,11 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         "focused-after-redirection",
         "commented",
         "hash-in-target",
+        "escaped-hash",
+        "escaped-backslash-hash",
+        "escaped-blank-hash",
+        "unicode-space-hash",
+        "continued-hash",
         "hash-quoted-target",
         "expression-target",
         "expression-argument",

@@ -2,9 +2,9 @@
 
 ## Why
 
-The decision-record form in [`docs-registry`](../../../docs/governance/docs-registry.md) gives a
+The decision-record form in [`docs-registry`](../../../../docs/governance/docs-registry.md) gives a
 record four statuses: accepted, superseded, deprecated and rejected
-([DR-0031](../../../docs/decisions/dr-0031-decision-record-form.md)). The engine still refuses every
+([DR-0031](../../../../docs/decisions/dr-0031-decision-record-form.md)). The engine still refuses every
 status but `accepted`, so a superseded record cannot say so in its status, a rejected ruling cannot
 be kept, and the records whose successor already exists stay marked as if in force. The form's
 section "Until an engine reads the four statuses" waits for this Change.

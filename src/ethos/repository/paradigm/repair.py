@@ -257,12 +257,17 @@ def set_toml_value(text: str, key: str, value: object) -> str | None:
 
 
 def _settled(before: str, lines: list[str], key: str, value: object) -> str | None:
-    """Keep an edited document only when it parses and differs from `before` in the key alone."""
+    """Keep an edited document that parses and differs from a parsed `before` in the key alone."""
     after = "\n".join(lines) + "\n"
     try:
-        expected, edited = tomllib.loads(before), tomllib.loads(after)
+        edited = tomllib.loads(after)
     except tomllib.TOMLDecodeError:
         return None
+    try:
+        expected = tomllib.loads(before)
+    except tomllib.TOMLDecodeError:
+        # A document that did not parse has no other value to keep; the repair may mend it.
+        return after
     *tables, leaf = key.split(".")
     table: object = expected
     for name in tables:
@@ -280,7 +285,7 @@ def _comment(line: str) -> str:
             tomllib.loads(line[:index])
         except tomllib.TOMLDecodeError:
             continue
-        return line[len(line[:index].rstrip()) :]
+        return line[len(line[:index].rstrip()) :].rstrip()
     return ""
 
 

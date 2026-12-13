@@ -26,10 +26,10 @@ shown and named, and holds no release.
 
 import json
 import re
-from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import linked
 from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.repair import set_toml_value
@@ -268,7 +268,7 @@ def _settings(root: Path, path: str, tracked: frozenset[str]) -> dict[str, objec
     """Parse a TOML carrier; None when it is tracked and cannot be read, empty when it is absent."""
     text = _text(root, path, tracked)
     if text is None:
-        present = path in tracked or (root / path).exists() or _linked(root, path)
+        present = path in tracked or (root / path).exists() or linked(root, path)
         return None if present else {}
     return toml_document(text)
 
@@ -279,7 +279,7 @@ def _unread(carrier: str, root: Path, tracked: frozenset[str]) -> ParadigmGap:
     A carrier that is present in the working tree and not tracked is not absent: its text is
     never read, shown or edited, and the repair asks for the tracking first.
     """
-    if _linked(root, carrier):
+    if linked(root, carrier):
         repair = f"replace the link on the way to {carrier} with a tracked file, so its age is read"
     elif carrier not in tracked and (root / carrier).is_file():
         repair = f"track {carrier}, so its release age is read"
@@ -291,30 +291,26 @@ def _unread(carrier: str, root: Path, tracked: frozenset[str]) -> ParadigmGap:
 def _writable(root: Path, tracked: frozenset[str], carrier: str, value: str) -> bool:
     """Whether the fill can set `<path>:<key>` in place, else the gap asks for a hand edit.
 
-    The fill edits a tracked file with LF line endings that no link leads to, and creates none:
+    The fill edits a tracked file with LF line endings, ending in one, that no link leads to, and
+    creates none:
     which new paths a repository admits is its prewrite's to decide. It tries its own edit on the
     text it reads: a table in another form, such as an inline table or a dotted key, or a leading
     byte-order mark, it cannot set.
     """
     path, _, key = carrier.partition(":")
-    if path not in tracked or _linked(root, path):
+    if path not in tracked or linked(root, path):
         return False
     try:
         text = (root / path).read_bytes().decode("utf-8")
     except OSError, UnicodeError:
         return False
-    return "\r" not in text and set_toml_value(text, key, value) is not None
+    ended = not text or text.endswith("\n")
+    return ended and "\r" not in text and set_toml_value(text, key, value) is not None
 
 
 def _text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
     """Read a tracked carrier's own text: Git tracks a link, not the text a link leads to."""
-    return None if _linked(root, path) else tracked_text(root, path, tracked)
-
-
-def _linked(root: Path, path: str) -> bool:
-    """Whether a link leads to a repository path; Git tracks nothing through one."""
-    parts = PurePosixPath(path).parts
-    return any(root.joinpath(*parts[:depth]).is_symlink() for depth in range(1, len(parts) + 1))
+    return None if linked(root, path) else tracked_text(root, path, tracked)
 
 
 def _npm_gap(

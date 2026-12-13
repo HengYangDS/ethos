@@ -44,7 +44,7 @@ compared, and the paradigm SHALL hold no entry of its own.
 
 #### Scenario: The Mise configuration cannot be read
 
-- **WHEN** the repository's Mise configuration is not tracked or does not parse
+- **WHEN** the repository's Mise configuration is present and not tracked, or does not parse
 - **THEN** the report shows no exemption of any resolver
 
 ### Requirement: A reporting obligation's repair is planned on request

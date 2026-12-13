@@ -1,6 +1,7 @@
 """The gap record and tracked-carrier reader that every paradigm obligation shares."""
 
 import tomllib
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import NamedTuple
@@ -86,6 +87,12 @@ def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
         return (root / path).read_text(encoding="utf-8-sig")
     except OSError, UnicodeError:
         return None
+
+
+def linked(root: Path, path: str) -> bool:
+    """Whether a link leads to a repository path; Git tracks a link, not the text it leads to."""
+    parts = PurePosixPath(path).parts
+    return any(root.joinpath(*parts[:depth]).is_symlink() for depth in range(1, len(parts) + 1))
 
 
 def toml_document(text: str | None) -> dict[str, Any] | None:

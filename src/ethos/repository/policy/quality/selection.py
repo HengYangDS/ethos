@@ -15,7 +15,6 @@ from ethos.repository.policy.references.python_syntax import complete_python_tre
 from ethos.repository.policy.references.python_syntax import imported_modules
 from ethos.repository.policy.references.python_syntax import module_name
 from ethos.repository.release.resources import CARRIED_TABLE
-from ethos.repository.release.resources import wheel_carried
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -24,15 +23,6 @@ if TYPE_CHECKING:
 _CONFTEST = "conftest.py"
 # Why a test is selected, weakest first; a test that several reasons select keeps the strongest.
 _REASONS = ("stages", "names", "imports", "conftest", "changed")
-
-
-def carried_paths(manifest: str) -> tuple[str, ...]:
-    """Return the files and directories that the Python manifest's wheel table carries.
-
-    A manifest without that table, or with another value in its place, carries nothing; one
-    that cannot be parsed raises its error.
-    """
-    return tuple(wheel_carried(manifest))
 
 
 def select_tests(

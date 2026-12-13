@@ -18,8 +18,8 @@ from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.orchestration import forge_only_sessions
 from ethos.repository.policy.code_subjects import observed_code_subjects
-from ethos.repository.policy.quality.selection import carried_paths
 from ethos.repository.policy.quality.selection import select_tests
+from ethos.repository.release.resources import wheel_carried
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -70,7 +70,7 @@ def _selection(
         changed,
         files,
         frozenset(subject.path for subject in subjects if subject.is_test),
-        carried_paths(manifest.get(_PYTHON_MANIFEST, "")),
+        tuple(wheel_carried(manifest.get(_PYTHON_MANIFEST, ""))),
     )
     return {"base": base, "changed_paths": len(changed), "tests": tests, "unread_paths": unread}
 

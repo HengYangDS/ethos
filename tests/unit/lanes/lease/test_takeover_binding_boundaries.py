@@ -89,7 +89,7 @@ def test_a_caller_that_cannot_mint_keeps_the_gaps_it_already_computed(lease_cont
     assert report["required_gaps"] == [
         "work_lane_lease_unknown:work/example",
         "lease_takeover_generation_drift",
-        "lease_identity_unavailable",
+        "lease_identity_unavailable:work/example",
     ]
 
 

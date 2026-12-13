@@ -125,27 +125,35 @@ def _lease_operation_gaps(
         gaps.append("lane_branch_mismatch")
     if gap := _lease_state_gap(lease_state, request.branch, require_expired=operation[1]):
         gaps.append(gap)
-    expected = (
-        request.branch,
-        request.holder_ref,
-        request.generation,
-        request.expires_at,
-    )
+    gaps.extend(_current_lease_gaps(request, observed, lease_state))
+    if request.operation == "transfer" and not request.target_holder_ref:
+        gaps.append("target_holder_ref_required")
+    if request.operation == "resume" and request.contrary_decision:
+        gaps.append("lease_resume_blocked_by_decision")
+    return tuple(dict.fromkeys(gaps))
+
+
+def _current_lease_gaps(
+    request: LeaseOperationRequest, observed: dict[str, object], lease_state: str
+) -> list[str]:
+    """Compare a readable Lease with the request: its four coordinates, then its holder on apply.
+
+    A lane without a readable Lease has no generation or holder to compare; its state gap
+    already refuses it.
+    """
+    if lease_state in {"missing", "unknown"}:
+        return []
+    expected = (request.branch, request.holder_ref, request.generation, request.expires_at)
     actual = (
         str(observed.get("lane_ref") or observed.get("subject") or ""),
         str(observed.get("holder_ref") or ""),
         integer_value(observed.get("generation")),
         str(observed.get("expires_at") or ""),
     )
-    if lease_state not in {"missing", "unknown"} and expected != actual:
-        gaps.append(f"lease_generation_stale:{request.branch}")
+    gaps = [] if expected == actual else [f"lease_generation_stale:{request.branch}"]
     if request.apply:
-        gaps.extend(holder_gaps(observed))
-    if request.operation == "transfer" and not request.target_holder_ref:
-        gaps.append("target_holder_ref_required")
-    if request.operation == "resume" and request.contrary_decision:
-        gaps.append("lease_resume_blocked_by_decision")
-    return tuple(dict.fromkeys(gaps))
+        gaps.extend(holder_gaps(observed, branch=request.branch))
+    return gaps
 
 
 def _lease_state_gap(lease_state: str, branch: str, *, require_expired: bool) -> str:

@@ -52,7 +52,7 @@ def _authority(root: Path, observed: MergeObservation) -> tuple[dict[str, object
         root=root, branch=observed.branch, actor=process_actor(), required=True
     )
     if authority.verdict != "pass":
-        refuse(authority.reason)
+        refuse(*authority.gaps)
     runtime = hook_runtime_binding(root)
     if runtime["required_gaps"]:
         refuse(*runtime["required_gaps"])

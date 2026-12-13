@@ -94,15 +94,26 @@ identities and Attestations.
   missing identity and admits nothing until its holder rebinds or a takeover
   mints a new generation
 - **AND** a rebind is admitted only to the session that the Lease's holder label
-  names exactly.
+  names exactly
+- **AND** a recorded holder identity that cannot be read counts as none, so the
+  Lease stays readable and its holder rebinds it.
 
 #### Scenario: A caller without a derived identity presents the holder label
 
-- **WHEN** a process whose lineage carries no declared agent runtime presents
-  the current Lease's holder label
+- **WHEN** a process whose lineage carries no declared agent runtime, or whose
+  nearest agent runtime declares no session marker, presents the current
+  Lease's holder label
 - **THEN** ETHOS decides on that label alone and reports a declared or
   unavailable identity basis for the decision
 - **AND** it does not claim that the caller was observed as the holder.
+
+#### Scenario: The process table cannot be read
+
+- **WHEN** a caller presents the holder label of a Lease that records a holder
+  identity, and the platform's process table cannot be read at all
+- **THEN** ETHOS refuses the write and reports that the caller's identity is
+  unavailable
+- **AND** a Lease that records no holder identity is still decided on its label.
 
 #### Scenario: Unavailable-holder recovery is admitted
 

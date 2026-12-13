@@ -16,6 +16,7 @@ from filelock import Timeout
 
 import ethos.adapters.mutation.lane_retirement.effects as effects
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.mutation.lane_retirement.content import remove_reviewed_content
 from ethos.adapters.mutation.lane_retirement.continuation import retirement_continuation
 from ethos.adapters.mutation.lane_retirement.manifest import expanded_content
@@ -303,6 +304,24 @@ def _current_actor(request: RetirementOperation) -> bool:
     return bool(authority.get("actor")) and process_actor() == str(authority.get("actor"))
 
 
+def _require_current_holder(
+    control: Path, request: RetirementOperation, progress: RetirementProgress
+) -> None:
+    """Refuse while the Lease remains and its binding names another session than this caller's.
+
+    Once the Lease is revoked nothing is left to bind the caller to; while it remains, it decides
+    as it does for every lane write, after the receipt's roots and state were read as current.
+    """
+    if "revoke_lease" not in progress.remaining_effects:
+        return
+    observed = observe_lease(state_database(control), request.branch)
+    if observed.state != "valid":
+        return
+    actor = str(cast("Mapping[str, object]", request.authority).get("actor") or "")
+    if gaps := holder_gaps(observed.record(), branch=request.branch, actor=actor):
+        refuse(*gaps)
+
+
 def _git_plan(request: RetirementOperation) -> TransitionPlan:
     return TransitionPlan.model_validate(mutable_json(request.git_plan))
 
@@ -342,6 +361,7 @@ def preflight_operation(root: Path, request: RetirementOperation) -> RetirementP
         refuse("lane_retirement_receipt_repository_mismatch")
     progress = reduce_progress(request, observe_operation(root, request))
     _require_accepted_coordinate(progress)
+    _require_current_holder(control, request, progress)
     if "delete_ref" in progress.remaining_effects:
         effects.admit_deletion(execution_root, request.branch, request.head)
         admit_git_effect(execution_root, _git_plan(request))

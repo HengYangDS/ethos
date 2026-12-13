@@ -28,6 +28,7 @@ BINDING_SCHEMA = """
       lane_ref text primary key,
       holder_ref text not null,
       generation integer not null check (generation >= 1),
+      expires_at text not null,
       binding_json text not null
     )
     """

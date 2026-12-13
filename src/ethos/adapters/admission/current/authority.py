@@ -5,16 +5,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import ACTOR_STEP
-from ethos.adapters.actor import TAKEOVER_STEP
-from ethos.adapters.actor import handoff_step
-from ethos.adapters.actor import rebind_step
+from ethos.adapters.actor import process_actor
 from ethos.adapters.holder_identity import holder_gaps
+from ethos.adapters.holder_identity import identity_gaps_of
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
     from ethos.contracts.verdict import Verdict
@@ -34,6 +35,13 @@ class CurrentAuthority:
     binding_head: str = ""
     head_source: str = "head"
     required: bool = True
+    # Every identity gap the Lease check found, the reason first; a refusal carries them all.
+    identity_gaps: tuple[str, ...] = ()
+
+    @property
+    def gaps(self) -> tuple[str, ...]:
+        """Return every gap of a refusal: all its identity gaps, else its one reason."""
+        return () if self.verdict == "pass" else self.identity_gaps or (self.reason,)
 
     def recovery(self, root: Path) -> tuple[str, bool]:
         """Return the sole public recovery command and decision boundary."""
@@ -55,19 +63,11 @@ class CurrentAuthority:
             ), True
         if self.reason.startswith("invocation_actor_missing:"):
             return ACTOR_STEP, False
-        if self.reason.startswith("lease_binding_missing:") and (
-            rebind := rebind_step(root, self.branch, self.lease)
+        # A Lease whose coordinates cannot be read names no step; the step is the lane's status.
+        if step := identity_step(
+            self.identity_gaps, root=root, branch=self.branch, lease=self.lease, actor=self.actor
         ):
-            return rebind, True
-        # The caller's label is the holder's, but another session holds the lane: no handoff to
-        # the caller can make it the holder, so the step names who decides.
-        if self.reason.startswith("lease_binding_mismatch:"):
-            return TAKEOVER_STEP, True
-        # A Lease whose coordinates cannot be read names no handoff; the step is the lane's status.
-        if self.reason.startswith("lease_holder_mismatch:") and (
-            handoff := handoff_step(root, self.branch, self.lease, self.actor)
-        ):
-            return handoff, True
+            return step, True
         return f"ethos lane status --root {root.resolve().as_posix()} --json", False
 
     def projection(self) -> dict[str, object]:
@@ -85,8 +85,22 @@ class CurrentAuthority:
             "binding_head": self.binding_head or self.current_head,
             "head_source": self.head_source,
             "reason": self.reason,
-            "required_gaps": [] if self.verdict == "pass" else [self.reason],
+            "required_gaps": list(self.gaps),
         }
+
+
+def identity_recovery(root: Path, gaps: Sequence[str]) -> str:
+    """Return the step for a refusal's identity gaps, read from the Lease of the lane they name.
+
+    A surface that has no current authority of its own, such as a landing, passes its gaps here
+    so that it names the same step as every other lane write.
+    """
+    identity = identity_gaps_of(gaps)
+    branch = identity[0].partition(":")[2] if identity else ""
+    if not branch:
+        return ""
+    lease = leases_by_branch(root).get(branch, {})
+    return identity_step(identity, root=root, branch=branch, lease=lease, actor=process_actor())
 
 
 def resolve_current_authority(
@@ -118,7 +132,8 @@ def resolve_current_authority(
             required=False,
         )
     lease_state = str(lease.get("lease_state") or "missing")
-    reason = _authority_gap(branch, lease, lease_state, actor)
+    gaps = _authority_gaps(branch, lease, lease_state, actor)
+    reason = gaps[0] if gaps else ""
     verdict: Verdict = "unknown" if lease_state == "unknown" else "block" if reason else "pass"
     return CurrentAuthority(
         verdict,
@@ -130,23 +145,26 @@ def resolve_current_authority(
         observed_tree,
         authoritative_head,
         head_source,
+        identity_gaps=identity_gaps_of(gaps),
     )
 
 
-def _authority_gap(branch: str, lease: dict[str, object], lease_state: str, actor: str) -> str:
-    """Return the first gap between the caller and the lane's Lease; empty when it holds it."""
+def _authority_gaps(
+    branch: str, lease: dict[str, object], lease_state: str, actor: str
+) -> tuple[str, ...]:
+    """Return the gaps between the caller and the lane's Lease; none when it holds it."""
     if lease_state == "unknown":
-        return f"work_lane_lease_unknown:{branch}"
+        return (f"work_lane_lease_unknown:{branch}",)
     if lease_state == "expired":
-        return f"work_lane_lease_expired:{branch}"
+        return (f"work_lane_lease_expired:{branch}",)
     if lease_state != "valid" or not lease.get("holder_ref"):
-        return f"work_lane_missing_lease:{branch}"
+        return (f"work_lane_missing_lease:{branch}",)
     if not actor:
-        return f"invocation_actor_missing:{branch}"
+        return (f"invocation_actor_missing:{branch}",)
     if identity_gaps := holder_gaps(lease, branch=branch, actor=actor):
-        return identity_gaps[0]
+        return identity_gaps
     generation = integer_value(lease.get("generation"))
-    return f"lease_generation_missing:{branch}" if generation < 1 else ""
+    return (f"lease_generation_missing:{branch}",) if generation < 1 else ()
 
 
 def observe_current_authority(

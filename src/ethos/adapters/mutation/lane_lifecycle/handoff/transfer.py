@@ -11,16 +11,19 @@ from typing import cast
 import ethos.adapters.mutation.lane_lifecycle.handoff.package as handoff_package
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import identity_refusal
 from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_import import apply_handoff_import
+from ethos.adapters.mutation.lane_lifecycle.handoff.destination_import import import_lease_gaps
 from ethos.adapters.repo.dirty.change_provenance import changed_paths
 from ethos.adapters.repo.git import git_stdout_checked
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.status.workspace import workspace_status
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
@@ -75,11 +78,13 @@ def export_cross_host_handoff(request: CrossHostHandoffExportRequest) -> dict[st
         ),
         (not dirty_paths, "handoff_export_requires_clean_lane"),
     )
+    # A lane without a live Lease has no holder to compare; its state gap already refuses it.
+    live = lease.get("lease_state") == "valid"
     gaps = list(
         dict.fromkeys(
             [context_gap] * bool(context_gap)
             + _holder_ref_gaps(request.holder_ref, request.target_holder_ref)
-            + list(holder_gaps(lease, branch=request.branch))
+            + (list(holder_gaps(lease, branch=request.branch)) if live else [])
             + [gap for ok, gap in checks if not ok]
         )
     )
@@ -139,6 +144,10 @@ def import_cross_host_handoff(request: CrossHostHandoffImportRequest) -> dict[st
         gaps.append("handoff_target_holder_mismatch")
     branch = str(manifest.get("source_lane_ref") or "")
     gaps.extend(self_identity_gaps(normalized_target, branch))
+    if branch:
+        # The destination's Lease is decided as the apply decides it, so the preview names it.
+        observed = observe_lease(state_database(destination), branch)
+        gaps.extend(import_lease_gaps(observed, normalized_target))
     checks = (
         (status.get("role") == ROLE_ACCEPTED_ROOT, "handoff_import_requires_accepted_root"),
         (not bool(status.get("dirty")), "handoff_import_requires_clean_destination"),
@@ -373,11 +382,12 @@ def _apply_report(
         subprocess.SubprocessError,
         ValueError,
     ) as exc:
-        failure = f"{gap}:{exc}" if gap else str(exc)
+        # Who may write the lane keeps its own code, so its step stays the one every write names.
+        failure = identity_refusal(exc, otherwise=f"{gap}:{exc}" if gap else str(exc))
         return report | {
             "verdict": "block",
             "state": "blocked",
-            "required_gaps": [failure],
+            "required_gaps": failure,
         }
 
 

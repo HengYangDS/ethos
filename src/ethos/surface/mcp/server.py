@@ -50,7 +50,11 @@ class _BoundCalls(Middleware):
         try:
             with anyio.fail_after(self.timeout_seconds):
                 async with self.lock:
-                    if not self.caller.holds():
+                    # One process-table entry is read off the event loop, so the call's own
+                    # deadline still ends a read that does not return.
+                    if not await anyio.to_thread.run_sync(
+                        self.caller.holds, abandon_on_cancel=True
+                    ):
                         message = "MCP process identity changed; restart with the intended actor."
                         raise ToolError(message)
                     if self.target_binding is not None:

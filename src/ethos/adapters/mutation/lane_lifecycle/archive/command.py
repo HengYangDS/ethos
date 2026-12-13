@@ -9,9 +9,9 @@ from typing import NamedTuple
 
 import ethos.adapters.mutation.lane_lifecycle.archive.effect as archive_effect
 import ethos.adapters.openspec.cli as openspec_cli
-from ethos.adapters.actor import rebind_step
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.mutation.lane_lifecycle.archive.compensation import compensate_archive
 from ethos.adapters.mutation.lane_lifecycle.change_overlay import lifecycle_effect_outcome
 from ethos.adapters.mutation.lane_lifecycle.change_overlay import lifecycle_report
@@ -455,7 +455,8 @@ def archive_preflight_report(
         else user_decision_required
     )
     if next_action is None and state == "lease_unbound":
-        resolved_action = rebind_step(None, branch, generation) or resolved_action
+        unbound = identity_step((first,), root=None, branch=branch, lease=generation, actor="")
+        resolved_action = unbound or resolved_action
     elif next_action is None and state == "different_holder":
         resolved_action = (
             "ethos attestation query --predicate lane-resolution:takeover "

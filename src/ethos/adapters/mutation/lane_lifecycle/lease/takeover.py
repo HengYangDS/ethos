@@ -5,6 +5,7 @@ from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.repo.attestation_set import read_attestation_set
@@ -36,7 +37,11 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
     gaps = list(_takeover_gaps(repo, request, observed, expected))
     recovered = _takeover_already_applied(request, observed)
     if recovered:
-        gaps = list(_takeover_authorization_gaps(repo, request, expected))
+        # The applied generation is recognised only by the session it is bound to.
+        gaps = [
+            *_takeover_authorization_gaps(repo, request, expected),
+            *holder_gaps(observed, branch=request.branch, actor=request.target_holder_ref),
+        ]
     verdict = "unknown" if any("unknown" in gap for gap in gaps) else "block" if gaps else "pass"
     lease: dict[str, object] = observed if recovered else {}
     attestation: Attestation | None = None

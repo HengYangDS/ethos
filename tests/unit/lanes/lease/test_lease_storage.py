@@ -207,6 +207,8 @@ def lease_context(tmp_path, monkeypatch):
     root = tmp_path / "owned"
     git(repo, "worktree", "add", "-b", "work/example", str(root), "dev")
     database = state_database(root)
+    # The process that mints is the session BINDING names, whatever lineage runs the suite.
+    observe_session(monkeypatch, BINDING.session_id)
     acquired = lease_storage.acquire_lease(database, lease=strict_lease(holder=SOURCE))
     monkeypatch.setenv("ETHOS_ACTOR", SOURCE)
     for module in (lease_operation, lease_takeover):
@@ -341,16 +343,21 @@ def test_a_renew_without_an_observed_session_keeps_the_generations_binding(
     assert renewed["lease"]["holder_binding"] == BINDING.model_dump(mode="json")
 
 
-def test_a_binding_left_for_another_holder_never_attaches(lease_context) -> None:
-    """A Lease an earlier release rewrote for another holder reads as unbound, not as theirs."""
+@pytest.mark.parametrize(
+    ("rewrite", "value"),
+    [
+        ("update leases set holder_ref = ? where lane_ref = ?", TARGET),
+        ("update leases set expires_at = ? where lane_ref = ?", "2999-01-01T00:00:00+00:00"),
+    ],
+)
+def test_a_binding_left_for_another_lease_never_attaches(lease_context, rewrite, value) -> None:
+    """A Lease rewritten for another holder or expiry reads as unbound, not as the earlier one."""
     _root, database, acquired = lease_context
     lease = lease_projection.observe_lease(database, "work/example").lease
     assert lease is not None
     with closing(sqlite3.connect(database)) as connection:
         record_binding(connection, lease, BINDING)
-        connection.execute(
-            "update leases set holder_ref = ? where lane_ref = ?", (TARGET, acquired["lane_ref"])
-        )
+        connection.execute(rewrite, (value, acquired["lane_ref"]))
         connection.commit()
     observed = lease_projection.observe_lease(database, "work/example")
     assert observed.lease is not None
@@ -376,7 +383,7 @@ def test_a_generation_is_recognised_only_by_the_session_it_binds(
         )
         assert seen is True
     else:
-        with pytest.raises(ValueError, match="lease_reacquire_existing_lease:valid"):
+        with pytest.raises(ValueError, match="lease_binding_mismatch:work/example"):
             lease_storage.acquire_or_recognize_lease(database, lease=incoming, recheck=lambda: None)
 
 
@@ -404,7 +411,7 @@ def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:
     assert observed.lease.holder_binding == binding
 
 
-def test_a_corrupt_holder_binding_reads_as_unknown(lease_context) -> None:
+def test_an_unreadable_holder_binding_reads_as_unbound(lease_context) -> None:
     _root, database, acquired = lease_context
     lease = lease_projection.observe_lease(database, "work/example").lease
     assert lease is not None
@@ -416,7 +423,11 @@ def test_a_corrupt_holder_binding_reads_as_unknown(lease_context) -> None:
         )
         connection.commit()
 
-    assert lease_projection.observe_lease(database, acquired["lane_ref"]).state == "unknown"
+    # The Lease itself still reads; only the binding that names no session is set aside.
+    observed = lease_projection.observe_lease(database, acquired["lane_ref"])
+    assert observed.state == "valid"
+    assert observed.lease is not None
+    assert observed.lease.holder_binding is None
 
 
 def test_the_lease_decision_reports_the_identity_basis(lease_context, monkeypatch) -> None:

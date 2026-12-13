@@ -30,6 +30,9 @@ _JOINED = PROOF_STEP.replace("--execute ", "--execute\\\n          ")
 _SUBSTITUTED = PROOF_STEP.replace("report.json", "$\\\n          (id)")
 _EXPANDED = PROOF_STEP.replace("report.json", "${R:- #} --gate lint")
 _COMMENT_CONTINUED = f"{PROOF_STEP}  # note \\\n          --gate lint"
+_TWO_EXPRESSIONS = PROOF_STEP.replace(
+    "> report.json", "> ${{ runner.temp }}/a --gate lint 2> ${{ runner.temp }}/b"
+)
 _UNPROVEN = f"{_RUN}pytest\n"
 
 
@@ -117,6 +120,13 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
             {_GITHUB: f"{_BLOCK}ethos prove \\\n            --execute --full\n"},
             [],
         ),
+        ({_GITLAB: "verify:\n  script: ['> ethos prove --host --execute --full']\n"}, [_GITLAB]),
+        ({_GITLAB: "verify:\n  script: ethos prove --execute --full >\n"}, [_GITLAB]),
+        ({_GITHUB: f"{_RUN}{_TWO_EXPRESSIONS}\n"}, [_WORKFLOWS]),
+        (
+            {_GITLAB: f"{_TEMPLATE}.a:\n  extends: .b\n.b:\n  extends: .a\n{_EXTENDS}, .a]\n"},
+            [_GITLAB],
+        ),
     ],
     ids=[
         "both-forges",
@@ -166,6 +176,10 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         "last-template-wins",
         "module",
         "continued-line",
+        "invocation-target",
+        "trailing-redirection",
+        "two-expressions",
+        "cycle-after-parent",
     ],
 )
 def test_a_forge_holds_the_rule_with_a_job_of_the_full_proof(

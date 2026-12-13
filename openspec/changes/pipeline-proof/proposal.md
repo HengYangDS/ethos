@@ -31,8 +31,9 @@ None.
 
 ### Modified Capabilities
 
-- `repository-paradigm`: two added requirements, "A governed repository proves its CI with ETHOS"
-  and "Only a job's own full proof counts".
+- `repository-paradigm`: four added requirements, "A governed repository proves its CI with ETHOS",
+  "Only a job's own full proof counts", "A proof step counts only when written in plain words" and
+  "A GitLab job runs the script it inherits".
 
 ## Impact
 

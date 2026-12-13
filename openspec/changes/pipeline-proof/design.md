@@ -60,21 +60,21 @@ what is refused: a list of refused flags missed `--scope`, which the proof also 
 `--full=false`, and `--help`, which prints and exits with success; an accepted list needs no update
 when the command gains an option.
 
-A GitHub `run` step or a line of a GitLab job's `script` counts only when it is written plainly:
-one line of plain words (ASCII letters, digits and `_./=-`) and redirections to plain targets, in
-which a closed Forge expression reads as one word, a line continuation joins its lines and a
-comment may end the step. A quote, an escape, an expansion, an operator, a glob or any other
-character makes the step no proof, and a redirection left without a target counts as an argument,
-since the shell refuses the command. The reader does not read shell. Four rounds of review each
-found a text that the reader took one way and bash another, from a quoted `${{` to a continuation
-between `$` and `(`, and each repair of the scanner exposed the next. A positive grammar removes the
-cause rather than the case: a step that bash could read in more than one way is no proof, so the
-worst case is a false gap, which the job's owner closes by writing the step plainly. Every proof
-step that holds in the fifteen repositories today is written so: `mise exec --locked --` and
-`ethos prove --host --execute --full --json`, its report redirected to
-`build/evidence/ci/verification.json` (read 2026-12-13). The paradigm's `inline-shell` reading
-stays as it is: a step that it reads as a shell program, where `|| true` or a pipe could hide the
-proof's result, is already a required gap.
+A GitHub `run` step or a line of a GitLab job's `script` counts only when it is written plainly: one
+line of plain words (ASCII letters, digits and `_./=-`) and redirections to plain targets, in which
+a closed Forge expression reads as one word, a line continuation joins its lines and a comment may
+end the step. A quote, an escape, an expansion, an operator, a glob or any other character makes the
+step no proof, and a redirection left without a target counts as an argument, since the shell
+refuses the command; an invocation that starts on a redirection target is none. The reader does not
+read shell. Five rounds of review each found a text that the reader took one way and bash another,
+from a quoted `${{` to a continuation between `$` and `(`, and each repair exposed the next. A
+positive grammar removes the cause rather than the case: a step that bash could read in more than
+one way is no proof, so the worst case is a false gap, which the job's owner closes by writing the
+step plainly. Every proof step that holds in the fifteen repositories today is written so:
+`mise exec --locked --` and `ethos prove --host --execute --full --json`, its report redirected to
+`build/evidence/ci/verification.json` (read 2026-12-13). The paradigm's `inline-shell` reading stays
+as it is: a step that it reads as a shell program, where `|| true` or a pipe could hide the proof's
+result, is already a required gap.
 A GitLab key that starts with `.` is a template, and a key that configures the whole pipeline
 (`default`, `variables`, `workflow` and the rest) is no job; a job takes the `script` it inherits
 through `extends` from the last parent that declares one, unless it writes its own
@@ -132,8 +132,11 @@ Option 4 is the end state, since the model alone then says what CI runs, and it 
 
 - **False holds the reader does not see.** A false "holds" ends a repair, so these are read before
   the rule is armed: the trigger (a tag-only or dispatch-only workflow, a manual or schedule-only
-  GitLab job counts today); a plain word before the invocation, such as `echo`, `true` or `coproc`,
-  which spells the command without running it; an earlier `set +e` line, which hides its result; a
+  GitLab job counts today); plain words before the invocation, which may spell the command without
+  running it (`echo`, `true`, `coproc`) or run it in another place or environment (`env -C ../x`,
+  `ETHOS_X=1`); an earlier line or `before_script` in the same GitLab shell that hides the proof's
+  result or replaces the command (`set +e`, a function or an alias named `mise` or `ethos`); a
+  GitHub `shell:` of the step or of `defaults.run`, which may hand the script to another program; a
   job's or a step's
   own condition (`if:`, `rules`, `when: never`, `only`, `except`); `allow_failure` and
   `continue-on-error`; and R14's condition that the arming release ships its repair, which this

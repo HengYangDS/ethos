@@ -2,35 +2,29 @@
 
 ## Why
 
-The owner directed on 2026-11-13 that supply moves at a release age of 0 hours. It holds today by
-declaration: each governed repository on the releasing host declares the age in its own toolchain
-settings. Two readers of that declaration are not built: the supply refresh does not read it, and
-`status` does not show it. Their absence blocks nothing today.
-
-The release lead ruled on 2026-11-15, among the rows that no order holds, that this work takes a
-weekly off-gate slot only when one is free at a cut, behind the removal of archived names, and
-otherwise follows 0.2.0.
+Each governed repository declares a release age for its supply in its own Mise configuration, and
+four resolvers (Mise, uv, npm, Renovate) each hold their own age and their own exemption list. ETHOS
+reads none of them. A resolver that holds another age, or none, goes unseen. A new ETHOS release is
+held only by how each session reads the 24 hours, and sessions read it differently. The owner
+approved, on 2026-11-30, the four requirement texts this Change carries. One is that ETHOS's own
+release waits for nothing unless a repository declares a wait. He asked on 2026-11-19 that the
+mechanism land before 0.2.0.
 
 ## What Changes
 
-- The refresh reads the declared release age.
-- `status` shows it.
-- Relayed on 2026-11-19 by the session that keeps the governed repositories, as the owner's
-  words to it, and to confirm with the owner first-hand before a design rests on them:
-  - The age is 24 hours. Each repository writes its own; one that writes none takes the default
-    of the common base, which ETHOS holds once, as configuration.
-  - Two exemptions are a mechanism and not hand-written lines: a fix for an advisory, and the
-    owner's own sources. It lands before 0.2.0, and its design and its release are this
-    repository's to place.
-- That session's inventory of the same day: one host line exempts one source by hand; no
-  governed repository declares an exemption; two repositories let advisory fixes skip the age
-  through Renovate's own setting, the one mechanized case.
-- Corrected by the owner the same day, relayed: the base declares nothing about whose sources
-  are whose, since that would make the base depend on the repositories it governs. ETHOS gives
-  the mechanism of an exemption list alone; each repository writes its own list in its own
-  configuration. Candidates for the mechanism, none decided: the one list projected into each
-  resolver's native exemption; a check that a fix's exclusion names an advisory which affects
-  the locked version and which the target fixes; a report of drift from the declared list.
+- The audit reports, as a reporting obligation, each resolver in use whose own setting does not
+  hold the repository's release age where that resolver reads it. A repository that declares zero
+  hours owes no other line. The verdict does not change.
+- The paradigm report shows each resolver's native exemption entries, read where the age is
+  compared. The paradigm itself holds no entry.
+- `ethos lane repair-paradigm --fill <obligation>` plans the repairs a reporting obligation offers
+  only on request. `--fill release-age` writes uv's and npm's age and names `uv lock` as its
+  follow-up. Without the request nothing new is planned.
+- A floor parameter may start at 0. The new floor `supply.ethos_release_age_seconds` defaults to 0,
+  so a new ETHOS release waits for nothing. A repository that declares a wait sees the value shown
+  and is told that it holds no release.
+- Not in this Change: arming the obligation (after 0.2.0, by the release law), a status line for
+  reported gaps, and any resolver run inside a repair.
 
 ## Capabilities
 
@@ -40,10 +34,12 @@ None.
 
 ### Modified Capabilities
 
-None while this Change is a draft, so `skip_specs: true` applies. Its delta arrives with its tasks.
+- `repository-paradigm`: three added requirements and one modified requirement, as listed above.
 
 ## Impact
 
-The supply refresh and the status reader. It adds no rule.
-
-Owner: the release lead. Next action: none before a free slot. Read again: after 0.2.0.
+The paradigm declaration (`src/ethos/contracts/paradigm/`), the paradigm's report, gap and repair
+modules (`src/ethos/repository/paradigm/`), the paradigm repair adapter and the lane repair
+operation, the gap code registry, the guide's paragraph on where an exemption belongs, and the
+changelog. No verdict, required gap or default plan changes on the day of shipping (DR-0035: a
+reporting rule is not a new rule of the freeze).

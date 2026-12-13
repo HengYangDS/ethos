@@ -34,7 +34,11 @@ markdownlint-cli2 0.24.2 / markdownlint 0.42.2) and the governed repositories' P
 1. `consistent`, not `underscore` and not removal. Underscore would force edits to immutable
    archive records (82 findings in 8 files) and would contradict ETHOS's own asterisk prose;
    removal would drop the only emphasis check. One style per document keeps a check that still
-   fails a mixed file and passes both owners' output.
+   fails a mixed file and passes both owners' output. The scope is exactly this: an OpenSpec
+   document now passes with either marker, and for a repository whose `openspec/**` no declared
+   formatter owns, no rule re-imposes one marker. That is deliberate — the official OpenSpec owner
+   writes such prose, and ETHOS's own documents use asterisks throughout today — and the model
+   review's comment of 2026-12-13 asked for it to be stated here.
 2. Keep the rule inside the `openspec/**` override. The base config enables no emphasis rule, and
    non-OpenSpec Markdown is Prettier-owned in every governed repository, so a base-level rule would
    either duplicate or contradict it.

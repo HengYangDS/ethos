@@ -93,7 +93,7 @@ def release_age_gaps(
         yield from _npm_gap(root, tracked, env, mise_path, hours)
     renovate = carriers["renovate"]
     if renovate in tracked:
-        yield from _renovate_gap(tracked_text(root, renovate, tracked), renovate, hours)
+        yield from _renovate_gap(root, tracked, renovate, hours)
 
 
 def ethos_wait_gaps(paradigm: RepositoryParadigm, seconds: int) -> Iterator[ParadigmGap]:
@@ -126,7 +126,7 @@ def release_age_exemptions(
         "mise": _mise_excludes(mise),
         "uv": _uv_exemptions(root, tracked, env, modules["python"]),
         "npm": _npm_exemptions(env, tracked, modules["node"]),
-        "renovate": _renovate_exemptions(tracked_text(root, carriers["renovate"], tracked)),
+        "renovate": _renovate_exemptions(_text(root, carriers["renovate"], tracked)),
     }
     return {resolver: entries for resolver, entries in lists.items() if entries}
 
@@ -222,7 +222,10 @@ def _bound(env: Mapping[str, object], name: str) -> str | None:
 
 def _foreign(mise: str, name: str) -> ParadigmGap:
     """Name a binding in a form that names no repository file; no repair overwrites it."""
-    repair = f"bind {name} as {{{{config_root}}}}/<a path inside the repository>"
+    repair = (
+        f"bind {name} as {{{{config_root}}}}/<path inside the repository>, each part ASCII"
+        " letters, digits, _ and -, with a leading dot or single dots inside"
+    )
     return ParadigmGap(OBLIGATION, f"{mise}:env.{name}", repair)
 
 
@@ -238,9 +241,8 @@ def _uv_gap(
     age = held.get("exclude-newer")
     if age != wanted:
         key = f"{carrier}exclude-newer"
-        # The fill creates the bound settings file, never the manifest.
         if (age is None or (isinstance(age, str) and _SPAN.fullmatch(age))) and _writable(
-            root, tracked, key, wanted, create=settings is not None
+            root, tracked, key, wanted
         ):
             yield ParadigmGap(OBLIGATION, f"{key}={wanted}", _FILL)
         else:
@@ -264,49 +266,49 @@ def _uv_settings(
 
 def _settings(root: Path, path: str, tracked: frozenset[str]) -> dict[str, object] | None:
     """Parse a TOML carrier; None when it is tracked and cannot be read, empty when it is absent."""
-    text = tracked_text(root, path, tracked)
+    text = _text(root, path, tracked)
     if text is None:
         present = path in tracked or (root / path).exists() or _linked(root, path)
         return None if present else {}
     return toml_document(text)
 
 
-def _unread(
-    carrier: str, root: Path | None = None, tracked: frozenset[str] = frozenset()
-) -> ParadigmGap:
+def _unread(carrier: str, root: Path, tracked: frozenset[str]) -> ParadigmGap:
     """Name a carrier whose age could not be read; nothing is filled into it or read from it.
 
     A carrier that is present in the working tree and not tracked is not absent: its text is
     never read, shown or edited, and the repair asks for the tracking first.
     """
-    if root is not None and _linked(root, carrier):
+    if _linked(root, carrier):
         repair = f"replace the link on the way to {carrier} with a tracked file, so its age is read"
-    elif root is not None and carrier not in tracked and (root / carrier).is_file():
+    elif carrier not in tracked and (root / carrier).is_file():
         repair = f"track {carrier}, so its release age is read"
     else:
         repair = f"restore a readable {carrier}, so its release age is read"
     return ParadigmGap(OBLIGATION, carrier, repair)
 
 
-def _writable(
-    root: Path, tracked: frozenset[str], carrier: str, value: str, *, create: bool = False
-) -> bool:
+def _writable(root: Path, tracked: frozenset[str], carrier: str, value: str) -> bool:
     """Whether the fill can set `<path>:<key>` in place, else the gap asks for a hand edit.
 
-    The fill edits a tracked file with LF line endings that no link leads to, and creates one only
-    where `create` allows it and beside a tracked file. It tries its own edit on the text it reads:
-    a table in another form, such as an inline table or a dotted key, or a leading byte-order mark,
-    it cannot set.
+    The fill edits a tracked file with LF line endings that no link leads to, and creates none:
+    which new paths a repository admits is its prewrite's to decide. It tries its own edit on the
+    text it reads: a table in another form, such as an inline table or a dotted key, or a leading
+    byte-order mark, it cannot set.
     """
     path, _, key = carrier.partition(":")
-    beside = any(name.rpartition("/")[0] == path.rpartition("/")[0] for name in tracked)
-    if _linked(root, path) or (path not in tracked and not (create and beside)):
+    if path not in tracked or _linked(root, path):
         return False
     try:
-        text = (root / path).read_bytes().decode("utf-8") if path in tracked else ""
+        text = (root / path).read_bytes().decode("utf-8")
     except OSError, UnicodeError:
         return False
     return "\r" not in text and set_toml_value(text, key, value) is not None
+
+
+def _text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
+    """Read a tracked carrier's own text: Git tracks a link, not the text a link leads to."""
+    return None if _linked(root, path) else tracked_text(root, path, tracked)
 
 
 def _linked(root: Path, path: str) -> bool:
@@ -347,11 +349,14 @@ def _npm_gap(
             yield ParadigmGap(OBLIGATION, key, repair)
 
 
-def _renovate_gap(text: str | None, carrier: str, hours: int) -> Iterator[ParadigmGap]:
+def _renovate_gap(
+    root: Path, tracked: frozenset[str], carrier: str, hours: int
+) -> Iterator[ParadigmGap]:
     """Renovate holds the age at its root; a fix for an advisory waits for nothing."""
     wanted = f"{hours} hours"
+    text = _text(root, carrier, tracked)
     if text is None:
-        yield _unread(carrier)
+        yield _unread(carrier, root, tracked)
         return
     try:
         policy = json.loads(text)

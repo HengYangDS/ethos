@@ -185,13 +185,15 @@ Non-Goals:
      keeper who wants one edited asks for the preview and edits by hand. The preview's next action
      repeats the switch. Renovate's policy and the Mise line are their authors'.
    - **What the fill writes for an adopter:** it edits a tracked file with LF line endings that no
-     link leads to, and may create a bound uv settings file beside a tracked file, never the Mise
-     file; a created carrier holds its lines with no blank line around them, and a replaced line
-     keeps its comment (case `…the_fill_writes_its_line_and_nothing_around_it`). It never replaces a
-     date, a duration or a value in another form, or a binding in another form. Any other carrier
-     is asked of its author by hand: a table the writer cannot set in place (an inline table, a
-     dotted key), a byte-order mark, CRLF, a directory with no tracked file, or a file a link leads
-     to (cases `…unwritable_text_is_left_to_a_hand_edit`, `…linked_carrier_is_never_edited`).
+     link leads to, and creates none: which new paths a repository admits is its prewrite's to
+     decide, and the root catalog refuses a root `uv.toml` that a binding may name (independent
+     reading of round 5). The one repository of the fleet that binds a uv settings file tracks it
+     (openai-responses-proxy, read 2026-12-13). A replaced line keeps its comment and nothing
+     around it changes (case `…the_fill_writes_its_line_and_nothing_around_it`). It never replaces
+     a date, a duration or a value in another form, or a binding in another form. Any other
+     carrier is asked of its author by hand: a table the writer cannot set in place (an inline
+     table, a dotted key), a byte-order mark, CRLF, an absent file, or a file a link leads to
+     (cases `…unwritable_text_is_left_to_a_hand_edit`, `…linked_carrier_is_never_edited`).
    - **Applies to:** `ethos lane repair-paradigm --fill release-age`, with or without `--pin`.
      dmgr's lock was last written on 2026-06-28 (its copy's log, 2026-11-26); its relock belongs to
      its keeper's lane, which asks for the fill there.
@@ -209,6 +211,14 @@ Non-Goals:
      places, each with a case). Only a path that is neither tracked nor present is absent.
      Renovate is the exception by its own reading: it reads its policy from the repository's
      committed tree, so an untracked policy is neither compared nor shown (one case).
+   - **A link:** Git tracks a link, not the text it leads to, which another clone need not hold, so
+     no carrier is read through a link, tracked or not; the repair asks for a tracked file in its
+     place (cases `…linked_carrier_is_never_edited` and
+     `…tracked_link_is_read_as_a_link_never_through`).
+   - **Limits:** a binding into a submodule, a name that differs from the tracked one only in
+     letter case on a disk that ignores case, and an ignored path are each asked to be tracked, and
+     Git's own refusal names the cause. The fill writes LF where the paradigm's `eol=lf` attribute
+     holds; where another obligation reports it missing, a checkout may rewrite the line endings.
    - **Renovate:** the paradigm's declared carrier is `renovate.json5`. The product reads the JSON
      subset of JSON5; a policy that uses JSON5-only syntax is named with the repair "write … in the
      JSON subset of JSON5". Considered: a JSON5 reader (a dependency of the runtime, or a grammar of

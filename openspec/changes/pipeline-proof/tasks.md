@@ -5,7 +5,7 @@
 - [x] 1.1 Add `pipeline-proof` to the paradigm's `reporting` list and the `proof` pattern under
       `[pipelines]`, with the model field that admits it. Done when the declaration cases pass and
       an unknown key under `[pipelines]` is still refused. Evidence:
-      `test_paradigm_declaration_fails_closed[proof-*]`.
+      `test_paradigm_declaration_fails_closed[proof-*]` and `[pipelines-unknown-key]`.
 
 ## 2. The reader and the report
 

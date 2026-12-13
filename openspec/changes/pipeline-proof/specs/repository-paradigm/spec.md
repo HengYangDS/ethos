@@ -26,10 +26,10 @@ the verdict; its repair SHALL name the common verification model `.config/ci/ver
 
 ### Requirement: Only a job's own full proof counts
 
-A job SHALL count when its own commands run ETHOS's `prove` with `--execute` and `--full`, and
-without `--gate` or `--readiness`: a GitHub `run` step, or a GitLab job's `script`, which the job
-inherits through `extends` unless it writes its own. A GitLab key that starts with `.`, and
-`default`, SHALL NOT count as a job, and `before_script` and `after_script` SHALL NOT count.
+A job SHALL count when one of its own steps is one command, not a shell program, that runs
+ETHOS's `prove` with `--execute` and `--full` and no other argument than `--host` or `--json`
+before any redirection. A GitHub `run` step and a line of a GitLab job's `script` are its steps;
+`before_script` and `after_script` SHALL NOT count.
 
 #### Scenario: A focused proof does not count
 
@@ -37,19 +37,37 @@ inherits through `extends` unless it writes its own. A GitLab key that starts wi
   `ethos prove --host --execute --full --gate <gate>`
 - **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.
 
+#### Scenario: Another argument does not count
+
+- **WHEN** the only ETHOS proof a GitLab job runs is
+  `ethos prove --host --execute --full --scope docs`, or the same with `--full=false`
+- **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.
+
+#### Scenario: A proof before the script does not count
+
+- **WHEN** a GitLab job runs the full proof only in its `before_script`
+- **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.
+
+### Requirement: A GitLab job runs the script it inherits
+
+A GitLab job without its own `script` SHALL run the `script` of the last parent it extends that
+declares one, and a parent that the pipeline file does not hold SHALL end that search with no
+`script` read. A key that starts with `.`, and `default`, SHALL NOT count as a job.
+
 #### Scenario: A template's script counts for the job that extends it
 
 - **WHEN** a GitLab job without its own `script` extends a template whose `script` runs the full
   proof
 - **THEN** no `pipeline-proof` gap is reported for GitLab.
 
+#### Scenario: A parent outside the file stands in for no other
+
+- **WHEN** a GitLab job extends a template whose `script` runs the full proof and, after it, a
+  template that the pipeline file does not hold
+- **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.
+
 #### Scenario: A template alone is no job
 
 - **WHEN** the only GitLab key whose `script` runs the full proof starts with `.` and no job extends
   it
-- **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.
-
-#### Scenario: A proof before the script does not count
-
-- **WHEN** a GitLab job runs the full proof only in its `before_script`
 - **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.

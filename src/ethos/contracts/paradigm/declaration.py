@@ -10,6 +10,7 @@ import re
 import tomllib
 from functools import lru_cache
 from importlib import resources
+from typing import Annotated
 from typing import Literal
 from typing import Self
 from typing import get_args
@@ -23,6 +24,9 @@ from ethos.contracts.value import FrozenMapping
 from ethos.contracts.value import FrozenTuple
 
 _DECLARATION = ConfigDict(frozen=True, strict=True, extra="forbid")
+# A command-line flag, and words split by one space: what a CI job's proof command is read as.
+_FLAG = r"^--[a-z][a-z-]*$"
+_WORDS = r"^\S+(?: \S+)*$"
 # The docs readers read these metadata fields by name; a declaration may add fields, not drop them.
 _INTERPRETED_METADATA = frozenset({"subject", "role", "state", "relations"})
 type BindingRole = Literal["profile", "release", "rules", "workspace"]
@@ -353,13 +357,17 @@ class StepRetention(BaseModel):
 
 
 class PipelineProof(BaseModel):
-    """The command a CI job runs as ETHOS's full proof."""
+    """The command a CI job runs as ETHOS's full proof.
+
+    One of the invocations, then every required flag and no word but an accepted flag, up to a
+    redirection. An invocation is words split by one space.
+    """
 
     model_config = _DECLARATION
 
-    invocations: FrozenTuple[str] = Field(min_length=1)
-    required: FrozenTuple[str] = Field(min_length=1)
-    refused: FrozenTuple[str] = ()
+    invocations: FrozenTuple[Annotated[str, Field(pattern=_WORDS)]] = Field(min_length=1)
+    required: FrozenTuple[Annotated[str, Field(pattern=_FLAG)]] = Field(min_length=1)
+    accepted: FrozenTuple[Annotated[str, Field(pattern=_FLAG)]] = ()
 
 
 class PipelineModel(BaseModel):

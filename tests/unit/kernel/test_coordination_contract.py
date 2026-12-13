@@ -91,13 +91,7 @@ def test_a_bound_lease_round_trips_and_an_old_wire_stays_readable() -> None:
         holder_ref=HolderRef.parse("agent:claude:session:abc"),
         generation=4,
         expires_at=now,
-        holder_binding=HolderBinding(
-            runtime="claude",
-            session_id="local_real",
-            control_pid=4242,
-            control_started_at="Thu Dec 11 20:55:00 2026",
-            recorded_at=now,
-        ),
+        holder_binding=HolderBinding.model_validate(_binding(recorded_at=now)),
     )
 
     wire = lease.to_payload()

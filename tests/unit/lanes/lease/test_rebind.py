@@ -2,8 +2,6 @@
 
 import sqlite3
 from contextlib import closing
-from datetime import UTC
-from datetime import datetime
 from typing import Any
 
 import pytest
@@ -13,22 +11,15 @@ import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.store.state.lease.lifecycle.effects import rebind_lease
 from ethos.adapters.store.state.schema import state_database
-from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LeaseOperationRequest
 from tests.support.governed_repository import init_repo_with_candidate
+from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import strict_lease
 
 # The holder names the session its binding carries, as a session's own ref does.
 HOLDER = "agent:claude:session:local_test"
 OTHER = "agent:claude:session:local_other"
-BINDING = HolderBinding(
-    runtime="claude",
-    session_id="local_test",
-    control_pid=4242,
-    control_started_at="Thu Dec 11 20:55:00 2026",
-    recorded_at=datetime.now(UTC),
-)
 
 
 def _lease(tmp_path, **updates: Any):
@@ -92,34 +83,6 @@ def test_rebind_records_the_minted_binding_without_moving_the_generation(
     ) == (lease.generation, lease.expires_at, lease.holder_ref.serialize())
 
 
-def test_rebind_refuses_a_caller_that_is_not_the_lease_holder(
-    tmp_path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo, lease = _lease(tmp_path)
-    before = _observe(repo)
-    _patch_identity(monkeypatch, holder=OTHER)
-    refused = lease_rebind.execute_lease_rebind(
-        root=repo, request=_request(lease, apply=True), authorize=True
-    )
-    assert refused["verdict"] == "block"
-    assert refused["required_gaps"] == ["lease_holder_mismatch:work/example"]
-    assert _observe(repo) == before
-
-
-def test_rebind_requires_an_explicit_authorization_to_apply(
-    tmp_path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo, lease = _lease(tmp_path)
-    before = _observe(repo)
-    _patch_identity(monkeypatch)
-    refused = lease_rebind.execute_lease_rebind(
-        root=repo, request=_request(lease, apply=True), authorize=False
-    )
-    assert refused["verdict"] == "block"
-    assert "authorization_required" in refused["required_gaps"]
-    assert _observe(repo) == before
-
-
 @pytest.mark.parametrize(
     ("session", "verdict", "state"),
     [("local_test", "pass", "already_bound"), ("local_other", "block", "blocked")],
@@ -138,23 +101,6 @@ def test_rebind_leaves_an_already_bound_generation_unchanged(
     observed = lease_projection.observe_lease(state_database(repo), "work/example")
     assert observed.lease is not None
     assert observed.lease.holder_binding == BINDING
-
-
-@pytest.mark.parametrize(
-    "holder", ["agent:claude:session:test", "agent:test:case:holder", "codex:desktop:session:x"]
-)
-def test_rebind_refuses_a_ref_that_names_no_session_of_its_own(
-    tmp_path, monkeypatch: pytest.MonkeyPatch, holder: str
-) -> None:
-    """A ref that names another session, or none, is moved by takeover, not rebound."""
-    repo, lease = _lease(tmp_path, holder_ref=holder)
-    before = _observe(repo)
-    _patch_identity(monkeypatch, holder=holder)
-    refused = lease_rebind.execute_lease_rebind(
-        root=repo, request=_request(lease, apply=True), authorize=True
-    )
-    assert refused["required_gaps"] == ["lease_rebind_ref_not_own_session:work/example"]
-    assert _observe(repo) == before
 
 
 def test_rebind_names_a_missing_lease_and_a_lost_race(
@@ -177,16 +123,32 @@ def test_rebind_names_a_missing_lease_and_a_lost_race(
         rebind_lease(state_database(repo), request=request, binding=BINDING)
 
 
-def test_rebind_names_an_unavailable_derived_identity(
-    tmp_path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("holder", "actor", "binding", "authorize", "gap"),
+    [
+        (HOLDER, OTHER, BINDING, True, "lease_holder_mismatch:work/example"),
+        (HOLDER, HOLDER, BINDING, False, "authorization_required"),
+        (HOLDER, HOLDER, None, True, "lease_binding_unavailable"),
+        *(
+            (ref, ref, BINDING, True, "lease_rebind_ref_not_own_session:work/example")
+            for ref in ("agent:claude:session:test", "agent:test:case:h", "codex:desktop:session:x")
+        ),
+    ],
+)
+def test_rebind_refuses_and_writes_nothing(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, holder, actor, binding, authorize, gap
 ) -> None:
-    repo, lease = _lease(tmp_path)
+    """Each refusal leaves the Lease as it was.
+
+    The cases: a caller that is not the holder, an apply without authorization, an identity that
+    cannot be read, and a ref that names another session or none, which takeover moves instead.
+    """
+    repo, lease = _lease(tmp_path, holder_ref=holder)
     before = _observe(repo)
-    monkeypatch.setenv("ETHOS_ACTOR", HOLDER)
-    monkeypatch.setattr(lease_rebind, "minted_binding", lambda: None)
+    monkeypatch.setenv("ETHOS_ACTOR", actor)
+    monkeypatch.setattr(lease_rebind, "minted_binding", lambda: binding)
     refused = lease_rebind.execute_lease_rebind(
-        root=repo, request=_request(lease, apply=True), authorize=True
+        root=repo, request=_request(lease, apply=True), authorize=authorize
     )
-    assert refused["verdict"] == "block"
-    assert "lease_binding_unavailable" in refused["required_gaps"]
+    assert (refused["verdict"], refused["required_gaps"]) == ("block", [gap])
     assert _observe(repo) == before

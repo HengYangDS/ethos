@@ -10,27 +10,19 @@ import json
 import os
 import subprocess
 import sys
-from datetime import UTC
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.mutation.lane_lifecycle.lease.takeover import execute_lease_takeover
 from ethos.adapters.repo.attestation_set import record_attestations
-from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
-from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
-from ethos.contracts.coordination import HolderBinding
-from ethos.contracts.coordination import LeaseOperationRequest
-from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import prepared_work_lane
 from tests.support.lifecycle_cases import OBSERVED_STARTED
-from tests.support.lifecycle_cases import strict_lease
-from tests.support.semantic import attestation_fixture
+from tests.support.lifecycle_cases import observe_session
+from tests.support.lifecycle_cases import takeover_request
 
 if TYPE_CHECKING:
     import pytest
@@ -41,13 +33,6 @@ SESSION_A = "local_session_a"
 SESSION_B = "local_session_b"
 HOLDER_A = f"agent:claude:session:{SESSION_A}"
 HOLDER_B = f"agent:claude:session:{SESSION_B}"
-BINDING_A = HolderBinding(
-    runtime="claude",
-    session_id=SESSION_A,
-    control_pid=4242,
-    control_started_at=OBSERVED_STARTED,
-    recorded_at=datetime(2026, 12, 12, tzinfo=UTC),
-)
 LANE_ROOT = Path(__file__).resolve().parents[3]
 CHILD_TIMEOUT = 120
 CHILD = """
@@ -79,10 +64,11 @@ main()
 def test_a_process_under_another_session_cannot_write_the_holders_lane(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The fixture mints generation 1 held by A from A's own lineage, so it is bound to A.
+    observe_session(monkeypatch, SESSION_A)
     fixture = prepared_work_lane(tmp_path, holder_ref=HOLDER_A)
     worktree, database = fixture.worktree, state_database(fixture.repository)
     commit_fixture_file(worktree, "notes/feature.md", "# Feature\n", "test: add a writable note")
-    _bind_to_a(database)
     lease = observe_lease(database, BRANCH).record()
     head = git(worktree, "rev-parse", "HEAD")
 
@@ -148,69 +134,11 @@ def _child_environment(actor: str) -> dict[str, str]:
     }
 
 
-def _bind_to_a(database: Path) -> dict[str, object]:
-    """Replace the fixture's lease with generation 1 held by A and bound to A's session."""
-    current = observe_lease(database, BRANCH).record()
-    revoke_lease(
-        database,
-        request=LeaseOperationRequest.model_validate(
-            {
-                "operation": "revoke",
-                "branch": BRANCH,
-                "holder_ref": current["holder_ref"],
-                "generation": current["generation"],
-                "expires_at": current["expires_at"],
-                "apply": True,
-            }
-        ),
-    )
-    return acquire_lease(
-        database, lease=strict_lease(branch=BRANCH, holder=HOLDER_A, holder_binding=BINDING_A)
-    )
-
-
 def _take_over(worktree: Path, database: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Execute the accepted takeover to B as B's own process would."""
-    current = observe_lease(database, BRANCH).record()
-    expected = {
-        "branch": BRANCH,
-        "holder_ref": HOLDER_A,
-        "generation": current["generation"],
-        "expires_at": current["expires_at"],
-        "target_holder_ref": HOLDER_B,
-        "source_state": "source_lost",
-    }
-    authorization = attestation_fixture(
-        predicate="lane-resolution:takeover",
-        verifier="maintainer:test:case:reviewer",
-        subject=f"git:branch:{BRANCH}",
-        issued_at=datetime.now(UTC),
-        payload_kind="authorization:lane-takeover",
-        payload_body={"authorization": expected},
-        evidence_refs=("evidence:test:takeover",),
-    )
-    request = LeaseTakeoverRequest.model_validate(
-        {
-            "branch": BRANCH,
-            "generation": current["generation"],
-            "expires_at": current["expires_at"],
-            "target_holder_ref": HOLDER_B,
-            "source_holder_ref": HOLDER_A,
-            "source_state": "source_lost",
-            "authorization": authorization,
-            "apply": True,
-        }
-    )
-    record_attestations(worktree, (authorization,))
+    request = takeover_request(observe_lease(database, BRANCH).record(), target=HOLDER_B)
+    record_attestations(worktree, (request.authorization,))
     monkeypatch.setenv("ETHOS_ACTOR", HOLDER_B)
-    monkeypatch.setattr(
-        "ethos.adapters.holder_identity.holder_identity",
-        lambda *_args, **_kwargs: HolderIdentity(
-            runtime="claude",
-            session_id=SESSION_B,
-            control_pid=90,
-            control_started_at=OBSERVED_STARTED,
-        ),
-    )
+    observe_session(monkeypatch, SESSION_B)
     report = execute_lease_takeover(root=worktree, request=request)
     assert (report["verdict"], report["state"]) == ("pass", "taken_over")

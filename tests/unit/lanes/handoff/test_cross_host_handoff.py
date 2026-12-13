@@ -18,7 +18,6 @@ from pydantic import BaseModel
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_objects as destination_objects
 import ethos.adapters.repo.git_effects as git_effects
-from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import import_cross_host_handoff
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import revoke_cross_host_source
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -27,22 +26,14 @@ from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
-from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
 from tests.support.governed_repository import git
+from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import advance_generation
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import replace_lease
 from tests.support.runtime_scenarios import git_process
 from tests.unit.lanes.handoff.support import export_handoff_fixture
-
-BINDING = HolderBinding(
-    runtime="claude",
-    session_id="local_test",
-    control_pid=4242,
-    control_started_at="Thu Dec 11 20:55:00 2026",
-    recorded_at=datetime.now(UTC),
-)
 
 
 def _write_object(destination: Path, content: str) -> str:
@@ -251,7 +242,6 @@ def _assert_source_revoked(
     # The calling test pins the process lineage to BINDING's session, so the repeated import
     # re-reads the Lease this import mints as the session that minted it.
     monkeypatch.setattr(destination_import, "minted_binding", lambda: BINDING)
-    monkeypatch.setattr(destination_import, "declared_identity_gap", lambda _ref: "")
     imported = import_cross_host_handoff(request)
     assert (imported["verdict"], imported.get("ok")) == ("pass", None)
     assert imported["object_attestation"]["payload"]["body"]["result"]["state"] == "applied"
@@ -444,12 +434,7 @@ def test_cross_host_handoff_enforces_authority_compensates_and_revokes_exact_sou
     target_holder = "agent:test:case:target"
     branch = "work/handoff"
     # The process that exports, imports and revokes is the session this test mints for.
-    monkeypatch.setattr(
-        "ethos.adapters.holder_identity.holder_identity",
-        lambda *_args, **_kwargs: HolderIdentity(
-            "claude", BINDING.session_id, BINDING.control_pid, BINDING.control_started_at
-        ),
-    )
+    observe_session(monkeypatch, BINDING.session_id)
     source, destination, package, head, lease = export_handoff_fixture(
         tmp_path, monkeypatch, source_holder, target_holder, branch
     )

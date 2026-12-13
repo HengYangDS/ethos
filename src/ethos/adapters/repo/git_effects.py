@@ -189,6 +189,9 @@ def execute_git_effect(
             intents = _claim_effect_intents(root, plan, effect, phase="recover")
         else:
             intents = _claim_effect_intents(root, plan, effect, phase="prepared")
+            # The admission read the generation before this run prepared its intents; read it
+            # again here so a takeover claimed meanwhile refuses before the ref move, not after.
+            require_lease_generation(root, plan, detached_branch=detached_branch)
             _apply_git_ref_transaction(root, plan, effect, environment=environment)
             applied = True
             _claim_effect_intents(root, plan, effect, phase="committed")

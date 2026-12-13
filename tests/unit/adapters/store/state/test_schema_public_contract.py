@@ -230,6 +230,17 @@ def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
         assert schema.binding_table_exists(connection) is False
 
 
+def test_a_binding_table_of_another_shape_names_no_session(tmp_path: Path) -> None:
+    """A binding table this release cannot read is read as no table, not crashed on at a read."""
+    database = tmp_path / "state.sqlite"
+    with closing(_canonical_connection(database)) as connection:
+        connection.execute("drop table lease_bindings")
+        connection.execute("create table lease_bindings (lane_ref text primary key)")
+        connection.commit()
+
+        assert schema.binding_table_exists(connection) is False
+
+
 def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path) -> None:
     """A binding table never alters `leases`, so a release that predates it reads the same state."""
     database = tmp_path / "state.sqlite"

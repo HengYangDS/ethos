@@ -46,6 +46,11 @@ def same_session(left: LaneLease, right: LaneLease) -> bool:
     without a binding decides on the four coordinates alone, as the declared basis does.
     """
     bindings = (left.holder_binding, right.holder_binding)
+    if (bindings[0] is None) != (bindings[1] is None):
+        # A generation bound to one session is recognised only by that session. One side
+        # without a binding would otherwise recognise any session's bound generation as its
+        # own; the declared basis is both sides unbound, which still compares the coordinates.
+        return False
     sessions = {(binding.runtime, binding.session_id) for binding in bindings if binding}
     return len(sessions) <= 1
 

@@ -29,6 +29,14 @@ if TYPE_CHECKING:
     from ethos.contracts.semantic import Attestation
 
 
+def _verdict(gaps: list[str]) -> str:
+    """Read the verdict from the gap codes; a payload that says "unknown" decides nothing."""
+    codes = {str(gap).partition(":")[0] for gap in gaps}
+    if any(code.endswith("_unknown") for code in codes):
+        return "unknown"
+    return "block" if gaps else "pass"
+
+
 def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict[str, object]:
     """Execute one accepted exact Lease takeover."""
     repo = repository_root(root)
@@ -42,9 +50,15 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
             *_takeover_authorization_gaps(repo, request, expected),
             *holder_gaps(observed, branch=request.branch, actor=request.target_holder_ref),
         ]
-    verdict = "unknown" if any("unknown" in gap for gap in gaps) else "block" if gaps else "pass"
+    verdict = _verdict(gaps)
     lease: dict[str, object] = observed if recovered else {}
     attestation: Attestation | None = None
+    binding = minted_binding()
+    if request.apply and verdict == "pass" and binding is None and observed.get("holder_binding"):
+        # A generation bound to one session is replaced only by a caller that can bind the
+        # replacement too. A caller whose identity cannot be read keeps takeovers of the
+        # declared basis, where neither side carries a binding.
+        verdict, gaps = "block", [f"lease_binding_unavailable:{request.branch}"]
     if request.apply and verdict == "pass":
         before = {
             **expected,
@@ -56,7 +70,7 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
             lease = (
                 observed
                 if recovered
-                else takeover_lease(state_database(repo), request=request, binding=minted_binding())
+                else takeover_lease(state_database(repo), request=request, binding=binding)
             )
         except (sqlite3.Error, ValueError) as error:
             verdict, gaps = "block", [str(error)]

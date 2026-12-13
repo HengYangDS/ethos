@@ -145,9 +145,21 @@ def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
 
 def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
     """Apply one accepted exact-CAS Lease takeover under the Attestation that authorizes it."""
-    authorization = Attestation.model_validate_json(
-        request.authorization.read_text(encoding="utf-8")
-    )
+    try:
+        authorization = Attestation.model_validate_json(
+            request.authorization.read_text(encoding="utf-8")
+        )
+    except OSError, ValueError:
+        # A path this caller cannot read or parse is a refusal, not an exception at the command
+        # boundary: the gap names the authorization, so the caller knows what to supply.
+        refusal = {
+            "verdict": "block",
+            "state": "blocked",
+            "branch": str(request.branch or ""),
+            "lease": {},
+            "required_gaps": ["lease_takeover_authorization_unaccepted"],
+        }
+        return lease_result("lane lease takeover", refusal)
     fields = request.model_dump(exclude={"authorization"})
     takeover = LeaseTakeoverRequest(authorization=authorization, **fields)
     return lease_result("lane lease takeover", execute_lease_takeover(root=root, request=takeover))

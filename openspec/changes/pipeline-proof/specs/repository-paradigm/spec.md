@@ -28,9 +28,9 @@ the verdict; its repair SHALL name the common verification model `.config/ci/ver
 
 A job SHALL count when one of its steps is one command, not a shell program, that runs ETHOS's
 `prove` with `--execute` and `--full` and no other argument than `--host` or `--json`; a
-redirection and its target are no argument. A GitHub `run` step and a line of the `script` a
-GitLab job runs, its own or the one it inherits, are its steps; `before_script` and
-`after_script` SHALL NOT count.
+redirection and its target are no argument, and a Forge expression is one word. A GitHub `run`
+step and a line of the `script` a GitLab job runs, its own or the one it inherits, are its steps;
+`before_script` and `after_script` SHALL NOT count.
 
 #### Scenario: A focused proof does not count
 
@@ -53,7 +53,9 @@ GitLab job runs, its own or the one it inherits, are its steps; `before_script` 
 
 A GitLab job without its own `script` SHALL run the `script` of the last parent it extends that
 declares one, and a parent that the pipeline file does not hold SHALL end that search with no
-`script` read. A key that starts with `.`, and `default`, SHALL NOT count as a job.
+`script` read. A key that starts with `.`, and a key that configures the whole pipeline
+(`after_script`, `before_script`, `cache`, `default`, `image`, `include`, `services`, `stages`,
+`variables`, `workflow`), SHALL NOT count as a job.
 
 #### Scenario: A template's script counts for the job that extends it
 

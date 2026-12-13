@@ -16,6 +16,7 @@ import posixpath
 import re
 import shlex
 import tomllib
+from itertools import takewhile
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 
@@ -57,7 +58,9 @@ _RECORD_FIELDS = (
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 # A word that redirects a command's input or output, and the target it holds; one that holds none
 # takes the next word as its target. The shell passes the words after it on as arguments.
-_REDIRECT = re.compile(r"(?:\d*|&)(?:>>?|<)(.*)")
+_REDIRECT = re.compile(r"(?:\d*(?:>>|>&|<<<|<&|<>|>|<)|&>>?)(.*)")
+# A Forge expression, which the Forge resolves before the shell runs; one left open runs to the end.
+_EXPRESSION = re.compile(r"\$\{\{.*?(?:\}\}|\Z)", re.DOTALL)
 # GitLab's keys that configure the whole pipeline: no job, whatever they hold.
 _GITLAB_GLOBALS = frozenset(
     {"after_script", "before_script", "cache", "default", "image", "include", "services"}
@@ -273,12 +276,15 @@ def _proves(proof: PipelineProof, command: str) -> bool:
     The command is one, not a shell program: a chain such as `|| true` could hide its result. One
     of the invocations follows, then every required flag and no other argument than an accepted
     flag, so `--gate`, `--scope` or `--full=false` makes it another command. A redirection and its
-    target are no argument, and the words after them are.
+    target are no argument, and the words after them are. A Forge expression is one word; a word
+    that starts with `#` starts a comment, and a quoted one, which the shell passes on, the CLI
+    refuses.
     """
     if inline_shell(command):
         return False
+    text = _EXPRESSION.sub("_", command.replace("\\\n", " "))
     try:
-        words = shlex.split(command.replace("\\\n", " "), comments=True)
+        words = list(takewhile(lambda word: not word.startswith("#"), shlex.split(text)))
     except ValueError:
         return False
     flags = {*proof.required, *proof.accepted}
@@ -449,9 +455,8 @@ def inline_shell(command: str) -> bool:
 
 def _skipped(text: str, index: int) -> int | None:
     """Return where an unquoted Forge expression or comment ends, if one starts here."""
-    if text.startswith("${{", index):
-        end = text.find("}}", index)
-        return len(text) if end < 0 else end + 1
+    if (expression := _EXPRESSION.match(text, index)) is not None:
+        return expression.end() - 1
     if text[index] == "#" and (index == 0 or text[index - 1].isspace()):
         end = text.find("\n", index)
         return len(text) if end < 0 else end - 1

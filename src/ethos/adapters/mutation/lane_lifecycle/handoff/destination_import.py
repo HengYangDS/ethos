@@ -98,9 +98,7 @@ def apply_handoff_import(
             )
         except OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError:
             if compensate_on_failure:
-                lease = lease or _recover_import_lease(
-                    observe_lease(state_database(destination), branch), target_holder_ref
-                )
+                lease = lease or _compensable_lease(destination, branch, target_holder_ref)
             if lease and compensate_on_failure:
                 compensate_failed_import(
                     destination=destination,
@@ -130,6 +128,18 @@ def _recover_import_lease(
         return {}
     gaps = import_lease_gaps(observed, target_holder_ref)
     require(not gaps, *gaps)
+    return observed.record()
+
+
+def _compensable_lease(destination: Path, branch: str, target_holder_ref: str) -> dict[str, Any]:
+    """Return the Lease a failed import minted, read as the apply reads it; none it cannot resume.
+
+    The handler re-raises the import's own failure, so a Lease it cannot read or resume is left
+    for the destination's status to name rather than replacing that failure with a second one.
+    """
+    observed = observe_destination_lease(destination, branch)
+    if observed.state == "missing" or import_lease_gaps(observed, target_holder_ref):
+        return {}
     return observed.record()
 
 

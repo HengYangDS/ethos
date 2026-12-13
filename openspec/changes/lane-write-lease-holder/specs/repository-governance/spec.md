@@ -110,8 +110,8 @@ identities and Attestations.
 #### Scenario: The process table cannot be read
 
 - **WHEN** a caller presents the holder label of a Lease that records a holder
-  identity, and the platform's process table, or the environment of the
-  caller's nearest agent runtime, cannot be read
+  identity, and the platform's process table, an entry on the way to the
+  caller's nearest agent runtime, or that runtime's environment cannot be read
 - **THEN** ETHOS refuses the write and reports that the caller's identity is
   unavailable
 - **AND** a Lease that records no holder identity is still decided on its label.

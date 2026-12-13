@@ -339,9 +339,7 @@ def test_preflight_rejects_stale_authority_before_destructive_admission(
     assert git(repo, "status", "--porcelain") == ""
 
 
-def test_a_session_the_binding_does_not_name_keeps_the_lease_and_learns_its_step(
-    tmp_path, monkeypatch
-):
+def test_a_session_the_binding_does_not_name_is_refused_and_learns_its_step(tmp_path, monkeypatch):
     """Another session recovering under the holder's label is refused and told to take over."""
     repo = init_git_repo(tmp_path / "repo")
     write_test_profile(repo)

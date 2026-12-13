@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from filelock import FileLock
 from filelock import Timeout
 
+from ethos.adapters.actor import process_actor
 from ethos.adapters.actor import process_issuer
 from ethos.adapters.admission.current.authority import identity_recovery
 from ethos.adapters.holder_identity import holder_gaps
@@ -86,7 +87,9 @@ def _observe(
             "release_lane_birth_mismatch",
         )
         require(lease.get("lease_state") == "valid", "release_live_lease_required")
-        identity_gaps = holder_gaps(lease)
+        actor = process_actor()
+        require(actor, f"invocation_actor_missing:{current_branch(root)}")
+        identity_gaps = holder_gaps(lease, actor=actor)
         require(not identity_gaps, *identity_gaps)
     gaps = (
         release_checkout_gaps(root, head, base=selection.base)

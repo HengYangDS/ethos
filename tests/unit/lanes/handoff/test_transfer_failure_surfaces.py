@@ -1,5 +1,7 @@
 """Expose handoff context, lease and holder failures without losing their causes."""
 
+import sqlite3
+from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
 import pytest
@@ -138,7 +140,7 @@ def _foreign_bound_lease(_database: Path, branch: str) -> LeaseObservation:
 def test_an_import_names_the_destination_lease_it_cannot_resume(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, observe: object, gap: str, *, apply: bool
 ) -> None:
-    """Preview and apply refuse alike: a foreign binding, an unread Lease, a store not SQLite."""
+    """A preview, and an apply request before its effect, refuse a Lease the import cannot use."""
     holder = "agent:claude:session:mine"
     package = tmp_path / "package"
     package.mkdir()
@@ -167,22 +169,70 @@ def test_an_import_names_the_destination_lease_it_cannot_resume(
     assert report["required_gaps"] == [gap]
 
 
-def test_the_apply_names_an_unreadable_store_with_the_preview_code(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("observe", "gap"),
+    [
+        (None, "handoff_import_lease_unknown"),
+        (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
+    ],
+)
+def test_the_apply_refuses_a_destination_lease_with_the_preview_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, observe: object, gap: str
 ) -> None:
-    """The apply's own read refuses a store that is not SQLite with the preview's code, first.
+    """The apply's own read refuses what the preview refuses, with its code, before any effect.
 
     The public report frames that refusal as the import's failure, since it came from the effect.
     """
     store = tmp_path / "s.sqlite"
     store.write_bytes(b"not a database")
+    monkeypatch.setenv("ETHOS_ACTOR", "agent:claude:session:mine")
+    observe_session(monkeypatch, "mine")
     monkeypatch.setattr(destination_import, "state_database", lambda _root: store)
+    if observe is not None:
+        monkeypatch.setattr(destination_import, "observe_lease", observe)
     monkeypatch.setattr(
         destination_import, "import_objects", lambda *_a: pytest.fail("effect must not run")
     )
     manifest = {"source_lane_ref": "work/example", "source_head": "a" * 40}
 
-    with pytest.raises(ValueError, match=r"^handoff_import_lease_unknown$"):
+    with pytest.raises(ValueError, match=rf"^{gap}$"):
+        destination_import.apply_handoff_import(
+            destination=tmp_path,
+            package=tmp_path / "package",
+            manifest=manifest,
+            target_holder_ref="agent:claude:session:mine",
+        )
+
+
+def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Compensation reads the Lease as the apply does; one it cannot read is left, not raised."""
+    reads = iter([LeaseObservation("missing", "work/example"), None])
+
+    def observe(_database: Path, _branch: str) -> LeaseObservation:
+        observed = next(reads)
+        if observed is None:
+            message = "file is not a database"
+            raise sqlite3.DatabaseError(message)
+        return observed
+
+    def fail_acquire(*_args: object) -> tuple[dict[str, object], bool]:
+        message = "import_acquire_failed"
+        raise ValueError(message)
+
+    monkeypatch.setattr(destination_import, "state_database", lambda _root: tmp_path / "s.sqlite")
+    monkeypatch.setattr(destination_import, "observe_lease", observe)
+    monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext((None, None)))
+    monkeypatch.setattr(destination_import, "_acquire_or_recover_lease", fail_acquire)
+    monkeypatch.setattr(
+        destination_import,
+        "compensate_failed_import",
+        lambda **_kwargs: pytest.fail("an unread Lease is not compensated"),
+    )
+    manifest = {"source_lane_ref": "work/example", "source_head": "a" * 40}
+
+    with pytest.raises(ValueError, match=r"^import_acquire_failed$"):
         destination_import.apply_handoff_import(
             destination=tmp_path,
             package=tmp_path / "package",

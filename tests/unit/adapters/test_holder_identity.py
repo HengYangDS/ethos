@@ -63,7 +63,7 @@ def test_a_marker_exported_by_an_intermediate_shell_is_not_evidence() -> None:
 
 def test_the_calling_process_own_marker_is_not_evidence() -> None:
     lineage = {
-        100: entry(100, 1, "python", **{_MARKER: "local_forged"}),
+        100: entry(100, 1, "claude", **{_MARKER: "local_forged"}),
         1: entry(1, 0, "launchd"),
     }
     assert not holder_identity(100, lineage=lineage).derived
@@ -108,12 +108,20 @@ def test_the_identity_basis_names_observation_not_a_label() -> None:
     assert identity_basis(100, lineage={}) == "unavailable"
 
 
-def test_a_broken_lineage_derives_nothing() -> None:
-    assert not holder_identity(100, lineage={100: entry(100, 999, "zsh")}).derived
+def test_a_broken_lineage_is_unavailable() -> None:
+    """A missing ancestor, or the caller's own missing entry, hides the runtime it leads to."""
+    unavailable = HolderIdentity(unavailable=True)
+    assert holder_identity(100, lineage={100: entry(100, 999, "zsh")}) == unavailable
+    assert holder_identity(100, lineage={1: entry(1, 0, "launchd")}) == unavailable
+    bound = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding": _BOUND}
+    broken = holder_identity(100, lineage={100: entry(100, 999, "zsh")})
+    assert holder_gaps(bound, actor=_HOLDER, identity=broken) == (
+        "lease_identity_unavailable:work/example",
+    )
 
 
 def test_a_cyclic_lineage_terminates_without_identity() -> None:
-    lineage = {100: entry(100, 101, "zsh"), 101: entry(101, 100, "claude")}
+    lineage = {100: entry(100, 101, "zsh"), 101: entry(101, 100, "sh")}
     assert not holder_identity(100, lineage=lineage).derived
 
 
@@ -235,7 +243,7 @@ def test_a_holding_identity_reads_only_its_anchor(monkeypatch: pytest.MonkeyPatc
 
 
 def test_a_declared_identity_contradicts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", dict)
+    observe_session(monkeypatch, None)
     assert declared_identity_gap("agent:claude:session:local_other") == ""
 
 
@@ -253,6 +261,7 @@ _NESTED = (
 _ENVIRONMENTS = {
     "54496": f"/bin/claude --note {_MARKER}=local_argument {_MARKER}=local_real {_PRIVATE}=secret",
     "54495": f"/app/disclaimer {_MARKER}=local_forged",
+    "54480": "(claude)",
 }
 
 
@@ -293,6 +302,10 @@ _UNREAD = (
     "  54490   54496 Thu Dec 11 20:55:00 2026 claude\n"
     "  54496       1 Thu Dec 11 20:55:00 2026 claude\n"
 )
+_HIDDEN = (
+    "  54497   54480 Thu Dec 11 20:55:00 2026 python\n"
+    "  54480       1 Thu Dec 11 20:55:00 2026 claude\n"
+)
 _SPACED = (
     "  54497   54499 Thu Dec 11 20:55:00 2026 python\n"
     "  54499   54496 Thu Dec 11 20:55:00 2026 Code Helper (Plu\n"
@@ -308,6 +321,15 @@ def test_an_unread_runtime_environment_is_unavailable_not_its_parents(
     assert native_lineage()[54490].markers is None
     assert holder_identity() == HolderIdentity(unavailable=True)
     assert set(read) == {"54490"}
+
+
+def test_a_runtime_whose_environment_ps_may_not_read_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _darwin_reads(monkeypatch, _HIDDEN)
+    # `ps` prints only the accounting name in parentheses when it may not read the environment.
+    assert native_lineage()[54480].markers is None
+    assert holder_identity() == HolderIdentity(unavailable=True)
 
 
 def test_an_accounting_name_with_spaces_stays_in_the_chain(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -335,7 +357,7 @@ def test_a_runtime_without_a_declared_marker_ends_the_walk(
 def test_a_bound_lease_is_refused_while_the_table_cannot_be_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", dict)
+    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", lambda _start=None: {})
     bound = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding": _BOUND}
     assert holder_gaps(bound, actor=_HOLDER) == ("lease_identity_unavailable:work/example",)
     # An unbound Lease never relied on the reader, and an identity the caller supplies was read.

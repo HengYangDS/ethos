@@ -10,8 +10,12 @@ from typing import TYPE_CHECKING
 from ethos.adapters.holder_identity import SESSION_MARKERS
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.store.state.lease.lifecycle.transitions import (
+    replace_exact_lease_from_connection,
+)
 from ethos.adapters.store.state.lease.projection import LeaseRow
 from ethos.adapters.store.state.lease.projection import binding_json
+from ethos.adapters.store.state.lease.projection import observe_lease_from_connection
 from ethos.adapters.store.state.lease.projection import observe_lease_row
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LaneLease
@@ -29,13 +33,18 @@ OBSERVED_STARTED = "Thu Dec 11 20:55:00 2026"
 def observe_session(monkeypatch: pytest.MonkeyPatch, session_id: str | None) -> None:
     """Fix the caller's lineage: below a Claude ancestor naming `session_id`, or below none."""
     me = os.getpid()
-    parent = ProcessEntry(pid=me, parent=90, started=OBSERVED_STARTED, name="zsh")
+    # Without a session the caller's parent is the root, so the walk reads every step and ends.
+    parent = ProcessEntry(
+        pid=me, parent=90 if session_id else 1, started=OBSERVED_STARTED, name="zsh"
+    )
     marker = {SESSION_MARKERS["claude"]: session_id} if session_id else {}
     runtime = ProcessEntry(
         pid=90, parent=1, started=OBSERVED_STARTED, name="claude", markers=marker
     )
     lineage = {me: parent, 90: runtime} if session_id else {me: parent}
-    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", lambda: lineage)
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.native_lineage", lambda _start=None: lineage
+    )
 
 
 def assert_public_decision(
@@ -68,10 +77,11 @@ def strict_lease(
         "holder_ref": holder,
         "generation": 1,
         "expires_at": now + timedelta(days=1),
-        # As `lane start` does: the creating process's binding, none where no lineage carries one.
-        "holder_binding": minted_binding(),
+        **updates,
     }
-    values.update(updates)
+    if "holder_binding" not in values:
+        # As `lane start` does: the creating process's binding, none where no lineage carries one.
+        values["holder_binding"] = minted_binding()
     return LaneLease.model_validate(values)
 
 
@@ -104,9 +114,10 @@ def bound_observation(
 
 
 def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = None) -> None:
-    """Move a Lease one generation on, as another mint would, keeping its recorded binding.
+    """Move a Lease one generation on through the store's exact replace, as another mint would.
 
-    A test that simulates foreign authority drift must not also make the Lease unbound, or the
+    The replacement carries the Lease's binding, which the store records for the new generation:
+    a test that simulates foreign authority drift must not also make the Lease unbound, or the
     binding check answers before the generation check the test means to exercise.
     """
     lanes = (
@@ -115,9 +126,14 @@ def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = No
         else [str(row[0]) for row in connection.execute("select lane_ref from leases")]
     )
     for lane in lanes:
-        connection.execute(
-            "update leases set generation = generation + 1 where lane_ref = ?", (lane,)
-        )
-        connection.execute(
-            "update lease_bindings set generation = generation + 1 where lane_ref = ?", (lane,)
+        observed = observe_lease_from_connection(connection, lane)
+        if observed.row is None or observed.lease is None:
+            message = f"advance_generation_unreadable:{lane}"
+            raise AssertionError(message)
+        replace_exact_lease_from_connection(
+            connection,
+            current=observed.row,
+            replacement=observed.lease.model_copy(
+                update={"generation": observed.row.generation + 1}
+            ),
         )

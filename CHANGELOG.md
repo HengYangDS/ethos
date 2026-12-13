@@ -32,6 +32,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails
   one side or the other. The entry names the condition, what was reproduced with Prettier 3.10.2
   and the workaround; the repair waits for the shared rules' owner.
+- A known-defect entry is added: a full proof waiting for its repository's proof slot reads the
+  candidate once per invocation, so it never sees the candidate move and runs to the end on a stale
+  base. The entry names the shared read, the observed wait of about 30 minutes, the reproduction and
+  the workaround.
 
 ## [0.2.0-beta.15] - 2026-12-13
 

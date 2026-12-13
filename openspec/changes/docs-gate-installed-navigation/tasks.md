@@ -26,10 +26,15 @@
       `tests/unit/adapters/gates/test_input_key.py`. Done when a shipped missing link, an unlabelled
       `source-only` link and pages from a carried file, a carried directory and the package fail the
       report; the labelled, external, re-entering and no-declaration cases do not; and the provider,
-      run as another build, opens nothing outside its statement.
+      run as another build, opens no data file outside its statement (its own modules lie inside the
+      root), while a statement without `pyproject.toml` fails the case.
 - [x] 2.2 Run the checks before the archive: the repository formatter, `openspec validate --all
       --strict`, the fast docs gates, and the tests of the docs registry, the test selector, the gate
       inputs and the packaged resources. Done when each passes on the committed head.
+- [x] 2.3 Record the defect this Change's proof met. Done when
+      `defects/proof-slot-wait-misses-a-moved-candidate.md` states the shared candidate read, the
+      observed stale run, the reproduction and the workaround, and the changelog names the entry; the
+      repair belongs to the product line.
 
 ## Workflow follow-up
 

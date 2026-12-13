@@ -47,11 +47,12 @@ says what they mean and that no gate reads them yet. ETHOS has pages in all seve
 | `research/`     | Engineering foundation evaluation and change-surface research.                                     |
 | `plans/`        | The terminal plan.                                                                                 |
 
-One native input sits outside the role homes and is not a page: `_meta/taxonomy.toml` records
-ETHOS's retained originals while each still has a consumer, and it stays at the path the tool fixes
-today. It moves in the Change that
-[DR-0027](decisions/dr-0027-common-semantic-structure.md) names for the taxonomy, and the states and
-roles it uses are the repository paradigm's `[documents]` declaration, never a list of its own.
+One native input sits outside the role homes and is not a page: `_meta/taxonomy.toml`, which the
+Docs Registry reads, where a `[states]` table would replace the declared states and a `[roles]`
+table would extend the declared roles. ETHOS's file holds neither, so its states and roles are the
+repository paradigm's `[documents]` declaration. The file stays at the path the tool fixes today and
+moves in the Change that [DR-0027](decisions/dr-0027-common-semantic-structure.md) names for the
+taxonomy.
 
 Additional routes: [Governance](governance/README.md) and [Reference](reference/README.md). The sole
 terminal plan is linked directly above; it needs no intermediate index.

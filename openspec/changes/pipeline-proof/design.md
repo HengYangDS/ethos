@@ -52,24 +52,27 @@ and the five that need the report run none.
 ### What counts, declared once
 
 Under `[pipelines]`, one `proof` table names the command that counts: `ethos prove` or
-`-m ethos.cli prove`, then `--execute` and `--full`, and no other word than `--host` or `--json`
-up to any redirection. That is the command the common model writes. The table lists what is
-accepted, not what is refused: a list of refused flags missed `--scope`, which the proof also
-treats as focused, `--full=false`, and `--help`, which prints and exits with success; an accepted
-list needs no update when the command gains an option. The reader splits a GitHub `run` step or a
-line of a GitLab job's `script` into words as the shell does (`shlex`, comments dropped, line
-continuations joined), and only a step that is one command, not a shell program by the paradigm's
-`inline-shell` reading, can count: `|| true` or a pipe could hide the proof's result, and such a
-step is already a required gap. A GitLab key that starts with `.`, and `default`, are templates;
-a job takes the `script` it inherits through `extends` from the last parent that declares one,
-unless it writes its own (architecture-publisher's `verify:*` jobs and web-ingestion-benchmark's
-`python 3.14` take theirs from a template). A parent the file does not hold, such as one an
-`include:` file defines, ends the search with no `script` read, so an earlier parent never stands
-in for it. A GitLab file may open with a `spec:` header document. `before_script` and
+`-m ethos.cli prove`, then `--execute` and `--full`, and no other argument than `--host` or
+`--json`. That is the command the common model writes, which ends in a redirection of its report: a
+redirection and its target are no argument, and the shell passes the words after them on as
+arguments, so `> report.json --gate lint` is a focused proof. The table lists what is accepted, not
+what is refused: a list of refused flags missed `--scope`, which the proof also treats as focused,
+`--full=false`, and `--help`, which prints and exits with success; an accepted list needs no update
+when the command gains an option. The reader splits a GitHub `run` step or a line of a GitLab job's
+`script` into words as the shell does (`shlex`, comments dropped, line continuations joined), and
+only a step that is one command, not a shell program by the paradigm's `inline-shell` reading, can
+count: `|| true` or a pipe could hide the proof's result, and such a step is already a required gap.
+A GitLab key that starts with `.` is a template, and a key that configures the whole pipeline
+(`default`, `variables`, `workflow` and the rest) is no job; a job takes the `script` it inherits
+through `extends` from the last parent that declares one, unless it writes its own
+(architecture-publisher's `verify:*` jobs and web-ingestion-benchmark's `python 3.14` take theirs
+from a template). A parent the file does not hold, such as one an `include:` file defines, ends the
+search with no `script` read, so an earlier parent never stands in for it. `before_script` and
 `after_script` do not count. `PipelineModel` gains the field, since it refuses unknown keys; each
 invocation must be words split by one space and each flag a bare `--name`, so a blank entry or
 `--full=true` cannot load. The GitHub and GitLab step readers and this reader parse a pipeline file
-through one function.
+through one function, which reads exactly one document, as the step readers of the armed obligations
+did before: reading more there would change their verdicts.
 
 Alternative: run `gitlab-ci-local` (installed) to resolve the merged pipeline. Rejected for the
 reader: the paradigm runs in-process in every governed repository's `status`, and a Node tool in
@@ -116,14 +119,20 @@ Option 4 is the end state, since the model alone then says what CI runs, and it 
 
 - **False holds the reader does not see.** A false "holds" ends a repair, so these are read before
   the rule is armed: the trigger (a tag-only or dispatch-only workflow, a manual or schedule-only
-  GitLab job counts today); an `echo` that spells the command; `allow_failure` and
-  `continue-on-error`; and R14's condition that the arming release ships its repair, which this
+  GitLab job counts today); an `echo` that spells the command; `!` before it, or an earlier
+  `set +e` line, which hides its result; a `#` inside a word, where the reader ends the line but
+  the shell does not (the CLI then refuses the unknown option and the job fails); `allow_failure`
+  and `continue-on-error`; and R14's condition that the arming release ships its repair, which this
   Change ships for no repository with its own generator.
 - **False gaps.** The reader asks for the model's command, so these report a gap although the job
   proves: another argument such as `--objective` or `--expect-head`; Python flags written together
-  (`python -Im ethos.cli`); a proof behind a Mise task, a Nox session, a GitHub composite action or
-  another repository's reusable workflow; and a `script` that GitLab resolves from an `include:`
-  file or a `!reference` tag. None of the fleet's proof jobs is written so today.
+  (`python -Im ethos.cli`); a path before the executable (`.venv/bin/ethos`); a flag joined to a
+  redirection (`--json>report.json`); a proof behind a Mise task, a Nox session, a GitHub composite
+  action, another repository's reusable workflow or a GitLab child pipeline; a `script` that GitLab
+  resolves from an `include:` file, a `!reference` tag or a nested list from a YAML anchor; and a
+  GitLab file that opens with a `spec:` header document, which reads as holding no job. None of
+  the fleet's proof jobs is written so today (both readers read the fifteen repositories alike,
+  2026-12-13 21:3x).
 - **A side effect outside the verdict.** `ethos lane repair-paradigm` answers `report_only` instead
   of `conforming` in a repository whose only gap is this one.
 - **Shared files with `release-age-readers`.** Both edit the `reporting` list, `declaration.py`,

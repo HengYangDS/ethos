@@ -16,7 +16,6 @@ import posixpath
 import re
 import shlex
 import tomllib
-from itertools import takewhile
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 
@@ -56,8 +55,14 @@ _RECORD_FIELDS = (
     "evidence",
 )
 _DIGEST = re.compile(r"[0-9a-f]{64}")
-# A word that redirects a command's input or output, which ends its arguments.
-_REDIRECT = re.compile(r"\d*(?:[<>]|&>)")
+# A word that redirects a command's input or output, and the target it holds; one that holds none
+# takes the next word as its target. The shell passes the words after it on as arguments.
+_REDIRECT = re.compile(r"(?:\d*|&)(?:>>?|<)(.*)")
+# GitLab's keys that configure the whole pipeline: no job, whatever they hold.
+_GITLAB_GLOBALS = frozenset(
+    {"after_script", "before_script", "cache", "default", "image", "include", "services"}
+    | {"stages", "variables", "workflow"}
+)
 # The sessions that one command of a line asks nox for, the task runner behind the paradigm's
 # Python runner entry: the whole names after its session flag, up to the first word that is not
 # one. A name that ends in a Forge expression or stands in quotes is not a name and is not read.
@@ -140,14 +145,14 @@ def ci_steps(forge: str, path: str, text: str, *, strict: bool = False) -> list[
 
 
 def _pipeline_mapping(forge: str, path: str, text: str, *, strict: bool) -> dict[object, object]:
-    """Parse one Forge's pipeline file into its mapping, the document after any GitLab header.
+    """Parse one Forge's pipeline file into its mapping.
 
-    A GitLab file may open with a `spec:` header document. A file that cannot be parsed, or that
-    holds no mapping for its Forge's reader, holds nothing; a `strict` reader is told so by an
-    error that names the place of a parse failure.
+    A file that cannot be parsed, holds more than one document, or holds no mapping for its
+    Forge's reader holds nothing; a `strict` reader is told so by an error that names the place
+    of a parse failure.
     """
     try:
-        documents = list(yaml.load_all(text, Loader=_ForgeLoader))
+        document = yaml.load(text, Loader=_ForgeLoader)
     except yaml.YAMLError as error:
         if strict:
             mark = getattr(error, "problem_mark", None)
@@ -155,20 +160,12 @@ def _pipeline_mapping(forge: str, path: str, text: str, *, strict: bool) -> dict
             message = f"the pipeline file {path} cannot be parsed{place}"
             raise ValueError(message) from error
         return {}
-    if forge == "gitlab" and len(documents) == 2 and _header(documents[0]):
-        documents = documents[1:]
-    document = documents[0] if len(documents) == 1 else None
     if forge not in _STEP_READERS or not isinstance(document, dict):
         if strict:
             message = f"the pipeline file {path} cannot be read as a {forge} pipeline"
             raise ValueError(message)
         return {}
     return document
-
-
-def _header(document: object) -> bool:
-    """Whether a GitLab document is the `spec:` header that may open a pipeline file."""
-    return isinstance(document, dict) and list(document) == ["spec"]
 
 
 def runner_sessions(command: str) -> set[str]:
@@ -235,7 +232,7 @@ def _job_commands(forge: str, path: str, text: str) -> list[str]:
     if forge != "gitlab":
         return [step.command for step in ci_steps(forge, path, text)]
     jobs = _pipeline_mapping(forge, path, text, strict=False)
-    templates = [job for job in jobs if str(job).startswith(".") or job == "default"]
+    templates = [job for job in jobs if str(job).startswith(".") or job in _GITLAB_GLOBALS]
     return [
         line for job in jobs if job not in templates for line in _script(jobs, job, set()) or ()
     ]
@@ -274,8 +271,9 @@ def _proves(proof: PipelineProof, command: str) -> bool:
     """Whether one command runs the full proof, read as the shell splits its words.
 
     The command is one, not a shell program: a chain such as `|| true` could hide its result. One
-    of the invocations follows, then every required flag and no other word than an accepted flag
-    up to any redirection, so `--gate`, `--scope` or `--full=false` makes it another command.
+    of the invocations follows, then every required flag and no other argument than an accepted
+    flag, so `--gate`, `--scope` or `--full=false` makes it another command. A redirection and its
+    target are no argument, and the words after them are.
     """
     if inline_shell(command):
         return False
@@ -287,11 +285,22 @@ def _proves(proof: PipelineProof, command: str) -> bool:
     for invocation in (entry.split(" ") for entry in proof.invocations):
         for start in range(len(words) - len(invocation) + 1):
             if words[start : start + len(invocation)] == invocation:
-                after = words[start + len(invocation) :]
-                given = set(takewhile(lambda word: not _REDIRECT.match(word), after))
+                given = _arguments(words[start + len(invocation) :])
                 if set(proof.required) <= given <= flags:
                     return True
     return False
+
+
+def _arguments(words: list[str]) -> set[str]:
+    """Return the words a command passes on, leaving out each redirection and its target."""
+    given: set[str] = set()
+    target = False
+    for word in words:
+        redirect = _REDIRECT.fullmatch(word)
+        if not target and not redirect:
+            given.add(word)
+        target = bool(redirect) and not redirect.group(1)
+    return given
 
 
 def _inline_repair(record: str) -> str:

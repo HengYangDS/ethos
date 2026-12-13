@@ -24,10 +24,15 @@ _EXTENDS = "verify:\n  extends: [.proof"
 _UNPROVEN = "jobs:\n  t:\n    steps:\n      - run: pytest\n"
 
 
-def _proof_gaps(root: Path, ci: dict[str, str]) -> list[dict[str, str]]:
-    """Report a conforming tree whose only CI files are `ci`; a reporting gap blocks nothing."""
+def _report(root: Path, ci: dict[str, str]) -> dict[str, object]:
+    """Report a conforming tree whose only CI files are `ci`."""
     files = {path: text for path, text in CONFORMING.items() if path != PROVING_WORKFLOW}
-    report = paradigm_report(root, {**files, **ci})
+    return paradigm_report(root, {**files, **ci})
+
+
+def _proof_gaps(root: Path, ci: dict[str, str]) -> list[dict[str, str]]:
+    """Return the `pipeline-proof` gaps of `_report`; a reporting gap blocks nothing."""
+    report = _report(root, ci)
     assert (report["verdict"], report["required_gaps"]) == ("pass", [])
     gaps = cast("list[dict[str, str]]", report["gaps"])
     return [gap for gap in gaps if gap["obligation"] == "pipeline-proof"]
@@ -49,7 +54,9 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         ({_GITLAB: _JOB.replace("--json", "--scope docs --json")}, [_GITLAB]),
         ({_GITLAB: _JOB.replace("--full", "--full=false")}, [_GITLAB]),
         ({_GITLAB: _JOB.replace("--json", "--json --help")}, [_GITLAB]),
-        ({_GITLAB: _JOB.replace("--json", "--json > proof.json  # the report")}, []),
+        ({_GITLAB: _JOB.replace("report.json", "report.json --gate lint")}, [_GITLAB]),
+        ({_GITLAB: _JOB.replace("report.json", "report.json  # the full proof")}, []),
+        ({_GITLAB: "verify:\n  script: ethos prove --execute > report.json --full\n"}, []),
         ({_GITLAB: _JOB.replace("--execute ", "")}, [_GITLAB]),
         ({_GITLAB: f"{_TEMPLATE}verify:\n  extends: .proof\n"}, []),
         ({_GITLAB: f"{_TEMPLATE}verify:\n  extends: .proof\n  script: [pytest]\n"}, [_GITLAB]),
@@ -58,7 +65,8 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
             {_GITLAB: f"{_TEMPLATE}.t:\n  script: !reference [.x, script]\n{_EXTENDS}, .t]\n"},
             [_GITLAB],
         ),
-        ({_GITLAB: f"spec:\n  inputs:\n    stage:\n      default: test\n---\n{_JOB}"}, []),
+        ({_GITLAB: f"spec:\n  inputs:\n    stage:\n      default: test\n---\n{_JOB}"}, [_GITLAB]),
+        ({_GITLAB: f"variables:\n  script: {PROOF_STEP}\n"}, [_GITLAB]),
         ({_GITLAB: _TEMPLATE}, [_GITLAB]),
         ({_GITLAB: f"default:\n  script:\n    - {PROOF_STEP}\n"}, [_GITLAB]),
         (
@@ -87,13 +95,16 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         "scoped",
         "full-false",
         "help",
-        "redirected",
+        "focused-after-redirection",
+        "commented",
+        "full-after-redirection",
         "unexecuted",
         "extends",
         "own-script-wins",
         "parent-elsewhere",
         "parent-unread",
-        "header",
+        "header-unread",
+        "global-key",
         "template-alone",
         "default",
         "before-script",
@@ -109,11 +120,11 @@ def test_a_forge_holds_the_rule_with_a_job_of_the_full_proof(
     assert [gap["carrier"] for gap in _proof_gaps(tmp_path, ci)] == carriers
 
 
-def test_a_chain_that_could_hide_the_result_is_no_proof(tmp_path: Path) -> None:
-    """`|| true` makes the step a shell program: the paradigm refuses it, and it proves nothing."""
-    files = {path: text for path, text in CONFORMING.items() if path != PROVING_WORKFLOW}
-    ci = {_GITLAB: _JOB.replace("--json", "--json || true")}
-    gaps = cast("list[dict[str, str]]", paradigm_report(tmp_path, {**files, **ci})["gaps"])
+def test_a_chain_that_could_skip_the_proof_is_no_proof(tmp_path: Path) -> None:
+    """`true ||` makes the step a shell program: the paradigm refuses it, and it proves nothing."""
+    report = _report(tmp_path, {_GITLAB: _JOB.replace("mise exec", "true || mise exec")})
+    assert report["verdict"] == "block"
+    gaps = cast("list[dict[str, str]]", report["gaps"])
     assert sorted((gap["obligation"], gap["carrier"]) for gap in gaps) == [
         ("inline-shell", f"{_GITLAB}:verify.script[0]"),
         ("pipeline-proof", _GITLAB),

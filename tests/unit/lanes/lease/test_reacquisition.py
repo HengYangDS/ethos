@@ -17,12 +17,13 @@ from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.store.state.schema import state_database
 from ethos.repository.profile import load_repository_profile
 from tests.support.ethos_cli_runner import run_ethos
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import strict_lease
 
-SOURCE = "agent:test:case:source"
+SOURCE = SOURCE_HOLDER
 TARGET = "agent:test:case:target"
 
 

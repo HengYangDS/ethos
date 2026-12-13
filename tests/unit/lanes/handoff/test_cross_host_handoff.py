@@ -27,6 +27,7 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
 from ethos.contracts.coordination import HolderRef
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import advance_generation
@@ -236,7 +237,7 @@ def _assert_source_revoked(
     lease: dict[str, object],
     destination: Path,
 ) -> None:
-    source_holder = "agent:test:case:source"
+    source_holder = SOURCE_HOLDER
     branch = "work/handoff"
     request = _import_request(destination, package, "agent:test:case:target")
     # The calling test pins the process lineage to BINDING's session, so the import mints from
@@ -302,7 +303,7 @@ def _assert_source_revoked(
 @pytest.mark.parametrize(
     ("drift", "actor", "gap"),
     [
-        ("generation", "agent:test:case:source", "lease_generation_stale"),
+        ("generation", SOURCE_HOLDER, "lease_generation_stale"),
         ("holder", "agent:test:case:other", "lease_holder_mismatch"),
     ],
 )
@@ -313,7 +314,7 @@ def test_handoff_source_revoke_rejects_live_lease_drift(
 
     A later generation, or the same generation and expiry under another holder, refuses alike.
     """
-    source_holder = "agent:test:case:source"
+    source_holder = SOURCE_HOLDER
     source, destination, package, _head, lease = export_handoff_fixture(
         tmp_path, monkeypatch, source_holder, "agent:test:case:target", "work/handoff"
     )
@@ -352,7 +353,7 @@ def test_handoff_source_revoke_rejects_live_lease_drift(
 def test_handoff_import_rejects_tampered_source_tree(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source_holder = "agent:test:case:source"
+    source_holder = SOURCE_HOLDER
     target_holder = "agent:test:case:target"
     _source, destination, package, _head, _lease = export_handoff_fixture(
         tmp_path, monkeypatch, source_holder, target_holder, "work/handoff"
@@ -429,7 +430,7 @@ def test_handoff_import_rejects_object_format_mismatch_before_effects(
 def test_cross_host_handoff_enforces_authority_compensates_and_revokes_exact_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source_holder = "agent:test:case:source"
+    source_holder = SOURCE_HOLDER
     target_holder = "agent:test:case:target"
     branch = "work/handoff"
     # The process that exports, imports and revokes is the session this test mints for.

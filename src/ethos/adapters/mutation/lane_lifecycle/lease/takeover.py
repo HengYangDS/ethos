@@ -46,10 +46,12 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
         ]
     try:
         binding: HolderBinding | None = minted_binding()
-    except (OSError, ValueError) as error:
-        # A caller whose identity cannot be read is a refusal with its cause, not an exception
-        # at the command boundary.
-        binding, gaps = None, [str(error)]
+    except OSError, ValueError:
+        # A caller whose identity cannot be read or validated is a refusal with its registered
+        # gap, not an exception at the command boundary. The gaps already computed stay beside it:
+        # a stale generation is still named when the identity cannot be read.
+        binding = None
+        gaps = [*gaps, "lease_identity_unavailable"]
     else:
         if (
             not recovered

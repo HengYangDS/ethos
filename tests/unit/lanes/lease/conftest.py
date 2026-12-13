@@ -6,6 +6,7 @@ import ethos.adapters.mutation.lane_lifecycle.lease.operation as lease_operation
 import ethos.adapters.mutation.lane_lifecycle.lease.takeover as lease_takeover
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 from ethos.adapters.store.state.schema import state_database
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
@@ -23,9 +24,9 @@ def lease_context(tmp_path, monkeypatch):
     # The Lease binds the session BINDING names, and the caller is that session.
     observe_session(monkeypatch, BINDING.session_id)
     acquired = lease_storage.acquire_lease(
-        database, lease=strict_lease(holder="agent:test:case:source", holder_binding=BINDING)
+        database, lease=strict_lease(holder=SOURCE_HOLDER, holder_binding=BINDING)
     )
-    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:source")
+    monkeypatch.setenv("ETHOS_ACTOR", SOURCE_HOLDER)
     for module in (lease_operation, lease_takeover):
         monkeypatch.setattr(module, "minted_binding", lambda: BINDING)
     return root, database, acquired

@@ -9,9 +9,10 @@ import ethos.adapters.mutation.lane_lifecycle.lease.takeover as lease_takeover
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.repo.attestation_set import record_attestations
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.lifecycle_cases import takeover_request
 
-SOURCE = "agent:test:case:source"
+SOURCE = SOURCE_HOLDER
 TARGET = "agent:test:case:target"
 
 
@@ -47,16 +48,49 @@ def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, m
 def test_a_preview_and_an_apply_reach_one_binding_verdict(lease_context, monkeypatch):
     """A dry run of a takeover the caller cannot bind is refused before --apply, not after."""
     root, database, acquired = lease_context
-    request = _takeover(acquired).model_copy(update={"apply": False})
+    planned = _takeover(acquired).model_copy(update={"apply": False})
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    record_attestations(root, (planned.authorization,))
+    monkeypatch.setattr(lease_takeover, "minted_binding", lambda: None)
+
+    reached = []
+    for apply in (False, True):
+        request = planned.model_copy(update={"apply": apply})
+        report = lease_takeover.execute_lease_takeover(root=root, request=request)
+        reached.append((report["verdict"], report["required_gaps"], report["lease"]))
+
+    assert reached == [
+        ("block", ["lease_binding_unavailable:work/example"], {}),
+        ("block", ["lease_binding_unavailable:work/example"], {}),
+    ]
+
+
+def test_a_caller_that_cannot_mint_keeps_the_gaps_it_already_computed(lease_context, monkeypatch):
+    """An identity that cannot be read is named beside the Lease state that already refused."""
+    root, database, acquired = lease_context
+    request = _takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (request.authorization,))
-    monkeypatch.setattr(lease_takeover, "minted_binding", lambda: None)
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(
+            "update leases set expires_at = ? where lane_ref = ?",
+            ("not-a-timestamp", "work/example"),
+        )
+        connection.commit()
+
+    def unreadable():
+        raise OSError("the caller's lineage could not be read")
+
+    monkeypatch.setattr(lease_takeover, "minted_binding", unreadable)
 
     report = lease_takeover.execute_lease_takeover(root=root, request=request)
 
     assert report["verdict"] == "block"
-    assert "lease_binding_unavailable:work/example" in report["required_gaps"]
-    assert report["lease"] == {}
+    assert report["required_gaps"] == [
+        "work_lane_lease_unknown:work/example",
+        "lease_takeover_generation_drift",
+        "lease_identity_unavailable",
+    ]
 
 
 def test_a_takeover_names_an_unknown_lease_before_its_generation_drift(lease_context, monkeypatch):

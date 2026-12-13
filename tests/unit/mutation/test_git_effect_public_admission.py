@@ -7,6 +7,7 @@ import pytest
 
 import ethos.adapters.repo.git_effect_admission as admission
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
+from ethos.adapters.repo.status.bindings import lease_generation_facts
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from tests.support.git_effect import binding_payload
@@ -70,6 +71,43 @@ def test_lease_generation_uses_the_canonical_four_field_vocabulary() -> None:
     observed = _generation("work/example") | {"lease_state": "valid"}
 
     assert admission.lease_generation(observed) == _generation("work/example")
+
+
+def test_only_a_state_that_names_no_lease_carries_no_generation() -> None:
+    """A projection's unobserved states bind nothing; any other state keeps its guard."""
+    observed = _generation("work/example")
+
+    for state in ("", "unknown", "missing"):
+        assert lease_generation_facts(observed, state) == {}
+    assert lease_generation_facts(observed, "resuming") == {
+        "lease_generation": observed,
+        "lease_generation_state": "resuming",
+    }
+
+
+def test_a_generation_state_the_admission_does_not_admit_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A state outside valid and expired blocks the effect instead of losing its compare."""
+    root = init_git_repo(tmp_path / "repo")
+    old = git(root, "rev-parse", "HEAD")
+    new = git(root, "commit-tree", "HEAD^{tree}", "-p", old, "-m", "target")
+    branch = "work/example"
+    current = _generation(branch) | {"lease_state": "resuming"}
+    effect = GitEffect(updates={f"refs/heads/{branch}": GitRefUpdate(expected=old, desired=new)})
+    carried = plan(
+        root,
+        effect,
+        values={
+            "lease_generation": admission.lease_generation(current),
+            "lease_generation_state": "resuming",
+        },
+        policy={"operation": "openspec.change.start", "execution_branch": branch},
+    )
+    monkeypatch.setattr(admission, "leases_by_branch", lambda *_args, **_kwargs: {branch: current})
+
+    with pytest.raises(ValueError, match="git_effect_lease_state_invalid"):
+        admission.require_lease_generation(root, carried)
 
 
 def test_raw_semantic_operation_never_authorizes_an_effect(tmp_path: Path) -> None:

@@ -9,6 +9,7 @@ import pytest
 
 import ethos.adapters.store.state.lease.projection as lease_projection
 import ethos.adapters.store.state.schema as schema
+from tests.support.governed_repository import SOURCE_HOLDER
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -239,11 +240,16 @@ def test_a_binding_table_of_another_shape_reads_as_unreadable_not_unbound(tmp_pa
         connection.execute("create table lease_bindings (lane_ref text primary key)")
         connection.execute(
             "insert into leases (lane_ref, holder_ref, generation, expires_at) values (?, ?, ?, ?)",
-            ("work/example", "agent:test:case:source", 1, "2026-12-31T00:00:00+00:00"),
+            ("work/example", SOURCE_HOLDER, 1, "2026-12-31T00:00:00+00:00"),
         )
         connection.commit()
 
         assert schema.binding_table_state(connection) == "unreadable"
+        # A write refuses with the same class every other schema-state refusal in this module
+        # raises, so the boundary reports it as a named gap rather than an unhandled error.
+        connection.execute("begin immediate")
+        with pytest.raises(RuntimeError, match="state_schema_binding_table_incompatible"):
+            schema.initialize_state_connection(connection)
 
     (observation,) = lease_projection.lease_observations(database)
     assert observation.binding_unreadable is True

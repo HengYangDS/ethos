@@ -10,10 +10,12 @@ import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.archive.command as archive
 import ethos.adapters.mutation.lane_lifecycle.archive.effect as archive_effect
+import ethos.adapters.repo.git_effect_observation as git_effect_observation
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.plan import compile_git_effect_plan
 from ethos.contracts.semantic import Facts
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.openspec_lifecycle import completed_lifecycle
 from tests.support.openspec_lifecycle import official_validation_payload
@@ -143,7 +145,7 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
             {
                 "lease_state": "expired",
                 "lane_ref": "work/change",
-                "holder_ref": "agent:test:case:source",
+                "holder_ref": SOURCE_HOLDER,
                 "generation": 1,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
@@ -153,14 +155,14 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
             {
                 "lease_state": "valid",
                 "lane_ref": "work/change",
-                "holder_ref": "agent:test:case:source",
+                "holder_ref": SOURCE_HOLDER,
                 "generation": 3,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
             {
                 "lane_ref": "work/change",
                 "generation": 3,
-                "holder_ref": "agent:test:case:source",
+                "holder_ref": SOURCE_HOLDER,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
         ),
@@ -168,13 +170,13 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
             {
                 "lease_state": "valid",
                 "lane_ref": "work/change",
-                "holder_ref": "agent:test:case:source",
+                "holder_ref": SOURCE_HOLDER,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
             {
                 "lane_ref": "work/change",
                 "generation": 0,
-                "holder_ref": "agent:test:case:source",
+                "holder_ref": SOURCE_HOLDER,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
         ),
@@ -187,14 +189,6 @@ def test_archive_plan_binds_the_generation_only_for_a_valid_lease(
     expected: dict[str, object] | None,
 ) -> None:
     """An archive admits only a valid Lease: any other state keeps its own admission gap."""
-    captured: dict[str, object] = {}
-
-    def selected(
-        _root: Path, commitment: object, _effect: object, **kwargs: dict[str, object]
-    ) -> object:
-        captured.update(kwargs["values"])
-        return commitment
-
     commitment = commitment_fixture(id="change:change")
     monkeypatch.setattr(
         archive_effect,
@@ -212,9 +206,18 @@ def test_archive_plan_binds_the_generation_only_for_a_valid_lease(
             "archive_path": "openspec/changes/archive/change",
         },
     )
-    monkeypatch.setattr(archive_effect, "compile_observed_git_effect", selected)
+    # The plan is compiled for real, so the pair is read where the compare-and-swap reads it.
+    monkeypatch.setattr(
+        git_effect_observation, "repository_identity", lambda *_args, **_kwargs: "repository:test"
+    )
+    monkeypatch.setattr(
+        git_effect_observation,
+        "historical_repository_identity",
+        lambda *_args, **_kwargs: "repository:test",
+    )
+    monkeypatch.setattr(git_effect_observation, "current_tree", lambda *_args, **_kwargs: "c" * 40)
 
-    archive_effect.compile_archive_plan(
+    plan = archive_effect.compile_archive_plan(
         tmp_path,
         branch="work/change",
         change="change",
@@ -224,8 +227,9 @@ def test_archive_plan_binds_the_generation_only_for_a_valid_lease(
         commitment=commitment,
     )
 
-    assert captured.get("lease_generation") == expected
-    assert captured.get("lease_generation_state") == ("valid" if expected else None)
+    values = plan.facts["values"]
+    assert values.get("lease_generation") == expected
+    assert values.get("lease_generation_state") == ("valid" if expected else None)
 
 
 def test_archive_effect_owns_postimage_commit_and_reuses_resolved_intent(

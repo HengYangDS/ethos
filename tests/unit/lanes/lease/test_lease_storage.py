@@ -20,12 +20,13 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import record_bindin
 from ethos.adapters.store.state.schema import initialize_state_connection
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import strict_lease
 from tests.support.lifecycle_cases import takeover_request
 
-SOURCE = "agent:test:case:source"
+SOURCE = SOURCE_HOLDER
 TARGET = "agent:test:case:target"
 
 

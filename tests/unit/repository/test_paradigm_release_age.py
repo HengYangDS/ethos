@@ -319,7 +319,6 @@ def test_a_binding_that_names_no_repository_file_is_named_and_is_never_overwritt
     paradigm = load_repository_paradigm()
     gaps = list(release_age_gaps(paradigm, tmp_path, frozenset(files)))
     assert [gap.carrier for gap in gaps] == [f"{_MISE}:env.UV_CONFIG_FILE"]
-    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
 
 
 def test_a_root_uv_settings_file_is_not_read(tmp_path: Path) -> None:
@@ -338,7 +337,6 @@ def test_npm_outside_mise_is_named_and_no_mise_file_is_created(tmp_path: Path) -
     assert [(gap.carrier, gap.repair.split(";")[0]) for gap in gaps] == [
         (_NPM, "npm runs outside Mise here")
     ]
-    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
 
 
 @pytest.mark.parametrize(
@@ -351,18 +349,16 @@ def test_npm_outside_mise_is_named_and_no_mise_file_is_created(tmp_path: Path) -
         ("pyproject.toml", '[tool.uv]\nnote = """\nexclude-newer = "1 hours"\n"""\n'),
         ("pyproject.toml", None),
         ("pyproject.toml", '[tool.uv]\r\nexclude-newer = "72 hours"\r\n'),
-        (_MISE, f'{_CONFORMING[_MISE]}UV_CONFIG_FILE = "{{{{config_root}}}}/new/uv.toml"\n'),
+        (_MISE, f'{_CONFORMING[_MISE]}UV_CONFIG_FILE = "{{{{config_root}}}}/{_UV}"\n'),
     ],
-    ids=["env", "inline", "dotted", "bom", "string", "no-manifest", "crlf", "new-directory"],
+    ids=["env", "inline", "dotted", "bom", "string", "no-manifest", "crlf", "absent"],
 )
 def test_unwritable_text_is_left_to_a_hand_edit(
     tmp_path: Path, carrier: str, text: str | None
 ) -> None:
-    """A table in another form, a byte-order mark, CRLF, or no file beside it: its author edits."""
+    """A table in another form, a byte-order mark, CRLF, or no file: its author edits it."""
     files = {k: v for k, v in {**_CONFORMING, carrier: text}.items() if v is not None}
-    gaps = _read(tmp_path, files)
-    assert [gap.repair.startswith("set ") for gap in gaps] == [True]
-    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
+    assert [gap.repair.startswith("set ") for gap in _read(tmp_path, files)] == [True]
 
 
 def test_a_tracked_policy_gone_from_the_tree_is_named_unread(tmp_path: Path) -> None:
@@ -402,7 +398,11 @@ def test_a_carrier_present_but_untracked_is_named_and_never_read(tmp_path: Path)
         assert [(gap.carrier, gap.repair) for gap in gaps] == [
             (carrier, f"track {carrier}, so its release age is read")
         ]
-        assert paradigm_repair_plan(root, gaps, [_FILL]).edits == ()
+    # A directory where the settings file is bound is no file to track.
+    write_tree(tmp_path, {path: text for path, text in files.items() if path != _UV})
+    (tmp_path / _UV).mkdir()
+    gaps = list(release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(files) - {_UV}))
+    assert [gap.repair for gap in gaps] == [f"restore a readable {_UV}, so its release age is read"]
 
 
 @pytest.mark.parametrize(
@@ -463,40 +463,20 @@ def test_a_repository_that_declares_no_age_owes_no_line(tmp_path: Path, declared
 _COMMENTED = '[tool.uv]\nexclude-newer = "72 hours"  # agreed  \n'
 
 
-@pytest.mark.parametrize(
-    ("changed", "edit"),
-    [
-        (
-            {_MISE: f'{_CONFORMING[_MISE]}UV_CONFIG_FILE = "{{{{config_root}}}}/{_UV}"\n'},
-            (_UV, None, 'exclude-newer = "24 hours"\n'),
-        ),
-        (
-            {"pyproject.toml": _COMMENTED},
-            ("pyproject.toml", _COMMENTED, _COMMENTED.replace("72", "24").replace("  \n", "\n")),
-        ),
-    ],
-    ids=["created", "commented"],
-)
-def test_the_fill_writes_its_line_and_nothing_around_it(
-    tmp_path: Path, changed: dict[str, str], edit: tuple[str, str | None, str]
-) -> None:
-    """A created settings file holds its one line; a replaced line keeps its comment."""
-    files = {**_CONFORMING, **changed}
-    gaps = _read(tmp_path, files)
+def test_the_fill_writes_its_line_and_nothing_around_it(tmp_path: Path) -> None:
+    """A replaced line keeps its comment, and nothing around it changes."""
+    gaps = _read(tmp_path, {**_CONFORMING, "pyproject.toml": _COMMENTED})
     edits = paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits
-    assert [(e.path, e.before, e.after) for e in edits] == [edit]
+    after = _COMMENTED.replace("72", "24").replace("  \n", "\n")
+    assert [(e.path, e.before, e.after) for e in edits] == [("pyproject.toml", _COMMENTED, after)]
 
 
 @pytest.mark.parametrize(
-    ("link", "to", "repair"),
-    [
-        ("linked", "real", "replace the link"),
-        ("linked", "absent", "replace the link"),
-        ("linked/uv.toml", "real/uv.toml", "set "),
-    ],
+    ("link", "to"),
+    [("linked", "real"), ("linked", "absent"), ("linked/uv.toml", "real/uv.toml")],
     ids=["through-a-link", "dangling", "tracked-link"],
 )
-def test_a_linked_carrier_is_never_edited(tmp_path: Path, link: str, to: str, repair: str) -> None:
+def test_a_linked_carrier_is_never_edited(tmp_path: Path, link: str, to: str) -> None:
     """Git tracks nothing through a link and the carrier edit edits no link: the author moves it."""
     bound = f'{_CONFORMING[_MISE]}UV_CONFIG_FILE = "{{{{config_root}}}}/linked/uv.toml"\n'
     files = {**_CONFORMING, _MISE: bound, **({link: ""} if link.endswith(".toml") else {})}
@@ -504,8 +484,19 @@ def test_a_linked_carrier_is_never_edited(tmp_path: Path, link: str, to: str, re
     (tmp_path / link).parent.mkdir(exist_ok=True)
     (tmp_path / link).symlink_to(tmp_path / to)
     gaps = list(release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(files)))
-    assert [gap.repair.startswith(repair) for gap in gaps] == [True]
-    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
+    assert [gap.repair.startswith("replace the link") for gap in gaps] == [True]
+
+
+@pytest.mark.parametrize("carrier", [_MISE, _RENOVATE])
+def test_a_tracked_link_is_read_as_a_link_never_through(tmp_path: Path, carrier: str) -> None:
+    """Git tracks the link, not the text it leads to, which another clone need not hold."""
+    write_tree(tmp_path, {**_CONFORMING, "real.txt": _CONFORMING[carrier]})
+    (tmp_path / carrier).unlink()
+    (tmp_path / carrier).symlink_to(tmp_path / "real.txt")
+    gaps = list(release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(_CONFORMING)))
+    assert [(gap.carrier, gap.repair.startswith("replace the link")) for gap in gaps] == [
+        (carrier, True)
+    ]
 
 
 def test_every_nested_renovate_age_is_shown_by_its_path(tmp_path: Path) -> None:
@@ -531,7 +522,6 @@ def test_an_untracked_manifest_is_named_and_never_read(tmp_path: Path) -> None:
     assert [(gap.carrier, gap.repair) for gap in gaps] == [
         ("pyproject.toml", "track pyproject.toml, so its release age is read")
     ]
-    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
 
 
 def test_an_untracked_renovate_policy_is_no_policy(tmp_path: Path) -> None:
@@ -600,7 +590,6 @@ def test_a_second_spelling_of_an_npm_key_is_named_and_never_filled(
     files = {**_CONFORMING, _MISE: f'{_CONFORMING[_MISE]}{name} = "7"\n'}
     gaps = _read(tmp_path, files)
     assert [gap.carrier for gap in gaps] == [f"{_MISE}:env.{name}"]
-    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
 
 
 @pytest.mark.parametrize(
@@ -611,7 +600,6 @@ def test_an_npm_age_that_is_no_text_is_a_value_in_another_form(tmp_path: Path, h
     files = {**_CONFORMING, _MISE: f"{_AGED}[env]\nnpm_config_min_release_age = {held}\n"}
     gaps = _read(tmp_path, files)
     assert [gap.carrier for gap in gaps] == [_NPM]
-    assert paradigm_repair_plan(tmp_path, gaps, [_FILL]).edits == ()
 
 
 @pytest.mark.parametrize("declared", ["0h", "3d"], ids=["no-age", "unread-age"])

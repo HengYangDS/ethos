@@ -1,3 +1,4 @@
 * text=auto eol=lf
 noxfile.py ethos-role=tooling
 tools/** ethos-role=tooling
+docs/reference/commands.md linguist-generated

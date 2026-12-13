@@ -13,13 +13,16 @@ it.
 ## What Changes
 
 - `docs/reference/commands.md` is generated from the whole command tree by Cyclopts' own
-  `App.generate_docs`, the hidden groups included. One function in the CLI surface renders it, with
-  the page's front matter, title and purpose line; the same function writes the page and checks it.
+  `App.generate_docs`, the hidden groups included. One function in the CLI surface renders it under
+  the page's title and purpose line; the same function writes the page and checks it.
 - An architecture test compares the committed page with a fresh rendering and names the command that
   writes it, so a catalog change without the page fails within seconds of the kit's architecture
   run.
-- The format-selection policy marks the page as generator-owned, so the Markdown formatters and the
-  Markdown lint leave its bytes to the generator.
+- `.gitattributes` marks the page `linguist-generated`, which makes it a received path: the
+  formatters, the Markdown lint and the prose gate already leave such a path to its producer. The
+  docs registry and `ethos status` learn the same: they read only the pages that the attributes
+  leave authored, so the generated page needs no front matter and is not held to the page-length
+  ceiling, which the quality requirement already lifts from declared generated output.
 - The reference index and the command-plane page link to it.
 - The product design contract gains the construction principle that the product line handed to the
   documentation line: ETHOS judges only what it can judge whole and never re-enacts another tool's
@@ -41,12 +44,17 @@ None.
 
 - `command-plane`: the requirement "Cyclopts And API Own Interface Semantics" gains the scenario of
   the generated command reference.
+- `repository-paradigm`: the requirement "Received paths are not authored inputs" names the docs
+  registry among the readers that leave a received path alone, with its scenario.
 
 ## Impact
 
 - `src/ethos/surface/cli/reference.py` (new, small), `docs/reference/commands.md` (generated),
-  `tests/architecture/test_command_reference.py` (new),
-  `.config/checks/format-selection/policy.toml`.
+  `tests/architecture/test_command_reference.py` (new), `.gitattributes`.
+- The docs registry's page list: `src/ethos/adapters/repo/git_attributes.py`,
+  `src/ethos/application/docs_registry.py`, `src/ethos/domain/status.py`, and the docs-registry
+  input statement in `src/ethos/contracts/gate-inputs.toml`; one test in
+  `tests/unit/governance/validation/test_markdown_length.py`.
 - Documentation: `docs/reference/README.md`, `docs/reference/command-plane.md`,
   `docs/governance/product-design-contract.md`, `docs/guides/README.md`, `docs/README.md`.
 - `tests/architecture/test_repository_hygiene.py` (one sample path).

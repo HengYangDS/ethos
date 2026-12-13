@@ -12,14 +12,7 @@ from ethos.surface.cli.catalog import register
 
 PAGE = "docs/reference/commands.md"
 WRITER = "python -m ethos.surface.cli.reference"
-_HEAD = f"""---
-subject: ethos:commands
-role: reference
-state: canonical
-relations: {{}}
----
-
-# Command Reference
+_HEAD = f"""# Command Reference
 
 Purpose: list every ETHOS command with its arguments and options, the hidden `hook`, `lane` and
 `release` groups included.

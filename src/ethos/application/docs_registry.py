@@ -4,8 +4,8 @@ from itertools import takewhile
 from pathlib import Path
 
 from ethos.adapters.repo.content.observation import observed_document_origins
-from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import git_stdout
+from ethos.adapters.repo.git_attributes import authored_documents
 from ethos.contracts.operations.catalog import GROUPS
 from ethos.contracts.operations.catalog import command_path
 from ethos.repository.registry.docs.health import docs_health_report
@@ -37,7 +37,7 @@ def docs_registry_report(root: Path) -> dict[str, object]:
     return docs_health_report(
         root,
         command_validator=_unknown_command,
-        tracked_documents=tuple(git_files(root, "*.md"))
+        tracked_documents=authored_documents(root)
         if repository and Path(repository).resolve() == root.resolve()
         else None,
         retained_origins=observed_document_origins(root),

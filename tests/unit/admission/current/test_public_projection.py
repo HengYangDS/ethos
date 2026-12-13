@@ -236,7 +236,7 @@ def test_a_refused_merge_carries_every_identity_gap(
     assert merged["next_action"] == shlex.join(handoff)
 
 
-@pytest.mark.parametrize("fault", ["not a database", "legacy schema"])
+@pytest.mark.parametrize("fault", ["not a database", "foreign schema"])
 def test_an_unreadable_state_store_names_no_identity_step(tmp_path: Path, fault: str) -> None:
     """A refusal already decided keeps the surface's own step when its Lease cannot be read."""
     lane = leased_worktree(init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature")
@@ -245,7 +245,7 @@ def test_an_unreadable_state_store_names_no_identity_step(tmp_path: Path, fault:
     if fault == "not a database":
         store.write_bytes(b"not a database")
     else:
-        # A Lease table of an earlier shape, which the schema check refuses as needing migration.
+        # A Lease table of a shape this release does not know, which the schema check refuses.
         with closing(sqlite3.connect(store)) as connection, connection:
             connection.execute("create table leases (id, subject, owner, expires_at, payload_json)")
     gaps = ("lease_holder_mismatch:work/feature", "lease_binding_missing:work/feature")

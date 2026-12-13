@@ -1637,6 +1637,7 @@ starter_evolution_observation_unknown = { owner = "adapters.repo" }
 starter_evolution_starter_unsupported = { owner = "application" }
 state_activation_failed = { owner = "adapters.repo", detail = "the value that follows the colon" }
 state_reset_authorization_required = { owner = "adapters.repo" }
+state_schema_binding_table_incompatible = { owner = "adapters.store" }
 state_schema_lease_index_present = { owner = "adapters.store" }
 state_schema_lease_table_definition_mismatch = { owner = "adapters.store" }
 state_schema_lease_trigger_present = { owner = "adapters.store" }

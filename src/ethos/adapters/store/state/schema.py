@@ -5,6 +5,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from ethos.adapters.repo.git import git_common_dir
 from ethos.contracts.coordination import LaneLease
@@ -23,17 +24,22 @@ SCHEMA = (
 # keeps the four columns that every earlier ETHOS reads and validates. The row names the holder and
 # generation it was minted for, and a reader joins on both: a Lease that an earlier release wrote
 # for another holder or generation never inherits a binding left behind.
-BINDING_SCHEMA = """
-    create table if not exists lease_bindings (
-      lane_ref text primary key,
-      holder_ref text not null,
-      generation integer not null check (generation >= 1),
-      expires_at text not null,
-      binding_json text not null
-    )
-    """
+_BINDING_DECLARATIONS = (
+    ("lane_ref", "text primary key"),
+    ("holder_ref", "text not null"),
+    ("generation", "integer not null check (generation >= 1)"),
+    ("expires_at", "text not null"),
+    ("binding_json", "text not null"),
+)
+# One declaration owns both the created table and the shape a reader accepts, so a column added
+# to the schema can never read as another shape.
+BINDING_SCHEMA = (
+    "create table if not exists lease_bindings ("
+    + ",\n      ".join(f"{name} {declared}" for name, declared in _BINDING_DECLARATIONS)
+    + ")"
+)
 _COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at")
-_BINDING_COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at", "binding_json")
+_BINDING_COLUMNS = tuple(name for name, _declared in _BINDING_DECLARATIONS)
 _LEGACY_COLUMNS = ("id", "subject", "owner", "expires_at", "payload_json")
 
 
@@ -121,9 +127,16 @@ def initialize_state_connection(connection: sqlite3.Connection) -> None:
         connection.execute(SCHEMA[0])
     _validate_lease_schema(connection)
     connection.execute(BINDING_SCHEMA)
+    if binding_table_state(connection) != "readable":
+        # A table of another shape cannot be repaired here: dropping it would destroy the rows a
+        # session may still own, and every write against it would fail on a missing column.
+        msg = "state_schema_binding_table_incompatible"
+        raise ValueError(msg)
 
 
-def binding_table_state(connection: sqlite3.Connection) -> str:
+def binding_table_state(
+    connection: sqlite3.Connection,
+) -> Literal["absent", "readable", "unreadable"]:
     """Classify the binding table as absent, readable, or present in another shape."""
     found = connection.execute(
         "select 1 from sqlite_master where type = 'table' and name = 'lease_bindings'"
@@ -134,17 +147,6 @@ def binding_table_state(connection: sqlite3.Connection) -> str:
         str(item[1]) for item in connection.execute("pragma table_info(lease_bindings)")
     )
     return "readable" if columns == _BINDING_COLUMNS else "unreadable"
-
-
-def binding_table_exists(connection: sqlite3.Connection) -> bool:
-    """Return whether a binding table this release can read exists; a reader never creates one.
-
-    Absence and another shape are different facts. A table of another shape names no session a
-    reader can compare, but a row may still be there: `binding_table_state` reports it as
-    unreadable, so a read marks the Lease's binding unreadable instead of unbound, and the holder
-    check refuses a caller that cannot show the binding the Lane records.
-    """
-    return binding_table_state(connection) == "readable"
 
 
 def state_schema_state(connection: sqlite3.Connection) -> str:

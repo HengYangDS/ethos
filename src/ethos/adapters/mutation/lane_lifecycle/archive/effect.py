@@ -31,7 +31,7 @@ from ethos.adapters.repo.git_effects import compensate_git_worktree
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_effects import restore_git_index
 from ethos.adapters.repo.git_effects import stage_git_worktree
-from ethos.adapters.repo.status.bindings import lease_generation
+from ethos.adapters.repo.status.bindings import lease_generation_facts
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.plan import GitEffect
@@ -104,10 +104,11 @@ def compile_archive_plan(
     if scope is None or scope.get("verdict") != "pass" or not archive_path:
         message = "openspec_archive_target_invalid"
         raise ValueError(message)
-    # The generation fact is an observation, as lane_retirement/linked_effect.py keeps it: emit the
-    # pair only for a state the admission compares, so a missing or unknown Lease keeps its own
-    # gap in the admission instead of being described as a valid generation.
+    # The generation fact is an observation, as lane_retirement/linked_effect.py keeps it. An
+    # archive is a non-deleting update, which the admission admits only on a valid Lease: any
+    # other state keeps its own admission gap instead of a pair that would name the wrong one.
     lease_state = str(lease.get("lease_state") or "unknown")
+    generation_facts = lease_generation_facts(lease, lease_state if lease_state == "valid" else "")
     return compile_observed_git_effect(
         root,
         commitment,
@@ -129,14 +130,7 @@ def compile_archive_plan(
         },
         values={
             "archive_path": archive_path,
-            **(
-                {
-                    "lease_generation": lease_generation(lease),
-                    "lease_generation_state": lease_state,
-                }
-                if lease_state in {"valid", "expired"}
-                else {}
-            ),
+            **generation_facts,
             "changed_paths": list(changed),
             "preserved_archive_path": str(scope.get("preserved_archive_path") or ""),
             "command": list(

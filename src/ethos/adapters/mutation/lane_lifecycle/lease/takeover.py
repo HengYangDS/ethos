@@ -49,13 +49,15 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
     binding = minted_binding()
     if (
         request.apply
+        and not recovered
         and verdict == "pass"
         and binding is None
         and (observed.get("holder_binding") or observed.get("holder_binding_unreadable"))
     ):
         # A generation bound to one session is replaced only by a caller that can bind the
-        # replacement too. A caller whose identity cannot be read keeps takeovers of the
-        # declared basis, where neither side carries a binding.
+        # replacement too; a recognised replay replaces nothing and needs no binding. A caller
+        # whose identity cannot be read keeps takeovers of the declared basis, where neither
+        # side carries a binding.
         verdict, gaps = "block", [f"lease_binding_unavailable:{request.branch}"]
     if request.apply and verdict == "pass":
         before = {

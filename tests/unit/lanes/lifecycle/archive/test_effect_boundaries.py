@@ -143,28 +143,50 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
             {
                 "lease_state": "expired",
                 "lane_ref": "work/change",
-                "holder_ref": "agent:test",
+                "holder_ref": "agent:test:case:source",
                 "generation": 1,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
-            "expired",
+            None,
         ),
         (
             {
                 "lease_state": "valid",
                 "lane_ref": "work/change",
-                "holder_ref": "agent:test",
-                "generation": 1,
+                "holder_ref": "agent:test:case:source",
+                "generation": 3,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
-            "valid",
+            {
+                "lane_ref": "work/change",
+                "generation": 3,
+                "holder_ref": "agent:test:case:source",
+                "expires_at": "2026-12-31T00:00:00+00:00",
+            },
+        ),
+        (
+            {
+                "lease_state": "valid",
+                "lane_ref": "work/change",
+                "holder_ref": "agent:test:case:source",
+                "expires_at": "2026-12-31T00:00:00+00:00",
+            },
+            {
+                "lane_ref": "work/change",
+                "generation": 0,
+                "holder_ref": "agent:test:case:source",
+                "expires_at": "2026-12-31T00:00:00+00:00",
+            },
         ),
     ],
 )
-def test_archive_plan_binds_the_generation_only_for_a_compared_state(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lease: dict[str, object], expected: str | None
+def test_archive_plan_binds_the_generation_only_for_a_valid_lease(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    lease: dict[str, object],
+    expected: dict[str, object] | None,
 ) -> None:
-    """A missing or unknown Lease keeps its own admission gap instead of naming a valid one."""
+    """An archive admits only a valid Lease: any other state keeps its own admission gap."""
     captured: dict[str, object] = {}
 
     def selected(
@@ -202,8 +224,8 @@ def test_archive_plan_binds_the_generation_only_for_a_compared_state(
         commitment=commitment,
     )
 
-    assert captured.get("lease_generation_state") == expected
-    assert ("lease_generation" in captured) is (expected is not None)
+    assert captured.get("lease_generation") == expected
+    assert captured.get("lease_generation_state") == ("valid" if expected else None)
 
 
 def test_archive_effect_owns_postimage_commit_and_reuses_resolved_intent(

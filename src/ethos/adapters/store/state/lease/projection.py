@@ -196,11 +196,13 @@ _BOUND_SELECT = (
 def _lease_select(connection: sqlite3.Connection) -> str:
     """Select each Lease with the binding recorded for its exact holder and generation, if any.
 
-    A table of another shape reads as a binding this release cannot parse, so the observation
-    marks it unreadable instead of unbound and the holder check refuses a caller that cannot
-    show the binding the Lane records.
+    Only an absent table reads as unbound. A table of another shape reads as a binding this
+    release cannot parse, so the observation marks it unreadable instead of unbound and the
+    holder check refuses a caller that cannot show the binding the Lane records.
     """
     state = binding_table_state(connection)
     if state == "readable":
         return _BOUND_SELECT
-    return _UNREADABLE_SELECT if state == "unreadable" else _UNBOUND_SELECT
+    if state == "absent":
+        return _UNBOUND_SELECT
+    return _UNREADABLE_SELECT

@@ -42,8 +42,9 @@ def same_generation(left: LaneLease, right: LaneLease) -> bool:
 def same_session(left: LaneLease, right: LaneLease) -> bool:
     """Return whether no binding of either Lease names another session than the other's.
 
-    A generation recorded with a binding is recognised only by the session it names; one side
-    without a binding decides on the four coordinates alone, as the declared basis does.
+    A generation recorded with a binding is recognised only by the session it names; a Lease
+    with a binding and one without are never the same session. Both sides unbound — the declared
+    basis — decide on the four coordinates alone.
     """
     bindings = (left.holder_binding, right.holder_binding)
     if (bindings[0] is None) != (bindings[1] is None):
@@ -209,6 +210,12 @@ def takeover_lease(
             request=operation,
             require_expired=None,
         )
+        # The caller observed the generation before this transaction; a rebind can land in
+        # between without moving the four coordinates. Read the binding here, inside the write
+        # lock, so a replacement never drops a session's binding it did not see.
+        if binding is None and binding_recorded(connection, row):
+            msg = f"lease_binding_unavailable:{request.branch}"
+            raise ValueError(msg)
         replacement = LaneLease(
             lane_ref=current.lane_ref,
             holder_ref=HolderRef.parse(request.target_holder_ref),
@@ -318,3 +325,15 @@ def record_binding(
 def drop_bindings(connection: sqlite3.Connection, lane_ref: str) -> None:
     """Remove the lane's recorded binding, if any."""
     connection.execute("delete from lease_bindings where lane_ref = ?", (lane_ref,))
+
+
+def binding_recorded(connection: sqlite3.Connection, lease: LeaseRow) -> bool:
+    """Return whether a binding row names this exact generation, whether or not it is readable."""
+    return (
+        connection.execute(
+            "select 1 from lease_bindings where lane_ref = ? and holder_ref = ? "
+            "and generation = ? and expires_at = ?",
+            (lease.lane_ref, lease.holder_ref, lease.generation, lease.expires_at),
+        ).fetchone()
+        is not None
+    )

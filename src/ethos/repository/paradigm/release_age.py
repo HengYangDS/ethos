@@ -292,10 +292,9 @@ def _writable(root: Path, tracked: frozenset[str], carrier: str, value: str) -> 
     """Whether the fill can set `<path>:<key>` in place, else the gap asks for a hand edit.
 
     The fill edits a tracked file with LF line endings, ending in one, that no link leads to, and
-    creates none:
-    which new paths a repository admits is its prewrite's to decide. It tries its own edit on the
-    text it reads: a table in another form, such as an inline table or a dotted key, or a leading
-    byte-order mark, it cannot set.
+    creates none: which new paths a repository admits is its prewrite's to decide. It tries its
+    own edit on the text it reads: a table in another form, such as an inline table or a dotted
+    key, or a leading byte-order mark, it cannot set.
     """
     path, _, key = carrier.partition(":")
     if path not in tracked or linked(root, path):

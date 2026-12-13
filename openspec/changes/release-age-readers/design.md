@@ -196,7 +196,9 @@ Non-Goals:
      inline table, a dotted key), a byte-order mark, CRLF, no final newline, an absent file, or a
      file a link leads to (cases `…unwritable_text_is_left_to_a_hand_edit`,
      `…linked_carrier_is_never_edited`). The plan reads a carrier's text only from a regular file
-     that no link leads to; any other is unread and its gap stays reported.
+     that no link leads to; any other is unread and its gap stays reported, and the fill writes
+     nothing for a file it finds gone (`test_paradigm_carrier_read.py`). The reports' shared reader
+     reads only a regular file too, so a pipe at a carrier's path is unread instead of waited on.
    - **Applies to:** `ethos lane repair-paradigm --fill release-age`, with or without `--pin`.
      dmgr's lock was last written on 2026-06-28 (its copy's log, 2026-11-26); its relock belongs to
      its keeper's lane, which asks for the fill there.

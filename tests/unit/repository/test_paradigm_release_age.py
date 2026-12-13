@@ -34,6 +34,12 @@ _CONFORMING = {
     _RENOVATE: '{"minimumReleaseAge": "24 hours"}\n',
 }
 
+# Each carrier's text with an exemption its reader shows.
+_EXEMPT = {
+    _MISE: _CONFORMING[_MISE].replace("\n\n", '\nminimum_release_age_excludes = ["npm:x"]\n\n'),
+    _RENOVATE: '{"minimumReleaseAge": "24 hours", "packageRules": [{"minimumReleaseAge": "0"}]}\n',
+}
+
 
 def _read(root: Path, files: dict[str, str]) -> list[ParadigmGap]:
     write_tree(root, files)
@@ -194,10 +200,8 @@ def test_the_repair_fills_what_it_can_and_leaves_the_policy_to_its_author(tmp_pa
 def test_a_repository_without_an_exemption_shows_none(tmp_path: Path) -> None:
     """The base holds no entry of its own: a repository that writes none has none."""
     write_tree(tmp_path, _CONFORMING)
-
-    assert (
-        release_age_exemptions(load_repository_paradigm(), tmp_path, frozenset(_CONFORMING)) == {}
-    )
+    paradigm = load_repository_paradigm()
+    assert release_age_exemptions(paradigm, tmp_path, frozenset(_CONFORMING)) == {}
 
 
 def test_each_resolver_native_exemption_list_is_read_where_it_is_written(tmp_path: Path) -> None:
@@ -421,9 +425,7 @@ def test_npm_age_is_text_of_whole_days_in_the_environment(
     tmp_path: Path, held: str, *, fillable: bool
 ) -> None:
     """Only `"<days>"` conforms; whole days are filled, any other text is its author's."""
-    mise = (
-        f'[settings]\nminimum_release_age = "24h"\n\n[env]\nnpm_config_min_release_age = "{held}"\n'
-    )
+    mise = f'{_AGED}[env]\nnpm_config_min_release_age = "{held}"\n'
     files = {**_CONFORMING, _MISE: mise}
     gaps = _read(tmp_path, files)
     if held == "1":
@@ -498,15 +500,12 @@ def test_a_linked_carrier_is_never_edited(tmp_path: Path, link: str, to: str) ->
 @pytest.mark.parametrize("carrier", [_MISE, _RENOVATE])
 def test_a_tracked_link_is_read_as_a_link_never_through(tmp_path: Path, carrier: str) -> None:
     """Git tracks the link, not the text it leads to, which another clone need not hold."""
-    exempt = _CONFORMING[carrier].replace("}", ', "packageRules": [{"minimumReleaseAge": "0"}]}')
-    write_tree(tmp_path, {**_CONFORMING, "real.txt": exempt})
+    write_tree(tmp_path, {**_CONFORMING, "real.txt": _EXEMPT[carrier]})
     (tmp_path / carrier).unlink()
     (tmp_path / carrier).symlink_to(tmp_path / "real.txt")
     paradigm, tracked = load_repository_paradigm(), frozenset(_CONFORMING)
     gaps = list(release_age_gaps(paradigm, tmp_path, tracked))
-    assert [(gap.carrier, gap.repair.startswith("replace the link")) for gap in gaps] == [
-        (carrier, True)
-    ]
+    assert [(gap.carrier, gap.repair[:16]) for gap in gaps] == [(carrier, "replace the link")]
     assert release_age_exemptions(paradigm, tmp_path, tracked) == {}
     with pytest.raises(OSError, match=carrier):
         carrier_text(tmp_path, carrier)

@@ -79,12 +79,14 @@ def _opening_end(tokens: list[Token]) -> int | None:
 def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
     """Read one tracked carrier as UTF-8 text, or return None when it is absent or unreadable.
 
-    A leading byte-order mark is dropped, so tokens start at the document's first character.
+    Only a regular file is read, since another kind, such as a pipe, may never end. A leading
+    byte-order mark is dropped, so tokens start at the document's first character.
     """
-    if path not in tracked:
+    carrier = root / path
+    if path not in tracked or not carrier.is_file():
         return None
     try:
-        return (root / path).read_text(encoding="utf-8-sig")
+        return carrier.read_text(encoding="utf-8-sig")
     except OSError, UnicodeError:
         return None
 

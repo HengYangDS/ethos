@@ -124,3 +124,27 @@ def test_the_markdown_format_tightens_a_list_of_one_paragraph_items(
     assert "<p>" not in render(first.decode()).split("</h1>", 1)[1]
     document.write_bytes(first)
     assert gate_tool.markdown_lint_report(tmp_path)["verdict"] == "pass"
+
+
+def test_openspec_emphasis_follows_the_documents_formatter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Prettier writes underscore where the floor once required asterisk; one style per document."""
+    change = tmp_path / "openspec/changes/probe"
+    change.mkdir(parents=True)
+    document = change / "design.md"
+    _quality_files(monkeypatch, "openspec/changes/probe/design.md")
+
+    for accepted in (
+        "# Note\n\nAn _underscored_ clause and a _second_ one.\n",
+        "# Note\n\nA *starred* clause and a *second* one.\n",
+    ):
+        document.write_text(accepted, encoding="utf-8")
+        assert gate_tool.markdown_lint_report(tmp_path)["verdict"] == "pass", accepted
+
+    document.write_text(
+        "# Note\n\nAn _underscored_ clause and a *starred* one.\n", encoding="utf-8"
+    )
+    mixed = gate_tool.markdown_lint_report(tmp_path)
+    assert mixed["verdict"] == "block"
+    assert any("MD049" in str(item.get("stderr", "")) for item in mixed["native"])

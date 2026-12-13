@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-13
+# No requirement text changes: this edits a shipped rule parameter and its test (proposal.md —
+# Capabilities). A spec delta would restate the quality requirement the floor already obeys.
+skip_specs: true

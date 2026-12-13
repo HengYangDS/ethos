@@ -3,9 +3,10 @@
 from itertools import takewhile
 from pathlib import Path
 
+from ethos.adapters.gates.native.inputs import paradigm_received_paths
 from ethos.adapters.repo.content.observation import observed_document_origins
+from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import git_stdout
-from ethos.adapters.repo.git_attributes import authored_documents
 from ethos.contracts.operations.catalog import GROUPS
 from ethos.contracts.operations.catalog import command_path
 from ethos.repository.registry.docs.health import docs_health_report
@@ -34,11 +35,15 @@ def _unknown_command(tokens: list[str]) -> str:
 def docs_registry_report(root: Path) -> dict[str, object]:
     """Validate docs metadata, and their command examples against the catalog's paths."""
     repository = git_stdout(root, "rev-parse", "--show-toplevel")
+    tracked = (
+        tuple(git_files(root, "*.md"))
+        if repository and Path(repository).resolve() == root.resolve()
+        else None
+    )
     return docs_health_report(
         root,
         command_validator=_unknown_command,
-        tracked_documents=authored_documents(root)
-        if repository and Path(repository).resolve() == root.resolve()
-        else None,
+        tracked_documents=tracked,
+        received_paths=paradigm_received_paths(root, tracked or ()),
         retained_origins=observed_document_origins(root),
     )

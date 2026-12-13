@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
 from ethos.surface.cli.reference import PAGE
 from ethos.surface.cli.reference import WRITER
 
@@ -16,7 +17,7 @@ _RENDER = "import sys; from ethos.surface.cli.reference import render; sys.stdou
 def test_command_reference_is_the_rendering_of_the_command_tree() -> None:
     """A catalog change without a regenerated page fails here, naming the command that writes it."""
     rendered = subprocess.run(
-        [sys.executable, "-I", "-c", _RENDER],
+        [sys.executable, *PYTHON_FLAGS, "-c", _RENDER],
         capture_output=True,
         text=True,
         encoding="utf-8",

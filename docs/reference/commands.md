@@ -1,3 +1,10 @@
+---
+subject: ethos:commands
+role: reference
+state: canonical
+relations: {}
+---
+
 # Command Reference
 
 Purpose: list every ETHOS command with its arguments and options, the hidden `hook`, `lane` and

@@ -20,9 +20,9 @@ it.
   run.
 - `.gitattributes` marks the page `linguist-generated`, which makes it a received path: the
   formatters, the Markdown lint and the prose gate already leave such a path to its producer. The
-  docs registry and `ethos status` learn the same: they read only the pages that the attributes
-  leave authored, so the generated page needs no front matter and is not held to the page-length
-  ceiling, which the quality requirement already lifts from declared generated output.
+  docs registry keeps reading the page's metadata, title, command examples and links; only its
+  page-length ceiling, which the quality requirement already lifts from declared generated output,
+  skips a page that the attributes mark generated or vendored.
 - The reference index and the command-plane page link to it.
 - The product design contract gains the construction principle that the product line handed to the
   documentation line: ETHOS judges only what it can judge whole and never re-enacts another tool's
@@ -44,16 +44,16 @@ None.
 
 - `command-plane`: the requirement "Cyclopts And API Own Interface Semantics" gains the scenario of
   the generated command reference.
-- `repository-paradigm`: the requirement "Received paths are not authored inputs" names the docs
-  registry among the readers that leave a received path alone, with its scenario.
+- `quality`: the requirement "Current Markdown stays within one navigable topic" gains the scenario
+  of a generated page above the ceiling.
 
 ## Impact
 
 - `src/ethos/surface/cli/reference.py` (new, small), `docs/reference/commands.md` (generated),
   `tests/architecture/test_command_reference.py` (new), `.gitattributes`.
-- The docs registry's page list: `src/ethos/adapters/repo/git_attributes.py`,
-  `src/ethos/application/docs_registry.py`, `src/ethos/domain/status.py`, and the docs-registry
-  input statement in `src/ethos/contracts/gate-inputs.toml`; one test in
+- The length ceiling: `src/ethos/repository/registry/docs/health.py`, its two callers
+  `src/ethos/application/docs_registry.py` and `src/ethos/repository/audit.py`, and the
+  docs-registry input statement in `src/ethos/contracts/gate-inputs.toml`; one test in
   `tests/unit/governance/validation/test_markdown_length.py`.
 - Documentation: `docs/reference/README.md`, `docs/reference/command-plane.md`,
   `docs/governance/product-design-contract.md`, `docs/guides/README.md`, `docs/README.md`.

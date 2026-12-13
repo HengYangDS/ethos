@@ -52,20 +52,26 @@ typed. Rejected: an ownership row with `mutation_policy = "generator-only"` in
 verbatim and judges every adopter, so a row that names ETHOS's own page would exempt the same path
 in any adopter's tree: a false pass.
 
-**D5. The docs registry reads authored pages only.** It read every tracked `*.md`, so the generated
-page needed registry front matter and fell under the 500-line page ceiling. The quality requirement
-"Current Markdown stays within one navigable topic" already bounds only hand-authored pages and
-leaves declared generated output to its own checks; the attribute mark is that declaration. One
-function, `authored_documents` in `src/ethos/adapters/repo/git_attributes.py`, returns the tracked
-pages less the received ones through the same `worktree_received_paths` that the authored-input
-gates use; the docs registry and `ethos status` both read it, and the docs-registry provider's input
-statement names `.gitattributes`. The change only removes gaps, so the freeze admits it. The page
-stays out of the installed documentation: the installed CLI's `--help` renders the same tree for
-its own version, so `command-plane.md`, which ships, links it with the `source-only` title.
+**D5. The page-length ceiling skips a received page; every other registry check reads it.** The
+quality requirement "Current Markdown stays within one navigable topic" bounds hand-authored pages
+and leaves declared generated output to its own checks, and the attribute mark is that declaration.
+`docs_health_report` takes the received paths and adds them to the generated outputs that the length
+check already passes over. The docs-registry gate reads them with `paradigm_received_paths`, the
+function the governance audit behind `ethos status` already uses, so the gate and `ethos status`
+give one answer; the input statement names `.gitattributes`. The page keeps its registry front
+matter, so the registry still judges its metadata, title, command examples and links. Rejected:
 
-**D4. The principle goes beside tool adoption.** The paragraph follows the one that ends with tool
-adoption in "Construction And Evolution Discipline", because both say how ETHOS relates to other
-tools' judgments.
+- Taking received pages out of the registry's page list. The first form of this Change did that,
+  and the independent review showed the cost: a line such as `docs/** linguist-generated` would
+  empty the registry and pass it, and a shipped generated page would lose its installed-navigation
+  check. That is a false pass, which the principle this Change writes forbids.
+- Splitting the page per command group to stay under the ceiling. The `lane` group alone renders
+  516 nonblank lines, so the split would cut a group into numbered fragments, which the same
+  requirement refuses as progressive disclosure.
+
+The page stays out of the installed documentation: the installed CLI's `--help` renders the same
+tree for its own version, so `command-plane.md`, which ships, links it with the `source-only` title.
+The change only removes gaps, so the freeze admits it.
 
 ## Risks / Trade-offs
 
@@ -76,8 +82,9 @@ tools' judgments.
   alone.
 - [A Cyclopts upgrade changes the rendering] → the architecture test fails on the upgrade lane, and
   regenerating the page is the repair.
-- [The page is large (about 975 nonblank lines)] → it is generated and received; readers reach it
+- [The page is large (about 980 nonblank lines)] → it is generated and received; readers reach it
   from the reference index, and `command-plane.md` keeps the semantic explanations.
-- [A hand-written page marked `linguist-generated` escapes the docs registry] → the same mark
-  already takes it out of the format, Markdown and prose gates; marking a page is a reviewed change
-  to `.gitattributes`, and the registry follows the one declaration rather than keeping its own.
+- [A hand-written page marked `linguist-generated` escapes the length ceiling] → it escapes nothing
+  else: its metadata, title, examples and links are still judged, and the same mark already takes
+  it out of the format, Markdown and prose gates; marking a page is a reviewed change to
+  `.gitattributes`.

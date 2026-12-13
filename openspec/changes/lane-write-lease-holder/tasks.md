@@ -21,7 +21,7 @@
 ## 4. Regression and acceptance
 
 - [x] 4.1 End-to-end regression on this host: session A holds a lane; a process under session B presents A's ref and is blocked at prewrite; the same process succeeds after an authorized takeover. Verify: the test drives real subprocesses and asserts both outcomes and an unchanged lane in the blocked case. (`tests/unit/lanes/test_lane_write_lease_holder.py` 1 passed on 12-12; blocked gap `lease_holder_mismatch:work/feature` with lease, HEAD and status unchanged, then generation 2 held and bound to B admits the same command; evidence and the forged-ancestor residual in `build/evidence/lane-write-lease-holder/4.1-note.md`.)
-- [ ] 4.2 Run the repository's current checks on the changed head: `ethos prove --readiness --execute`, `nox -s module_layout`, the architecture tests and the suites of the touched modules. Verify: each exits 0.
+- [x] 4.2 Run the repository's current checks on the changed head: `ethos prove --readiness --execute`, `nox -s module_layout`, the architecture tests and the suites of the touched modules. Verify: each exits 0. (`ethos prove --readiness --execute` passed on 5bf25aa6e at 20:03:10: 28 gates passing, 6 left to the full proof; the module-layout gate passed alone at 19:15:29; `tests/architecture` 339 passed and 1 skipped at 18:43:55 with the repository's own pytest config; the touched modules' files are inside the full precheck's impacted selection — 415 of 545 test files, 8,130 passed and 1 skipped at 20:00:46.)
 
 ## Workflow follow-up
 

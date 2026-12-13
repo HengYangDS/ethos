@@ -26,11 +26,10 @@ the verdict; its repair SHALL name the common verification model `.config/ci/ver
 
 ### Requirement: Only a job's own full proof counts
 
-A job SHALL count when one of its steps is one command, not a shell program, that runs ETHOS's
-`prove` with `--execute` and `--full` and no other argument than `--host` or `--json`; a
-redirection and its target are no argument, and a Forge expression is one word. A GitHub `run`
-step and a line of the `script` a GitLab job runs, its own or the one it inherits, are its steps;
-`before_script` and `after_script` SHALL NOT count.
+A job SHALL count when one of its steps runs ETHOS's `prove` with `--execute` and `--full` and no
+other argument than `--host` or `--json`; a redirection and its target are no argument. A GitHub
+`run` step and a line of the `script` a GitLab job runs, its own or the one it inherits, are its
+steps; `before_script` and `after_script` SHALL NOT count.
 
 #### Scenario: A focused proof does not count
 
@@ -47,6 +46,25 @@ step and a line of the `script` a GitLab job runs, its own or the one it inherit
 #### Scenario: A proof before the script does not count
 
 - **WHEN** a GitLab job runs the full proof only in its `before_script`
+- **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.
+
+### Requirement: A proof step counts only when written in plain words
+
+A step SHALL count as a proof only when it is one line of plain words (ASCII letters, digits and
+`_./=-`) and redirections to plain targets; a Forge expression SHALL read as one word, a line
+continuation SHALL join its lines, and a comment MAY end the step. A step with any other shell
+syntax, such as a quote, an escape, an expansion or an operator, SHALL NOT count.
+
+#### Scenario: The model's proof step counts
+
+- **WHEN** a GitLab job runs `mise exec --locked -- ethos prove --host --execute --full --json`,
+  its report redirected by `> build/evidence/ci/verification.json`
+- **THEN** no `pipeline-proof` gap is reported for GitLab.
+
+#### Scenario: Shell syntax does not count
+
+- **WHEN** the only ETHOS proof a GitLab job runs is
+  `ethos prove --host --execute --full > "report.json"`, which quotes its target
 - **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.
 
 ### Requirement: A GitLab job runs the script it inherits

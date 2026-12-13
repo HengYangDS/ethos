@@ -11,6 +11,7 @@ from ethos.adapters.holder_identity import SESSION_MARKERS
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.store.state.lease.projection import LeaseRow
+from ethos.adapters.store.state.lease.projection import binding_json
 from ethos.adapters.store.state.lease.projection import observe_lease_row
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LaneLease
@@ -96,7 +97,7 @@ def bound_observation(
         holder_ref=holder,
         generation=lease.generation,
         expires_at=lease.expires_at.isoformat(),
-        holder_binding_json=binding.model_dump_json(),
+        holder_binding_json=binding_json(binding) or "",
     )
     # The read model takes the row as the store selects it, in `LeaseRow`'s field order.
     return observe_lease_row(astuple(row), observed_at=observed_at)

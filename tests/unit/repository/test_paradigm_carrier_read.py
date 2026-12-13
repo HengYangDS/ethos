@@ -10,6 +10,7 @@ from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.repair import ON_REQUEST
 from ethos.repository.paradigm.repair import carrier_text
 from ethos.repository.paradigm.repair import paradigm_repair_plan
+from tests.support.governed_repository import write_tree
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,10 +23,8 @@ def test_a_carrier_is_read_only_from_a_regular_file(tmp_path: Path, kind: str) -
     """Git tracks a link, not the text it leads to, and a pipe may never end: none is text."""
     carrier = tmp_path / _PATH
     if kind == "link-on-the-way":
-        write = tmp_path / "real" / "settings.toml"
-        write.parent.mkdir()
-        write.write_text("x = 1\n", encoding="utf-8")
-        carrier.parent.symlink_to(write.parent)
+        write_tree(tmp_path, {"real/settings.toml": "x = 1\n"})
+        carrier.parent.symlink_to(tmp_path / "real")
     else:
         carrier.parent.mkdir()
         if kind == "pipe":

@@ -505,7 +505,7 @@ def test_a_tracked_link_is_read_as_a_link_never_through(tmp_path: Path, carrier:
     (tmp_path / carrier).symlink_to(tmp_path / "real.txt")
     paradigm, tracked = load_repository_paradigm(), frozenset(_CONFORMING)
     gaps = list(release_age_gaps(paradigm, tmp_path, tracked))
-    assert [(gap.carrier, gap.repair[:16]) for gap in gaps] == [(carrier, "replace the link")]
+    assert [(g.carrier, g.repair.startswith("replace the link")) for g in gaps] == [(carrier, True)]
     assert release_age_exemptions(paradigm, tmp_path, tracked) == {}
     with pytest.raises(OSError, match=carrier):
         carrier_text(tmp_path, carrier)

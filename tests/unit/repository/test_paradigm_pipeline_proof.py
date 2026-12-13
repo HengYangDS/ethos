@@ -121,6 +121,10 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
             [],
         ),
         ({_GITLAB: "verify:\n  script: ['> ethos prove --host --execute --full']\n"}, [_GITLAB]),
+        (
+            {_GITLAB: "verify:\n  script: ['> report.json ethos prove --host --execute --full']\n"},
+            [],
+        ),
         ({_GITLAB: "verify:\n  script: ethos prove --execute --full >\n"}, [_GITLAB]),
         ({_GITLAB: "verify:\n  script: ethos prove --execute --full > > report.json\n"}, [_GITLAB]),
         ({_GITLAB: "verify:\n  script: ['> >out ethos prove --execute --full']\n"}, [_GITLAB]),
@@ -179,6 +183,7 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         "module",
         "continued-line",
         "invocation-target",
+        "redirection-before-invocation",
         "trailing-redirection",
         "redirection-then-redirection",
         "redirection-to-redirection",

@@ -1,5 +1,7 @@
 """Expose handoff context, lease and holder failures without losing their causes."""
 
+import sqlite3
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -8,6 +10,7 @@ import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
+from tests.support.lifecycle_cases import observe_session
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -111,6 +114,57 @@ def test_import_wraps_effect_failure_in_public_gap(
     assert report["state"] == "blocked"
     assert report["required_gaps"] == ["handoff_import_failed:destination_cas_stale"]
     assert report["mutation"]["decision"]["verdict"] == "block"
+
+
+def _unreadable_state(_database: Path, _branch: str) -> LeaseObservation:
+    message = "database disk image is malformed"
+    raise sqlite3.Error(message)
+
+
+def _unknown_lease(_database: Path, branch: str) -> LeaseObservation:
+    return LeaseObservation("unknown", branch)
+
+
+def _foreign_bound_lease(_database: Path, _branch: str) -> SimpleNamespace:
+    record = {
+        "lane_ref": "work/example",
+        "holder_ref": "agent:claude:session:mine",
+        "holder_binding": {"runtime": "claude", "session_id": "other"},
+    }
+    return SimpleNamespace(state="valid", record=lambda: record)
+
+
+@pytest.mark.parametrize(
+    ("observe", "gap"),
+    [
+        (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
+        (_unknown_lease, "handoff_import_lease_unknown"),
+        (_unreadable_state, "handoff_import_lease_unknown"),
+    ],
+)
+def test_import_preview_names_the_destination_lease_the_apply_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, observe: object, gap: str
+) -> None:
+    """A preview refuses as the apply would: a foreign binding, an unread Lease, an unread store."""
+    holder = "agent:claude:session:mine"
+    package = tmp_path / "package"
+    package.mkdir()
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+    observe_session(monkeypatch, "mine")
+    _verified_package(monkeypatch, tmp_path, holder)
+    monkeypatch.setattr(transfer, "observe_lease", observe)
+
+    report = transfer.import_cross_host_handoff(
+        CrossHostHandoffImportRequest(
+            root=tmp_path.as_posix(),
+            package=package.as_posix(),
+            target_holder_ref=holder,
+            apply=False,
+        )
+    )
+
+    assert report["verdict"] == "block"
+    assert report["required_gaps"] == [gap]
 
 
 def test_export_reports_each_invalid_holder_identity(

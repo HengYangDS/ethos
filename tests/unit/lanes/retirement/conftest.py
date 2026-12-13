@@ -2,13 +2,13 @@
 
 import pytest
 
-from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.schema import state_database
 from tests.support.governed_repository import adopted_repository
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import exact_lease
 from tests.support.governed_repository import git
+from tests.support.lifecycle_cases import observe_session
 
 
 @pytest.fixture
@@ -27,8 +27,9 @@ def divergent_lane(tmp_path, monkeypatch):
 
 @pytest.fixture
 def declared_identity(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Read a case on the declared basis: no process lineage is observed as the holder's."""
-    monkeypatch.setattr(
-        "ethos.adapters.holder_identity.holder_identity",
-        lambda *_args, **_kwargs: HolderIdentity(),
-    )
+    """Read a case on the declared basis: the lineage is pinned to one without a runtime.
+
+    Pinning the lineage, not the identity, keeps every reader of it on the declared basis,
+    whichever host runs the suite.
+    """
+    observe_session(monkeypatch, None)

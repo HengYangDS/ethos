@@ -41,6 +41,12 @@ class LeaseObservation:
     lease: LaneLease | None = None
     error: str = ""
 
+    @property
+    def binding_unreadable(self) -> bool:
+        """Return whether the Lease records a binding row that this release cannot read as one."""
+        recorded = self.row is not None and bool(self.row.holder_binding_json)
+        return recorded and self.lease is not None and self.lease.holder_binding is None
+
     def record(self) -> dict[str, Any]:
         """Project only the minimal relation and its observation state."""
         if self.row is None:
@@ -55,6 +61,8 @@ class LeaseObservation:
         }
         if self.lease is not None and self.lease.holder_binding is not None:
             result["holder_binding"] = self.lease.holder_binding.model_dump(mode="json")
+        if self.binding_unreadable:
+            result["holder_binding_unreadable"] = True
         if self.error:
             result["error"] = self.error
         return result
@@ -149,11 +157,13 @@ def binding_json(binding: HolderBinding | None) -> str | None:
 
 
 def binding_from_json(text: str) -> HolderBinding | None:
-    """Parse the recorded binding; empty or unreadable means the generation reads as unbound.
+    """Parse the recorded binding; empty or unreadable leaves the Lease without one.
 
     A row this release cannot read names no session it can compare. Refusing the whole Lease
-    instead would leave no command that recovers the lane, while an unbound generation is
-    rebound by the session its label names, or taken over, and either replaces the row.
+    instead would leave no command that recovers the lane, while a generation without a
+    readable binding is rebound by the session its label names, or taken over, and either
+    replaces the row. The observation still records that a row exists (`binding_unreadable`),
+    so a reader that refuses a bound Lease refuses this one too.
     """
     try:
         return HolderBinding.model_validate_json(text) if text else None

@@ -54,12 +54,16 @@ def recognition_gap(observed: LeaseObservation, lease: LaneLease) -> str:
     """Return why an existing Lease is not this mint's own generation; none when it is or is absent.
 
     The same four coordinates under another session's binding are that session's generation, so
-    the gap names who holds it, and its step is the takeover rather than another reacquire.
+    the gap names who holds it, and its step is the takeover rather than another reacquire. A
+    binding row that cannot be read names no session, so no mint recognises the generation as
+    its own; the session its label names rebinds it first.
     """
     if observed.state == "missing":
         return ""
     current = observed.lease
     if observed.state == "valid" and current is not None and same_generation(current, lease):
+        if observed.binding_unreadable:
+            return f"lease_binding_missing:{lease.lane_ref}"
         return "" if same_session(current, lease) else f"lease_binding_mismatch:{lease.lane_ref}"
     return f"lease_reacquire_existing_lease:{observed.state}"
 

@@ -8,6 +8,7 @@ from ethos.adapters.actor import ACTOR_STEP
 from ethos.adapters.actor import process_actor
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_gaps_of
+from ethos.adapters.holder_identity import identity_lane
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_stdout
@@ -96,7 +97,8 @@ def identity_recovery(root: Path, gaps: Sequence[str]) -> str:
     so that it names the same step as every other lane write.
     """
     identity = identity_gaps_of(gaps)
-    branch = identity[0].partition(":")[2] if identity else ""
+    # A contradicting ref names a holder ref, not a lane, so the lane comes from a gap that has one.
+    branch = identity_lane(identity)
     if not branch:
         return ""
     lease = leases_by_branch(root).get(branch, {})

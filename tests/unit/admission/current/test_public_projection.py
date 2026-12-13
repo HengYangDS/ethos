@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.mutation.lane_lifecycle.merge as merge
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.admission.current.authority import resolve_current_authority
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -14,6 +15,7 @@ from ethos.application.inspection import inspect_repository
 from ethos.application.invocation import ACTOR_INPUT
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.operations.catalog import COMMANDS
+from ethos.contracts.outcome import refuse
 from ethos.result import EthosResult
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
@@ -173,8 +175,9 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     authority = resolve_current_authority(
         root=tmp_path, branch="work/feature", lease=lease, actor=_HOLDER, current_head=""
     )
+    assert authority.gaps == ("lease_binding_missing:work/feature",)
     assert authority.recovery(tmp_path) == (TAKEOVER_STEP, True)
-    # A Lease bound to another session names the decision a takeover needs, never a handoff.
+    # A label that names another holder is that holder's to hand off, whatever else is refused.
     lease["holder_binding"] = {"runtime": "claude", "session_id": "local_other"}
     authority = resolve_current_authority(
         root=tmp_path,
@@ -188,6 +191,13 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
         "lease_holder_mismatch:work/feature",
         "lease_binding_mismatch:work/feature",
     )
+    assert shlex.split(authority.recovery(tmp_path)[0])[:4] == [
+        "ethos",
+        "lane",
+        "handoff",
+        "transfer",
+    ]
+    # A Lease bound to another session names the decision a takeover needs, never a handoff.
     lease["holder_ref"] = "agent:test:case:other"
     authority = resolve_current_authority(
         root=tmp_path,
@@ -198,6 +208,18 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     )
     assert authority.gaps == ("lease_binding_mismatch:work/feature",)
     assert authority.recovery(tmp_path) == (TAKEOVER_STEP, True)
+
+
+def test_a_refused_merge_reports_every_identity_gap_and_its_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A merge refused on who may write the lane names every gap and the step every write names."""
+    gaps = ("lease_holder_mismatch:work/feature", "lease_binding_missing:work/feature")
+    monkeypatch.setattr(merge, "observe_merge", lambda _root: refuse(*gaps))
+    monkeypatch.setattr(merge, "identity_recovery", lambda _root, seen: f"step for {len(seen)}")
+    report = merge.merge_work_lane(root=tmp_path)
+    assert (report["verdict"], report["required_gaps"]) == ("block", list(gaps))
+    assert report["next_action"] == "step for 2"
 
 
 def test_the_actor_a_step_asks_for_is_supplied_by_its_flag(

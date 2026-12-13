@@ -16,11 +16,15 @@ from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import holder_identity
 from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.holder_identity import identity_holds
+from ethos.adapters.holder_identity import identity_lane
+from ethos.adapters.holder_identity import identity_refusal
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import names_own_session
 from ethos.adapters.holder_identity import native_lineage
 from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import refuse
 from tests.support.lifecycle_cases import OBSERVED_STARTED
 from tests.support.lifecycle_cases import observe_session
 
@@ -72,17 +76,26 @@ def test_without_a_runtime_ancestor_there_is_no_identity() -> None:
         80: entry(80, 1, "zsh"),
         1: entry(1, 0, "launchd"),
     }
-    assert holder_identity(100, lineage=lineage) == holder_identity(-1, lineage={})
+    assert holder_identity(100, lineage=lineage) == HolderIdentity()
+    # An empty table observed nothing at all, which is not the same as a lineage without a runtime.
+    assert holder_identity(100, lineage={}) == HolderIdentity(unavailable=True)
 
 
-def test_a_runtime_without_its_marker_is_skipped() -> None:
+def test_a_runtime_without_its_marker_ends_the_walk() -> None:
     lineage = {
         100: entry(100, 90, "zsh"),
         90: entry(90, 85, "claude"),
         85: entry(85, 80, "claude", **{_MARKER: "local_outer"}),
         80: entry(80, 1, "disclaimer"),
     }
-    assert holder_identity(100, lineage=lineage).session_id == "local_outer"
+    # The nearest runtime is the caller's; a session further up is never borrowed.
+    assert holder_identity(100, lineage=lineage) == HolderIdentity()
+    unread = {
+        **lineage,
+        90: ProcessEntry(pid=90, parent=85, started=_STARTED, name="claude", markers=None),
+    }
+    assert holder_identity(100, lineage=unread) == HolderIdentity(unavailable=True)
+    assert identity_basis(100, lineage=unread) == "unavailable"
 
 
 def test_the_identity_basis_names_observation_not_a_label() -> None:
@@ -275,6 +288,34 @@ def test_the_native_reader_reads_only_the_runtime_ancestor_and_its_marker(
     assert entries[7044].markers == {}
 
 
+_UNREAD = (
+    "  54497   54490 Thu Dec 11 20:55:00 2026 python\n"
+    "  54490   54496 Thu Dec 11 20:55:00 2026 claude\n"
+    "  54496       1 Thu Dec 11 20:55:00 2026 claude\n"
+)
+_SPACED = (
+    "  54497   54499 Thu Dec 11 20:55:00 2026 python\n"
+    "  54499   54496 Thu Dec 11 20:55:00 2026 Code Helper (Plu\n"
+    "  54496       1 Thu Dec 11 20:55:00 2026 claude\n"
+)
+
+
+def test_an_unread_runtime_environment_is_unavailable_not_its_parents(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read = _darwin_reads(monkeypatch, _UNREAD)
+    # 54490 printed nothing: it exited or `ps` failed. Its parent's marker is never borrowed.
+    assert native_lineage()[54490].markers is None
+    assert holder_identity() == HolderIdentity(unavailable=True)
+    assert set(read) == {"54490"}
+
+
+def test_an_accounting_name_with_spaces_stays_in_the_chain(monkeypatch: pytest.MonkeyPatch) -> None:
+    _darwin_reads(monkeypatch, _SPACED)
+    assert native_lineage()[54499].name == "Code Helper (Plu"
+    assert holder_identity().session_id == "local_real"
+
+
 def test_a_runtime_without_a_declared_marker_ends_the_walk(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -300,6 +341,39 @@ def test_a_bound_lease_is_refused_while_the_table_cannot_be_read(
     # An unbound Lease never relied on the reader, and an identity the caller supplies was read.
     assert holder_gaps({**bound, "holder_binding": None}, actor=_HOLDER) == ()
     assert holder_gaps(bound, actor=_HOLDER, identity=_UNDERIVED) == ()
+
+
+def test_an_unreadable_binding_row_refuses_as_bound_and_names_no_session() -> None:
+    lease = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding_unreadable": True}
+    unavailable = HolderIdentity(unavailable=True)
+    assert holder_gaps(lease, actor=_HOLDER, identity=unavailable) == (
+        "lease_identity_unavailable:work/example",
+    )
+    assert holder_gaps(lease, actor=_HOLDER, identity=_DERIVED) == (
+        "lease_binding_missing:work/example",
+    )
+    # A declared caller is admitted on its label, as on any bound Lease (design D6).
+    assert holder_gaps(lease, actor=_HOLDER, identity=_UNDERIVED) == ()
+
+
+@pytest.mark.parametrize(
+    ("gaps", "expected"),
+    [
+        ((_MISMATCH,), [_MISMATCH]),
+        ((_MISMATCH, "lease_generation_stale:work/example"), [_MISMATCH, "effect_failed"]),
+        (("lease_generation_stale:work/example",), ["effect_failed"]),
+    ],
+)
+def test_a_refusal_keeps_its_identity_gaps_beside_its_own_code(gaps, expected) -> None:
+    with pytest.raises(OutcomeError) as caught:
+        refuse(*gaps)
+    assert identity_refusal(caught.value, otherwise="effect_failed") == expected
+
+
+def test_the_lane_of_an_identity_refusal_comes_from_a_lane_gap() -> None:
+    contradiction = "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_x"
+    assert identity_lane((contradiction, "lease_binding_missing:work/example")) == "work/example"
+    assert identity_lane((contradiction,)) == ""
 
 
 _OWN = "agent:claude:session:local_real"

@@ -128,27 +128,25 @@ def _recover_import_lease(
 ) -> dict[str, Any]:
     if observed.state == "missing":
         return {}
-    record = observed.record()
-    require(
-        observed.state in {"valid", "expired"} and record.get("holder_ref") == target_holder_ref,
-        "handoff_import_lease_unknown"
-        if observed.state == "unknown"
-        else "handoff_import_lease_conflict",
-    )
-    identity_gaps = import_lease_gaps(observed, target_holder_ref)
-    require(not identity_gaps, *identity_gaps)
-    return record
+    gaps = import_lease_gaps(observed, target_holder_ref)
+    require(not gaps, *gaps)
+    return observed.record()
 
 
 def import_lease_gaps(observed: LeaseObservation, target_holder_ref: str) -> tuple[str, ...]:
-    """Return the identity gaps of a Lease the target already holds at the destination.
+    """Return why the destination's existing Lease cannot be resumed by this import.
 
-    A recovered import resumes the Lease an earlier attempt minted, so it is that attempt's own;
-    the preview reads the same gaps the apply refuses on.
+    A recovered import resumes the Lease an earlier attempt minted, so it must be readable, held
+    by the target and admit this caller as its holder; an absent Lease is minted afresh. The
+    preview reads the same gaps the apply refuses on.
     """
-    record = observed.record()
-    if observed.state not in {"valid", "expired"} or record.get("holder_ref") != target_holder_ref:
+    if observed.state == "missing":
         return ()
+    if observed.state == "unknown":
+        return ("handoff_import_lease_unknown",)
+    record = observed.record()
+    if record.get("holder_ref") != target_holder_ref:
+        return ("handoff_import_lease_conflict",)
     return holder_gaps(record, actor=target_holder_ref)
 
 

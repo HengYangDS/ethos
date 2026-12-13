@@ -95,8 +95,8 @@ identities and Attestations.
   mints a new generation
 - **AND** a rebind is admitted only to the session that the Lease's holder label
   names exactly
-- **AND** a recorded holder identity that cannot be read counts as none, so the
-  Lease stays readable and its holder rebinds it.
+- **AND** a recorded holder identity that cannot be read names no session, so
+  the Lease stays readable and its holder rebinds it.
 
 #### Scenario: A caller without a derived identity presents the holder label
 
@@ -110,7 +110,8 @@ identities and Attestations.
 #### Scenario: The process table cannot be read
 
 - **WHEN** a caller presents the holder label of a Lease that records a holder
-  identity, and the platform's process table cannot be read at all
+  identity, and the platform's process table, or the environment of the
+  caller's nearest agent runtime, cannot be read
 - **THEN** ETHOS refuses the write and reports that the caller's identity is
   unavailable
 - **AND** a Lease that records no holder identity is still decided on its label.

@@ -39,18 +39,19 @@ from ethos.repository.paradigm.parameters import seconds
 # marker is a deliberate same-user act outside this boundary, as an owner of the host could
 # equally act inside the real session's process.
 SESSION_MARKERS = {"claude": "CLAUDE_CODE_HOST_SESSION_ID"}
-# Every agent runtime ends the walk, whether or not it declares a marker: a process below Codex
-# acts for that Codex session, which this module cannot name, so its basis is declared and never
-# the session of a runtime further up.
+# The nearest agent runtime ends the walk, whether or not it declares or carries a marker: a
+# process below it acts for that runtime's session, so a runtime further up is never consulted.
+# Codex declares none, so a process below it is admitted on its declared label (design D6).
 AGENT_RUNTIMES = frozenset({*SESSION_MARKERS, "codex"})
 _LINEAGE_STEPS = 64
 # The table carries no environment; only the nearest runtime ancestor's own entry is read with one.
 _PS_TABLE = ("ps", "-axo", "pid=,ppid=,lstart=,ucomm=")
 _PS_ENVIRONMENT = {"LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
-# `ps` pads the start time into fixed columns and the accounting name into sixteen.
-_PS_ENTRY = re.compile(r"^([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S+)$")
+# `ps` pads the start time into fixed columns; the accounting name, the last column, can hold
+# spaces (`Code Helper (Plu`), so it runs to the end of the line.
+_PS_ENTRY = re.compile(r"^([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S.*)$")
 _PS_LINE = re.compile(
-    r"^\s*(\d+)\s+(\d+)\s+([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S+)\s*$"
+    r"^\s*(\d+)\s+(\d+)\s+([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S.*?)\s*$"
 )
 _LINUX_PROCESS = re.compile(r"^[0-9]+$")
 _PATH = "PATH"
@@ -58,13 +59,16 @@ _PATH = "PATH"
 
 @dataclass(frozen=True, slots=True)
 class ProcessEntry:
-    """One observed process: parent, start time, accounting name and whitelisted markers."""
+    """One observed process: parent, start time, accounting name and whitelisted markers.
+
+    `markers` is None for a runtime whose own environment could not be read.
+    """
 
     pid: int
     parent: int
     started: str
     name: str
-    markers: Mapping[str, str] = field(default_factory=dict)
+    markers: Mapping[str, str] | None = field(default_factory=dict)
 
 
 DERIVED = "derived"
@@ -82,16 +86,23 @@ _IDENTITY_GAPS = frozenset(
         "lease_identity_unavailable",
     }
 )
+# The identity gaps whose subject is the lane they refuse; a contradicting ref names a holder ref.
+_LANE_IDENTITY_GAPS = _IDENTITY_GAPS - {"lease_holder_ref_contradicts_derived_identity"}
 
 
 @dataclass(frozen=True, slots=True)
 class HolderIdentity:
-    """The derived holder, or the fact that the caller's lineage carries no runtime marker."""
+    """The derived holder, or the fact that the caller's lineage carries no runtime marker.
+
+    `unavailable` records that the reading itself failed: the table was empty, or the nearest
+    runtime's own environment could not be read. Nothing was then observed about the caller.
+    """
 
     runtime: str = ""
     session_id: str = ""
     control_pid: int = 0
     control_started_at: str = ""
+    unavailable: bool = False
 
     @property
     def derived(self) -> bool:
@@ -102,29 +113,37 @@ class HolderIdentity:
 def holder_identity(
     process_id: int | None = None, *, lineage: Mapping[int, ProcessEntry] | None = None
 ) -> HolderIdentity:
-    """Return the identity of the nearest agent runtime above a process, walking its parents."""
+    """Return the identity of the nearest agent runtime above a process, walking its parents.
+
+    The nearest runtime ends the walk: its own marker names the session, and a runtime that
+    declares none or carries none names no session, so no runtime further up is consulted.
+    """
     observed = native_lineage() if lineage is None else lineage
-    current = os.getpid() if process_id is None else process_id
-    entry = observed.get(current)
+    if not observed:
+        return HolderIdentity(unavailable=True)
+    entry = observed.get(os.getpid() if process_id is None else process_id)
     for _ in range(_LINEAGE_STEPS):
-        if entry is None or entry.parent <= 0:
-            return HolderIdentity()
-        entry = observed.get(entry.parent)
+        entry = observed.get(entry.parent) if entry is not None and entry.parent > 0 else None
         if entry is None:
             return HolderIdentity()
-        if entry.name not in AGENT_RUNTIMES:
-            continue
-        marker = SESSION_MARKERS.get(entry.name, "")
-        if not marker:
-            return HolderIdentity()
-        if value := entry.markers.get(marker, ""):
-            return HolderIdentity(
-                runtime=entry.name,
-                session_id=value,
-                control_pid=entry.pid,
-                control_started_at=entry.started,
-            )
+        if entry.name in AGENT_RUNTIMES:
+            return _runtime_identity(entry)
     return HolderIdentity()
+
+
+def _runtime_identity(entry: ProcessEntry) -> HolderIdentity:
+    """Return the session the nearest runtime's own marker names, if it declares and carries one."""
+    if entry.markers is None:
+        return HolderIdentity(unavailable=True)
+    value = entry.markers.get(SESSION_MARKERS.get(entry.name, ""), "")
+    if not value:
+        return HolderIdentity()
+    return HolderIdentity(
+        runtime=entry.name,
+        session_id=value,
+        control_pid=entry.pid,
+        control_started_at=entry.started,
+    )
 
 
 def identity_basis(
@@ -132,14 +151,15 @@ def identity_basis(
 ) -> str:
     """Return how the caller's identity is known: derived from an ancestor, or only declared.
 
-    A platform that provides no process table, or one the reader cannot read, yields
-    `unavailable` rather than a weaker claim: the decision states that nothing about the caller
-    was observed instead of treating the caller's own label as an observation.
+    A platform that provides no process table, a table the reader cannot read, or a nearest
+    runtime whose environment it cannot read yields `unavailable` rather than a weaker claim: the
+    decision states that nothing about the caller was observed instead of treating the caller's
+    own label as an observation.
     """
-    observed = native_lineage() if lineage is None else lineage
-    if holder_identity(process_id, lineage=observed).derived:
+    identity = holder_identity(process_id, lineage=lineage)
+    if identity.derived:
         return DERIVED
-    return DECLARED if observed else UNAVAILABLE
+    return UNAVAILABLE if identity.unavailable else DECLARED
 
 
 def minted_binding(*, recorded_at: datetime | None = None) -> HolderBinding | None:
@@ -219,8 +239,9 @@ def holder_gaps(
     decision says so through its identity basis: a platform without an ancestry source, a
     runtime without a declared marker, and the holder's own detached runs (a proof or a landing
     that outlives the session's process tree) are all such callers. A bound Lease is never
-    decided on the label because its reader failed: when this platform's table cannot be read
-    at all, a bound Lease is refused until it can.
+    decided on the label because its reader failed: when the identity could not be read, a Lease
+    that records a binding, readable or not, is refused until it can. A binding row this release
+    cannot read names no session, so a derived caller finds it missing, as rebind expects.
     """
     observed = holder_identity() if identity is None else identity
     branch = branch or str(lease.get("lane_ref") or "")
@@ -229,7 +250,9 @@ def holder_gaps(
     gaps = [] if matched else [f"lease_holder_mismatch:{branch}"]
     binding = lease.get("holder_binding")
     if not observed.derived:
-        if identity is None and isinstance(binding, Mapping) and not native_lineage():
+        if observed.unavailable and (
+            isinstance(binding, Mapping) or lease.get("holder_binding_unreadable")
+        ):
             gaps.append(f"lease_identity_unavailable:{branch}")
     elif not isinstance(binding, Mapping):
         gaps.append(f"lease_binding_missing:{branch}")
@@ -246,13 +269,36 @@ def identity_gaps_of(gaps: Sequence[str]) -> tuple[str, ...]:
     return tuple(gap for gap in gaps if gap.partition(":")[0] in _IDENTITY_GAPS)
 
 
-def identity_refusal(error: BaseException, *, otherwise: str) -> list[str]:
-    """Return every identity gap a refusal carries, or `otherwise` for any other refusal.
+def identity_lane(gaps: Sequence[str]) -> str:
+    """Return the lane the first lane-scoped identity gap names; empty when none names one."""
+    lanes = (gap.partition(":") for gap in gaps)
+    return next((lane for code, _, lane in lanes if code in _LANE_IDENTITY_GAPS), "")
 
-    Who may write the lane is the one fact its caller can act on, so a handler that names its own
-    failures passes these on whole instead of folding them into its own code.
+
+def lease_identity_gaps(
+    lease: Mapping[str, object], *, declared_ref: str, branch: str
+) -> tuple[str, ...]:
+    """Return who-may-write gaps against an observed Lease, or the declared self without one.
+
+    A Lease whose row reads, live or expired, is compared with the caller as `holder_gaps` does.
+    An absent or unreadable Lease names no generation whose binding could be compared, and its
+    state gap refuses the lane; the caller must still be the holder its request declares.
     """
-    return list(identity_gaps_of(refused_gaps(error))) or [otherwise]
+    if lease.get("lease_state") in {"valid", "expired"}:
+        return holder_gaps(lease, branch=branch)
+    return self_identity_gaps(declared_ref, branch)
+
+
+def identity_refusal(error: BaseException, *, otherwise: str) -> list[str]:
+    """Return every identity gap a refusal carries, then `otherwise` for anything else it carries.
+
+    Who may write the lane is the fact its caller can act on, so a handler that names its own
+    failures passes these on whole. A refusal that carries any other gap, or none of these, keeps
+    the handler's own code beside them, so an effect's failure still reads as one.
+    """
+    gaps = refused_gaps(error)
+    identity = list(identity_gaps_of(gaps))
+    return identity if len(identity) == len(gaps) else [*identity, otherwise]
 
 
 def identity_step(
@@ -331,8 +377,8 @@ def _darwin_entry(pid: int) -> ProcessEntry | None:
 def native_lineage() -> Mapping[int, ProcessEntry]:
     """Read the process table the current platform provides; empty when it provides none.
 
-    The table carries no environment. The markers are read afterwards from this process's own
-    runtime ancestors only, so no other process's environment is ever read.
+    The table carries no environment. The markers are read afterwards from this process's nearest
+    runtime ancestor only, so no other process's environment is ever read.
     """
     if sys.platform == "darwin":
         return _with_ancestor_markers(_darwin_lineage(), _darwin_markers)
@@ -342,18 +388,17 @@ def native_lineage() -> Mapping[int, ProcessEntry]:
 
 
 def _with_ancestor_markers(
-    entries: Mapping[int, ProcessEntry], read: Callable[[ProcessEntry], dict[str, str]]
+    entries: Mapping[int, ProcessEntry], read: Callable[[ProcessEntry], dict[str, str] | None]
 ) -> Mapping[int, ProcessEntry]:
-    """Add the markers of the runtime ancestors the walk reaches, up to the first naming one."""
+    """Add the nearest runtime ancestor's own markers; none when its environment cannot be read."""
     updated = dict(entries)
     entry = entries.get(os.getpid())
     for _ in range(_LINEAGE_STEPS):
         entry = entries.get(entry.parent) if entry is not None and entry.parent > 0 else None
-        if entry is None or (entry.name in AGENT_RUNTIMES and entry.name not in SESSION_MARKERS):
+        if entry is None or entry.name in AGENT_RUNTIMES:
             break
-        if entry.name in SESSION_MARKERS and (markers := read(entry)):
-            updated[entry.pid] = replace(entry, markers=markers)
-            break
+    if entry is not None and entry.name in SESSION_MARKERS:
+        updated[entry.pid] = replace(entry, markers=read(entry))
     return updated
 
 
@@ -391,9 +436,14 @@ def _darwin_lineage() -> Mapping[int, ProcessEntry]:
     return _parse_darwin(_ps(_PS_TABLE))
 
 
-def _darwin_markers(entry: ProcessEntry) -> dict[str, str]:
-    """Read one runtime ancestor's own command line and environment, and keep its marker."""
-    return _markers(_ps(("ps", "eww", "-o", "command=", "-p", str(entry.pid))), entry.name)
+def _darwin_markers(entry: ProcessEntry) -> dict[str, str] | None:
+    """Read one runtime ancestor's own command line and environment, and keep its marker.
+
+    A live process always prints its command line, so no output means the read failed (the
+    process exited, `ps` timed out or could not run): none, not an empty set of markers.
+    """
+    command = _ps(("ps", "eww", "-o", "command=", "-p", str(entry.pid)))
+    return _markers(command, entry.name) if command.strip() else None
 
 
 def _parse_darwin(text: str) -> Mapping[int, ProcessEntry]:
@@ -437,7 +487,8 @@ def _linux_entry(pid: int) -> ProcessEntry | None:
     return ProcessEntry(pid=pid, parent=int(fields[1]), started=fields[19], name=comm)
 
 
-def _linux_markers(entry: ProcessEntry) -> dict[str, str]:
+def _linux_markers(entry: ProcessEntry) -> dict[str, str] | None:
+    """Read one runtime ancestor's own environment and keep its marker; none when it cannot."""
     variable = SESSION_MARKERS.get(entry.name)
     if not variable:
         return {}
@@ -445,7 +496,7 @@ def _linux_markers(entry: ProcessEntry) -> dict[str, str]:
     try:
         raw = _read_bytes(f"/proc/{entry.pid}/environ")
     except OSError:
-        return {}
+        return None
     for token in raw.split(b"\0"):
         if token.startswith(prefix):
             value = token[len(prefix) :].decode(errors="replace").strip()

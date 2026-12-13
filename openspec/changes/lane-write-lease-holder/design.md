@@ -56,9 +56,16 @@ walk reaches, one process at a time (`ps eww -p <pid>`, `/proc/<pid>/environ`),
 and only the marker variable is kept. No other process's environment is read.
 The result is `(runtime, session_id)` plus the anchor's pid and start time as
 evidence. Application processes above the harness (the desktop app) are never
-the anchor, because all sessions share them. A runtime that declares no marker
-ends the walk with no derived identity (D6), so a Codex session started inside
-a Claude session is never taken for that Claude session.
+the anchor, because all sessions share them. The nearest runtime ends the walk,
+whatever it carries. Its marker gives the derived identity. A runtime that
+declares no marker, or a Claude runtime without one, gives none (D6), so a Codex
+session started inside a Claude session is never taken for that Claude session.
+A runtime whose environment cannot be read, like a process table that cannot be
+read at all, makes the identity unavailable rather than passing the walk to its
+parents, whose session is another's. The one observation that produced the
+identity carries that unavailability, so a reader that fails once and succeeds
+on a second read never decides a bound Lease on its label. The accounting name
+is the table's last column and may contain spaces.
 The anchor must both be a declared runtime by its executable name and carry its
 marker: a shell can export the marker into its own environment, and only the
 executable identity keeps that export out of the anchor. A caller that runs a
@@ -97,10 +104,14 @@ rebuilt Lease relation removes it, so a row left behind by an earlier release
 never attaches to a later Lease. The expiry is part of the key because an
 earlier release that revokes a Lease and mints the lane again can repeat its
 holder and generation, while the expiry carries the mint's clock time to the
-microsecond. A row whose binding cannot be read as one reads as unbound: the
-Lease's own coordinates still decide its state, and a binding that names no
-session admits nobody, so a damaged row costs its holder a rebind, never a lane
-that cannot be read. Alternative rejected: an added
+microsecond. A row whose binding cannot be read as one names no session: the
+Lease's own coordinates still decide its state, and its record says
+`holder_binding_unreadable`. A derived caller finds the binding missing and
+recovers by rebind; reacquire cannot recognize the generation as its own
+(`lease_binding_missing`); a caller whose identity is unavailable is refused as
+against any bound Lease (D3); a declared caller is decided on its label, as it
+is against a readable binding (D6). A damaged row so costs its holder a rebind,
+never a lane that cannot be read. Alternative rejected: an added
 column on `leases` (proved on a copy of this host's state on 2026-12-13 to break
 the installed release for five other lanes).
 
@@ -115,19 +126,31 @@ the proof issuer reach it through the current authority. It returns
 (replacing `lease_actor_mismatch`), `lease_binding_missing:<branch>` when the
 Lease carries no binding, and `lease_binding_mismatch:<branch>` when the
 binding names another session; a refusal carries every gap that applies, and
-each handler passes them all on, not the first. One function names the
+each handler passes them all on, not the first. A refusal that carried other
+gaps beside its identity gaps keeps them, and the lane of its recovery comes
+from the first gap that names a lane, not from a holder-ref contradiction. A
+Lease in state valid or expired is decided by `holder_gaps`; a missing or
+unknown one records no generation whose binding could be compared, so
+`lease_identity_gaps` holds the caller to its declared self instead
+(`self_identity_gaps`: the declared actor names the request's ref, and that ref
+names no session other than the caller's own). One function names the
 recovery for every surface that refuses: a label that names another holder is
 that holder's handoff; a binding of another session is a takeover, which only
 an accepted authorization admits; a missing binding is the rebind preview when
 the Lease's label names the caller's own session, and a takeover otherwise,
-because a rebind admits nobody else (D5). Where the platform's process table
+because a rebind admits nobody else (D5). The lease operations, reacquire,
+merge, the accepted release, the retirement recovery and the current authority
+take their next step from it. Where the platform's process table
 cannot be read at all, a bound Lease is refused
 (`lease_identity_unavailable:<branch>`) rather than decided on its label, so a
 reader failure never weakens a binding. The MCP server's self-actor guard
 (`surface/mcp/server.py`)
 uses the same resolver so a long-lived MCP process does not re-admit a changed
 caller. `lane start` decides the same gaps before its preview and before it
-creates any ref, Lease or worktree.
+creates any ref, Lease or worktree. The handoff import's preview and its apply
+decide the destination's existing Lease through one function, so an unknown
+Lease, one held by another holder, or a state store that cannot be read refuses
+the preview as it refuses the apply.
 
 ### D4 — Minting records the binding of the process that mints it
 

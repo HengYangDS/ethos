@@ -9,9 +9,9 @@ from typing import Any
 from typing import cast
 
 import ethos.adapters.mutation.lane_lifecycle.handoff.package as handoff_package
-from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.holder_identity import identity_refusal
+from ethos.adapters.holder_identity import lease_identity_gaps
 from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
@@ -78,13 +78,12 @@ def export_cross_host_handoff(request: CrossHostHandoffExportRequest) -> dict[st
         ),
         (not dirty_paths, "handoff_export_requires_clean_lane"),
     )
-    # A lane without a live Lease has no holder to compare; its state gap already refuses it.
-    live = lease.get("lease_state") == "valid"
+    identity = lease_identity_gaps(lease, declared_ref=request.holder_ref, branch=request.branch)
     gaps = list(
         dict.fromkeys(
             [context_gap] * bool(context_gap)
             + _holder_ref_gaps(request.holder_ref, request.target_holder_ref)
-            + (list(holder_gaps(lease, branch=request.branch)) if live else [])
+            + list(identity)
             + [gap for ok, gap in checks if not ok]
         )
     )
@@ -145,9 +144,7 @@ def import_cross_host_handoff(request: CrossHostHandoffImportRequest) -> dict[st
     branch = str(manifest.get("source_lane_ref") or "")
     gaps.extend(self_identity_gaps(normalized_target, branch))
     if branch:
-        # The destination's Lease is decided as the apply decides it, so the preview names it.
-        observed = observe_lease(state_database(destination), branch)
-        gaps.extend(import_lease_gaps(observed, normalized_target))
+        gaps.extend(_destination_lease_gaps(destination, branch, normalized_target))
     checks = (
         (status.get("role") == ROLE_ACCEPTED_ROOT, "handoff_import_requires_accepted_root"),
         (not bool(status.get("dirty")), "handoff_import_requires_clean_destination"),
@@ -315,16 +312,28 @@ def _live_source_checks(
     lease: dict[str, object], request: CrossHostHandoffSourceRevocationRequest, branch: str
 ) -> tuple[tuple[bool, str], ...]:
     """Compare a present source Lease with the revoked generation and admit its holder alone."""
-    if str(lease.get("lease_state") or "missing") == "missing":
-        return ()
+    identity = lease_identity_gaps(lease, declared_ref=request.holder_ref, branch=branch)
+    present = str(lease.get("lease_state") or "missing") != "missing"
     comparisons = (
         (integer_value(lease.get("generation")), request.generation, "lease_generation_stale"),
         (str(lease.get("expires_at") or ""), request.expires_at, "lease_generation_stale"),
     )
     return (
-        *((actual == expected, gap) for actual, expected, gap in comparisons),
-        *((False, gap) for gap in holder_gaps(lease, branch=branch)),
+        *((actual == expected, gap) for actual, expected, gap in comparisons if present),
+        *((False, gap) for gap in identity),
     )
+
+
+def _destination_lease_gaps(destination: Path, branch: str, target_holder_ref: str) -> list[str]:
+    """Decide the destination's Lease as the import's apply decides it, so the preview names it.
+
+    A state database that cannot be read refuses through the report, as the apply's own read did.
+    """
+    try:
+        observed = observe_lease(state_database(destination), branch)
+    except OSError, sqlite3.Error, ValueError:
+        return ["handoff_import_lease_unknown"]
+    return list(import_lease_gaps(observed, target_holder_ref))
 
 
 def _guarded(

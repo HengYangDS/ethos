@@ -9,6 +9,7 @@ from filelock import FileLock
 from filelock import Timeout
 
 from ethos.adapters.actor import process_actor
+from ethos.adapters.admission.current.authority import identity_recovery
 from ethos.adapters.admission.current.authority import observe_current_authority
 from ethos.adapters.admission.prewrite import prewrite_guard
 from ethos.adapters.mutation.lane_lifecycle.change_overlay import lifecycle_report
@@ -35,6 +36,7 @@ from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.semantic import canonical_json_digest
 from ethos.normalization.coercion import string_mapping
@@ -476,22 +478,35 @@ def merge_work_lane(
             message=message,
         )
     except (OSError, ValueError, Timeout) as error:
-        gap = "merge_operation_busy" if isinstance(error, Timeout) else str(error)
-        unknown = isinstance(error, (OSError, ProcessExecutionError)) or "unknown" in gap
-        report = lifecycle_report(
-            observed.branch if observed else "",
-            observed.head if observed else "",
-            "blocked",
-            [gap],
-            next_action=merge_recovery_action(root, mode, gap),
-            boundary="native merge continuation",
-            why=gap,
-            observation=observed.projection() if observed else {},
-            **(
-                {"process_failure": error.evidence()}
-                if isinstance(error, ProcessExecutionError)
-                else {}
-            ),
-            user_decision_required=True,
-        )
-        return report | {"verdict": "unknown", "state": "unknown"} if unknown else report
+        return _refusal_report(root, mode, observed, error)
+
+
+def _refusal_report(
+    root: Path, mode: MergeMode, observed: MergeObservation | None, error: BaseException
+) -> dict[str, object]:
+    """Report a refused merge with every gap it carries and the one step that resolves it.
+
+    An identity refusal names the step every lane write names for it; any other names the
+    merge's own recovery for its leading gap.
+    """
+    gaps = ["merge_operation_busy"] if isinstance(error, Timeout) else list(refused_gaps(error))
+    unknown = isinstance(error, (OSError, ProcessExecutionError)) or any(
+        "unknown" in gap for gap in gaps
+    )
+    report = lifecycle_report(
+        observed.branch if observed else "",
+        observed.head if observed else "",
+        "blocked",
+        gaps,
+        next_action=identity_recovery(root, gaps) or merge_recovery_action(root, mode, gaps[0]),
+        boundary="native merge continuation",
+        why=gaps[0],
+        observation=observed.projection() if observed else {},
+        **(
+            {"process_failure": error.evidence()}
+            if isinstance(error, ProcessExecutionError)
+            else {}
+        ),
+        user_decision_required=True,
+    )
+    return report | {"verdict": "unknown", "state": "unknown"} if unknown else report

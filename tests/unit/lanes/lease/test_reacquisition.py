@@ -13,6 +13,7 @@ import pytest
 import ethos.adapters.mutation.lane_lifecycle.lease.acquisition as lease_acquisition
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import HolderBinding
 from ethos.repository.profile import load_repository_profile
@@ -67,6 +68,12 @@ def test_reacquire_records_the_minted_binding(tmp_path, monkeypatch):
     assert applied["state"] == "acquired"
     assert observed.lease is not None
     assert observed.lease.holder_binding == BINDING
+    # Another session presenting the same coordinates is refused and told to take the lane over.
+    other = BINDING.model_copy(update={"session_id": "local_other"})
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: other)
+    refused = _reacquire(repo, target, **_reacquire_arguments(planned))
+    assert refused["required_gaps"] == ["lease_binding_mismatch:work/retained"]
+    assert refused["next_action"] == TAKEOVER_STEP
 
 
 def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path, monkeypatch):

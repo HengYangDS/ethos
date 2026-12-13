@@ -4,8 +4,8 @@ import sqlite3
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_actor
-from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import lease_identity_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
@@ -136,23 +136,24 @@ def _lease_operation_gaps(
 def _current_lease_gaps(
     request: LeaseOperationRequest, observed: dict[str, object], lease_state: str
 ) -> list[str]:
-    """Compare a readable Lease with the request: its four coordinates, then its holder on apply.
+    """Compare a readable Lease with the request's coordinates, then the caller with its holder.
 
-    A lane without a readable Lease has no generation or holder to compare; its state gap
-    already refuses it.
+    A lane without a readable Lease has no generation to compare, and its state gap refuses it;
+    an apply still names who may write it, against the Lease or the request's declared holder.
     """
-    if lease_state in {"missing", "unknown"}:
-        return []
-    expected = (request.branch, request.holder_ref, request.generation, request.expires_at)
-    actual = (
-        str(observed.get("lane_ref") or observed.get("subject") or ""),
-        str(observed.get("holder_ref") or ""),
-        integer_value(observed.get("generation")),
-        str(observed.get("expires_at") or ""),
-    )
-    gaps = [] if expected == actual else [f"lease_generation_stale:{request.branch}"]
+    gaps: list[str] = []
+    if lease_state not in {"missing", "unknown"}:
+        expected = (request.branch, request.holder_ref, request.generation, request.expires_at)
+        actual = (
+            str(observed.get("lane_ref") or observed.get("subject") or ""),
+            str(observed.get("holder_ref") or ""),
+            integer_value(observed.get("generation")),
+            str(observed.get("expires_at") or ""),
+        )
+        gaps += [] if expected == actual else [f"lease_generation_stale:{request.branch}"]
     if request.apply:
-        gaps.extend(holder_gaps(observed, branch=request.branch))
+        record = {**observed, "lease_state": lease_state}
+        gaps += lease_identity_gaps(record, declared_ref=request.holder_ref, branch=request.branch)
     return gaps
 
 

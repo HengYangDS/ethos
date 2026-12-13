@@ -9,6 +9,8 @@ from datetime import datetime
 from datetime import timedelta
 from pathlib import Path
 
+from ethos.adapters.holder_identity import identity_gaps_of
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.repo.attestation_set import read_attestation_set
@@ -123,6 +125,7 @@ def reacquire_lease(
     """Acquire missing coordination without replacing any retained Git content."""
     lease: dict[str, object] = {}
     coordinates: dict[str, str] = {}
+    existing: dict[str, object] = {}
     derive_command = (
         "ethos",
         "lane",
@@ -173,6 +176,7 @@ def reacquire_lease(
         recheck()
         database = state_database(Path(coordinates["control_root"]))
         observed = observe_lease(database, coordinates["branch"])
+        existing = observed.record()
         minted = expected_lease.model_copy(update={"holder_binding": minted_binding()})
         # The preview recognises a generation exactly as the apply will, its session included.
         _require_reacquire(condition=not (gap := recognition_gap(observed, minted)), gap=gap)
@@ -248,14 +252,51 @@ def reacquire_lease(
             "next_action": shlex.join(("ethos", "status", "--root", str(path), "--json")),
         }
     except (OSError, sqlite3.Error, RuntimeError, subprocess.SubprocessError, ValueError) as error:
-        unknown = not isinstance(error, ValueError)
-        if str(error).startswith("state_schema_"):
-            continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
-        return {
-            "verdict": "unknown" if unknown else "block",
-            "state": "partial_transition" if committed else "blocked",
-            "lease": lease if committed else {},
-            "coordinates": coordinates,
-            "required_gaps": list(refused_gaps(error)),
-            "next_action": continuation,
-        }
+        return _refusal(
+            error,
+            root=root,
+            coordinates=coordinates,
+            existing=existing,
+            lease=lease,
+            committed=committed,
+            continuation=continuation,
+            holder_ref=holder_ref,
+        )
+
+
+def _refusal(
+    error: BaseException,
+    *,
+    root: Path,
+    coordinates: dict[str, str],
+    existing: dict[str, object],
+    lease: dict[str, object],
+    committed: bool,
+    continuation: str,
+    holder_ref: str,
+) -> dict[str, object]:
+    """Report a refused reacquire with the one step that resolves it.
+
+    A schema refusal names the hook install. An identity refusal names its own step, as every
+    lane write does: the takeover for another session's generation, the rebind for one whose
+    binding cannot be read and whose label names this session. Anything else names the derived
+    reacquire again.
+    """
+    gaps = list(refused_gaps(error))
+    if str(error).startswith("state_schema_"):
+        continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
+    step = identity_step(
+        identity_gaps_of(gaps),
+        root=root,
+        branch=coordinates.get("branch", ""),
+        lease=existing,
+        actor=holder_ref,
+    )
+    return {
+        "verdict": "block" if isinstance(error, ValueError) else "unknown",
+        "state": "partial_transition" if committed else "blocked",
+        "lease": lease if committed else {},
+        "coordinates": coordinates,
+        "required_gaps": gaps,
+        "next_action": step or continuation,
+    }

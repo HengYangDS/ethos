@@ -13,6 +13,7 @@ from filelock import FileLock
 from filelock import Timeout
 
 from ethos.adapters.actor import process_issuer
+from ethos.adapters.admission.current.authority import identity_recovery
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.mutation.accepted._selection import ReleaseSelection
 from ethos.adapters.mutation.proof import proof_for_repository_transition
@@ -45,8 +46,8 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.adapters.store.content_addressed import write_content_addressed
 from ethos.contracts.branch.roles import load_branch_role_policy
-from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import present
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import TransitionPlan
@@ -493,29 +494,11 @@ def promote_release(
             }
         )
         waiting = isinstance(error, Timeout)
-        action = (
-            selection.command()
-            if unknown or waiting
-            else f"ethos status --root {shlex.quote(str(root))} --json"
-        )
-        if str(error) == "release_mirror_requires_accepted_closeout":
-            action = f"ethos land --closeout --root {shlex.quote(str(root))} --json"
-        if str(error) == "release_tag_signing_outcome_unknown":
-            action = shlex.join(
-                (
-                    "git",
-                    "--git-dir",
-                    str(selection.signing),
-                    "fsck",
-                    "--no-reflogs",
-                    "--unreachable",
-                )
-            )
         return {
             "verdict": "unknown" if unknown and not waiting else "block",
             "state": "waiting" if waiting else "partial_transition" if unknown else "blocked",
-            "required_gaps": ["release_in_progress"] if waiting else _refusal_gaps(error),
-            "next_action": action,
+            "required_gaps": ["release_in_progress"] if waiting else list(refused_gaps(error)),
+            "next_action": _refusal_action(root, selection, error, retry=unknown or waiting),
             "data": data,
         }
     state = _RELEASE_STATE.get((applies, apply), "unchanged")
@@ -528,6 +511,22 @@ def promote_release(
     }
 
 
-def _refusal_gaps(error: BaseException) -> list[str]:
-    """Return every gap a refused release carries, or the error's text when it names none."""
-    return list(outcome_of(error).gaps) or [str(error)]
+def _refusal_action(
+    root: Path, selection: ReleaseSelection, error: BaseException, *, retry: bool
+) -> str:
+    """Return the one step after a refused release.
+
+    A closeout or a signing outcome names its own repair, and a waiting or unknown release the
+    release again. A refusal that says who may write the release lane names the step every lane
+    write names for it; any other names the repository's status.
+    """
+    if str(error) == "release_mirror_requires_accepted_closeout":
+        return f"ethos land --closeout --root {shlex.quote(str(root))} --json"
+    if str(error) == "release_tag_signing_outcome_unknown":
+        return shlex.join(
+            ("git", "--git-dir", str(selection.signing), "fsck", "--no-reflogs", "--unreachable")
+        )
+    if retry:
+        return selection.command()
+    status = f"ethos status --root {shlex.quote(str(root))} --json"
+    return identity_recovery(root, refused_gaps(error)) or status

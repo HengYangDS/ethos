@@ -412,7 +412,7 @@ def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:
 
 
 def test_an_unreadable_holder_binding_reads_as_unbound(lease_context) -> None:
-    _root, database, acquired = lease_context
+    root, database, acquired = lease_context
     lease = lease_projection.observe_lease(database, "work/example").lease
     assert lease is not None
     with closing(sqlite3.connect(database)) as connection:
@@ -423,11 +423,23 @@ def test_an_unreadable_holder_binding_reads_as_unbound(lease_context) -> None:
         )
         connection.commit()
 
-    # The Lease itself still reads; only the binding that names no session is set aside.
+    # The Lease itself still reads; only the binding that names no session is set aside, and the
+    # record says a row exists, so no session recognises the generation as its own.
     observed = lease_projection.observe_lease(database, acquired["lane_ref"])
     assert observed.state == "valid"
     assert observed.lease is not None
     assert observed.lease.holder_binding is None
+    assert observed.record()["holder_binding_unreadable"] is True
+    with pytest.raises(ValueError, match="lease_binding_missing:work/example"):
+        lease_storage.acquire_or_recognize_lease(
+            database,
+            lease=observed.lease.model_copy(update={"holder_binding": BINDING}),
+            recheck=lambda: None,
+        )
+    # A write by the session the binding named finds it missing, and nothing is written.
+    report = lease_operation.execute_lease_operation(root=root, request=_operation(acquired))
+    assert report["required_gaps"] == ["lease_binding_missing:work/example"]
+    assert lease_projection.observe_lease(database, "work/example").record() == observed.record()
 
 
 def test_the_lease_decision_reports_the_identity_basis(lease_context, monkeypatch) -> None:

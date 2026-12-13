@@ -1,5 +1,6 @@
 """Historical accepted bases authorize no new source without current release evidence."""
 
+import shlex
 from typing import TYPE_CHECKING
 from unittest.mock import Mock
 from unittest.mock import patch
@@ -139,6 +140,9 @@ def test_maintenance_requires_current_proof_and_live_holder(tmp_path, monkeypatc
         "renewed": ["proof_lease_generation_stale"],
         "identity": ["release_maintenance_identity_transition"],
     }.get(missing, [f"lease_holder_mismatch:{branch}", f"lease_binding_missing:{branch}"])
+    if missing == "lease":
+        # The release names the step every lane write names: the new holder hands the lane back.
+        assert shlex.split(result["next_action"])[:4] == ["ethos", "lane", "handoff", "transfer"]
     assert git(repo, "show-ref") == refs
 
 

@@ -510,7 +510,7 @@ def release_age_fill(repo: Path) -> Handler:
 
     def fill(_paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None) -> Repair | None:
         key, _, wanted = gap.carrier.partition(":")[2].partition("=")
-        repaired = set_toml_value(text or "", key, wanted) if wanted else None
+        repaired = set_toml_value(text, key, wanted) if wanted and text is not None else None
         if repaired is None:
             return None
         # An empty carrier gains its lines and no blank line around them.

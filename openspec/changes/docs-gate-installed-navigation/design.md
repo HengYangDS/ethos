@@ -3,7 +3,7 @@
 ## Context
 
 The Docs Registry report validates document metadata, README dispositions, declared normative routes
-and command examples. Navigation between _shipped_ pages is checked only by
+and command examples. Navigation between *shipped* pages is checked only by
 `tests/unit/repository/test_context.py::test_installed_navigation_preserves_required_links_without_source_checkout`,
 which stages the wheel's resources from `pyproject.toml` and resolves every link not titled
 `source-only` inside that staged set; it also requires a `source-only` link to name its source in its
@@ -32,7 +32,7 @@ lives in its own module, `src/ethos/repository/registry/docs/installed.py`, with
 the same change, so the property has one owner; its staging helper stays for the test that reads
 policy bytes from a staged package.
 
-_Alternative:_ a new `installed-navigation` gate whose command is the existing test. Rejected: a second
+*Alternative:* a new `installed-navigation` gate whose command is the existing test. Rejected: a second
 declaration of one property, a slower check (the test copies a staged package), and the fast battery
 would still have to be told to include it.
 
@@ -48,7 +48,7 @@ One reader of the wheel table serves every consumer: `ethos.repository.release.r
 and the test selector's `carried_paths` reads the `force-include` table through it instead of walking
 the TOML itself.
 
-_Alternative:_ check every page under the documentation root against the tree. Rejected: that is what
+*Alternative:* check every page under the documentation root against the tree. Rejected: that is what
 `markdown-links` already does, and it is the check that gave the false green.
 
 ### D3. Silence where the product ships nothing

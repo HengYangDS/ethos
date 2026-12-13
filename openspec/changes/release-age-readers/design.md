@@ -184,16 +184,19 @@ Non-Goals:
      absent or holds the text of whole days. The switch fills EVERY resolver in use at once; a
      keeper who wants one edited asks for the preview and edits by hand. The preview's next action
      repeats the switch. Renovate's policy and the Mise line are their authors'.
-   - **What the fill writes for an adopter:** it edits a tracked file with LF line endings that no
-     link leads to, and creates none: which new paths a repository admits is its prewrite's to
-     decide, and the root catalog refuses a root `uv.toml` that a binding may name (independent
-     reading of round 5). The one repository of the fleet that binds a uv settings file tracks it
-     (openai-responses-proxy, read 2026-12-13). A replaced line keeps its comment and nothing
-     around it changes (case `…the_fill_writes_its_line_and_nothing_around_it`). It never replaces
-     a date, a duration or a value in another form, or a binding in another form. Any other
-     carrier is asked of its author by hand: a table the writer cannot set in place (an inline
-     table, a dotted key), a byte-order mark, CRLF, an absent file, or a file a link leads to
-     (cases `…unwritable_text_is_left_to_a_hand_edit`, `…linked_carrier_is_never_edited`).
+   - **What the fill writes for an adopter:** it edits a tracked file with LF line endings, ending
+     in one, that no link leads to, and creates none: which new paths a repository admits is its
+     prewrite's to decide, and the root catalog refuses a root `uv.toml` that a binding may name
+     (independent reading of round 5). The one repository of the fleet that binds a uv settings
+     file tracks it (openai-responses-proxy, read 2026-12-13). A replaced line keeps its comment
+     (case `…the_fill_writes_its_line_and_nothing_around_it`); the shared TOML writer drops blank
+     lines at the end of the file and writes the line it replaces without its indentation. It
+     never replaces a date, a duration or a value in another form, or a binding in another form.
+     Any other carrier is asked of its author by hand: a table the writer cannot set in place (an
+     inline table, a dotted key), a byte-order mark, CRLF, no final newline, an absent file, or a
+     file a link leads to (cases `…unwritable_text_is_left_to_a_hand_edit`,
+     `…linked_carrier_is_never_edited`). The plan reads a carrier's text only from a regular file
+     that no link leads to; any other is unread and its gap stays reported.
    - **Applies to:** `ethos lane repair-paradigm --fill release-age`, with or without `--pin`.
      dmgr's lock was last written on 2026-06-28 (its copy's log, 2026-11-26); its relock belongs to
      its keeper's lane, which asks for the fill there.
@@ -204,21 +207,28 @@ Non-Goals:
      not parse yields one gap that names the carrier alone ("restore a readable …"); it carries no
      value. An unread Mise file is its repository's only gap: nothing else is compared.
    - **Present and untracked:** a carrier file that the working tree holds and the index does not is
-     named with the repair "track <carrier>, so its release age is read"; nothing reads, shows or
-     edits its text, so a preview never prints its lines and no fill overwrites a binding written
-     there. This holds for every place a resolver reads from the working tree: the declared Mise
-     file (which also holds npm's value), a bound uv settings file and the manifest itself (three
-     places, each with a case). Only a path that is neither tracked nor present is absent.
-     Renovate is the exception by its own reading: it reads its policy from the repository's
-     committed tree, so an untracked policy is neither compared nor shown (one case).
+     named with the repair "track <carrier>, so its release age is read"; the reader reads none of
+     its text and the fill neither shows nor edits it, so a preview never prints its lines and no
+     fill overwrites a binding written there. This holds for every place a resolver reads from the
+     working tree: the declared Mise file (which also holds npm's value), a bound uv settings file
+     and the manifest itself (three places, each with a case). Only a path that is neither tracked
+     nor present is absent. Renovate is the exception by its own reading: it reads its policy from
+     the repository's committed tree, so an untracked policy is neither compared nor shown (one
+     case).
    - **A link:** Git tracks a link, not the text it leads to, which another clone need not hold, so
      no carrier is read through a link, tracked or not; the repair asks for a tracked file in its
      place (cases `…linked_carrier_is_never_edited` and
      `…tracked_link_is_read_as_a_link_never_through`).
-   - **Limits:** a binding into a submodule, a name that differs from the tracked one only in
-     letter case on a disk that ignores case, and an ignored path are each asked to be tracked, and
-     Git's own refusal names the cause. The fill writes LF where the paradigm's `eol=lf` attribute
-     holds; where another obligation reports it missing, a checkout may rewrite the line endings.
+   - **Limits:** a binding into a submodule and an ignored path are each asked to be tracked, and
+     Git's own refusal names the cause. A bound name that differs from the tracked one only in
+     letter case, on a disk that ignores case, is asked to be tracked too; Git adds it without a
+     refusal and keeps the tracked spelling, so the gap stays and names the spelling the binding
+     uses. A binding to a root `uv.toml` that is absent asks for the file, which the root catalog
+     then refuses: two gaps, which end when the binding names a file under a directory. A checkout
+     without links (`core.symlinks=false`) holds a tracked link as a file of its target's path, so
+     the gap names that file's form, not the link. The fill writes LF where the paradigm's `eol=lf`
+     attribute holds; where another obligation reports it missing, a checkout may rewrite the line
+     endings.
    - **Renovate:** the paradigm's declared carrier is `renovate.json5`. The product reads the JSON
      subset of JSON5; a policy that uses JSON5-only syntax is named with the repair "write … in the
      JSON subset of JSON5". Considered: a JSON5 reader (a dependency of the runtime, or a grammar of

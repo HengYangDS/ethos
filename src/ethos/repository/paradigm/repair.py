@@ -21,6 +21,7 @@ from ethos.contracts.branch.roles import ROLE_NAME_FIELDS
 from ethos.contracts.branch.roles import SIBLING_WORKTREE_FIELD
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import linked
 from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.openspec import common_rules_repair
 from ethos.repository.paradigm.openspec import schema_repair
@@ -146,9 +147,16 @@ def paradigm_next_action(root: Path, gaps: Sequence[ParadigmGap]) -> str:
 
 
 def carrier_text(root: Path, path: str) -> str | None:
-    """Read a carrier's working text as UTF-8; only a missing file reads as absent."""
+    """Read a carrier's working text as UTF-8; only a missing file reads as absent.
+
+    Only a regular file that no link leads to is read: Git tracks a link, not the text it leads to,
+    and another kind of file may never end. Either raises, so its gap stays reported.
+    """
+    carrier = root / path
+    if linked(root, path) or (carrier.exists() and not carrier.is_file()):
+        raise OSError(path)
     try:
-        return (root / path).read_text(encoding="utf-8")
+        return carrier.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
 
@@ -505,7 +513,7 @@ def release_age_fill(repo: Path) -> Handler:
         repaired = set_toml_value(text or "", key, wanted) if wanted else None
         if repaired is None:
             return None
-        # A carrier created from nothing holds its lines and no blank line around them.
+        # An empty carrier gains its lines and no blank line around them.
         created = repaired if text else repaired.strip("\n") + "\n"
         return created, relock if key.endswith("exclude-newer") else ""
 

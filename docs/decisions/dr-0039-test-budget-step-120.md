@@ -8,6 +8,7 @@ date: 2026-12-03
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0033
+  updated_by: DR-0043
 ---
 
 # DR-0039: The Test Ceiling Moves to 120,000 for the Lanes and Rows That Wait
@@ -75,6 +76,7 @@ to 120,000, in a lane opened on 2026-12-04.
   that waits is 1,215 over the 612 that were free. Removal is not expected to make the room,
   which is the owner's condition of 2026-11-26 for a step.
 - **The step.** The test ceiling moves one step, from 115,000 to 120,000 line-equivalents.
+  (Replaced by [DR-0043](dr-0043-test-budget-step-125.md).)
 
 ## Alternatives Rejected
 
@@ -113,4 +115,4 @@ and the scouting sweep of 2026-12-03. The design of the `test-budget-step-120` C
 figure with its day and its commit, or for the three rows their patch. Revisit when the tests
 reach 118,000, when the next beta after 0.2.0-beta.13 is tagged, or when the 0.3.0 reduction
 lands, whichever comes first. That review starts from the coverage reading of 2026-11-25 and the
-sweep's unproved lines.
+sweep's unproved lines. (Replaced by [DR-0043](dr-0043-test-budget-step-125.md).)

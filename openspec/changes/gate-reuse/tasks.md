@@ -161,5 +161,9 @@ This is the first slice: keys, the record and the comparison. No task lets a pro
       16815 of the head passes; a push pipeline there runs the install conformance, the npm
       job and the commit policy and no proof, so it holds no proof result to read. This task's
       condition said "its result" for both forges and now names the hosted proofs.)
-- [ ] 6.4 Owner: set the arming threshold for `gate-reuse-arming`. Done when the cut's page of
+- [x] 6.4 Owner: set the arming threshold for `gate-reuse-arming`. Done when the cut's page of
       0.2.0-beta.14 names the counts and the gates that may arm first.
+      The owner chose on 2026-12-13 design decision 13's six conditions as written, with
+      `docs-registry`, `schemas` and `skills` to arm first. The page and the counts read
+      2026-12-13 01:56 over 15 repositories' records: 0 mismatches, and 44, 44 and 71 comparisons
+      against another tree. The page came after 0.2.0-beta.15's tag, not at beta.14's cut.

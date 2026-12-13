@@ -189,21 +189,6 @@ validation_owner = "architecture-generator"
 validation_command = "uv run --frozen --offline python -m nox -s architecture_projection"
 mutation_policy = "generator-only"
 
-# The command reference is Cyclopts' rendering of the command tree: its writer owns its bytes, and
-# the architecture test compares the page with a fresh rendering. The Markdown lint and the docs
-# registry still read it.
-[[ownership]]
-id = "command-reference"
-priority = 100
-paths = ["docs/reference/commands.md"]
-format_owner = "command-reference"
-format_command = "uv run --frozen --offline python -m ethos.surface.cli.reference"
-format_check = "uv run --frozen --offline python -m pytest tests/architecture/test_command_reference.py"
-validation_owner = "command-reference"
-validation_command = "uv run --frozen --offline python -m pytest tests/architecture/test_command_reference.py"
-semantic_companions = ["markdownlint-cli2"]
-mutation_policy = "generator-only"
-
 [[ownership]]
 id = "svg-assets"
 extensions = [".svg"]

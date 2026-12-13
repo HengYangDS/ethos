@@ -10,8 +10,8 @@ relations:
 
 This reference projects public commands from the [Product Design Contract](../governance/product-design-contract.md#semantic-kernel).
 See [Quickstart](../guides/quickstart.md) for first use. Official OpenSpec owns intent, and the [ETHOS source OpenSpec configuration](../../openspec/config.yaml "source-only") holds its artifact rules.
-The [Command Reference](commands.md) lists every command with its arguments and options, generated
-from the command catalog; this page explains what the commands mean.
+The [Command Reference in the source tree](commands.md "source-only") lists every command with its
+arguments and options, generated from the command catalog; this page explains what they mean.
 
 ## Workflow And Transport Roots
 

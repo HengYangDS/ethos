@@ -27,6 +27,8 @@ DSL, re-export facade, or command-shaped quality plane.
 
 - **WHEN** the catalog changes a command, its parameters or its help
 - **THEN** `docs/reference/commands.md` is rendered again by Cyclopts' own documentation generator
-  from the whole command tree, the hidden groups included, with the page's front matter and header
-- **AND** a committed page that differs from a fresh rendering fails the repository's architecture
-  tests, which name the command that renders it
+  from the whole command tree, the hidden groups included, under the page's own header
+- **AND** `.gitattributes` marks the page `linguist-generated`, so no authored-input reader judges
+  its bytes
+- **AND** a committed page that differs from a rendering in a fresh process fails the repository's
+  architecture tests, which name the command that renders it

@@ -53,9 +53,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - `docs/reference/commands.md` lists every command with its arguments and options, the hidden
   `hook`, `lane` and `release` groups included. `python -m ethos.surface.cli.reference` writes it
   from the command catalog through Cyclopts, and an architecture test fails when the page differs.
+  `.gitattributes` marks the page `linguist-generated`.
 
 ### Changed
 
+- The docs registry and `ethos status` read only the Markdown pages that `.gitattributes` leaves
+  authored. A page marked `linguist-vendored` or `linguist-generated` needs no registry front matter
+  and is not held to the page-length ceiling, as the format, Markdown and prose gates already leave
+  it to its producer.
 - A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a
   fenced code block that follows a paragraph, and the list rule of `markdown-lint` and
   `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails

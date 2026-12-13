@@ -31,23 +31,37 @@ would be a second presentation of the same declarations beside the CLI's help.
 
 **D2. The renderer lives in the CLI surface and is checked by an architecture test.**
 `ethos.surface.cli.reference.render()` builds the whole tree with `register()`, renders it with
-`generate_docs(include_hidden=True, heading_level=2)` and prepends the front matter, the title and
-the purpose line; `python -m ethos.surface.cli.reference <path>` writes it. The architecture test
-compares the committed page with `render()`. Alternatives:
+`generate_docs(include_hidden=True, heading_level=2)` and puts the title and the purpose line above
+it; `python -m ethos.surface.cli.reference <path>` writes it. The architecture test renders the page
+in a fresh interpreter and compares it with the committed page: Cyclopts lists commands in the order
+they were registered, and other tests in the same process register single words first. Alternatives:
 
-- A projection kind of `projections.py`, compiled like the CUE pipelines. Rejected for now: the
-  repository layer cannot import the surface, so the kind would need a native-compiler path through
-  patch admission, provenance and repair, and its materials are every catalog module, which the
-  declaration's inputs cannot name today. This is where an adopter-facing command reference would
-  join later.
+- A projection kind of `projections.py`, compiled like the CUE pipelines. Rejected: admission would
+  have to render code-derived output, which means running the proposed code, and the repository
+  layer cannot import the surface. This is where an adopter-facing command reference would join
+  later, once a projection can name a native renderer.
 - A new gate. Rejected: during the freeze a new gate is a new rule, while a test of ETHOS's own
   repository is not; the kit's architecture run reports drift before a commit.
 
-**D3. The page is generator-owned.** An ownership row in
-`.config/checks/format-selection/policy.toml` names the page with `mutation_policy =
-"generator-only"`, as the architecture diagram's output is, so Prettier does not rewrite Cyclopts'
-bullets. The Markdown lint, the docs registry and Vale still read the page; only Vale's term rule is
-off for it, because its headings name the program `ethos` as it is typed.
+**D3. The page is a received path.** `.gitattributes` marks it `linguist-generated`. The accepted
+requirement "Received paths are not authored inputs" already keeps such a path from `lane format`
+and from the source-format, Markdown, prose and configuration gates, so Prettier does not rewrite
+Cyclopts' bullets and Vale does not judge its headings, which name the program `ethos` as it is
+typed. Rejected: an ownership row with `mutation_policy = "generator-only"` in
+`.config/checks/format-selection/policy.toml`, with a Vale section beside it. That policy ships
+verbatim and judges every adopter, so a row that names ETHOS's own page would exempt the same path
+in any adopter's tree: a false pass.
+
+**D5. The docs registry reads authored pages only.** It read every tracked `*.md`, so the generated
+page needed registry front matter and fell under the 500-line page ceiling. The quality requirement
+"Current Markdown stays within one navigable topic" already bounds only hand-authored pages and
+leaves declared generated output to its own checks; the attribute mark is that declaration. One
+function, `authored_documents` in `src/ethos/adapters/repo/git_attributes.py`, returns the tracked
+pages less the received ones through the same `worktree_received_paths` that the authored-input
+gates use; the docs registry and `ethos status` both read it, and the docs-registry provider's input
+statement names `.gitattributes`. The change only removes gaps, so the freeze admits it. The page
+stays out of the installed documentation: the installed CLI's `--help` renders the same tree for
+its own version, so `command-plane.md`, which ships, links it with the `source-only` title.
 
 **D4. The principle goes beside tool adoption.** The paragraph follows the one that ends with tool
 adoption in "Construction And Evolution Discipline", because both say how ETHOS relates to other
@@ -62,5 +76,8 @@ tools' judgments.
   alone.
 - [A Cyclopts upgrade changes the rendering] → the architecture test fails on the upgrade lane, and
   regenerating the page is the repair.
-- [The page is large (about 1,300 lines)] → it is generated and generator-owned; readers reach it
+- [The page is large (about 975 nonblank lines)] → it is generated and received; readers reach it
   from the reference index, and `command-plane.md` keeps the semantic explanations.
+- [A hand-written page marked `linguist-generated` escapes the docs registry] → the same mark
+  already takes it out of the format, Markdown and prose gates; marking a page is a reviewed change
+  to `.gitattributes`, and the registry follows the one declaration rather than keeping its own.

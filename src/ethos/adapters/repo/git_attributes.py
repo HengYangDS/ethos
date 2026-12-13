@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import current_tracked_head
+from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
 
@@ -72,6 +73,17 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
             root, inside, _RECEIVED_ATTRIBUTES, *isolated, source=bound.tree, objects=objects
         )
         return _marked(observed)
+
+
+def authored_documents(root: Path) -> tuple[str, ...]:
+    """Return the tracked Markdown pages that are authored here, in Git's order.
+
+    A page that the bound attributes mark vendored or generated is received: its producer owns
+    its bytes, so documentation readers judge it no more than the authored-input gates do.
+    """
+    tracked = tuple(git_files(root, "*.md"))
+    received = worktree_received_paths(root, tracked)
+    return tuple(path for path in tracked if path not in received)
 
 
 def checkout_line_endings(root: Path, paths: tuple[str, ...]) -> dict[str, tuple[str, str]] | None:

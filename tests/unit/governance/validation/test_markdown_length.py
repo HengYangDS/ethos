@@ -101,6 +101,16 @@ def test_current_markdown_uses_the_repository_ceiling(
     assert [gap for gap in gaps if gap.startswith("docs_length_exceeded:")] == expected
 
 
+def test_a_page_marked_generated_is_neither_registered_nor_bounded(tmp_path: Path) -> None:
+    """A generator owns a received page: no metadata is asked of it and no ceiling binds it."""
+    root = init_git_repo(tmp_path / "repo")
+    write_file(root / ".gitattributes", "docs/generated.md linguist-generated\n")
+    write_file(root / "docs/generated.md", "# Generated\n" + "line\n" * (_CEILING + 1))
+    commit_fixture(root, "generated page")
+
+    assert docs_registry_report(root)["required_gaps"] == []
+
+
 def test_release_history_is_not_bounded_by_document_length(tmp_path: Path) -> None:
     """Neither total history nor one release entry is a current document topic."""
     root = init_git_repo(tmp_path / "repo")

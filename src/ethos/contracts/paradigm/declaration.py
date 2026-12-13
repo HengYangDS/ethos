@@ -359,8 +359,8 @@ class StepRetention(BaseModel):
 class PipelineProof(BaseModel):
     """The command a CI job runs as ETHOS's full proof.
 
-    One of the invocations, then every required flag and no word but an accepted flag, up to a
-    redirection. An invocation is words split by one space.
+    One of the invocations, then every required flag and no argument but an accepted flag; a
+    redirection and its target are no argument. An invocation is words split by one space.
     """
 
     model_config = _DECLARATION

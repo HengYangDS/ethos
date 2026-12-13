@@ -547,9 +547,10 @@ leaving_platforms = ["windows"]
 # Each Forge a repository runs CI on has a job that runs ETHOS's full proof (`pipeline-proof`): a
 # GitHub `run` step, or a GitLab job's `script` line, its own or the one it inherits through
 # `extends`, that is one command, not a shell program, and runs one of the invocations with every
-# required flag and no other word than an accepted flag before any redirection. Any other word,
-# such as `--gate`, `--scope` or `--full=false`, makes it another command. A key that starts with
-# `.`, and `default`, are templates, not jobs. The common verification model generates the job.
+# required flag and no other argument than an accepted flag; a redirection and its target are no
+# argument. Any other argument, such as `--gate`, `--scope` or `--full=false`, makes it another
+# command. A key that starts with `.` is a template, and one that configures the whole pipeline
+# is no job. The common verification model generates the job.
 [pipelines.proof]
 invocations = ["ethos prove", "-m ethos.cli prove"]
 required = ["--execute", "--full"]

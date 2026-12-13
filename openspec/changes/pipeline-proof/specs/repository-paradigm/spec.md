@@ -26,10 +26,11 @@ the verdict; its repair SHALL name the common verification model `.config/ci/ver
 
 ### Requirement: Only a job's own full proof counts
 
-A job SHALL count when one of its own steps is one command, not a shell program, that runs
-ETHOS's `prove` with `--execute` and `--full` and no other argument than `--host` or `--json`
-before any redirection. A GitHub `run` step and a line of a GitLab job's `script` are its steps;
-`before_script` and `after_script` SHALL NOT count.
+A job SHALL count when one of its steps is one command, not a shell program, that runs ETHOS's
+`prove` with `--execute` and `--full` and no other argument than `--host` or `--json`; a
+redirection and its target are no argument. A GitHub `run` step and a line of the `script` a
+GitLab job runs, its own or the one it inherits, are its steps; `before_script` and
+`after_script` SHALL NOT count.
 
 #### Scenario: A focused proof does not count
 

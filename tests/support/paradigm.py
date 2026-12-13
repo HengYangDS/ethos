@@ -35,7 +35,7 @@ MIT_GRANT = (
 )
 # ETHOS's full proof as the common verification model runs it, a job of each Forge that runs it,
 # and the conforming repository's one CI file: the GitHub job.
-PROOF_STEP = "mise exec --locked -- ethos prove --host --execute --full --json"
+PROOF_STEP = "mise exec --locked -- ethos prove --host --execute --full --json > report.json"
 PROOF_JOBS = {
     "github": f"jobs:\n  verify:\n    steps:\n      - run: {PROOF_STEP}\n",
     "gitlab": f"verify:\n  script:\n    - {PROOF_STEP}\n",

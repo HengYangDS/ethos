@@ -279,6 +279,7 @@ docs_decision_id_duplicate = { owner = "repository.registry", detail = "the valu
 docs_decision_identity_mismatch = { owner = "repository.registry", detail = "the value that follows the colon" }
 docs_decision_name_invalid = { owner = "repository.registry", detail = "the value that follows the colon" }
 docs_decision_rationale_missing = { owner = "repository.registry", detail = "the value that follows the colon" }
+docs_decision_relation_missing = { owner = "repository.registry", detail = "the record and the relation key that its status requires" }
 docs_decision_sections_invalid = { owner = "repository.registry", detail = "the value that follows the colon" }
 docs_decision_source_unavailable = { owner = "repository.registry", detail = "the value that follows the colon" }
 docs_decision_status_invalid = { owner = "repository.registry", detail = "the value that follows the colon" }

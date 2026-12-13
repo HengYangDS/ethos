@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 from typing import Any
 
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.policy.references.commands import command_invocation
 from ethos.repository.policy.references.markdown import markdown_tokens
 
@@ -13,6 +14,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from markdown_it.token import Token
+
+    from ethos.contracts.paradigm.declaration import DecisionStatus
 
 DECISION_RECORD_NAME = re.compile(r"^dr-([0-9]{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 DECISION_SECTIONS = (
@@ -28,6 +31,7 @@ def decision_record_gaps(root: Path, registry: list[dict[str, Any]]) -> list[str
     """Validate one shared identity, disposition, rationale and carrier boundary."""
     ids: dict[str, list[str]] = {}
     gaps: list[str] = []
+    documents = load_repository_paradigm().documents
     for entry in registry:
         if entry.get("role") != "decision":
             continue
@@ -40,9 +44,10 @@ def decision_record_gaps(root: Path, registry: list[dict[str, Any]]) -> list[str
         expected = f"DR-{match[1]}"
         if entry.get("decision_id") != expected:
             gaps.append(f"docs_decision_identity_mismatch:{relative}")
-        if entry.get("decision_status") != "accepted" or entry.get("state") != "canonical":
-            gaps.append(f"docs_decision_status_invalid:{relative}")
-        gaps.extend(_rationale_gaps(root / relative, relative, expected))
+        status = documents.decision_status.get(str(entry.get("decision_status")))
+        gaps.extend(_status_gaps(entry, relative, status))
+        in_force = status is None or status.in_force
+        gaps.extend(_rationale_gaps(root / relative, relative, expected, in_force=in_force))
     gaps.extend(
         f"docs_decision_id_duplicate:{number}:{','.join(sorted(paths))}"
         for number, paths in sorted(ids.items())
@@ -51,7 +56,17 @@ def decision_record_gaps(root: Path, registry: list[dict[str, Any]]) -> list[str
     return gaps
 
 
-def _rationale_gaps(path: Path, relative: str, identity: str) -> list[str]:
+def _status_gaps(entry: dict[str, Any], relative: str, status: DecisionStatus | None) -> list[str]:
+    """Admit a declared status on a canonical page, with the relation that status requires."""
+    if status is None or entry.get("state") != "canonical":
+        return [f"docs_decision_status_invalid:{relative}"]
+    if status.requires and not (entry.get("relations") or {}).get(status.requires):
+        return [f"docs_decision_relation_missing:{relative}:{status.requires}"]
+    return []
+
+
+def _rationale_gaps(path: Path, relative: str, identity: str, *, in_force: bool) -> list[str]:
+    """Check every record's title and carrier boundary, and the sections of one in force."""
     source = path.read_text(encoding="utf-8")
     body = source.split("\n---\n", 1)[1] if source.startswith("---\n") else source
     tokens = markdown_tokens(body)
@@ -67,21 +82,27 @@ def _rationale_gaps(path: Path, relative: str, identity: str) -> list[str]:
         or not tokens[titles[0][0] + 1].content[len(identity) + 2 :].strip()
     ):
         gaps.append(f"docs_decision_title_mismatch:{relative}")
-    sections = [(i, t) for i, t in headings if t.tag != "h1"]
+    if in_force:
+        gaps.extend(_section_gaps(tokens, [(i, t) for i, t in headings if t.tag != "h1"], relative))
+    if violation := _execution_violation(tokens):
+        gaps.append(f"docs_decision_execution_content:{relative}:{violation}")
+    return gaps
+
+
+def _section_gaps(
+    tokens: tuple[Token, ...], sections: list[tuple[int, Token]], relative: str
+) -> list[str]:
+    """Require the five sections in order, each with authored rationale."""
     if (
         any(t.tag != "h2" or t.level != 0 for _, t in sections)
         or tuple(tokens[i + 1].content for i, _ in sections) != DECISION_SECTIONS
     ):
-        gaps.append(f"docs_decision_sections_invalid:{relative}")
-    else:
-        for number, (start, _) in enumerate(sections):
-            stop = sections[number + 1][0] if number + 1 < len(sections) else len(tokens)
-            if not _authored_rationale(tokens[start + 3 : stop]):
-                gaps.append(
-                    f"docs_decision_rationale_missing:{relative}:{DECISION_SECTIONS[number]}"
-                )
-    if violation := _execution_violation(tokens):
-        gaps.append(f"docs_decision_execution_content:{relative}:{violation}")
+        return [f"docs_decision_sections_invalid:{relative}"]
+    gaps: list[str] = []
+    for number, (start, _) in enumerate(sections):
+        stop = sections[number + 1][0] if number + 1 < len(sections) else len(tokens)
+        if not _authored_rationale(tokens[start + 3 : stop]):
+            gaps.append(f"docs_decision_rationale_missing:{relative}:{DECISION_SECTIONS[number]}")
     return gaps
 
 

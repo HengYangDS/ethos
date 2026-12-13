@@ -279,7 +279,6 @@
   "src/ethos/repository/policy/references/python_syntax.py::_Bindings::values": 20,
   "src/ethos/repository/policy/references/python_syntax.py::cyclopts_prefixes": 37,
   "src/ethos/repository/registry/docs/decisions.py::_execution_violation": 23,
-  "src/ethos/repository/registry/docs/decisions.py::_rationale_gaps": 22,
   "src/ethos/repository/registry/docs/health.py::_normative_route_gaps": 19,
   "src/ethos/repository/registry/docs/health.py::current_document_length_gaps": 17,
   "src/ethos/repository/registry/docs/health.py::docs_health_report": 30,

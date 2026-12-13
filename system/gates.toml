@@ -9,13 +9,19 @@ full = ["docs-registry", "openspec", "markdown-links", "config-quality", "markdo
 [[gates]]
 id = "docs-registry"
 kind = "docs"
-required_for_paths = ["*.md"]
+required_for_paths = ["*.md", "pyproject.toml"]
 providers = ["ethos.application.docs_registry:docs_registry_report"]
 policy = "required"
 profile = "repository"
 toolchain = "ethos"
 asset_classes = ["markdown-docs"]
-dimensions = ["front-matter", "taxonomy", "visible-sections", "command-examples"]
+dimensions = [
+  "front-matter",
+  "taxonomy",
+  "visible-sections",
+  "command-examples",
+  "installed-navigation",
+]
 execution_mode = "provider"
 evidence_class = "contract"
 trust_bearing = true

@@ -16,6 +16,7 @@ from ethos.repository.policy.projections import observe_projections
 from ethos.repository.profile import INVALID_PROFILE_ERROR
 from ethos.repository.profile import load_repository_profile
 from ethos.repository.registry.docs.decisions import decision_record_gaps
+from ethos.repository.registry.docs.installed import installed_navigation_gaps
 from ethos.repository.registry.docs.links import markdown_links
 from ethos.repository.registry.docs.registry import allowed_roles
 from ethos.repository.registry.docs.registry import allowed_states
@@ -106,6 +107,7 @@ def docs_health_report(
             + decision_identity
             + length_gaps
             + relation_gaps(root, registry)
+            + installed_navigation_gaps(root, tracked_documents)
         )
     except ValueError as exc:
         gap = str(exc)

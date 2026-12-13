@@ -34,6 +34,8 @@ _TWO_EXPRESSIONS = PROOF_STEP.replace(
     "> report.json", "> ${{ runner.temp }}/a --gate lint 2> ${{ runner.temp }}/b"
 )
 _UNPROVEN = f"{_RUN}pytest\n"
+_EXPRESSION_TARGET = _RUN + "ethos prove --full > ${{ vars.REPORT }} --execute\n"
+_EXPRESSION_JOINED = _RUN + "ethos prove --execute >${{ vars.REPORT }} --full\n"
 
 
 def _report(root: Path, ci: dict[str, str]) -> dict[str, object]:
@@ -60,6 +62,13 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
     [
         ({PROVING_WORKFLOW: CONFORMING[PROVING_WORKFLOW], _GITLAB: _JOB}, []),
         ({_GITHUB: _UNPROVEN}, [_WORKFLOWS]),
+        (
+            {PROVING_WORKFLOW: PROOF_JOBS["github"], _GITLAB: "verify:\n  script: [pytest]\n"},
+            [_GITLAB],
+        ),
+        ({_GITHUB: _UNPROVEN, _GITLAB: _JOB}, [_WORKFLOWS]),
+        ({_GITHUB: _EXPRESSION_TARGET}, [_WORKFLOWS]),
+        ({_GITHUB: _EXPRESSION_JOINED}, [_WORKFLOWS]),
         ({PROVING_WORKFLOW: PROOF_JOBS["github"], ".github/workflows/weekly.yml": _UNPROVEN}, []),
         ({_GITLAB: _JOB.replace("--json", "--gate lint --json")}, [_GITLAB]),
         ({_GITLAB: _JOB.replace("--json", "--gate=lint --json")}, [_GITLAB]),
@@ -126,6 +135,7 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
             [],
         ),
         ({_GITLAB: "verify:\n  script: ethos prove --execute --full >\n"}, [_GITLAB]),
+        ({_GITLAB: "verify:\n  script: ethos 2>&1 prove --host --execute --full --json\n"}, []),
         ({_GITLAB: "verify:\n  script: ethos prove --execute --full > > report.json\n"}, [_GITLAB]),
         ({_GITLAB: "verify:\n  script: ['> >out ethos prove --execute --full']\n"}, [_GITLAB]),
         ({_GITHUB: f"{_RUN}{_TWO_EXPRESSIONS}\n"}, [_WORKFLOWS]),
@@ -137,6 +147,10 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
     ids=[
         "both-forges",
         "github-without",
+        "github-proves-gitlab-not",
+        "gitlab-proves-github-not",
+        "expression-as-target",
+        "expression-joined-to-redirection",
         "either-file",
         "focused",
         "focused-valued",
@@ -185,6 +199,7 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         "invocation-target",
         "redirection-before-invocation",
         "trailing-redirection",
+        "redirection-inside-invocation",
         "redirection-then-redirection",
         "redirection-to-redirection",
         "two-expressions",

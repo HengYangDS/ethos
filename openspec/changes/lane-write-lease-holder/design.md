@@ -140,7 +140,10 @@ an accepted authorization admits; a missing binding is the rebind preview when
 the Lease's label names the caller's own session, and a takeover otherwise,
 because a rebind admits nobody else (D5). The lease operations, reacquire,
 merge, the accepted release, the retirement recovery and the current authority
-take their next step from it. Where the platform's process table
+take their next step from it. A Lease that cannot be read names no step, so a
+surface reporting a refusal keeps its own; the retirement recovery names the
+lane's status for an identity gap that has no step, rather than the recovery it
+refused. Where the platform's process table
 cannot be read at all, a bound Lease is refused
 (`lease_identity_unavailable:<branch>`) rather than decided on its label, so a
 reader failure never weakens a binding. The MCP server's self-actor guard

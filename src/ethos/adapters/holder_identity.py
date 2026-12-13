@@ -280,9 +280,10 @@ def lease_identity_gaps(
 ) -> tuple[str, ...]:
     """Return who-may-write gaps against an observed Lease, or the declared self without one.
 
-    A Lease whose row reads, live or expired, is compared with the caller as `holder_gaps` does.
-    An absent or unreadable Lease names no generation whose binding could be compared, and its
-    state gap refuses the lane; the caller must still be the holder its request declares.
+    A Lease whose row reads, live or expired, is compared with this process's declared actor and
+    lineage as `holder_gaps` does; the request's own ref is a coordinate its caller compares with
+    the Lease. An absent or unreadable Lease names no generation whose binding could be compared,
+    and its state gap refuses the lane; the caller must still be the holder its request declares.
     """
     if lease.get("lease_state") in {"valid", "expired"}:
         return holder_gaps(lease, branch=branch)

@@ -1,15 +1,16 @@
 """Expose handoff context, lease and holder failures without losing their causes."""
 
 import sqlite3
-from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
+from tests.support.lifecycle_cases import bound_observation
 from tests.support.lifecycle_cases import observe_session
 
 if TYPE_CHECKING:
@@ -125,15 +126,12 @@ def _unknown_lease(_database: Path, branch: str) -> LeaseObservation:
     return LeaseObservation("unknown", branch)
 
 
-def _foreign_bound_lease(_database: Path, _branch: str) -> SimpleNamespace:
-    record = {
-        "lane_ref": "work/example",
-        "holder_ref": "agent:claude:session:mine",
-        "holder_binding": {"runtime": "claude", "session_id": "other"},
-    }
-    return SimpleNamespace(state="valid", record=lambda: record)
+def _foreign_bound_lease(_database: Path, branch: str) -> LeaseObservation:
+    """Return the target's Lease bound to another session, as the store projects it."""
+    return bound_observation(branch=branch, holder="agent:claude:session:mine", session_id="other")
 
 
+@pytest.mark.parametrize("apply", [False, True])
 @pytest.mark.parametrize(
     ("observe", "gap"),
     [
@@ -142,29 +140,52 @@ def _foreign_bound_lease(_database: Path, _branch: str) -> SimpleNamespace:
         (_unreadable_state, "handoff_import_lease_unknown"),
     ],
 )
-def test_import_preview_names_the_destination_lease_the_apply_refuses(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, observe: object, gap: str
+def test_an_import_names_the_destination_lease_it_cannot_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, observe: object, gap: str, *, apply: bool
 ) -> None:
-    """A preview refuses as the apply would: a foreign binding, an unread Lease, an unread store."""
+    """Preview and apply refuse alike: a foreign binding, an unread Lease, an unread store."""
     holder = "agent:claude:session:mine"
     package = tmp_path / "package"
     package.mkdir()
     monkeypatch.setenv("ETHOS_ACTOR", holder)
     observe_session(monkeypatch, "mine")
     _verified_package(monkeypatch, tmp_path, holder)
-    monkeypatch.setattr(transfer, "observe_lease", observe)
+    monkeypatch.setattr(destination_import, "observe_lease", observe)
+    monkeypatch.setattr(
+        transfer, "apply_handoff_import", lambda **_kwargs: pytest.fail("effect must not run")
+    )
 
     report = transfer.import_cross_host_handoff(
         CrossHostHandoffImportRequest(
             root=tmp_path.as_posix(),
             package=package.as_posix(),
             target_holder_ref=holder,
-            apply=False,
+            apply=apply,
         )
     )
 
     assert report["verdict"] == "block"
     assert report["required_gaps"] == [gap]
+
+
+def test_the_apply_reads_an_unreadable_store_as_the_preview_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The apply's own read refuses an unreadable store with the preview's gap, before effects."""
+    monkeypatch.setattr(destination_import, "observe_lease", _unreadable_state)
+    monkeypatch.setattr(destination_import, "state_database", lambda _root: tmp_path / "s.sqlite")
+    monkeypatch.setattr(
+        destination_import, "import_objects", lambda *_a: pytest.fail("effect must not run")
+    )
+    manifest = {"source_lane_ref": "work/example", "source_head": "a" * 40}
+
+    with pytest.raises(ValueError, match=r"^handoff_import_lease_unknown$"):
+        destination_import.apply_handoff_import(
+            destination=tmp_path,
+            package=tmp_path / "package",
+            manifest=manifest,
+            target_holder_ref="agent:claude:session:mine",
+        )
 
 
 def test_export_reports_each_invalid_holder_identity(
@@ -243,7 +264,9 @@ def _verified_package(
         transfer.handoff_package, "verified_handoff_manifest", lambda **_kwargs: (manifest, [])
     )
     # The destination holds no Lease for the lane yet, as a first import finds it.
-    monkeypatch.setattr(transfer, "state_database", lambda _root: root / "state.sqlite")
+    monkeypatch.setattr(destination_import, "state_database", lambda _root: root / "state.sqlite")
     monkeypatch.setattr(
-        transfer, "observe_lease", lambda _database, branch: LeaseObservation("missing", branch)
+        destination_import,
+        "observe_lease",
+        lambda _database, branch: LeaseObservation("missing", branch),
     )

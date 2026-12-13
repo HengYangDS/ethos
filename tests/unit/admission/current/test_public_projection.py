@@ -1,12 +1,15 @@
 """Public surfaces preserve current authority before downstream repair actions."""
 
 import shlex
+import sqlite3
 from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.admission.current.authority as authority_module
 import ethos.adapters.mutation.lane_lifecycle.merge as merge
 from ethos.adapters.actor import TAKEOVER_STEP
+from ethos.adapters.admission.current.authority import identity_recovery
 from ethos.adapters.admission.current.authority import resolve_current_authority
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
@@ -15,7 +18,6 @@ from ethos.application.inspection import inspect_repository
 from ethos.application.invocation import ACTOR_INPUT
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.operations.catalog import COMMANDS
-from ethos.contracts.outcome import refuse
 from ethos.result import EthosResult
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
@@ -119,6 +121,12 @@ def test_public_surfaces_preserve_one_current_authority_recovery(
     # The handoff that a mismatch names is live: its preview admits the generation it carries.
     if gap.startswith("lease_holder_mismatch:"):
         assert run_ethos(*handoff, cwd=lane)["verdict"] == "pass"
+        # A merge refused on the same Lease names the same step, from its own refusal.
+        merged = merge.merge_work_lane(root=lane)
+        assert (merged["required_gaps"][0], merged["next_action"]) == (
+            gap,
+            shlex.join(("ethos", *handoff)),
+        )
 
 
 @pytest.mark.parametrize("missing", [{"generation": 0}, {"expires_at": ""}])
@@ -191,12 +199,11 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
         "lease_holder_mismatch:work/feature",
         "lease_binding_mismatch:work/feature",
     )
-    assert shlex.split(authority.recovery(tmp_path)[0])[:4] == [
-        "ethos",
-        "lane",
-        "handoff",
-        "transfer",
-    ]
+    handoff = ("ethos", "lane", "handoff", "transfer", "--generation", "2")
+    handoff += ("--expires-at", "2099-01-01T00:00:00Z", "--branch", "work/feature")
+    handoff += ("--holder-ref", _HOLDER, "--target-holder-ref", "agent:test:case:other")
+    handoff += ("--root", str(tmp_path), "--json")
+    assert authority.recovery(tmp_path) == (shlex.join(handoff), True)
     # A Lease bound to another session names the decision a takeover needs, never a handoff.
     lease["holder_ref"] = "agent:test:case:other"
     authority = resolve_current_authority(
@@ -210,16 +217,18 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     assert authority.recovery(tmp_path) == (TAKEOVER_STEP, True)
 
 
-def test_a_refused_merge_reports_every_identity_gap_and_its_step(
+def test_an_unreadable_state_store_names_no_identity_step(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A merge refused on who may write the lane names every gap and the step every write names."""
+    """A refusal already decided keeps the surface's own step when the Lease cannot be read."""
+
+    def unreadable(_root: Path) -> dict[str, object]:
+        message = "database disk image is malformed"
+        raise sqlite3.Error(message)
+
+    monkeypatch.setattr(authority_module, "leases_by_branch", unreadable)
     gaps = ("lease_holder_mismatch:work/feature", "lease_binding_missing:work/feature")
-    monkeypatch.setattr(merge, "observe_merge", lambda _root: refuse(*gaps))
-    monkeypatch.setattr(merge, "identity_recovery", lambda _root, seen: f"step for {len(seen)}")
-    report = merge.merge_work_lane(root=tmp_path)
-    assert (report["verdict"], report["required_gaps"]) == ("block", list(gaps))
-    assert report["next_action"] == "step for 2"
+    assert identity_recovery(tmp_path, gaps) == ""
 
 
 def test_the_actor_a_step_asks_for_is_supplied_by_its_flag(

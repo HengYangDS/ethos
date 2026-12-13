@@ -14,7 +14,9 @@ judges whether the record's evidence shows the glue is necessary.
 
 import posixpath
 import re
+import shlex
 import tomllib
+from itertools import takewhile
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 
@@ -54,6 +56,8 @@ _RECORD_FIELDS = (
     "evidence",
 )
 _DIGEST = re.compile(r"[0-9a-f]{64}")
+# A word that redirects a command's input or output, which ends its arguments.
+_REDIRECT = re.compile(r"\d*(?:[<>]|&>)")
 # The sessions that one command of a line asks nox for, the task runner behind the paradigm's
 # Python runner entry: the whole names after its session flag, up to the first word that is not
 # one. A name that ends in a Forge expression or stands in quotes is not a name and is not read.
@@ -131,22 +135,40 @@ def ci_steps(forge: str, path: str, text: str, *, strict: bool = False) -> list[
     A file that cannot be parsed, or that holds no mapping for its Forge's reader, holds no
     step; a `strict` reader is told so by an error that names the place of a parse failure.
     """
-    reader = _STEP_READERS.get(forge)
+    document = _pipeline_mapping(forge, path, text, strict=strict)
+    return list(_STEP_READERS[forge](path, document)) if document else []
+
+
+def _pipeline_mapping(forge: str, path: str, text: str, *, strict: bool) -> dict[object, object]:
+    """Parse one Forge's pipeline file into its mapping, the document after any GitLab header.
+
+    A GitLab file may open with a `spec:` header document. A file that cannot be parsed, or that
+    holds no mapping for its Forge's reader, holds nothing; a `strict` reader is told so by an
+    error that names the place of a parse failure.
+    """
     try:
-        document = yaml.load(text, Loader=_ForgeLoader)
+        documents = list(yaml.load_all(text, Loader=_ForgeLoader))
     except yaml.YAMLError as error:
         if strict:
             mark = getattr(error, "problem_mark", None)
             place = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
             message = f"the pipeline file {path} cannot be parsed{place}"
             raise ValueError(message) from error
-        return []
-    if reader is None or not isinstance(document, dict):
+        return {}
+    if forge == "gitlab" and len(documents) == 2 and _header(documents[0]):
+        documents = documents[1:]
+    document = documents[0] if len(documents) == 1 else None
+    if forge not in _STEP_READERS or not isinstance(document, dict):
         if strict:
             message = f"the pipeline file {path} cannot be read as a {forge} pipeline"
             raise ValueError(message)
-        return []
-    return list(reader(path, document))
+        return {}
+    return document
+
+
+def _header(document: object) -> bool:
+    """Whether a GitLab document is the `spec:` header that may open a pipeline file."""
+    return isinstance(document, dict) and list(document) == ["spec"]
 
 
 def runner_sessions(command: str) -> set[str]:
@@ -212,41 +234,63 @@ def _job_commands(forge: str, path: str, text: str) -> list[str]:
     """Return what the jobs of one pipeline file run: GitHub `run` steps, GitLab job scripts."""
     if forge != "gitlab":
         return [step.command for step in ci_steps(forge, path, text)]
-    try:
-        document = yaml.load(text, Loader=_ForgeLoader)
-    except yaml.YAMLError:
-        return []
-    jobs = document if isinstance(document, dict) else {}
+    jobs = _pipeline_mapping(forge, path, text, strict=False)
     templates = [job for job in jobs if str(job).startswith(".") or job == "default"]
-    return [line for job in jobs if job not in templates for line in _script(jobs, job, set())]
+    return [
+        line for job in jobs if job not in templates for line in _script(jobs, job, set()) or ()
+    ]
 
 
-def _script(jobs: Mapping[object, object], job: object, seen: set[object]) -> list[str]:
-    """Return a GitLab job's `script`: its own, else the last one it inherits through `extends`."""
+def _script(jobs: Mapping[object, object], job: object, seen: set[object]) -> list[str] | None:
+    """Return a GitLab job's `script`: its own, else the last parent's that declares one.
+
+    None says the job and its parents declare none. A parent the file does not hold, such as one
+    an `include:` file defines, or a cycle, is a `script` this reader cannot read: it ends the
+    search with none read, so no earlier parent's `script` stands in for it.
+    """
     body = jobs.get(job)
     if not isinstance(body, dict) or job in seen:
         return []
     if "script" in body:
         return _strings(body["script"])
-    parents = reversed(_strings(body.get("extends")))
-    inherited = (_script(jobs, parent, {*seen, job}) for parent in parents)
-    return next((script for script in inherited if script), [])
+    for parent in reversed(_strings(body.get("extends"))):
+        script = _script(jobs, parent, {*seen, job})
+        if script is not None:
+            return script
+    return None
+
+
+def _entries(value: object) -> list[object]:
+    """Read a GitLab key that holds one entry or a list of them."""
+    return [value] if isinstance(value, str) else value if isinstance(value, list) else []
 
 
 def _strings(value: object) -> list[str]:
-    """Read a GitLab key that holds one string or a list of them; any other entry is no string."""
-    listed = [value] if isinstance(value, str) else value if isinstance(value, list) else []
-    return [entry for entry in listed if isinstance(entry, str)]
+    """Read the string entries of a GitLab key; any other entry is no string."""
+    return [entry for entry in _entries(value) if isinstance(entry, str)]
 
 
 def _proves(proof: PipelineProof, command: str) -> bool:
-    """Whether one command runs an invocation with every required flag and no refused one."""
-    names = "|".join(re.escape(invocation) for invocation in proof.invocations)
-    invoked = re.compile(rf"(?<![\w.-])(?:{names})(?![\w.-])([^\n;&|]*)")
-    for arguments in invoked.findall(command.replace("\\\n", " ")):
-        flags = {word.partition("=")[0] for word in arguments.split()}
-        if set(proof.required) <= flags and not flags & set(proof.refused):
-            return True
+    """Whether one command runs the full proof, read as the shell splits its words.
+
+    The command is one, not a shell program: a chain such as `|| true` could hide its result. One
+    of the invocations follows, then every required flag and no other word than an accepted flag
+    up to any redirection, so `--gate`, `--scope` or `--full=false` makes it another command.
+    """
+    if inline_shell(command):
+        return False
+    try:
+        words = shlex.split(command.replace("\\\n", " "), comments=True)
+    except ValueError:
+        return False
+    flags = {*proof.required, *proof.accepted}
+    for invocation in (entry.split(" ") for entry in proof.invocations):
+        for start in range(len(words) - len(invocation) + 1):
+            if words[start : start + len(invocation)] == invocation:
+                after = words[start + len(invocation) :]
+                given = set(takewhile(lambda word: not _REDIRECT.match(word), after))
+                if set(proof.required) <= given <= flags:
+                    return True
     return False
 
 
@@ -444,15 +488,7 @@ def _gitlab_steps(path: str, document: dict[object, object]) -> Iterator[CiStep]
         if not isinstance(body, dict):
             continue
         for key in _GITLAB_STEPS:
-            entries = body.get(key)
-            listed: list[object] = (
-                [entries]
-                if isinstance(entries, str)
-                else entries
-                if isinstance(entries, list)
-                else []
-            )
-            for index, entry in enumerate(listed):
+            for index, entry in enumerate(_entries(body.get(key))):
                 if isinstance(entry, str):
                     yield CiStep(f"{path}:{job}.{key}[{index}]", str(job), entry)
 

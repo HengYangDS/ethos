@@ -545,14 +545,15 @@ platforms = ["darwin", "linux"]
 leaving_platforms = ["windows"]
 
 # Each Forge a repository runs CI on has a job that runs ETHOS's full proof (`pipeline-proof`): a
-# GitHub `run` step, or a GitLab job's `script`, its own or the one it inherits through `extends`,
-# whose command runs one of the invocations with every required flag and no refused one. A key
-# that starts with `.`, and `default`, are templates, not jobs. The common verification model
-# generates the job.
+# GitHub `run` step, or a GitLab job's `script` line, its own or the one it inherits through
+# `extends`, that is one command, not a shell program, and runs one of the invocations with every
+# required flag and no other word than an accepted flag before any redirection. Any other word,
+# such as `--gate`, `--scope` or `--full=false`, makes it another command. A key that starts with
+# `.`, and `default`, are templates, not jobs. The common verification model generates the job.
 [pipelines.proof]
 invocations = ["ethos prove", "-m ethos.cli prove"]
 required = ["--execute", "--full"]
-refused = ["--gate", "--readiness"]
+accepted = ["--host", "--json"]
 
 # The commit subject grammar and signature every governed repository shares. A
 # repository may restrict scopes to a declared list; the type set does not vary, and

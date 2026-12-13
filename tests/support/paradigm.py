@@ -33,9 +33,13 @@ MIT_GRANT = (
     "OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER "
     "DEALINGS IN THE SOFTWARE.\n"
 )
-# ETHOS's full proof as the common verification model runs it, and the conforming repository's
-# one CI file: a GitHub job that runs it.
+# ETHOS's full proof as the common verification model runs it, a job of each Forge that runs it,
+# and the conforming repository's one CI file: the GitHub job.
 PROOF_STEP = "mise exec --locked -- ethos prove --host --execute --full --json"
+PROOF_JOBS = {
+    "github": f"jobs:\n  verify:\n    steps:\n      - run: {PROOF_STEP}\n",
+    "gitlab": f"verify:\n  script:\n    - {PROOF_STEP}\n",
+}
 PROVING_WORKFLOW = ".github/workflows/verification.yml"
 LINKED_README = "# Sample\n\nReleased under the [MIT License](LICENSE).\n"
 CONFORMING = {
@@ -69,7 +73,7 @@ CONFORMING = {
     ".config/mise/mise.lock": "",
     ".config/npm/npmrc": "",
     ".config/ci/pipeline.cue": "",
-    PROVING_WORKFLOW: f"jobs:\n  verify:\n    steps:\n      - run: {PROOF_STEP}\n",
+    PROVING_WORKFLOW: PROOF_JOBS["github"],
     ".config/checks/ruff/ruff.toml": 'line-length = 100\ntarget-version = "py312"\n',
     ".config/checks/prettier/prettier.toml": 'printWidth = 100\nproseWrap = "preserve"\n',
     ".config/checks/taplo/taplo.toml": "[formatting]\ncolumn_width = 100\n",

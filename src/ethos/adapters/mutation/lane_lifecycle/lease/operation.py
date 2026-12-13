@@ -18,6 +18,7 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_o
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
+from ethos.contracts.outcome import refused_gaps
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
@@ -48,13 +49,25 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
         else "pass"
     )
     lease: dict[str, object] = {}
+    diagnostics: list[dict[str, str]] = []
     if request.apply and verdict == "pass":
         try:
-            lease = apply_lease_operation(
-                state_database(repo), request=request, binding=minted_binding()
-            )
-        except (sqlite3.Error, ValueError) as error:
-            verdict, gaps = "block", (str(error),)
+            binding = minted_binding()
+        except (OSError, ValueError) as error:
+            # A caller whose identity cannot be read is a refusal with its registered gap.
+            verdict, gaps = "block", (f"lease_identity_unavailable:{request.branch}",)
+            diagnostics = [{"kind": "identity_unreadable", "message": type(error).__name__}]
+        else:
+            try:
+                lease = apply_lease_operation(
+                    state_database(repo), request=request, binding=binding
+                )
+            except sqlite3.Error:
+                # A store that cannot take the write is named by a registered code; its own
+                # message names no code and may carry a path.
+                verdict, gaps = "block", (f"lease_store_unavailable:{request.branch}",)
+            except ValueError as error:
+                verdict, gaps = "block", refused_gaps(error)
     state = (
         operation[0]
         if operation is not None and request.apply and verdict == "pass"
@@ -99,6 +112,7 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
         "branch": request.branch,
         "lease": lease,
         "required_gaps": list(gaps),
+        **({"diagnostics": diagnostics} if diagnostics else {}),
         "mutation": mutation_envelope(
             command=f"lane-lease-{request.operation}",
             apply=request.apply,

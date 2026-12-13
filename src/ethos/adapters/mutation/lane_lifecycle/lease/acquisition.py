@@ -285,18 +285,22 @@ def _refusal(
     gaps = list(refused_gaps(error))
     if str(error).startswith("state_schema_"):
         continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
+    identity = identity_gaps_of(gaps)
     step = identity_step(
-        identity_gaps_of(gaps),
+        identity,
         root=root,
         branch=coordinates.get("branch", ""),
         lease=existing,
         actor=holder_ref,
     )
+    # An identity refusal never names the command that just failed: repeating it as the same
+    # caller refuses again. Where no identity step can be named, the caller reads the lane.
+    status = shlex.join(("ethos", "status", "--root", str(root), "--json"))
     return {
         "verdict": "block" if isinstance(error, ValueError) else "unknown",
         "state": "partial_transition" if committed else "blocked",
         "lease": lease if committed else {},
         "coordinates": coordinates,
         "required_gaps": gaps,
-        "next_action": step or continuation,
+        "next_action": step or (status if identity else continuation),
     }

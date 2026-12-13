@@ -76,7 +76,7 @@ def rebind_lease(
         message = "lease_apply_required:rebind"
         raise ValueError(message)
     if binding is None:
-        message = "lease_binding_unavailable"
+        message = f"lease_binding_unavailable:{request.branch}"
         raise ValueError(message)
     with closing(sqlite3.connect(db_path)) as connection:
         connection.execute("pragma foreign_keys = on")

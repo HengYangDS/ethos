@@ -1,5 +1,6 @@
 """Git effects for Work Lane landing and accepted-root closeout."""
 
+import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import NamedTuple
@@ -288,7 +289,12 @@ def _candidate_plan(
     ):
         return _blocked(policy, current_head, gaps, path=candidate_path.as_posix())
     branch = current_branch(root)
-    lease = leases_by_branch(root).get(branch, {})
+    try:
+        lease = leases_by_branch(root).get(branch, {})
+    except OSError, RuntimeError, sqlite3.Error, ValueError:
+        return _blocked(
+            policy, current_head, ("state_store_unreadable",), path=candidate_path.as_posix()
+        )
     # The authority is the encoding of the exact source that the admitted proof carries.
     authority = next(
         (
@@ -399,9 +405,9 @@ def _candidate_cas(
     issuer = process_issuer()
     try:
         return execute_git_effect(root, plan, issuer=issuer), None, "", 1
-    except ProcessExecutionError:
-        raise
-    except ValueError as error:
+    except (ProcessExecutionError, ValueError) as error:
+        # A rejected compare-and-swap arrives as either a Git execution error or a refusal; any
+        # other failure observed nothing this retry can act on and is the caller's to see.
         if str(error) not in {"git_effect_cas_mismatch", "git_effect_cas_rejected"}:
             raise
         observed = run_git(root, "rev-parse", policy.candidate_branch, check=False).stdout.strip()
@@ -409,9 +415,7 @@ def _candidate_cas(
             return None, (("candidate_cas_stale",), str(error)), observed, 1
         try:
             return execute_git_effect(root, plan, issuer=issuer), None, observed, 2
-        except ProcessExecutionError:
-            raise
-        except ValueError as retry_error:
+        except (ProcessExecutionError, ValueError) as retry_error:
             if str(retry_error) in {"git_effect_cas_mismatch", "git_effect_cas_rejected"}:
                 current = run_git(
                     root, "rev-parse", policy.candidate_branch, check=False

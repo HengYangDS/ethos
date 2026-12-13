@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import cast
 
-from ethos.adapters.holder_identity import declared_identity_gap
 from ethos.adapters.holder_identity import holder_gaps
+from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
@@ -198,13 +198,19 @@ def _require_base(repo: Path, base: str | None) -> None:
 
 
 def _identity_gaps(branch: str, holder_ref: str, observation: LeaseObservation) -> tuple[str, ...]:
-    """Return the gaps that keep the caller from starting or re-entering the lane as the ref."""
-    gaps = [gap] if (gap := declared_identity_gap(holder_ref)) else []
+    """Return the gaps that keep the caller from starting or re-entering the lane as the ref.
+
+    The ref must name this process whatever the Lease's state. A Lease in state valid or expired
+    is then decided by its holder (design D3), and a missing one records no binding to compare,
+    so the caller is held to the ref it declares; an expired Lease also names its own state, so
+    the caller reads why the lane cannot be entered rather than only who it belongs to.
+    """
+    gaps = list(self_identity_gaps(holder_ref, branch))
     if observation.state in {"valid", "expired"}:
-        # Every gap the observation carries is named beside the contradiction, so the step and
-        # the state a caller reads are decided from the whole set.
         gaps.extend(holder_gaps(observation.record(), branch=branch, actor=holder_ref))
-    return tuple(gaps)
+    if observation.state == "expired":
+        gaps.append(f"work_lane_lease_expired:{branch}")
+    return tuple(dict.fromkeys(gaps))
 
 
 def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object], bool]:

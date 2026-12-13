@@ -304,7 +304,7 @@ def _assert_source_revoked(
     ("drift", "actor", "gap"),
     [
         ("generation", SOURCE_HOLDER, "lease_generation_stale"),
-        ("holder", "agent:test:case:other", "lease_holder_mismatch"),
+        ("holder", "agent:test:case:other", "lease_holder_mismatch:work/handoff"),
     ],
 )
 def test_handoff_source_revoke_rejects_live_lease_drift(

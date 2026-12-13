@@ -177,8 +177,25 @@ def _authority_gaps(
 def observe_current_authority(
     *, root: Path, branch: str, actor: str, required: bool, head_source: str = "head"
 ) -> CurrentAuthority:
-    """Read the minimal Lease and fresh Git coordinates once."""
-    lease = leases_by_branch(root).get(branch, {}) if required else {}
+    """Read the minimal Lease and fresh Git coordinates once.
+
+    A state store that cannot be read names one registered code: the store's own message names
+    no code, and it is raised inside a reader that every write path shares.
+    """
+    try:
+        lease = leases_by_branch(root).get(branch, {}) if required else {}
+    except OSError, RuntimeError, sqlite3.Error, ValueError:
+        return CurrentAuthority(
+            "block",
+            "state_store_unreadable",
+            branch,
+            actor,
+            {},
+            "",
+            "",
+            head_source=head_source,
+            required=required,
+        )
     head = git_stdout(root, "rev-parse", "HEAD")
     binding = (
         git_stdout(root, "rev-parse", "--verify", f"refs/heads/{branch}")

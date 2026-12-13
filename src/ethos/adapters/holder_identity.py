@@ -350,9 +350,17 @@ def identity_step(
         return handoff_step(root, branch, lease, actor) if root is not None else ""
     if "lease_binding_mismatch" in codes:
         return TAKEOVER_STEP
+    observed = holder_identity() if identity is None else identity
+    if "lease_holder_ref_contradicts_derived_identity" in codes:
+        own = f"agent:{observed.runtime}:session:{observed.session_id}"
+        return f"the declared ref names another session: this caller's own ref is {own}"
+    if "lease_identity_unavailable" in codes:
+        return (
+            "the caller's own identity cannot be read from this process: run the command "
+            "from the session whose marker this install reads, then retry"
+        )
     if "lease_binding_missing" not in codes:
         return ""
-    observed = holder_identity() if identity is None else identity
     if names_own_session(str(lease.get("holder_ref") or ""), observed):
         return rebind_step(root, branch, lease)
     return TAKEOVER_STEP

@@ -144,6 +144,30 @@ def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
     return _current_lease("lane lease rebind", root, request)
 
 
+# The registered refusals a semantic parse raises as a plain ValueError carry no shape to read.
+_SEMANTIC_GAPS = frozenset(
+    {"semantic_json_noncanonical", "semantic_json_value_invalid", "semantic_object_key_duplicate"}
+)
+
+
+def _parse_cause(error: ValueError) -> str:
+    """Name a parse refusal by its registered code, by its first shape error, or by its class.
+
+    A semantic refusal states its code as its whole message, and that code is what the reader
+    acts on. A shape error names its position; an extra key is the one position that holds an
+    input key, so it is reported without one.
+    """
+    read = getattr(error, "errors", None)
+    found = read() if callable(read) else []
+    if not found:
+        message = str(error).strip()
+        return message if message in _SEMANTIC_GAPS else type(error).__name__
+    first = found[0]
+    kind = str(first.get("type") or type(error).__name__)
+    location = ".".join(str(part) for part in (first.get("loc") or ()))
+    return kind + (f" at {location}" if location and kind != "extra_forbidden" else "")
+
+
 def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
     """Apply one accepted exact-CAS Lease takeover under the Attestation that authorizes it."""
     try:
@@ -159,13 +183,7 @@ def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
         if unreadable:
             cause = os_error_gap("lease_takeover_authorization_unaccepted", error)
         else:
-            read = getattr(error, "errors", None)
-            found = read() if callable(read) else []
-            first = found[0] if found else {}
-            location = ".".join(str(part) for part in (first.get("loc") or ()))
-            cause = str(first.get("type") or type(error).__name__) + (
-                f" at {location}" if location else ""
-            )
+            cause = _parse_cause(error)
         refusal = {
             "verdict": "block",
             "state": "blocked",

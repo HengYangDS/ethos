@@ -73,7 +73,10 @@ def export_cross_host_handoff(request: CrossHostHandoffExportRequest) -> dict[st
         (status.get("branch") == request.branch, "lane_branch_mismatch"),
         (lease.get("lease_state") == "valid", _lease_state_gap(request.branch, lease)),
         (head == request.expect_head, "expect_head_mismatch"),
-        (str(lease.get("holder_ref") or "") == request.holder_ref, "lease_holder_mismatch"),
+        (
+            str(lease.get("holder_ref") or "") == request.holder_ref,
+            f"lease_holder_mismatch:{request.branch}",
+        ),
         (
             integer_value(lease.get("generation")) == request.generation
             and str(lease.get("expires_at") or "") == request.expires_at,
@@ -322,7 +325,11 @@ def _live_source_checks(
     identity = lease_identity_gaps(lease, declared_ref=request.holder_ref, branch=branch)
     present = str(lease.get("lease_state") or "missing") != "missing"
     comparisons = (
-        (str(lease.get("holder_ref") or ""), request.holder_ref, "lease_holder_mismatch"),
+        (
+            str(lease.get("holder_ref") or ""),
+            request.holder_ref,
+            f"lease_holder_mismatch:{branch}",
+        ),
         (integer_value(lease.get("generation")), request.generation, "lease_generation_stale"),
         (str(lease.get("expires_at") or ""), request.expires_at, "lease_generation_stale"),
     )

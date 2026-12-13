@@ -66,6 +66,7 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
     verdict = lease_verdict(gaps)
     lease: dict[str, object] = observed if recovered else {}
     attestation: Attestation | None = None
+    diagnostics: list[dict[str, str]] = []
     if request.apply and verdict == "pass":
         before = {
             **expected,
@@ -88,6 +89,15 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
                 if isinstance(error, ValueError)
                 else [f"lease_takeover_store_unavailable:{request.branch}"],
             )
+            if isinstance(error, sqlite3.Error):
+                diagnostics = [
+                    {
+                        "kind": "store_unavailable",
+                        "message": str(
+                            getattr(error, "sqlite_errorname", "") or type(error).__name__
+                        ),
+                    }
+                ]
         else:
             after = {
                 "branch": request.branch,
@@ -130,6 +140,7 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
         "lease": lease,
         "attestation": attestation.model_dump(mode="json") if attestation else {},
         "required_gaps": gaps,
+        **({"diagnostics": diagnostics} if diagnostics else {}),
     }
 
 

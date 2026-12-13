@@ -12,6 +12,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Changed
+
+- A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a
+  fenced code block that follows a paragraph, and the list rule of `markdown-lint` and
+  `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails
+  one side or the other. The entry names the condition, what was reproduced with Prettier 3.10.2
+  and the workaround; the repair waits for the shared rules' owner.
+
 ## [0.2.0-beta.15] - 2026-12-13
 
 ### Removed

@@ -88,6 +88,7 @@ coming back to the owner.
 The session that builds the product decided the step on 2026-12-13 under the owner's delegation of
 2026-11-25 and the order of 2026-11-26. Measurements: the source-budget readings of 2026-12-13 at
 `9eab17bf2`, `2721e65c2` and `ab4d33c86`; the reading of the lane's added tests; and the scan of
-the suite at `2721e65c2`. The design of the `test-budget-step-125` Change states each figure. Revisit
-when the tests reach 123,000, when 0.2.0 is tagged, or when the 0.3.0 reduction lands, whichever
-comes first. That review starts from the readings above and from the cleanup's own results.
+the suite at `2721e65c2`. The design of the `test-budget-step-125` Change states each figure.
+Revisit when the tests reach 123,000, when 0.2.0 is tagged, or when the 0.3.0 reduction lands,
+whichever comes first. That review starts from the readings above and from the cleanup's own
+results.

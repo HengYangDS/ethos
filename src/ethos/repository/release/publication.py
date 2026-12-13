@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 from typing import cast
 
+from ethos.contracts.branch.roles import ISSUE_DATA_REF
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
+from ethos.contracts.branch.roles import ROLE_ISSUE_DATA
 from ethos.contracts.branch.roles import ROLE_OTHER
 from ethos.contracts.branch.roles import ROLE_RELEASE_ROOT
 from ethos.contracts.branch.roles import BranchRolePolicy
@@ -69,6 +71,8 @@ def publication_ref_role(
             return "tag", ROLE_RELEASE_PUBLICATION, True
         allowed = any(fnmatchcase(tag, pattern) for pattern in transport_tags)
         return "tag", _TRANSPORT_PUBLICATION if allowed else ROLE_OTHER, allowed
+    if ISSUE_DATA_REF.fullmatch(target_ref):
+        return "issue_data", ROLE_ISSUE_DATA, False
     return "unknown", ROLE_OTHER, False
 
 

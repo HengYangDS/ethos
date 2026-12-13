@@ -4,105 +4,139 @@
 
 See proposal.md, Why. The owner chose git-bug 0.12.0 on 2026-12-09 after a local trial and a test
 on both Forges (`build/runtime/work/beta-13/drafts/known-defect-carrier/research-20261209/`); the
-committee's carrier design for governed repositories is
+committee's carrier design is
 `build/runtime/work/beta-14/drafts/native-depth-20261209/b3-issue-carrier-admission.md`, which this
-Change narrows to the push admission.
+Change narrows to the push admission. A cold reader's trace of the code (2026-12-14) corrected the
+first draft of this design; the facts below are from that trace and from git-bug 0.12.0's source.
 
-What git-bug writes, read from a scratch repository on 2026-12-14: one ref per issue under
-`refs/bugs/<64-hex>` and one per author under `refs/identities/<64-hex>`; each points to a chain of
-unsigned commits with an empty message, the first with no parent, whose trees hold only operation
-blobs (`ops`, `version-4`, `create-clock-<n>`, `edit-clock-<n>`). These objects are the carrier's
-operation log, not repository history: no branch reaches them, and no Change owns them.
+What git-bug writes (`entity/dag/operation_pack.go`, `entities/identity/identity.go` at `v0.12.0`):
 
-What ETHOS does with them today:
+- One ref per issue, `refs/bugs/<id>`, and one per author, `refs/identities/<id>`; an id is the
+  SHA-256 of the first operation data, 64 lowercase hex.
+- An issue's commit tree holds the blobs `ops`, `version-<n>`, `edit-clock-<n>` and, on creation,
+  `create-clock-<n>`, and a tree `extra` of blobs when an operation carries files. An author's
+  commit tree holds the one blob `version`; git-bug's own reader rejects any other identity tree.
+- Commits have an empty message and are signed only when the author has a signing key; no branch
+  reaches them, and no Change owns them.
 
-- `publication_ref_role` resolves branches and tags and returns `("unknown", "other", False)` for
-  any other ref.
-- Both push entries, `push_admission_report` (the `pre-push` hook, and ETHOS's own publication
-  for each target) and `ref_update_admission_report` (the `ethos hook ref-update` command), run the
-  commit-range admission on the pushed objects and then the ref judgement; a pushed issue ref is
-  refused twice, for its unknown role and for commits that carry no signature, no baseline and no
-  Change.
-- A deletion goes to the proposal retirement, which refuses any ref that is not a proposal.
-- `git-bug push` never meets either entry: its transport does not run the hook (trial, 15:2x).
-- The `reference-transaction` hook governs `refs/heads/*` and `refs/tags/*` only, so local writes
-  of the carrier already pass.
+What ETHOS does with a plain `git push` of them today:
+
+- `publication_ref_role` returns `("unknown", "other", False)` for any ref outside branches and
+  tags.
+- `push_admission_report` (the `pre-push` hook, and ETHOS's publication for each target) sends a
+  deletion to the proposal retirement, which admits only proposals and legacy role refs; otherwise
+  it judges the ref, then the commit range, then the ref again. A creation is refused for its
+  unknown role and for its missing baseline.
+- `ref_update_admission_report` (the `ethos hook ref-update` command) treats a deletion as a range
+  with no commits and reads its policy at the remote head; its caller reads the report's `role`,
+  `policy_ref`, `proposed_commit` and `next_action`.
+- "A push refuses the protected peer identity it adds" scans the commits a push adds, under the mode
+  of the trusted commit's profile.
+- `git-bug push` meets neither entry: its transport does not run the hook. The
+  `reference-transaction` hook governs `refs/heads/*` and `refs/tags/*` only, so local writes of
+  the carrier pass already.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- One place names the two namespaces, and every caller reads the kind from there.
-- A plain `git push` of an issue creation or fast-forward passes both entries with the same report.
-- No branch or tag verdict changes.
+- One place names the issue-data kind, its ref names and its tree shape.
+- A plain push of carrier data passes both entries with one report; anything else under those
+  namespaces is refused.
+- No verdict moves from admitted to blocked.
 
 **Non-Goals:**
 
-- Judging the content of issue data. ETHOS does not read the carrier's operation format, so it
-  cannot judge it fully; what it cannot judge it leaves to the writer and to Git.
-- Pushing issue data from ETHOS, a Forge bridge, a rebuild that keeps issue refs, and migrating
+- Reading the carrier's operation format. ETHOS judges the shape it can judge fully (names and
+  object kinds in each tree) and the text it already scans (protected peer identities); it does not
+  parse `ops`.
+- Pushing issue data from ETHOS, a Forge bridge, a rebuild that keeps issue refs, migrating
   `defects/`.
 
 ## Decisions
 
 ### 1. Issue data is a kind of its own, not a publishable role
 
-`publication_ref_role` returns `("issue_data", ROLE_ISSUE_DATA, False)` for the two prefixes, with
-`ROLE_ISSUE_DATA = "issue_data"` beside the other roles in `contracts/branch/roles.py`. Its third
-value stays `False` because that value means "ETHOS may publish this", and ETHOS never does.
+`contracts/branch/roles.py` declares `ROLE_ISSUE_DATA = "issue_data"` and the two namespaces, and
+`publication_ref_role` returns `("issue_data", ROLE_ISSUE_DATA, False)` for `<namespace><64-hex>`.
+The third value stays `False` because every caller reads it as "ETHOS may publish this":
+
+| Caller | Effect of the new kind |
+| --- | --- |
+| `repository/release/publication.py:79`, a source branch's target | none; builds `refs/heads/` only |
+| `repository/release/publication.py:152`, a publish request's admission | same refusal; its gap reads `publication_ref_unavailable:issue_data:issue_data:<ref>` |
+| `adapters/admission/publication.py:166`, the push judgement | unreached for issue data (Decision 2) |
+| `adapters/repo/release.py:142`, a declared release tag | none; `False` |
+| `adapters/repo/commit/integration.py:475`, a commit range's baseline | none; reached for tags only |
+| `adapters/repo/commit/rebuild/readiness.py:210`, a kept ref | none; a kept issue ref stays unpublishable |
+| `adapters/mutation/publication/retirement.py:294`, a retirement's role | unreached for issue data (Decision 2); it would refuse as today |
 
 The committee draft returned `True` and relied on `PublicationUpdate.target_ref`'s pattern to keep
-publication away from the refs. That would make every caller of the resolver's third value wrong
-in a way one contract pattern hides: `declared_release_tag` would answer yes for an issue ref, and
-rebuild readiness would call an issue ref publishable. With `False`, the publish request
-(`repository/release/publication.py`), the release-tag check, the commit-range baseline and rebuild
-readiness keep their verdicts unchanged, and the publication's lease set can never hold an issue
-ref (proposal, What Changes, third item).
+publication away; that makes the release-tag check and rebuild readiness answer yes for an issue
+ref behind one contract pattern. ETHOS's publication refuses an issue target in its request gaps and
+leases only its declared updates, so it never reaches the push entries with one.
 
-### 2. The two push entries route issue data before any commit judgement
+### 2. Both push entries route issue data first, to one judgement
 
-One function, `issue_data_admission(root, target_ref, pushed_head, remote_head, remote_name)` in
-`adapters/admission/publication.py`, returns `None` for any other ref and a complete report for an
-issue ref. `push_admission_report` and `ref_update_admission_report` call it first and return its
-report when it gives one, so the two entries cannot disagree. It admits when the remote is a
-declared peer, read through the topology that branches use, the new value is a commit, and the
-peer's current value is absent or an ancestor of it; it refuses a deletion with
-`issue_data_deletion_refused:<ref>`, a non-descendant with `issue_data_rewrite_refused:<ref>`, and
-an undeclared remote with the topology's own gap. The report carries `ref_kind: issue_data` and no
-commit range. ETHOS's own publication reaches the first entry only with branch and tag targets, so
-the routing never runs for it.
+`issue_data_admission(root, target_ref, pushed_head, remote_head, remote_name)` in
+`adapters/admission/publication.py` returns `None` for any ref outside the kind and otherwise a
+report with the keys both callers read: `verdict`, `required_gaps`, `ref_kind` and `role`
+(`issue_data`), `target_ref`, `policy_ref` (the accepted branch's head), `proposed_commit`,
+`next_action`, and no commit range. `push_admission_report` calls it before its deletion branch and
+`ref_update_admission_report` before its range, so the two entries give one verdict. It refuses, in
+this order:
 
-Alternative rejected: admit the role and let the commit-range admission judge the objects. The
-carrier's commits are unsigned by the owner's decision of 2026-12-09 14:5x (its data commits under
-these refs need no signature; branches and tags keep theirs), have no message and no baseline, so
-every check there would refuse them; exempting them check by check would spread one fact over
-several modules.
+1. a deletion, `issue_data_deletion_refused:<ref>`;
+2. a remote outside the declared peers, with the topology's own gap;
+3. a new value that does not descend from the peer's current one,
+   `issue_data_rewrite_refused:<ref>`;
+4. an added commit whose tree is not the carrier's shape (Decision 3),
+   `issue_data_shape_refused:<ref>:<commit>`;
+5. a protected peer identity in what the push adds, through `peer_identity_push_gaps` with the mode
+   read at the accepted branch's head, since a carrier commit has no profile of its own.
 
-Alternative rejected: refuse by name. The carrier's own transport bypasses the hook, so a refusal is
-a rule its main writer never meets.
+The added commits are those `rev-list <pushed> ^<peer's current value>` reads, bounded like the
+identity scan; a creation reads the whole chain, which is the issue's own history.
 
-### 3. Deletion and rewrite stay refused
+Alternative rejected: admit the kind and exempt it check by check inside the commit-range admission.
+One fact would spread over the signature, message and baseline rules.
 
-A creation or a fast-forward is all that a carrier sync needs: git-bug merges concurrent edits into
-a new commit that descends from both sides. A deletion or a forced rewrite is the one way a plain
-push loses issue history, so the refusal stays, now under its own gap code instead of the proposal
-retirement's. Opening them later is one condition in the function.
+Alternative rejected: refuse by name. The carrier's transport bypasses the hook, so a refusal is a
+rule its main writer never meets.
+
+### 3. The shape is git-bug's own write, stated once
+
+The allowed tree is a table in `contracts/branch/roles.py` beside the namespaces: for `refs/bugs/`,
+blobs named `ops`, `version-<n>`, `edit-clock-<n>`, `create-clock-<n>` and a tree `extra` holding
+only blobs; for `refs/identities/`, exactly the blob `version`. ETHOS reads it with one
+`git ls-tree` per added commit and judges names and object kinds only. It is stricter than git-bug's
+reader, which ignores unknown entries, so it admits exactly what git-bug writes and nothing that
+would carry other content past the branch rules.
+
+### 4. Deletion and rewrite stay refused
+
+A carrier sync needs creation and fast-forward only: git-bug merges concurrent edits into a commit
+that descends from both sides. A deletion or a forced rewrite is the one way a plain push loses
+issue history. Removing a leaked issue from a peer stays a person's act on that Forge.
 
 ## Risks / Trade-offs
 
-- [Issue text holds a private address or a secret, and a plain push carries it] → ETHOS does not
-  judge issue content in either case, since `git-bug push` already bypasses the hook. Every Forge
-  push of issue data is asked of the owner before it happens (his standing rule for Forge writes),
-  so nothing leaves the host without his word.
-- [The freeze] → DR-0029 lets a narrowing pass until 0.2.0. This Change narrows one refusal and adds
-  none, so it may enter the 2026-12-17 cut if two readings hold on its head: the publication suite
-  returns the same verdict for every branch and tag case as on accepted dev, and the full proof
-  shows no new gap. Otherwise it lands after 0.2.0. The reading is the release lead's, not a ruling.
-- [A second carrier uses other namespaces] → The prefixes live in one constant; a new carrier is one
-  declaration there and one test.
+- [Issue text holds a private address or a secret] → A plain push is scanned for protected peer
+  identities like a branch push; other content is not judged, as for branches. `git-bug push`
+  bypasses the hook, so every Forge push of issue data is asked of the owner first (his standing
+  rule for Forge writes).
+- [git-bug changes its tree in a later format] → The shape refusal names the commit; the table is
+  updated with the supply move that adopts the new git-bug, read from its source.
+- [The freeze] → DR-0029 lets a narrowing pass until 0.2.0. Verdicts move only from blocked to
+  admitted, and only for carrier-shaped data; every refusal this Change names refuses something
+  refused today. It enters the 2026-12-17 cut only if the full proof shows no new gap and the
+  publication tests keep every branch and tag verdict; otherwise it lands after 0.2.0. The reading
+  is the release lead's, not a ruling.
+- [A history rebuild in a repository with issue data] → readiness admits only `retire` for an issue
+  ref; the rebuild that keeps them is a later Change.
 
 ## Migration Plan
 
 Nothing migrates. A governed repository receives the kind with its next ETHOS supply update and
-writes no file. Rollback is a revert of the Change; issue refs then return to being unknown and a
-plain push of one is refused again, while local use of git-bug is unaffected either way.
+writes no file. Rollback is a revert; a plain push of issue data is then refused again, and local
+use of git-bug is unaffected either way.

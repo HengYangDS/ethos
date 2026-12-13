@@ -84,10 +84,13 @@ through `extends` from the last parent that declares one, unless it writes its o
 from a template). A parent the file does not hold, such as one an `include:` file defines, ends the
 search with no `script` read, so an earlier parent never stands in for it. `before_script` and
 `after_script` do not count. `PipelineModel` gains the field, since it refuses unknown keys; each
-invocation must be words split by one space and each flag a bare `--name`, so a blank entry or
-`--full=true` cannot load. The GitHub and GitLab step readers and this reader parse a pipeline file
-through one function, which reads exactly one document, as the step readers of the armed obligations
-did before: reading more there would change their verdicts.
+invocation must be plain words split by one space, none of them a flag, and each flag a bare
+`--name`, so a blank entry, `$ETHOS prove`, `ethos prove --full` or `--full=true` cannot load. What
+a plain word is has one source, `PLAIN_WORD` in the declaration, which the reader also reads: a
+declared invocation that the reader could never match does not load. The GitHub and GitLab step
+readers and this reader parse a pipeline file through one function, which reads exactly one
+document, as the step readers of the armed obligations did before: reading more there would change
+their verdicts.
 
 Alternative: run `gitlab-ci-local` (installed) to resolve the merged pipeline. Rejected for the
 reader: the paradigm runs in-process in every governed repository's `status`, and a Node tool in
@@ -162,10 +165,15 @@ Option 4 is the end state, since the model alone then says what CI runs, and it 
   the fleet's proof jobs is written so today (the readers of each round read the fifteen
   repositories alike, 2026-12-13).
 - **A side effect outside the verdict.** `ethos lane repair-paradigm` answers `report_only` instead
-  of `conforming` in a repository whose only gap is this one.
+  of `conforming` in a repository whose only gap is this one, and its next action, empty before,
+  is this gap's repair. The repair named the first gap left to judgment in report order, so a
+  reported gap such as this one, `release-age` or `package-docstring` could stand before a gap that
+  blocks; the plan now puts the gaps that block first, each kind in report order, so the next
+  action is what a verdict waits on. The status and the paradigm report are unchanged: their next
+  action reads only the gaps that block.
 - **Shared files with `release-age-readers`.** Both edit the `reporting` list, `declaration.py`,
-  `report.py`, the conforming fixture and the paradigm spec; this lane rebases onto it when it
-  lands, and the conflicts are additions side by side.
+  `report.py`, the conforming fixture and the paradigm spec. The lane was merged with dev after it
+  landed (`727845e74`); the changelog's `### Added` was the only conflict, and both sides stand.
 
 ## Migration Plan
 

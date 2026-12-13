@@ -46,6 +46,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   base. The entry names the shared read, the observed wait of about 30 minutes, the reproduction and
   the workaround.
 
+### Fixed
+
+- `ethos lane repair-paradigm` names a gap that blocks before one that is only reported, in its
+  next action and under `report_only`. It named the first such gap in report order, so the repair
+  of a reporting obligation such as `package-docstring` could stand before the gap that a verdict
+  waits on.
+
 ## [0.2.0-beta.15] - 2026-12-13
 
 ### Removed

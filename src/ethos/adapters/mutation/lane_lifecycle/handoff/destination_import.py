@@ -142,7 +142,7 @@ def observe_destination_lease(destination: Path, branch: str) -> LeaseObservatio
     database = state_database(destination)
     try:
         return observe_lease(database, branch)
-    except (OSError, RuntimeError, sqlite3.Error) as error:
+    except (OSError, RuntimeError, sqlite3.Error, ValueError) as error:
         return LeaseObservation("unknown", branch, error=type(error).__name__)
 
 

@@ -17,11 +17,13 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 _GITLAB = ".gitlab-ci.yml"
-_GITHUB = ".github/workflows/test.yml"
+_WORKFLOWS = ".github/workflows/"
+_GITHUB = f"{_WORKFLOWS}test.yml"
 _JOB = PROOF_JOBS["gitlab"]
 _TEMPLATE = f".proof:\n  script:\n    - {PROOF_STEP}\n"
 _EXTENDS = "verify:\n  extends: [.proof"
-_UNPROVEN = "jobs:\n  t:\n    steps:\n      - run: pytest\n"
+_RUN = "jobs:\n  v:\n    steps:\n      - run: "
+_UNPROVEN = f"{_RUN}pytest\n"
 
 
 def _report(root: Path, ci: dict[str, str]) -> dict[str, object]:
@@ -47,7 +49,7 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
     ("ci", "carriers"),
     [
         ({PROVING_WORKFLOW: CONFORMING[PROVING_WORKFLOW], _GITLAB: _JOB}, []),
-        ({_GITHUB: _UNPROVEN}, [".github/workflows/"]),
+        ({_GITHUB: _UNPROVEN}, [_WORKFLOWS]),
         ({PROVING_WORKFLOW: PROOF_JOBS["github"], ".github/workflows/weekly.yml": _UNPROVEN}, []),
         ({_GITLAB: _JOB.replace("--json", "--gate lint --json")}, [_GITLAB]),
         ({_GITLAB: _JOB.replace("--json", "--gate=lint --json")}, [_GITLAB]),
@@ -55,10 +57,19 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         ({_GITLAB: _JOB.replace("--full", "--full=false")}, [_GITLAB]),
         ({_GITLAB: _JOB.replace("--json", "--json --help")}, [_GITLAB]),
         ({_GITLAB: _JOB.replace("report.json", "report.json --gate lint")}, [_GITLAB]),
-        ({_GITLAB: _JOB.replace("report.json", "report.json  # the full proof")}, []),
+        ({_GITHUB: f"{_RUN}|\n          {PROOF_STEP}  # the full proof\n"}, []),
+        ({_GITLAB: _JOB.replace("report.json", "report#1.json --gate lint")}, [_GITLAB]),
+        ({_GITHUB: f"{_RUN}{PROOF_STEP.replace('> ', '> ${{ runner.temp }}/')}\n"}, []),
+        (
+            {_GITHUB: f"{_RUN}{PROOF_STEP.replace('--json', '--json ${{ inputs.more }}')}\n"},
+            [_WORKFLOWS],
+        ),
+        ({_GITLAB: _JOB.replace("> report.json", ">& report.json")}, []),
+        ({_GITLAB: "verify:\n  script: ethos prove --execute >report.json --full 2>&1\n"}, []),
         ({_GITLAB: "verify:\n  script: ethos prove --execute > report.json --full\n"}, []),
         ({_GITLAB: _JOB.replace("--execute ", "")}, [_GITLAB]),
         ({_GITLAB: f"{_TEMPLATE}verify:\n  extends: .proof\n"}, []),
+        ({_GITLAB: ".a:\n  extends: .b\n.b:\n  extends: .a\nverify:\n  extends: .a\n"}, [_GITLAB]),
         ({_GITLAB: f"{_TEMPLATE}verify:\n  extends: .proof\n  script: [pytest]\n"}, [_GITLAB]),
         ({_GITLAB: f"{_TEMPLATE}{_EXTENDS}, .included]\n"}, [_GITLAB]),
         (
@@ -79,10 +90,7 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         ),
         ({_GITLAB: "verify:\n  script: python -I -m ethos.cli  prove --execute --full\n"}, []),
         (
-            {
-                _GITHUB: "jobs:\n  v:\n    steps:\n      - run: |\n          ethos prove \\\n"
-                "            --execute --full\n"
-            },
+            {_GITHUB: f"{_RUN}|\n          ethos prove \\\n            --execute --full\n"},
             [],
         ),
     ],
@@ -97,9 +105,15 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         "help",
         "focused-after-redirection",
         "commented",
+        "hash-in-target",
+        "expression-target",
+        "expression-argument",
+        "both-streams",
+        "attached-targets",
         "full-after-redirection",
         "unexecuted",
         "extends",
+        "extends-cycle",
         "own-script-wins",
         "parent-elsewhere",
         "parent-unread",

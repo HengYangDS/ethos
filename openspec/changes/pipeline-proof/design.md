@@ -59,9 +59,10 @@ arguments, so `> report.json --gate lint` is a focused proof. The table lists wh
 what is refused: a list of refused flags missed `--scope`, which the proof also treats as focused,
 `--full=false`, and `--help`, which prints and exits with success; an accepted list needs no update
 when the command gains an option. The reader splits a GitHub `run` step or a line of a GitLab job's
-`script` into words as the shell does (`shlex`, comments dropped, line continuations joined), and
-only a step that is one command, not a shell program by the paradigm's `inline-shell` reading, can
-count: `|| true` or a pipe could hide the proof's result, and such a step is already a required gap.
+`script` into words as the shell does (`shlex`, line continuations joined, a Forge expression read
+as one word, a word that starts with `#` read as the start of a comment), and only a step that is
+one command, not a shell program by the paradigm's `inline-shell` reading, can count: `|| true` or
+a pipe could hide the proof's result, and such a step is already a required gap.
 A GitLab key that starts with `.` is a template, and a key that configures the whole pipeline
 (`default`, `variables`, `workflow` and the rest) is no job; a job takes the `script` it inherits
 through `extends` from the last parent that declares one, unless it writes its own
@@ -120,8 +121,10 @@ Option 4 is the end state, since the model alone then says what CI runs, and it 
 - **False holds the reader does not see.** A false "holds" ends a repair, so these are read before
   the rule is armed: the trigger (a tag-only or dispatch-only workflow, a manual or schedule-only
   GitLab job counts today); an `echo` that spells the command; `!` before it, or an earlier
-  `set +e` line, which hides its result; a `#` inside a word, where the reader ends the line but
-  the shell does not (the CLI then refuses the unknown option and the job fails); `allow_failure`
+  `set +e` line, which hides its result; a quoted word that starts with `#`, which the reader reads
+  as a comment and the shell passes on (the CLI then refuses it with exit 2 and the job fails,
+  measured 2026-12-13); a quoted `'>'`, read as a redirection; a job's or a step's own condition
+  (`if:`, `rules`, `when: never`, `only`, `except`); `allow_failure`
   and `continue-on-error`; and R14's condition that the arming release ships its repair, which this
   Change ships for no repository with its own generator.
 - **False gaps.** The reader asks for the model's command, so these report a gap although the job

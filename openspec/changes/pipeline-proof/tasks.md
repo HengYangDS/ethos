@@ -34,17 +34,23 @@
 
 ## 5. The gates before the proof
 
-- [ ] 5.1 Run `ethos lane format --check` on the lane. Done when it reports no refusal and a second
-      run reports the same.
-- [ ] 5.2 Run the pre-check on the lane head. Done when it reports no finding.
-- [ ] 5.3 Run the readiness tier on the lane head. Done when every gate it can run without the full
-      proof passes.
+- [x] 5.1 Run `ethos lane format --check` on the lane. Done when it reports no refusal and a second
+      run reports the same. Both runs on 9c53286fe reported no refusal (2026-12-14 05:04:34 and
+      05:04:42).
+- [x] 5.2 Run the pre-check on the lane head. Done when it reports no finding. The pre-check pp-pc2
+      on 9c53286fe reported no finding (ended 05:05:38).
+- [x] 5.3 Run the readiness tier on the lane head. Done when every gate it can run without the full
+      proof passes. The readiness tier pp-rd2 on 9c53286fe passed 28 gates with none failing
+      (05:06:44 to 05:08:03).
 
 ## Workflow follow-up
 
-- The lane rebases onto `release-age-readers` when that lands; both edit the `reporting` list, the
-  declaration, the report, the conforming fixture and the paradigm spec.
-- The patch's size is measured before the cut of 2026-12-17.
-- One independent review of the whole change before the archive.
+- The lane was merged with dev after `release-age-readers` landed (`727845e74`, 2026-12-14); the
+  changelog's `### Added` was the only conflict, and both sides stand.
+- The patch's size, measured 2026-12-14 at 9c53286fe: +169 product and +309 test lines against dev
+  `782343396`.
+- One independent review of the whole change before the archive: the model review of
+  `782343396..727845e74`, reader pp9 for the files it left unread, and the review of
+  `727845e74..9c53286fe` (2026-12-14).
 - When this ships, the five repositories that run no ETHOS proof, and ETHOS, report the gap; their
   sessions are told, and the owner is asked who moves symphron and web-ingestion-benchmark.

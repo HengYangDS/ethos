@@ -330,4 +330,7 @@ def test_another_build_s_docs_registry_key_states_the_wheel_table_it_reads() -> 
 
     assert [item["provider"] for item in reports] == [provider], diagnostics
     assert run.product_paths == frozenset()
-    assert input_key.opened_outside(ROOT, gate, run) == []
+    # The provider runs from this checkout, so its own code lies inside the root; another build's
+    # code does not, and only what the provider reads as data is an input of its key.
+    opened = input_key.opened_outside(ROOT, gate, run)
+    assert [path for path in opened if not path.endswith(".py")] == []

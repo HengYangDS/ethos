@@ -280,14 +280,16 @@ def _proves(proof: PipelineProof, command: str) -> bool:
 
     One of the invocations follows, then every required flag and no other argument than an accepted
     flag, so `--gate`, `--scope` or `--full=false` makes it another command. A redirection and its
-    target are no argument, and the words after them are. The step's words are `_plain_words`.
+    target are no argument, and the words after them are; an invocation that starts on a target is
+    none. The step's words are `_plain_words`.
     """
     words = _plain_words(command)
     if words is None:
         return False
     flags = {*proof.required, *proof.accepted}
+    starts = set(range(len(words))) - _targets(words)
     for invocation in (entry.split(" ") for entry in proof.invocations):
-        for start in range(len(words) - len(invocation) + 1):
+        for start in starts:
             if words[start : start + len(invocation)] == invocation:
                 given = _arguments(words[start + len(invocation) :])
                 if set(proof.required) <= given <= flags:
@@ -327,14 +329,18 @@ def _arguments(words: list[str]) -> set[str]:
 
     A redirection left without a target is passed on as a word: the shell refuses the command.
     """
-    given: set[str] = set()
-    target = False
-    for word in words:
-        redirect = _REDIRECT.fullmatch(word)
-        if not target and not redirect:
-            given.add(word)
-        target = bool(redirect) and not redirect.group(1)
-    return given | {words[-1]} if target else given
+    targets = _targets(words)
+    kept = (word for index, word in enumerate(words) if index not in targets)
+    given = {word for word in kept if not _REDIRECT.fullmatch(word)}
+    return given | {words[-1]} if len(words) in targets else given
+
+
+def _targets(words: list[str]) -> set[int]:
+    """Return the positions of the words that a redirection standing alone before them takes."""
+    redirects = (_REDIRECT.fullmatch(word) for word in words)
+    return {
+        index + 1 for index, redirect in enumerate(redirects) if redirect and not redirect.group(1)
+    }
 
 
 def _inline_repair(record: str) -> str:

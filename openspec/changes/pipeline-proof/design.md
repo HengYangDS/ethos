@@ -71,7 +71,9 @@ One gap per Forge that has pipeline files and no counting job, carried by `.gith
 names the source, not a third copy of the command: run ETHOS's full proof in a job of this Forge's
 pipeline, as `.config/ci/verification.cue` generates it through `ethos lane project`; with no
 pipeline file, run CI on at least one Forge from that model. With one Forge no model is needed, as
-the paradigm already allows.
+the paradigm already allows. The model's path has one source, `COMMON_MODEL` in
+`repository/policy/projections.py`: the projection compiler's two checks of a declared `common`
+model held it as two literals on dev, and the repair reads the same constant.
 
 ### The common model is tested against the reader
 

@@ -33,6 +33,10 @@ MIT_GRANT = (
     "OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER "
     "DEALINGS IN THE SOFTWARE.\n"
 )
+# ETHOS's full proof as the common verification model runs it, and the conforming repository's
+# one CI file: a GitHub job that runs it.
+PROOF_STEP = "mise exec --locked -- ethos prove --host --execute --full --json"
+PROVING_WORKFLOW = ".github/workflows/verification.yml"
 LINKED_README = "# Sample\n\nReleased under the [MIT License](LICENSE).\n"
 CONFORMING = {
     "AGENTS.md": f"# Agent Entry\n\n{load_repository_paradigm().root.agents_entry}\n",
@@ -65,6 +69,7 @@ CONFORMING = {
     ".config/mise/mise.lock": "",
     ".config/npm/npmrc": "",
     ".config/ci/pipeline.cue": "",
+    PROVING_WORKFLOW: f"jobs:\n  verify:\n    steps:\n      - run: {PROOF_STEP}\n",
     ".config/checks/ruff/ruff.toml": 'line-length = 100\ntarget-version = "py312"\n',
     ".config/checks/prettier/prettier.toml": 'printWidth = 100\nproseWrap = "preserve"\n',
     ".config/checks/taplo/taplo.toml": "[formatting]\ncolumn_width = 100\n",

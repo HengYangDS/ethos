@@ -26,6 +26,7 @@ from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.pipelines import forge_pipeline_files
 from ethos.repository.paradigm.scripts import is_script
+from ethos.repository.policy.projections import COMMON_MODEL
 from ethos.repository.profile import load_repository_profile
 
 if TYPE_CHECKING:
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
+    from ethos.contracts.paradigm.declaration import PipelineProof
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
     from ethos.contracts.paradigm.declaration import StepRetention
 
@@ -177,6 +179,75 @@ def forge_only_sessions(
             for name in runner_sessions(step.command) - local:
                 hosted.setdefault(name, set()).add(job)
     return len(jobs), {name: sorted(hosted[name]) for name in sorted(hosted)}
+
+
+def pipeline_proof_gaps(
+    paradigm: RepositoryParadigm, root: Path, tracked: frozenset[str]
+) -> Iterator[ParadigmGap]:
+    """Report each Forge whose pipeline runs no job of ETHOS's full proof, or a CI that is absent.
+
+    A Forge's gap is carried by the place where the Forge reads its pipeline files.
+    """
+    pipelines = paradigm.pipelines
+    source = f"as {COMMON_MODEL} generates it through `ethos lane project`"
+    proving: dict[str, bool] = {}
+    for forge, path in forge_pipeline_files(paradigm, tracked):
+        commands = _job_commands(forge, path, tracked_text(root, path, tracked) or "")
+        proving[forge] = proving.get(forge, False) or any(
+            _proves(pipelines.proof, command) for command in commands
+        )
+    if not proving:
+        repair = f"run CI on at least one Forge, with ETHOS's full proof in a job {source}"
+        yield ParadigmGap("pipeline-proof", pipelines.model_root, repair)
+    for forge in pipelines.forge:
+        if proving.get(forge.id) is False:
+            directory = posixpath.dirname(forge.files[0])
+            repair = f"run ETHOS's full proof in a job of this Forge's pipeline, {source}"
+            yield ParadigmGap(
+                "pipeline-proof", f"{directory}/" if directory else forge.files[0], repair
+            )
+
+
+def _job_commands(forge: str, path: str, text: str) -> list[str]:
+    """Return what the jobs of one pipeline file run: GitHub `run` steps, GitLab job scripts."""
+    if forge != "gitlab":
+        return [step.command for step in ci_steps(forge, path, text)]
+    try:
+        document = yaml.load(text, Loader=_ForgeLoader)
+    except yaml.YAMLError:
+        return []
+    jobs = document if isinstance(document, dict) else {}
+    templates = [job for job in jobs if str(job).startswith(".") or job == "default"]
+    return [line for job in jobs if job not in templates for line in _script(jobs, job, set())]
+
+
+def _script(jobs: Mapping[object, object], job: object, seen: set[object]) -> list[str]:
+    """Return a GitLab job's `script`: its own, else the last one it inherits through `extends`."""
+    body = jobs.get(job)
+    if not isinstance(body, dict) or job in seen:
+        return []
+    if "script" in body:
+        return _strings(body["script"])
+    parents = reversed(_strings(body.get("extends")))
+    inherited = (_script(jobs, parent, {*seen, job}) for parent in parents)
+    return next((script for script in inherited if script), [])
+
+
+def _strings(value: object) -> list[str]:
+    """Read a GitLab key that holds one string or a list of them; any other entry is no string."""
+    listed = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+    return [entry for entry in listed if isinstance(entry, str)]
+
+
+def _proves(proof: PipelineProof, command: str) -> bool:
+    """Whether one command runs an invocation with every required flag and no refused one."""
+    names = "|".join(re.escape(invocation) for invocation in proof.invocations)
+    invoked = re.compile(rf"(?<![\w.-])(?:{names})(?![\w.-])([^\n;&|]*)")
+    for arguments in invoked.findall(command.replace("\\\n", " ")):
+        flags = {word.partition("=")[0] for word in arguments.split()}
+        if set(proof.required) <= flags and not flags & set(proof.refused):
+            return True
+    return False
 
 
 def _inline_repair(record: str) -> str:

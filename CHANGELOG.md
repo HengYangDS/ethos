@@ -12,6 +12,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- The paradigm reports `pipeline-proof`: on each Forge a governed repository runs CI on, a job runs
+  ETHOS's full proof (`ethos prove` or `-m ethos.cli prove` with `--execute` and `--full`, and
+  without `--gate` or `--readiness`) in a GitHub `run` step or in a GitLab job's own or inherited
+  `script`, and a repository with no pipeline file is asked for one. The gap names
+  `.github/workflows/`, `.gitlab-ci.yml` or `.config/ci/`, its repair names the common verification
+  model `.config/ci/verification.cue`, and it changes no verdict; in a repository whose only gap it
+  is, `ethos lane repair-paradigm` answers `report_only`. ETHOS reports its own two gaps until its
+  CI runs the proof as a step of its own.
+
 ### Changed
 
 - A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a

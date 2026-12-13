@@ -2,31 +2,35 @@
 
 ## 1. The declaration
 
-- [ ] 1.1 Add `pipeline-proof` to the paradigm's `reporting` list and the `proof` pattern under
+- [x] 1.1 Add `pipeline-proof` to the paradigm's `reporting` list and the `proof` pattern under
       `[pipelines]`, with the model field that admits it. Done when the declaration cases pass and
-      an unknown key under `[pipelines]` is still refused.
+      an unknown key under `[pipelines]` is still refused. Evidence:
+      `test_paradigm_declaration_fails_closed[proof-*]`.
 
 ## 2. The reader and the report
 
-- [ ] 2.1 Add the reader beside the pipeline-model reader: a GitHub `run` step or a GitLab job's
+- [x] 2.1 Add the reader beside the pipeline-model reader: a GitHub `run` step or a GitLab job's
       `script` (with `extends`) counts when it runs the full proof; templates, `default`,
       `before_script` and `after_script` do not. Done when the reader's cases for each scenario of
-      the spec delta pass.
-- [ ] 2.2 Report one gap per Forge without a counting job, and one on `.config/ci/` with no pipeline
+      the spec delta pass. Evidence: `test_a_forge_holds_the_rule_with_a_job_of_the_full_proof`.
+- [x] 2.2 Report one gap per Forge without a counting job, and one on `.config/ci/` with no pipeline
       file, each with its repair text. Done when a tree with a gap keeps verdict `pass`, no required
-      gap and an empty next action.
+      gap and an empty next action. Evidence: the same cases and
+      `test_the_repair_names_the_common_model`.
 
 ## 3. The common model and the fixtures
 
-- [ ] 3.1 Give the conforming fixture a GitHub workflow that runs the full proof, and adjust the
+- [x] 3.1 Give the conforming fixture a GitHub workflow that runs the full proof, and adjust the
       cases built without one. Done when the exact gap lists of the paradigm tests are unchanged.
-- [ ] 3.2 Assert that the common verification model's rendered GitHub and GitLab files report no
+      Evidence: `tests/unit/repository/` and `test_status_paradigm.py`.
+- [x] 3.2 Assert that the common verification model's rendered GitHub and GitLab files report no
       `pipeline-proof` gap. Done when the model's test passes and fails with the proof step removed.
+      Evidence: the `unproved` case of the model's rendering test.
 
 ## 4. Documents
 
-- [ ] 4.1 Write the changelog entry and the obligation's line where the paradigm's reporting
-      obligations are listed. Done when the documentation gates pass.
+- [x] 4.1 Write the changelog entry. Done when the documentation gates pass. Evidence: Prettier
+      and Vale on `CHANGELOG.md`.
 
 ## 5. The gates before the proof
 

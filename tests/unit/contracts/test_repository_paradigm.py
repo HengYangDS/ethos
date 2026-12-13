@@ -147,6 +147,8 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
     assert retention.classes == ("official-installer", "operating-system-glue")
     assert retention.platforms == ("darwin", "linux")
     assert retention.leaving_platforms == ("windows",)
+    proof = paradigm.pipelines.proof
+    assert (proof.required, proof.refused) == (("--execute", "--full"), ("--gate", "--readiness"))
 
 
 def test_a_retained_platform_is_never_also_a_leaving_one() -> None:
@@ -191,6 +193,8 @@ def test_every_binding_carrier_is_built_from_the_declaration(role: BindingRole) 
         "openspec-empty-rules",
         "retention-unknown-key",
         "retention-no-classes",
+        "proof-unknown-key",
+        "proof-no-required",
     ],
 )
 def test_paradigm_declaration_fails_closed(mutation: str) -> None:
@@ -223,15 +227,15 @@ def test_paradigm_declaration_fails_closed(mutation: str) -> None:
         assert isinstance(rows, list)
         change = {"size-not-positive": {"default": 0}, "bound-not-above-default": {"bound": 500}}
         rows[0] = {**rows[0], **change.get(mutation, {"key": rows[1]["key"]})}
-    elif mutation.startswith("retention-"):
+    elif mutation.startswith(("retention-", "proof-")):
         pipelines = payload["pipelines"]
         assert isinstance(pipelines, dict)
-        retention = pipelines["retention"]
-        assert isinstance(retention, dict)
-        pipelines["retention"] = (
-            {**retention, "waiver": "always"}
-            if mutation == "retention-unknown-key"
-            else {**retention, "classes": []}
+        table, broken = mutation.split("-", 1)
+        entry = pipelines[table]
+        assert isinstance(entry, dict)
+        emptied = "classes" if table == "retention" else "required"
+        pipelines[table] = (
+            {**entry, "waiver": "always"} if broken == "unknown-key" else {**entry, emptied: []}
         )
     elif mutation.startswith("openspec-"):
         openspec = payload["openspec"]

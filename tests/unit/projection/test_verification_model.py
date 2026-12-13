@@ -7,9 +7,12 @@ import tomli_w
 import yaml
 
 from ethos.adapters.projections.cue import compile_projections
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.orchestration import ci_steps
 from ethos.repository.paradigm.orchestration import inline_shell
+from ethos.repository.paradigm.orchestration import pipeline_proof_gaps
 from ethos.repository.policy.projections import projection_relations
+from tests.support.governed_repository import write_tree
 
 DECLARATION = ".config/checks/ci-projection/policy.toml"
 MODEL = ".config/ci/pipeline.cue"
@@ -87,6 +90,16 @@ def test_product_common_model_has_real_repository_instance_and_native_inputs(tmp
     with pytest.raises(ValueError, match="cue_projection_drift"):
         compile_projections(tmp_path, DECLARATION, files, observations=drift)
     assert tuple(tmp_path.iterdir()) == original_paths
+    # Each Forge's rendered jobs hold the pipeline-proof rule, and only through their full proof.
+    tree = {".github/workflows/ci.yml": rendered["github"], ".gitlab-ci.yml": rendered["gitlab"]}
+    unproved = {path: text.replace(" --full", "") for path, text in tree.items()}
+    for name, held, carriers in (
+        ("held", tree, []),
+        ("unproved", unproved, [".github/workflows/", ".gitlab-ci.yml"]),
+    ):
+        write_tree(tmp_path / name, held)
+        gaps = pipeline_proof_gaps(load_repository_paradigm(), tmp_path / name, frozenset(held))
+        assert [gap.carrier for gap in gaps] == carriers
 
 
 def test_product_common_verification_binds_source_supply_and_trust_partitions(tmp_path):

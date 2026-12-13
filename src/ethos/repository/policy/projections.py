@@ -9,6 +9,9 @@ from typing import Any
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+# The one common verification model the product ships: a projection compiler may name it as its
+# `common` model, and the paradigm's `pipeline-proof` repair names it as the job's source.
+COMMON_MODEL = ".config/ci/verification.cue"
 PROJECTION_DECLARATIONS = {
     ".config/checks/architecture-projection/policy.toml": (
         "ethos-architecture-projection-v1",
@@ -132,7 +135,7 @@ def _compiler_relation(
     source = _local_path(compiler.get("source"), declaration)
     bindings = projection_input_bindings(compiler["inputs"], declaration)
     common = compiler.get("common")
-    if common is not None and common != ".config/ci/verification.cue":
+    if common is not None and common != COMMON_MODEL:
         msg = f"projection_common_model_unknown:{declaration}"
         raise ValueError(msg)
     supply = compiler.get("supply", {})

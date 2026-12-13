@@ -19,6 +19,8 @@ from ethos.adapters.store.state.lease.projection import observe_lease_from_conne
 from ethos.adapters.store.state.lease.projection import observe_lease_row
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LaneLease
+from ethos.contracts.coordination import LeaseTakeoverRequest
+from tests.support.semantic import attestation_fixture
 
 if TYPE_CHECKING:
     import sqlite3
@@ -29,6 +31,14 @@ if TYPE_CHECKING:
     from ethos.adapters.store.state.lease.projection import LeaseObservation
 
 OBSERVED_STARTED = "Thu Dec 11 20:55:00 2026"
+# A binding that a Claude session minted; the tests that read it compare its runtime and session.
+BINDING = HolderBinding(
+    runtime="claude",
+    session_id="local_test",
+    control_pid=4242,
+    control_started_at=OBSERVED_STARTED,
+    recorded_at=datetime.now(UTC),
+)
 
 
 def observe_session(monkeypatch: pytest.MonkeyPatch, session_id: str | None) -> None:
@@ -148,3 +158,34 @@ def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = No
     )
     for lane in lanes:
         replace_lease(connection, lane, lambda lease: {"generation": lease.generation + 1})
+
+
+def takeover_request(
+    lease: dict[str, object], *, target: str, apply: bool = True, **updates: object
+) -> LeaseTakeoverRequest:
+    """Request a reviewer-authorized takeover of `lease`, whose source is lost, to `target`."""
+    expected = {
+        **{key: lease[key] for key in ("holder_ref", "generation", "expires_at")},
+        "branch": lease["lane_ref"],
+        "target_holder_ref": target,
+        "source_state": "source_lost",
+    }
+    authorization = attestation_fixture(
+        predicate="lane-resolution:takeover",
+        verifier="maintainer:test:case:reviewer",
+        subject=f"git:branch:{lease['lane_ref']}",
+        issued_at=datetime.now(UTC),
+        payload_kind="authorization:lane-takeover",
+        payload_body={"authorization": expected},
+        evidence_refs=("evidence:test:takeover",),
+    )
+    request = {key: value for key, value in expected.items() if key != "holder_ref"}
+    return LeaseTakeoverRequest.model_validate(
+        {
+            **request,
+            "source_holder_ref": lease["holder_ref"],
+            "authorization": authorization,
+            "apply": apply,
+            **updates,
+        }
+    )

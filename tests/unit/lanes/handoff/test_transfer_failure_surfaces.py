@@ -79,14 +79,7 @@ def test_import_reports_invalid_holder_before_effects(
         transfer, "apply_handoff_import", lambda **_kwargs: pytest.fail("effect must not run")
     )
 
-    report = transfer.import_cross_host_handoff(
-        CrossHostHandoffImportRequest(
-            root=tmp_path.as_posix(),
-            package=package.as_posix(),
-            target_holder_ref="invalid",
-            apply=True,
-        )
-    )
+    report = _import(tmp_path, "invalid", apply=True)
 
     assert report["verdict"] == "block"
     assert report["required_gaps"] == [
@@ -124,14 +117,7 @@ def test_import_wraps_effect_failure_in_public_gap(
 
     monkeypatch.setattr(transfer, "apply_handoff_import", fail_import)
 
-    report = transfer.import_cross_host_handoff(
-        CrossHostHandoffImportRequest(
-            root=tmp_path.as_posix(),
-            package=package.as_posix(),
-            target_holder_ref=holder,
-            apply=True,
-        )
-    )
+    report = _import(tmp_path, holder, apply=True)
 
     assert report["verdict"] == "block"
     assert report["state"] == "blocked"
@@ -176,14 +162,7 @@ def test_an_import_names_the_destination_lease_it_cannot_resume(
         transfer, "apply_handoff_import", lambda **_kwargs: pytest.fail("effect must not run")
     )
 
-    report = transfer.import_cross_host_handoff(
-        CrossHostHandoffImportRequest(
-            root=tmp_path.as_posix(),
-            package=package.as_posix(),
-            target_holder_ref=holder,
-            apply=apply,
-        )
-    )
+    report = _import(tmp_path, holder, apply=apply)
 
     assert report["verdict"] == "block"
     assert report["required_gaps"] == [gap]
@@ -213,15 +192,8 @@ def test_the_apply_refuses_a_destination_lease_with_the_preview_code(
     monkeypatch.setattr(
         destination_import, "import_objects", lambda *_a: pytest.fail("effect must not run")
     )
-    manifest = {"source_lane_ref": "work/example", "source_head": "a" * 40}
-
     with pytest.raises(ValueError, match=rf"^{gap}$"):
-        destination_import.apply_handoff_import(
-            destination=tmp_path,
-            package=tmp_path / "package",
-            manifest=manifest,
-            target_holder_ref="agent:claude:session:mine",
-        )
+        _apply_import(tmp_path, tmp_path / "package")
 
 
 def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
@@ -253,15 +225,8 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
         "compensate_failed_import",
         lambda **_kwargs: pytest.fail("an unread Lease is not compensated"),
     )
-    manifest = {"source_lane_ref": "work/example", "source_head": "a" * 40}
-
     with pytest.raises(ValueError, match=r"^import_acquire_failed$") as raised:
-        destination_import.apply_handoff_import(
-            destination=tmp_path,
-            package=tmp_path / "package",
-            manifest=manifest,
-            target_holder_ref="agent:claude:session:mine",
-        )
+        _apply_import(tmp_path, tmp_path / "package")
     assert refused_gaps(raised.value) == ("import_acquire_failed", "handoff_import_lease_unknown")
 
 
@@ -295,18 +260,8 @@ def test_a_failed_compensation_follows_the_import_failure(
     monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext(({}, [])))
     monkeypatch.setattr(git_effects, "run_git", refuse_ref_update)
     monkeypatch.setattr(destination_import, "compensate_failed_import", fail_compensation)
-    manifest = {
-        "source_lane_ref": "work/example",
-        "source_head": git(destination, "rev-parse", "HEAD"),
-    }
-
     with pytest.raises(ValueError, match=r"^import_ref_failed$") as raised:
-        destination_import.apply_handoff_import(
-            destination=destination,
-            package=tmp_path / "package",
-            manifest=manifest,
-            target_holder_ref=holder,
-        )
+        _apply_import(destination, tmp_path / "package", git(destination, "rev-parse", "HEAD"))
     assert refused_gaps(raised.value) == ("import_ref_failed", "handoff_import_compensation_failed")
 
 
@@ -391,4 +346,26 @@ def _verified_package(
         destination_import,
         "observe_lease",
         lambda _database, branch: LeaseObservation("missing", branch),
+    )
+
+
+def _import(root: Path, holder: str, *, apply: bool = True) -> dict[str, object]:
+    """Import the package beside `root` for `holder` through the public command."""
+    request = CrossHostHandoffImportRequest(
+        root=root.as_posix(),
+        package=(root / "package").as_posix(),
+        target_holder_ref=holder,
+        apply=apply,
+    )
+    return transfer.import_cross_host_handoff(request)
+
+
+def _apply_import(destination: Path, package: Path, head: str = "a" * 40) -> None:
+    """Apply the import of lane `work/example` at `head` for the caller's own session ref."""
+    manifest = {"source_lane_ref": "work/example", "source_head": head}
+    destination_import.apply_handoff_import(
+        destination=destination,
+        package=package,
+        manifest=manifest,
+        target_holder_ref="agent:claude:session:mine",
     )

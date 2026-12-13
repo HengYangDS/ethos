@@ -11,7 +11,6 @@ import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.start as lane_start
 import ethos.adapters.store.state.lease.projection as lease_projection
-from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
@@ -20,7 +19,6 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.worktree_effects import remove_worktree
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.schema import state_database
-from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -29,18 +27,13 @@ from tests.support.fixture_signer import configure_fixture_signer
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
+from tests.support.lifecycle_cases import BINDING
+from tests.support.lifecycle_cases import observe_session
 
 HOLDER = "agent:test:case:lane-start"
 COMMAND = "/runtime/python -B -I -m ethos.cli"
 NOW = datetime.now(UTC)
 BRANCH = f"work/{NOW:%Y%m%d}-feature"
-BINDING = HolderBinding(
-    runtime="claude",
-    session_id="local_test",
-    control_pid=4242,
-    control_started_at="Thu Dec 11 20:55:00 2026",
-    recorded_at=NOW,
-)
 
 
 class _StartClock(datetime):
@@ -61,14 +54,8 @@ def start_case(tmp_path, monkeypatch):
     monkeypatch.setattr(lane_start, "runtime_command", lambda _root: COMMAND)
     monkeypatch.setattr(lane_start, "install_hook_launchers", lambda _root: {"state": "current"})
     monkeypatch.setattr(lane_start, "minted_binding", lambda: BINDING)
-    monkeypatch.setattr(lane_start, "declared_identity_gap", lambda _ref: "")
     # The process that starts, resumes and re-enters is the session this test mints for.
-    monkeypatch.setattr(
-        "ethos.adapters.holder_identity.holder_identity",
-        lambda *_args, **_kwargs: HolderIdentity(
-            BINDING.runtime, BINDING.session_id, BINDING.control_pid, BINDING.control_started_at
-        ),
-    )
+    observe_session(monkeypatch, BINDING.session_id)
     start = partial(
         lane_start.start_work_lane, root=repo, name="feature", path=target, holder_ref=HOLDER
     )

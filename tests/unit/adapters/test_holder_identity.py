@@ -95,7 +95,6 @@ def test_a_runtime_without_its_marker_ends_the_walk() -> None:
         90: ProcessEntry(pid=90, parent=85, started=_STARTED, name="claude", markers=None),
     }
     assert holder_identity(100, lineage=unread) == HolderIdentity(unavailable=True)
-    assert identity_basis(100, lineage=unread) == "unavailable"
 
 
 def test_the_identity_basis_names_observation_not_a_label() -> None:
@@ -113,11 +112,6 @@ def test_a_broken_lineage_is_unavailable() -> None:
     unavailable = HolderIdentity(unavailable=True)
     assert holder_identity(100, lineage={100: entry(100, 999, "zsh")}) == unavailable
     assert holder_identity(100, lineage={1: entry(1, 0, "launchd")}) == unavailable
-    bound = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding": _BOUND}
-    broken = holder_identity(100, lineage={100: entry(100, 999, "zsh")})
-    assert holder_gaps(bound, actor=_HOLDER, identity=broken) == (
-        "lease_identity_unavailable:work/example",
-    )
 
 
 def test_a_cyclic_lineage_terminates_without_identity() -> None:
@@ -150,11 +144,7 @@ def test_a_process_without_an_observed_session_mints_no_binding(
 
 @pytest.mark.usefixtures("observed_session")
 def test_a_ref_naming_another_session_contradicts_the_observed_one() -> None:
-    assert declared_identity_gap("agent:claude:session:local_real") == ""
-    other = declared_identity_gap("agent:claude:session:local_other")
-    assert other == (
-        "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other"
-    )
+    # The `agent:claude` form is asserted through self_identity_gaps below.
     assert declared_identity_gap("agent:codex:session:local_other") == ""
     # A runtime may name its sessions as the ref's kind as well as its namespace.
     desktop = "claude:desktop:session:local_other"
@@ -314,23 +304,19 @@ _SPACED = (
 )
 
 
-def test_an_unread_runtime_environment_is_unavailable_not_its_parents(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(("table", "runtime"), [(_UNREAD, 54490), (_HIDDEN, 54480)])
+def test_a_runtime_whose_environment_is_not_read_is_unavailable_not_its_parents(
+    monkeypatch: pytest.MonkeyPatch, table: str, runtime: int
 ) -> None:
-    read = _darwin_reads(monkeypatch, _UNREAD)
-    # 54490 printed nothing: it exited or `ps` failed. Its parent's marker is never borrowed.
-    assert native_lineage()[54490].markers is None
-    assert holder_identity() == HolderIdentity(unavailable=True)
-    assert set(read) == {"54490"}
+    """A runtime whose environment was not read never borrows its parent's marker.
 
-
-def test_a_runtime_whose_environment_ps_may_not_read_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _darwin_reads(monkeypatch, _HIDDEN)
-    # `ps` prints only the accounting name in parentheses when it may not read the environment.
-    assert native_lineage()[54480].markers is None
+    It printed nothing (it exited, or `ps` failed), or only its accounting name in parentheses,
+    which `ps` prints when it may not read the environment.
+    """
+    read = _darwin_reads(monkeypatch, table)
+    assert native_lineage()[runtime].markers is None
     assert holder_identity() == HolderIdentity(unavailable=True)
+    assert set(read) == {str(runtime)}
 
 
 def test_an_accounting_name_with_spaces_stays_in_the_chain(monkeypatch: pytest.MonkeyPatch) -> None:

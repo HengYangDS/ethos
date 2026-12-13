@@ -19,24 +19,17 @@ from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import record_binding
 from ethos.adapters.store.state.schema import initialize_state_connection
 from ethos.adapters.store.state.schema import state_database
-from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
+from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import strict_lease
-from tests.support.semantic import attestation_fixture
+from tests.support.lifecycle_cases import takeover_request
 
 SOURCE = "agent:test:case:source"
 TARGET = "agent:test:case:target"
-BINDING = HolderBinding(
-    runtime="claude",
-    session_id="local_test",
-    control_pid=4242,
-    control_started_at="Thu Dec 11 20:55:00 2026",
-    recorded_at=datetime.now(UTC),
-)
 
 
 def _operation(
@@ -53,34 +46,8 @@ def _operation(
     )
 
 
-def _takeover(
-    lease: dict[str, object], *, apply: bool = True, **updates: object
-) -> LeaseTakeoverRequest:
-    expected = {
-        **{key: lease[key] for key in ("holder_ref", "generation", "expires_at")},
-        "branch": lease["lane_ref"],
-        "target_holder_ref": TARGET,
-        "source_state": "source_lost",
-    }
-    authorization = attestation_fixture(
-        predicate="lane-resolution:takeover",
-        verifier="maintainer:test:case:reviewer",
-        subject=f"git:branch:{lease['lane_ref']}",
-        issued_at=datetime.now(UTC),
-        payload_kind="authorization:lane-takeover",
-        payload_body={"authorization": expected},
-        evidence_refs=("evidence:test:takeover",),
-    )
-    request = {key: value for key, value in expected.items() if key != "holder_ref"}
-    return LeaseTakeoverRequest.model_validate(
-        {
-            **request,
-            "source_holder_ref": SOURCE,
-            "authorization": authorization,
-            "apply": apply,
-            **updates,
-        }
-    )
+def _takeover(lease: dict[str, object], **options: object) -> LeaseTakeoverRequest:
+    return takeover_request(lease, target=TARGET, **options)
 
 
 @pytest.mark.parametrize(
@@ -208,9 +175,11 @@ def lease_context(tmp_path, monkeypatch):
     root = tmp_path / "owned"
     git(repo, "worktree", "add", "-b", "work/example", str(root), "dev")
     database = state_database(root)
-    # The process that mints is the session BINDING names, whatever lineage runs the suite.
+    # The Lease binds the session BINDING names, and the caller is that session.
     observe_session(monkeypatch, BINDING.session_id)
-    acquired = lease_storage.acquire_lease(database, lease=strict_lease(holder=SOURCE))
+    acquired = lease_storage.acquire_lease(
+        database, lease=strict_lease(holder=SOURCE, holder_binding=BINDING)
+    )
     monkeypatch.setenv("ETHOS_ACTOR", SOURCE)
     for module in (lease_operation, lease_takeover):
         monkeypatch.setattr(module, "minted_binding", lambda: BINDING)
@@ -336,12 +305,7 @@ def test_a_renew_without_an_observed_session_keeps_the_generations_binding(
     lease_context, monkeypatch
 ) -> None:
     """The holder's detached run renews its own Lease and leaves the binding where it was."""
-    root, database, acquired = lease_context
-    lease = lease_projection.observe_lease(database, "work/example").lease
-    assert lease is not None
-    with closing(sqlite3.connect(database)) as connection:
-        record_binding(connection, lease, BINDING)
-        connection.commit()
+    root, _database, acquired = lease_context
     observe_session(monkeypatch, None)
     monkeypatch.setattr(lease_operation, "minted_binding", lambda: None)
     renewed = lease_operation.execute_lease_operation(root=root, request=_operation(acquired))
@@ -360,10 +324,7 @@ def test_a_renew_without_an_observed_session_keeps_the_generations_binding(
 def test_a_binding_left_for_another_lease_never_attaches(lease_context, rewrite, value) -> None:
     """A Lease rewritten for another holder or expiry reads as unbound, not as the earlier one."""
     _root, database, acquired = lease_context
-    lease = lease_projection.observe_lease(database, "work/example").lease
-    assert lease is not None
     with closing(sqlite3.connect(database)) as connection:
-        record_binding(connection, lease, BINDING)
         connection.execute(rewrite, (value, acquired["lane_ref"]))
         connection.commit()
     observed = lease_projection.observe_lease(database, "work/example")
@@ -378,9 +339,6 @@ def test_a_generation_is_recognised_only_by_the_session_it_binds(
     _root, database, _acquired = lease_context
     lease = lease_projection.observe_lease(database, "work/example").lease
     assert lease is not None
-    with closing(sqlite3.connect(database)) as connection:
-        record_binding(connection, lease, BINDING)
-        connection.commit()
     incoming = lease.model_copy(
         update={"holder_binding": BINDING.model_copy(update={"session_id": session})}
     )
@@ -394,36 +352,18 @@ def test_a_generation_is_recognised_only_by_the_session_it_binds(
             lease_storage.acquire_or_recognize_lease(database, lease=incoming, recheck=lambda: None)
 
 
-def test_a_bound_lease_reads_back_its_holder_binding(tmp_path) -> None:
-    repo, _candidate = init_repo_with_candidate(tmp_path)
-    root = tmp_path / "owned"
-    git(repo, "worktree", "add", "-b", "work/example", str(root), "dev")
-    database = state_database(root)
-    binding = HolderBinding(
-        runtime="claude",
-        session_id="local_real",
-        control_pid=4242,
-        control_started_at="Thu Dec 11 20:55:00 2026",
-        recorded_at=datetime.now(UTC),
-    )
-
-    acquired = lease_storage.acquire_lease(
-        database, lease=strict_lease(holder=SOURCE, holder_binding=binding)
-    )
-
-    assert acquired["holder_binding"]["session_id"] == "local_real"
+def test_a_bound_lease_reads_back_its_holder_binding(lease_context) -> None:
+    _root, database, acquired = lease_context
+    assert acquired["holder_binding"] == BINDING.model_dump(mode="json")
     observed = lease_projection.observe_lease(database, "work/example")
     assert observed.state == "valid"
     assert observed.lease is not None
-    assert observed.lease.holder_binding == binding
+    assert observed.lease.holder_binding == BINDING
 
 
 def test_an_unreadable_holder_binding_reads_as_unbound(lease_context) -> None:
     root, database, acquired = lease_context
-    lease = lease_projection.observe_lease(database, "work/example").lease
-    assert lease is not None
     with closing(sqlite3.connect(database)) as connection:
-        record_binding(connection, lease, BINDING)
         connection.execute(
             "update lease_bindings set binding_json = ? where lane_ref = ?",
             ('{"runtime": ""}', acquired["lane_ref"]),

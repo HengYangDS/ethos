@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.merge as merge
-from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.admission.current.authority import identity_recovery
 from ethos.adapters.admission.current.authority import resolve_current_authority
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -176,14 +175,10 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     rebind += ("--expires-at", "2099-01-01T00:00:00Z", "--branch", "work/feature")
     rebind += ("--holder-ref", own, "--root", tmp_path.resolve().as_posix(), "--json")
     assert authority.recovery(tmp_path) == (shlex.join(rebind), True)
-    # A rebind admits only the session the label names, so any other label is a takeover.
-    lease["holder_ref"] = _HOLDER
-    authority = resolve_current_authority(
-        root=tmp_path, branch="work/feature", lease=lease, actor=_HOLDER, current_head=""
-    )
-    assert authority.gaps == ("lease_binding_missing:work/feature",)
-    assert authority.recovery(tmp_path) == (TAKEOVER_STEP, True)
     # A label that names another holder is that holder's to hand off, whatever else is refused.
+    # The takeover cases, an unbound Lease of another label and one bound elsewhere, are the
+    # identity step's own (`test_holder_identity.py`); this test proves the step is wired here.
+    lease["holder_ref"] = _HOLDER
     lease["holder_binding"] = {"runtime": "claude", "session_id": "local_other"}
     authority = resolve_current_authority(
         root=tmp_path,
@@ -202,17 +197,6 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     handoff += ("--holder-ref", _HOLDER, "--target-holder-ref", "agent:test:case:other")
     handoff += ("--root", str(tmp_path), "--json")
     assert authority.recovery(tmp_path) == (shlex.join(handoff), True)
-    # A Lease bound to another session names the decision a takeover needs, never a handoff.
-    lease["holder_ref"] = "agent:test:case:other"
-    authority = resolve_current_authority(
-        root=tmp_path,
-        branch="work/feature",
-        lease=lease,
-        actor="agent:test:case:other",
-        current_head="",
-    )
-    assert authority.gaps == ("lease_binding_mismatch:work/feature",)
-    assert authority.recovery(tmp_path) == (TAKEOVER_STEP, True)
 
 
 def test_a_refused_merge_carries_every_identity_gap(

@@ -15,22 +15,15 @@ import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.store.state.schema import state_database
-from ethos.contracts.coordination import HolderBinding
 from ethos.repository.profile import load_repository_profile
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
+from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import strict_lease
 
 SOURCE = "agent:test:case:source"
 TARGET = "agent:test:case:target"
-BINDING = HolderBinding(
-    runtime="claude",
-    session_id="local_test",
-    control_pid=4242,
-    control_started_at="Thu Dec 11 20:55:00 2026",
-    recorded_at=datetime.now(UTC),
-)
 
 
 def _unleased_dirty_lane(tmp_path):

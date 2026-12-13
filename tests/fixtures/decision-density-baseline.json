@@ -220,7 +220,7 @@
   "src/ethos/repository/paradigm/orchestration.py::inline_shell": 17,
   "src/ethos/repository/paradigm/orchestration.py::orchestration_gaps": 26,
   "src/ethos/repository/paradigm/parameters.py::_declaration_gap": 16,
-  "src/ethos/repository/paradigm/parameters.py::parameter_resolution": 23,
+  "src/ethos/repository/paradigm/parameters.py::parameter_resolution": 22,
   "src/ethos/repository/paradigm/repair.py::_editorconfig": 22,
   "src/ethos/repository/paradigm/repair.py::_publication_declaration": 36,
   "src/ethos/repository/paradigm/repair.py::_without_table": 21,

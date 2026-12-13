@@ -9,36 +9,20 @@ each test that holds it.
 """
 
 import posixpath
-import tomllib
 from typing import TYPE_CHECKING
 
 from ethos.repository.policy.references.python_syntax import complete_python_tree
 from ethos.repository.policy.references.python_syntax import imported_modules
 from ethos.repository.policy.references.python_syntax import module_name
+from ethos.repository.release.resources import CARRIED_TABLE
 
 if TYPE_CHECKING:
     from collections.abc import Collection
     from collections.abc import Mapping
 
-# The wheel table of the Python manifest that names the repository files a package carries.
-_CARRIED_TABLE = "force-include"
 _CONFTEST = "conftest.py"
 # Why a test is selected, weakest first; a test that several reasons select keeps the strongest.
 _REASONS = ("stages", "names", "imports", "conftest", "changed")
-
-
-def carried_paths(manifest: str) -> tuple[str, ...]:
-    """Return the files and directories that the Python manifest's wheel table carries.
-
-    A manifest without that table, or with another value in its place, carries nothing; one
-    that cannot be parsed raises its error.
-    """
-    document = tomllib.loads(manifest)
-    try:
-        table = document["tool"]["hatch"]["build"]["targets"]["wheel"][_CARRIED_TABLE]
-    except KeyError, TypeError:
-        return ()
-    return tuple(table) if isinstance(table, dict) else ()
 
 
 def select_tests(
@@ -90,7 +74,7 @@ def _readers(
     # One test of a reader for each reason, in the order of `_REASONS`: a later reason replaces an
     # earlier one for the same test.
     reads = (
-        lambda test: staged and _CARRIED_TABLE in files.get(test, ""),
+        lambda test: staged and CARRIED_TABLE in files.get(test, ""),
         lambda test: path in files.get(test, ""),
         lambda test: module and imports.get(test, set()) & reach,
         lambda test: conftest and test.startswith(below),

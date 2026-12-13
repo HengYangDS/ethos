@@ -20,7 +20,7 @@ open = [
 
 [inputs]
 "provider.configuration" = ["*.toml", "*.yaml", "*.yml", "*.json", "*.ini", "*.cfg", ".config/checks/vale/**", ".gitattributes"]
-"provider.docs-registry" = ["*.md", "docs/_meta/**", ".config/checks/*/policy.toml"]
+"provider.docs-registry" = ["*.md", "docs/_meta/**", ".config/checks/*/policy.toml", "pyproject.toml"]
 "provider.markdown-lint" = ["*.md", "docs/_meta/**", ".config/checks/markdownlint-cli2/**", ".config/checks/prettier/**", ".config/checks/*/policy.toml", ".gitattributes"]
 "provider.module-layout" = ["*.py", "*.pyi", ".config/checks/module-layout/**"]
 "provider.openspec" = ["openspec/**", "package.json", "package-lock.json"]

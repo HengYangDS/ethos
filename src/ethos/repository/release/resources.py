@@ -4,6 +4,7 @@ import base64
 import hashlib
 import os
 import stat
+import tomllib
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import distribution
 from importlib.resources import files
@@ -14,6 +15,73 @@ WHEEL_RESOURCE_ROOT = PurePosixPath("ethos/resources")
 SDIST_RESOURCE_ROOT = PurePosixPath("src") / WHEEL_RESOURCE_ROOT
 GUIDANCE_RESOURCE = PurePosixPath("skills/ethos-repository-work/SKILL.md")
 BUILD_IDENTITY_RESOURCE = PurePosixPath("build/identity.json")
+# The wheel table of the Python manifest that names the repository files a package carries.
+CARRIED_TABLE = "force-include"
+
+
+def wheel_carried(manifest: str) -> dict[str, str]:
+    """Return each repository file or directory that the manifest's wheel carries, with its place.
+
+    A manifest without that table, or with another value in its place, carries nothing; one
+    that cannot be parsed raises its error.
+    """
+    return _carried(_wheel_table(manifest))
+
+
+def wheel_sources(manifest: str) -> tuple[str, ...]:
+    """Return the repository paths that the manifest's wheel is built from.
+
+    These are its packages, then the files and directories its carried table names; a manifest
+    without a wheel table names none, and one that cannot be parsed raises its error.
+    """
+    wheel = _wheel_table(manifest)
+    return (*_packages(wheel), *_carried(wheel))
+
+
+def shipped_sources(manifest: str) -> dict[PurePosixPath, PurePosixPath]:
+    """Map each place below the wheel's resource root to the repository path that fills it.
+
+    A package ships its own files under its name, and the carried table places repository files
+    and directories; what lands outside the resource root is not mapped. A package that holds the
+    root maps the empty path to its own resource directory. One source is kept per place, the
+    carried table's over a package's. A manifest that cannot be parsed raises its error.
+    """
+    wheel = _wheel_table(manifest)
+    placed = [(PurePosixPath(PurePosixPath(package).name), package) for package in _packages(wheel)]
+    placed += [(PurePosixPath(target), source) for source, target in _carried(wheel).items()]
+    shipped: dict[PurePosixPath, PurePosixPath] = {}
+    for target, source in placed:
+        if target.is_relative_to(WHEEL_RESOURCE_ROOT):
+            shipped[target.relative_to(WHEEL_RESOURCE_ROOT)] = PurePosixPath(source)
+        elif WHEEL_RESOURCE_ROOT.is_relative_to(target):
+            below = WHEEL_RESOURCE_ROOT.relative_to(target)
+            shipped[PurePosixPath()] = PurePosixPath(source) / below
+    return shipped
+
+
+def _wheel_table(manifest: str) -> dict[str, object]:
+    """Return the manifest's wheel target table, or an empty one where it declares none."""
+    try:
+        wheel = tomllib.loads(manifest)["tool"]["hatch"]["build"]["targets"]["wheel"]
+    except KeyError, TypeError:
+        return {}
+    return wheel if isinstance(wheel, dict) else {}
+
+
+def _packages(wheel: dict[str, object]) -> tuple[str, ...]:
+    """Return the wheel table's package directories, or none where it lists none."""
+    packages = wheel.get("packages")
+    if not isinstance(packages, list):
+        return ()
+    return tuple(package for package in packages if isinstance(package, str))
+
+
+def _carried(wheel: dict[str, object]) -> dict[str, str]:
+    """Return the wheel table's carried files with their places, or none where it has no table."""
+    table = wheel.get(CARRIED_TABLE)
+    if not isinstance(table, dict):
+        return {}
+    return {str(source): str(target) for source, target in table.items()}
 
 
 def _relative_name(relative: str | PurePosixPath) -> PurePosixPath:

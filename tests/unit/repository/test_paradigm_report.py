@@ -243,9 +243,10 @@ def test_paradigm_gap_names_carrier_obligation_and_repair(
 ) -> None:
     """Each non-conforming carrier yields one named gap with its canonical repair."""
     report = paradigm_report(tmp_path, {**CONFORMING, **changes})
-    assert report["verdict"] == "block"
-    assert report["required_gaps"] == [gap]
-    [detail] = report["gaps"]
+    assert (report["verdict"], report["required_gaps"]) == ("block", [gap])
+    # The release age may name the same manifest beside it, once; it reports and requires nothing.
+    [detail, *age] = sorted(report["gaps"], key=lambda item: item["obligation"] == "release-age")
+    assert [item["obligation"] for item in age] in ([], ["release-age"])
     assert repair in detail["repair"]
     repairable = gap.startswith("repository_paradigm_text_normalization:")
     assert report["next_action"] == (REPAIR_PREVIEW if repairable else detail["repair"])
@@ -376,9 +377,10 @@ def test_unreadable_tracked_manifest_is_a_gap(tmp_path: Path, damage: bytes | No
     report = _damaged_report(tmp_path, CONFORMING, "pyproject.toml", damage)
     assert report["required_gaps"] == ["repository_paradigm_module_lock:pyproject.toml"]
     repair = "restore a readable pyproject.toml"
-    assert report["gaps"] == [
-        {"obligation": "module-lock", "carrier": "pyproject.toml", "repair": repair}
-    ]
+    # The release age names the same carrier as unread; it reports and requires nothing.
+    module = {"obligation": "module-lock", "carrier": "pyproject.toml", "repair": repair}
+    age = {**module, "obligation": "release-age", "repair": f"{repair}, so its release age is read"}
+    assert report["gaps"] == [module, age]
 
 
 @pytest.mark.parametrize(

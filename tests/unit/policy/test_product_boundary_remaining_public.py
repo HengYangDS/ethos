@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 
 
 def test_release_history_public_inventory_skips_dependency_directories(tmp_path: Path) -> None:
-    visible = tmp_path / "docs/history/record.md"
-    skipped = tmp_path / "docs/history/node_modules/record.md"
+    visible = tmp_path / "openspec/changes/archive/record.md"
+    skipped = tmp_path / "openspec/changes/archive/node_modules/record.md"
     for path in (visible, skipped):
         write_file(path, "record\n")
 

@@ -165,14 +165,15 @@ class Parameter(BaseModel):
     """One tunable value: its default, unit and the bound a repository's own value stays within.
 
     A floor row only rises: a higher value within the bound applies without a reason, and a lower
-    one is refused, since lowering a floor loosens what it protects.
+    one is refused, since lowering a floor loosens what it protects. Only a floor row may start at
+    0, which is no floor; every other default is positive.
     """
 
     model_config = _DECLARATION
 
     group: str = Field(pattern=r"^[a-z]+$")
     key: str = Field(pattern=r"^[a-z][a-z_]*[a-z]$")
-    default: int = Field(gt=0)
+    default: int = Field(ge=0)
     unit: Literal["lines", "seconds", "bytes", "levels"]
     bound: int = Field(gt=0)
     floor: bool = False
@@ -180,7 +181,10 @@ class Parameter(BaseModel):
 
     @model_validator(mode="after")
     def require_room_above_default(self) -> Self:
-        """Reject a bound that leaves a repository no higher value."""
+        """Reject a bound that leaves a repository no higher value, and a 0 that is no floor."""
+        if self.default == 0 and not self.floor:
+            message = f"parameter {self.group}.{self.key} starts at 0 only as a floor"
+            raise ValueError(message)
         if self.bound <= self.default:
             message = f"parameter {self.group}.{self.key} needs a bound above its default"
             raise ValueError(message)
@@ -437,11 +441,12 @@ class OpenSpecConventions(BaseModel):
 
 
 class ToolchainConventions(BaseModel):
-    """The common verbs that the toolchain owner exposes as tasks."""
+    """The common verbs that the toolchain owner exposes as tasks, and the default release age."""
 
     model_config = _DECLARATION
 
     verbs: FrozenTuple[str] = Field(min_length=1)
+    release_age_hours: int = Field(gt=0)
 
 
 class ScriptGenerator(BaseModel):

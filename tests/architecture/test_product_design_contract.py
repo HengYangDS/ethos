@@ -24,7 +24,7 @@ from ethos.surface.cli.catalog import register
 ROOT = Path(__file__).resolve().parents[2]
 DESIGN_DOCUMENTS = (
     "README.md",
-    "docs/concepts/kernel-model.md",
+    "docs/architecture/kernel-model.md",
     "docs/governance/product-design-contract.md",
     "docs/reference/command-plane.md",
     "docs/reference/glossary.md",
@@ -117,7 +117,7 @@ def test_design_integrity_uses_supplied_tracked_documents_as_authority(
     [
         ("canonical", []),
         ("active", []),
-        ("archived", ["design_projection_missing:docs/concepts/kernel-model.md"]),
+        ("archived", ["design_projection_missing:docs/architecture/kernel-model.md"]),
     ],
 )
 def test_a_projection_keeps_its_verdict_while_its_state_is_admitted(
@@ -132,7 +132,7 @@ def test_a_projection_keeps_its_verdict_while_its_state_is_admitted(
         destination = tmp_path / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / relative, destination)
-    projection = tmp_path / "docs/concepts/kernel-model.md"
+    projection = tmp_path / "docs/architecture/kernel-model.md"
     text = projection.read_text(encoding="utf-8")
     projection.write_text(re.sub(r"(?m)^state: \S+$", f"state: {state}", text, count=1))
 

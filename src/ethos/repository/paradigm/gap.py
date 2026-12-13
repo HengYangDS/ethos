@@ -1,6 +1,9 @@
 """The gap record and tracked-carrier reader that every paradigm obligation shares."""
 
+import tomllib
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import NamedTuple
 
 from markdown_it import MarkdownIt
@@ -76,11 +79,31 @@ def _opening_end(tokens: list[Token]) -> int | None:
 def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
     """Read one tracked carrier as UTF-8 text, or return None when it is absent or unreadable.
 
-    A leading byte-order mark is dropped, so tokens start at the document's first character.
+    Only a regular file is read, since another kind, such as a pipe, may never end. A leading
+    byte-order mark is dropped, so tokens start at the document's first character.
     """
-    if path not in tracked:
+    carrier = root / path
+    if path not in tracked or not carrier.is_file():
         return None
     try:
-        return (root / path).read_text(encoding="utf-8-sig")
+        return carrier.read_text(encoding="utf-8-sig")
     except OSError, UnicodeError:
+        return None
+
+
+def linked(root: Path, path: str) -> bool:
+    """Whether a link leads to a repository path; Git tracks a link, not the text it leads to."""
+    parts = PurePosixPath(path).parts
+    return any(root.joinpath(*parts[:depth]).is_symlink() for depth in range(1, len(parts) + 1))
+
+
+def toml_document(text: str | None) -> dict[str, Any] | None:
+    """Parse a TOML carrier's text: absent text is an empty document, and None did not parse.
+
+    A caller that reads no declaration from an unreadable carrier writes `or {}`; one that names
+    the carrier as unread keeps the None.
+    """
+    try:
+        return tomllib.loads(text or "")
+    except tomllib.TOMLDecodeError:
         return None

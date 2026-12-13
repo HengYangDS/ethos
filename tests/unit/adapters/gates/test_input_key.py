@@ -6,8 +6,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
 from functools import partial
+from pathlib import Path
 from threading import Barrier
-from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
 import pytest
@@ -25,9 +25,6 @@ from tests.support.ethos_cli_runner import ROOT
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_tree
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 _DOCS = ("provider", "provider.docs-registry")
 _GATE = {"id": "docs-registry", "execution_identity": list(_DOCS), "sources": []}
@@ -316,3 +313,27 @@ def test_no_stated_provider_opens_a_committed_file_outside_its_statement(provide
     # A provider that failed before its work opened nothing, and would show nothing here.
     assert [item["provider"] for item in reports] == [provider], diagnostics
     assert input_key.opened_outside(ROOT, gate, run) == []
+
+
+def test_another_build_s_docs_registry_key_states_the_wheel_table_it_reads() -> None:
+    """Another build selects no product path, so the statement itself names `pyproject.toml`."""
+    provider = "provider.docs-registry"
+    gate = {"id": provider, "execution_identity": ["provider", provider]}
+    with input_key.watching(ROOT, provider, gate["execution_identity"]):
+        reports, _verdict, diagnostics = provider_reports(
+            provider, (provider,), ROOT, candidate=True
+        )
+    run = input_key.run_inputs(ROOT, current_tree(ROOT), _OTHER)
+
+    assert [item["provider"] for item in reports] == [provider], diagnostics
+    assert run.product_paths == frozenset()
+    # The provider runs from this checkout, so the modules it has loaded lie inside the root;
+    # another build's code does not, and only what the provider reads as data is an input of its
+    # key.
+    loaded = {
+        Path(file).resolve()
+        for module in list(sys.modules.values())
+        if (file := getattr(module, "__file__", None))
+    }
+    opened = input_key.opened_outside(ROOT, gate, run)
+    assert [path for path in opened if (ROOT / path).resolve() not in loaded] == []

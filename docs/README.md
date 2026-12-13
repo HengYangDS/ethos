@@ -47,14 +47,14 @@ says what they mean and that no gate reads them yet. ETHOS has pages in all seve
 | `research/`     | Engineering foundation evaluation and change-surface research.                                     |
 | `plans/`        | The terminal plan.                                                                                 |
 
-Three first-level directories of ETHOS sit outside the role homes. ETHOS moves the pages of
-`concepts/` and `history/` in its own lane. `_meta/` holds the documentation taxonomy at the path
-the tool fixes today; it moves in the Change that
-[DR-0027](decisions/dr-0027-common-semantic-structure.md) names for it.
+One native input sits outside the role homes and is not a page: `_meta/taxonomy.toml` records
+ETHOS's retained originals while each still has a consumer, and it stays at the path the tool fixes
+today. It moves in the Change that
+[DR-0027](decisions/dr-0027-common-semantic-structure.md) names for the taxonomy, and the states and
+roles it uses are the repository paradigm's `[documents]` declaration, never a list of its own.
 
-Additional routes: [Governance](governance/README.md), [Reference](reference/README.md),
-[History](history/README.md), and [Documentation Metadata](_meta/README.md). The sole terminal plan
-is linked directly above; it needs no intermediate index.
+Additional routes: [Governance](governance/README.md) and [Reference](reference/README.md). The sole
+terminal plan is linked directly above; it needs no intermediate index.
 
 Truth state is document metadata, not path topology. Express lifecycle with a front matter `state`
 from the repository paradigm's declared states, never one of its reserved values, and do not create

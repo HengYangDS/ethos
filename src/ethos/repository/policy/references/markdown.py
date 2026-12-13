@@ -210,7 +210,6 @@ def _requires_declared_commands(path: str) -> bool:
             ".github/ISSUE_TEMPLATE/",
             ".gitlab/issue_templates/",
             "docs/architecture/",
-            "docs/concepts/",
             "docs/governance/",
             "docs/reference/",
             "docs/guides/",

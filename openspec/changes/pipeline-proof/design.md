@@ -64,8 +64,8 @@ A GitHub `run` step or a line of a GitLab job's `script` counts only when it is 
 line of plain words (ASCII letters, digits and `_./=-`) and redirections to plain targets, in which
 a closed Forge expression reads as one word, a line continuation joins its lines and a comment may
 end the step. A quote, an escape, an expansion, an operator, a glob or any other character makes the
-step no proof, and a redirection left without a target counts as an argument, since the shell
-refuses the command; an invocation that starts on a redirection target is none. The reader does not
+step no proof, and so does a redirection standing alone with no plain word after it, which the
+shell refuses; an invocation that starts on a redirection target is none. The reader does not
 read shell. Five rounds of review each found a text that the reader took one way and bash another,
 from a quoted `${{` to a continuation between `$` and `(`, and each repair exposed the next. A
 positive grammar removes the cause rather than the case: a step that bash could read in more than

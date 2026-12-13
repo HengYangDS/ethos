@@ -301,9 +301,10 @@ def _plain_words(command: str) -> list[str] | None:
     """Split one step into its words when it is written plainly, else return None.
 
     Plainly is one line of plain words and redirections to plain targets: a Forge expression reads
-    as one word, a line continuation joins its lines, and a comment may end the step. A quote, an
-    escape, an expansion, an operator, a glob or any other character makes the step no proof, a
-    false gap at worst, since the shell could read it otherwise than a reader does.
+    as one word, a line continuation joins its lines, and a comment may end the step. A redirection
+    that stands alone takes the next word, which must be plain. A quote, an escape, an expansion, an
+    operator, a glob or any other character makes the step no proof, a false gap at worst, since the
+    shell could read it otherwise than a reader does.
     """
     text = _EXPRESSION.sub("_", command)
     if (comment := _COMMENT.search(text)) is not None:
@@ -312,9 +313,10 @@ def _plain_words(command: str) -> list[str] | None:
         text = text[: comment.start()]
     text = text.replace("\\\n", "").strip(" \t\n")
     words = [word for word in _BLANKS.split(text) if word]
+    following = [*words, ""]
     if "\n" in text or not all(map(_plain_or_redirection, words)):
         return None
-    return words
+    return words if all(_PLAIN.fullmatch(following[at]) for at in _targets(words)) else None
 
 
 def _plain_or_redirection(word: str) -> bool:
@@ -325,14 +327,10 @@ def _plain_or_redirection(word: str) -> bool:
 
 
 def _arguments(words: list[str]) -> set[str]:
-    """Return the words a command passes on, leaving out each redirection and its target.
-
-    A redirection left without a target is passed on as a word: the shell refuses the command.
-    """
+    """Return the words a command passes on, leaving out each redirection and its target."""
     targets = _targets(words)
     kept = (word for index, word in enumerate(words) if index not in targets)
-    given = {word for word in kept if not _REDIRECT.fullmatch(word)}
-    return given | {words[-1]} if len(words) in targets else given
+    return {word for word in kept if not _REDIRECT.fullmatch(word)}
 
 
 def _targets(words: list[str]) -> set[int]:

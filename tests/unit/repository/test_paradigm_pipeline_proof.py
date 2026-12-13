@@ -122,6 +122,8 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         ),
         ({_GITLAB: "verify:\n  script: ['> ethos prove --host --execute --full']\n"}, [_GITLAB]),
         ({_GITLAB: "verify:\n  script: ethos prove --execute --full >\n"}, [_GITLAB]),
+        ({_GITLAB: "verify:\n  script: ethos prove --execute --full > > report.json\n"}, [_GITLAB]),
+        ({_GITLAB: "verify:\n  script: ['> >out ethos prove --execute --full']\n"}, [_GITLAB]),
         ({_GITHUB: f"{_RUN}{_TWO_EXPRESSIONS}\n"}, [_WORKFLOWS]),
         (
             {_GITLAB: f"{_TEMPLATE}.a:\n  extends: .b\n.b:\n  extends: .a\n{_EXTENDS}, .a]\n"},
@@ -178,6 +180,8 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         "continued-line",
         "invocation-target",
         "trailing-redirection",
+        "redirection-then-redirection",
+        "redirection-to-redirection",
         "two-expressions",
         "cycle-after-parent",
     ],

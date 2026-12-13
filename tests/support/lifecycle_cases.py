@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING
 from ethos.adapters.holder_identity import SESSION_MARKERS
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import minted_binding
-from ethos.adapters.store.state.lease.projection import LeaseObservation
-from ethos.adapters.store.state.lease.projection import LeaseRow
+from ethos.adapters.store.state.lease.projection import binding_json
+from ethos.adapters.store.state.lease.projection import observe_lease_row
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LaneLease
 
@@ -18,6 +18,8 @@ if TYPE_CHECKING:
     import sqlite3
 
     import pytest
+
+    from ethos.adapters.store.state.lease.projection import LeaseObservation
 
 OBSERVED_STARTED = "Thu Dec 11 20:55:00 2026"
 
@@ -72,9 +74,14 @@ def strict_lease(
 
 
 def bound_observation(
-    *, branch: str, holder: str, session_id: str, **updates: object
+    *,
+    branch: str,
+    holder: str,
+    session_id: str,
+    observed_at: datetime | None = None,
+    **updates: object,
 ) -> LeaseObservation:
-    """Return a valid Lease as the store projects it, bound to one session of the Claude runtime."""
+    """Return what the store's read model makes of one Lease row bound to a Claude session."""
     binding = HolderBinding(
         runtime="claude",
         session_id=session_id,
@@ -83,14 +90,8 @@ def bound_observation(
         recorded_at=datetime.now(UTC),
     )
     lease = strict_lease(branch=branch, holder=holder, holder_binding=binding, **updates)
-    row = LeaseRow(
-        lane_ref=branch,
-        holder_ref=holder,
-        generation=lease.generation,
-        expires_at=lease.expires_at.isoformat(),
-        holder_binding_json=binding.model_dump_json(),
-    )
-    return LeaseObservation("valid", branch, row=row, lease=lease)
+    row = (branch, holder, lease.generation, lease.expires_at.isoformat(), binding_json(binding))
+    return observe_lease_row(row, observed_at=observed_at)
 
 
 def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = None) -> None:

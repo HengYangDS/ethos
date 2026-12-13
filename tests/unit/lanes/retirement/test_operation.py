@@ -6,6 +6,7 @@ import shlex
 import subprocess
 import sys
 from datetime import datetime
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -349,12 +350,15 @@ def test_a_session_the_binding_does_not_name_keeps_the_lease_and_learns_its_step
     actor = request.authority["actor"]
     monkeypatch.setenv("ETHOS_ACTOR", actor)
     observe_session(monkeypatch, "local_other")
+    # The request's fixture records a fixed expiry; the preflight reads the Lease before it.
+    expires_at = datetime.fromisoformat(str(request.lease["expires_at"]))
     observed = bound_observation(
         branch=request.branch,
         holder=actor,
         session_id="local_real",
         generation=request.lease["generation"],
-        expires_at=datetime.fromisoformat(str(request.lease["expires_at"])),
+        expires_at=expires_at,
+        observed_at=expires_at - timedelta(hours=1),
     )
     progress = SimpleNamespace(remaining_effects=("revoke_lease",))
     monkeypatch.setattr(operation, "observe_operation", lambda *_a: None)

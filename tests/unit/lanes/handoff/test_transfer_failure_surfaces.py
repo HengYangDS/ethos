@@ -1,6 +1,5 @@
 """Expose handoff context, lease and holder failures without losing their causes."""
 
-import sqlite3
 from typing import TYPE_CHECKING
 
 import pytest
@@ -8,6 +7,7 @@ import pytest
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
 from ethos.adapters.store.state.lease.projection import LeaseObservation
+from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from tests.support.lifecycle_cases import bound_observation
@@ -117,11 +117,6 @@ def test_import_wraps_effect_failure_in_public_gap(
     assert report["mutation"]["decision"]["verdict"] == "block"
 
 
-def _unreadable_state(_database: Path, _branch: str) -> LeaseObservation:
-    message = "database disk image is malformed"
-    raise sqlite3.Error(message)
-
-
 def _unknown_lease(_database: Path, branch: str) -> LeaseObservation:
     return LeaseObservation("unknown", branch)
 
@@ -137,19 +132,23 @@ def _foreign_bound_lease(_database: Path, branch: str) -> LeaseObservation:
     [
         (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
         (_unknown_lease, "handoff_import_lease_unknown"),
-        (_unreadable_state, "handoff_import_lease_unknown"),
+        (None, "handoff_import_lease_unknown"),
     ],
 )
 def test_an_import_names_the_destination_lease_it_cannot_resume(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, observe: object, gap: str, *, apply: bool
 ) -> None:
-    """Preview and apply refuse alike: a foreign binding, an unread Lease, an unread store."""
+    """Preview and apply refuse alike: a foreign binding, an unread Lease, a store not SQLite."""
     holder = "agent:claude:session:mine"
     package = tmp_path / "package"
     package.mkdir()
     monkeypatch.setenv("ETHOS_ACTOR", holder)
     observe_session(monkeypatch, "mine")
     _verified_package(monkeypatch, tmp_path, holder)
+    if observe is None:
+        # The store's real reader meets a state file that is not a database.
+        (tmp_path / "state.sqlite").write_bytes(b"not a database")
+        observe = observe_lease
     monkeypatch.setattr(destination_import, "observe_lease", observe)
     monkeypatch.setattr(
         transfer, "apply_handoff_import", lambda **_kwargs: pytest.fail("effect must not run")
@@ -168,12 +167,16 @@ def test_an_import_names_the_destination_lease_it_cannot_resume(
     assert report["required_gaps"] == [gap]
 
 
-def test_the_apply_reads_an_unreadable_store_as_the_preview_does(
+def test_the_apply_names_an_unreadable_store_with_the_preview_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The apply's own read refuses an unreadable store with the preview's gap, before effects."""
-    monkeypatch.setattr(destination_import, "observe_lease", _unreadable_state)
-    monkeypatch.setattr(destination_import, "state_database", lambda _root: tmp_path / "s.sqlite")
+    """The apply's own read refuses a store that is not SQLite with the preview's code, first.
+
+    The public report frames that refusal as the import's failure, since it came from the effect.
+    """
+    store = tmp_path / "s.sqlite"
+    store.write_bytes(b"not a database")
+    monkeypatch.setattr(destination_import, "state_database", lambda _root: store)
     monkeypatch.setattr(
         destination_import, "import_objects", lambda *_a: pytest.fail("effect must not run")
     )

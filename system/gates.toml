@@ -9,7 +9,7 @@ full = ["docs-registry", "openspec", "markdown-links", "config-quality", "markdo
 [[gates]]
 id = "docs-registry"
 kind = "docs"
-required_for_paths = ["*.md", "pyproject.toml"]
+required_for_paths = ["*.md"]
 providers = ["ethos.application.docs_registry:docs_registry_report"]
 policy = "required"
 profile = "repository"

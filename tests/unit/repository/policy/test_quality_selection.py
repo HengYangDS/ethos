@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from ethos.repository.policy.quality.selection import carried_paths
 from ethos.repository.policy.quality.selection import select_tests
+from ethos.repository.release.resources import wheel_carried
 
 _FILES = {
     "src/pkg/core.py": "VALUE = 1\n",
@@ -120,9 +120,9 @@ def test_the_carried_paths_come_from_the_wheel_table_or_are_none(
     manifest: str, carried: tuple[str, ...]
 ) -> None:
     """A manifest without a carried-file table carries nothing; an unparsable one says so."""
-    assert carried_paths(manifest) == carried
+    assert tuple(wheel_carried(manifest)) == carried
     with pytest.raises(ValueError, match="line 1"):
-        carried_paths("not = [toml")
+        wheel_carried("not = [toml")
 
 
 def test_a_carried_document_of_this_repository_selects_the_tests_that_stage_the_package() -> None:
@@ -134,7 +134,7 @@ def test_a_carried_document_of_this_repository_selects_the_tests_that_stage_the_
     )
     naming = "tests/architecture/test_product_design_contract.py"
     files = {path: (root / path).read_text(encoding="utf-8") for path in (*staging, naming)}
-    carried = carried_paths((root / "pyproject.toml").read_text(encoding="utf-8"))
+    carried = tuple(wheel_carried((root / "pyproject.toml").read_text(encoding="utf-8")))
     selected, unread = select_tests(
         ["docs/reference/command-plane.md"], files, frozenset(files), carried
     )

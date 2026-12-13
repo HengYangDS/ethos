@@ -33,6 +33,7 @@ from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.gate_providers import provider_id
 from ethos.contracts.semantic import canonical_json_digest
 from ethos.repository.policy.rules.config import path_matches
+from ethos.repository.release.resources import wheel_sources
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -326,9 +327,8 @@ def _selection(gate: Mapping[str, Any], run: RunInputs) -> tuple[str, Callable[[
 
 def _product_paths(root: Path, tree: str, entries: Sequence[tuple[str, str]]) -> frozenset[str]:
     """Return the committed files that this tree's wheel is built from, by its build table."""
-    project = tomllib.loads(_git(root, "show", f"{tree}:pyproject.toml"))
-    wheel = project["tool"]["hatch"]["build"]["targets"]["wheel"]
-    carried = tuple(f"{item}/" for item in (*wheel["packages"], *wheel["force-include"]))
+    manifest = _git(root, "show", f"{tree}:pyproject.toml")
+    carried = tuple(f"{item}/" for item in wheel_sources(manifest))
     return frozenset(path for path, _meta in entries if f"{path}/".startswith(carried))
 
 

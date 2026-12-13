@@ -77,9 +77,12 @@ their native subject layout under the portable Docs Registry contract.
 
 - **WHEN** the repository's Python package declaration ships Markdown pages below the ETHOS resource
   root
-- **THEN** the Docs Registry SHALL report every relative link in a shipped page that does not resolve
-  inside the shipped set, as `installed_navigation_unresolved:<page> -> <href>`
+- **THEN** the Docs Registry SHALL follow every relative link in a shipped page as the installed
+  package lays it out, and SHALL report each one that does not land on something shipped as
+  `installed_navigation_unresolved:<page> -> <href>`
 - **AND** a link whose title is `source-only` SHALL remain optional and SHALL name its source in its
   text, else the Docs Registry SHALL report `installed_navigation_unlabelled:<page> -> <href>`
+- **AND** a declaration or shipped page that cannot be read or parsed SHALL be reported as
+  `installed_navigation_unknown:<path>`, never as a pass
 - **AND** a repository whose package declaration ships nothing below that root SHALL report no such
   gap

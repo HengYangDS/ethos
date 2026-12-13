@@ -51,8 +51,9 @@ steps; `before_script` and `after_script` SHALL NOT count.
 ### Requirement: A proof step counts only when written in plain words
 
 A step SHALL count as a proof only when it is one line of plain words (ASCII letters, digits and
-`_./=-`) and redirections to plain targets; a Forge expression SHALL read as one word, a line
-continuation SHALL join its lines, and a comment MAY end the step. A step with any other shell
+`_./=-`) and redirections to plain targets; a Forge expression that closes on its line SHALL read
+as part of a word and SHALL NOT make a word or target alone, a line continuation SHALL join its
+lines, and a comment MAY end the step. A step with any other shell
 syntax, such as a quote, an escape, an expansion or an operator, SHALL NOT count.
 
 #### Scenario: The model's proof step counts

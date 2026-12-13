@@ -53,20 +53,22 @@ and the five that need the report run none.
 
 Under `[pipelines]`, one `proof` table names the command that counts: `ethos prove` or
 `-m ethos.cli prove`, then `--execute` and `--full`, and no other argument than `--host` or
-`--json`. That is the command the common model writes, which ends in a redirection of its report: a
-redirection and its target are no argument, and the shell passes the words after them on as
-arguments, so `> report.json --gate lint` is a focused proof. The table lists what is accepted, not
+`--json`. That is the command the common model writes, which ends in a redirection of its report.
+The shell passes the command the step's words less each redirection and its target, wherever they
+stand, so `> report.json --gate lint` is a focused proof and `ethos 2>&1 prove ...` runs the full
+proof. The table lists what is accepted, not
 what is refused: a list of refused flags missed `--scope`, which the proof also treats as focused,
 `--full=false`, and `--help`, which prints and exits with success; an accepted list needs no update
 when the command gains an option.
 
 A GitHub `run` step or a line of a GitLab job's `script` counts only when it is written plainly: one
 line of plain words (ASCII letters, digits and `_./=-`) and redirections to plain targets, in which
-a closed Forge expression reads as one word, a line continuation joins its lines and a comment may
-end the step. A quote, an escape, an expansion, an operator, a glob or any other character makes the
-step no proof, and so does a redirection standing alone with no plain word after it, which the
-shell refuses; an invocation that starts on a redirection target is none. The reader does not
-read shell. Five rounds of review each found a text that the reader took one way and bash another,
+a Forge expression that closes on its own line reads as part of a word, a line continuation joins
+its lines and a comment may end the step. A quote, an escape, an expansion, an operator, a glob or
+any other character makes the step no proof, and so does a redirection standing alone with no plain
+word after it, which the shell refuses, or a word or target that is only an expression, which GitHub
+may resolve to nothing so that the shell gives its place to the next word. The reader does not read
+shell. Five rounds of review each found a text that the reader took one way and bash another,
 from a quoted `${{` to a continuation between `$` and `(`, and each repair exposed the next. A
 positive grammar removes the cause rather than the case: a step that bash could read in more than
 one way is no proof, so the worst case is a false gap, which the job's owner closes by writing the
@@ -136,19 +138,23 @@ Option 4 is the end state, since the model alone then says what CI runs, and it 
   running it (`echo`, `true`, `coproc`) or run it in another place or environment (`env -C ../x`,
   `ETHOS_X=1`); an earlier line or `before_script` in the same GitLab shell that hides the proof's
   result or replaces the command (`set +e`, a function or an alias named `mise` or `ethos`); a
-  GitHub `shell:` of the step or of `defaults.run`, which may hand the script to another program; a
-  job's or a step's
-  own condition (`if:`, `rules`, `when: never`, `only`, `except`); `allow_failure` and
-  `continue-on-error`; and R14's condition that the arming release ships its repair, which this
-  Change ships for no repository with its own generator. A Forge expression is read as one word,
-  so one whose value holds shell operators or several words holds as well; GitLab resolves none,
-  and its shell refuses one, so there the job fails where everyone sees it. A step that the CLI
-  refuses, such as `--full --full`, holds as well, but its job fails where everyone sees it.
+  GitHub `shell:` or `working-directory:` of the step or of `defaults.run`, and the runner's own
+  default shell (PowerShell on a GitHub Windows runner, whatever a GitLab runner configures), which
+  may hand the script to another program or run it elsewhere; `env:` at any level or GitLab
+  `variables:`, such as `PATH`; a job's or a step's own condition (`if:`, `rules`, `when: never`,
+  `only`, `except`); `allow_failure` and `continue-on-error`; and R14's condition that the arming
+  release ships its repair, which this Change ships for no repository with its own generator. A
+  Forge expression is read as part of a word, so one whose value holds shell operators or several
+  words holds as well; GitLab resolves none, and its shell refuses one, so there the job fails where
+  everyone sees it. A step that the CLI refuses, such as `--full --full`, and a redirection that
+  bash reads and sh refuses or reads otherwise (`>& report.json`, `<<< x`, a descriptor above 9)
+  hold as well, but their job fails where everyone sees it.
 - **False gaps.** The reader asks for the model's command, so these report a gap although the job
   proves: another argument such as `--objective` or `--expect-head`; Python flags written together
   (`python -Im ethos.cli`); a path before the executable (`.venv/bin/ethos`); a flag joined to a
   redirection (`--json>report.json`); any quote, escape, `$`, glob or operator, even where bash
-  reads the step as the model's command (`> "report.json"`, `&>`); a comment line before or after
+  reads the step as the model's command (`> "report.json"`, `&>`); a word or target that is only a
+  Forge expression, and an expression that spans lines; a comment line before or after
   the command; a proof behind a Mise task, a Nox session, a GitHub composite
   action, another repository's reusable workflow or a GitLab child pipeline; a `script` that GitLab
   resolves from an `include:` file, a `!reference` tag or a nested list from a YAML anchor; and a

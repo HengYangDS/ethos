@@ -58,8 +58,11 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 # takes the next word as its target. The shell passes the words after it on as arguments. `&>` is
 # none: bash reads it as a redirection of both streams, sh as running the command in the background.
 _REDIRECT = re.compile(r"\d*(?:>>|>&|<<<|<&|<>|>|<)(.*)")
-# A Forge expression, which GitHub resolves before the shell runs: one word. One left open is text.
-_EXPRESSION = re.compile(r"\$\{\{.*?\}\}", re.DOTALL)
+# A Forge expression that closes on its own line, which GitHub resolves before the shell runs. One
+# left open, or closed on a later line, is text.
+_EXPRESSION = re.compile(r"\$\{\{[^\n]*?\}\}")
+# What stands for an expression while the words are read: no source text holds it.
+_HOLE = "\0"
 # A plain word: ASCII letters, digits and `_./=-`, which no shell reads as syntax.
 _PLAIN = re.compile(r"[\w./=-]+", re.ASCII)
 # A comment: a `#` at the start of a word, read only once no quote or escape can stand before it.
@@ -278,35 +281,38 @@ def _strings(value: object) -> list[str]:
 def _proves(proof: PipelineProof, command: str) -> bool:
     """Whether one step runs the full proof, written so that the shell can read it only one way.
 
-    One of the invocations follows, then every required flag and no other argument than an accepted
-    flag, so `--gate`, `--scope` or `--full=false` makes it another command. A redirection and its
-    target are no argument, and the words after them are; an invocation that starts on a target is
-    none. The step's words are `_plain_words`.
+    The shell passes the command the step's words (`_plain_words`) less each redirection and its
+    target, wherever they stand. In those, one of the invocations follows, then every required flag
+    and no other argument than an accepted flag, so `--gate`, `--scope` or `--full=false` makes it
+    another command.
     """
     words = _plain_words(command)
     if words is None:
         return False
-    flags = {*proof.required, *proof.accepted}
-    starts = set(range(len(words))) - _targets(words)
+    targets = _targets(words)
+    passed = [w for at, w in enumerate(words) if at not in targets and not _REDIRECT.fullmatch(w)]
+    required, flags = set(proof.required), {*proof.required, *proof.accepted}
     for invocation in (entry.split(" ") for entry in proof.invocations):
-        for start in starts:
-            if words[start : start + len(invocation)] == invocation:
-                given = _arguments(words[start + len(invocation) :])
-                if set(proof.required) <= given <= flags:
-                    return True
+        size = len(invocation)
+        for at in range(len(passed)):
+            if (
+                passed[at : at + size] == invocation
+                and required <= set(passed[at + size :]) <= flags
+            ):
+                return True
     return False
 
 
 def _plain_words(command: str) -> list[str] | None:
     """Split one step into its words when it is written plainly, else return None.
 
-    Plainly is one line of plain words and redirections to plain targets: a Forge expression reads
-    as one word, a line continuation joins its lines, and a comment may end the step. A redirection
-    that stands alone takes the next word, which must be plain. A quote, an escape, an expansion, an
-    operator, a glob or any other character makes the step no proof, a false gap at worst, since the
-    shell could read it otherwise than a reader does.
+    Plainly is one line of plain words and redirections to plain targets: a Forge expression on one
+    line reads as part of a word, a line continuation joins its lines, and a comment may end the
+    step. A redirection that stands alone takes the next word, which must be plain. A quote, an
+    escape, an expansion, an operator, a glob or any other character makes the step no proof, a
+    false gap at worst, since the shell could read it otherwise than a reader does.
     """
-    text = _EXPRESSION.sub("_", command)
+    text = _EXPRESSION.sub(_HOLE, command)
     if (comment := _COMMENT.search(text)) is not None:
         if text[comment.start() :].strip().count("\n"):
             return None
@@ -316,21 +322,23 @@ def _plain_words(command: str) -> list[str] | None:
     following = [*words, ""]
     if "\n" in text or not all(map(_plain_or_redirection, words)):
         return None
-    return words if all(_PLAIN.fullmatch(following[at]) for at in _targets(words)) else None
+    return words if all(_plain(following[at]) for at in _targets(words)) else None
 
 
 def _plain_or_redirection(word: str) -> bool:
     """Return whether a word is plain, or a redirection whose attached target, if any, is plain."""
     redirect = _REDIRECT.fullmatch(word)
     target = redirect.group(1) if redirect else word
-    return (bool(redirect) and not target) or _PLAIN.fullmatch(target) is not None
+    return (bool(redirect) and not target) or _plain(target)
 
 
-def _arguments(words: list[str]) -> set[str]:
-    """Return the words a command passes on, leaving out each redirection and its target."""
-    targets = _targets(words)
-    kept = (word for index, word in enumerate(words) if index not in targets)
-    return {word for word in kept if not _REDIRECT.fullmatch(word)}
+def _plain(word: str) -> bool:
+    """Return whether a word is plain with its Forge expressions taken out.
+
+    A word that is only an expression is not: GitHub may resolve it to no word at all, and the shell
+    then gives its place to the next word.
+    """
+    return _PLAIN.fullmatch(word.replace(_HOLE, "")) is not None
 
 
 def _targets(words: list[str]) -> set[int]:

@@ -103,9 +103,7 @@ def test_rebind_leaves_an_already_bound_generation_unchanged(
     assert observed.lease.holder_binding == BINDING
 
 
-def test_rebind_names_a_missing_lease_and_a_lost_race(
-    tmp_path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_rebind_names_a_missing_lease(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo, lease = _lease(tmp_path)
     _patch_identity(monkeypatch)
     missing = lease.model_copy(update={"lane_ref": "work/absent"})
@@ -113,14 +111,40 @@ def test_rebind_names_a_missing_lease_and_a_lost_race(
         root=repo, request=_request(missing, apply=False), authorize=False
     )
     assert absent["required_gaps"] == ["work_lane_missing_lease:work/absent"]
-    # Another session bound the generation between this rebind's read and its write.
-    other = BINDING.model_copy(update={"session_id": "local_other"})
-    request = _request(lease, apply=True)
-    with closing(sqlite3.connect(state_database(repo))) as connection:
-        lease_storage.record_binding(connection, lease, other)
-        connection.commit()
-    with pytest.raises(ValueError, match="lease_rebind_raced:work/example"):
-        rebind_lease(state_database(repo), request=request, binding=BINDING)
+
+
+@pytest.mark.parametrize(
+    ("recorded", "apply", "binding", "error"),
+    [
+        (None, False, BINDING, "lease_apply_required:rebind"),
+        (None, True, None, "lease_binding_unavailable"),
+        ("local_other", True, BINDING, "lease_rebind_raced:work/example"),
+        ("local_test", True, BINDING, ""),
+    ],
+)
+def test_the_store_keeps_the_first_binding_and_records_only_an_applied_one(
+    tmp_path, recorded, apply, binding, error
+) -> None:
+    """The store's own guards, behind the adapter's, leave the generation's binding as it was.
+
+    A binding that another rebind recorded between this one's read and its write stands: the same
+    session's is the no-op this rebind asked for, and another session's is a race it lost.
+    """
+    repo, lease = _lease(tmp_path)
+    before = BINDING.model_copy(update={"session_id": recorded}) if recorded else None
+    if before is not None:
+        with closing(sqlite3.connect(state_database(repo))) as connection:
+            lease_storage.record_binding(connection, lease, before)
+            connection.commit()
+    request = _request(lease, apply=apply)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            rebind_lease(state_database(repo), request=request, binding=binding)
+    else:
+        rebind_lease(state_database(repo), request=request, binding=binding)
+    observed = lease_projection.observe_lease(state_database(repo), "work/example").lease
+    assert observed is not None
+    assert observed.holder_binding == before
 
 
 @pytest.mark.parametrize(

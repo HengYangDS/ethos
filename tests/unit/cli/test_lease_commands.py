@@ -43,13 +43,21 @@ def _owner(
     return calls
 
 
-@pytest.mark.parametrize("operation", ["renew", "resume"])
+# Each operation on the current Lease, its owner and the authorization its apply names.
+_CURRENT = [
+    ("renew", "execute_lease_operation", ""),
+    ("resume", "execute_lease_operation", ""),
+    ("rebind", "execute_lease_rebind", " --authorize"),
+]
+
+
+@pytest.mark.parametrize(("operation", "owner", "authorize"), _CURRENT)
 @pytest.mark.parametrize("given", [LEASE, {"generation": 3}])
 def test_a_lease_preview_binds_its_coordinates_and_names_its_exact_apply(
-    tmp_path, monkeypatch: pytest.MonkeyPatch, operation: str, given: dict[str, object]
+    tmp_path, monkeypatch: pytest.MonkeyPatch, operation, owner, authorize, given
 ) -> None:
     """Given coordinates bind as given and omitted ones are the current Lease's."""
-    calls = _owner(monkeypatch, "execute_lease_operation")
+    calls = _owner(monkeypatch, owner)
     monkeypatch.setattr(lease, "current_lease_coordinates", lambda _root: LEASE | {"branch": "x"})
     result = invoke(f"lane lease {operation}", tmp_path, given | {"branch": "work/example"})
 
@@ -58,7 +66,7 @@ def test_a_lease_preview_binds_its_coordinates_and_names_its_exact_apply(
     assert {name: getattr(request, name) for name in LEASE} == LEASE
     apply = (
         f"ethos lane lease {operation} --generation 3 --expires-at 2026-08-10T00:00:00+00:00"
-        f" --branch work/example --holder-ref agent:test:case:holder"
+        f" --branch work/example --holder-ref agent:test:case:holder{authorize}"
         f" --root {tmp_path.as_posix()} --apply"
     )
     assert (result.command, result.state, result.next_action) == (

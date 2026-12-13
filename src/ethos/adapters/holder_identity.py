@@ -54,6 +54,8 @@ _PS_LINE = re.compile(
     r"^\s*(\d+)\s+(\d+)\s+([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S.*?)\s*$"
 )
 _LINUX_PROCESS = re.compile(r"^[0-9]+$")
+# The Linux process table; a test points it at a table of its own.
+_PROC = pathlib.Path("/proc")
 _PATH = "PATH"
 
 
@@ -431,9 +433,7 @@ def _markers(command: str, name: str) -> dict[str, str]:
     `ps` prints the arguments before the environment, so the last token that sets the variable is
     the environment's; an argument that spells the same assignment comes earlier and is ignored.
     """
-    variable = SESSION_MARKERS.get(name)
-    if not variable:
-        return {}
+    variable = SESSION_MARKERS[name]
     prefix = f"{variable}="
     values = [token[len(prefix) :] for token in command.split() if token.startswith(prefix)]
     value = values[-1].strip() if values else ""
@@ -488,7 +488,7 @@ def _parse_darwin(text: str) -> Mapping[int, ProcessEntry]:
 def _linux_lineage() -> Mapping[int, ProcessEntry]:
     entries: dict[int, ProcessEntry] = {}
     try:
-        names = [item.name for item in pathlib.Path("/proc").iterdir()]
+        names = [item.name for item in _PROC.iterdir()]
     except OSError:
         return {}
     for name in names:
@@ -502,8 +502,8 @@ def _linux_lineage() -> Mapping[int, ProcessEntry]:
 
 def _linux_entry(pid: int) -> ProcessEntry | None:
     try:
-        stat = _read_text(f"/proc/{pid}/stat")
-        comm = _read_text(f"/proc/{pid}/comm").strip()
+        stat = (_PROC / str(pid) / "stat").read_text(encoding="utf-8", errors="replace")
+        comm = (_PROC / str(pid) / "comm").read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
         return None
     close = stat.rfind(")")
@@ -515,12 +515,10 @@ def _linux_entry(pid: int) -> ProcessEntry | None:
 
 def _linux_markers(entry: ProcessEntry) -> dict[str, str] | None:
     """Read one runtime ancestor's own environment and keep its marker; none when it cannot."""
-    variable = SESSION_MARKERS.get(entry.name)
-    if not variable:
-        return {}
+    variable = SESSION_MARKERS[entry.name]
     prefix = f"{variable}=".encode()
     try:
-        raw = _read_bytes(f"/proc/{entry.pid}/environ")
+        raw = (_PROC / str(entry.pid) / "environ").read_bytes()
     except OSError:
         return None
     for token in raw.split(b"\0"):
@@ -528,13 +526,3 @@ def _linux_markers(entry: ProcessEntry) -> dict[str, str] | None:
             value = token[len(prefix) :].decode(errors="replace").strip()
             return {variable: value} if value else {}
     return {}
-
-
-def _read_text(path: str) -> str:
-    with pathlib.Path(path).open(encoding="utf-8", errors="replace") as handle:
-        return handle.read()
-
-
-def _read_bytes(path: str) -> bytes:
-    with pathlib.Path(path).open("rb") as handle:
-        return handle.read()

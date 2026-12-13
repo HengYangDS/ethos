@@ -235,13 +235,23 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
     assert refused_gaps(raised.value) == ("import_acquire_failed", "handoff_import_lease_unknown")
 
 
+@pytest.mark.parametrize(
+    "raised",
+    [
+        ValueError("handoff_import_compensation_failed"),
+        OSError("handoff_import_compensation_failed"),
+        sqlite3.OperationalError("handoff_import_compensation_failed"),
+        RuntimeError("handoff_import_compensation_failed"),
+    ],
+)
 def test_a_failed_compensation_follows_the_import_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raised: Exception
 ) -> None:
     """The import's own failure leads its refusal; the compensation that failed follows it.
 
     The mint and the ref step run on an adopted repository; Git refuses the ref update where the
-    effect runs it, and only the compensation is replaced.
+    effect runs it, and only the compensation is replaced. Every effect class the import can fail
+    from is named beside the import's own gap instead of escaping the handler.
     """
     destination, _candidate = start_adopted_candidate(tmp_path / "repo")
     holder = MINE
@@ -259,15 +269,17 @@ def test_a_failed_compensation_follows_the_import_failure(
         lease = kwargs["lease"]
         assert isinstance(lease, dict)
         assert lease["generation"] == 1
-        message = "handoff_import_compensation_failed"
-        raise ValueError(message)
+        raise raised
 
     monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext(({}, [])))
     monkeypatch.setattr(git_effects, "run_git", refuse_ref_update)
     monkeypatch.setattr(destination_import, "compensate_failed_import", fail_compensation)
-    with pytest.raises(ValueError, match=r"^import_ref_failed$") as raised:
+    with pytest.raises(ValueError, match=r"^import_ref_failed$") as failure:
         _apply_import(destination, tmp_path / "package", git(destination, "rev-parse", "HEAD"))
-    assert refused_gaps(raised.value) == ("import_ref_failed", "handoff_import_compensation_failed")
+    assert refused_gaps(failure.value) == (
+        "import_ref_failed",
+        "handoff_import_compensation_failed",
+    )
 
 
 def test_export_reports_each_invalid_holder_identity(

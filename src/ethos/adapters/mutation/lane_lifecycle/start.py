@@ -199,11 +199,12 @@ def _require_base(repo: Path, base: str | None) -> None:
 
 def _identity_gaps(branch: str, holder_ref: str, observation: LeaseObservation) -> tuple[str, ...]:
     """Return the gaps that keep the caller from starting or re-entering the lane as the ref."""
-    if gap := declared_identity_gap(holder_ref):
-        return (gap,)
-    if observation.state != "valid":
-        return ()
-    return holder_gaps(observation.record(), branch=branch, actor=holder_ref)
+    gaps = [gap] if (gap := declared_identity_gap(holder_ref)) else []
+    if observation.state in {"valid", "expired"}:
+        # Every gap the observation carries is named beside the contradiction, so the step and
+        # the state a caller reads are decided from the whole set.
+        gaps.extend(holder_gaps(observation.record(), branch=branch, actor=holder_ref))
+    return tuple(gaps)
 
 
 def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object], bool]:

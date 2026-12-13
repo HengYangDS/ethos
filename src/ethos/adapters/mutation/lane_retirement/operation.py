@@ -315,6 +315,9 @@ def _require_current_holder(
     if "revoke_lease" not in progress.remaining_effects:
         return
     observed = observe_lease(state_database(control), request.branch)
+    # A live Lease decides as every lane write does. An expired one is admitted by the effect's
+    # own narrower rule (exact deletion of expired coordination by the plan's actor), so this gate
+    # deliberately leaves it to that owner.
     if observed.state != "valid":
         return
     actor = str(cast("Mapping[str, object]", request.authority).get("actor") or "")

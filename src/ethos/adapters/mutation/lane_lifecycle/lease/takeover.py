@@ -20,6 +20,7 @@ from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.transitions import takeover_lease
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import integer_value
 
@@ -79,7 +80,14 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
                 else takeover_lease(state_database(repo), request=request, binding=binding)
             )
         except (sqlite3.Error, ValueError) as error:
-            verdict, gaps = "block", [str(error)]
+            # A transition's own refusal carries a registered code; a store that cannot take the
+            # write is named by one, never by the store's own message (which names no code).
+            verdict, gaps = (
+                "block",
+                list(refused_gaps(error))
+                if isinstance(error, ValueError)
+                else [f"lease_takeover_store_unavailable:{request.branch}"],
+            )
         else:
             after = {
                 "branch": request.branch,
@@ -202,7 +210,9 @@ def _takeover_already_applied(
     observed: dict[str, object],
 ) -> bool:
     return (
-        str(observed.get("lane_ref") or observed.get("subject") or "") == request.branch
+        # A Lease that does not read names no applied generation, whatever its coordinates say.
+        str(observed.get("lease_state") or "") in {"valid", "expired"}
+        and str(observed.get("lane_ref") or observed.get("subject") or "") == request.branch
         and str(observed.get("holder_ref") or "") == request.target_holder_ref
         and integer_value(observed.get("generation")) == request.generation + 1
     )

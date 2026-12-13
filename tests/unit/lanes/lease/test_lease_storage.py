@@ -188,9 +188,14 @@ def test_public_lease_storage_failure_preserves_generation(
         if isinstance(request, LeaseTakeoverRequest)
         else lease_operation.execute_lease_operation(root=root, request=request)
     )
+    expected = (
+        ["lease_takeover_store_unavailable:work/example"]
+        if takeover and isinstance(error, sqlite3.Error)
+        else [str(error)]
+    )
     assert (report["verdict"], report["required_gaps"], report["lease"]) == (
         "block",
-        [str(error)],
+        expected,
         {},
     )
     assert lease_projection.observe_lease(database, "work/example").record() == acquired

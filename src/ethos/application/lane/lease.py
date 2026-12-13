@@ -153,8 +153,19 @@ def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
     except (OSError, ValueError) as error:
         # A path this caller cannot read or parse is a refusal, not an exception at the command
         # boundary: the gap names the authorization, and the diagnostic says which kind it is. An
-        # OS error's own message holds the path, which no result prints; its errno names it.
+        # OS error's own message holds the path, which no result prints; its errno names it, and a
+        # validation error is named by its first type and location, never by the input it echoes.
         unreadable = isinstance(error, OSError)
+        if unreadable:
+            cause = os_error_gap("lease_takeover_authorization_unaccepted", error)
+        else:
+            read = getattr(error, "errors", None)
+            found = read() if callable(read) else []
+            first = found[0] if found else {}
+            location = ".".join(str(part) for part in (first.get("loc") or ()))
+            cause = str(first.get("type") or type(error).__name__) + (
+                f" at {location}" if location else ""
+            )
         refusal = {
             "verdict": "block",
             "state": "blocked",
@@ -166,9 +177,7 @@ def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
                     "kind": "authorization_unreadable"
                     if unreadable
                     else "authorization_unparsable",
-                    "message": os_error_gap("lease_takeover_authorization_unaccepted", error)
-                    if unreadable
-                    else str(error),
+                    "message": cause,
                 }
             ],
         }

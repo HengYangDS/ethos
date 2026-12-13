@@ -218,6 +218,24 @@ def test_start_refuses_a_ref_that_contradicts_the_observed_session(start_case, m
     assert _observe(repo, target) == ("", False, None)
 
 
+def test_start_names_the_declared_contradiction_and_the_leases_own_refusal(start_case, monkeypatch):
+    """A contradiction beside a live Lease reports both, and the caller still starts nothing."""
+    repo, _candidate, target, start = start_case
+    assert start(apply=True)["verdict"] == "pass"
+    gap = f"lease_holder_ref_contradicts_derived_identity:{HOLDER}"
+    monkeypatch.setattr(lane_start, "declared_identity_gap", lambda _ref: gap)
+    head = ref_head(repo, BRANCH)
+    result = start(apply=True, holder_ref="agent:test:case:foreign")
+    assert (result["verdict"], result["required_gaps"]) == (
+        "block",
+        [gap, f"lease_holder_mismatch:{BRANCH}"],
+    )
+    assert ref_head(repo, BRANCH) == head
+    with closing(sqlite3.connect(state_database(repo))) as connection:
+        held = connection.execute("select holder_ref from leases").fetchone()
+    assert held == (HOLDER,)
+
+
 @pytest.mark.parametrize("existing", [False, True])
 @pytest.mark.parametrize(
     "failure_at", ["require_runtime_wheel_provenance", "install_hook_launchers", "holder"]

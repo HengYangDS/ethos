@@ -337,8 +337,8 @@ def _identity_step(
     step = (
         identity_step(
             gaps,
-            root=Path(str(authority["path"])),
-            branch=str(authority["branch"]),
+            root=Path(str(authority.get("path") or "")) if authority.get("path") else None,
+            branch=str(authority.get("branch") or ""),
             lease=cast("dict[str, object]", authority.get("lease") or {}),
             actor=process_actor(),
         )

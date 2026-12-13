@@ -270,14 +270,14 @@ def test_a_failed_compensation_follows_the_import_failure(
 ) -> None:
     """The import's own failure leads its refusal; the compensation that failed follows it.
 
-    The mint and the ref step run on an adopted repository; Git refuses the ref update through
-    the public seam, and only the compensation is replaced.
+    The mint and the ref step run on an adopted repository; Git refuses the ref update where the
+    effect runs it, and only the compensation is replaced.
     """
     destination, _candidate = start_adopted_candidate(tmp_path / "repo")
     holder = "agent:claude:session:mine"
     observe_session(monkeypatch, "mine")
     monkeypatch.setenv("ETHOS_ACTOR", holder)
-    real_run_git = destination_import.run_git
+    real_run_git = git_effects.run_git
 
     def refuse_ref_update(root: Path, *args: str, **kwargs: Any) -> CompletedProcess[Any]:
         if args[:2] == ("update-ref", "--stdin"):
@@ -293,7 +293,6 @@ def test_a_failed_compensation_follows_the_import_failure(
         raise ValueError(message)
 
     monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext(({}, [])))
-    monkeypatch.setattr(destination_import, "run_git", refuse_ref_update)
     monkeypatch.setattr(git_effects, "run_git", refuse_ref_update)
     monkeypatch.setattr(destination_import, "compensate_failed_import", fail_compensation)
     manifest = {

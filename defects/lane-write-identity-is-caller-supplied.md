@@ -2,7 +2,9 @@
 title: "A lane write admits any caller that copies the Lease holder's ref"
 state: "open"
 since: "v0.2.0-beta.14"
-workaround: "Read the lease's holder_ref before writing and compare it with your own session id; never pass another session's ref. Work as the holder only inside your own session."
+workaround: >-
+  Read the lease's holder_ref before writing and compare it with your own session id; never pass
+  another session's ref. Work as the holder only inside your own session.
 ---
 
 A Work Lane admits a write when the caller-supplied actor string equals the Lease's `holder_ref`

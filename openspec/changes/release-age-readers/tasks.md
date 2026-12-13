@@ -32,7 +32,7 @@
 
 ## 5. The gates before the proof
 
-- [ ] 5.1 Run `ethos lane format --check` on the lane. Done when it reports no refusal and a second
+- [x] 5.1 Run `ethos lane format --check` on the lane. Done when it reports no refusal and a second
       run reports the same.
 - [ ] 5.2 Run the pre-check on the lane head. Done when it reports no finding.
 - [ ] 5.3 Run the readiness tier on the lane head. Done when every gate it can run without the full

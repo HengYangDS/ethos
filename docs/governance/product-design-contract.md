@@ -93,6 +93,13 @@ transitive values, not only object fields; structural sharing serves measured up
 without caching authority. Tool adoption requires a reproduced gap, its owning repair, consumer
 acceptance and retirement of equivalent local machinery, not installation or report counts.
 
+ETHOS judges only the inputs it can judge completely and never re-enacts another tool's judgment:
+what bash, Git, uv or Prettier accepts is learned by running or reading that tool, not from a copy
+of its rules. An input that ETHOS cannot judge becomes a reported gap or a decision left to a
+person; a false gap is acceptable, a false pass is not. Before ETHOS writes a file that another tool
+reads, it reads that tool's rules for the file, and a repository setting that ETHOS fills is tested
+against each refusal of the tool that reads it.
+
 Deep modules provide complete capabilities through small, stable interfaces. They encapsulate
 algorithms, policy evaluation and recovery while exposing required authority inputs, effects,
 failure evidence and continuations. Thin adapters translate real protocol and presentation

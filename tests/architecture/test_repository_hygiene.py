@@ -108,7 +108,7 @@ def test_hygiene_rejects_directory_indexes_across_authored_roots(
     _initialize_repository(tmp_path)
     denied = (
         "index.md",
-        "docs/concepts/index.md",
+        "docs/guides/index.md",
         "rules/index.md",
         ".agents/skills/sample/index.md",
         "openspec/specs/sample/index.md",

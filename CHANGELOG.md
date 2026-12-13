@@ -50,6 +50,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   were written in; a `superseded` record names its successor in `superseded_by`, or blocks with
   `docs_decision_relation_missing`. The statuses are declared in the documentation paradigm, and a
   record that passed before passes unchanged.
+- `docs/reference/commands.md` lists every command with its arguments and options, the hidden
+  `hook`, `lane` and `release` groups included. `python -m ethos.surface.cli.reference` writes it
+  from the command catalog through Cyclopts, and an architecture test fails when the page differs.
 
 ### Changed
 

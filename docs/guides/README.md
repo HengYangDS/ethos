@@ -17,5 +17,5 @@ Purpose: route readers to the task guides.
 - [CI Guest Host](ci-guest-host.md): size and read the host declaration beside CI guests.
 
 Two guide pages merge only when one reader does them as one task, in one sitting, with one result. A
-new page that repeats one of these tasks merges into that page instead. The four below pass that
+new page that repeats one of these tasks merges into that page instead. The four above pass that
 rule: each has a reader, a sitting and a result of its own.

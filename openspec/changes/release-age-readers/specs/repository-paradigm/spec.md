@@ -57,7 +57,7 @@ block before any plan.
 #### Scenario: The release age is filled on request
 
 - **WHEN** a repository's uv setting holds no age and the command runs with `--fill release-age`
-- **THEN** the plan writes the setting, names `uv lock` as its follow-up, and its next action
+- **THEN** the plan writes the setting, names uv's relock as its follow-up, and its next action
   carries `--fill release-age`
 
 #### Scenario: The fill is not asked for

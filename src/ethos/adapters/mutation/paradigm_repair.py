@@ -57,7 +57,7 @@ def repair_paradigm(
     """
     repo = root.resolve()
     tracked = tracked_paths(repo)
-    upgrade = _asked(_upgrade(repo, tracked, release), fill)
+    upgrade = _asked(_upgrade(repo, tracked, release, fill), fill, repo)
     if ended := _before_plan(repo, upgrade, apply=apply):
         return ended
     received = paradigm_received_paths(repo, tracked)
@@ -137,7 +137,9 @@ class _Upgrade(NamedTuple):
         return [*plan.actions, *(self.later if set(self.gaps) & set(plan.repaired) else ())]
 
 
-def _upgrade(repo: Path, tracked: tuple[str, ...], release: str | None) -> _Upgrade:
+def _upgrade(
+    repo: Path, tracked: tuple[str, ...], release: str | None, fill: tuple[str, ...]
+) -> _Upgrade:
     """Refuse a move to an older release, or compose the pin move with the steps it leaves.
 
     Mise writes the lock, so the relock is the move's follow-up and names the repository.
@@ -153,7 +155,7 @@ def _upgrade(repo: Path, tracked: tuple[str, ...], release: str | None) -> _Upgr
     except OSError, UnicodeError:
         return _Upgrade(gaps=(pin_unread(MISE_CONFIG),), command=_PIN_APPLY)
     if ahead := pin_ahead(selection, release):
-        return _Upgrade(_refused(repo, ahead))
+        return _Upgrade(_refused(repo, ahead, fill))
     gap = pin_gap(MISE_CONFIG, selection, release)
     relock = shlex.join(("mise", "--cd", str(repo), "lock"))
     project = shlex.join(("ethos", "lane", "project", "--root", str(repo), "--json"))
@@ -168,7 +170,7 @@ def _upgrade(repo: Path, tracked: tuple[str, ...], release: str | None) -> _Upgr
     )
 
 
-def _asked(upgrade: _Upgrade, fill: tuple[str, ...]) -> _Upgrade:
+def _asked(upgrade: _Upgrade, fill: tuple[str, ...], repo: Path) -> _Upgrade:
     """Add the repairs that the request names by `--fill`; an obligation offering none refuses.
 
     A reporting obligation's repair is planned only when the request names it. The request is
@@ -179,7 +181,7 @@ def _asked(upgrade: _Upgrade, fill: tuple[str, ...]) -> _Upgrade:
     named = dict.fromkeys(fill)
     flags = "".join(f" --fill {obligation}" for obligation in named)
     return upgrade._replace(
-        handlers=(*upgrade.handlers, *((name, ON_REQUEST[name]) for name in named)),
+        handlers=(*upgrade.handlers, *((name, ON_REQUEST[name](repo)) for name in named)),
         command=upgrade.command.replace(" --apply", f"{flags} --apply"),
     )
 
@@ -201,13 +203,15 @@ def _unknown_fill(unknown: list[str], earlier: dict[str, object]) -> dict[str, o
     }
 
 
-def _refused(repo: Path, ahead: str) -> dict[str, object]:
+def _refused(repo: Path, ahead: str, fill: tuple[str, ...]) -> dict[str, object]:
     """Block a pin move asked of a tree that selects a newer release, and plan nothing.
 
-    A pass that planned nothing would read as a done bump. The next action runs the same request
-    with the release that the tree selects, as the repository's own jobs run ETHOS.
+    A pass that planned nothing would read as a done bump. The next action runs the same request,
+    its fills included, with the release that the tree selects, as the repository's own jobs run
+    ETHOS.
     """
-    request = ("ethos", "lane", "repair-paradigm", "--pin", "--root", str(repo), "--json")
+    fills = (arg for name in dict.fromkeys(fill) for arg in ("--fill", name))
+    request = ("ethos", "lane", "repair-paradigm", "--pin", *fills, "--root", str(repo), "--json")
     return {
         "verdict": "block",
         "state": "blocked",

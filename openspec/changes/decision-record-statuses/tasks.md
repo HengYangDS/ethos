@@ -20,5 +20,5 @@
 
 ## 3. Readers
 
-- [ ] 3.1 Add the changelog line under `[Unreleased]` naming the statuses the engine now reads. Done
+- [x] 3.1 Add the changelog line under `[Unreleased]` naming the statuses the engine now reads. Done
   when `CHANGELOG.md` holds it and the docs gates pass.

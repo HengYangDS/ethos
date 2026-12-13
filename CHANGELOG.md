@@ -145,8 +145,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   names neither the staleness nor the repair it will need, a declared CI file path that the
   operating system refuses and that raises instead of reading as a gap, a plain Git merge in a Work
   Lane that brings commits nothing judged, write admission refusing a test's bare import of a module
-  beside it that pytest's default import mode makes importable, and a retirement test that assumes
-  `git status` always rewrites the index and fails on a loaded proof host when it does not.
+  beside it that pytest's default import mode makes importable, and two retirement tests that assume
+  `git status` always rewrites the index and can fail when it does not, on a loaded proof host or
+  with `GIT_OPTIONAL_LOCKS=0`.
 - The product design contract is split by reader task. The Adoption Contract
   (`docs/governance/adoption-contract.md`) and the Recovery Contract
   (`docs/governance/recovery-contract.md`) carry, word for word, the sections that adopting a

@@ -1,11 +1,12 @@
 ---
 title: >-
-  A retirement test assumes that `git status` always rewrites the index, and fails on a loaded proof
-  host when it does not
+  Two retirement tests assume that `git status` always rewrites the index, and can fail when it does
+  not
 state: "open"
 since: "v0.2.0-beta.15"
 workaround: >-
-  Run the full proof again; the test passed when run alone.
+  Run the full proof again, without `GIT_OPTIONAL_LOCKS=0` in its environment; the first test passed
+  when run alone.
 ---
 
 Read on 2026-12-13 from a full proof of ETHOS head `090047474` (lane
@@ -19,5 +20,17 @@ passed alone three times at 23:04Z.
 The test's premise is that Git rewrites the index whenever it refreshes its stat cache. The
 session that ran the proof read that Git rewrites it only when the refresh changes an entry, which
 depends on whether an entry is racily clean, so the outcome depends on timing. The test came in
-`893c3489f` and `841a90ae2` (2026-12-12), first released here. The repair makes the fixture create
-the condition the assertion needs instead of assuming it.
+`893c3489f` and `841a90ae2` (2026-12-12), first released here.
+
+A second test in the same file,
+`test_a_receipt_written_before_staged_binding_binds_the_index_file_exactly`, rests on the same
+premise: it runs `git status --porcelain` and expects the stored receipt to be refused with
+`retirement_content_drift`, which fails with "DID NOT RAISE" when Git leaves the index alone. It
+came in `893c3489f` and is first released here too.
+
+A second condition stops the rewrite whatever the timing. With `GIT_OPTIONAL_LOCKS=0` in the
+environment, `git status` takes no optional lock and does not write the index: in a scratch
+repository under Git 2.56.1 on 2026-12-13, after a file's stat changed, `git status --porcelain`
+kept the index's inode with that setting and replaced it without. The session repairing the tests
+reported the same day that an ambient `GIT_OPTIONAL_LOCKS=0` failed both of them. The repair makes
+each fixture create the condition its assertion needs instead of assuming it.

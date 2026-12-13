@@ -53,6 +53,9 @@ class RepairParadigmRequest(CommandRequest):
     """Plan, or apply, the deterministic repairs of the repository's paradigm gaps."""
 
     pin: bool = switch("Also declare the invoking release as the repository's ETHOS selection.")
+    fill: tuple[str, ...] = described(
+        (), "A reporting obligation whose derivable repair is also planned; repeat for more."
+    )
     apply: Apply = False
 
 
@@ -133,7 +136,7 @@ REPAIR_PARADIGM = Command(
         "lane.repair-paradigm",
         "Plan the repairs of the repository's paradigm gaps.",
         "Write the planned repairs after exact-path prewrite admission.",
-        request="pin",
+        request="pin fill",
     ),
 )
 TRUST_COMMIT_SIGNER = Command(

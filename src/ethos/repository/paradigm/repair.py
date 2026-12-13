@@ -20,6 +20,7 @@ from ethos.contracts.branch.roles import ROLE_NAME_FIELDS
 from ethos.contracts.branch.roles import SIBLING_WORKTREE_FIELD
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.openspec import common_rules_repair
 from ethos.repository.paradigm.openspec import schema_repair
 from ethos.repository.paradigm.page_repair import departing_relation
@@ -318,7 +319,7 @@ def _publication_declaration(
     declaration without that field; any other shape stays report-only.
     """
     key = gap.carrier.partition(":")[2]
-    declared = _parsed(text)
+    declared = toml_document(text)
     publication = declared.get("publication") if declared is not None else None
     if declared is None or not isinstance(publication, dict):
         return None
@@ -395,7 +396,7 @@ def _restated_field(
     closeout has renamed its ref. A table left empty goes with the comments above it.
     """
     table, _, name = gap.carrier.partition(":")[2].partition(".")
-    declared = _parsed(text)
+    declared = toml_document(text)
     if declared is None:
         return None
     section = declared.get(table)
@@ -414,7 +415,7 @@ def _unread_field(
     A key that a reader consults is reported for its value, which only its author corrects.
     """
     table, _, name = gap.carrier.partition(":")[2].partition(".")
-    declared = _parsed(text)
+    declared = toml_document(text)
     section = declared.get(table) if declared is not None else None
     unread = isinstance(section, dict) and name in section and name not in RELEASE_KEYS
     if declared is None or not unread:
@@ -450,6 +451,22 @@ def _absent_changelog(
     return (new_changelog(), "") if text is None else None
 
 
+def _release_age(
+    _paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None
+) -> Repair | None:
+    """Fill a resolver's own setting with the value its gap names; any other gap is its author's.
+
+    uv's setting changes what a lock may hold, so its fill names the relock as the next command.
+    """
+    key, _, wanted = gap.carrier.partition(":")[2].partition("=")
+    if not wanted:
+        return None
+    repaired = set_toml_value(text or "", key, wanted)
+    relock = "uv lock" if key.endswith("exclude-newer") else ""
+    # A carrier created from nothing begins at its first line: no leading blank line.
+    return None if repaired is None else (repaired if text else repaired.lstrip("\n"), relock)
+
+
 def _record_binding(
     paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None
 ) -> Repair | None:
@@ -467,7 +484,7 @@ def _unread_table(
 ) -> Repair | None:
     """Delete every header block of a binding table that no reader consults."""
     table = gap.carrier.partition(":")[2]
-    declared = _parsed(text)
+    declared = toml_document(text)
     if declared is None or table not in declared:
         return None
     return _exact(_without_table(text or "", table), _without(declared, table))
@@ -560,14 +577,6 @@ def _header(line: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _parsed(text: str | None) -> dict[str, Any] | None:
-    """Parse a TOML carrier, absent as empty; None when it does not parse."""
-    try:
-        return tomllib.loads(text or "")
-    except tomllib.TOMLDecodeError:
-        return None
-
-
 def _without(declared: Mapping[str, Any], table: str) -> dict[str, Any]:
     return {key: value for key, value in declared.items() if key != table}
 
@@ -577,7 +586,7 @@ def _exact(repaired: str, expected: Mapping[str, Any]) -> Repair | None:
 
     A binding left with no declaration is removed rather than kept empty.
     """
-    if _parsed(repaired) != expected:
+    if toml_document(repaired) != expected:
         return None
     return (repaired if expected else None), ""
 
@@ -590,6 +599,11 @@ def _fixed(paradigm: RepositoryParadigm, table: str, name: str) -> object:
         return paradigm.commit.subject_pattern()
     return _UNFIXED
 
+
+# The repairs a reporting obligation offers only when a request names it (`--fill <obligation>`):
+# each changes more than its carrier (a lock, a runner selection), so no plan carries it unasked,
+# and without the request the obligation's gaps are named and left.
+ON_REQUEST: dict[str, Handler] = {"release-age": _release_age}
 
 _HANDLERS: dict[str, Handler] = {
     "text-normalization": _normalization,

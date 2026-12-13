@@ -390,3 +390,32 @@ def test_an_upgrade_reports_a_configuration_it_cannot_read(
         assert pin == [f"make {MISE_CONFIG} readable as UTF-8 text, then repeat the request"]
         assert data["actions"] == []
     assert (calls, (repo / MISE_CONFIG).read_bytes()) == ([], unreadable)
+
+
+def test_a_fill_is_planned_only_when_the_request_names_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reporting obligation's repair joins the plan by `--fill`, and the apply repeats it."""
+    manifest = CONFORMING["pyproject.toml"].replace('exclude-newer = "24 hours"\n', "")
+    repo = _repository(tmp_path, {"pyproject.toml": manifest})
+    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", []))
+    plain = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
+    asked = run_ethos(
+        "lane", "repair-paradigm", "--fill", "release-age", "--root", repo.as_posix(), "--json"
+    )["data"]
+    assert (plain["edits"], plain["ethos_release_age_seconds"]) == ([], 0)
+    assert [edit["path"] for edit in asked["edits"]] == ["pyproject.toml"]
+    assert asked["actions"] == ["uv lock"]
+    assert asked["next_action"] == "ethos lane repair-paradigm --fill release-age --apply --json"
+
+
+def test_a_fill_that_no_obligation_offers_is_refused(tmp_path: Path) -> None:
+    """An obligation without a repair on request blocks the request before any plan."""
+    repo = _repository(tmp_path, {})
+    arguments = ("lane", "repair-paradigm", "--fill", "code-size", "--root", str(repo), "--json")
+    # The preview reports the block; the apply also exits non-zero, as every refused apply does.
+    for result in (run_ethos(*arguments), run_ethos_blocked(*arguments, "--apply")):
+        assert (result["verdict"], result["required_gaps"]) == (
+            "block",
+            ["repair_fill_unknown:code-size"],
+        )

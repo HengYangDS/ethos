@@ -273,6 +273,33 @@ The binding layer holds only ETHOS-defined files (repository-paradigm "The bindi
 - `.ethos/rules.toml`: the active rule profiles and repository rules (`src/ethos/repository/policy/rules/config.py`).
 - `.ethos/workspace.toml`, when present: the workspace binding.
 
+## Release age of supply updates
+
+A repository's release age is its Mise configuration's `minimum_release_age` in whole hours, such
+as `24h`; without one it is the paradigm's default of 24 hours, and `0s` waits for nothing. The
+paradigm report names, as a reporting obligation that changes no verdict, each resolver in use whose
+own setting differs: uv's `exclude-newer` (`"<N> hours"`) in the file that Mise binds as
+`UV_CONFIG_FILE`, else a root `uv.toml`, else `[tool.uv]`; npm's `npm_config_min_release_age`
+(whole days, as text) under Mise's `[env]`; Renovate's root `minimumReleaseAge`.
+`ethos lane repair-paradigm --fill release-age` writes the uv and npm lines that are absent or
+already in that form, and names `uv lock` as its follow-up. A value in another form, and Renovate's
+policy, stay with their author.
+
+An exemption belongs in the resolver's own list in the repository's tracked configuration (Mise's
+`minimum_release_age_excludes`, uv's `[tool.uv.exclude-newer-package]`, npm's
+`npm_config_min_release_age_exclude`, a Renovate package rule), where it is reviewed with the
+change that adds it. The paradigm report shows these entries by resolver; ETHOS holds none of its
+own.
+
+Not read: a per-tool Mise age and Mise's other configuration files; an `[env]` variable other than
+npm's two that sets a resolver's age, such as `UV_EXCLUDE_NEWER`; an npm exclusion value that is
+not text, which is neither shown nor named. A carrier path that holds a colon is not supported.
+
+A wait after an ETHOS release is the parameter `supply.ethos_release_age_seconds` in
+`[paradigm.supply]` of `.ethos/rules.toml`: 0 by default, at most 604,800 (seven days).
+`ethos lane repair-paradigm` shows it, and a value above 0 is named as holding no release yet,
+since ETHOS records no publication time for its releases.
+
 ## Boundary rule
 
 Do not duplicate the same policy in multiple files. If a provider surface needs a

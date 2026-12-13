@@ -1,6 +1,8 @@
 """The gap record and tracked-carrier reader that every paradigm obligation shares."""
 
+import tomllib
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import NamedTuple
 
 from markdown_it import MarkdownIt
@@ -83,4 +85,16 @@ def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
     try:
         return (root / path).read_text(encoding="utf-8-sig")
     except OSError, UnicodeError:
+        return None
+
+
+def toml_document(text: str | None) -> dict[str, Any] | None:
+    """Parse a TOML carrier's text: absent text is an empty document, and None did not parse.
+
+    A caller that reads no declaration from an unreadable carrier writes `or {}`; one that names
+    the carrier as unread keeps the None.
+    """
+    try:
+        return tomllib.loads(text or "")
+    except tomllib.TOMLDecodeError:
         return None

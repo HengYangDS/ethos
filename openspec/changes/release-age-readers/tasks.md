@@ -2,27 +2,27 @@
 
 ## 1. ETHOS's own release
 
-- [ ] 1.1 Admit a default of 0 for a floor row only, and declare the floor
+- [x] 1.1 Admit a default of 0 for a floor row only, and declare the floor
       `supply.ethos_release_age_seconds` (default 0, seconds, bound 604,800). Done when the
       declaration cases pass and a row that is not a floor is refused with a default of 0.
-- [ ] 1.2 Show the value in `ethos lane repair-paradigm`, and report a value above 0 as a reporting
+- [x] 1.2 Show the value in `ethos lane repair-paradigm`, and report a value above 0 as a reporting
       obligation that holds no release. Done when a case shows the default 0 and a case with a
       declared wait keeps verdict `pass`, no required gap and an empty next action.
 
 ## 2. The obligation and the report
 
-- [ ] 2.1 Add the paradigm's default and the `release-age` reporting obligation, comparing each
+- [x] 2.1 Add the paradigm's default and the `release-age` reporting obligation, comparing each
       resolver in use where it reads its settings. Done when the release-age module's cases pass and
       a tree with a gap keeps verdict `pass`, no required gap and an empty next action.
-- [ ] 2.2 Show each resolver's native exemption entries in the paradigm report. Done when the
+- [x] 2.2 Show each resolver's native exemption entries in the paradigm report. Done when the
       report-level case shows a uv entry and an unread Mise file shows none.
 
 ## 3. The repair on request
 
-- [ ] 3.1 Add `--fill <obligation>` to `ethos lane repair-paradigm` with the release age's fill.
+- [x] 3.1 Add `--fill <obligation>` to `ethos lane repair-paradigm` with the release age's fill.
       Done when the command cases show the fill planned only when named, the next action carrying
       the request, and an unknown name blocked in preview and apply.
-- [ ] 3.2 Restate the request field wherever the catalog's tables and the next-action golden file
+- [x] 3.2 Restate the request field wherever the catalog's tables and the next-action golden file
       restate the command. Done when the catalog and command-reference tests pass.
 
 ## 4. Documents

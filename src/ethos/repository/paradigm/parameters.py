@@ -8,7 +8,6 @@ repository's resolution to the invocation; adapters read a value with `parameter
 to the declared default where no repository is bound.
 """
 
-import tomllib
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import cached_property
@@ -18,6 +17,7 @@ from typing import Literal
 from typing import NamedTuple
 
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import toml_document
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -38,10 +38,7 @@ class ParameterResolution(NamedTuple):
 def parameter_resolution(rules: str | None, paradigm: RepositoryParadigm) -> ParameterResolution:
     """Resolve every declared group from the contract and the binding's `rules.toml` text."""
     carrier = paradigm.binding.path("rules")
-    try:
-        table = tomllib.loads(rules or "")
-    except tomllib.TOMLDecodeError:
-        table = {}
+    table = toml_document(rules) or {}
     gaps: list[ParadigmGap] = []
     if "code_size" in _table(table, "quality"):
         repair = "replace [quality.code_size] with a repository value in [paradigm.size]"

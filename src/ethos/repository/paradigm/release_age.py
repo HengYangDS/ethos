@@ -213,10 +213,12 @@ def _bound(env: Mapping[str, object], name: str) -> str | None:
         return None
     match = _BOUND.fullmatch(value) if isinstance(value, str) else None
     # The path is read as spelled, and only `.` parts drop: it names a plain file inside the
-    # repository and outside Git's own directory, as the carrier edit admits one, or none.
-    path = PurePosixPath(match[1] if match else "/")
-    foreign = path.is_absolute() or ".." in path.parts or path.parts[:1] in {(), (".git",)}
-    return "" if foreign or _UNNAMED.search(str(path)) else str(path)
+    # repository, as Git applies one: no `..`, no `.git` part in any case, no trailing `/`.
+    spelled = match[1] if match else "/"
+    path = PurePosixPath(spelled)
+    foreign = path.is_absolute() or ".." in path.parts or spelled.endswith(("/", "/."))
+    git = ".git" in {part.lower() for part in path.parts}
+    return "" if foreign or git or not path.parts or _UNNAMED.search(spelled) else str(path)
 
 
 def _foreign(mise: str, name: str) -> ParadigmGap:
@@ -277,7 +279,9 @@ def _unread(
     A carrier that is present in the working tree and not tracked is not absent: its text is
     never read, shown or edited, and the repair asks for the tracking first.
     """
-    if root is not None and carrier not in tracked and (root / carrier).exists():
+    if root is not None and _linked(root, carrier):
+        repair = f"replace the link on the way to {carrier} with a tracked file, so its age is read"
+    elif root is not None and carrier not in tracked and (root / carrier).exists():
         repair = f"track {carrier}, so its release age is read"
     else:
         repair = f"restore a readable {carrier}, so its release age is read"
@@ -293,14 +297,19 @@ def _writable(root: Path, carrier: str, value: str, *, create: bool = False) -> 
     it, and an absent file is created only where `create` says the fill may create it.
     """
     path, _, key = carrier.partition(":")
-    parts = PurePosixPath(path).parts
-    if any(root.joinpath(*parts[:depth]).is_symlink() for depth in range(1, len(parts) + 1)):
+    if _linked(root, path):
         return False
     try:
         text = carrier_text(root, path)
     except OSError, UnicodeError:
         return False
     return (create or text is not None) and set_toml_value(text or "", key, value) is not None
+
+
+def _linked(root: Path, path: str) -> bool:
+    """Whether a link leads to a repository path; Git tracks nothing through one."""
+    parts = PurePosixPath(path).parts
+    return any(root.joinpath(*parts[:depth]).is_symlink() for depth in range(1, len(parts) + 1))
 
 
 def _npm_gap(

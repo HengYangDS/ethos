@@ -297,7 +297,8 @@ def test_a_value_in_another_form_is_named_and_is_never_overwritten(tmp_path: Pat
             "~/uv.toml",
         ),
         *("{{config_root}}/{{env.HOME}}/uv.toml", "{{config_root}}/uv:toml"),
-        *("{{config_root}}/.git/uv.toml", "{{config_root}}/."),
+        *("{{config_root}}/.git/uv.toml", "{{config_root}}/sub/.GIT/uv.toml"),
+        *("{{config_root}}/.", "{{config_root}}/settings/"),
     ],
 )
 def test_a_binding_that_names_no_repository_file_is_named_and_is_never_overwritten(
@@ -464,7 +465,7 @@ def test_a_repository_that_declares_no_age_owes_no_line(tmp_path: Path, declared
     assert _gaps(tmp_path, files) == []
 
 
-_COMMENTED = '[tool.uv]\nexclude-newer = "72 hours"  # agreed\n'
+_COMMENTED = '[tool.uv]\nexclude-newer = "72 hours"  # agreed  \n'
 
 
 @pytest.mark.parametrize(
@@ -476,7 +477,7 @@ _COMMENTED = '[tool.uv]\nexclude-newer = "72 hours"  # agreed\n'
         ),
         (
             {"pyproject.toml": _COMMENTED},
-            ("pyproject.toml", _COMMENTED, _COMMENTED.replace("72", "24")),
+            ("pyproject.toml", _COMMENTED, _COMMENTED.replace("72", "24").replace("  \n", "\n")),
         ),
     ],
     ids=["created", "commented"],
@@ -492,14 +493,19 @@ def test_the_fill_writes_its_line_and_nothing_around_it(
     assert [(e.path, e.before, e.after) for e in edits] == [edit]
 
 
-def test_a_settings_file_reached_through_a_link_asks_for_a_hand_edit(tmp_path: Path) -> None:
-    """The fill edits no file through a link, as the carrier edit refuses one."""
+@pytest.mark.parametrize(
+    ("held", "repair"),
+    [("uv.toml", "replace the link"), ("other.toml", "set ")],
+    ids=["file", "none"],
+)
+def test_a_linked_settings_file_is_never_edited(tmp_path: Path, held: str, repair: str) -> None:
+    """Git tracks nothing through a link, and the carrier edit refuses one: the author moves it."""
     bound = f'{_CONFORMING[_MISE]}UV_CONFIG_FILE = "{{{{config_root}}}}/linked/uv.toml"\n'
-    files = {**_CONFORMING, _MISE: bound, "linked/uv.toml": ""}
-    write_tree(tmp_path, {**_CONFORMING, _MISE: bound, "real/uv.toml": ""})
+    files = {**_CONFORMING, _MISE: bound}
+    write_tree(tmp_path, {**files, f"real/{held}": ""})
     (tmp_path / "linked").symlink_to("real")
     gaps = list(release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(files)))
-    assert [gap.repair.startswith("set ") for gap in gaps] == [True]
+    assert [gap.repair.startswith(repair) for gap in gaps] == [True]
 
 
 def test_every_nested_renovate_age_is_shown_by_its_path(tmp_path: Path) -> None:

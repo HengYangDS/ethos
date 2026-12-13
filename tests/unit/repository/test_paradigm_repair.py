@@ -8,6 +8,7 @@ import tomli_w
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.repair import paradigm_repair_plan
+from ethos.repository.paradigm.repair import set_toml_value
 from ethos.repository.release.changelog import new_changelog
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import paradigm_report
@@ -604,3 +605,13 @@ def test_only_an_absent_changelog_is_created(
     plan, _ = _plan(tmp_path, {"CHANGELOG.md": changelog})
     edits = [(edit.path, edit.after) for edit in plan.edits if edit.path == "CHANGELOG.md"]
     assert edits == ([("CHANGELOG.md", repaired)] if repaired else [])
+
+
+@pytest.mark.parametrize(
+    ("text", "edited"),
+    [("line-length =\n", "line-length = 100\n"), ('note = """\nline-length = 1\n"""\n', None)],
+    ids=["mends-a-broken-line", "never-inside-a-string"],
+)
+def test_a_toml_value_is_set_only_where_its_key_is(text: str, edited: str | None) -> None:
+    """An edit that would change anything but its key is refused; a broken line it may mend."""
+    assert set_toml_value(text, "line-length", 100) == edited

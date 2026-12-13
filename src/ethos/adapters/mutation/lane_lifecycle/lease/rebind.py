@@ -41,13 +41,15 @@ def execute_lease_rebind(
     already = bool(observed.get("holder_binding"))
     minted: HolderBinding | None = None
     identity_gap = ""
+    diagnostics: list[dict[str, str]] = []
     if not already:
         try:
             minted = minted_binding()
-        except OSError, ValueError:
+        except (OSError, ValueError) as error:
             # A caller whose identity cannot be read or validated is a refusal with its
             # registered gap, not an exception at the command boundary.
             identity_gap = f"lease_identity_unavailable:{request.branch}"
+            diagnostics = [{"kind": "identity_unreadable", "message": type(error).__name__}]
     gaps = list(
         _rebind_gaps(request, observed, authorize=authorize, already=already, minted=minted)
     )
@@ -58,7 +60,11 @@ def execute_lease_rebind(
     if request.apply and verdict == "pass" and not already:
         try:
             lease = rebind_lease(state_database(repo), request=request, binding=minted)
-        except (sqlite3.Error, ValueError) as error:
+        except sqlite3.Error:
+            # A store that cannot take the write is named by a registered code, never by the
+            # store's own message, which names no code and may carry a path.
+            verdict, gaps = "block", [f"lease_store_unavailable:{request.branch}"]
+        except ValueError as error:
             verdict, gaps = "block", list(refused_gaps(error))
     return {
         "verdict": verdict,
@@ -66,6 +72,7 @@ def execute_lease_rebind(
         "branch": request.branch,
         "lease": lease,
         "required_gaps": gaps,
+        **({"diagnostics": diagnostics} if diagnostics else {}),
     }
 
 

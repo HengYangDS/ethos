@@ -154,7 +154,22 @@ def binding_table_state(
         (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]))
         for item in connection.execute("pragma table_info(lease_bindings)")
     )
-    return "readable" if shape == _BINDING_SHAPE else "unreadable"
+    if shape != _BINDING_SHAPE:
+        return "unreadable"
+    # A right-shaped table with an index beside its key, or a trigger that rewrites a row, is
+    # not the relation this release writes; the same standard decides the Lease table.
+    indexes = tuple(
+        (bool(row[2]), str(row[3]), bool(row[4]))
+        for row in connection.execute("pragma index_list(lease_bindings)")
+    )
+    if (
+        indexes != ((True, "pk", False),)
+        or connection.execute(
+            "select 1 from sqlite_master where type = 'trigger' and tbl_name = 'lease_bindings'"
+        ).fetchone()
+    ):
+        return "unreadable"
+    return "readable"
 
 
 def state_schema_state(connection: sqlite3.Connection) -> str:
@@ -181,6 +196,7 @@ def state_schema_report(root: Path) -> dict[str, object]:
             "observed_state": "absent",
             "observed_columns": [],
             "row_count": 0,
+            "binding_state": "absent",
         }
     try:
         with closing(sqlite3.connect(read_only_state_uri(database), uri=True)) as connection:
@@ -191,17 +207,20 @@ def state_schema_report(root: Path) -> dict[str, object]:
                 if _lease_table_exists(connection)
                 else 0
             )
+            binding = binding_table_state(connection)
     except sqlite3.Error as error:
         return report | {
             "observed_state": "unreadable",
             "observed_columns": [],
             "row_count": 0,
+            "binding_state": "unknown",
             "error": str(error) or error.__class__.__name__,
         }
     return report | {
         "observed_state": observed,
         "observed_columns": columns,
         "row_count": row_count,
+        "binding_state": binding,
     }
 
 
@@ -213,14 +232,8 @@ def prepare_state_transition(
         msg = "state_schema_transaction_required"
         raise RuntimeError(msg)
     before = state_schema_state(connection)
-    # A binding table of another shape holds rows no reader of this release can use; dropping it
-    # here lets every rebuilding path repair it, and the branch below recreates the accepted one.
-    if binding_table_state(connection) == "unreadable":
-        connection.execute("drop table if exists lease_bindings")
     if before == "current":
         row_count = int(connection.execute("select count(*) from leases").fetchone()[0])
-        if binding_table_state(connection) == "absent":
-            connection.execute(BINDING_SCHEMA)
         return {"before": before, "after": "current", "state": "recognized", "row_count": row_count}
     # A Lease relation rebuilt from nothing or from the legacy shape has no binding to keep. The
     # drop runs in the branch that rebuilds, after every refusal, so a refused transition leaves

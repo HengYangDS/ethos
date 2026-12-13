@@ -15,7 +15,6 @@ from filelock import FileLock
 
 import ethos.adapters.mutation.lane_retirement.operation as operation
 from ethos.adapters.actor import TAKEOVER_STEP
-from ethos.adapters.mutation.lane_retirement.continuation import lane_status_command
 from ethos.adapters.mutation.lane_retirement.continuation import retirement_continuation
 from ethos.adapters.process import ProcessExecutionError
 from ethos.contracts.retirement import RetirementObservation
@@ -370,10 +369,13 @@ def test_a_session_the_binding_does_not_name_is_refused_and_learns_its_step(tmp_
     # Rerunning the refused recovery cannot change who holds the lane; the step is a takeover.
     failure = {"required_gaps": [gap]}
     assert retirement_continuation(repo, request, {}, progress, failure) == TAKEOVER_STEP
-    # An identity with no step of its own, such as one that cannot be read, names the lane status.
+    # An identity that cannot be read names the session its caller has to run from.
     failure = {"required_gaps": [f"lease_identity_unavailable:{request.branch}"]}
-    status = lane_status_command(repo)
-    assert retirement_continuation(repo, request, {}, progress, failure) == status
+    unreadable = (
+        "the caller's own identity cannot be read from this process: run the command "
+        "from the session whose marker this install reads, then retry"
+    )
+    assert retirement_continuation(repo, request, {}, progress, failure) == unreadable
 
 
 @pytest.mark.parametrize("role", ["control", "execution"])

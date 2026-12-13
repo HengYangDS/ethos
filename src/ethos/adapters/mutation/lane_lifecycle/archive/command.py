@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 import ethos.adapters.mutation.lane_lifecycle.archive.effect as archive_effect
 import ethos.adapters.openspec.cli as openspec_cli
+from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
 from ethos.adapters.holder_identity import identity_step
@@ -110,10 +111,14 @@ def archive_change(
                 lease=resolution.lease,
                 next_action=resolution.next_action or None,
                 user_decision_required=resolution.user_decision_required,
+                root=repo,
+                actor=process_actor(),
             )
         gaps = _archive_coordinate_gaps(str(status.get("role") or ""), head, expect_head)
         if gaps:
-            return archive_preflight_report(branch, head, change, gaps, lease=resolution.lease)
+            return archive_preflight_report(
+                branch, head, change, gaps, lease=resolution.lease, root=repo, actor=process_actor()
+            )
         commit_subject, subject_gap = _archive_commit_subject(repo, change, subject)
         if subject_gap:
             return archive_preflight_report(
@@ -128,6 +133,8 @@ def archive_change(
                     subject="<repository-policy-compliant-subject>",
                 ),
                 user_decision_required=True,
+                root=repo,
+                actor=process_actor(),
             )
         if staged:
             result = _finalize_existing_archive(
@@ -440,6 +447,8 @@ def archive_preflight_report(
     lease: dict[str, object] | None = None,
     next_action: str | None = None,
     user_decision_required: bool | None = None,
+    root: Path | None = None,
+    actor: str = "",
 ) -> dict[str, object]:
     """Project the first exact coordinate failure before any archive effect."""
     first = gaps[0]
@@ -455,8 +464,15 @@ def archive_preflight_report(
         else user_decision_required
     )
     if next_action is None and state == "lease_unbound":
-        unbound = identity_step((first,), root=None, branch=branch, lease=generation, actor="")
+        unbound = identity_step((first,), root=root, branch=branch, lease=generation, actor=actor)
         resolved_action = unbound or resolved_action
+    elif next_action is None and first.partition(":")[0] == "lease_holder_mismatch":
+        # A label that names another holder is that holder's to move: the lane is handed off to
+        # this caller, and a lane nobody else holds offers no takeover to query.
+        resolved_action = (
+            identity_step((first,), root=root, branch=branch, lease=generation, actor=actor)
+            or resolved_action
+        )
     elif next_action is None and state == "different_holder":
         resolved_action = (
             "ethos attestation query --predicate lane-resolution:takeover "

@@ -54,7 +54,9 @@ def start_case(tmp_path, monkeypatch):
     monkeypatch.setattr(lane_start, "runtime_command", lambda _root: COMMAND)
     monkeypatch.setattr(lane_start, "install_hook_launchers", lambda _root: {"state": "current"})
     monkeypatch.setattr(lane_start, "minted_binding", lambda: BINDING)
-    # The process that starts, resumes and re-enters is the session this test mints for.
+    # The process that starts, resumes and re-enters is the session this test mints for: its
+    # declared actor is the ref it starts under, and its lineage is the binding it mints.
+    monkeypatch.setenv("ETHOS_ACTOR", HOLDER)
     observe_session(monkeypatch, BINDING.session_id)
     start = partial(
         lane_start.start_work_lane, root=repo, name="feature", path=target, holder_ref=HOLDER
@@ -206,29 +208,34 @@ def test_start_preserves_candidate_identity_minimal_lease_and_exact_bootstrap(
     assert second["ref_attestation"] == {}
 
 
-def test_start_refuses_a_ref_that_contradicts_the_observed_session(start_case, monkeypatch):
+def test_start_refuses_a_ref_that_contradicts_the_observed_session(start_case):
+    """A ref naming another session of this runtime is refused beside the one the process lacks."""
     repo, _candidate, target, start = start_case
-    gap = f"lease_holder_ref_contradicts_derived_identity:{HOLDER}"
-    monkeypatch.setattr(lane_start, "declared_identity_gap", lambda _ref: gap)
-    result = start(apply=True)
+    other = "agent:claude:session:local_other"
+    result = start(apply=True, holder_ref=other)
     assert result["verdict"] == "block"
-    assert gap in result["required_gaps"]
+    assert result["required_gaps"] == [
+        f"lease_holder_mismatch:{BRANCH}",
+        f"lease_holder_ref_contradicts_derived_identity:{other}",
+    ]
     assert ref_head(repo, BRANCH) == ""
     assert lease_projection.observe_lease(state_database(repo), BRANCH).state == "missing"
     assert _observe(repo, target) == ("", False, None)
 
 
-def test_start_names_the_declared_contradiction_and_the_leases_own_refusal(start_case, monkeypatch):
+def test_start_names_the_declared_contradiction_and_the_leases_own_refusal(start_case):
     """A contradiction beside a live Lease reports both, and the caller still starts nothing."""
     repo, _candidate, target, start = start_case
     assert start(apply=True)["verdict"] == "pass"
-    gap = f"lease_holder_ref_contradicts_derived_identity:{HOLDER}"
-    monkeypatch.setattr(lane_start, "declared_identity_gap", lambda _ref: gap)
+    other = "agent:claude:session:local_other"
     head = ref_head(repo, BRANCH)
-    result = start(apply=True, holder_ref="agent:test:case:foreign")
+    result = start(apply=True, holder_ref=other)
     assert (result["verdict"], result["required_gaps"]) == (
         "block",
-        [gap, f"lease_holder_mismatch:{BRANCH}"],
+        [
+            f"lease_holder_mismatch:{BRANCH}",
+            f"lease_holder_ref_contradicts_derived_identity:{other}",
+        ],
     )
     assert ref_head(repo, BRANCH) == head
     with closing(sqlite3.connect(state_database(repo))) as connection:

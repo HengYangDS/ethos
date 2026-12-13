@@ -19,8 +19,10 @@ if TYPE_CHECKING:
 
 RECEIPT_INVALIDATING_GAPS = frozenset(
     {
+        "git_effect_lease_generation_stale",
         "lane_retirement_manifest_missing",
         "lane_retirement_manifest_mismatch",
+        "lease_generation_stale",
         "retirement_accepted_coordinate_drift",
         "retirement_content_drift",
     }

@@ -9,6 +9,7 @@ from typing import cast
 from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_move_policy import prepared_deletion_gaps
 from ethos.adapters.holder_identity import holder_gaps as lease_holder_gaps
+from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.mutation.lane_retirement.content import unreviewed_content
 from ethos.adapters.mutation.lane_retirement.content import verify_reviewed_content
 from ethos.adapters.mutation.lane_retirement.linked_effect import linked_retirement_plan
@@ -217,9 +218,21 @@ def holder_gaps(lane: dict[str, object]) -> list[str]:
     actor = process_actor()
     if not actor:
         return [f"invocation_actor_missing:{branch}"]
-    if lane.get("lease_state") in {"expired", "missing"}:
-        return []
     lease = cast("dict[str, object]", lane.get("lease") or {})
+    if lane.get("lease_state") not in {"valid", "expired"}:
+        # A missing Lease records no generation whose binding could be compared, so the caller
+        # is held to the ref it declares and that ref to its own session (design D3). A record
+        # that still names another holder stays that holder's, and an identity this process
+        # cannot read is a refusal with its registered code, never an exception at the boundary.
+        holder = str(lease.get("holder_ref") or "")
+        if not lane or (holder and holder != actor):
+            # No lane was observed to retire, or the one it names belongs to another holder:
+            # neither is this caller's retirement to perform.
+            return ["foreign_work_lane_retire_authority_required"]
+        try:
+            return list(self_identity_gaps(actor, branch))
+        except OSError, RuntimeError, ValueError:
+            return [f"lease_identity_unavailable:{branch}"]
     identity_gaps = lease_holder_gaps(lease, branch=branch, actor=actor)
     # A label that names another holder is a foreign lane, its holder's to hand off; every other
     # identity gap keeps its own code, whose step is the rebind or the takeover.

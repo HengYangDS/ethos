@@ -80,6 +80,7 @@ def test_state_schema_report_exposes_observed_and_expected_shape(
         "observed_state": "legacy",
         "observed_columns": ["id", "subject", "owner", "expires_at", "payload_json"],
         "row_count": 1,
+        "binding_state": "absent",
     }
 
 
@@ -281,13 +282,24 @@ def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path
         assert schema.state_schema_state(reader) == "current"
 
 
-def test_state_transition_repairs_a_binding_table_of_another_shape(tmp_path: Path) -> None:
-    """An unreadable binding table beside a current relation is replaced, never read as unbound."""
-    with closing(_canonical_connection(tmp_path / "state.sqlite")) as connection:
+def test_a_binding_table_of_another_shape_is_left_for_its_reader_to_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A transition never drops a binding table it cannot read: those rows may be another's.
+
+    The current relation is recognized as it is, the foreign table stays beside it, and the one
+    report that reads the store says so instead of calling the lanes unbound.
+    """
+    common = tmp_path / ".git"
+    (common / "ethos").mkdir(parents=True)
+    monkeypatch.setattr(schema, "git_common_dir", lambda _root: common.as_posix())
+    database = schema.state_database(tmp_path)
+    with closing(_canonical_connection(database)) as connection:
         connection.execute("drop table if exists lease_bindings")
         connection.execute("create table lease_bindings (lane_ref text primary key)")
-        assert schema.binding_table_state(connection) == "unreadable"
+        connection.commit()
         connection.execute("begin immediate")
-        transition = schema.prepare_state_transition(connection)
-        assert transition["state"] == "recognized"
-        assert schema.binding_table_state(connection) == "readable"
+        assert schema.prepare_state_transition(connection)["state"] == "recognized"
+        assert schema.binding_table_state(connection) == "unreadable"
+        connection.rollback()
+    assert schema.state_schema_report(tmp_path)["binding_state"] == "unreadable"

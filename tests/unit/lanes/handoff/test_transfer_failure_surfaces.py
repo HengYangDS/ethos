@@ -235,23 +235,14 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
     assert refused_gaps(raised.value) == ("import_acquire_failed", "handoff_import_lease_unknown")
 
 
-@pytest.mark.parametrize(
-    "raised",
-    [
-        ValueError("handoff_import_compensation_failed"),
-        OSError("handoff_import_compensation_failed"),
-        sqlite3.OperationalError("handoff_import_compensation_failed"),
-        RuntimeError("handoff_import_compensation_failed"),
-    ],
-)
 def test_a_failed_compensation_follows_the_import_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raised: Exception
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The import's own failure leads its refusal; the compensation that failed follows it.
 
     The mint and the ref step run on an adopted repository; Git refuses the ref update where the
-    effect runs it, and only the compensation is replaced. Every effect class the import can fail
-    from is named beside the import's own gap instead of escaping the handler.
+    effect runs it, and only the compensation is replaced. The compensation reports its own
+    failure as one code, so that code is named beside the import's own gap.
     """
     destination, _candidate = start_adopted_candidate(tmp_path / "repo")
     holder = MINE
@@ -269,7 +260,8 @@ def test_a_failed_compensation_follows_the_import_failure(
         lease = kwargs["lease"]
         assert isinstance(lease, dict)
         assert lease["generation"] == 1
-        raise raised
+        message = "handoff_import_compensation_failed"
+        raise ValueError(message)
 
     monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext(({}, [])))
     monkeypatch.setattr(git_effects, "run_git", refuse_ref_update)

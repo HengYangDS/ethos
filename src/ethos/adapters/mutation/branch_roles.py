@@ -10,6 +10,7 @@ checks before it moves a ref.
 """
 
 import shlex
+import sqlite3
 from dataclasses import asdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -203,7 +204,7 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
             target=target,
             recheck=lambda: _require_topic_binding(root, source, target, head),
         )
-    except (OSError, TypeError, ValueError) as error:
+    except (OSError, TypeError, ValueError, sqlite3.Error) as error:
         if apply and selected is not None:
             source, target, head, _plan = selected
             if not ref_head(root, source) and ref_head(root, target) == head:

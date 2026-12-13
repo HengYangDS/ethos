@@ -221,10 +221,7 @@ class _WorkLanePolicy:
             "agent:test",
             f"lease_holder_mismatch:{ARCHIVE_BRANCH}",
             "different_holder",
-            (
-                "ethos attestation query --predicate lane-resolution:takeover "
-                f"--subject git:branch:{ARCHIVE_BRANCH} --json"
-            ),
+            "",
         ),
     ],
 )
@@ -254,10 +251,18 @@ def test_work_lane_transition_reports_the_first_exact_lease_state(
 
     assert gaps == [expected_gap]
     report = archive.archive_preflight_report(
-        ARCHIVE_BRANCH, ARCHIVE_HEAD, ARCHIVE_CHANGE, gaps, lease=lease
+        ARCHIVE_BRANCH, ARCHIVE_HEAD, ARCHIVE_CHANGE, gaps, lease=lease, root=tmp_path, actor=actor
     )
     assert report["state"] == expected_state
-    assert report["next_action"] == expected_action
+    if expected_action:
+        assert report["next_action"] == expected_action
+    else:
+        # A label that names another holder moves by that holder's handoff to this caller.
+        action = str(report["next_action"])
+        assert action.startswith("ethos lane handoff transfer ")
+        assert f"--holder-ref {lease['holder_ref']}" in action
+        assert f"--target-holder-ref {actor}" in action
+        assert "lane-resolution:takeover" not in action
 
 
 def test_a_lease_bound_to_another_session_projects_the_other_holders_takeover(

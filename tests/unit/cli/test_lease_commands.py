@@ -4,6 +4,7 @@ from datetime import UTC
 from datetime import datetime
 
 import pytest
+from pydantic import ValidationError
 
 import ethos.application.lane.lease as lease
 from ethos.application.catalog import invoke
@@ -208,3 +209,21 @@ def test_a_takeover_whose_authorization_cannot_be_parsed_names_its_type_not_its_
     assert diagnostic["kind"] == "authorization_unparsable"
     assert " at " in str(diagnostic["message"])
     assert "SECRET-ECHO" not in str(result.to_dict())
+
+
+def test_a_parse_refusal_names_its_registered_code_and_never_an_input_key() -> None:
+    """A semantic refusal keeps the code a reader acts on; a shape refusal never echoes a key."""
+    assert lease._parse_cause(ValueError("semantic_json_noncanonical")) == (
+        "semantic_json_noncanonical"
+    )
+    assert lease._parse_cause(ValueError("boom")) == "ValueError"
+    extra = ValidationError.from_exception_data(
+        "Attestation",
+        [{"type": "extra_forbidden", "loc": ("SECRET-ECHO",), "input": "SECRET-VALUE"}],
+    )
+    assert lease._parse_cause(extra) == "extra_forbidden"
+    missing = ValidationError.from_exception_data(
+        "Attestation",
+        [{"type": "missing", "loc": ("body",), "input": {}}],
+    )
+    assert lease._parse_cause(missing) == "missing at body"

@@ -123,12 +123,7 @@ def _lane(tmp_path: Path, *, refused: bool = False) -> Path:
     gr.git(repo, "worktree", "add", "-b", "work/landing", lane.as_posix(), "candidate/dev")
     gr.acquire_lease(
         gr.state_database(repo),
-        lease=gr.LaneLease(
-            lane_ref="work/landing",
-            holder_ref="agent:test:case:agent-test",
-            generation=1,
-            expires_at=datetime.now(UTC) + timedelta(days=1),
-        ),
+        lease=gr.exact_lease(branch="work/landing", holder_ref="agent:test:case:agent-test"),
     )
     return lane
 

@@ -145,7 +145,12 @@ def test_landed_public_pre_effect_matrix_is_fail_closed(
             "agent:test:other",
             {"foreign_work_lane_retire_authority_required"},
         ),
-        ("expired", "agent:test:former", "agent:test:cleanup", set()),
+        (
+            "expired",
+            "agent:test:former",
+            "agent:test:cleanup",
+            {"foreign_work_lane_retire_authority_required"},
+        ),
         ("expired", "agent:test:former", "", {f"invocation_actor_missing:{SOURCE}"}),
         ("missing", "", "agent:test:cleanup", set()),
         ("missing", "", "", {f"invocation_actor_missing:{SOURCE}"}),

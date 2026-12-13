@@ -334,15 +334,17 @@ def _identity_step(
     """
     if "foreign_work_lane_retire_authority_required" in gaps:
         return _foreign_actor_step(repo, gaps, authority)
+    path = str(authority.get("path") or "")
+    branch = str(authority.get("branch") or "")
     step = (
         identity_step(
             gaps,
-            root=Path(str(authority.get("path") or "")) if authority.get("path") else None,
-            branch=str(authority.get("branch") or ""),
+            root=Path(path) if path else None,
+            branch=branch,
             lease=cast("dict[str, object]", authority.get("lease") or {}),
             actor=process_actor(),
         )
-        if authority
+        if path and branch
         else ""
     )
     return {"next_action": step, "user_decision_required": True} if step else None
@@ -358,13 +360,11 @@ def _foreign_actor_step(
     retirement that refused it.
     """
     handoff = ""
-    if authority:
-        handoff = handoff_step(
-            Path(str(authority["path"])),
-            str(authority["branch"]),
-            cast("dict[str, object]", authority["lease"]),
-            process_actor(),
-        )
+    path = str(authority.get("path") or "")
+    branch = str(authority.get("branch") or "")
+    lease = authority.get("lease")
+    if path and branch and isinstance(lease, dict):
+        handoff = handoff_step(Path(path), branch, lease, process_actor())
     return {
         "next_action": handoff or _missing_actor_or_status(repo, gaps),
         "user_decision_required": bool(handoff) or "authorization_required" in gaps,

@@ -242,8 +242,16 @@ _CONTEXT_ONLY = "## Context\n\nA lasting choice needs an explicit reason.\n"
         ("superseded", "{superseded_by: DR-0002}", None, None),
         ("superseded", "{superseded_by: DR-0002}", _CONTEXT_ONLY, None),
         ("superseded", "{}", None, "docs_decision_relation_missing"),
+        ("superseded", '{superseded_by: " "}', None, "docs_decision_relation_missing"),
+        ("superseded", '{superseded_by: [""]}', None, "docs_decision_relation_missing"),
         ("rejected", "{}", _CONTEXT_ONLY, "docs_decision_sections_invalid"),
         ("deprecated", "{}", "```sh\ngit status\n```\n", "docs_decision_execution_content"),
+        (
+            "planned",
+            "{}",
+            _CONTEXT_ONLY,
+            "docs_decision_status_invalid docs_decision_sections_invalid",
+        ),
     ],
 )
 def test_decision_status_obliges_what_the_paradigm_declares_for_it(
@@ -265,8 +273,34 @@ def test_decision_status_obliges_what_the_paradigm_declares_for_it(
 
     decision_gaps = [item for item in report["required_gaps"] if item.startswith("docs_decision")]
     assert report["verdict"] == ("pass" if gap is None else "block")
-    assert [item.partition(":")[0] for item in decision_gaps] == ([] if gap is None else [gap])
+    assert [item.partition(":")[0] for item in decision_gaps] == (gap or "").split()
     assert path.read_text() == source
+
+
+@pytest.mark.parametrize(
+    ("released", "written", "gap"),
+    [
+        ("# DR-0001:", "# DR-0002:", "docs_decision_title_mismatch"),
+        ("state: canonical", "state: archived", "docs_decision_status_invalid"),
+    ],
+)
+def test_a_record_that_no_longer_governs_keeps_its_title_and_canonical_state(
+    tmp_path: Path, released: str, written: str, gap: str
+) -> None:
+    """Only the five sections leave with force; the title and the canonical state stay bound."""
+    path = tmp_path / "docs/dr-0001-rationale.md"
+    path.parent.mkdir()
+    source = (
+        decision_fixture()
+        .replace("decision_status: accepted", "decision_status: superseded")
+        .replace("relations: {}", "relations: {superseded_by: DR-0002}")
+        .replace(released, written)
+    )
+    path.write_text(source)
+
+    gaps = docs_health_report(tmp_path)["required_gaps"]
+
+    assert [item.partition(":")[0] for item in gaps if item.startswith("docs_decision")] == [gap]
 
 
 def test_packaged_paradigm_keeps_the_form_s_statuses_in_force() -> None:

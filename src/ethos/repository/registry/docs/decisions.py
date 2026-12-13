@@ -57,10 +57,15 @@ def decision_record_gaps(root: Path, registry: list[dict[str, Any]]) -> list[str
 
 
 def _status_gaps(entry: dict[str, Any], relative: str, status: DecisionStatus | None) -> list[str]:
-    """Admit a declared status on a canonical page, with the relation that status requires."""
+    """Admit a declared status on a canonical page, naming what that status requires.
+
+    A blank name names nothing, so a superseded record with `superseded_by: " "` names no successor.
+    """
     if status is None or entry.get("state") != "canonical":
         return [f"docs_decision_status_invalid:{relative}"]
-    if status.requires and not (entry.get("relations") or {}).get(status.requires):
+    named = (entry.get("relations") or {}).get(status.requires or "")
+    names = named if isinstance(named, list) else [named]
+    if status.requires and not any(isinstance(name, str) and name.strip() for name in names):
         return [f"docs_decision_relation_missing:{relative}:{status.requires}"]
     return []
 

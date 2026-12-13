@@ -83,11 +83,14 @@ def _coordinates(
     return {name: current[name] if value is None else value for name, value in given.items()}
 
 
-def _current_lease(command: str, root: Path, request: RenewRequest | ResumeRequest) -> EthosResult:
+def _current_lease(
+    command: str, root: Path, request: RenewRequest | ResumeRequest | RebindRequest
+) -> EthosResult:
     """Run one Lease operation on all four coordinates, refusing an apply that omits any.
 
     A preview without a Lease generation refuses as missing, and a passing preview names the
-    exact request that applies it.
+    exact request that applies it. A rebind runs through its own owner, which records the
+    caller's binding only under the holder's authorization, so its apply names `--authorize`.
     """
     given = _coordinates(root, request)
     branch, unset = given["branch"] or "", None in given.values()
@@ -95,15 +98,20 @@ def _current_lease(command: str, root: Path, request: RenewRequest | ResumeReque
         gap = "lease_coordinates_required" if unset else f"work_lane_lease_missing:{branch}"
         refusal = {"verdict": "block", "state": "blocked", "branch": branch, "lease": {}}
         return lease_result(command, refusal | {"required_gaps": [gap]})
-    fields = request.model_dump(exclude=set(_COORDINATES))
+    fields = request.model_dump(exclude={*_COORDINATES, "authorize"})
     operation = LeaseOperationRequest(operation=command.rpartition(" ")[2], **fields, **given)
-    report = execute_lease_operation(root=root, request=operation)
+    if isinstance(request, RebindRequest):
+        report = execute_lease_rebind(root=root, request=operation, authorize=request.authorize)
+        authorization = ["--authorize"]
+    else:
+        report = execute_lease_operation(root=root, request=operation)
+        authorization = []
     if request.apply or report["verdict"] != "pass":
         return lease_result(command, report)
     flags = [
         part for name in _COORDINATES for part in (f"--{name.replace('_', '-')}", str(given[name]))
     ]
-    argv = ["ethos", *command.split(), *flags, "--root", root.as_posix(), "--apply"]
+    argv = ["ethos", *command.split(), *flags, *authorization, "--root", root.as_posix(), "--apply"]
     return lease_result(command, report, next_action=shlex.join(argv))
 
 
@@ -132,33 +140,7 @@ def reacquire_lane_lease(root: Path, request: ReacquireRequest) -> EthosResult:
 
 def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
     """Record the caller's binding on one unbound generation; an already-bound one is a no-op."""
-    given = _coordinates(root, request)
-    branch, unset = given["branch"] or "", None in given.values()
-    if unset or not isinstance(given["generation"], int) or given["generation"] < 1:
-        gap = "lease_coordinates_required" if unset else f"work_lane_lease_missing:{branch}"
-        refusal = {"verdict": "block", "state": "blocked", "branch": branch, "lease": {}}
-        return lease_result("lane lease rebind", refusal | {"required_gaps": [gap]})
-    operation = LeaseOperationRequest.model_validate(
-        {"operation": "rebind", **given, "apply": request.apply}
-    )
-    report = execute_lease_rebind(root=root, request=operation, authorize=request.authorize)
-    if request.apply or report["verdict"] != "pass":
-        return lease_result("lane lease rebind", report)
-    flags = [
-        part for name in _COORDINATES for part in (f"--{name.replace('_', '-')}", str(given[name]))
-    ]
-    argv = [
-        "ethos",
-        "lane",
-        "lease",
-        "rebind",
-        *flags,
-        "--authorize",
-        "--root",
-        root.as_posix(),
-        "--apply",
-    ]
-    return lease_result("lane lease rebind", report, next_action=shlex.join(argv))
+    return _current_lease("lane lease rebind", root, request)
 
 
 def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:

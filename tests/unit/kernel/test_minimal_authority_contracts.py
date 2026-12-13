@@ -27,7 +27,8 @@ def test_commitment_contains_only_change_identity_and_acceptance() -> None:
         Commitment.model_validate(payload | {"parallel_authority": "forbidden"})
 
 
-def test_lane_lease_contains_only_lane_holder_generation_and_expiry() -> None:
+def test_lane_lease_contains_only_lane_holder_identity_generation_and_expiry() -> None:
+    """The holder's identity is its ref and, once recorded at mint, the binding beside it."""
     payload = {
         "lane_ref": "refs/heads/work/terminal-authority",
         "holder_ref": "agent:codex:task:terminal-authority",
@@ -37,6 +38,7 @@ def test_lane_lease_contains_only_lane_holder_generation_and_expiry() -> None:
 
     lease = LaneLease.model_validate(payload)
 
-    assert set(lease.model_dump()) == {"lane_ref", "holder_ref", "generation", "expires_at"}
+    assert set(lease.to_payload()) == {"lane_ref", "holder_ref", "generation", "expires_at"}
+    assert set(lease.model_dump()) == {*lease.to_payload(), "holder_binding"}
     with pytest.raises(ValidationError, match="extra_forbidden"):
         LaneLease.model_validate(payload | {"parallel_authority": "forbidden"})

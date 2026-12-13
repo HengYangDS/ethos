@@ -1313,10 +1313,10 @@ nothing, and SHALL leave a bare value reported.
 ### Requirement: The release table declares only what its readers consult
 
 The release binding's `[release]` table SHALL declare only the keys that a reader consults,
-whether or not the binding protects release tags: `mirror`, and `upgrade_from`, the releases that
-a release upgrades from. The paradigm SHALL report every other key as `release-binding`, and the
-repair SHALL delete such a key when it sits on a line of its own, and the table once it declares
-nothing.
+whether or not the binding protects release tags: `mirror`, `upgrade_from`, the releases that a
+release upgrades from, and `rehearsal`, the peer that rehearses its releases. The paradigm SHALL
+report every other key as `release-binding`, and the repair SHALL delete such a key when it sits
+on a line of its own, and the table once it declares nothing.
 
 #### Scenario: A release table restates the version source
 
@@ -2088,3 +2088,31 @@ measures effective lines, because a file at or below that count cannot hold more
 
 - **WHEN** a tracked Go file of 501 effective lines among 560 physical lines is measured
 - **THEN** the ceiling reports it, because its effective lines exceed 500
+
+### Requirement: A release binding may name the peer that rehearses its releases
+
+The release binding MAY declare `[release.rehearsal]` with the one key `peer`, whose value SHALL
+be the identity of a declared publication peer with the `ci_cd` capability. The paradigm SHALL
+report a table with another key, or a peer that the binding does not declare so, as
+`release-binding`, and the repair SHALL leave it. A binding without the table SHALL be read for
+no rehearsal and SHALL meet no gap for one.
+
+#### Scenario: The table names a declared CI peer
+
+- **WHEN** `.ethos/release.toml` declares `[release.rehearsal]` with `peer` naming a declared peer
+  that has the `ci_cd` capability
+- **THEN** the paradigm reports no gap for the table
+- **AND** the repair of another unread `[release]` key keeps the table.
+
+#### Scenario: The table names no declared CI peer
+
+- **WHEN** the table's `peer` names no declared peer, or one without the `ci_cd` capability, or
+  the table holds another key
+- **THEN** the paradigm reports `release.rehearsal` as `release-binding`
+- **AND** the repair plans no edit for it.
+
+#### Scenario: A binding declares no table
+
+- **WHEN** a release binding that protects release tags declares no `[release.rehearsal]`
+- **THEN** the paradigm reports nothing for a rehearsal
+- **AND** no command reads a forge for one.

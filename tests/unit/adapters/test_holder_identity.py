@@ -122,7 +122,8 @@ def test_a_broken_lineage_is_unavailable() -> None:
 
 def test_a_cyclic_lineage_terminates_without_identity() -> None:
     lineage = {100: entry(100, 101, "zsh"), 101: entry(101, 100, "sh")}
-    assert not holder_identity(100, lineage=lineage).derived
+    # A walk that reaches no root observed no runtime: unavailable, not a declared caller.
+    assert holder_identity(100, lineage=lineage) == HolderIdentity(unavailable=True)
 
 
 @pytest.fixture

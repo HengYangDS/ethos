@@ -37,6 +37,7 @@ from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import refused_gaps
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
@@ -386,8 +387,10 @@ def _apply_report(
         subprocess.SubprocessError,
         ValueError,
     ) as exc:
-        # Who may write the lane keeps its own code, so its step stays the one every write names.
+        # Who may write the lane keeps its own code, so its step stays the one every write names;
+        # what the refusal adds after its leading failure, such as a failed compensation, follows.
         failure = identity_refusal(exc, otherwise=f"{gap}:{exc}" if gap else str(exc))
+        failure += [later for later in refused_gaps(exc)[1:] if later not in failure]
         return report | {
             "verdict": "block",
             "state": "blocked",

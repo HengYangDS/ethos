@@ -609,8 +609,13 @@ def test_only_an_absent_changelog_is_created(
 
 @pytest.mark.parametrize(
     ("text", "edited"),
-    [("line-length =\n", "line-length = 100\n"), ('note = """\nline-length = 1\n"""\n', None)],
-    ids=["mends-a-broken-line", "never-inside-a-string"],
+    [
+        ("line-length =\n", "line-length = 100\n"),
+        ("line-length = # agreed\n", "line-length = 100 # agreed\n"),
+        ('note = """\nline-length = 1\n"""\n', None),
+        ('note = """\nline-length = 1"""\n"""\n', None),
+    ],
+    ids=["mends-a-broken-line", "keeps-its-comment", "never-in-a-string", "never-in-a-broken-one"],
 )
 def test_a_toml_value_is_set_only_where_its_key_is(text: str, edited: str | None) -> None:
     """An edit that would change anything but its key is refused; a broken line it may mend."""

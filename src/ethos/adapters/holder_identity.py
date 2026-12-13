@@ -94,8 +94,9 @@ _LANE_IDENTITY_GAPS = _IDENTITY_GAPS - {"lease_holder_ref_contradicts_derived_id
 class HolderIdentity:
     """The derived holder, or the fact that the caller's lineage carries no runtime marker.
 
-    `unavailable` records that the reading itself failed: the table was empty, or the nearest
-    runtime's own environment could not be read. Nothing was then observed about the caller.
+    `unavailable` records that the reading itself failed: the table was empty, an entry on the
+    way to the nearest runtime was missing (the caller's own included), or that runtime's own
+    environment could not be read. Nothing was then observed about the caller.
     """
 
     runtime: str = ""
@@ -118,17 +119,39 @@ def holder_identity(
     The nearest runtime ends the walk: its own marker names the session, and a runtime that
     declares none or carries none names no session, so no runtime further up is consulted.
     """
-    observed = native_lineage() if lineage is None else lineage
-    if not observed:
+    start = os.getpid() if process_id is None else process_id
+    observed = native_lineage(start) if lineage is None else lineage
+    read, runtime = _nearest_runtime(observed, start)
+    if not observed or not read:
         return HolderIdentity(unavailable=True)
-    entry = observed.get(os.getpid() if process_id is None else process_id)
+    return HolderIdentity() if runtime is None else _runtime_identity(runtime)
+
+
+# The parents that end a walk without an entry: the kernel's children name 0, and an init the
+# table does not show names 1. Any other parent missing from the table is a reading that failed.
+_ROOT_PARENTS = frozenset({0, 1})
+
+
+def _nearest_runtime(
+    entries: Mapping[int, ProcessEntry], start: int
+) -> tuple[bool, ProcessEntry | None]:
+    """Walk up from one process to its nearest agent runtime; the process itself is not one.
+
+    Return whether every step was read, and the runtime, none when the walk reaches the root or
+    its step bound first. A missing entry on the way, the starting process's own included, means
+    the runtime above it was not observed.
+    """
+    entry = entries.get(start)
+    if entry is None:
+        return False, None
     for _ in range(_LINEAGE_STEPS):
-        entry = observed.get(entry.parent) if entry is not None and entry.parent > 0 else None
-        if entry is None:
-            return HolderIdentity()
-        if entry.name in AGENT_RUNTIMES:
-            return _runtime_identity(entry)
-    return HolderIdentity()
+        parent = entries.get(entry.parent)
+        if parent is None:
+            return entry.parent in _ROOT_PARENTS, None
+        if parent.name in AGENT_RUNTIMES:
+            return True, parent
+        entry = parent
+    return True, None
 
 
 def _runtime_identity(entry: ProcessEntry) -> HolderIdentity:
@@ -375,32 +398,30 @@ def _darwin_entry(pid: int) -> ProcessEntry | None:
     return ProcessEntry(pid=pid, parent=0, started=match.group(1), name=match.group(2))
 
 
-def native_lineage() -> Mapping[int, ProcessEntry]:
+def native_lineage(start: int | None = None) -> Mapping[int, ProcessEntry]:
     """Read the process table the current platform provides; empty when it provides none.
 
-    The table carries no environment. The markers are read afterwards from this process's nearest
-    runtime ancestor only, so no other process's environment is ever read.
+    The table carries no environment. The markers are read afterwards from the nearest runtime
+    above `start` (this process by default) only, so no other process's environment is read.
     """
+    origin = os.getpid() if start is None else start
     if sys.platform == "darwin":
-        return _with_ancestor_markers(_darwin_lineage(), _darwin_markers)
+        return _with_ancestor_markers(_darwin_lineage(), _darwin_markers, origin)
     if sys.platform.startswith("linux"):
-        return _with_ancestor_markers(_linux_lineage(), _linux_markers)
+        return _with_ancestor_markers(_linux_lineage(), _linux_markers, origin)
     return {}
 
 
 def _with_ancestor_markers(
-    entries: Mapping[int, ProcessEntry], read: Callable[[ProcessEntry], dict[str, str] | None]
+    entries: Mapping[int, ProcessEntry],
+    read: Callable[[ProcessEntry], dict[str, str] | None],
+    start: int,
 ) -> Mapping[int, ProcessEntry]:
     """Add the nearest runtime ancestor's own markers; none when its environment cannot be read."""
-    updated = dict(entries)
-    entry = entries.get(os.getpid())
-    for _ in range(_LINEAGE_STEPS):
-        entry = entries.get(entry.parent) if entry is not None and entry.parent > 0 else None
-        if entry is None or entry.name in AGENT_RUNTIMES:
-            break
-    if entry is not None and entry.name in SESSION_MARKERS:
-        updated[entry.pid] = replace(entry, markers=read(entry))
-    return updated
+    _read, runtime = _nearest_runtime(entries, start)
+    if runtime is None or runtime.name not in SESSION_MARKERS:
+        return entries
+    return {**entries, runtime.pid: replace(runtime, markers=read(runtime))}
 
 
 def _markers(command: str, name: str) -> dict[str, str]:
@@ -441,10 +462,13 @@ def _darwin_markers(entry: ProcessEntry) -> dict[str, str] | None:
     """Read one runtime ancestor's own command line and environment, and keep its marker.
 
     A live process always prints its command line, so no output means the read failed (the
-    process exited, `ps` timed out or could not run): none, not an empty set of markers.
+    process exited, `ps` timed out or could not run): none, not an empty set of markers. So does
+    the accounting name alone in parentheses, which `ps` prints when it may not read the
+    process's arguments and environment.
     """
-    command = _ps(("ps", "eww", "-o", "command=", "-p", str(entry.pid)))
-    return _markers(command, entry.name) if command.strip() else None
+    command = _ps(("ps", "eww", "-o", "command=", "-p", str(entry.pid))).strip()
+    unread = not command or (command.startswith("(") and command.endswith(")"))
+    return None if unread else _markers(command, entry.name)
 
 
 def _parse_darwin(text: str) -> Mapping[int, ProcessEntry]:

@@ -160,7 +160,7 @@ def resolve_current_authority(
 def _authority_gaps(
     branch: str, lease: dict[str, object], lease_state: str, actor: str
 ) -> tuple[str, ...]:
-    """Return the gaps between the caller and the lane's Lease; none when it holds it."""
+    """Return every gap between the caller and the lane's Lease; none when it holds it."""
     if lease_state == "unknown":
         return (f"work_lane_lease_unknown:{branch}",)
     if lease_state == "expired":
@@ -169,10 +169,9 @@ def _authority_gaps(
         return (f"work_lane_missing_lease:{branch}",)
     if not actor:
         return (f"invocation_actor_missing:{branch}",)
-    if identity_gaps := holder_gaps(lease, branch=branch, actor=actor):
-        return identity_gaps
     generation = integer_value(lease.get("generation"))
-    return (f"lease_generation_missing:{branch}",) if generation < 1 else ()
+    missing = (f"lease_generation_missing:{branch}",) if generation < 1 else ()
+    return (*holder_gaps(lease, branch=branch, actor=actor), *missing)
 
 
 def observe_current_authority(

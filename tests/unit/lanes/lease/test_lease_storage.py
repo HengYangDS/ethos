@@ -310,6 +310,9 @@ def test_a_renew_admits_only_the_session_its_lease_binds(
 ) -> None:
     root, database, acquired = lease_context
     observe_session(monkeypatch, "local_real")
+    # The renew mints for the session that runs it, as the observed lineage names.
+    ours = BINDING.model_copy(update={"session_id": "local_real"})
+    monkeypatch.setattr(lease_operation, "minted_binding", lambda: ours)
     binding = BINDING.model_copy(update={"session_id": session}) if session else None
     with closing(sqlite3.connect(database)) as connection:
         # Replace the fixture's own binding with the case's: none, another session's, or ours.
@@ -321,8 +324,11 @@ def test_a_renew_admits_only_the_session_its_lease_binds(
     report = lease_operation.execute_lease_operation(root=root, request=_operation(acquired))
     # A pre-change Lease and another session's Lease are refused alike, with nothing written.
     assert report["required_gaps"] == ([gap] if gap else [])
+    after = lease_projection.observe_lease(database, "work/example").record()
     if gap:
-        assert lease_projection.observe_lease(database, "work/example").record() == before
+        assert after == before
+    else:
+        assert after["holder_binding"]["session_id"] == "local_real"
 
 
 def test_a_renew_without_an_observed_session_keeps_the_generations_binding(

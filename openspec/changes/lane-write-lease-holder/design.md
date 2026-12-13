@@ -61,8 +61,10 @@ whatever it carries. Its marker gives the derived identity. A runtime that
 declares no marker, or a Claude runtime without one, gives none (D6), so a Codex
 session started inside a Claude session is never taken for that Claude session.
 A runtime whose environment cannot be read, like a process table that cannot be
-read at all, makes the identity unavailable rather than passing the walk to its
-parents, whose session is another's. The one observation that produced the
+read at all or a missing entry on the way to the runtime (the caller's own
+included; only a parent of 0 or 1 ends the walk without one), makes the identity
+unavailable rather than passing the walk to its parents, whose session is
+another's. The one observation that produced the
 identity carries that unavailability, so a reader that fails once and succeeds
 on a second read never decides a bound Lease on its label. The accounting name
 is the table's last column and may contain spaces.

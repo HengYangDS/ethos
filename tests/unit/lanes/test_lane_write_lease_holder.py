@@ -59,7 +59,7 @@ from ethos.adapters.holder_identity import ProcessEntry
 
 session, started, *argv = sys.argv[1:]
 me = os.getpid()
-holder_identity.native_lineage = lambda: {
+holder_identity.native_lineage = lambda _start=None: {
     me: ProcessEntry(pid=me, parent=90, started=started, name="zsh"),
     90: ProcessEntry(
         pid=90,

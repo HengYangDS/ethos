@@ -30,6 +30,7 @@ from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
 from ethos.contracts.coordination import HolderBinding
 from tests.support.governed_repository import git
 from tests.support.lifecycle_cases import advance_generation
+from tests.support.lifecycle_cases import observe_session
 from tests.support.runtime_scenarios import git_process
 from tests.unit.lanes.handoff.support import export_handoff_fixture
 
@@ -307,9 +308,20 @@ def _assert_source_revoked(
     assert "handoff_source_lease_mismatch" in mismatched["required_gaps"]
 
 
-def test_handoff_source_revoke_rejects_live_generation_drift(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("drift", "actor", "gap"),
+    [
+        ("generation", "agent:test:case:source", "lease_generation_stale"),
+        ("holder", "agent:test:case:other", "lease_holder_mismatch"),
+    ],
+)
+def test_handoff_source_revoke_rejects_live_lease_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, drift: str, actor: str, gap: str
 ) -> None:
+    """The preview refuses a live Lease that is not the revoked one, as the apply's swap would.
+
+    A later generation, or the same generation and expiry under another holder, refuses alike.
+    """
     source_holder = "agent:test:case:source"
     source, destination, package, _head, lease = export_handoff_fixture(
         tmp_path, monkeypatch, source_holder, "agent:test:case:target", "work/handoff"
@@ -324,14 +336,20 @@ def test_handoff_source_revoke_rejects_live_generation_drift(
     )
     database = state_database(source.worktree)
     with closing(sqlite3.connect(database)) as connection, connection:
-        advance_generation(connection, "work/handoff")
-    monkeypatch.setenv("ETHOS_ACTOR", source_holder)
+        if drift == "generation":
+            advance_generation(connection, "work/handoff")
+        else:
+            connection.execute(
+                "update leases set holder_ref = ? where lane_ref = ?", (actor, "work/handoff")
+            )
+    observe_session(monkeypatch, None)
+    monkeypatch.setenv("ETHOS_ACTOR", actor)
     report = revoke_cross_host_source(
         _revoke_request(source.worktree, package, acknowledgement, source_holder, lease)
     )
 
     assert report["verdict"] == "block"
-    assert report["required_gaps"] == ["lease_generation_stale"]
+    assert report["required_gaps"] == [gap]
     assert observe_lease(database, "work/handoff").state == "valid"
     absent = tmp_path / "absent"
     request = _revoke_request(source.worktree, absent, acknowledgement, source_holder, lease)

@@ -314,10 +314,14 @@ def _holder_ref_gaps(holder_ref: str, target_holder_ref: str) -> list[str]:
 def _live_source_checks(
     lease: dict[str, object], request: CrossHostHandoffSourceRevocationRequest, branch: str
 ) -> tuple[tuple[bool, str], ...]:
-    """Compare a present source Lease with the revoked generation and admit its holder alone."""
+    """Compare a present source Lease with the revoked generation and admit its holder alone.
+
+    The generation is all four coordinates the apply's swap compares, the holder's ref included.
+    """
     identity = lease_identity_gaps(lease, declared_ref=request.holder_ref, branch=branch)
     present = str(lease.get("lease_state") or "missing") != "missing"
     comparisons = (
+        (str(lease.get("holder_ref") or ""), request.holder_ref, "lease_holder_mismatch"),
         (integer_value(lease.get("generation")), request.generation, "lease_generation_stale"),
         (str(lease.get("expires_at") or ""), request.expires_at, "lease_generation_stale"),
     )

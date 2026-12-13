@@ -9,6 +9,7 @@ paradigm's name, and historical repair evidence still reads a mirror an earlier 
 there.
 """
 
+import re
 import tomllib
 from dataclasses import dataclass
 from dataclasses import field
@@ -30,6 +31,16 @@ ROLE_CANDIDATE = "candidate"
 ROLE_WORK_LANE = "work_lane"
 ROLE_DETACHED = "detached"
 ROLE_OTHER = "other"
+# Where a repository's issue carrier (git-bug 0.12.0) keeps issues and their authors: refs that a
+# push may create or fast-forward and that ETHOS never publishes. Each namespace maps to the tree
+# that git-bug writes in every commit (entity/dag/operation_pack.go, entities/identity/identity.go):
+# the blob names it may hold, and the one name of a tree that may hold blobs only.
+ROLE_ISSUE_DATA = "issue_data"
+ISSUE_DATA_TREES = {
+    "refs/bugs/": (re.compile(r"ops|(?:version|edit-clock|create-clock)-[0-9]+"), "extra"),
+    "refs/identities/": (re.compile(r"version"), ""),
+}
+ISSUE_DATA_REF = re.compile(f"(?:{'|'.join(map(re.escape, ISSUE_DATA_TREES))})[0-9a-f]{{64}}")
 # The roles in which ETHOS itself creates commits, so each needs a local signer.
 LIFECYCLE_COMMIT_ROLES = frozenset({ROLE_ACCEPTED_ROOT, ROLE_CANDIDATE, ROLE_WORK_LANE})
 

@@ -263,6 +263,17 @@ def test_release_topology_enforces_invalid_declaration_without_bypass() -> None:
         ("refs/heads/candidate/dev", "branch", "candidate", "current_commitment", "unavailable"),
         ("refs/heads/work/topic", "branch", "work_lane", "current_commitment", "unavailable"),
         ("refs/tags/nightly", "tag", "other", "current_commitment", "unavailable"),
+        (f"refs/bugs/{'a' * 64}", "issue_data", "issue_data", "current_commitment", "unavailable"),
+        (
+            f"refs/identities/{'b' * 64}",
+            "issue_data",
+            "issue_data",
+            "current_commitment",
+            "unavailable",
+        ),
+        ("refs/bugs/x", "unknown", "other", "current_commitment", "unavailable"),
+        ("refs/notes/commits", "unknown", "other", "current_commitment", "unavailable"),
+        ("refs/bugsy/x", "unknown", "other", "current_commitment", "unavailable"),
     ],
 )
 def test_release_topology_admits_only_positive_full_ref_roles(

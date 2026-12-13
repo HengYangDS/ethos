@@ -5,6 +5,7 @@ import multiprocessing
 import shlex
 import subprocess
 import sys
+from datetime import datetime
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -13,6 +14,7 @@ from filelock import FileLock
 
 import ethos.adapters.mutation.lane_retirement.operation as operation
 from ethos.adapters.actor import TAKEOVER_STEP
+from ethos.adapters.mutation.lane_retirement.continuation import lane_status_command
 from ethos.adapters.mutation.lane_retirement.continuation import retirement_continuation
 from ethos.adapters.process import ProcessExecutionError
 from ethos.contracts.retirement import RetirementObservation
@@ -21,6 +23,7 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_test_profile
 from tests.support.lane_scenarios import retirement_request
+from tests.support.lifecycle_cases import bound_observation
 from tests.support.lifecycle_cases import observe_session
 
 if TYPE_CHECKING:
@@ -346,19 +349,18 @@ def test_a_session_the_binding_does_not_name_keeps_the_lease_and_learns_its_step
     actor = request.authority["actor"]
     monkeypatch.setenv("ETHOS_ACTOR", actor)
     observe_session(monkeypatch, "local_other")
-    binding = {"runtime": "claude", "session_id": "local_real"}
-    bound = {
-        **request.lease,
-        "holder_ref": actor,
-        "lease_state": "valid",
-        "holder_binding": binding,
-    }
+    observed = bound_observation(
+        branch=request.branch,
+        holder=actor,
+        session_id="local_real",
+        generation=request.lease["generation"],
+        expires_at=datetime.fromisoformat(str(request.lease["expires_at"])),
+    )
     progress = SimpleNamespace(remaining_effects=("revoke_lease",))
     monkeypatch.setattr(operation, "observe_operation", lambda *_a: None)
     monkeypatch.setattr(operation, "reduce_progress", lambda *_a: progress)
     monkeypatch.setattr(operation, "_require_accepted_coordinate", lambda _progress: None)
     monkeypatch.setattr(operation, "state_database", lambda _root: tmp_path / "state.sqlite")
-    observed = SimpleNamespace(state="valid", record=lambda: bound)
     monkeypatch.setattr(operation, "observe_lease", lambda *_a: observed)
     gap = f"lease_binding_mismatch:{request.branch}"
     with pytest.raises(ValueError, match=gap):
@@ -366,6 +368,10 @@ def test_a_session_the_binding_does_not_name_keeps_the_lease_and_learns_its_step
     # Rerunning the refused recovery cannot change who holds the lane; the step is a takeover.
     failure = {"required_gaps": [gap]}
     assert retirement_continuation(repo, request, {}, progress, failure) == TAKEOVER_STEP
+    # An identity with no step of its own, such as one that cannot be read, names the lane status.
+    failure = {"required_gaps": [f"lease_identity_unavailable:{request.branch}"]}
+    status = lane_status_command(repo)
+    assert retirement_continuation(repo, request, {}, progress, failure) == status
 
 
 @pytest.mark.parametrize("role", ["control", "execution"])

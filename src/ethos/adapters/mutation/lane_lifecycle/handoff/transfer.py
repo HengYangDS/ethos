@@ -17,13 +17,15 @@ from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_import import apply_handoff_import
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_import import import_lease_gaps
+from ethos.adapters.mutation.lane_lifecycle.handoff.destination_import import (
+    observe_destination_lease,
+)
 from ethos.adapters.repo.dirty.change_provenance import changed_paths
 from ethos.adapters.repo.git import git_stdout_checked
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.status.workspace import workspace_status
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
-from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
@@ -144,7 +146,8 @@ def import_cross_host_handoff(request: CrossHostHandoffImportRequest) -> dict[st
     branch = str(manifest.get("source_lane_ref") or "")
     gaps.extend(self_identity_gaps(normalized_target, branch))
     if branch:
-        gaps.extend(_destination_lease_gaps(destination, branch, normalized_target))
+        observed = observe_destination_lease(destination, branch)
+        gaps.extend(import_lease_gaps(observed, normalized_target))
     checks = (
         (status.get("role") == ROLE_ACCEPTED_ROOT, "handoff_import_requires_accepted_root"),
         (not bool(status.get("dirty")), "handoff_import_requires_clean_destination"),
@@ -322,18 +325,6 @@ def _live_source_checks(
         *((actual == expected, gap) for actual, expected, gap in comparisons if present),
         *((False, gap) for gap in identity),
     )
-
-
-def _destination_lease_gaps(destination: Path, branch: str, target_holder_ref: str) -> list[str]:
-    """Decide the destination's Lease as the import's apply decides it, so the preview names it.
-
-    A state database that cannot be read refuses through the report, as the apply's own read did.
-    """
-    try:
-        observed = observe_lease(state_database(destination), branch)
-    except OSError, sqlite3.Error, ValueError:
-        return ["handoff_import_lease_unknown"]
-    return list(import_lease_gaps(observed, target_holder_ref))
 
 
 def _guarded(

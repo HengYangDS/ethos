@@ -56,7 +56,7 @@ def apply_handoff_import(
     """Apply one destination-local import with exact compensation before commit."""
     branch, head = str(manifest["source_lane_ref"]), str(manifest["source_head"])
     worktree_path = destination.with_name(f"{destination.name}-{branch.replace('/', '-')}")
-    observed = observe_lease(state_database(destination), branch)
+    observed = observe_destination_lease(destination, branch)
     lease = _recover_import_lease(observed, target_holder_ref)
     compensate_on_failure = observed.state == "missing"
     with import_objects(destination, package, manifest) as (object_environment, prepared_pack):
@@ -131,6 +131,17 @@ def _recover_import_lease(
     gaps = import_lease_gaps(observed, target_holder_ref)
     require(not gaps, *gaps)
     return observed.record()
+
+
+def observe_destination_lease(destination: Path, branch: str) -> LeaseObservation:
+    """Read the destination's Lease for the import; a store that cannot be read reads as unknown.
+
+    The preview and the apply read it here, so the same failure refuses both with one gap.
+    """
+    try:
+        return observe_lease(state_database(destination), branch)
+    except (OSError, sqlite3.Error, ValueError) as error:
+        return LeaseObservation("unknown", branch, error=type(error).__name__)
 
 
 def import_lease_gaps(observed: LeaseObservation, target_holder_ref: str) -> tuple[str, ...]:

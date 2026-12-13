@@ -1,6 +1,7 @@
 """Resolve current Work Lane authoring authority from the minimal Lease relation."""
 
 import shlex
+import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -94,14 +95,19 @@ def identity_recovery(root: Path, gaps: Sequence[str]) -> str:
     """Return the step for a refusal's identity gaps, read from the Lease of the lane they name.
 
     A surface that has no current authority of its own, such as a landing, passes its gaps here
-    so that it names the same step as every other lane write.
+    so that it names the same step as every other lane write. It runs where a refusal is already
+    decided, often inside the handler of a failed read, so a state store that cannot be read names
+    no step and the surface keeps its own.
     """
     identity = identity_gaps_of(gaps)
     # A contradicting ref names a holder ref, not a lane, so the lane comes from a gap that has one.
     branch = identity_lane(identity)
     if not branch:
         return ""
-    lease = leases_by_branch(root).get(branch, {})
+    try:
+        lease = leases_by_branch(root).get(branch, {})
+    except OSError, sqlite3.Error, ValueError:
+        return ""
     return identity_step(identity, root=root, branch=branch, lease=lease, actor=process_actor())
 
 

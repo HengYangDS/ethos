@@ -151,15 +151,17 @@ def _identity_continuation(root: Path, request: RetirementOperation, gaps: set[s
     """Name the step that resolves a refusal of who may revoke the Lease, as every write does.
 
     Rerunning the refused recovery cannot change who holds the lane, so a holder, binding or
-    identity refusal names its own step instead: the holder's handoff, a takeover or a rebind.
+    identity refusal names its own step instead: the holder's handoff, a takeover or a rebind,
+    and the lane's status where none of those applies, such as an identity that cannot be read.
     """
     identity = identity_gaps_of(sorted(gaps))
     if not identity:
         return ""
-    return identity_step(
+    step = identity_step(
         identity,
         root=root,
         branch=request.branch,
         lease=request.lease,
         actor=str(request.authority.get("actor") or ""),
     )
+    return step or lane_status_command(root)

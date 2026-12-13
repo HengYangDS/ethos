@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING
 from ethos.adapters.holder_identity import SESSION_MARKERS
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.store.state.lease.projection import LeaseObservation
+from ethos.adapters.store.state.lease.projection import LeaseRow
+from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LaneLease
 
 if TYPE_CHECKING:
@@ -66,6 +69,28 @@ def strict_lease(
     }
     values.update(updates)
     return LaneLease.model_validate(values)
+
+
+def bound_observation(
+    *, branch: str, holder: str, session_id: str, **updates: object
+) -> LeaseObservation:
+    """Return a valid Lease as the store projects it, bound to one session of the Claude runtime."""
+    binding = HolderBinding(
+        runtime="claude",
+        session_id=session_id,
+        control_pid=90,
+        control_started_at=OBSERVED_STARTED,
+        recorded_at=datetime.now(UTC),
+    )
+    lease = strict_lease(branch=branch, holder=holder, holder_binding=binding, **updates)
+    row = LeaseRow(
+        lane_ref=branch,
+        holder_ref=holder,
+        generation=lease.generation,
+        expires_at=lease.expires_at.isoformat(),
+        holder_binding_json=binding.model_dump_json(),
+    )
+    return LeaseObservation("valid", branch, row=row, lease=lease)
 
 
 def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = None) -> None:

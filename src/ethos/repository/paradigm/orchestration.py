@@ -61,8 +61,9 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 _REDIRECT = re.compile(r"\d*(?:>>|>&|<<<|<&|<>|>|<)(.*)")
 # A Forge expression, which the Forge resolves before the shell runs; one left open runs to the end.
 _EXPRESSION = re.compile(r"\$\{\{.*?(?:\}\}|\Z)", re.DOTALL)
-# A `#` inside a word, which the shell keeps in the word and `shlex` would read as a comment.
-_INNER_HASH = re.compile(r"(?<=[^\s\\])#")
+# What ends a word, so that an unquoted `#` after it starts a comment: a blank (space or tab, no
+# other space), a line end, or an operator.
+_WORD_ENDS = frozenset(" \t\n<>&()")
 # GitLab's keys that configure the whole pipeline: no job, whatever they hold.
 _GITLAB_GLOBALS = frozenset(
     {"after_script", "before_script", "cache", "default", "image", "include", "services"}
@@ -278,14 +279,13 @@ def _proves(proof: PipelineProof, command: str) -> bool:
     The command is one, not a shell program: a chain such as `|| true` could hide its result. One
     of the invocations follows, then every required flag and no other argument than an accepted
     flag, so `--gate`, `--scope` or `--full=false` makes it another command. A redirection and its
-    target are no argument, and the words after them are. A Forge expression is one word, and a
-    comment runs from an unquoted `#` that starts a word to the end of its line.
+    target are no argument, and the words after them are. Its text is what `_read_shell` keeps.
     """
-    if inline_shell(command):
+    text, program = _read_shell(command)
+    if program:
         return False
-    text = _INNER_HASH.sub(r"\\#", _EXPRESSION.sub("_", command.replace("\\\n", " ")))
     try:
-        words = shlex.split(text, comments=True)
+        words = shlex.split(text)
     except ValueError:
         return False
     flags = {*proof.required, *proof.accepted}
@@ -430,38 +430,60 @@ def _distinct_names(values: object) -> bool:
 
 def inline_shell(command: str) -> bool:
     """Return whether one step's text is a shell program rather than one command."""
-    text = command.replace("\\\n", " ")
-    quote = ""
-    index = 0
+    return _read_shell(command)[1]
+
+
+def _read_shell(command: str) -> tuple[str, bool]:
+    """Read one step's text as the shell does before it splits words.
+
+    Return the text without its line continuations and comments, each Forge expression standing as
+    one word, and whether it is a program rather than one command: it chains, pipes or backgrounds
+    commands, substitutes one, goes on to another line or opens with a control word. A comment runs
+    from an unquoted, unescaped `#` that starts a word to the end of its line.
+    """
+    text = _EXPRESSION.sub("_", command)
+    kept: list[str] = []
+    quote, start, index = "", True, 0
     while index < len(text):
         character = text[index]
-        if quote == "'":
-            quote = "" if character == "'" else quote
-        elif character == "\\":
-            index += 1
-        elif character == "`" or text.startswith("$(", index):
-            return True
-        elif quote:
-            quote = "" if character == '"' else quote
-        elif character in "'\"":
-            quote = character
-        elif (skipped := _skipped(text, index)) is not None:
-            index = skipped
-        elif _separates(text, index):
-            return True
-        index += 1
-    first = text.split(maxsplit=1)
-    return bool(first) and first[0] in _CONTROL_WORDS
+        if quote != "'" and character == "\\":
+            kept.append(_escaped(text, index))
+            start, index = start and not kept[-1], index + 2
+            continue
+        if not quote and start and character == "#":
+            index = _line_end(text, index)
+            continue
+        if _substitutes(text, index, quote) or (not quote and _separates(text, index)):
+            return "", True
+        quote = _quote_after(character, quote)
+        kept.append(character)
+        start, index = not quote and character in _WORD_ENDS, index + 1
+    read = "".join(kept)
+    return read, next(iter(read.split(maxsplit=1)), "") in _CONTROL_WORDS
 
 
-def _skipped(text: str, index: int) -> int | None:
-    """Return where an unquoted Forge expression or comment ends, if one starts here."""
-    if (expression := _EXPRESSION.match(text, index)) is not None:
-        return expression.end() - 1
-    if text[index] == "#" and (index == 0 or text[index - 1].isspace()):
-        end = text.find("\n", index)
-        return len(text) if end < 0 else end - 1
-    return None
+def _line_end(text: str, index: int) -> int:
+    """Return where the line that holds `index` ends: at its line feed, or where the text ends."""
+    end = text.find("\n", index)
+    return len(text) if end < 0 else end
+
+
+def _escaped(text: str, index: int) -> str:
+    """Return what the shell keeps of a backslash and the character after it: none of a line end."""
+    escaped = text[index : index + 2]
+    return "" if escaped == "\\\n" else escaped
+
+
+def _substitutes(text: str, index: int, quote: str) -> bool:
+    """Return whether a command substitution starts here, which a single quote keeps as text."""
+    return quote != "'" and (text[index] == "`" or text.startswith("$(", index))
+
+
+def _quote_after(character: str, quote: str) -> str:
+    """Return the quote open after one character: it closes the open quote or opens one."""
+    if quote:
+        return "" if character == quote else quote
+    return character if character in "'\"" else ""
 
 
 def _separates(text: str, index: int) -> bool:

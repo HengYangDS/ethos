@@ -25,21 +25,27 @@ SCHEMA = (
 # generation it was minted for, and a reader joins on both: a Lease that an earlier release wrote
 # for another holder or generation never inherits a binding left behind.
 _BINDING_DECLARATIONS = (
-    ("lane_ref", "text primary key"),
-    ("holder_ref", "text not null"),
-    ("generation", "integer not null check (generation >= 1)"),
-    ("expires_at", "text not null"),
-    ("binding_json", "text not null"),
+    ("lane_ref", "text primary key", False, True),
+    ("holder_ref", "text not null", True, False),
+    ("generation", "integer not null check (generation >= 1)", True, False),
+    ("expires_at", "text not null", True, False),
+    ("binding_json", "text not null", True, False),
 )
-# One declaration owns both the created table and the shape a reader accepts, so a column added
-# to the schema can never read as another shape.
+# One declaration owns the created table and the exact shape a reader accepts: name, type, and
+# whether the column refuses nulls or is the primary key. A column added, retyped or made
+# nullable in the schema can never read as another shape.
 BINDING_SCHEMA = (
     "create table if not exists lease_bindings ("
-    + ",\n      ".join(f"{name} {declared}" for name, declared in _BINDING_DECLARATIONS)
+    + ",\n      ".join(
+        f"{name} {declared}" for name, declared, _notnull, _primary_key in _BINDING_DECLARATIONS
+    )
     + ")"
 )
 _COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at")
-_BINDING_COLUMNS = tuple(name for name, _declared in _BINDING_DECLARATIONS)
+_BINDING_SHAPE = tuple(
+    (name, declared.split()[0].upper(), int(notnull), int(primary_key))
+    for name, declared, notnull, primary_key in _BINDING_DECLARATIONS
+)
 _LEGACY_COLUMNS = ("id", "subject", "owner", "expires_at", "payload_json")
 
 
@@ -143,10 +149,11 @@ def binding_table_state(
     ).fetchone()
     if found is None:
         return "absent"
-    columns = tuple(
-        str(item[1]) for item in connection.execute("pragma table_info(lease_bindings)")
+    shape = tuple(
+        (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]))
+        for item in connection.execute("pragma table_info(lease_bindings)")
     )
-    return "readable" if columns == _BINDING_COLUMNS else "unreadable"
+    return "readable" if shape == _BINDING_SHAPE else "unreadable"
 
 
 def state_schema_state(connection: sqlite3.Connection) -> str:

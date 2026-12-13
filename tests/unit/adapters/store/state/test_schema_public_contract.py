@@ -250,6 +250,20 @@ def test_a_binding_table_of_another_shape_reads_as_unreadable_not_unbound(tmp_pa
     assert observation.record()["holder_binding_unreadable"] is True
 
 
+def test_a_binding_table_that_allows_null_bindings_is_another_shape(tmp_path: Path) -> None:
+    """The same names with a nullable binding cannot hold the row the schema writes."""
+    database = tmp_path / "state.sqlite"
+    with closing(_canonical_connection(database)) as connection:
+        connection.execute("drop table lease_bindings")
+        connection.execute(
+            "create table lease_bindings ("
+            "lane_ref text primary key, holder_ref text not null, "
+            "generation integer not null, expires_at text not null, binding_json text)"
+        )
+
+        assert schema.binding_table_state(connection) == "unreadable"
+
+
 def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path) -> None:
     """A binding table never alters `leases`, so a release that predates it reads the same state."""
     database = tmp_path / "state.sqlite"

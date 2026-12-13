@@ -257,7 +257,10 @@ def set_toml_value(text: str, key: str, value: object) -> str | None:
 
 
 def _settled(before: str, lines: list[str], key: str, value: object) -> str | None:
-    """Keep an edited document that parses and differs from a parsed `before` in the key alone."""
+    """Keep an edited document that parses and holds the value at its key, and nothing else new.
+
+    When `before` parses, the edited document differs from it in that key alone.
+    """
     after = "\n".join(lines) + "\n"
     try:
         edited = tomllib.loads(after)
@@ -266,8 +269,9 @@ def _settled(before: str, lines: list[str], key: str, value: object) -> str | No
     try:
         expected = tomllib.loads(before)
     except tomllib.TOMLDecodeError:
-        # A document that did not parse has no other value to keep; the repair may mend it.
-        return after
+        # A document that did not parse has no other value to keep, and the repair may mend it;
+        # the mended one still holds the value at its key, which a line inside a string does not.
+        expected = tomllib.loads(after)
     *tables, leaf = key.split(".")
     table: object = expected
     for name in tables:
@@ -279,13 +283,21 @@ def _settled(before: str, lines: list[str], key: str, value: object) -> str | No
 
 
 def _comment(line: str) -> str:
-    """Return a key line's trailing comment with the space before it, or nothing."""
-    for index in (position for position, char in enumerate(line) if char == "#"):
+    """Return a key line's trailing comment with the space before it, or nothing.
+
+    A line that does not parse keeps all from its first `#`, since nothing tells its comment apart.
+    """
+    hashes = [position for position, char in enumerate(line) if char == "#"]
+    for index in hashes:
         try:
             tomllib.loads(line[:index])
         except tomllib.TOMLDecodeError:
             continue
         return line[len(line[:index].rstrip()) :].rstrip()
+    try:
+        tomllib.loads(line)
+    except tomllib.TOMLDecodeError:
+        return line[len(line[: hashes[0]].rstrip()) :].rstrip() if hashes else ""
     return ""
 
 

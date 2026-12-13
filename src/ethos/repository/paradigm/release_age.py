@@ -32,7 +32,6 @@ from typing import TYPE_CHECKING
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.gap import tracked_text
-from ethos.repository.paradigm.repair import carrier_text
 from ethos.repository.paradigm.repair import set_toml_value
 
 if TYPE_CHECKING:
@@ -49,8 +48,10 @@ _HOURS = re.compile(r"(0|[1-9]\d*)h")
 _SPAN = re.compile(r"(0|[1-9]\d*) hours")
 _DAYS = re.compile(r"0|[1-9]\d*")
 _BOUND = re.compile(r"\{\{\s*config_root\s*\}\}/(.+)")
-# A Mise template, a colon, a backslash or a NUL in a bound path names no file the fill can edit.
-_UNNAMED = re.compile(r"[{}:\\\0]")
+# A part of a bound path the fill can name, as Git and every file system read it alike: ASCII
+# letters, digits, `_` and `-`, with dots only inside or leading; any other part, such as a Mise
+# template, a shell variable, `..` or a name Git takes for `.git`, names no file the fill edits.
+_PLAIN = re.compile(r"\.?[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*")
 _HOURS_PER_DAY = 24
 _NPM_AGE = "npm_config_min_release_age"
 _NPM_EXCLUDE = "npm_config_min_release_age_exclude"
@@ -212,13 +213,11 @@ def _bound(env: Mapping[str, object], name: str) -> str | None:
     if value is None:
         return None
     match = _BOUND.fullmatch(value) if isinstance(value, str) else None
-    # The path is read as spelled, and only `.` parts drop: it names a plain file inside the
-    # repository, as Git applies one: no `..`, no `.git` part in any case, no trailing `/`.
-    spelled = match[1] if match else "/"
-    path = PurePosixPath(spelled)
-    foreign = path.is_absolute() or ".." in path.parts or spelled.endswith(("/", "/."))
-    git = ".git" in {part.lower() for part in path.parts}
-    return "" if foreign or git or not path.parts or _UNNAMED.search(spelled) else str(path)
+    parts = match[1].split("/") if match else [""]
+    # A `.` part before the last names the same directory; a last `.` or an empty part names none.
+    named = [part for part in parts[:-1] if part != "."] + parts[-1:]
+    plain = all(_PLAIN.fullmatch(part) and part.lower() != ".git" for part in named)
+    return "/".join(named) if plain else ""
 
 
 def _foreign(mise: str, name: str) -> ParadigmGap:
@@ -241,7 +240,7 @@ def _uv_gap(
         key = f"{carrier}exclude-newer"
         # The fill creates the bound settings file, never the manifest.
         if (age is None or (isinstance(age, str) and _SPAN.fullmatch(age))) and _writable(
-            root, key, wanted, create=settings is not None
+            root, tracked, key, wanted, create=settings is not None
         ):
             yield ParadigmGap(OBLIGATION, f"{key}={wanted}", _FILL)
         else:
@@ -267,7 +266,8 @@ def _settings(root: Path, path: str, tracked: frozenset[str]) -> dict[str, objec
     """Parse a TOML carrier; None when it is tracked and cannot be read, empty when it is absent."""
     text = tracked_text(root, path, tracked)
     if text is None:
-        return None if path in tracked or (root / path).exists() else {}
+        present = path in tracked or (root / path).exists() or _linked(root, path)
+        return None if present else {}
     return toml_document(text)
 
 
@@ -281,29 +281,32 @@ def _unread(
     """
     if root is not None and _linked(root, carrier):
         repair = f"replace the link on the way to {carrier} with a tracked file, so its age is read"
-    elif root is not None and carrier not in tracked and (root / carrier).exists():
+    elif root is not None and carrier not in tracked and (root / carrier).is_file():
         repair = f"track {carrier}, so its release age is read"
     else:
         repair = f"restore a readable {carrier}, so its release age is read"
     return ParadigmGap(OBLIGATION, carrier, repair)
 
 
-def _writable(root: Path, carrier: str, value: str, *, create: bool = False) -> bool:
+def _writable(
+    root: Path, tracked: frozenset[str], carrier: str, value: str, *, create: bool = False
+) -> bool:
     """Whether the fill can set `<path>:<key>` in place, else the gap asks for a hand edit.
 
-    It tries the fill's own edit on the text the fill reads, so both decide on the same text: a
-    table written in another form, such as an inline table or a dotted key, or a leading byte-order
-    mark, it cannot set. A file reached through a link is not edited, as the carrier edit refuses
-    it, and an absent file is created only where `create` says the fill may create it.
+    The fill edits a tracked file with LF line endings that no link leads to, and creates one only
+    where `create` allows it and beside a tracked file. It tries its own edit on the text it reads:
+    a table in another form, such as an inline table or a dotted key, or a leading byte-order mark,
+    it cannot set.
     """
     path, _, key = carrier.partition(":")
-    if _linked(root, path):
+    beside = any(name.rpartition("/")[0] == path.rpartition("/")[0] for name in tracked)
+    if _linked(root, path) or (path not in tracked and not (create and beside)):
         return False
     try:
-        text = carrier_text(root, path)
+        text = (root / path).read_bytes().decode("utf-8") if path in tracked else ""
     except OSError, UnicodeError:
         return False
-    return (create or text is not None) and set_toml_value(text or "", key, value) is not None
+    return "\r" not in text and set_toml_value(text, key, value) is not None
 
 
 def _linked(root: Path, path: str) -> bool:
@@ -336,7 +339,7 @@ def _npm_gap(
             )
             yield ParadigmGap(OBLIGATION, key, repair)
         elif (held is None or (isinstance(held, str) and _DAYS.fullmatch(held))) and _writable(
-            root, key, wanted
+            root, tracked, key, wanted
         ):
             yield ParadigmGap(OBLIGATION, f"{key}={wanted}", _FILL)
         else:

@@ -422,7 +422,16 @@ def test_merge_apply_requires_fresh_lease_runtime_and_exclusive_effect(tmp_path,
     finally:
         if lock.is_locked:
             lock.release()
-    assert report["required_gaps"], report
+    # The exact refusal per fault: a merge refused by another check would not prove this one.
+    assert (
+        report["required_gaps"]
+        == {
+            "expired": ["work_lane_lease_expired:work/change-source"],
+            "generation": ["merge_state_stale"],
+            "busy": ["merge_operation_busy"],
+            "runtime": ["write_admission_not_armed:runtime_manifest"],
+        }[fault]
+    ), report
     assert git(work, "rev-parse", "HEAD") == before
     assert git(work, "rev-parse", "MERGE_HEAD")
 

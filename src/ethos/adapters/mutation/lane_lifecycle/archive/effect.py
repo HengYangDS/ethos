@@ -31,6 +31,7 @@ from ethos.adapters.repo.git_effects import compensate_git_worktree
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_effects import restore_git_index
 from ethos.adapters.repo.git_effects import stage_git_worktree
+from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.plan import GitEffect
@@ -124,6 +125,8 @@ def compile_archive_plan(
         },
         values={
             "archive_path": archive_path,
+            "lease_generation": lease_generation(lease),
+            "lease_generation_state": "valid",
             "changed_paths": list(changed),
             "preserved_archive_path": str(scope.get("preserved_archive_path") or ""),
             "command": list(

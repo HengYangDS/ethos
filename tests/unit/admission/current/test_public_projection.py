@@ -3,6 +3,9 @@
 import shlex
 import sqlite3
 from contextlib import closing
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
@@ -124,6 +127,42 @@ def test_public_surfaces_preserve_one_current_authority_recovery(
         merged = merge.merge_work_lane(root=lane)
         assert (merged["verdict"], merged["required_gaps"]) == ("block", [gap])
         assert merged["next_action"] == shlex.join(("ethos", *handoff))
+
+
+def test_an_expired_lease_is_refused_first_on_every_write_surface(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Expiry is decided before any other gap; a surface that lost it would let the write through."""
+    monkeypatch.setenv("ETHOS_ACTOR", _HOLDER)
+    lane = leased_worktree(init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature")
+    expired_at = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+    # The binding row names the Lease's expiry, so a Lease made to expire early moves both.
+    with closing(sqlite3.connect(state_database(lane))) as connection, connection:
+        connection.execute(
+            "update leases set expires_at = ? where lane_ref = ?",
+            (expired_at, "work/feature"),
+        )
+        connection.execute(
+            "update lease_bindings set expires_at = ? where lane_ref = ?",
+            (expired_at, "work/feature"),
+        )
+    path = "README.md"
+    editor_root = lane.resolve().as_posix()
+    path_arguments = (path, "--editor-root", editor_root, "--require-editor-root", "--json")
+    results = tuple(
+        runner(*arguments, cwd=lane)
+        for runner, arguments in (
+            (run_ethos, ("status", "--json")),
+            (run_ethos, ("plan", "--changed", "--json")),
+            (run_ethos_blocked, ("lane", "prewrite", *path_arguments)),
+            (run_ethos_blocked, ("hook", "admit", "pre-tool", *path_arguments)),
+            (run_ethos_blocked, ("prove", "--json")),
+        )
+    )
+
+    assert {result["required_gaps"][0] for result in results} == {
+        "work_lane_lease_expired:work/feature"
+    }
 
 
 @pytest.mark.parametrize("missing", [{"generation": 0}, {"expires_at": ""}])

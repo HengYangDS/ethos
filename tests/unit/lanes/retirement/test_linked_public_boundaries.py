@@ -5,12 +5,10 @@ from unittest.mock import Mock
 
 import pytest
 
-import ethos.adapters.holder_identity as holder_identity
 import ethos.adapters.mutation.lane_retirement.effects as effects
 import ethos.adapters.mutation.lane_retirement.linked as linked
 import ethos.adapters.mutation.lane_retirement.linked_admission as linked_admission
 from ethos.adapters.actor import TAKEOVER_STEP
-from ethos.adapters.holder_identity import holder_identity as derive_holder_identity
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.retirement import LinkedRetirementRequest
@@ -268,8 +266,6 @@ def test_an_identity_refusal_names_its_one_recovery(
         monkeypatch, worktrees=[_worktree()], lanes={SOURCE: lane}, stub_holder_gaps=False
     )
     monkeypatch.setenv("ETHOS_ACTOR", holder)
-    # This case reads the caller's session, which the module's declared basis takes away.
-    monkeypatch.setattr(holder_identity, "holder_identity", derive_holder_identity)
     observe_session(monkeypatch, "local_real")
     request = LinkedRetirementRequest(branch=SOURCE, expect_head=SOURCE_HEAD)
 

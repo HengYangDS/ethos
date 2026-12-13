@@ -207,6 +207,24 @@ def test_reacquire_rejects_exact_snapshot_or_ownership_drift(tmp_path, monkeypat
         target, _candidate = init_repo_with_candidate(tmp_path / "foreign")
     result = _reacquire(repo, target, **arguments)
     assert result["verdict"] == "block", result
+    # The exact refusal per drift, so a different check answering first cannot pass this matrix.
+    assert (
+        result["required_gaps"]
+        == {
+            "actor": ["lease_holder_mismatch:work/retained"],
+            "expired": ["lease_reacquire_existing_lease:expired"],
+            "foreign": ["lease_reacquire_worktree_not_linked"],
+            "head": ["lease_reacquire_snapshot_drift"],
+            "index": ["lease_reacquire_snapshot_drift"],
+            "lease": ["lease_reacquire_existing_lease:valid"],
+            "lock": ["lease_reacquire_worktree_locked"],
+            "protected": ["lease_reacquire_work_lane_required"],
+            "renewed": ["lease_reacquire_existing_lease:valid"],
+            "same-holder": ["lease_reacquire_existing_lease:valid"],
+            "untracked": ["lease_reacquire_snapshot_drift"],
+            "working": ["lease_reacquire_snapshot_drift"],
+        }[drift]
+    ), result
     observed = lease_projection.observe_lease(state_database(repo), "work/retained")
     assert observed.state == {
         "lease": "valid",

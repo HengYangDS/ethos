@@ -33,6 +33,7 @@ BINDING_SCHEMA = """
     )
     """
 _COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at")
+_BINDING_COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at", "binding_json")
 _LEGACY_COLUMNS = ("id", "subject", "owner", "expires_at", "payload_json")
 
 
@@ -123,13 +124,22 @@ def initialize_state_connection(connection: sqlite3.Connection) -> None:
 
 
 def binding_table_exists(connection: sqlite3.Connection) -> bool:
-    """Return whether any mint has recorded a binding table; a reader never creates one."""
-    return (
-        connection.execute(
-            "select 1 from sqlite_master where type = 'table' and name = 'lease_bindings'"
-        ).fetchone()
-        is not None
+    """Return whether a binding table this release can read exists; a reader never creates one.
+
+    A table of another shape names no session a reader can compare, so it is read as no binding
+    table at all: a derived caller is refused on the binding it cannot show (`lease_binding_missing`)
+    and the session its label names rebinds it, where refusing every read of the Lane would leave
+    the lane with no recovery at all.
+    """
+    found = connection.execute(
+        "select 1 from sqlite_master where type = 'table' and name = 'lease_bindings'"
+    ).fetchone()
+    if found is None:
+        return False
+    columns = tuple(
+        str(item[1]) for item in connection.execute("pragma table_info(lease_bindings)")
     )
+    return columns == _BINDING_COLUMNS
 
 
 def state_schema_state(connection: sqlite3.Connection) -> str:

@@ -6,6 +6,7 @@ from itertools import takewhile
 from pathlib import Path
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
+from typing import NamedTuple
 from urllib.parse import unquote
 
 from ethos.repository.policy.references.markdown import markdown_tokens
@@ -19,6 +20,14 @@ if TYPE_CHECKING:
 
 _MANIFEST = "pyproject.toml"
 _SOURCE_ONLY = "source-only"
+
+
+class _Link(NamedTuple):
+    """One inline link: its target, its title and its whole text."""
+
+    href: str
+    title: str
+    text: str
 
 
 def installed_navigation_gaps(root: Path, tracked_documents: tuple[str, ...] | None) -> list[str]:
@@ -38,24 +47,8 @@ def installed_navigation_gaps(root: Path, tracked_documents: tuple[str, ...] | N
         shipped = shipped_sources(manifest.read_text(encoding="utf-8"))
     except OSError, UnicodeError, tomllib.TOMLDecodeError:
         return [f"installed_navigation_unknown:{_MANIFEST}"]
-    gaps: list[str] = []
-    for page, source in sorted(_pages(root, shipped, tracked_documents).items()):
-        try:
-            tokens = markdown_tokens((root / source).read_text(encoding="utf-8"))
-        except OSError, UnicodeError:
-            tokens = None
-        if tokens is None:
-            gaps.append(f"installed_navigation_unknown:{page}")
-            continue
-        for href, title, text in _links(tokens):
-            if title == _SOURCE_ONLY:
-                if "source" not in text.casefold():
-                    gaps.append(f"installed_navigation_unlabelled:{page} -> {href}")
-                continue
-            target = href.partition("#")[0].partition("?")[0]
-            if target and ":" not in target and not _resolves(root, shipped, page, unquote(target)):
-                gaps.append(f"installed_navigation_unresolved:{page} -> {href}")
-    return gaps
+    pages = sorted(_pages(root, shipped, tracked_documents).items())
+    return [gap for page, source in pages for gap in _page_gaps(root, shipped, page, source)]
 
 
 def _pages(
@@ -66,25 +59,63 @@ def _pages(
     """Map each shipped Markdown page that exists in the repository to its source file."""
     pages: dict[PurePosixPath, PurePosixPath] = {}
     for place, source in shipped.items():
-        base = root / source
-        if base.is_file():
+        if (root / source).is_file():
             if source.suffix == ".md":
                 pages[place] = source
             continue
-        if not base.is_dir() or not base.resolve().is_relative_to(root.resolve()):
-            continue
-        members = (
-            [PurePosixPath(path) for path in tracked_documents if path.startswith(f"{source}/")]
-            if tracked_documents is not None
-            else [PurePosixPath(path.relative_to(root).as_posix()) for path in base.rglob("*.md")]
-        )
-        for member in members:
-            if member.suffix == ".md" and (root / member).is_file():
-                pages[place / member.relative_to(source)] = member
+        for member in _directory_pages(root, source, tracked_documents):
+            pages[place / member.relative_to(source)] = member
     return pages
 
 
-def _links(tokens: tuple[Token, ...]) -> Iterator[tuple[str, str, str]]:
+def _directory_pages(
+    root: Path, source: PurePosixPath, tracked_documents: tuple[str, ...] | None
+) -> list[PurePosixPath]:
+    """List the Markdown pages below one shipped directory that lies inside the repository."""
+    base = root / source
+    if not base.is_dir() or not base.resolve().is_relative_to(root.resolve()):
+        return []
+    members = (
+        [PurePosixPath(path) for path in tracked_documents if path.startswith(f"{source}/")]
+        if tracked_documents is not None
+        else [PurePosixPath(path.relative_to(root).as_posix()) for path in base.rglob("*.md")]
+    )
+    return [member for member in members if member.suffix == ".md" and (root / member).is_file()]
+
+
+def _page_gaps(
+    root: Path,
+    shipped: dict[PurePosixPath, PurePosixPath],
+    page: PurePosixPath,
+    source: PurePosixPath,
+) -> list[str]:
+    """Report each link of one shipped page that an installed reader cannot follow."""
+    try:
+        tokens = markdown_tokens((root / source).read_text(encoding="utf-8"))
+    except OSError, UnicodeError:
+        tokens = None
+    if tokens is None:
+        return [f"installed_navigation_unknown:{page}"]
+    return [
+        f"{gap}:{page} -> {link.href}"
+        for link in _links(tokens)
+        if (gap := _link_gap(root, shipped, page, link))
+    ]
+
+
+def _link_gap(
+    root: Path, shipped: dict[PurePosixPath, PurePosixPath], page: PurePosixPath, link: _Link
+) -> str:
+    """Name the gap of one link, or return an empty string when an installed reader follows it."""
+    if link.title == _SOURCE_ONLY:
+        return "" if "source" in link.text.casefold() else "installed_navigation_unlabelled"
+    target = link.href.partition("#")[0].partition("?")[0]
+    if not target or ":" in target or _resolves(root, shipped, page, unquote(target)):
+        return ""
+    return "installed_navigation_unresolved"
+
+
+def _links(tokens: tuple[Token, ...]) -> Iterator[_Link]:
     """Yield the href, title and whole text of each inline link."""
     for block in tokens:
         children = list(block.children or ())
@@ -93,7 +124,7 @@ def _links(tokens: tuple[Token, ...]) -> Iterator[tuple[str, str, str]]:
                 continue
             inside = takewhile(lambda child: child.type != "link_close", children[index + 1 :])
             text = "".join(child.content for child in inside)
-            yield str(token.attrGet("href") or ""), str(token.attrGet("title") or ""), text
+            yield _Link(str(token.attrGet("href") or ""), str(token.attrGet("title") or ""), text)
 
 
 def _resolves(

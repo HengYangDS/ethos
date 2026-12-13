@@ -1,6 +1,7 @@
 """Shared state constructors for lifecycle contract matrices."""
 
 import os
+from dataclasses import astuple
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -9,7 +10,7 @@ from typing import TYPE_CHECKING
 from ethos.adapters.holder_identity import SESSION_MARKERS
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import minted_binding
-from ethos.adapters.store.state.lease.projection import binding_json
+from ethos.adapters.store.state.lease.projection import LeaseRow
 from ethos.adapters.store.state.lease.projection import observe_lease_row
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LaneLease
@@ -90,8 +91,15 @@ def bound_observation(
         recorded_at=datetime.now(UTC),
     )
     lease = strict_lease(branch=branch, holder=holder, holder_binding=binding, **updates)
-    row = (branch, holder, lease.generation, lease.expires_at.isoformat(), binding_json(binding))
-    return observe_lease_row(row, observed_at=observed_at)
+    row = LeaseRow(
+        lane_ref=branch,
+        holder_ref=holder,
+        generation=lease.generation,
+        expires_at=lease.expires_at.isoformat(),
+        holder_binding_json=binding.model_dump_json(),
+    )
+    # The read model takes the row as the store selects it, in `LeaseRow`'s field order.
+    return observe_lease_row(astuple(row), observed_at=observed_at)
 
 
 def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = None) -> None:

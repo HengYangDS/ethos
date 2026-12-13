@@ -27,16 +27,21 @@
 
 ## 4. Documents
 
-- [ ] 4.1 Write the guide's paragraph on where an exemption belongs and the limits the design names,
-      and the changelog entry. Done when the documentation gates pass.
+- [x] 4.1 Write the guide's paragraph on where an exemption belongs and the limits the design names,
+      and the changelog entry. Done when the documentation gates pass. The guide's section on the
+      release age in docs/reference/configuration.md and the changelog's Added entries are written;
+      Vale, Prettier and the readiness tier's documentation gates passed on ab0a25ff7 (2026-12-13
+      22:2x).
 
 ## 5. The gates before the proof
 
 - [x] 5.1 Run `ethos lane format --check` on the lane. Done when it reports no refusal and a second
       run reports the same.
-- [ ] 5.2 Run the pre-check on the lane head. Done when it reports no finding.
-- [ ] 5.3 Run the readiness tier on the lane head. Done when every gate it can run without the full
-      proof passes.
+- [x] 5.2 Run the pre-check on the lane head. Done when it reports no finding. The pre-check rar-pc1
+      on ab0a25ff7 reported no finding (2026-12-13 22:52).
+- [x] 5.3 Run the readiness tier on the lane head. Done when every gate it can run without the full
+      proof passes. The readiness tier rar-rd1 on ab0a25ff7 passed 28 gates with none failing
+      (2026-12-13 22:2x).
 
 ## Workflow follow-up
 

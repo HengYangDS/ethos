@@ -3,22 +3,27 @@
 import sqlite3
 from contextlib import nullcontext
 from typing import TYPE_CHECKING
+from typing import Any
 
 import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
+import ethos.adapters.repo.git_effects as git_effects
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
+from tests.support.governed_repository import git
+from tests.support.governed_repository import start_adopted_candidate
 from tests.support.lifecycle_cases import bound_observation
 from tests.support.lifecycle_cases import observe_session
 
 if TYPE_CHECKING:
     from pathlib import Path
+    from subprocess import CompletedProcess
 
 
 @pytest.mark.parametrize(
@@ -219,35 +224,6 @@ def test_the_apply_refuses_a_destination_lease_with_the_preview_code(
         )
 
 
-def _failing_import(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, minted: dict[str, object]
-) -> None:
-    """Fail an import at its ref step, after its mint returned `minted`."""
-
-    def acquire(*_args: object) -> tuple[dict[str, object], bool]:
-        return minted, True
-
-    def fail_ref(*_args: object, **_kwargs: object) -> None:
-        message = "import_ref_failed"
-        raise ValueError(message)
-
-    missing = LeaseObservation("missing", "work/example")
-    monkeypatch.setattr(destination_import, "state_database", lambda _root: tmp_path / "s.sqlite")
-    monkeypatch.setattr(destination_import, "observe_lease", lambda *_a: missing)
-    monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext((None, None)))
-    monkeypatch.setattr(destination_import, "_acquire_or_recover_lease", acquire)
-    monkeypatch.setattr(destination_import, "_ensure_import_ref", fail_ref)
-
-
-def _apply_import(tmp_path: Path) -> None:
-    destination_import.apply_handoff_import(
-        destination=tmp_path,
-        package=tmp_path / "package",
-        manifest={"source_lane_ref": "work/example", "source_head": "a" * 40},
-        target_holder_ref="agent:claude:session:mine",
-    )
-
-
 def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -292,16 +268,46 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
 def test_a_failed_compensation_follows_the_import_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The import's own failure leads its refusal; the compensation that failed follows it."""
-    _failing_import(monkeypatch, tmp_path, minted={"lane_ref": "work/example", "generation": 1})
+    """The import's own failure leads its refusal; the compensation that failed follows it.
 
-    def fail_compensation(**_kwargs: object) -> None:
+    The mint and the ref step run on an adopted repository; Git refuses the ref update through
+    the public seam, and only the compensation is replaced.
+    """
+    destination, _candidate = start_adopted_candidate(tmp_path / "repo")
+    holder = "agent:claude:session:mine"
+    observe_session(monkeypatch, "mine")
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+    real_run_git = destination_import.run_git
+
+    def refuse_ref_update(root: Path, *args: str, **kwargs: Any) -> CompletedProcess[Any]:
+        if args[:2] == ("update-ref", "--stdin"):
+            message = "import_ref_failed"
+            raise ValueError(message)
+        return real_run_git(root, *args, **kwargs)
+
+    def fail_compensation(**kwargs: object) -> None:
+        lease = kwargs["lease"]
+        assert isinstance(lease, dict)
+        assert lease["generation"] == 1
         message = "handoff_import_compensation_failed"
         raise ValueError(message)
 
+    monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext(({}, [])))
+    monkeypatch.setattr(destination_import, "run_git", refuse_ref_update)
+    monkeypatch.setattr(git_effects, "run_git", refuse_ref_update)
     monkeypatch.setattr(destination_import, "compensate_failed_import", fail_compensation)
+    manifest = {
+        "source_lane_ref": "work/example",
+        "source_head": git(destination, "rev-parse", "HEAD"),
+    }
+
     with pytest.raises(ValueError, match=r"^import_ref_failed$") as raised:
-        _apply_import(tmp_path)
+        destination_import.apply_handoff_import(
+            destination=destination,
+            package=tmp_path / "package",
+            manifest=manifest,
+            target_holder_ref=holder,
+        )
     assert refused_gaps(raised.value) == ("import_ref_failed", "handoff_import_compensation_failed")
 
 

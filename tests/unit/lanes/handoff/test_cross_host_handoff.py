@@ -28,9 +28,11 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
 from ethos.contracts.coordination import HolderBinding
+from ethos.contracts.coordination import HolderRef
 from tests.support.governed_repository import git
 from tests.support.lifecycle_cases import advance_generation
 from tests.support.lifecycle_cases import observe_session
+from tests.support.lifecycle_cases import replace_lease
 from tests.support.runtime_scenarios import git_process
 from tests.unit.lanes.handoff.support import export_handoff_fixture
 
@@ -339,8 +341,10 @@ def test_handoff_source_revoke_rejects_live_lease_drift(
         if drift == "generation":
             advance_generation(connection, "work/handoff")
         else:
-            connection.execute(
-                "update leases set holder_ref = ? where lane_ref = ?", (actor, "work/handoff")
+            replace_lease(
+                connection,
+                "work/handoff",
+                lambda _lease: {"holder_ref": HolderRef.parse(actor), "holder_binding": None},
             )
     observe_session(monkeypatch, None)
     monkeypatch.setenv("ETHOS_ACTOR", actor)

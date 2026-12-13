@@ -38,6 +38,8 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -96,9 +98,19 @@ def apply_handoff_import(
                 head=head,
                 repository_id=repository_identity(destination),
             )
-        except OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError:
-            if compensate_on_failure:
-                lease = lease or _compensable_lease(destination, branch, target_holder_ref)
+        except (
+            OSError,
+            RuntimeError,
+            sqlite3.Error,
+            subprocess.SubprocessError,
+            ValueError,
+        ) as error:
+            unresumable: tuple[str, ...] = ()
+            if compensate_on_failure and not lease:
+                lease, unresumable = _compensable_lease(destination, branch, target_holder_ref)
+            if unresumable:
+                # The import's own failure leads; why its Lease was left uncompensated follows.
+                refuse(*refused_gaps(error), *unresumable, cause=error)
             if lease and compensate_on_failure:
                 compensate_failed_import(
                     destination=destination,
@@ -131,16 +143,19 @@ def _recover_import_lease(
     return observed.record()
 
 
-def _compensable_lease(destination: Path, branch: str, target_holder_ref: str) -> dict[str, Any]:
-    """Return the Lease a failed import minted, read as the apply reads it; none it cannot resume.
+def _compensable_lease(
+    destination: Path, branch: str, target_holder_ref: str
+) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Return the Lease a failed import minted, read as the apply reads it, or why it cannot.
 
-    The handler re-raises the import's own failure, so a Lease it cannot read or resume is left
-    for the destination's status to name rather than replacing that failure with a second one.
+    A Lease the import cannot read or resume is not compensated: it may be another holder's. Its
+    gaps go back to the handler, which raises them after the import's own failure.
     """
     observed = observe_destination_lease(destination, branch)
-    if observed.state == "missing" or import_lease_gaps(observed, target_holder_ref):
-        return {}
-    return observed.record()
+    if observed.state == "missing":
+        return {}, ()
+    gaps = import_lease_gaps(observed, target_holder_ref)
+    return ({}, gaps) if gaps else (observed.record(), ())
 
 
 def observe_destination_lease(destination: Path, branch: str) -> LeaseObservation:

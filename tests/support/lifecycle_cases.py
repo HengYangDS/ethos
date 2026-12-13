@@ -22,6 +22,7 @@ from ethos.contracts.coordination import LaneLease
 
 if TYPE_CHECKING:
     import sqlite3
+    from collections.abc import Callable
 
     import pytest
 
@@ -113,11 +114,31 @@ def bound_observation(
     return observe_lease_row(astuple(row), observed_at=observed_at)
 
 
-def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = None) -> None:
-    """Move a Lease one generation on through the store's exact replace, as another mint would.
+def replace_lease(
+    connection: sqlite3.Connection,
+    lane_ref: str,
+    update: Callable[[LaneLease], dict[str, object]],
+) -> None:
+    """Replace one Lease through the store's exact swap, as another mint would.
 
-    The replacement carries the Lease's binding, which the store records for the new generation:
-    a test that simulates foreign authority drift must not also make the Lease unbound, or the
+    The store records the replacement's binding for its generation, so the Lease and its binding
+    never disagree, whatever field the case changes.
+    """
+    observed = observe_lease_from_connection(connection, lane_ref)
+    if observed.row is None or observed.lease is None:
+        message = f"replace_lease_unreadable:{lane_ref}"
+        raise AssertionError(message)
+    replace_exact_lease_from_connection(
+        connection,
+        current=observed.row,
+        replacement=observed.lease.model_copy(update=update(observed.lease)),
+    )
+
+
+def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = None) -> None:
+    """Move a Lease one generation on, keeping its binding.
+
+    A test that simulates foreign authority drift must not also make the Lease unbound, or the
     binding check answers before the generation check the test means to exercise.
     """
     lanes = (
@@ -126,14 +147,4 @@ def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = No
         else [str(row[0]) for row in connection.execute("select lane_ref from leases")]
     )
     for lane in lanes:
-        observed = observe_lease_from_connection(connection, lane)
-        if observed.row is None or observed.lease is None:
-            message = f"advance_generation_unreadable:{lane}"
-            raise AssertionError(message)
-        replace_exact_lease_from_connection(
-            connection,
-            current=observed.row,
-            replacement=observed.lease.model_copy(
-                update={"generation": observed.row.generation + 1}
-            ),
-        )
+        replace_lease(connection, lane, lambda lease: {"generation": lease.generation + 1})

@@ -8,6 +8,7 @@ from datetime import timedelta
 
 import pytest
 
+import ethos.adapters.holder_identity as holder_identity
 import ethos.adapters.mutation.lane_lifecycle.lease.operation as lease_operation
 import ethos.adapters.mutation.lane_lifecycle.lease.takeover as lease_takeover
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
@@ -310,9 +311,8 @@ def test_a_renew_admits_only_the_session_its_lease_binds(
 ) -> None:
     root, database, acquired = lease_context
     observe_session(monkeypatch, "local_real")
-    # The renew mints for the session that runs it, as the observed lineage names.
-    ours = BINDING.model_copy(update={"session_id": "local_real"})
-    monkeypatch.setattr(lease_operation, "minted_binding", lambda: ours)
+    # The renew mints from the observed lineage itself, not the fixture's fixed binding.
+    monkeypatch.setattr(lease_operation, "minted_binding", holder_identity.minted_binding)
     binding = BINDING.model_copy(update={"session_id": session}) if session else None
     with closing(sqlite3.connect(database)) as connection:
         # Replace the fixture's own binding with the case's: none, another session's, or ours.
@@ -328,7 +328,8 @@ def test_a_renew_admits_only_the_session_its_lease_binds(
     if gap:
         assert after == before
     else:
-        assert after["holder_binding"]["session_id"] == "local_real"
+        minted = after["holder_binding"]
+        assert (minted["session_id"], minted["control_pid"]) == ("local_real", 90)
 
 
 def test_a_renew_without_an_observed_session_keeps_the_generations_binding(

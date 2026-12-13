@@ -23,6 +23,7 @@ reporting = [
   "release-age",
   "release-rehearsal",
   "package-docstring",
+  "pipeline-proof",
   "retained-step-platform",
   "staged-openspec-tree",
 ]
@@ -567,6 +568,21 @@ platforms = ["darwin", "linux"]
 # A platform that left the catalogue: a record that names it is read one release longer and
 # reported as `retained-step-platform`. The next release removes the name here.
 leaving_platforms = ["windows"]
+
+# Each Forge a repository runs CI on has a job that runs ETHOS's full proof (`pipeline-proof`): a
+# GitHub `run` step, or a GitLab job's `script` line, its own or the one it inherits through
+# `extends`, that is written in plain words on one line (a continuation joins its lines and a
+# comment may end it; no quote or escape, no expansion but a `${{ ... }}` Forge expression that
+# closes on its line within a word, and no operator but a redirection whose target is a plain word)
+# and runs one of the invocations with every required flag and no other argument than an accepted
+# flag; a redirection and its target are no argument, and the invocation is not a target. Any other
+# argument, such as `--gate`, `--scope` or `--full=false`, makes it another command. A key that
+# starts with `.` is a template, and one that configures the whole pipeline is no job. The common
+# verification model generates the job.
+[pipelines.proof]
+invocations = ["ethos prove", "-m ethos.cli prove"]
+required = ["--execute", "--full"]
+accepted = ["--host", "--json"]
 
 # The commit subject grammar and signature every governed repository shares. A
 # repository may restrict scopes to a declared list; the type set does not vary, and

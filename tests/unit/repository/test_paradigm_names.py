@@ -10,6 +10,7 @@ from ethos.repository.paradigm.names import IdentifierNames
 from ethos.repository.paradigm.report import paradigm_path_gaps
 from tests.support.governed_repository import git
 from tests.support.paradigm import CONFORMING
+from tests.support.paradigm import PROVING_WORKFLOW
 from tests.support.paradigm import paradigm_report
 
 if TYPE_CHECKING:
@@ -298,7 +299,7 @@ def test_one_forge_or_a_model_needs_no_further_pipeline(
 ) -> None:
     """A model is needed only when pipelines for more than one Forge are tracked."""
     files = {**CONFORMING, **dict.fromkeys(pipelines, "")}
-    del files[".config/ci/pipeline.cue"]
+    del files[".config/ci/pipeline.cue"], files[PROVING_WORKFLOW]
     if model is not None:
         files[model] = ""
     report = paradigm_report(tmp_path, files)

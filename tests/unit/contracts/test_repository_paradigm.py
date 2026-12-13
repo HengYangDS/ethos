@@ -13,6 +13,22 @@ from ethos.contracts.paradigm.declaration import StepRetention
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 
+# A change to `[pipelines]`, or to one table under it, that the declaration refuses.
+_PIPELINE_MUTATIONS: dict[str, tuple[str, dict[str, object]]] = {
+    "pipelines-unknown-key": ("", {"waiver": "always"}),
+    "retention-unknown-key": ("retention", {"waiver": "always"}),
+    "retention-no-classes": ("retention", {"classes": []}),
+    "proof-unknown-key": ("proof", {"waiver": "always"}),
+    "proof-no-required": ("proof", {"required": []}),
+    "proof-blank-invocation": ("proof", {"invocations": ["ethos prove", " "]}),
+    "proof-spaced-invocation": ("proof", {"invocations": ["ethos  prove"]}),
+    "proof-expanded-invocation": ("proof", {"invocations": ["$ETHOS prove"]}),
+    "proof-redirected-invocation": ("proof", {"invocations": ["ethos > prove"]}),
+    "proof-flagged-invocation": ("proof", {"invocations": ["ethos prove --full"]}),
+    "proof-flag-unmarked": ("proof", {"accepted": ["--host", "json"]}),
+    "proof-flag-valued": ("proof", {"required": ["--execute", "--full=true"]}),
+}
+
 
 def _packaged() -> dict[str, object]:
     source = resources.files("ethos.contracts.paradigm").joinpath("paradigm.toml")
@@ -146,6 +162,8 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
     assert retention.classes == ("official-installer", "operating-system-glue")
     assert retention.platforms == ("darwin", "linux")
     assert retention.leaving_platforms == ("windows",)
+    proof = paradigm.pipelines.proof
+    assert (proof.required, proof.accepted) == (("--execute", "--full"), ("--host", "--json"))
 
 
 def test_a_retained_platform_is_never_also_a_leaving_one() -> None:
@@ -188,8 +206,7 @@ def test_every_binding_carrier_is_built_from_the_declaration(role: BindingRole) 
         "openspec-unknown-artifact",
         "openspec-other-schema",
         "openspec-empty-rules",
-        "retention-unknown-key",
-        "retention-no-classes",
+        *_PIPELINE_MUTATIONS,
     ],
 )
 def test_paradigm_declaration_fails_closed(mutation: str) -> None:
@@ -222,16 +239,13 @@ def test_paradigm_declaration_fails_closed(mutation: str) -> None:
         assert isinstance(rows, list)
         change = {"size-not-positive": {"default": 0}, "bound-not-above-default": {"bound": 500}}
         rows[0] = {**rows[0], **change.get(mutation, {"key": rows[1]["key"]})}
-    elif mutation.startswith("retention-"):
+    elif mutation in _PIPELINE_MUTATIONS:
         pipelines = payload["pipelines"]
         assert isinstance(pipelines, dict)
-        retention = pipelines["retention"]
-        assert isinstance(retention, dict)
-        pipelines["retention"] = (
-            {**retention, "waiver": "always"}
-            if mutation == "retention-unknown-key"
-            else {**retention, "classes": []}
-        )
+        table, change = _PIPELINE_MUTATIONS[mutation]
+        entry = pipelines[table] if table else pipelines
+        assert isinstance(entry, dict)
+        entry.update(change)
     elif mutation.startswith("openspec-"):
         openspec = payload["openspec"]
         assert isinstance(openspec, dict)

@@ -68,11 +68,11 @@ def test_only_a_floor_row_starts_at_0() -> None:
     [
         ("", 0, []),
         ("= 3600", 3600, []),
-        ("= 0", 0, ["supply-declaration"]),
+        ("= 0", 0, ["binding-restatement"]),
         ("= 604801", 0, ["supply-declaration"]),
         ("= -1", 0, ["supply-declaration"]),
     ],
-    ids=["default", "declared", "zero", "beyond-bound", "negative"],
+    ids=["default", "declared", "restated", "beyond-bound", "negative"],
 )
 def test_ethos_release_waits_for_nothing_unless_declared(
     declared: str, applied: int, gaps: list[str]

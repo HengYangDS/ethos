@@ -39,6 +39,9 @@ understood.
 
 `ethos prove --gate docs-registry --json` is the reader-facing and machine
 quality entrypoint.
+Where the Python package ships pages below the ETHOS resource root, the gate also
+follows each relative link in a shipped page and reports one that an installed reader
+cannot follow; a link titled `source-only` is optional and names its source in its text.
 Missing metadata is a required gap because agents need to know what each page is for and to tell
 a page that states current truth from one that keeps history before they act.
 

@@ -82,4 +82,6 @@ This layout migration does not by itself establish those claims.
 
 Required installed navigation resolves within the selected resources. Links
 labelled `source-only` explain ETHOS development and do not enlarge package
-selection. They are not required installed inputs, adopter intent or permission.
+selection. They are not required installed inputs, adopter intent or permission. The
+`docs-registry` gate reports each required link that does not resolve, and each
+`source-only` link whose text does not name its source.

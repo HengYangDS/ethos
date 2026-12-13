@@ -243,10 +243,10 @@ def test_paradigm_gap_names_carrier_obligation_and_repair(
 ) -> None:
     """Each non-conforming carrier yields one named gap with its canonical repair."""
     report = paradigm_report(tmp_path, {**CONFORMING, **changes})
-    assert report["verdict"] == "block"
-    assert report["required_gaps"] == [gap]
-    # The release age may name the same carrier beside it; it reports and requires nothing.
-    [detail] = [item for item in report["gaps"] if item["obligation"] != "release-age"]
+    assert (report["verdict"], report["required_gaps"]) == ("block", [gap])
+    # The release age may name the same manifest beside it, once; it reports and requires nothing.
+    [detail, *age] = sorted(report["gaps"], key=lambda item: item["obligation"] == "release-age")
+    assert [item["obligation"] for item in age] in ([], ["release-age"])
     assert repair in detail["repair"]
     repairable = gap.startswith("repository_paradigm_text_normalization:")
     assert report["next_action"] == (REPAIR_PREVIEW if repairable else detail["repair"])

@@ -368,6 +368,9 @@ def test_an_upgrade_blocks_on_a_selection_of_a_newer_release(
             [f"runtime_pin_ahead:{_AHEAD}"],
             rerun,
         )
+    # An unknown fill asked with it keeps the pin's refusal before its own.
+    both = run_ethos(*arguments, "--fill", "code-size")["required_gaps"]
+    assert both == [f"runtime_pin_ahead:{_AHEAD}", "repair_fill_unknown:code-size"]
     assert (calls, (repo / MISE_CONFIG).read_text(encoding="utf-8")) == ([], before)
     plain = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
     assert (plain["state"], [edit["path"] for edit in plain["edits"]]) == (

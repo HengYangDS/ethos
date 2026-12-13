@@ -175,7 +175,7 @@ def _asked(upgrade: _Upgrade, fill: tuple[str, ...]) -> _Upgrade:
     repeated whole, so its apply and a rename before it carry the fills.
     """
     if unknown := sorted(set(fill) - ON_REQUEST.keys()):
-        return upgrade._replace(refusal=_unknown_fill(unknown))
+        return upgrade._replace(refusal=_unknown_fill(unknown, upgrade.refusal or {}))
     named = dict.fromkeys(fill)
     flags = "".join(f" --fill {obligation}" for obligation in named)
     return upgrade._replace(
@@ -184,14 +184,19 @@ def _asked(upgrade: _Upgrade, fill: tuple[str, ...]) -> _Upgrade:
     )
 
 
-def _unknown_fill(unknown: list[str]) -> dict[str, object]:
-    """Block a request that names an obligation offering no repair on request, and plan nothing."""
+def _unknown_fill(unknown: list[str], earlier: dict[str, object]) -> dict[str, object]:
+    """Block a request that names an obligation offering no repair on request, and plan nothing.
+
+    A refusal the request already met, such as a pin that selects a newer release, keeps its gaps
+    first; the next action names the fill to correct, the request's own error.
+    """
     offered = ", ".join(sorted(ON_REQUEST))
+    named = [f"repair_fill_unknown:{name}" for name in unknown]
     return {
         "verdict": "block",
         "state": "blocked",
         "applied": False,
-        "required_gaps": [f"repair_fill_unknown:{name}" for name in unknown],
+        "required_gaps": [*object_sequence(earlier.get("required_gaps")), *named],
         "next_action": f"name an obligation that offers a repair on request: {offered}",
     }
 

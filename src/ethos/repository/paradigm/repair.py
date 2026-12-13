@@ -128,6 +128,9 @@ def paradigm_repair_plan(
         for path, text in working.items()
         if text != original[path]
     )
+    # A gap that blocks comes before one that is only reported, each kind in the report's order, so
+    # the next action is what a verdict waits on.
+    report_only.sort(key=lambda gap: not paradigm.armed(gap.obligation))
     return RepairPlan(edits, tuple(repaired), tuple(actions), tuple(report_only))
 
 
@@ -639,9 +642,7 @@ def _exact(repaired: str, expected: Mapping[str, Any]) -> Repair | None:
 
     A binding left with no declaration is removed rather than kept empty.
     """
-    if toml_document(repaired) != expected:
-        return None
-    return (repaired if expected else None), ""
+    return ((repaired if expected else None), "") if toml_document(repaired) == expected else None
 
 
 def _fixed(paradigm: RepositoryParadigm, table: str, name: str) -> object:

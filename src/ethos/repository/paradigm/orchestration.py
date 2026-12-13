@@ -22,6 +22,7 @@ import yaml
 
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.gates import GateRegistryDeclaration
+from ethos.contracts.paradigm.declaration import PLAIN_WORD
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.pipelines import forge_pipeline_files
@@ -63,8 +64,7 @@ _REDIRECT = re.compile(r"\d*(?:>>|>&|<<<|<&|<>|>|<)(.*)")
 _EXPRESSION = re.compile(r"\$\{\{[^\n]*?\}\}")
 # What stands for an expression while the words are read: no source text holds it.
 _HOLE = "\0"
-# A plain word: ASCII letters, digits and `_./=-`, which no shell reads as syntax.
-_PLAIN = re.compile(r"[\w./=-]+", re.ASCII)
+_PLAIN = re.compile(PLAIN_WORD)
 # A comment: a `#` at the start of a word, read only once no quote or escape can stand before it.
 _COMMENT = re.compile(r"(?:^|[ \t])#")
 # The blanks that separate words: space and tab, and no other space.

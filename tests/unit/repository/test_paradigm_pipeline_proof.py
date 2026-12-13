@@ -6,6 +6,9 @@ from typing import cast
 import pytest
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.repair import paradigm_repair_plan
+from ethos.repository.paradigm.repair import repair_next_action
 from ethos.repository.policy.projections import COMMON_MODEL
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import PROOF_JOBS
@@ -240,3 +243,12 @@ def test_the_repair_names_the_common_model(
     assert [gap["carrier"] for gap in gaps] == [carrier]
     assert gaps[0]["repair"].startswith(asked)
     assert f"as {COMMON_MODEL} generates it through `ethos lane project`" in gaps[0]["repair"]
+
+
+def test_a_gap_that_blocks_leads_the_repair(tmp_path: Path) -> None:
+    """The repair names what a verdict waits on before the proof gap, which is only reported."""
+    proof = ParadigmGap("pipeline-proof", _WORKFLOWS, "run ETHOS's full proof in a job")
+    shell = ParadigmGap("inline-shell", _GITHUB, "move the program into a script")
+    plan = paradigm_repair_plan(tmp_path, [proof, shell])
+    assert plan.report_only == (shell, proof)
+    assert repair_next_action(plan) == shell.repair

@@ -22,6 +22,9 @@ _PIPELINE_MUTATIONS: dict[str, tuple[str, dict[str, object]]] = {
     "proof-no-required": ("proof", {"required": []}),
     "proof-blank-invocation": ("proof", {"invocations": ["ethos prove", " "]}),
     "proof-spaced-invocation": ("proof", {"invocations": ["ethos  prove"]}),
+    "proof-expanded-invocation": ("proof", {"invocations": ["$ETHOS prove"]}),
+    "proof-redirected-invocation": ("proof", {"invocations": ["ethos > prove"]}),
+    "proof-flagged-invocation": ("proof", {"invocations": ["ethos prove --full"]}),
     "proof-flag-unmarked": ("proof", {"accepted": ["--host", "json"]}),
     "proof-flag-valued": ("proof", {"required": ["--execute", "--full=true"]}),
 }

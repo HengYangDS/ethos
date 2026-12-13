@@ -93,3 +93,32 @@ declares one, and a parent that the pipeline file does not hold SHALL end that s
 - **WHEN** the only GitLab key whose `script` runs the full proof starts with `.` and no job extends
   it
 - **THEN** the audit reports a `pipeline-proof` gap on `.gitlab-ci.yml`.
+
+## MODIFIED Requirements
+
+### Requirement: The paradigm routes a repairable gap to its repair
+
+When `ethos lane repair-paradigm` would edit a carrier for any reported paradigm gap, the paradigm
+report's next action, and so that of a proof, landing or publication refused only for paradigm
+gaps, SHALL be the repair preview `ethos lane repair-paradigm --json`. Otherwise it SHALL be the
+repair's first follow-up command, else the canonical repair of the first gap left to judgment, in
+which a gap that blocks SHALL come before one that is only reported. Each gap SHALL keep its
+canonical repair.
+
+#### Scenario: A repairable gap names the repair preview
+
+- **WHEN** the only paradigm gap is a missing `.editorconfig`
+- **THEN** the paradigm report's next action is `ethos lane repair-paradigm --json`
+- **AND** the gap keeps its canonical repair
+
+#### Scenario: A gap that needs judgment names its own repair
+
+- **WHEN** the only paradigm gap is an `__init__.py` without a docstring
+- **THEN** the paradigm report's next action is that gap's canonical repair
+
+#### Scenario: A gap that blocks leads one that is only reported
+
+- **WHEN** `ethos lane repair-paradigm` finds a `pipeline-proof` gap, which is only reported, before
+  an `inline-shell` gap, which blocks, and neither has a deterministic repair
+- **THEN** its next action is the `inline-shell` gap's canonical repair, and that gap comes first
+  under `report_only`

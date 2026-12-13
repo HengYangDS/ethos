@@ -24,9 +24,14 @@ from ethos.contracts.value import FrozenMapping
 from ethos.contracts.value import FrozenTuple
 
 _DECLARATION = ConfigDict(frozen=True, strict=True, extra="forbid")
-# A command-line flag, and words split by one space: what a CI job's proof command is read as.
+# A plain word: ASCII letters, digits and `_./=-`, which no shell reads as syntax.
+_PLAIN_CHARACTER = "A-Za-z0-9_./="
+PLAIN_WORD = rf"[{_PLAIN_CHARACTER}-]+"
+# A command-line flag; and an invocation, plain words split by one space of which none is a flag:
+# what a CI job's proof command is read as.
 _FLAG = r"^--[a-z][a-z-]*$"
-_WORDS = r"^\S+(?: \S+)*$"
+_INVOKED = rf"-?[{_PLAIN_CHARACTER}][{_PLAIN_CHARACTER}-]*"
+_WORDS = rf"^{_INVOKED}(?: {_INVOKED})*$"
 # The docs readers read these metadata fields by name; a declaration may add fields, not drop them.
 _INTERPRETED_METADATA = frozenset({"subject", "role", "state", "relations"})
 type BindingRole = Literal["profile", "release", "rules", "workspace"]
@@ -364,7 +369,8 @@ class PipelineProof(BaseModel):
     """The command a CI job runs as ETHOS's full proof.
 
     One of the invocations, then every required flag and no argument but an accepted flag; a
-    redirection and its target are no argument. An invocation is words split by one space.
+    redirection and its target are no argument. An invocation is plain words split by one space,
+    and none of them is a flag.
     """
 
     model_config = _DECLARATION
@@ -375,7 +381,11 @@ class PipelineProof(BaseModel):
 
 
 class PipelineModel(BaseModel):
-    """Where a repository that runs CI on several Forges keeps its one pipeline model."""
+    """How a repository's CI is read.
+
+    Where a repository that runs CI on several Forges keeps its one pipeline model, which shell
+    steps a job may retain, and which step runs ETHOS's full proof.
+    """
 
     model_config = _DECLARATION
 

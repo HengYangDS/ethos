@@ -26,6 +26,10 @@ _RUN = "jobs:\n  v:\n    steps:\n      - run: "
 _BLOCK = f"{_RUN}|\n          "
 _ESCAPED_BLANK = PROOF_STEP.replace("report.json", "report\\ #x --gate lint")
 _CONTINUED = PROOF_STEP.replace("report.json", "r\\\n          #y --gate lint")
+_JOINED = PROOF_STEP.replace("--execute ", "--execute\\\n          ")
+_SUBSTITUTED = PROOF_STEP.replace("report.json", "$\\\n          (id)")
+_EXPANDED = PROOF_STEP.replace("report.json", "${R:- #} --gate lint")
+_COMMENT_CONTINUED = f"{PROOF_STEP}  # note \\\n          --gate lint"
 _UNPROVEN = f"{_RUN}pytest\n"
 
 
@@ -67,6 +71,15 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         ({_GITHUB: f"{_BLOCK}{_ESCAPED_BLANK}\n"}, [_WORKFLOWS]),
         ({_GITLAB: _JOB.replace("report.json", "r\u00a0#x --gate lint")}, [_GITLAB]),
         ({_GITHUB: f"{_BLOCK}{_CONTINUED}\n"}, [_WORKFLOWS]),
+        ({_GITLAB: "verify:\n  script: ethos prove --execute --full >#x\n"}, [_GITLAB]),
+        ({_GITHUB: f"{_BLOCK}{_JOINED}\n"}, [_WORKFLOWS]),
+        ({_GITHUB: f"{_BLOCK}{_SUBSTITUTED}\n"}, [_WORKFLOWS]),
+        ({_GITHUB: f"{_BLOCK}{_EXPANDED}\n"}, [_WORKFLOWS]),
+        ({_GITLAB: _JOB.replace("> report.json", "\\>&true")}, [_GITLAB]),
+        ({_GITLAB: _JOB.replace("> report.json", "> >(cat)")}, [_GITLAB]),
+        ({_GITLAB: _JOB.replace("> report.json", '> "report.json"')}, [_GITLAB]),
+        ({_GITLAB: _JOB.replace("--execute --full", "--execute\u00a0--full")}, [_GITLAB]),
+        ({_GITHUB: f"{_BLOCK}{_COMMENT_CONTINUED}\n"}, [_WORKFLOWS]),
         ({_GITLAB: _JOB.replace("> report.json", "> '#report.json' --gate lint")}, [_GITLAB]),
         ({_GITHUB: f"{_RUN}{PROOF_STEP.replace('> ', '> ${{ runner.temp }}/')}\n"}, []),
         (
@@ -122,6 +135,15 @@ def test_the_obligation_reports_and_refuses_nothing() -> None:
         "escaped-blank-hash",
         "unicode-space-hash",
         "continued-hash",
+        "untargeted-redirection",
+        "joined-flags",
+        "continued-substitution",
+        "parameter-expansion",
+        "escaped-redirection",
+        "process-substitution",
+        "quoted-target",
+        "unicode-space-flags",
+        "comment-continued",
         "hash-quoted-target",
         "expression-target",
         "expression-argument",

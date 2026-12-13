@@ -90,10 +90,11 @@ lead's task and the other the host owner's, and a reader needs one without the o
 
 ### D5. The declarations follow in one batch
 
-The paradigm's `required` and `projections` rows, the packaged resource mapping and the force-include
-list in `pyproject.toml`, the taxonomy row, the policy path lists in `surfaces.py` and `markdown.py`,
-and the tests that name the moved paths change in one commit with the pages. A page that moves without its declaration fails the repository audit; a
-declaration that names a page no longer present fails the same audit in the other direction.
+The paradigm's `required` and `projections` rows, the packaged resource mapping and the
+force-include list in `pyproject.toml`, the taxonomy row, the policy path lists in `surfaces.py`
+and `markdown.py`, and the tests that name the moved paths change in one commit with the pages.
+A page that moves without its declaration fails the repository audit, and a declaration that names
+an absent page fails the same audit in the other direction.
 
 ### D6. What this Change does not touch
 
@@ -110,16 +111,18 @@ surface no repository has: D-101 fixed seven homes fleet-wide, with no history h
 historical surface left is `openspec/changes/archive/`; any other historical page is read at its Git
 origin.
 
-*Alternative:* keep `docs/history/` for a governed repository that has not migrated yet. Rejected: the
-fleet wave (C9) removes such directories, the taxonomy may give the history role a home again only by
-naming that home, and a constant kept against that possibility would be the second declaration the
-Change removes. If the role gains a home, the prefix returns with the home, from the taxonomy.
+*Alternative:* keep `docs/history/` for a governed repository that has not migrated yet.
+Rejected: the fleet wave (C9) removes such directories, the taxonomy may give the history role a
+home again only by naming that home, and a constant kept against that possibility would be the
+second declaration the Change removes. If the role gains a home, the prefix returns with the
+home, from the taxonomy.
 
 ## Risks / Trade-offs
 
 - **A link to a removed page survives.** The installed-navigation test and the markdown-links gate
   read the current tree; both run before the archive. Pages the wheel ships link only pages it
-  ships, with the `source-only` title, which this Change extends to the new Git-origin links.
+  ships, with the `source-only` title. The new Git-origin citations are backticked `commit:path`
+  spans, not links, so no page gains a link to a page it does not ship.
 - **The entrypoint rule refuses `_meta`.** The Docs Registry is read before the page leaves, and the
   docs-registry gate reports a directory without its entrypoint.
 - **Packaging:** the force-include list and `[tool.setuptools]` mapping change together; the

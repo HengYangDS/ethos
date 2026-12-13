@@ -51,13 +51,18 @@ declaration that lists them. The Change sets `skip_specs: true`.
 ## Impact
 
 - `docs/concepts/kernel-model.md` → `docs/architecture/kernel-model.md`; `docs/history/` removed;
-  `docs/_meta/README.md` removed; `docs/README.md`, `docs/governance/docs-registry.md`,
-  `docs/governance/provenance-and-attestation.md`, `docs/decisions/dr-0011-documentation-portability.md`
-  and `docs/plans/terminal-governance-product-design.md` corrected.
+  `docs/_meta/README.md` removed; `docs/README.md`, `docs/guides/README.md`,
+  `docs/architecture/generated-artifact-topology.md`,
+  `docs/governance/provenance-and-attestation.md`,
+  `docs/decisions/dr-0011-documentation-portability.md`,
+  `docs/plans/terminal-governance-product-design.md` and
+  `docs/research/change-surfaces/peer-mechanisms.md` corrected.
 - `src/ethos/contracts/paradigm/paradigm.toml`: `required` and `projections` rows.
 - `docs/_meta/taxonomy.toml`: the `[[retained]]` row retires with its page.
 - `pyproject.toml`: the packaged resource mapping and the force-include list.
-- `tests/unit/contracts/test_repository_paradigm.py`, `tests/unit/domain/test_status_audit.py`,
-  `tests/architecture/test_product_design_contract.py`: the paths they name.
+- `src/ethos/repository/policy/surfaces.py` and `markdown.py`: the policy path lists.
+- Six test modules that name the moved or retired paths, among them
+  `tests/unit/contracts/test_repository_paradigm.py` and
+  `tests/architecture/test_product_design_contract.py`.
 - Out of scope: `docs/research/`, the plans home and the other governed repositories. Each moves
   its own pages, as DR-0042 states. No publication to either forge.

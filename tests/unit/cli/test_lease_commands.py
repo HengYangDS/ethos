@@ -187,3 +187,24 @@ def test_a_handoff_hands_its_owner_the_exact_request_and_keeps_its_block(
         report,
         "",
     )
+
+
+def test_a_takeover_whose_authorization_cannot_be_parsed_names_its_type_not_its_text(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unparsable authorization is a refusal whose diagnostic names the failure, not the input."""
+    calls = _owner(monkeypatch, "execute_lease_takeover")
+    written = tmp_path / "authorization.json"
+    written.write_text('{"echo": "SECRET-ECHO"}', encoding="utf-8")
+    source = {"source_holder_ref": SOURCE_HOLDER, "source_state": "source_lost"}
+    fields = _PROOF | _TARGET | source | {"branch": "work/example", "authorization": written}
+
+    result = invoke("lane lease takeover", tmp_path, fields)
+
+    data = result.to_dict()["data"]
+    assert calls == []
+    assert data["required_gaps"] == ["lease_takeover_authorization_unaccepted"]
+    (diagnostic,) = data["diagnostics"]
+    assert diagnostic["kind"] == "authorization_unparsable"
+    assert " at " in str(diagnostic["message"])
+    assert "SECRET-ECHO" not in str(result.to_dict())

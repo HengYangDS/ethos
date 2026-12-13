@@ -140,3 +140,25 @@ def test_a_takeover_inside_the_transaction_refuses_an_unbound_replacement(lease_
         lease_storage.takeover_lease(database, request=request, binding=None)
 
     assert lease_projection.observe_lease(database, "work/example").record() == acquired
+
+
+def test_a_replay_is_not_recognised_once_the_lease_no_longer_reads(lease_context, monkeypatch):
+    """Coordinates that match an applied takeover do not make an unread Lease a taken-over one."""
+    root, database, acquired = lease_context
+    request = _takeover(acquired)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    record_attestations(root, (request.authorization,))
+    assert lease_takeover.execute_lease_takeover(root=root, request=request)["verdict"] == "pass"
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(
+            "update leases set expires_at = ? where lane_ref = ?",
+            ("not-a-timestamp", "work/example"),
+        )
+        connection.commit()
+
+    replay = lease_takeover.execute_lease_takeover(root=root, request=request)
+
+    assert (replay["verdict"], replay["required_gaps"]) == (
+        "block",
+        ["work_lane_lease_unknown:work/example", "lease_takeover_generation_drift"],
+    )

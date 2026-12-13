@@ -23,6 +23,7 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.effects import rebind_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.outcome import refused_gaps
+from ethos.contracts.verdict import lease_verdict
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -38,11 +39,21 @@ def execute_lease_rebind(
     repo = repository_root(root)
     observed = leases_by_branch(repo).get(request.branch, {})
     already = bool(observed.get("holder_binding"))
-    minted = None if already else minted_binding()
+    minted: HolderBinding | None = None
+    identity_gap = ""
+    if not already:
+        try:
+            minted = minted_binding()
+        except OSError, ValueError:
+            # A caller whose identity cannot be read or validated is a refusal with its
+            # registered gap, not an exception at the command boundary.
+            identity_gap = f"lease_identity_unavailable:{request.branch}"
     gaps = list(
         _rebind_gaps(request, observed, authorize=authorize, already=already, minted=minted)
     )
-    verdict = "unknown" if any("unknown" in gap for gap in gaps) else "block" if gaps else "pass"
+    if identity_gap:
+        gaps = [*gaps, identity_gap]
+    verdict = lease_verdict(gaps)
     lease: dict[str, object] = observed if verdict == "pass" else {}
     if request.apply and verdict == "pass" and not already:
         try:
@@ -85,7 +96,7 @@ def _rebind_gaps(
         "expires_at": request.expires_at,
     }
     checks = (
-        (lease_state in {"valid", "expired"}, "lease_rebind_lease_unknown"),
+        (lease_state in {"valid", "expired"}, f"work_lane_lease_unknown:{request.branch}"),
         (lease_generation(observed) == expected, "lease_rebind_generation_drift"),
     )
     gaps = [gap for valid, gap in checks if not valid]
@@ -101,7 +112,7 @@ def _rebind_gaps(
             (process_actor() == request.holder_ref, f"lease_holder_mismatch:{request.branch}"),
             (minted is None or own, f"lease_rebind_ref_not_own_session:{request.branch}"),
             (not request.apply or authorize, "authorization_required"),
-            (minted is not None, "lease_binding_unavailable"),
+            (minted is not None, f"lease_binding_unavailable:{request.branch}"),
         )
         if not valid
     )

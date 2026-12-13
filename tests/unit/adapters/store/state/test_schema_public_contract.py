@@ -279,3 +279,15 @@ def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path
         assert columns == ["lane_ref", "holder_ref", "generation", "expires_at"]
     with closing(sqlite3.connect(schema.read_only_state_uri(database), uri=True)) as reader:
         assert schema.state_schema_state(reader) == "current"
+
+
+def test_state_transition_repairs_a_binding_table_of_another_shape(tmp_path: Path) -> None:
+    """An unreadable binding table beside a current relation is replaced, never read as unbound."""
+    with closing(_canonical_connection(tmp_path / "state.sqlite")) as connection:
+        connection.execute("drop table if exists lease_bindings")
+        connection.execute("create table lease_bindings (lane_ref text primary key)")
+        assert schema.binding_table_state(connection) == "unreadable"
+        connection.execute("begin immediate")
+        transition = schema.prepare_state_transition(connection)
+        assert transition["state"] == "recognized"
+        assert schema.binding_table_state(connection) == "readable"

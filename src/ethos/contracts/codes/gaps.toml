@@ -688,7 +688,7 @@ lcov_record_unterminated = { owner = "repository.policy" }
 lease_apply_required = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_binding_mismatch = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_binding_missing = { owner = "adapters.mutation", detail = "the value that follows the colon" }
-lease_binding_unavailable = { owner = "adapters.mutation" }
+lease_binding_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_coordinates_required = { owner = "application.lane" }
 lease_expired = { owner = "adapters.store", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
 lease_generation_missing = { owner = "adapters.admission", detail = "the value that follows the colon" }
@@ -708,7 +708,6 @@ lease_reacquire_work_lane_required = { owner = "adapters.mutation" }
 lease_reacquire_worktree_locked = { owner = "adapters.mutation" }
 lease_reacquire_worktree_not_linked = { owner = "adapters.mutation" }
 lease_rebind_generation_drift = { owner = "adapters.mutation" }
-lease_rebind_lease_unknown = { owner = "adapters.mutation" }
 lease_rebind_raced = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_rebind_ref_not_own_session = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_reissue_identity_mismatch = { owner = "adapters.store", detail = "the value that follows the colon" }
@@ -720,6 +719,7 @@ lease_takeover_authorization_stale = { owner = "adapters.mutation" }
 lease_takeover_authorization_subject_drift = { owner = "adapters.mutation" }
 lease_takeover_authorization_unaccepted = { owner = "adapters.mutation" }
 lease_takeover_generation_drift = { owner = "adapters.mutation" }
+lease_takeover_store_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_unknown = { owner = "adapters.store", detail = "the value that follows the colon" }
 legacy_role_ref_protected = { owner = "adapters.admission" }
 legacy_role_rename_history_unshared = { owner = "adapters.mutation", detail = "the value that follows the colon" }
@@ -752,6 +752,7 @@ merge_multiple_parents_unsupported = { owner = "adapters.mutation" }
 merge_native_effect_unknown = { owner = "adapters.repo" }
 merge_not_in_progress = { owner = "adapters.mutation" }
 merge_operation_busy = { owner = "adapters.mutation" }
+merge_operation_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 merge_outcome_unknown = { owner = "adapters.repo" }
 merge_parent_invalid = { owner = "adapters.repo" }
 merge_preparation_ambiguous = { owner = "adapters.repo" }

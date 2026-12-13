@@ -152,7 +152,7 @@ def test_the_store_keeps_the_first_binding_and_records_only_an_applied_one(
     [
         (HOLDER, OTHER, BINDING, True, "lease_holder_mismatch:work/example"),
         (HOLDER, HOLDER, BINDING, False, "authorization_required"),
-        (HOLDER, HOLDER, None, True, "lease_binding_unavailable"),
+        (HOLDER, HOLDER, None, True, "lease_binding_unavailable:work/example"),
         *(
             (ref, ref, BINDING, True, "lease_rebind_ref_not_own_session:work/example")
             for ref in ("agent:claude:session:test", "agent:test:case:h", "codex:desktop:session:x")
@@ -175,4 +175,27 @@ def test_rebind_refuses_and_writes_nothing(
         root=repo, request=_request(lease, apply=True), authorize=authorize
     )
     assert (refused["verdict"], refused["required_gaps"]) == ("block", [gap])
+    assert _observe(repo) == before
+
+
+@pytest.mark.parametrize("raised", [OSError("no lineage"), ValueError("bad binding")])
+def test_a_caller_whose_identity_cannot_be_read_is_refused_not_raised(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, raised: Exception
+) -> None:
+    """A mint that cannot read its lineage names its registered gap beside the missing binding."""
+    repo, lease = _lease(tmp_path)
+    before = _observe(repo)
+    monkeypatch.setenv("ETHOS_ACTOR", HOLDER)
+
+    def unreadable():
+        raise raised
+
+    monkeypatch.setattr(lease_rebind, "minted_binding", unreadable)
+    refused = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=True
+    )
+    assert (refused["verdict"], refused["required_gaps"]) == (
+        "block",
+        ["lease_binding_unavailable:work/example", "lease_identity_unavailable:work/example"],
+    )
     assert _observe(repo) == before

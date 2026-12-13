@@ -70,6 +70,10 @@ def recognition_gap(observed: LeaseObservation, lease: LaneLease) -> str:
     if observed.state == "valid" and current is not None and same_generation(current, lease):
         if observed.binding_unreadable:
             return f"lease_binding_missing:{lease.lane_ref}"
+        if current.holder_binding is None and lease.holder_binding is not None:
+            # The stored generation binds nothing yet, so this mint's session may record its own
+            # binding on it: the gap names the rebind, not another session's takeover.
+            return f"lease_binding_missing:{lease.lane_ref}"
         return "" if same_session(current, lease) else f"lease_binding_mismatch:{lease.lane_ref}"
     return f"lease_reacquire_existing_lease:{observed.state}"
 

@@ -35,6 +35,8 @@ from ethos.adapters.repo.runtime.binding import runtime_binding_check
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.semantic import Attestation
@@ -489,7 +491,13 @@ def _refusal_report(
     An identity refusal names the step every lane write names for it; any other names the
     merge's own recovery for its leading gap.
     """
-    gaps = ["merge_operation_busy"] if isinstance(error, Timeout) else list(refused_gaps(error))
+    gaps = (
+        ["merge_operation_busy"]
+        if isinstance(error, Timeout)
+        else [os_error_gap("merge_operation_unavailable", error)]
+        if isinstance(error, OSError) and not isinstance(error, OutcomeError)
+        else list(refused_gaps(error))
+    )
     unknown = isinstance(error, (OSError, ProcessExecutionError)) or any(
         "unknown" in gap for gap in gaps
     )

@@ -213,16 +213,25 @@ def prepare_state_transition(
         msg = "state_schema_transaction_required"
         raise RuntimeError(msg)
     before = state_schema_state(connection)
+    # A binding table of another shape holds rows no reader of this release can use; dropping it
+    # here lets every rebuilding path repair it, and the branch below recreates the accepted one.
+    if binding_table_state(connection) == "unreadable":
+        connection.execute("drop table if exists lease_bindings")
     if before == "current":
         row_count = int(connection.execute("select count(*) from leases").fetchone()[0])
+        if binding_table_state(connection) == "absent":
+            connection.execute(BINDING_SCHEMA)
         return {"before": before, "after": "current", "state": "recognized", "row_count": row_count}
-    # A Lease relation rebuilt from nothing or from the legacy shape has no binding to keep.
-    connection.execute("drop table if exists lease_bindings")
+    # A Lease relation rebuilt from nothing or from the legacy shape has no binding to keep. The
+    # drop runs in the branch that rebuilds, after every refusal, so a refused transition leaves
+    # the store exactly as it found it.
     if before == "absent":
+        connection.execute("drop table if exists lease_bindings")
         connection.execute(SCHEMA[0])
         _validate_lease_schema(connection)
         return {"before": before, "after": "current", "state": "initialized", "row_count": 0}
     if reset:
+        connection.execute("drop table if exists lease_bindings")
         connection.execute("drop table leases")
         connection.execute(SCHEMA[0])
         _validate_lease_schema(connection)
@@ -230,6 +239,7 @@ def prepare_state_transition(
     if before != "legacy":
         msg = "state_schema_migration_requires_reset"
         raise RuntimeError(msg)
+    connection.execute("drop table if exists lease_bindings")
     rows = _legacy_projection(connection)
     connection.execute("drop table leases")
     connection.execute(SCHEMA[0])

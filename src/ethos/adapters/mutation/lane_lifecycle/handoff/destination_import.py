@@ -122,7 +122,13 @@ def apply_handoff_import(
                         run_git=run_git,
                         verify_destination_identity=_verify_destination_identity,
                     )
-                except ValueError as compensation:
+                except (
+                    OSError,
+                    RuntimeError,
+                    sqlite3.Error,
+                    subprocess.SubprocessError,
+                    ValueError,
+                ) as compensation:
                     # The import's own failure leads; the compensation that failed follows it.
                     refuse(*refused_gaps(error), *refused_gaps(compensation), cause=error)
             raise

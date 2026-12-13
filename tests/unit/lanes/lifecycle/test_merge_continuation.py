@@ -1,6 +1,7 @@
 """Public merge effects bind native state and preserve work under real hooks."""
 
 import base64
+import errno
 import json
 import shlex
 import sqlite3
@@ -508,3 +509,17 @@ def test_authority_changed_after_ref_cas_prevents_metadata_cleanup(tmp_path, mon
     assert "merge_state_stale" in report["required_gaps"]
     assert git(work, "rev-parse", "HEAD") != before
     assert git(work, "rev-parse", "MERGE_HEAD")
+
+
+def test_a_merge_read_of_the_native_state_names_its_errno_not_its_path(tmp_path, monkeypatch):
+    """An OS error inside the merge is a registered refusal; its own message reaches no result."""
+    private = "/private/owner-only"
+
+    def denied(_root: object) -> object:
+        raise OSError(errno.EACCES, "denied", private)
+
+    monkeypatch.setattr(merge_admission, "observe_merge", denied)
+    report = merge_admission.merge_work_lane(root=tmp_path, mode="inspect")
+    assert report["required_gaps"] == ["merge_operation_unavailable:EACCES"]
+    assert (report["verdict"], report["state"]) == ("unknown", "unknown")
+    assert private not in str(report)

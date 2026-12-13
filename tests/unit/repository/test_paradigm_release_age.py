@@ -285,7 +285,10 @@ def test_a_value_in_another_form_is_named_and_is_never_overwritten(tmp_path: Pat
     assert (plan.edits, plan.actions, plan.report_only) == ((), (), tuple(gaps))
 
 
-@pytest.mark.parametrize("bound", ["/etc/uv.toml", "{{config_root}}/../uv.toml", "~/uv.toml"])
+@pytest.mark.parametrize(
+    "bound",
+    ["/etc/uv.toml", "{{config_root}}/../uv.toml", "{{config_root}}/a/../uv.toml", "~/uv.toml"],
+)
 def test_a_binding_that_names_no_repository_file_is_named_and_is_never_overwritten(
     tmp_path: Path, bound: str
 ) -> None:
@@ -325,13 +328,14 @@ def test_npm_outside_mise_is_named_and_no_mise_file_is_created(tmp_path: Path) -
         (_MISE, 'env = { FOO = "x" }\n' + _AGED),
         ("pyproject.toml", '[tool]\nuv = { exclude-newer = "36 hours" }\n'),
         ("pyproject.toml", '[tool]\nuv.exclude-newer = "36 hours"\n'),
+        (_MISE, "\ufeff" + _AGED + "[env]\n"),
     ],
-    ids=["inline-env", "inline-uv", "dotted-uv"],
+    ids=["inline-env", "inline-uv", "dotted-uv", "byte-order-mark"],
 )
 def test_a_table_the_fill_cannot_write_asks_for_a_hand_edit(
     tmp_path: Path, carrier: str, text: str
 ) -> None:
-    """A table in another form is its author's to edit; the fill would write nothing there."""
+    """A table in another form, or behind a byte-order mark, is its author's to edit."""
     files = {**_CONFORMING, carrier: text}
     write_tree(tmp_path, files)
     gaps = list(release_age_gaps(load_repository_paradigm(), tmp_path, frozenset(files)))

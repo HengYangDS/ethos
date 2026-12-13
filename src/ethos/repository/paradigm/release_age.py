@@ -25,7 +25,6 @@ shown and named, and holds no release.
 """
 
 import json
-import posixpath
 import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
@@ -33,6 +32,7 @@ from typing import TYPE_CHECKING
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.gap import tracked_text
+from ethos.repository.paradigm.repair import carrier_text
 from ethos.repository.paradigm.repair import set_toml_value
 
 if TYPE_CHECKING:
@@ -210,7 +210,8 @@ def _bound(env: Mapping[str, object], name: str) -> str | None:
     if value is None:
         return None
     match = _BOUND.fullmatch(value) if isinstance(value, str) else None
-    path = PurePosixPath(posixpath.normpath(match[1]) if match else "/")
+    # The path is read as spelled: `..` names no file, and only `.` parts drop.
+    path = PurePosixPath(match[1] if match else "/")
     return "" if path.is_absolute() or ".." in path.parts else str(path)
 
 
@@ -233,7 +234,7 @@ def _uv_gap(
     if age != wanted:
         key = f"{carrier}exclude-newer"
         if (age is None or (isinstance(age, str) and _SPAN.fullmatch(age))) and _writable(
-            root, tracked, key, wanted
+            root, key, wanted
         ):
             yield ParadigmGap(OBLIGATION, f"{key}={wanted}", _FILL)
         else:
@@ -278,13 +279,18 @@ def _unread(
     return ParadigmGap(OBLIGATION, carrier, repair)
 
 
-def _writable(root: Path, tracked: frozenset[str], carrier: str, value: str) -> bool:
+def _writable(root: Path, carrier: str, value: str) -> bool:
     """Whether the fill can set `<path>:<key>` in place, else the gap asks for a hand edit.
 
-    A table written in another form, such as an inline table or a dotted key, it cannot set.
+    The text is read as the fill reads it, so the two cannot disagree: a table written in another
+    form, such as an inline table or a dotted key, or a leading byte-order mark, it cannot set.
     """
     path, _, key = carrier.partition(":")
-    return set_toml_value(tracked_text(root, path, tracked) or "", key, value) is not None
+    try:
+        text = carrier_text(root, path)
+    except OSError, UnicodeError:
+        return False
+    return set_toml_value(text or "", key, value) is not None
 
 
 def _npm_gap(
@@ -311,7 +317,7 @@ def _npm_gap(
             )
             yield ParadigmGap(OBLIGATION, key, repair)
         elif (held is None or (isinstance(held, str) and _DAYS.fullmatch(held))) and _writable(
-            root, tracked, key, wanted
+            root, key, wanted
         ):
             yield ParadigmGap(OBLIGATION, f"{key}={wanted}", _FILL)
         else:

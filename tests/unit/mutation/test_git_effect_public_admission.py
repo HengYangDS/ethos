@@ -95,13 +95,11 @@ def test_a_generation_state_the_admission_does_not_admit_is_refused(
     branch = "work/example"
     current = _generation(branch) | {"lease_state": "resuming"}
     effect = GitEffect(updates={f"refs/heads/{branch}": GitRefUpdate(expected=old, desired=new)})
+    # The facts come from the emitter, so its omission rule is what this refusal covers.
     carried = plan(
         root,
         effect,
-        values={
-            "lease_generation": admission.lease_generation(current),
-            "lease_generation_state": "resuming",
-        },
+        values=lease_generation_facts(current, "resuming"),
         policy={"operation": "openspec.change.start", "execution_branch": branch},
     )
     monkeypatch.setattr(admission, "leases_by_branch", lambda *_args, **_kwargs: {branch: current})

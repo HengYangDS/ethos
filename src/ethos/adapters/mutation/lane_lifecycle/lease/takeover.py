@@ -51,7 +51,7 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
         # gap, not an exception at the command boundary. The gaps already computed stay beside it:
         # a stale generation is still named when the identity cannot be read.
         binding = None
-        gaps = [*gaps, "lease_identity_unavailable"]
+        gaps = [*gaps, f"lease_identity_unavailable:{request.branch}"]
     else:
         if (
             not recovered

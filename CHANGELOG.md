@@ -24,6 +24,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The parameter `supply.ethos_release_age_seconds`, a repository's wait after an ETHOS release: 0
   by default, at most seven days. `ethos lane repair-paradigm` shows it; a value above 0 is named
   and holds no release yet.
+- The paradigm reports `pipeline-proof`: on each Forge a governed repository runs CI on, a job runs
+  ETHOS's full proof (`ethos prove` or `-m ethos.cli prove` with `--execute` and `--full` and no
+  other argument than `--host` or `--json`, written in plain words: no quote or escape, no expansion
+  but a Forge expression within a word, and no operator but a redirection to a plain word) in a
+  GitHub `run` step or in a GitLab job's own or inherited `script`, and a repository with no
+  pipeline file is asked for one. The gap names `.github/workflows/`, `.gitlab-ci.yml` or
+  `.config/ci/`, its repair names the common verification model `.config/ci/verification.cue`, and
+  it changes no verdict; in a repository whose only gap it is, `ethos lane repair-paradigm` answers
+  `report_only`. ETHOS reports its own two gaps until its CI runs the proof as a step of its own.
 - Decision records may carry the form's four statuses. `accepted` and `rejected` are in force and
   keep the five sections; `superseded` and `deprecated` no longer govern and keep the sections they
   were written in; a `superseded` record names its successor in `superseded_by`, or blocks with
@@ -41,6 +50,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   candidate once per invocation, so it never sees the candidate move and runs to the end on a stale
   base. The entry names the shared read, the observed wait of about 30 minutes, the reproduction and
   the workaround.
+
+### Fixed
+
+- `ethos lane repair-paradigm` names a gap that blocks before one that is only reported, in its
+  next action and under `report_only`. It named the first such gap in report order, so the repair
+  of a reporting obligation such as `package-docstring` could stand before the gap that a verdict
+  waits on.
 
 ## [0.2.0-beta.15] - 2026-12-13
 

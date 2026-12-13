@@ -15,6 +15,7 @@ from ethos.adapters.toolchain.mise import MISE_CONFIG
 from ethos.adapters.toolchain.mise import MISE_LOCK
 from ethos.adapters.toolchain.mise import locked_tool
 from ethos.repository.paradigm.parameters import seconds
+from ethos.repository.policy.projections import COMMON_MODEL
 from ethos.repository.policy.projections import projection_input_bindings
 from ethos.repository.release.resources import canonical_resource
 from ethos.repository.release.resources import packaged_resource
@@ -98,7 +99,7 @@ def _compiler_supply(
     """Bind product inputs separately from the repository's real source closure."""
     common = ""
     if resource := compiler.get("common"):
-        if resource != ".config/ci/verification.cue":
+        if resource != COMMON_MODEL:
             message = "projection_common_model_unknown:" + declaration
             raise ValueError(message)
         product = canonical_resource("pyproject.toml").parent

@@ -106,7 +106,7 @@ def identity_recovery(root: Path, gaps: Sequence[str]) -> str:
         return ""
     try:
         lease = leases_by_branch(root).get(branch, {})
-    except OSError, sqlite3.Error, ValueError:
+    except OSError, RuntimeError, sqlite3.Error, ValueError:
         return ""
     return identity_step(identity, root=root, branch=branch, lease=lease, actor=process_actor())
 

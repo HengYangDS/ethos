@@ -136,11 +136,13 @@ def _recover_import_lease(
 def observe_destination_lease(destination: Path, branch: str) -> LeaseObservation:
     """Read the destination's Lease for the import; a store that cannot be read reads as unknown.
 
-    The preview and the apply read it here, so the same failure refuses both with one gap.
+    The preview and the apply read it here, so an unreadable store names one code in both: the
+    preview's own gap, and the apply's effect failure. A refusal to locate the store keeps its own.
     """
+    database = state_database(destination)
     try:
-        return observe_lease(state_database(destination), branch)
-    except (OSError, sqlite3.Error, ValueError) as error:
+        return observe_lease(database, branch)
+    except (OSError, RuntimeError, sqlite3.Error) as error:
         return LeaseObservation("unknown", branch, error=type(error).__name__)
 
 
@@ -170,7 +172,7 @@ def _acquire_or_recover_lease(
     branch = str(manifest["source_lane_ref"])
     contradiction = declared_identity_gap(target_holder_ref)
     require(not contradiction, contradiction)
-    observed = observe_lease(state_database(destination), branch)
+    observed = observe_destination_lease(destination, branch)
     if observed.state != "missing":
         recovered = _recover_import_lease(observed, target_holder_ref)
         if observed.state == "expired":

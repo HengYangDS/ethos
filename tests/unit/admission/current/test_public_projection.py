@@ -1,12 +1,10 @@
 """Public surfaces preserve current authority before downstream repair actions."""
 
 import shlex
-import sqlite3
 from typing import TYPE_CHECKING
 
 import pytest
 
-import ethos.adapters.admission.current.authority as authority_module
 import ethos.adapters.mutation.lane_lifecycle.merge as merge
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.admission.current.authority import identity_recovery
@@ -123,10 +121,8 @@ def test_public_surfaces_preserve_one_current_authority_recovery(
         assert run_ethos(*handoff, cwd=lane)["verdict"] == "pass"
         # A merge refused on the same Lease names the same step, from its own refusal.
         merged = merge.merge_work_lane(root=lane)
-        assert (merged["required_gaps"][0], merged["next_action"]) == (
-            gap,
-            shlex.join(("ethos", *handoff)),
-        )
+        assert (merged["verdict"], merged["required_gaps"]) == ("block", [gap])
+        assert merged["next_action"] == shlex.join(("ethos", *handoff))
 
 
 @pytest.mark.parametrize("missing", [{"generation": 0}, {"expires_at": ""}])
@@ -217,18 +213,33 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     assert authority.recovery(tmp_path) == (TAKEOVER_STEP, True)
 
 
-def test_an_unreadable_state_store_names_no_identity_step(
+def test_a_refused_merge_carries_every_identity_gap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A refusal already decided keeps the surface's own step when the Lease cannot be read."""
+    """A lane another session holds under another label refuses a merge on both, with one step."""
+    observe_session(monkeypatch, "local_real")
+    lane = leased_worktree(init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature")
+    lease = leases_by_branch(lane)["work/feature"]
+    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:other")
+    observe_session(monkeypatch, "local_other")
 
-    def unreadable(_root: Path) -> dict[str, object]:
-        message = "database disk image is malformed"
-        raise sqlite3.Error(message)
+    merged = merge.merge_work_lane(root=lane)
 
-    monkeypatch.setattr(authority_module, "leases_by_branch", unreadable)
+    gaps = ["lease_holder_mismatch:work/feature", "lease_binding_mismatch:work/feature"]
+    assert (merged["verdict"], merged["required_gaps"]) == ("block", gaps)
+    handoff = ("ethos", "lane", "handoff", "transfer", "--generation", str(lease["generation"]))
+    handoff += ("--expires-at", str(lease["expires_at"]), "--branch", "work/feature")
+    handoff += ("--holder-ref", _HOLDER, "--target-holder-ref", "agent:test:case:other")
+    handoff += ("--root", str(lane), "--json")
+    assert merged["next_action"] == shlex.join(handoff)
+
+
+def test_an_unreadable_state_store_names_no_identity_step(tmp_path: Path) -> None:
+    """A refusal already decided keeps the surface's own step when its Lease cannot be read."""
+    lane = leased_worktree(init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature")
+    state_database(lane).write_bytes(b"not a database")
     gaps = ("lease_holder_mismatch:work/feature", "lease_binding_missing:work/feature")
-    assert identity_recovery(tmp_path, gaps) == ""
+    assert identity_recovery(lane, gaps) == ""
 
 
 def test_the_actor_a_step_asks_for_is_supplied_by_its_flag(

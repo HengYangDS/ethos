@@ -25,8 +25,9 @@ if TYPE_CHECKING:
     from pathlib import Path
     from subprocess import CompletedProcess
 
-# The holder ref of the session every test here observes as its own.
-MINE = "agent:claude:session:mine"
+# The session the identity tests here observe as their own, and its holder ref.
+SESSION = "mine"
+MINE = f"agent:claude:session:{SESSION}"
 
 
 @pytest.mark.parametrize(
@@ -154,7 +155,7 @@ def test_an_import_names_the_destination_lease_it_cannot_resume(
     package = tmp_path / "package"
     package.mkdir()
     monkeypatch.setenv("ETHOS_ACTOR", holder)
-    observe_session(monkeypatch, "mine")
+    observe_session(monkeypatch, SESSION)
     _verified_package(monkeypatch, tmp_path, holder)
     if observe is None:
         # The store's real reader meets a state file that is not a database.
@@ -188,7 +189,7 @@ def test_the_apply_refuses_a_destination_lease_with_the_preview_code(
     store = tmp_path / "s.sqlite"
     store.write_bytes(b"not a database")
     monkeypatch.setenv("ETHOS_ACTOR", MINE)
-    observe_session(monkeypatch, "mine")
+    observe_session(monkeypatch, SESSION)
     monkeypatch.setattr(destination_import, "state_database", lambda _root: store)
     if observe is not None:
         monkeypatch.setattr(destination_import, "observe_lease", observe)
@@ -243,7 +244,7 @@ def test_a_failed_compensation_follows_the_import_failure(
     """
     destination, _candidate = start_adopted_candidate(tmp_path / "repo")
     holder = MINE
-    observe_session(monkeypatch, "mine")
+    observe_session(monkeypatch, SESSION)
     monkeypatch.setenv("ETHOS_ACTOR", holder)
     real_run_git = git_effects.run_git
 
@@ -364,7 +365,7 @@ def _import(root: Path, holder: str, *, apply: bool = True) -> dict[str, object]
 
 
 def _apply_import(destination: Path, package: Path, head: str = "a" * 40) -> None:
-    """Apply the import of lane `work/example` at `head` for `MINE`, the observed session."""
+    """Apply the import of lane `work/example` at `head` for the holder ref `MINE`."""
     manifest = {"source_lane_ref": "work/example", "source_head": head}
     destination_import.apply_handoff_import(
         destination=destination,

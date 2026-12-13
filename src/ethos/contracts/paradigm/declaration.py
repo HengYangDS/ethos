@@ -258,7 +258,7 @@ class DecisionStatus(BaseModel):
     # A record in force holds the five sections; one that no longer governs keeps what it has.
     in_force: bool
     # The relation key the record must name, such as its successor.
-    requires: str | None = None
+    requires: str | None = Field(default=None, min_length=1)
 
 
 class DocumentConventions(BaseModel):

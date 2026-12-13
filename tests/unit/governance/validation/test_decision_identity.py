@@ -8,6 +8,7 @@ import pytest
 
 from ethos.adapters.repo.git import run_git
 from ethos.application.docs_registry import docs_registry_report
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.registry.docs.health import docs_health_report
 from ethos.repository.registry.docs.registry import build_docs_registry
 from tests.support.documentation import decision_fixture
@@ -262,8 +263,22 @@ def test_decision_status_obliges_what_the_paradigm_declares_for_it(
 
     report = docs_health_report(tmp_path)
 
+    decision_gaps = [item for item in report["required_gaps"] if item.startswith("docs_decision")]
     assert report["verdict"] == ("pass" if gap is None else "block")
-    assert [item for item in report["required_gaps"] if item.startswith("docs_decision")] == (
-        [] if gap is None else [item for item in report["required_gaps"] if item.startswith(gap)]
-    )
+    assert [item.partition(":")[0] for item in decision_gaps] == ([] if gap is None else [gap])
     assert path.read_text() == source
+
+
+def test_packaged_paradigm_keeps_the_form_s_statuses_in_force() -> None:
+    """The shipped table keeps accepted and rejected in force, so the five sections stay bound."""
+    statuses = load_repository_paradigm().documents.decision_status
+
+    assert {name: row.in_force for name, row in statuses.items()} == {
+        "accepted": True,
+        "rejected": True,
+        "superseded": False,
+        "deprecated": False,
+    }
+    assert {name: row.requires for name, row in statuses.items() if row.requires} == {
+        "superseded": "superseded_by"
+    }

@@ -55,9 +55,14 @@
       checkout that opts in, once at a head whose rehearsal passed and once at a head whose
       rehearsal failed. Done when each state is the forge's, or the reader's keys are corrected
       to the JSON that the CLI prints.
-- [ ] 5.3 Lane: declare `[release.rehearsal]` in the product's release binding, in a lane whose
+- [x] 5.3 Lane: declare `[release.rehearsal]` in the product's release binding, in a lane whose
       selected runtime contains this Change. Done when the paradigm passes there and the probe
       of the next release tag carries the rehearsal.
+      Declared in `93dddb835` (`peer = "github"`), first in `v0.2.0-beta.14`. Both release tag
+      probes carry the member in their full payload: `rehearsal: {peer: github, state: missing,
+      gap: release_rehearsal_unproven:missing}` for beta.14 (2026-12-07) and beta.15
+      (2026-12-13). `missing` is the expected state, because no release day dispatches a
+      rehearsal; the rule is not armed, so the member reports and refuses nothing.
 - [x] 5.4 Owner: decide where the refusal sits when it arms, at the release tag's publication
       probe or at the tag's creation, and whether DR-0026's sentence on tag admission is met by
       the first. Done when the ruling is recorded.

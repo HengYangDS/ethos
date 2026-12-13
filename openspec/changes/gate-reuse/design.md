@@ -56,8 +56,9 @@ of a package. pytest-testmon (`testmon.org/blog/determining-affected-tests`) rec
 executed and cannot see a data file that it read.
 
 The owner decided the shape on 2026-11-17: the first release computes, records and compares, and
-arming follows gate by gate where the record shows no mismatch. DR-0040 keeps this Change among
-the eleven rows of the 0.2.0 gate, at 22 of 23 tasks.
+arming follows gate by gate where the record shows no mismatch. DR-0035 scopes it for 0.2.0 to the
+key, the record, the comparison and the arming of gates whose key is closed and that start no
+child but Git; DR-0040 keeps it among the eleven rows of the 0.2.0 gate, at 22 of 23 tasks.
 
 ## Goals / Non-Goals
 

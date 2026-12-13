@@ -104,6 +104,10 @@ def compile_archive_plan(
     if scope is None or scope.get("verdict") != "pass" or not archive_path:
         message = "openspec_archive_target_invalid"
         raise ValueError(message)
+    # The generation fact is an observation, as lane_retirement/linked_effect.py keeps it: emit the
+    # pair only for a state the admission compares, so a missing or unknown Lease keeps its own
+    # gap in the admission instead of being described as a valid generation.
+    lease_state = str(lease.get("lease_state") or "unknown")
     return compile_observed_git_effect(
         root,
         commitment,
@@ -125,8 +129,14 @@ def compile_archive_plan(
         },
         values={
             "archive_path": archive_path,
-            "lease_generation": lease_generation(lease),
-            "lease_generation_state": "valid",
+            **(
+                {
+                    "lease_generation": lease_generation(lease),
+                    "lease_generation_state": lease_state,
+                }
+                if lease_state in {"valid", "expired"}
+                else {}
+            ),
             "changed_paths": list(changed),
             "preserved_archive_path": str(scope.get("preserved_archive_path") or ""),
             "command": list(

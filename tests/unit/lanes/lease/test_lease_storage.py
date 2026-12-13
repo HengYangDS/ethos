@@ -445,6 +445,54 @@ def test_public_lease_operation_fails_closed_with_one_precise_reason(
     assert report["lease"] == {}
 
 
+def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, monkeypatch):
+    """A generation whose binding cannot be read is bound: a caller that cannot bind may not replace it."""
+    root, database, acquired = lease_context
+    request = _takeover(acquired)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    record_attestations(root, (request.authorization,))
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(
+            "update lease_bindings set binding_json = ? where lane_ref = ?",
+            ("not-a-binding", "work/example"),
+        )
+        connection.commit()
+    monkeypatch.setattr(lease_takeover, "minted_binding", lambda: None)
+
+    report = lease_takeover.execute_lease_takeover(root=root, request=request)
+
+    assert (report["verdict"], report["required_gaps"]) == (
+        "block",
+        ["lease_binding_unavailable:work/example"],
+    )
+    observed = lease_projection.observe_lease(database, "work/example")
+    assert observed.row is not None and observed.row.holder_ref == SOURCE
+    assert observed.binding_unreadable is True
+
+
+def test_a_takeover_names_an_unknown_lease_before_its_generation_drift(lease_context, monkeypatch):
+    """The shared Lease vocabulary names the unknown state, and a definite drift still blocks."""
+    root, database, acquired = lease_context
+    request = _takeover(acquired)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    record_attestations(root, (request.authorization,))
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(
+            "update leases set expires_at = ? where lane_ref = ?",
+            ("not-a-timestamp", "work/example"),
+        )
+        connection.commit()
+
+    report = lease_takeover.execute_lease_takeover(root=root, request=request)
+
+    assert report["verdict"] == "block"
+    gaps = report["required_gaps"]
+    assert gaps[:2] == [
+        "work_lane_lease_unknown:work/example",
+        "lease_takeover_generation_drift",
+    ]
+
+
 @pytest.mark.parametrize("recovery_actor", [SOURCE, ""])
 def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent(
     lease_context, monkeypatch: pytest.MonkeyPatch, recovery_actor: str

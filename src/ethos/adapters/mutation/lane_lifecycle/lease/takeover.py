@@ -20,6 +20,7 @@ from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.transitions import takeover_lease
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
@@ -27,14 +28,6 @@ if TYPE_CHECKING:
 
     from ethos.contracts.coordination import LeaseTakeoverRequest
     from ethos.contracts.semantic import Attestation
-
-
-def _verdict(gaps: list[str]) -> str:
-    """Read the verdict from the gap codes; a payload that says "unknown" decides nothing."""
-    codes = {str(gap).partition(":")[0] for gap in gaps}
-    if any(code.endswith("_unknown") for code in codes):
-        return "unknown"
-    return "block" if gaps else "pass"
 
 
 def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict[str, object]:
@@ -50,11 +43,16 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
             *_takeover_authorization_gaps(repo, request, expected),
             *holder_gaps(observed, branch=request.branch, actor=request.target_holder_ref),
         ]
-    verdict = _verdict(gaps)
+    verdict = lease_verdict(gaps)
     lease: dict[str, object] = observed if recovered else {}
     attestation: Attestation | None = None
     binding = minted_binding()
-    if request.apply and verdict == "pass" and binding is None and observed.get("holder_binding"):
+    if (
+        request.apply
+        and verdict == "pass"
+        and binding is None
+        and (observed.get("holder_binding") or observed.get("holder_binding_unreadable"))
+    ):
         # A generation bound to one session is replaced only by a caller that can bind the
         # replacement too. A caller whose identity cannot be read keeps takeovers of the
         # declared basis, where neither side carries a binding.
@@ -146,7 +144,7 @@ def _takeover_gaps(
         "source_state": request.source_state,
     }
     checks = (
-        (lease_state in {"valid", "expired"}, "lease_takeover_lease_unknown"),
+        (lease_state in {"valid", "expired"}, f"work_lane_lease_unknown:{request.branch}"),
         (current == expected, "lease_takeover_generation_drift"),
     )
     return tuple(gap for valid, gap in checks if not valid) + _takeover_authorization_gaps(

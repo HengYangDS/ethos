@@ -428,6 +428,21 @@ roles = [
 ]
 reserved_states = ["current", "future"]
 
+# Each status a decision record may carry (docs-registry, "Decision records"), keyed by its name:
+# whether a record with it is in force, which binds its five sections, and the relation it must name.
+[documents.decision_status.accepted]
+in_force = true
+
+[documents.decision_status.rejected]
+in_force = true
+
+[documents.decision_status.superseded]
+in_force = false
+requires = "superseded_by"
+
+[documents.decision_status.deprecated]
+in_force = false
+
 # Each state a page still declares while it is reported, with the lifecycle state its page takes
 # on. The strict rows leave after 0.2.0, when the two departure obligations are armed and the
 # values stop being admitted.

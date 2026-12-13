@@ -228,3 +228,42 @@ def test_decision_role_requires_visible_authored_choice_in_portable_root(
     else:
         assert report["required_gaps"] == []
     assert path.read_text() == text
+
+
+_CONTEXT_ONLY = "## Context\n\nA lasting choice needs an explicit reason.\n"
+
+
+@pytest.mark.parametrize(
+    ("status", "relations", "body", "gap"),
+    [
+        ("rejected", "{}", None, None),
+        ("deprecated", "{}", None, None),
+        ("superseded", "{superseded_by: DR-0002}", None, None),
+        ("superseded", "{superseded_by: DR-0002}", _CONTEXT_ONLY, None),
+        ("superseded", "{}", None, "docs_decision_relation_missing"),
+        ("rejected", "{}", _CONTEXT_ONLY, "docs_decision_sections_invalid"),
+        ("deprecated", "{}", "```sh\ngit status\n```\n", "docs_decision_execution_content"),
+    ],
+)
+def test_decision_status_obliges_what_the_paradigm_declares_for_it(
+    tmp_path: Path, status: str, relations: str, body: str | None, gap: str | None
+) -> None:
+    """A record in force keeps its five sections; one that no longer governs keeps what it has."""
+    path = tmp_path / "docs/dr-0001-rationale.md"
+    path.parent.mkdir()
+    head, rest = (
+        decision_fixture()
+        .replace("decision_status: accepted", f"decision_status: {status}")
+        .replace("relations: {}", f"relations: {relations}")
+        .split("\n## Context", 1)
+    )
+    source = head + ("\n## Context" + rest if body is None else "\n" + body)
+    path.write_text(source)
+
+    report = docs_health_report(tmp_path)
+
+    assert report["verdict"] == ("pass" if gap is None else "block")
+    assert [item for item in report["required_gaps"] if item.startswith("docs_decision")] == (
+        [] if gap is None else [item for item in report["required_gaps"] if item.startswith(gap)]
+    )
+    assert path.read_text() == source

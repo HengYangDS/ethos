@@ -24,6 +24,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The parameter `supply.ethos_release_age_seconds`, a repository's wait after an ETHOS release: 0
   by default, at most seven days. `ethos lane repair-paradigm` shows it; a value above 0 is named
   and holds no release yet.
+- Decision records may carry the form's four statuses. `accepted` and `rejected` are in force and
+  keep the five sections; `superseded` and `deprecated` no longer govern and keep the sections they
+  were written in; a `superseded` record names its successor in `superseded_by`, or blocks with
+  `docs_decision_relation_missing`. The statuses are declared in the documentation paradigm, and a
+  record that passed before passes unchanged.
 
 ### Changed
 

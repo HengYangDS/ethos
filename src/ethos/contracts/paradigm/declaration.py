@@ -250,6 +250,17 @@ class DepartingState(BaseModel):
     becomes: str = Field(min_length=1)
 
 
+class DecisionStatus(BaseModel):
+    """One status a decision record may carry, with what it obliges the record to hold."""
+
+    model_config = _DECLARATION
+
+    # A record in force holds the five sections; one that no longer governs keeps what it has.
+    in_force: bool
+    # The relation key the record must name, such as its successor.
+    requires: str | None = None
+
+
 class DocumentConventions(BaseModel):
     """Documentation vocabulary and requirements for the governed fleet."""
 
@@ -263,6 +274,8 @@ class DocumentConventions(BaseModel):
     # States that still enter a page while they are reported; each names the lifecycle state its
     # page takes on, so a repair carries the page to the right one. Empty once they are removed.
     departing: FrozenTuple[DepartingState] = ()
+    # Keyed by the status's name, so the table itself names each one once.
+    decision_status: FrozenMapping[DecisionStatus] = Field(min_length=1)
     roles: FrozenTuple[str] = Field(min_length=1)
     # Values the state model reserves; a page may not declare one even where a taxonomy allows it.
     reserved_states: FrozenTuple[str]

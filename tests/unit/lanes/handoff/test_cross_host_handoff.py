@@ -239,9 +239,8 @@ def _assert_source_revoked(
     source_holder = "agent:test:case:source"
     branch = "work/handoff"
     request = _import_request(destination, package, "agent:test:case:target")
-    # The calling test pins the process lineage to BINDING's session, so the repeated import
-    # re-reads the Lease this import mints as the session that minted it.
-    monkeypatch.setattr(destination_import, "minted_binding", lambda: BINDING)
+    # The calling test pins the process lineage to BINDING's session, so the import mints from
+    # that lineage and the repeated import re-reads the Lease as the session that minted it.
     imported = import_cross_host_handoff(request)
     assert (imported["verdict"], imported.get("ok")) == ("pass", None)
     assert imported["object_attestation"]["payload"]["body"]["result"]["state"] == "applied"

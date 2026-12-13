@@ -8,7 +8,8 @@
 
 ## 2. Prove the Change
 
-- [ ] 2.1 The lane's pre-check and readiness pass on the lane head.
+- [x] 2.1 The lane's pre-check and readiness pass on the lane head: psc-pc2, 359 passed (07:27);
+      readiness psc-rd1, 28 gates passed.
 
 ## Workflow follow-up
 

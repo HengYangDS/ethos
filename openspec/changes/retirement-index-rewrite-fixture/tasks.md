@@ -20,9 +20,10 @@
 
 ## 2. The record
 
-- [ ] 2.1 After the lane is refreshed onto a candidate that holds
+- [x] 2.1 After the lane is refreshed onto a candidate that holds
       `defects/retirement-index-rewrite-test-timing.md`, close the entry with this Change as its
-      repair. Done when the entry reads `state: "closed"` and Prettier accepts it.
+      repair. Done when the entry reads `state: "closed"` and Prettier accepts it. Closed on the
+      refreshed base 9eab17bf2; Prettier accepts both files.
 
 ## Workflow follow-up
 

@@ -333,6 +333,13 @@ def lease_generation(lease: dict[str, object]) -> dict[str, object]:
     }
 
 
+def lease_generation_facts(lease: dict[str, object], state: str) -> dict[str, object]:
+    """Return the generation pair the admission compares, for the two states it admits alone."""
+    if state not in {"valid", "expired"}:
+        return {}
+    return {"lease_generation": lease_generation(lease), "lease_generation_state": state}
+
+
 def accepted_worktree_root(worktrees: object, default: Path) -> Path:
     """Return the linked accepted checkout required for destructive closeout."""
     return next(

@@ -228,7 +228,7 @@ def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
         }
         assert connection.execute("select * from leases").fetchall() == []
         # A rebuilt relation keeps no binding a later Lease of the same lane could inherit.
-        assert schema.binding_table_exists(connection) is False
+        assert schema.binding_table_state(connection) == "absent"
 
 
 def test_a_binding_table_of_another_shape_reads_as_unreadable_not_unbound(tmp_path: Path) -> None:
@@ -244,7 +244,6 @@ def test_a_binding_table_of_another_shape_reads_as_unreadable_not_unbound(tmp_pa
         connection.commit()
 
         assert schema.binding_table_state(connection) == "unreadable"
-        assert schema.binding_table_exists(connection) is False
 
     (observation,) = lease_projection.lease_observations(database)
     assert observation.binding_unreadable is True
@@ -255,7 +254,7 @@ def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path
     """A binding table never alters `leases`, so a release that predates it reads the same state."""
     database = tmp_path / "state.sqlite"
     with closing(_canonical_connection(database)) as connection:
-        assert schema.binding_table_exists(connection) is True
+        assert schema.binding_table_state(connection) == "readable"
         columns = [row[1] for row in connection.execute("pragma table_xinfo(leases)")]
         assert columns == ["lane_ref", "holder_ref", "generation", "expires_at"]
     with closing(sqlite3.connect(schema.read_only_state_uri(database), uri=True)) as reader:

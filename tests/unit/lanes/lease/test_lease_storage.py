@@ -486,11 +486,37 @@ def test_a_takeover_names_an_unknown_lease_before_its_generation_drift(lease_con
     report = lease_takeover.execute_lease_takeover(root=root, request=request)
 
     assert report["verdict"] == "block"
-    gaps = report["required_gaps"]
-    assert gaps[:2] == [
+    assert report["required_gaps"] == [
         "work_lane_lease_unknown:work/example",
         "lease_takeover_generation_drift",
     ]
+
+
+def test_a_replay_of_an_applied_takeover_is_recognised_without_minting(lease_context, monkeypatch):
+    """A recognised replay replaces nothing, so a caller that cannot mint still recognises it."""
+    root, database, acquired = lease_context
+    request = _takeover(acquired)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    record_attestations(root, (request.authorization,))
+    applied = lease_takeover.execute_lease_takeover(root=root, request=request)
+    assert applied["verdict"] == "pass"
+
+    monkeypatch.setattr(lease_takeover, "minted_binding", lambda: None)
+    replay = lease_takeover.execute_lease_takeover(root=root, request=request)
+
+    assert replay["verdict"] == "pass"
+    assert replay["state"] == "taken_over"
+
+
+def test_a_takeover_inside_the_transaction_refuses_an_unbound_replacement(lease_context):
+    """A binding recorded before the write lock is read again inside it, never dropped unseen."""
+    _root, database, acquired = lease_context
+    request = _takeover(acquired)
+
+    with pytest.raises(ValueError, match="lease_binding_unavailable:work/example"):
+        lease_storage.takeover_lease(database, request=request, binding=None)
+
+    assert lease_projection.observe_lease(database, "work/example").record() == acquired
 
 
 @pytest.mark.parametrize("recovery_actor", [SOURCE, ""])

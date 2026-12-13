@@ -7,6 +7,7 @@ import pytest
 
 import ethos.application.lane.lease as lease
 from ethos.application.catalog import invoke
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.semantic import attestation_fixture
 
 _PROOF = {"generation": 3, "expires_at": "2026-08-10T00:00:00+00:00"}
@@ -126,7 +127,7 @@ def test_a_takeover_loads_the_attestation_that_authorizes_it(
     path = tmp_path / "authorization.json"
     path.write_text(authorization.canonical_json(), encoding="utf-8")
     calls = _owner(monkeypatch, "execute_lease_takeover")
-    source = {"source_holder_ref": "agent:test:case:source", "source_state": "source_lost"}
+    source = {"source_holder_ref": SOURCE_HOLDER, "source_state": "source_lost"}
     fields = _PROOF | _TARGET | source | {"branch": "work/example", "authorization": path}
     result = invoke("lane lease takeover", tmp_path, fields)
 
@@ -136,6 +137,29 @@ def test_a_takeover_loads_the_attestation_that_authorizes_it(
         3,
         "lane lease takeover",
     )
+
+
+def test_a_takeover_whose_authorization_cannot_be_read_names_the_errno_not_the_path(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The refusal names the authorization and its errno; no result prints the path it read."""
+    calls = _owner(monkeypatch, "execute_lease_takeover")
+    missing = tmp_path / "absent-authorization.json"
+    source = {"source_holder_ref": SOURCE_HOLDER, "source_state": "source_lost"}
+    fields = _PROOF | _TARGET | source | {"branch": "work/example", "authorization": missing}
+
+    result = invoke("lane lease takeover", tmp_path, fields)
+
+    data = result.to_dict()["data"]
+    assert calls == []
+    assert data["required_gaps"] == ["lease_takeover_authorization_unaccepted"]
+    assert data["diagnostics"] == [
+        {
+            "kind": "authorization_unreadable",
+            "message": "lease_takeover_authorization_unaccepted:ENOENT",
+        }
+    ]
+    assert missing.as_posix() not in str(result.to_dict())
 
 
 @pytest.mark.parametrize("operation", sorted(_HANDOFFS))

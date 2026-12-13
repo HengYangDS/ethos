@@ -34,6 +34,7 @@ from ethos.contracts.operations.lease import RebindRequest
 from ethos.contracts.operations.lease import RenewRequest
 from ethos.contracts.operations.lease import ResumeRequest
 from ethos.contracts.operations.lease import TakeoverRequest
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.semantic import Attestation
 from ethos.normalization.coercion import integer
 from ethos.normalization.coercion import object_sequence
@@ -151,18 +152,25 @@ def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
         )
     except (OSError, ValueError) as error:
         # A path this caller cannot read or parse is a refusal, not an exception at the command
-        # boundary: the gap names the authorization, and the diagnostic keeps the whole cause
-        # and says which kind it is.
-        kind = (
-            "authorization_unreadable" if isinstance(error, OSError) else "authorization_unparsable"
-        )
+        # boundary: the gap names the authorization, and the diagnostic says which kind it is. An
+        # OS error's own message holds the path, which no result prints; its errno names it.
+        unreadable = isinstance(error, OSError)
         refusal = {
             "verdict": "block",
             "state": "blocked",
             "branch": str(request.branch or ""),
             "lease": {},
             "required_gaps": ["lease_takeover_authorization_unaccepted"],
-            "diagnostics": [{"kind": kind, "message": str(error)}],
+            "diagnostics": [
+                {
+                    "kind": "authorization_unreadable"
+                    if unreadable
+                    else "authorization_unparsable",
+                    "message": os_error_gap("lease_takeover_authorization_unaccepted", error)
+                    if unreadable
+                    else str(error),
+                }
+            ],
         }
         return lease_result("lane lease takeover", refusal)
     fields = request.model_dump(exclude={"authorization"})

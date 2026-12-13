@@ -135,9 +135,10 @@ def initialize_state_connection(connection: sqlite3.Connection) -> None:
     connection.execute(BINDING_SCHEMA)
     if binding_table_state(connection) != "readable":
         # A table of another shape cannot be repaired here: dropping it would destroy the rows a
-        # session may still own, and every write against it would fail on a missing column.
+        # session may still own, and every write against it would fail on a missing column. It is
+        # a schema-state refusal, as every sibling in this module is.
         msg = "state_schema_binding_table_incompatible"
-        raise ValueError(msg)
+        raise RuntimeError(msg)
 
 
 def binding_table_state(

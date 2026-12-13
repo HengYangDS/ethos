@@ -291,13 +291,18 @@ def init_repo_with_candidate(tmp_path: Path) -> tuple[Path, Path]:
     return build(RepositorySpec(adoption="carriers", candidate=True), tmp_path / "repo")[:2]
 
 
+# The holder every lease fixture names as the source session; the tests that read a binding
+# compare the recorded holder with it, so it has one owner here.
+SOURCE_HOLDER = "agent:test:case:source"
+
+
 def create_change_source_lane(
     repo: Path,
     path: Path,
     *,
     branch: str = "work/change-source",
     change_id: str = "fixture-change",
-    holder_ref: str = "agent:test:case:source",
+    holder_ref: str = SOURCE_HOLDER,
     base_ref: str | None = None,
 ) -> Path:
     """Create isolated native lane state from the selected base and active Change."""

@@ -16,6 +16,7 @@ from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import start_adopted_candidate
 from tests.support.lifecycle_cases import bound_observation
@@ -286,7 +287,7 @@ def _export_request(tmp_path: Path, **overrides: object) -> CrossHostHandoffExpo
     values: dict[str, object] = {
         "root": tmp_path.as_posix(),
         "branch": "work/example",
-        "holder_ref": "agent:test:case:source",
+        "holder_ref": SOURCE_HOLDER,
         "target_holder_ref": "agent:test:case:target",
         "generation": 1,
         "expires_at": "2026-08-29T12:00:00+00:00",
@@ -303,13 +304,13 @@ def _mock_export_observations(
 ) -> None:
     observed_lease = {
         "lease_state": "valid",
-        "holder_ref": "agent:test:case:source",
+        "holder_ref": SOURCE_HOLDER,
         "generation": 1,
         "expires_at": "2026-08-29T12:00:00+00:00",
     }
     if lease is not None:
         observed_lease = lease
-    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:source")
+    monkeypatch.setenv("ETHOS_ACTOR", SOURCE_HOLDER)
     monkeypatch.setattr(transfer, "repository_root", lambda _root: tmp_path)
     monkeypatch.setattr(
         transfer, "workspace_status", lambda _root: {"role": "work_lane", "branch": "work/example"}

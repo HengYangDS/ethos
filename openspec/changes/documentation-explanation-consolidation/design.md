@@ -67,7 +67,7 @@ Git origin with the section it needs:
 | --- | --- | --- |
 | the terminal plan, resource-recurrence observation | `../history/README.md#terminal-plan-observations` | the same section at the original's Git origin |
 | DR-0011, see-also and references | `../history/docs-topology-contract-20260708.md` | that path at `a74d01910e` |
-| provenance and attestation | `../history/README.md` | the original's Git origin |
+| provenance and attestation | `../history/README.md` | the README's "Historical Evidence Retrieval" section at `bac73426b6` |
 
 The taxonomy's `[[retained]]` row and the paradigm's `required` row for the index leave in the same
 commit; a retained row without its page would fail the retention check.
@@ -91,14 +91,29 @@ lead's task and the other the host owner's, and a reader needs one without the o
 ### D5. The declarations follow in one batch
 
 The paradigm's `required` and `projections` rows, the packaged resource mapping and the force-include
-list in `pyproject.toml`, the taxonomy row, and the three tests that name the moved paths change in
-one commit with the pages. A page that moves without its declaration fails the repository audit; a
+list in `pyproject.toml`, the taxonomy row, the policy path lists in `surfaces.py` and `markdown.py`,
+and the tests that name the moved paths change in one commit with the pages. A page that moves without its declaration fails the repository audit; a
 declaration that names a page no longer present fails the same audit in the other direction.
 
 ### D6. What this Change does not touch
 
 `docs/research/`, the plans home, the role-to-home table, `docs/_meta/taxonomy.toml`, and the other
 governed repositories. Each is owned elsewhere; DR-0042 says each repository moves its own pages.
+
+### D7. The policy path lists follow the retirement
+
+`PRODUCT_SURFACES` in `surfaces.py` and the declared-command prefixes in `markdown.py` named
+`docs/concepts` and `docs/history/`. Both names leave with the pages. The repository audit's
+`semantic_closure` fails a carrier that still declares a retired path
+(`semantic_consumer_superseded`), and a list that outlives its directory would also keep a class of
+surface no repository has: D-101 fixed seven homes fleet-wide, with no history home. The one
+historical surface left is `openspec/changes/archive/`; any other historical page is read at its Git
+origin.
+
+*Alternative:* keep `docs/history/` for a governed repository that has not migrated yet. Rejected: the
+fleet wave (C9) removes such directories, the taxonomy may give the history role a home again only by
+naming that home, and a constant kept against that possibility would be the second declaration the
+Change removes. If the role gains a home, the prefix returns with the home, from the taxonomy.
 
 ## Risks / Trade-offs
 
@@ -111,3 +126,7 @@ governed repositories. Each is owned elsewhere; DR-0042 says each repository mov
   local-install smoke gate reads the built wheel.
 - **The plan's citation changes meaning.** The Git-origin link must land the reader on the same
   section; the anchor is read back in the rendered page before the commit.
+- **A repository still carrying `docs/history/` stops being scanned as a historical surface.** The
+  prefix leaves with ETHOS's own pages (D7). Until the fleet wave removes such directories, an
+  `index.md` under one reads as a hygiene failure and release-surface scanning skips it. No
+  repository ships in that window, and the seven homes are law (D-101).

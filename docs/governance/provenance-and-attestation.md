@@ -77,14 +77,16 @@ its required supporting objects must remain retrievable for its retention
 lifecycle. A human explanation belongs with the semantic subject it explains,
 not in a duplicate proof directory.
 
-Committed historical Claims and Chronicles remain retrievable through Git;
-the historical pages named here are retrieved at their exact origins, such as
-`a74d01910e0ce01850ca1b2e224cf126230bb3a3:docs/history/docs-topology-contract-20260708.md`. Their
-old state labels are dated
-observations, not current readiness. Still-valid requirements belong to their
-current specification, design or execution owner. Removing historical copies
-from a checkout does not resolve an unfinished requirement or authorize
-resource deletion.
+Committed historical Claims and Chronicles remain retrievable through Git; the
+instructions for retrieving the historical evidence tree are kept at their
+origin, `bac73426b63865b5bad07323e1eaaa35ae8164d1:docs/history/README.md`,
+section "Historical Evidence Retrieval", and a preserved page is read at its
+own origin, such as
+`a74d01910e0ce01850ca1b2e224cf126230bb3a3:docs/history/docs-topology-contract-20260708.md`.
+Their old state labels are dated observations, not current readiness.
+Still-valid requirements belong to their current specification, design or
+execution owner. Removing historical copies from a checkout does not resolve an
+unfinished requirement or authorize resource deletion.
 
 ## Optional Semantic Assurance
 

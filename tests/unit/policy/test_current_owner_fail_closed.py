@@ -66,9 +66,9 @@ def test_unreadable_metadata_does_not_invent_semantic_leak_findings(
     assert report["required_gaps"] == []
 
 
-@pytest.mark.parametrize("prefix", ["docs/history", "openspec/changes/archive"])
+@pytest.mark.parametrize("prefix", ["openspec/changes/archive"])
 def test_release_visible_history_checks_paths_and_content(tmp_path: Path, prefix: str) -> None:
-    """Both historical surfaces retain path and content provenance checks."""
+    """The one historical surface retains path and content provenance checks."""
     relative = f"{prefix}/~" + "/projects/private.md"
     write_file(tmp_path / relative, f"/{'Users'}/owner/repo\n")
     report = product_boundary_report(tmp_path)

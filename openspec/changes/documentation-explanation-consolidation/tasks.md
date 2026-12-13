@@ -15,8 +15,9 @@
 - [x] 1.4 Correct the declarations in one commit with the pages. Done when `paradigm.toml`'s
       `required` and `projections` name `docs/architecture/kernel-model.md` and no longer name
       either retired path, `pyproject.toml`'s package mapping and force-include list agree,
-      `taxonomy.toml` holds no `[[retained]]` row for the retired original, and the three tests
-      name the new path.
+      `taxonomy.toml` holds no `[[retained]]` row for the retired original, the policy lists in
+      `surfaces.py` and `markdown.py` name neither retired directory, the repository audit's
+      `semantic_closure` reports no gap, and the tests name the new paths.
 
 ## 2. Guides
 

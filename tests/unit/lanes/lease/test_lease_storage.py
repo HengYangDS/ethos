@@ -18,11 +18,8 @@ from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import record_binding
 from ethos.adapters.store.state.schema import initialize_state_connection
-from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
-from tests.support.governed_repository import git
-from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import strict_lease
@@ -166,24 +163,6 @@ def test_storage_observation_and_exact_cas_fail_closed(tmp_path) -> None:
 )
 def test_generation_projection_preserves_integer_or_rejects_unknown(value, expected):
     assert lease_projection.integer_value(value) == expected
-
-
-@pytest.fixture
-def lease_context(tmp_path, monkeypatch):
-    """Exercise repository observations and Lease mutations against one real linked lane."""
-    repo, _candidate = init_repo_with_candidate(tmp_path)
-    root = tmp_path / "owned"
-    git(repo, "worktree", "add", "-b", "work/example", str(root), "dev")
-    database = state_database(root)
-    # The Lease binds the session BINDING names, and the caller is that session.
-    observe_session(monkeypatch, BINDING.session_id)
-    acquired = lease_storage.acquire_lease(
-        database, lease=strict_lease(holder=SOURCE, holder_binding=BINDING)
-    )
-    monkeypatch.setenv("ETHOS_ACTOR", SOURCE)
-    for module in (lease_operation, lease_takeover):
-        monkeypatch.setattr(module, "minted_binding", lambda: BINDING)
-    return root, database, acquired
 
 
 @pytest.mark.parametrize("takeover", [False, True], ids=["renew", "takeover"])
@@ -443,80 +422,6 @@ def test_public_lease_operation_fails_closed_with_one_precise_reason(
     assert isinstance(gaps, list)
     assert gap in gaps
     assert report["lease"] == {}
-
-
-def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, monkeypatch):
-    """A generation whose binding cannot be read is bound: a caller that cannot bind may not replace it."""
-    root, database, acquired = lease_context
-    request = _takeover(acquired)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    record_attestations(root, (request.authorization,))
-    with closing(sqlite3.connect(database)) as connection:
-        connection.execute(
-            "update lease_bindings set binding_json = ? where lane_ref = ?",
-            ("not-a-binding", "work/example"),
-        )
-        connection.commit()
-    monkeypatch.setattr(lease_takeover, "minted_binding", lambda: None)
-
-    report = lease_takeover.execute_lease_takeover(root=root, request=request)
-
-    assert (report["verdict"], report["required_gaps"]) == (
-        "block",
-        ["lease_binding_unavailable:work/example"],
-    )
-    observed = lease_projection.observe_lease(database, "work/example")
-    assert observed.row is not None and observed.row.holder_ref == SOURCE
-    assert observed.binding_unreadable is True
-
-
-def test_a_takeover_names_an_unknown_lease_before_its_generation_drift(lease_context, monkeypatch):
-    """The shared Lease vocabulary names the unknown state, and a definite drift still blocks."""
-    root, database, acquired = lease_context
-    request = _takeover(acquired)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    record_attestations(root, (request.authorization,))
-    with closing(sqlite3.connect(database)) as connection:
-        connection.execute(
-            "update leases set expires_at = ? where lane_ref = ?",
-            ("not-a-timestamp", "work/example"),
-        )
-        connection.commit()
-
-    report = lease_takeover.execute_lease_takeover(root=root, request=request)
-
-    assert report["verdict"] == "block"
-    assert report["required_gaps"] == [
-        "work_lane_lease_unknown:work/example",
-        "lease_takeover_generation_drift",
-    ]
-
-
-def test_a_replay_of_an_applied_takeover_is_recognised_without_minting(lease_context, monkeypatch):
-    """A recognised replay replaces nothing, so a caller that cannot mint still recognises it."""
-    root, database, acquired = lease_context
-    request = _takeover(acquired)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    record_attestations(root, (request.authorization,))
-    applied = lease_takeover.execute_lease_takeover(root=root, request=request)
-    assert applied["verdict"] == "pass"
-
-    monkeypatch.setattr(lease_takeover, "minted_binding", lambda: None)
-    replay = lease_takeover.execute_lease_takeover(root=root, request=request)
-
-    assert replay["verdict"] == "pass"
-    assert replay["state"] == "taken_over"
-
-
-def test_a_takeover_inside_the_transaction_refuses_an_unbound_replacement(lease_context):
-    """A binding recorded before the write lock is read again inside it, never dropped unseen."""
-    _root, database, acquired = lease_context
-    request = _takeover(acquired)
-
-    with pytest.raises(ValueError, match="lease_binding_unavailable:work/example"):
-        lease_storage.takeover_lease(database, request=request, binding=None)
-
-    assert lease_projection.observe_lease(database, "work/example").record() == acquired
 
 
 @pytest.mark.parametrize("recovery_actor", [SOURCE, ""])

@@ -26,6 +26,7 @@ from ethos.normalization.coercion import integer_value
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from ethos.contracts.coordination import HolderBinding
     from ethos.contracts.coordination import LeaseTakeoverRequest
     from ethos.contracts.semantic import Attestation
 
@@ -43,22 +44,25 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
             *_takeover_authorization_gaps(repo, request, expected),
             *holder_gaps(observed, branch=request.branch, actor=request.target_holder_ref),
         ]
+    try:
+        binding: HolderBinding | None = minted_binding()
+    except (OSError, ValueError) as error:
+        # A caller whose identity cannot be read is a refusal with its cause, not an exception
+        # at the command boundary.
+        binding, gaps = None, [str(error)]
+    else:
+        if (
+            not recovered
+            and binding is None
+            and (observed.get("holder_binding") or observed.get("holder_binding_unreadable"))
+        ):
+            # A generation bound to one session is replaced only by a caller that can bind the
+            # replacement too; a recognised replay replaces nothing and needs no binding. The
+            # gap is computed for a preview as well, so preview and apply reach one verdict.
+            gaps = [*gaps, f"lease_binding_unavailable:{request.branch}"]
     verdict = lease_verdict(gaps)
     lease: dict[str, object] = observed if recovered else {}
     attestation: Attestation | None = None
-    binding = minted_binding()
-    if (
-        request.apply
-        and not recovered
-        and verdict == "pass"
-        and binding is None
-        and (observed.get("holder_binding") or observed.get("holder_binding_unreadable"))
-    ):
-        # A generation bound to one session is replaced only by a caller that can bind the
-        # replacement too; a recognised replay replaces nothing and needs no binding. A caller
-        # whose identity cannot be read keeps takeovers of the declared basis, where neither
-        # side carries a binding.
-        verdict, gaps = "block", [f"lease_binding_unavailable:{request.branch}"]
     if request.apply and verdict == "pass":
         before = {
             **expected,

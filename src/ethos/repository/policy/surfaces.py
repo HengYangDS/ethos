@@ -30,7 +30,6 @@ PRODUCT_SURFACES = (
     "docs/README.md",
     "docs/_meta",
     "docs/architecture",
-    "docs/concepts",
     "docs/decisions",
     "docs/governance",
     "docs/reference",
@@ -44,10 +43,7 @@ PRODUCT_SURFACES = (
     "tests",
     "tools",
 )
-HISTORICAL_SURFACE_PREFIXES = (
-    "openspec/changes/archive/",
-    "docs/history/",
-)
+HISTORICAL_SURFACE_PREFIXES = ("openspec/changes/archive/",)
 SKIPPED_PRODUCT_DIR_PARTS = {
     ".git",
     ".mypy_cache",

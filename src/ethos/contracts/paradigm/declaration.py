@@ -352,6 +352,16 @@ class StepRetention(BaseModel):
         return self
 
 
+class PipelineProof(BaseModel):
+    """The command a CI job runs as ETHOS's full proof."""
+
+    model_config = _DECLARATION
+
+    invocations: FrozenTuple[str] = Field(min_length=1)
+    required: FrozenTuple[str] = Field(min_length=1)
+    refused: FrozenTuple[str] = ()
+
+
 class PipelineModel(BaseModel):
     """Where a repository that runs CI on several Forges keeps its one pipeline model."""
 
@@ -361,6 +371,7 @@ class PipelineModel(BaseModel):
     model_suffix: str
     forge: FrozenTuple[ForgePipelines] = Field(min_length=2)
     retention: StepRetention
+    proof: PipelineProof
 
 
 class CommitGrammar(BaseModel):

@@ -24,6 +24,7 @@ from ethos.repository.paradigm.names import identifier_names
 from ethos.repository.paradigm.names import name_path_gaps
 from ethos.repository.paradigm.openspec import openspec_gaps
 from ethos.repository.paradigm.orchestration import orchestration_gaps
+from ethos.repository.paradigm.orchestration import pipeline_proof_gaps
 from ethos.repository.paradigm.packages import package_docstring_gaps
 from ethos.repository.paradigm.parameters import parameter_resolution
 from ethos.repository.paradigm.pipelines import pipeline_model_gaps
@@ -114,6 +115,7 @@ def repository_paradigm_report(
         *dict.fromkeys(identifiers.gaps),
         *authored_name_gaps(paradigm, authored, received, identifiers),
         *pipeline_model_gaps(paradigm, tracked),
+        *pipeline_proof_gaps(paradigm, root, tracked),
         *toolchain_gaps(paradigm, root, tracked),
         *tracked_script_gaps(paradigm, root, tracked),
         *orchestration_gaps(paradigm, root, tracked),

@@ -28,6 +28,7 @@ from tests.support.fixture_signer import GIT_SECONDS
 from tests.support.fixture_signer import configure_fixture_signer
 from tests.support.fixture_signer import fixture_signer_inputs
 from tests.support.paradigm import PARADIGM_OPENSPEC_CONFIG
+from tests.support.paradigm import PROOF_STEP
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
 
 if TYPE_CHECKING:
@@ -480,10 +481,14 @@ def write_publication_topology(
     """Declare the canonical independent GitLab and GitHub test peers and optional host."""
     release = repo / ".ethos" / "release.toml"
     release.parent.mkdir(parents=True, exist_ok=True)
-    for surface in (gitlab_ci_surface, github_ci_surface):
+    # Each Forge's CI runs ETHOS's full proof in one job, as the paradigm reports otherwise.
+    for surface, text in (
+        (gitlab_ci_surface, f"verify:\n  script:\n    - {PROOF_STEP}\n"),
+        (github_ci_surface, f"jobs:\n  verify:\n    steps:\n      - run: {PROOF_STEP}\n"),
+    ):
         path = repo / surface
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("# repository-native CI\n", encoding="utf-8")
+        path.write_text(text, encoding="utf-8")
     # The paradigm requires one pipeline model for the two Forges' pipeline files.
     model = repo / ".config/ci/pipeline.cue"
     model.parent.mkdir(parents=True, exist_ok=True)

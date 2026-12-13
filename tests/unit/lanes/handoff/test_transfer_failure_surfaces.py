@@ -25,6 +25,9 @@ if TYPE_CHECKING:
     from pathlib import Path
     from subprocess import CompletedProcess
 
+# The holder ref of the session every test here observes as its own.
+MINE = "agent:claude:session:mine"
+
 
 @pytest.mark.parametrize(
     ("text", "file_content", "gap"),
@@ -131,7 +134,7 @@ def _unknown_lease(_database: Path, branch: str) -> LeaseObservation:
 
 def _foreign_bound_lease(_database: Path, branch: str) -> LeaseObservation:
     """Return the target's Lease bound to another session, as the store projects it."""
-    return bound_observation(branch=branch, holder="agent:claude:session:mine", session_id="other")
+    return bound_observation(branch=branch, holder=MINE, session_id="other")
 
 
 @pytest.mark.parametrize("apply", [False, True])
@@ -147,7 +150,7 @@ def test_an_import_names_the_destination_lease_it_cannot_resume(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, observe: object, gap: str, *, apply: bool
 ) -> None:
     """A preview, and an apply request before its effect, refuse a Lease the import cannot use."""
-    holder = "agent:claude:session:mine"
+    holder = MINE
     package = tmp_path / "package"
     package.mkdir()
     monkeypatch.setenv("ETHOS_ACTOR", holder)
@@ -184,7 +187,7 @@ def test_the_apply_refuses_a_destination_lease_with_the_preview_code(
     """
     store = tmp_path / "s.sqlite"
     store.write_bytes(b"not a database")
-    monkeypatch.setenv("ETHOS_ACTOR", "agent:claude:session:mine")
+    monkeypatch.setenv("ETHOS_ACTOR", MINE)
     observe_session(monkeypatch, "mine")
     monkeypatch.setattr(destination_import, "state_database", lambda _root: store)
     if observe is not None:
@@ -239,7 +242,7 @@ def test_a_failed_compensation_follows_the_import_failure(
     effect runs it, and only the compensation is replaced.
     """
     destination, _candidate = start_adopted_candidate(tmp_path / "repo")
-    holder = "agent:claude:session:mine"
+    holder = MINE
     observe_session(monkeypatch, "mine")
     monkeypatch.setenv("ETHOS_ACTOR", holder)
     real_run_git = git_effects.run_git
@@ -361,11 +364,11 @@ def _import(root: Path, holder: str, *, apply: bool = True) -> dict[str, object]
 
 
 def _apply_import(destination: Path, package: Path, head: str = "a" * 40) -> None:
-    """Apply the import of lane `work/example` at `head` for the caller's own session ref."""
+    """Apply the import of lane `work/example` at `head` for `MINE`, the observed session."""
     manifest = {"source_lane_ref": "work/example", "source_head": head}
     destination_import.apply_handoff_import(
         destination=destination,
         package=package,
         manifest=manifest,
-        target_holder_ref="agent:claude:session:mine",
+        target_holder_ref=MINE,
     )

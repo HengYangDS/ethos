@@ -233,8 +233,9 @@ def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
 def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path) -> None:
     """A binding table never alters `leases`, so a release that predates it reads the same state."""
     database = tmp_path / "state.sqlite"
-    # The columns of `leases` and the validation of the current schema are asserted above.
     with closing(_canonical_connection(database)) as connection:
         assert schema.binding_table_exists(connection) is True
+        columns = [row[1] for row in connection.execute("pragma table_xinfo(leases)")]
+        assert columns == ["lane_ref", "holder_ref", "generation", "expires_at"]
     with closing(sqlite3.connect(schema.read_only_state_uri(database), uri=True)) as reader:
         assert schema.state_schema_state(reader) == "current"

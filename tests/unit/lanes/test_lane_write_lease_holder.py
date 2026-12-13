@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.mutation.lane_lifecycle.lease.takeover import execute_lease_takeover
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.store.state.lease.projection import observe_lease
@@ -77,6 +78,7 @@ def test_a_process_under_another_session_cannot_write_the_holders_lane(
     assert (blocked.returncode != 0, payload["verdict"]) == (True, "block")
     # The declared actor names the holder, so the one gap is the binding that names another.
     assert payload["required_gaps"] == [f"lease_binding_mismatch:{BRANCH}"]
+    assert payload["next_action"] == TAKEOVER_STEP
     assert observe_lease(database, BRANCH).record() == lease
     assert git(worktree, "rev-parse", "HEAD") == head
     assert git(worktree, "status", "--porcelain") == ""

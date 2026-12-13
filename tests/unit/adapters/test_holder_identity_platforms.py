@@ -92,7 +92,7 @@ def test_the_macos_probe_keeps_an_identity_only_while_its_anchor_lives(
 def test_a_macos_table_that_cannot_be_read_has_no_process(
     monkeypatch: pytest.MonkeyPatch, answer
 ) -> None:
-    """A header alone, or a `ps` that cannot run, leaves an empty table and no identity."""
+    """A header alone, or a `ps` that cannot run, leaves no table: unavailable, not declared."""
 
     def ps(command: tuple[str, ...], **_options: object) -> subprocess.CompletedProcess:
         if isinstance(answer, OSError):
@@ -102,7 +102,7 @@ def test_a_macos_table_that_cannot_be_read_has_no_process(
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(subprocess, "run", ps)
     assert native_lineage() == {}
-    assert not holder_identity().derived
+    assert holder_identity() == HolderIdentity(unavailable=True)
 
 
 def test_a_platform_without_a_process_table_derives_nothing(

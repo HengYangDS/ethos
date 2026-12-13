@@ -28,4 +28,7 @@ def divergent_lane(tmp_path, monkeypatch):
 @pytest.fixture
 def declared_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     """Read a case on the declared basis: no process lineage is observed as the holder's."""
-    monkeypatch.setattr("ethos.adapters.holder_identity.holder_identity", HolderIdentity)
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.holder_identity",
+        lambda *_args, **_kwargs: HolderIdentity(),
+    )

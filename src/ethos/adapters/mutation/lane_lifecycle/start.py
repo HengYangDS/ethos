@@ -400,8 +400,11 @@ def start_work_lane(
                 *outcome_of(error, fallback="hook_runtime_current_invalid").gaps,
             )
     # Who may start or re-enter the lane is decided before the preview and before any effect.
-    observed = observe_lease(state_database(repo), branch)
-    if admission_block is None and (identity_gaps := _identity_gaps(branch, holder_ref, observed)):
+    if admission_block is None and (
+        identity_gaps := _identity_gaps(
+            branch, holder_ref, observe_lease(state_database(repo), branch)
+        )
+    ):
         admission_block = _blocked(branch, target, *identity_gaps)
     if admission_block is not None:
         return admission_block | {

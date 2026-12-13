@@ -7,6 +7,7 @@ from datetime import datetime
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import LeaseRow
 from ethos.adapters.store.state.lease.projection import binding_json
 from ethos.adapters.store.state.lease.projection import lease_record
@@ -47,6 +48,20 @@ def same_session(left: LaneLease, right: LaneLease) -> bool:
     bindings = (left.holder_binding, right.holder_binding)
     sessions = {(binding.runtime, binding.session_id) for binding in bindings if binding}
     return len(sessions) <= 1
+
+
+def recognition_gap(observed: LeaseObservation, lease: LaneLease) -> str:
+    """Return why an existing Lease is not this mint's own generation; none when it is or is absent.
+
+    The same four coordinates under another session's binding are that session's generation, so
+    the gap names who holds it, and its step is the takeover rather than another reacquire.
+    """
+    if observed.state == "missing":
+        return ""
+    current = observed.lease
+    if observed.state == "valid" and current is not None and same_generation(current, lease):
+        return "" if same_session(current, lease) else f"lease_binding_mismatch:{lease.lane_ref}"
+    return f"lease_reacquire_existing_lease:{observed.state}"
 
 
 def acquire_lease(db_path: Path, *, lease: LaneLease) -> dict[str, object]:
@@ -92,15 +107,9 @@ def acquire_or_recognize_lease(
         connection.execute("begin immediate")
         initialize_state_connection(connection)
         observed = observe_lease_from_connection(connection, lease.lane_ref)
-        recognized = (
-            observed.state == "valid"
-            and observed.lease is not None
-            and same_generation(observed.lease, lease)
-            and same_session(observed.lease, lease)
-        )
-        if observed.state != "missing" and not recognized:
-            message = f"lease_reacquire_existing_lease:{observed.state}"
-            raise ValueError(message)
+        if gap := recognition_gap(observed, lease):
+            raise ValueError(gap)
+        recognized = observed.state != "missing"
         recheck()
         result = (
             observed.record()
@@ -275,18 +284,24 @@ def record_binding(
 ) -> str:
     """Record the binding a mint carries for its Lease, replacing whatever the lane had.
 
-    A generation's binding is written by the process that mints it, in the same transaction; the
-    row names the holder and generation it belongs to, so the lane's earlier row never survives
-    a later mint and never attaches to a Lease written without one.
+    A generation's binding is written by the process that mints it, in the same transaction. The
+    row names all four coordinates of the Lease as stored, its expiry included, so the lane's
+    earlier row never survives a later mint and never attaches to a Lease written without one,
+    even one an earlier release mints again with the same holder and generation.
     """
     drop_bindings(connection, lease.lane_ref)
     text = binding_json(binding)
-    if text is None:
+    holder = lease.holder_ref.serialize()
+    stored = connection.execute(
+        "select expires_at from leases where lane_ref = ? and holder_ref = ? and generation = ?",
+        (lease.lane_ref, holder, lease.generation),
+    ).fetchone()
+    if text is None or stored is None:
         return ""
     connection.execute(
-        "insert into lease_bindings(lane_ref, holder_ref, generation, binding_json) "
-        "values (?, ?, ?, ?)",
-        (lease.lane_ref, lease.holder_ref.serialize(), lease.generation, text),
+        "insert into lease_bindings(lane_ref, holder_ref, generation, expires_at, binding_json) "
+        "values (?, ?, ?, ?, ?)",
+        (lease.lane_ref, holder, lease.generation, stored[0], text),
     )
     return text
 

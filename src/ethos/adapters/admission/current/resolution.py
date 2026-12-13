@@ -167,7 +167,7 @@ def _resolve_without_workspace_intent(
     """Resolve authority failures or intent already bound to an exact Git tree."""
     work_lane = status.get("role") == ROLE_WORK_LANE
     if work_lane and (authority is None or authority.verdict != "pass"):
-        gap = authority.reason if authority is not None else "current_authority_unavailable"
+        gaps = authority.gaps if authority is not None else ("current_authority_unavailable",)
         action, user_decision = (
             authority.recovery(root)
             if authority is not None
@@ -178,7 +178,7 @@ def _resolve_without_workspace_intent(
             authority=authority,
             commitment=None,
             scope=CurrentScope(()),
-            required_gaps=(gap,),
+            required_gaps=gaps,
             next_action=action,
             user_decision_required=user_decision,
         )

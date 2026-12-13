@@ -197,7 +197,7 @@ def _assert_proof_issuance_currentness(root: Path, plan: TransitionPlan) -> str:
         current_head=head,
     )
     if authority.verdict != "pass":
-        raise ValueError(authority.reason)
+        raise refusal(*authority.gaps)
     return head
 
 

@@ -9,6 +9,7 @@ import ethos.adapters.holder_identity as holder_identity
 import ethos.adapters.mutation.lane_retirement.effects as effects
 import ethos.adapters.mutation.lane_retirement.linked as linked
 import ethos.adapters.mutation.lane_retirement.linked_admission as linked_admission
+from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.holder_identity import holder_identity as derive_holder_identity
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
 from ethos.contracts.branch.roles import BranchRolePolicy
@@ -244,15 +245,29 @@ def test_a_foreign_actor_is_offered_the_handoff_or_keeps_the_lane_status_step(
     assert report["user_decision_required"] is offered
 
 
-def test_the_holders_unbound_lease_continues_to_its_rebind(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+_OWN = "agent:claude:session:local_real"
+_BOUND_ELSEWHERE = {"runtime": "claude", "session_id": "local_other"}
+
+
+@pytest.mark.parametrize(
+    ("holder", "binding", "gap", "step"),
+    [
+        (_OWN, None, "lease_binding_missing", "ethos lane lease rebind --generation 3 "),
+        ("agent:test:holder", None, "lease_binding_missing", TAKEOVER_STEP),
+        (_OWN, _BOUND_ELSEWHERE, "lease_binding_mismatch", TAKEOVER_STEP),
+    ],
+    ids=["own-unbound", "label-unbound", "bound-elsewhere"],
+)
+def test_an_identity_refusal_names_its_one_recovery(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, holder, binding, gap, step
 ) -> None:
-    """The holder's own Lease minted before the binding names the rebind, not the status."""
+    """Only the session a Lease names rebinds it; every other identity refusal is a takeover."""
     lane = _lane()
-    lane["lease"] = {"holder_ref": "agent:test:holder"} | _READABLE
+    lane["lease"] = {"holder_ref": holder, "holder_binding": binding} | _READABLE
     _stub_retirement(
         monkeypatch, worktrees=[_worktree()], lanes={SOURCE: lane}, stub_holder_gaps=False
     )
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
     # This case reads the caller's session, which the module's declared basis takes away.
     monkeypatch.setattr(holder_identity, "holder_identity", derive_holder_identity)
     observe_session(monkeypatch, "local_real")
@@ -260,8 +275,8 @@ def test_the_holders_unbound_lease_continues_to_its_rebind(
 
     report = retire_linked_work_lane(root=tmp_path, mode="landed", request=request)
 
-    assert f"lease_binding_missing:{SOURCE}" in report["required_gaps"]
-    assert str(report["next_action"]).startswith("ethos lane lease rebind --generation 3 ")
+    assert f"{gap}:{SOURCE}" in report["required_gaps"]
+    assert str(report["next_action"]).startswith(step)
     assert report["user_decision_required"] is True
 
 

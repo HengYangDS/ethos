@@ -10,7 +10,8 @@ import ethos.adapters.mutation.lane_retirement.effects as effects
 from ethos.adapters.actor import ACTOR_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import process_actor
-from ethos.adapters.actor import rebind_step
+from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_retirement.continuation import content_review_command
@@ -141,7 +142,7 @@ def retire_linked_work_lane(
                     if required_holder
                     else "git_ref_and_worktree_transition"
                 ),
-                identity_basis="exact_lease_generation" if required_holder else "not_evaluated",
+                identity_basis=identity_basis() if required_holder else "not_evaluated",
                 state_bindings=tuple(expected_state),
                 evidence_boundary="current_git_lane_and_lease_observation",
                 verifier_provenance="current_runner",
@@ -328,19 +329,23 @@ def _identity_step(
 ) -> dict[str, object] | None:
     """Return the step of a refusal about who holds the lane, or none for any other refusal.
 
-    Another holder's lane continues to its handoff; the caller's own Lease that predates the
-    binding continues to the rebind preview, as every other admission path names it.
+    Another holder's lane continues to its handoff; any other identity gap continues to the step
+    every lane write names for it, the rebind or the takeover.
     """
     if "foreign_work_lane_retire_authority_required" in gaps:
         return _foreign_actor_step(repo, gaps, authority)
-    unbound = any(gap.startswith("lease_binding_missing:") for gap in gaps)
-    lease = cast("dict[str, object]", authority.get("lease") or {})
-    rebind = (
-        rebind_step(Path(str(authority["path"])), str(authority["branch"]), lease)
-        if (unbound and authority)
+    step = (
+        identity_step(
+            gaps,
+            root=Path(str(authority["path"])),
+            branch=str(authority["branch"]),
+            lease=cast("dict[str, object]", authority.get("lease") or {}),
+            actor=process_actor(),
+        )
+        if authority
         else ""
     )
-    return {"next_action": rebind, "user_decision_required": True} if rebind else None
+    return {"next_action": step, "user_decision_required": True} if step else None
 
 
 def _foreign_actor_step(

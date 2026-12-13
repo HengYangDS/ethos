@@ -245,13 +245,8 @@ def _assert_source_revoked(
     source_holder = "agent:test:case:source"
     branch = "work/handoff"
     request = _import_request(destination, package, "agent:test:case:target")
-    # The repeated import re-reads the Lease this import mints, as the session the binding names.
-    monkeypatch.setattr(
-        "ethos.adapters.holder_identity.holder_identity",
-        lambda *_args, **_kwargs: HolderIdentity(
-            BINDING.runtime, BINDING.session_id, BINDING.control_pid, BINDING.control_started_at
-        ),
-    )
+    # The calling test pins the process lineage to BINDING's session, so the repeated import
+    # re-reads the Lease this import mints as the session that minted it.
     monkeypatch.setattr(destination_import, "minted_binding", lambda: BINDING)
     monkeypatch.setattr(destination_import, "declared_identity_gap", lambda _ref: "")
     imported = import_cross_host_handoff(request)
@@ -272,9 +267,14 @@ def _assert_source_revoked(
     assert repeated_import["lease"] == imported["lease"]
     database = state_database(destination)
     expired_at = datetime.now(UTC) - timedelta(seconds=1)
+    # The binding row names the Lease's expiry, so a Lease made to expire early moves both.
     with closing(sqlite3.connect(database)) as connection, connection:
         connection.execute(
             "update leases set expires_at = ? where lane_ref = ?", (expired_at.isoformat(), branch)
+        )
+        connection.execute(
+            "update lease_bindings set expires_at = ? where lane_ref = ?",
+            (expired_at.isoformat(), branch),
         )
     resumed_import = import_cross_host_handoff(request)
     assert resumed_import["verdict"] == "pass"

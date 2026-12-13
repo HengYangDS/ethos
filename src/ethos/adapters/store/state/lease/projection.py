@@ -149,8 +149,16 @@ def binding_json(binding: HolderBinding | None) -> str | None:
 
 
 def binding_from_json(text: str) -> HolderBinding | None:
-    """Parse the recorded binding; empty means the Lease predates holder identity."""
-    return HolderBinding.model_validate_json(text) if text else None
+    """Parse the recorded binding; empty or unreadable means the generation reads as unbound.
+
+    A row this release cannot read names no session it can compare. Refusing the whole Lease
+    instead would leave no command that recovers the lane, while an unbound generation is
+    rebound by the session its label names, or taken over, and either replaces the row.
+    """
+    try:
+        return HolderBinding.model_validate_json(text) if text else None
+    except ValueError:
+        return None
 
 
 def _select_lease_rows(connection: sqlite3.Connection) -> list[sqlite3.Row | tuple[Any, ...]]:
@@ -166,7 +174,8 @@ _BOUND_SELECT = (
     "lease_bindings.binding_json from leases "
     "left join lease_bindings on lease_bindings.lane_ref = leases.lane_ref "
     "and lease_bindings.holder_ref = leases.holder_ref "
-    "and lease_bindings.generation = leases.generation"
+    "and lease_bindings.generation = leases.generation "
+    "and lease_bindings.expires_at = leases.expires_at"
 )
 
 

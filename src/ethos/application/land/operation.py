@@ -7,6 +7,8 @@ from typing import cast
 
 import ethos.adapters.repo.git as git
 from ethos.adapters.admission.control.replacement import control_replacement_report
+from ethos.adapters.admission.current.authority import identity_recovery
+from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.mutation.accepted.admission import candidate_to_accepted
 from ethos.adapters.mutation.accepted.promotion import current_acceptance
 from ethos.adapters.mutation.accepted.release import promote_release
@@ -318,7 +320,8 @@ def _candidate_land_result(
     )
     if verdict == "pass" and update.get("state") == "candidate_materialization_pending":
         state = "candidate_materialization_pending"
-    mutation_next_action = land_next_action(
+    # Who may write the lane is answered by the step every lane write names for it.
+    mutation_next_action = identity_recovery(repo, gaps) or land_next_action(
         verdict=verdict,
         gaps=gaps,
         current_head=current_head,
@@ -333,7 +336,7 @@ def _candidate_land_result(
         verdict=verdict,
         basis=DecisionBasis(
             enforcement_boundary="local_process_guard",
-            identity_basis="not_evaluated",
+            identity_basis=identity_basis(),
             state_bindings=tuple(expected_state),
             evidence_boundary="current_local_observation",
             verifier_provenance="current_runner",

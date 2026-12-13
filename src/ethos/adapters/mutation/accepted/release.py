@@ -45,6 +45,7 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.adapters.store.content_addressed import write_content_addressed
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import present
 from ethos.contracts.outcome import require
 from ethos.contracts.plan import GitEffect
@@ -513,7 +514,7 @@ def promote_release(
         return {
             "verdict": "unknown" if unknown and not waiting else "block",
             "state": "waiting" if waiting else "partial_transition" if unknown else "blocked",
-            "required_gaps": ["release_in_progress" if waiting else str(error)],
+            "required_gaps": ["release_in_progress"] if waiting else _refusal_gaps(error),
             "next_action": action,
             "data": data,
         }
@@ -525,3 +526,8 @@ def promote_release(
         "next_action": selection.command() if state == "ready_to_release" else "",
         "data": data,
     }
+
+
+def _refusal_gaps(error: BaseException) -> list[str]:
+    """Return every gap a refused release carries, or the error's text when it names none."""
+    return list(outcome_of(error).gaps) or [str(error)]

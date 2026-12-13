@@ -6,6 +6,9 @@ import sys
 
 import pytest
 
+from ethos.adapters.actor import TAKEOVER_STEP
+from ethos.adapters.actor import handoff_step
+from ethos.adapters.actor import rebind_step
 from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import declared_identity_gap
@@ -13,6 +16,7 @@ from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import holder_identity
 from ethos.adapters.holder_identity import identity_basis
 from ethos.adapters.holder_identity import identity_holds
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import names_own_session
 from ethos.adapters.holder_identity import native_lineage
@@ -160,6 +164,7 @@ _DERIVED = holder_identity(
     100, lineage={100: entry(100, 90, "zsh"), 90: entry(90, 1, "claude", **{_MARKER: "local_real"})}
 )
 _UNDERIVED = holder_identity(100, lineage={100: entry(100, 1, "python")})
+_BOUND = {"runtime": "claude", "session_id": "local_real"}
 
 
 @pytest.mark.parametrize(
@@ -221,29 +226,110 @@ def test_a_declared_identity_contradicts_nothing(monkeypatch: pytest.MonkeyPatch
     assert declared_identity_gap("agent:claude:session:local_other") == ""
 
 
-def test_the_native_reader_parses_padded_columns_and_keeps_only_the_marker(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    text = (
-        "  54496   54495 Thu Dec 11 20:55:00 2026 claude          /bin/claude"
-        f" --note {_MARKER}=local_argument {_MARKER}=local_real {_PRIVATE}=secret\n"
-        "  54495    7044 Thu Dec 11 20:55:00 2026 disclaimer      /app/disclaimer"
-        f" {_MARKER}=local_forged\n"
-        "  7044        1 Thu Dec 11 20:55:00 2026 Claude          /app/Claude\n"
-    )
+_TABLE = (
+    "  54497   54496 Thu Dec 11 20:55:00 2026 python\n"
+    "  54496   54495 Thu Dec 11 20:55:00 2026 claude\n"
+    "  54495    7044 Thu Dec 11 20:55:00 2026 disclaimer\n"
+    "  7044        1 Thu Dec 11 20:55:00 2026 Claude\n"
+)
+_NESTED = (
+    "  54497   54498 Thu Dec 11 20:55:00 2026 python\n"
+    "  54498   54496 Thu Dec 11 20:55:00 2026 codex\n"
+    "  54496       1 Thu Dec 11 20:55:00 2026 claude\n"
+)
+_ENVIRONMENTS = {
+    "54496": f"/bin/claude --note {_MARKER}=local_argument {_MARKER}=local_real {_PRIVATE}=secret",
+    "54495": f"/app/disclaimer {_MARKER}=local_forged",
+}
 
-    def ps_reads(_command: list[str], **_options: object) -> subprocess.CompletedProcess:
-        return subprocess.CompletedProcess(
-            args=["ps"], returncode=0, stdout=text.encode(), stderr=b""
-        )
+
+def _darwin_reads(monkeypatch: pytest.MonkeyPatch, table: str) -> list[str]:
+    """Answer the table read and each `-p <pid>` read apart; return the pids whose env was read."""
+    read: list[str] = []
+
+    def ps_reads(command: tuple[str, ...], **_options: object) -> subprocess.CompletedProcess:
+        if command[-2:-1] == ("-p",):
+            read.append(command[-1])
+            text = _ENVIRONMENTS.get(command[-1], "")
+        else:
+            text = table
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout=text.encode())
 
     monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(os, "getpid", lambda: 54497)
     monkeypatch.setattr(subprocess, "run", ps_reads)
+    return read
+
+
+def test_the_native_reader_reads_only_the_runtime_ancestor_and_its_marker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read = _darwin_reads(monkeypatch, _TABLE)
     entries = native_lineage()
+    # The table carries no environment; one read takes the runtime ancestor's own and keeps only
+    # its marker, the last assignment (an argument that spells the same one comes earlier).
+    assert read == ["54496"]
     assert entries[54496].markers == {_MARKER: "local_real"}
     assert entries[54495].name == "disclaimer"
     assert entries[54495].markers == {}
     assert entries[7044].markers == {}
+
+
+def test_a_runtime_without_a_declared_marker_ends_the_walk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lineage = {
+        100: entry(100, 90, "zsh"),
+        90: entry(90, 85, "codex"),
+        85: entry(85, 1, "claude", **{_MARKER: "local_outer"}),
+    }
+    # A Codex session nested in a Claude one is Codex's caller, not Claude's.
+    assert not holder_identity(100, lineage=lineage).derived
+    assert identity_basis(100, lineage=lineage) == "declared"
+    read = _darwin_reads(monkeypatch, _NESTED)
+    assert not holder_identity().derived
+    assert read == []
+
+
+def test_a_bound_lease_is_refused_while_the_table_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", dict)
+    bound = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding": _BOUND}
+    assert holder_gaps(bound, actor=_HOLDER) == ("lease_identity_unavailable:work/example",)
+    # An unbound Lease never relied on the reader, and an identity the caller supplies was read.
+    assert holder_gaps({**bound, "holder_binding": None}, actor=_HOLDER) == ()
+    assert holder_gaps(bound, actor=_HOLDER, identity=_UNDERIVED) == ()
+
+
+_OWN = "agent:claude:session:local_real"
+_LEASE = {"generation": 3, "expires_at": "2026-12-13T00:00:00Z", "holder_ref": _OWN}
+
+
+@pytest.mark.parametrize(
+    ("gaps", "holder", "expected"),
+    [
+        ((), _OWN, ""),
+        (("lease_identity_unavailable:work/example",), _OWN, ""),
+        (("lease_binding_mismatch:work/example",), _OWN, TAKEOVER_STEP),
+        (("lease_binding_missing:work/example",), _HOLDER, TAKEOVER_STEP),
+        (("lease_binding_missing:work/example",), _OWN, "rebind"),
+        ((_MISMATCH, "lease_binding_mismatch:work/example"), _OWN, "handoff"),
+    ],
+)
+def test_one_step_resolves_each_identity_refusal(tmp_path, gaps, holder, expected):
+    lease = {**_LEASE, "holder_ref": holder}
+    named = {
+        "rebind": rebind_step(tmp_path, "work/example", lease),
+        "handoff": handoff_step(tmp_path, "work/example", lease, _HOLDER),
+    }
+    options = {"branch": "work/example", "lease": lease, "actor": _HOLDER, "identity": _DERIVED}
+    step = identity_step(gaps, root=tmp_path, **options)
+    assert step == named.get(expected, expected)
+    assert bool(step) is bool(expected)
+    # Without a lane root no handoff can be named, and a rebind runs in the lane itself.
+    rootless = {"rebind": rebind_step(None, "work/example", lease), "handoff": ""}
+    assert identity_step(gaps, root=None, **options) == rootless.get(expected, step)
 
 
 @pytest.mark.skipif(

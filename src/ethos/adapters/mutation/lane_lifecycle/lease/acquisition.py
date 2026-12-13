@@ -27,7 +27,7 @@ from ethos.adapters.repo.native_effect_attestation import issue_native_effect
 from ethos.adapters.repo.profile import historical_repository_identity
 from ethos.adapters.repo.status.workspace import worktree_records
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_or_recognize_lease
-from ethos.adapters.store.state.lease.lifecycle.transitions import same_generation
+from ethos.adapters.store.state.lease.lifecycle.transitions import recognition_gap
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
@@ -173,17 +173,9 @@ def reacquire_lease(
         recheck()
         database = state_database(Path(coordinates["control_root"]))
         observed = observe_lease(database, coordinates["branch"])
-        _require_reacquire(
-            condition=(
-                observed.state == "missing"
-                or (
-                    observed.state == "valid"
-                    and observed.lease is not None
-                    and same_generation(observed.lease, expected_lease)
-                )
-            ),
-            gap=f"lease_reacquire_existing_lease:{observed.state}",
-        )
+        minted = expected_lease.model_copy(update={"holder_binding": minted_binding()})
+        # The preview recognises a generation exactly as the apply will, its session included.
+        _require_reacquire(condition=not (gap := recognition_gap(observed, minted)), gap=gap)
         _require_reacquire(condition=not apply or authorize, gap="authorization_required")
         _require_reacquire(
             condition=not apply
@@ -214,11 +206,7 @@ def reacquire_lease(
                 "required_gaps": [],
                 "next_action": continuation,
             }
-        lease, recognized = acquire_or_recognize_lease(
-            database,
-            lease=expected_lease.model_copy(update={"holder_binding": minted_binding()}),
-            recheck=recheck,
-        )
+        lease, recognized = acquire_or_recognize_lease(database, lease=minted, recheck=recheck)
         committed = True
         control = Path(coordinates["control_root"])
         after = {"coordinates": coordinates, "lease": lease}

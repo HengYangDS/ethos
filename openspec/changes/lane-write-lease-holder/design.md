@@ -47,12 +47,18 @@ on 2026-12-12:
 ### D1 — Identity is derived from process ancestry, never inherited from the environment
 
 A `HolderIdentity` resolver walks from the ETHOS process's own pid up through
-`ppid` until it finds the nearest ancestor that carries a recognised agent
-runtime marker, and reads that marker from **that ancestor's** environment (via
-the platform's process table: `ps eww` on macOS, `/proc/<pid>/environ` on Linux).
+`ppid` to the nearest ancestor that is a declared agent runtime, and reads that
+runtime's session marker from **that ancestor's** environment. The read has two
+steps. The process table carries pid, parent, start time and executable name
+only (`ps -axo pid=,ppid=,lstart=,ucomm=` on macOS, `/proc/<pid>/stat` and
+`comm` on Linux); the environment is then read for the runtime ancestors the
+walk reaches, one process at a time (`ps eww -p <pid>`, `/proc/<pid>/environ`),
+and only the marker variable is kept. No other process's environment is read.
 The result is `(runtime, session_id)` plus the anchor's pid and start time as
 evidence. Application processes above the harness (the desktop app) are never
-the anchor, because all sessions share them.
+the anchor, because all sessions share them. A runtime that declares no marker
+ends the walk with no derived identity (D6), so a Codex session started inside
+a Claude session is never taken for that Claude session.
 The anchor must both be a declared runtime by its executable name and carry its
 marker: a shell can export the marker into its own environment, and only the
 executable identity keeps that export out of the anchor. A caller that runs a
@@ -79,31 +85,46 @@ compares the derived `(runtime, session_id)` with `holder_binding.session_id`;
 `holder_ref` equality is no longer evidence of anything.
 
 The binding is stored beside the Lease, not in it: one row per lane in
-`lease_bindings (lane_ref, holder_ref, generation, binding_json)`, read by
-joining on all three of the Lease's lane ref, holder ref and generation. The
+`lease_bindings (lane_ref, holder_ref, generation, expires_at, binding_json)`,
+read by joining on all four of the Lease's coordinates. The
 `leases` relation keeps its four columns, which every earlier ETHOS validates
 exactly and which every session on the host reads through one shared state
 file; a fifth column would make those releases refuse every Lease until they
 upgraded. A generation that a release without this table mints, renews or moves
-reads as unbound, because no row names its new holder and generation together;
-every mint replaces the lane's row in the same transaction, and a revoke, a
-rename or a rebuilt Lease relation removes it, so a row left behind by an
-earlier release never attaches to a later Lease. Alternative rejected: an added
+reads as unbound, because no row names its new coordinates; every mint
+replaces the lane's row in the same transaction, and a revoke, a rename or a
+rebuilt Lease relation removes it, so a row left behind by an earlier release
+never attaches to a later Lease. The expiry is part of the key because an
+earlier release that revokes a Lease and mints the lane again can repeat its
+holder and generation, while the expiry carries the mint's clock time to the
+microsecond. A row whose binding cannot be read as one reads as unbound: the
+Lease's own coordinates still decide its state, and a binding that names no
+session admits nobody, so a damaged row costs its holder a rebind, never a lane
+that cannot be read. Alternative rejected: an added
 column on `leases` (proved on a copy of this host's state on 2026-12-13 to break
 the installed release for five other lanes).
 
 ### D3 — One admission function for every lane write
 
-`work_lane_transition_gaps`, the lease operations, reacquire, takeover,
-`landing` and `merge` call one `holder_gaps(lease, identity)`. It returns
+`work_lane_transition_gaps`, the current-authority projection, `lane start`,
+the change overlay, role rename, the lease operations, reacquire, takeover,
+rebind, handoff export and import, retirement, the accepted release and the Git
+effect admission call one `holder_gaps(lease, identity)`; `landing`, `merge` and
+the proof issuer reach it through the current authority. It returns
 `lease_holder_mismatch:<branch>` when the declared label is not the holder's
 (replacing `lease_actor_mismatch`), `lease_binding_missing:<branch>` when the
 Lease carries no binding, and `lease_binding_mismatch:<branch>` when the
 binding names another session; a refusal carries every gap that applies, and
-each handler passes them all on. The recovery field names the handoff to the
-caller for a label mismatch, the rebind preview for a missing binding, and the
-lane's status for a binding of another session, whose only recovery is an
-authorized takeover. The MCP server's self-actor guard (`surface/mcp/server.py`)
+each handler passes them all on, not the first. One function names the
+recovery for every surface that refuses: a label that names another holder is
+that holder's handoff; a binding of another session is a takeover, which only
+an accepted authorization admits; a missing binding is the rebind preview when
+the Lease's label names the caller's own session, and a takeover otherwise,
+because a rebind admits nobody else (D5). Where the platform's process table
+cannot be read at all, a bound Lease is refused
+(`lease_identity_unavailable:<branch>`) rather than decided on its label, so a
+reader failure never weakens a binding. The MCP server's self-actor guard
+(`surface/mcp/server.py`)
 uses the same resolver so a long-lived MCP process does not re-admit a changed
 caller. `lane start` decides the same gaps before its preview and before it
 creates any ref, Lease or worktree.
@@ -145,6 +166,16 @@ proof or a landing chain launched as a launchd job outlives the session's
 process tree), runtimes without a declared marker such as Codex, and a process
 that left its lineage on purpose, which Non-Goals already exclude.
 
+| Runtime  | Session marker                | A caller below it            |
+| -------- | ----------------------------- | ---------------------------- |
+| `claude` | `CLAUDE_CODE_HOST_SESSION_ID` | derived: that session        |
+| `codex`  | none declared                 | declared: the walk ends here |
+
+A runtime joins the table by naming its marker; until then it ends the walk,
+because the next runtime above it is another session's. Where no table can be
+read, a Lease that records a binding is refused (D3); a platform without a
+reader mints no binding, so its own Leases keep the declared comparison.
+
 Refusing those callers against a bound Lease was rejected: the proof issuer
 (`mutation/proof.py`) and the landing admission run the same holder check, so
 every detached proof and landing of a bound lane would be refused, and the only
@@ -162,17 +193,24 @@ it joins at `holder_gaps` and `minted_binding` and changes no other caller.
   or a takeover, and the refusal names it. The anchor's pid and start time are
   evidence in the binding and are re-checked only by the long-lived MCP
   process.
-- [Reading `ps eww`/`/proc` env of an ancestor could leak a secret into
-  diagnostics] → the resolver reads only the whitelisted session-marker
-  variables and never copies the environment into output; evidence fields are
-  the id, pid and start time only.
+- [Reading an ancestor's environment could leak a secret into diagnostics] →
+  the table read carries no environment; the environment is read only for the
+  declared runtime ancestors the walk reaches, the resolver keeps the marker
+  variable alone and never copies the environment into output, and evidence
+  fields are the id, pid and start time only.
+- [Every process below one session acts as that session] → subagents,
+  background jobs and a `claude` CLI started from the session's shell inherit
+  the marker the session's host set, unless their own host replaces it, so
+  they write that session's lanes. The Change separates sessions from one
+  another, not the workers inside one.
 - [A harness upgrade renames its marker variable] → the marker set is one
   declared table with its reader. Until it is updated, that runtime's sessions
   are admitted on the declared basis (D6) and every decision reports
   `identity basis: declared`, so the lapse is visible rather than silent; a
   Lease they mint in that window is unbound.
-- [Each derivation reads the whole process table] → about 0.077 s per call
-  with 1,189 processes on this host (2026-12-13); a command derives a few
+- [Each derivation reads the whole process table] → about 0.050 s per call,
+  the environment read of one runtime ancestor included (median of ten reads
+  with 1,225 processes on this host, 2026-12-13); a command derives a few
   times, and the long-lived MCP process derives once and re-reads only its
   anchor.
 - [A decision reads the lineage twice: once to admit, once to report its
@@ -180,7 +218,7 @@ it joins at `holder_gaps` and `minted_binding` and changes no other caller.
   when an ancestor exits and the process is re-parented. In that window the
   report can say `declared` for an admission that compared the binding; the
   admission itself is never weaker than either read, so the cost of one more
-  0.077 s read was not paid to close it.
+  0.050 s read was not paid to close it.
 - [Legacy leases block work until rebound] → the refusal is one command for the
   holder, and the migration runs on this host's lanes first.
 

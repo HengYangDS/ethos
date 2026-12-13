@@ -20,6 +20,7 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.proof.plan import PROOF_PREDICATES
 from tests.support.governed_repository import git
+from tests.support.lifecycle_cases import observe_session
 from tests.unit.cli.land.publication.support import apply_receipt
 from tests.unit.cli.land.publication.support import branch_publication
 from tests.unit.cli.land.publication.support import maintenance_release_fixture
@@ -84,8 +85,10 @@ def test_public_maintenance_release_preserves_shared_trains(
 
 
 @pytest.mark.parametrize("missing", ["proof", "lease", "renewed", "identity"])
-def test_maintenance_requires_current_proof_and_live_holder(tmp_path, missing):
+def test_maintenance_requires_current_proof_and_live_holder(tmp_path, monkeypatch, missing):
     """Historical acceptance cannot substitute for new-source proof or live coordination."""
+    # One session mints and releases, whatever lineage runs the suite.
+    observe_session(monkeypatch, "local_real")
     repo, main, base, head = maintenance_release_fixture(tmp_path)
     branch = git(repo, "branch", "--show-current")
     if missing == "proof":
@@ -130,13 +133,12 @@ def test_maintenance_requires_current_proof_and_live_holder(tmp_path, missing):
         blocked=True,
     )
     assert result["verdict"] == "block", result
-    assert result["required_gaps"] == [
-        {
-            "proof": "proof_not_proven",
-            "renewed": "proof_lease_generation_stale",
-            "identity": "release_maintenance_identity_transition",
-        }.get(missing, f"lease_holder_mismatch:{branch}")
-    ]
+    # A transfer names another holder and leaves the target's generation unbound: both refuse.
+    assert result["required_gaps"] == {
+        "proof": ["proof_not_proven"],
+        "renewed": ["proof_lease_generation_stale"],
+        "identity": ["release_maintenance_identity_transition"],
+    }.get(missing, [f"lease_holder_mismatch:{branch}", f"lease_binding_missing:{branch}"])
     assert git(repo, "show-ref") == refs
 
 

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
+from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 
@@ -186,4 +187,9 @@ def _verified_package(
     )
     monkeypatch.setattr(
         transfer.handoff_package, "verified_handoff_manifest", lambda **_kwargs: (manifest, [])
+    )
+    # The destination holds no Lease for the lane yet, as a first import finds it.
+    monkeypatch.setattr(transfer, "state_database", lambda _root: root / "state.sqlite")
+    monkeypatch.setattr(
+        transfer, "observe_lease", lambda _database, branch: LeaseObservation("missing", branch)
     )

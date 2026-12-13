@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 
-from ethos.adapters.store.state.schema import binding_table_exists
+from ethos.adapters.store.state.schema import binding_table_state
 from ethos.adapters.store.state.schema import read_only_state_uri
 from ethos.adapters.store.state.schema import validate_current_lease_schema
 from ethos.contracts.coordination import HolderBinding
@@ -179,6 +179,10 @@ _UNBOUND_SELECT = (
     "select leases.lane_ref, leases.holder_ref, leases.generation, leases.expires_at, null "
     "from leases"
 )
+_UNREADABLE_SELECT = (
+    "select leases.lane_ref, leases.holder_ref, leases.generation, leases.expires_at, 'unreadable' "
+    "from leases"
+)
 _BOUND_SELECT = (
     "select leases.lane_ref, leases.holder_ref, leases.generation, leases.expires_at, "
     "lease_bindings.binding_json from leases "
@@ -190,5 +194,13 @@ _BOUND_SELECT = (
 
 
 def _lease_select(connection: sqlite3.Connection) -> str:
-    """Select each Lease with the binding recorded for its exact holder and generation, if any."""
-    return _BOUND_SELECT if binding_table_exists(connection) else _UNBOUND_SELECT
+    """Select each Lease with the binding recorded for its exact holder and generation, if any.
+
+    A table of another shape reads as a binding this release cannot parse, so the observation
+    marks it unreadable instead of unbound and the holder check refuses a caller that cannot
+    show the binding the Lane records.
+    """
+    state = binding_table_state(connection)
+    if state == "readable":
+        return _BOUND_SELECT
+    return _UNREADABLE_SELECT if state == "unreadable" else _UNBOUND_SELECT

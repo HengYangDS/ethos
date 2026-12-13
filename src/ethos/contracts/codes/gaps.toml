@@ -720,7 +720,6 @@ lease_takeover_authorization_stale = { owner = "adapters.mutation" }
 lease_takeover_authorization_subject_drift = { owner = "adapters.mutation" }
 lease_takeover_authorization_unaccepted = { owner = "adapters.mutation" }
 lease_takeover_generation_drift = { owner = "adapters.mutation" }
-lease_takeover_lease_unknown = { owner = "adapters.mutation" }
 lease_unknown = { owner = "adapters.store", detail = "the value that follows the colon" }
 legacy_role_ref_protected = { owner = "adapters.admission" }
 legacy_role_rename_history_unshared = { owner = "adapters.mutation", detail = "the value that follows the colon" }

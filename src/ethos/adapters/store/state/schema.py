@@ -123,23 +123,28 @@ def initialize_state_connection(connection: sqlite3.Connection) -> None:
     connection.execute(BINDING_SCHEMA)
 
 
-def binding_table_exists(connection: sqlite3.Connection) -> bool:
-    """Return whether a binding table this release can read exists; a reader never creates one.
-
-    A table of another shape names no session a reader can compare, so it is read as no binding
-    table at all: a derived caller is refused on the binding it cannot show (`lease_binding_missing`)
-    and the session its label names rebinds it, where refusing every read of the Lane would leave
-    the lane with no recovery at all.
-    """
+def binding_table_state(connection: sqlite3.Connection) -> str:
+    """Classify the binding table as absent, readable, or present in another shape."""
     found = connection.execute(
         "select 1 from sqlite_master where type = 'table' and name = 'lease_bindings'"
     ).fetchone()
     if found is None:
-        return False
+        return "absent"
     columns = tuple(
         str(item[1]) for item in connection.execute("pragma table_info(lease_bindings)")
     )
-    return columns == _BINDING_COLUMNS
+    return "readable" if columns == _BINDING_COLUMNS else "unreadable"
+
+
+def binding_table_exists(connection: sqlite3.Connection) -> bool:
+    """Return whether a binding table this release can read exists; a reader never creates one.
+
+    Absence and another shape are different facts. A table of another shape names no session a
+    reader can compare, but a row may still be there: `binding_table_state` reports it as
+    unreadable, so a read marks the Lease's binding unreadable instead of unbound, and the holder
+    check refuses a caller that cannot show the binding the Lane records.
+    """
+    return binding_table_state(connection) == "readable"
 
 
 def state_schema_state(connection: sqlite3.Connection) -> str:

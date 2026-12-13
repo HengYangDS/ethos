@@ -149,15 +149,16 @@ def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
         authorization = Attestation.model_validate_json(
             request.authorization.read_text(encoding="utf-8")
         )
-    except OSError, ValueError:
+    except (OSError, ValueError) as error:
         # A path this caller cannot read or parse is a refusal, not an exception at the command
-        # boundary: the gap names the authorization, so the caller knows what to supply.
+        # boundary: the gap names the authorization, and the diagnostic keeps its cause.
         refusal = {
             "verdict": "block",
             "state": "blocked",
             "branch": str(request.branch or ""),
             "lease": {},
             "required_gaps": ["lease_takeover_authorization_unaccepted"],
+            "diagnostics": [{"kind": "authorization_unreadable", "message": str(error)[:240]}],
         }
         return lease_result("lane lease takeover", refusal)
     fields = request.model_dump(exclude={"authorization"})

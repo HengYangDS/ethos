@@ -133,6 +133,79 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
     assert selected is commitment
 
 
+@pytest.mark.parametrize(
+    ("lease", "expected"),
+    [
+        ({}, None),
+        ({"lease_state": "missing"}, None),
+        ({"lease_state": "unknown"}, None),
+        (
+            {
+                "lease_state": "expired",
+                "lane_ref": "work/change",
+                "holder_ref": "agent:test",
+                "generation": 1,
+                "expires_at": "2026-12-31T00:00:00+00:00",
+            },
+            "expired",
+        ),
+        (
+            {
+                "lease_state": "valid",
+                "lane_ref": "work/change",
+                "holder_ref": "agent:test",
+                "generation": 1,
+                "expires_at": "2026-12-31T00:00:00+00:00",
+            },
+            "valid",
+        ),
+    ],
+)
+def test_archive_plan_binds_the_generation_only_for_a_compared_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lease: dict[str, object], expected: str | None
+) -> None:
+    """A missing or unknown Lease keeps its own admission gap instead of naming a valid one."""
+    captured: dict[str, object] = {}
+
+    def selected(
+        _root: Path, commitment: object, _effect: object, **kwargs: dict[str, object]
+    ) -> object:
+        captured.update(kwargs["values"])
+        return commitment
+
+    commitment = commitment_fixture(id="change:change")
+    monkeypatch.setattr(
+        archive_effect,
+        "git_stdout",
+        lambda _root, command, *_args: (
+            "a" * 40 if command == "rev-parse" else "openspec/changes/archive/change"
+        ),
+    )
+    monkeypatch.setattr(archive_effect, "current_tree", lambda *_args: "c" * 40)
+    monkeypatch.setattr(
+        archive_effect,
+        "archive_postimage_scope_report",
+        lambda *_args, **_kwargs: {
+            "verdict": "pass",
+            "archive_path": "openspec/changes/archive/change",
+        },
+    )
+    monkeypatch.setattr(archive_effect, "compile_observed_git_effect", selected)
+
+    archive_effect.compile_archive_plan(
+        tmp_path,
+        branch="work/change",
+        change="change",
+        previous_head="a" * 40,
+        head="b" * 40,
+        lease=lease,
+        commitment=commitment,
+    )
+
+    assert captured.get("lease_generation_state") == expected
+    assert ("lease_generation" in captured) is (expected is not None)
+
+
 def test_archive_effect_owns_postimage_commit_and_reuses_resolved_intent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

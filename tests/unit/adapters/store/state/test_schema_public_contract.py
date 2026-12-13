@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.store.state.lease.projection as lease_projection
 import ethos.adapters.store.state.schema as schema
 
 if TYPE_CHECKING:
@@ -230,15 +231,24 @@ def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
         assert schema.binding_table_exists(connection) is False
 
 
-def test_a_binding_table_of_another_shape_names_no_session(tmp_path: Path) -> None:
-    """A binding table this release cannot read is read as no table, not crashed on at a read."""
+def test_a_binding_table_of_another_shape_reads_as_unreadable_not_unbound(tmp_path: Path) -> None:
+    """A table this release cannot read names no session, and the row it holds stays visible."""
     database = tmp_path / "state.sqlite"
     with closing(_canonical_connection(database)) as connection:
         connection.execute("drop table lease_bindings")
         connection.execute("create table lease_bindings (lane_ref text primary key)")
+        connection.execute(
+            "insert into leases (lane_ref, holder_ref, generation, expires_at) values (?, ?, ?, ?)",
+            ("work/example", "agent:test:case:source", 1, "2026-12-31T00:00:00+00:00"),
+        )
         connection.commit()
 
+        assert schema.binding_table_state(connection) == "unreadable"
         assert schema.binding_table_exists(connection) is False
+
+    (observation,) = lease_projection.lease_observations(database)
+    assert observation.binding_unreadable is True
+    assert observation.record()["holder_binding_unreadable"] is True
 
 
 def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path) -> None:

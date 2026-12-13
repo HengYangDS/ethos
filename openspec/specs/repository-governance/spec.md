@@ -2718,16 +2718,27 @@ ruling. Its semantic topic MAY change with repaired links.
 - **WHEN** the Docs Registry reads a `role: decision` document under any selected root
 - **THEN** its filename, `decision_id`, and sole document-level title identify the same positive
   ruling
-- **AND** `decision_status: accepted` and `state: canonical` distinguish decision disposition from
-  document classification without claiming implementation acceptance or authority
+- **AND** `decision_status` and `state: canonical` distinguish decision disposition from document
+  classification without claiming implementation acceptance or authority
 - **AND** malformed metadata, duplicate identities and contradictory carriers block without mutating
   source
 
+#### Scenario: A record carries one of the four statuses
+
+- **WHEN** the Docs Registry reads a decision record's `decision_status`
+- **THEN** it admits the statuses that the documentation paradigm declares: `accepted` and
+  `rejected`, which are in force, and `superseded` and `deprecated`, which no longer govern
+- **AND** a `superseded` record names its successor in `superseded_by`, and a record without it
+  blocks
+- **AND** any other status blocks, and `state` is `canonical` whatever the status
+
 #### Scenario: Rationale remains distinct from an execution procedure
 
-- **WHEN** a decision record is validated through the shared native documentation owner
+- **WHEN** a decision record in force is validated through the shared native documentation owner
 - **THEN** its only sections are Context, Decision, Alternatives Rejected, Consequences and
   Boundary, and Evidence and Revisit, in that order, each with readable rationale
+- **AND** a record that no longer governs keeps the sections it was written in, while its title,
+  identity and freedom from execution content are still checked
 - **AND** ordinary prose, rationale lists, quotations, tables, bare paths and evidence links remain
   valid
 - **AND** task progress, code blocks, extra HTML, nested or extra headings and executable procedures

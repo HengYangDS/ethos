@@ -278,6 +278,12 @@ it joins at `holder_gaps` and `minted_binding` and changes no other caller.
    notes, `lease-actor-must-be-own-session`) update their instruction to derive
    or to use handoff.
 
+The Change's own tests took the suite past the total-test ceiling of the
+day. DR-0043 (`docs/decisions/dr-0043-test-budget-step-125.md`) records
+what followed — the cut of this Change's own redundant tests and then the
+ceiling's one step, to 125,000 line-equivalents — and the Change
+`test-budget-step-125` carried that step.
+
 ## Open Questions
 
 None that would change the specs or task order. The exact Windows mechanism,

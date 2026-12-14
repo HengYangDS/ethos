@@ -114,6 +114,14 @@ def test_an_anchor_is_told_apart_from_a_read_that_failed(tmp_path, monkeypatch) 
     (tmp_path / "500" / "comm").write_text("short\n", encoding="utf-8")
     truncated = HolderIdentity("claude", "local_linux", 500, "50000")
     assert identity_anchor_state(truncated, proc_root=tmp_path) == ANCHOR_UNREADABLE
+    # A field the reader cannot parse is a read it cannot complete, not a missing process.
+    (tmp_path / "600").mkdir()
+    (tmp_path / "600" / "stat").write_text(
+        "600 (bad) S x 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20\n", encoding="utf-8"
+    )
+    (tmp_path / "600" / "comm").write_text("bad\n", encoding="utf-8")
+    malformed = HolderIdentity("claude", "local_linux", 600, "60000")
+    assert identity_anchor_state(malformed, proc_root=tmp_path) == ANCHOR_UNREADABLE
     declared = HolderIdentity()
     assert identity_anchor_state(declared, proc_root=tmp_path) == ANCHOR_ABSENT
     # A read that failed at bind is not a declared caller, so no anchor state admits it.
@@ -128,6 +136,10 @@ def test_an_anchor_is_told_apart_from_a_read_that_failed(tmp_path, monkeypatch) 
         (f"{_STARTED} codex\n", 0, ANCHOR_CHANGED),
         # `ps` ran and found no such pid: a dead anchor, which a restart repairs.
         ("", 1, ANCHOR_CHANGED),
+        # `ps` killed by a signal did not answer the question.
+        ("", -9, ANCHOR_UNREADABLE),
+        # A `ps` that failed for any other reason names no process either: the read failed.
+        ("", 2, ANCHOR_UNREADABLE),
         # `ps` ran and printed nothing for a pid it should have shown: the read failed.
         ("", 0, ANCHOR_UNREADABLE),
         (OSError("ps"), 0, ANCHOR_UNREADABLE),

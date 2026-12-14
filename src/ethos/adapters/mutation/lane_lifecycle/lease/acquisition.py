@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from ethos.adapters.holder_identity import declared_identity
+from ethos.adapters.holder_identity import holder_identity
 from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
@@ -187,7 +188,10 @@ def reacquire_lease(
         observed = observe_lease(database, coordinates["branch"])
         existing = observed.record()
         try:
-            binding = minted_binding()
+            # One read of the process table answers both questions: which binding this mint can
+            # record, and whether it is the declared basis. Two reads could disagree, and a
+            # disagreement would recognise a generation the caller cannot prove.
+            identity = holder_identity()
         except (OSError, ValueError) as error:
             # A caller whose identity cannot be read or validated is a refusal with its
             # registered gap and diagnostic, never the raw error at the command boundary.
@@ -203,10 +207,11 @@ def reacquire_lease(
                 holder_ref=holder_ref,
                 diagnostics=[identity_unreadable_diagnostic(error)],
             )
+        binding = minted_binding(identity=identity)
         minted = expected_lease.model_copy(update={"holder_binding": binding})
         # A mint that binds nothing is either the declared basis or a read that failed; only the
         # first may recognise a stored bound generation.
-        declared = declared_identity()
+        declared = declared_identity(identity=identity)
         # The preview recognises a generation exactly as the apply will, its session included.
         _require_reacquire(
             condition=not (gap := recognition_gap(observed, minted, declared=declared)), gap=gap

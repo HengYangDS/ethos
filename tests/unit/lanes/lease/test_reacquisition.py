@@ -60,7 +60,7 @@ def _reacquire_arguments(planned):
 def test_reacquire_records_the_minted_binding(tmp_path, monkeypatch):
     repo, target = _unleased_dirty_lane(tmp_path)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: BINDING)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda **_options: BINDING)
     planned = _reacquire(repo, target)
     applied = _reacquire(repo, target, **_reacquire_arguments(planned))
     observed = lease_projection.observe_lease(state_database(repo), "work/retained")
@@ -69,7 +69,7 @@ def test_reacquire_records_the_minted_binding(tmp_path, monkeypatch):
     assert observed.lease.holder_binding == BINDING
     # Another session presenting the same coordinates is refused and told to take the lane over.
     other = BINDING.model_copy(update={"session_id": "local_other"})
-    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: other)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda **_options: other)
     refused = _reacquire(repo, target, **_reacquire_arguments(planned))
     assert refused["required_gaps"] == ["lease_binding_mismatch:work/retained"]
     assert refused["next_action"] == TAKEOVER_STEP
@@ -79,13 +79,13 @@ def test_reacquire_recognizes_the_same_session_under_a_new_process(tmp_path, mon
     """A restarted session reacquires its own generation: the pid and start are not identity."""
     repo, target = _unleased_dirty_lane(tmp_path)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: BINDING)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda **_options: BINDING)
     planned = _reacquire(repo, target)
     _reacquire(repo, target, **_reacquire_arguments(planned))
     restarted = BINDING.model_copy(
         update={"control_pid": 5252, "control_started_at": "Fri Dec 12 01:02:03 2026"}
     )
-    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: restarted)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda **_options: restarted)
     recognized = _reacquire(repo, target, **_reacquire_arguments(planned))
     assert recognized["state"] == "recognized"
     assert recognized["lease"]["holder_ref"] == TARGET

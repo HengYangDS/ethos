@@ -61,14 +61,15 @@ def test_bound_tools_reject_spoofing_and_preserve_results(tmp_path, monkeypatch)
                 assert tool.input_schema["additionalProperties"] is False
                 assert not {"root", "actor"} & tool.input_schema.get("properties", {}).keys()
                 assert tool.output_schema["type"] == "object"
-            # A rejected call leaves the whole tree as it was; an empty `.ethos` check alone would
-            # also pass for an admitted preview, which writes nothing either.
-            before = sorted(path.relative_to(root).as_posix() for path in root.rglob("*"))
+            # A rejected call leaves every file as it was, checked after each call so a write
+            # that a later step removes cannot hide inside the batch.
             for arguments in ({"root": str(tmp_path)}, {"actor": "other"}, {"apply": "true"}):
                 for name in ("adopt", "land", "publish"):
+                    before = sorted(path.relative_to(root).as_posix() for path in root.rglob("*"))
                     result = await client.call_tool(name, arguments, raise_on_error=False)
                     assert result.is_error
-            assert sorted(path.relative_to(root).as_posix() for path in root.rglob("*")) == before
+                    after = sorted(path.relative_to(root).as_posix() for path in root.rglob("*"))
+                    assert after == before
             observed = await client.call_tool("adopt")
             assert observed.structured_content == with_runtime(adopt_repository(root)).to_dict()
             evolution = await client.call_tool(
@@ -153,6 +154,8 @@ def test_bound_tools_name_an_unreadable_anchor_without_prescribing_a_restart(tmp
             assert rejected.is_error
             assert "identity unreadable" in str(rejected.content)
             assert "restart does not change" in str(rejected.content)
+            # A refusal is answered before dispatch, so it creates nothing either.
+            assert not (root / ".ethos").exists()
 
     asyncio.run(exercise())
 

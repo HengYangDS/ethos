@@ -196,6 +196,7 @@ def test_state_transition_projects_the_exact_previous_lease_relation(tmp_path: P
             "after": "current",
             "state": "migrated",
             "row_count": 1,
+            "bindings_dropped": 0,
         }
         assert connection.execute(
             "select lane_ref, holder_ref, generation, expires_at from leases"
@@ -227,6 +228,7 @@ def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
             "after": "current",
             "state": "reset",
             "row_count": 0,
+            "bindings_dropped": 0,
         }
         assert connection.execute("select * from leases").fetchall() == []
         # A rebuilt relation keeps no binding a later Lease of the same lane could inherit.

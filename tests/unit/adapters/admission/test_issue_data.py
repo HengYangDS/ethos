@@ -62,27 +62,34 @@ def _both(repo: Path, ref: str, pushed: str, peer_head: str = ZERO, remote: str 
         repo, target_ref=ref, proposed_head=pushed, remote_head=peer_head, remote_name=remote
     )
     passed = pushed_report["verdict"] == "pass"
-    # Both entries build their report from the issue-data dict, so only `state` can differ; the
-    # rest are asserted as literals here, which is what a divergence would have to break.
-    assert (updated["verdict"], updated["required_gaps"]) == (
-        pushed_report["verdict"],
-        pushed_report["required_gaps"],
-    )
-    assert updated["state"] == ("observed" if passed else "blocked")
-    assert (pushed_report["ref_kind"], pushed_report["role"]) == ("issue_data", "issue_data")
     accepted = run_command(
         repo,
         ("git", "rev-parse", "--verify", "--quiet", "refs/heads/dev"),
         check=False,
         timeout=GIT_SECONDS,
     ).stdout.strip()
-    assert pushed_report["policy_ref"] == accepted
-    assert pushed_report["decision"] == (
+    decision = (
         {"action": "allow", "reason": "push_admitted"}
         if passed
         else {"action": "block", "reason": "issue_data_not_admitted"}
     )
-    assert pushed_report["state"] == ("admitted" if passed else "blocked")
+    for entry in (pushed_report, updated):
+        expected_state = (
+            ("admitted" if passed else "blocked")
+            if entry is pushed_report
+            else ("observed" if passed else "blocked")
+        )
+        assert (entry["verdict"], entry["ref_kind"], entry["role"]) == (
+            pushed_report["verdict"],
+            "issue_data",
+            "issue_data",
+        )
+        assert (entry["policy_ref"], entry["decision"], entry["state"]) == (
+            accepted,
+            decision,
+            expected_state,
+        )
+    assert updated["required_gaps"] == pushed_report["required_gaps"]
     return pushed_report
 
 

@@ -710,6 +710,11 @@ github: {
 			"timeout-minutes": timeoutMinutes.publication
 			needs:             "release-platforms"
 			if:                "${{ !cancelled() && \(releaseRun) }}"
+			// The environment binds the owner's approval before the first step (2026-12-14): the
+			// forge holds immutable releases and the `release` environment, whose only reviewer is
+			// the owner and whose branch policy admits `main` alone. This job is the only release
+			// job that writes, so it is the one gated.
+			environment: "release"
 			permissions: {
 				contents:     "write"
 				"id-token":   "write"

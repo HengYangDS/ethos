@@ -47,6 +47,17 @@ Non-goals: protecting the build or scan jobs; changing the release kit; any adop
   release with all assets in one command, which makes a partial release unlikely.
 - `can_admins_bypass: true` lets the owner bypass the review from the API → recorded, not changed;
   the review is a human step for the human who dispatches.
+- The approval now sits between the build legs' upload and its only reader. Those uploads carry
+  `retention-days: 14`, while a pending environment review can stay open for up to 30 days and does
+  not count against `timeout-minutes`. An approval that comes more than 14 days after the build
+  leaves `download-artifact` with nothing, and the assembler refuses for a missing platform: it
+  fails closed, and the run must be redispatched. Approve within 14 days of the dispatch, or
+  redispatch; a release is dispatched and approved while the owner is present, which keeps this a
+  bound and not a routine.
+- The approval is asked for only after the build legs passed (`needs.release-platforms.result ==
+  'success'` in the model's condition): the condition holds a status function, so the implicit
+  `success()` is dropped, and without the clause a failed leg would still send the owner a review
+  request for a publication that cannot succeed and would train the reviewer to approve red.
 
 ## Migration Plan
 

@@ -403,3 +403,43 @@ def test_linked_apply_preserves_order_receipt_and_exact_effect_result(
     mutation = report["mutation"]
     assert isinstance(mutation, dict)
     assert mutation["decision"]["verdict"] == outcome["verdict"]
+
+
+def test_landed_root_form_projects_the_lane_linked_at_that_root(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _stub_retirement(
+        monkeypatch,
+        worktrees=[_worktree()],
+        lanes={SOURCE: _lane()},
+        current_branch=SOURCE,
+    )
+
+    root_form = retire_linked_work_lane(
+        root=tmp_path, mode="landed", request=LinkedRetirementRequest()
+    )
+    branch_form = retire_linked_work_lane(
+        root=tmp_path,
+        mode="landed",
+        request=LinkedRetirementRequest(branch=SOURCE, expect_head=SOURCE_HEAD),
+    )
+
+    assert root_form["branch"] == SOURCE
+    assert root_form["required_gaps"] == branch_form["required_gaps"] == []
+    assert root_form["next_action"] == branch_form["next_action"]
+    assert "--branch work/source" in str(root_form["next_action"])
+
+
+def test_landed_root_form_at_a_root_without_a_lane_still_requires_a_branch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _stub_retirement(monkeypatch, worktrees=[], lanes={})
+
+    report = retire_linked_work_lane(
+        root=tmp_path,
+        mode="landed",
+        request=LinkedRetirementRequest(expect_head=SOURCE_HEAD, authorize=True, apply=True),
+    )
+
+    assert "retire_branch_required" in report["required_gaps"]
+    assert report["branch"] == ""

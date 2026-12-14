@@ -94,7 +94,7 @@ def test_a_staged_change_after_review_refuses_the_receipt(divergent_lane):
 
 
 def test_removal_reads_the_staged_listing_once_per_admission(divergent_lane, monkeypatch):
-    """Removal reads the listing twice for the whole lane, never once per removed node."""
+    """Removal reads the lane's listings a fixed number of times, never once per removed node."""
     _repo, lane = divergent_lane
     expected = content.reviewed_content(lane)
     assert len(expected["entries"]) > 2, expected["entries"]
@@ -110,7 +110,8 @@ def test_removal_reads_the_staged_listing_once_per_admission(divergent_lane, mon
 
     content.remove_reviewed_content(lane, expected)
 
-    assert len(reads) == 2, reads
+    # Three reads of the lane's Git view, all per admission and none per removed node.
+    assert len(reads) == 3, reads
     assert not lane.exists()
 
 

@@ -9,6 +9,7 @@ import tomli_w
 import ethos.adapters.admission.evidence.external as evidence
 import ethos.adapters.repo.status.workspace as workspace
 import ethos.application.land.closeout as closeout
+import ethos.application.land.continuation as continuation
 import ethos.application.land.operation as land_commands
 from ethos.adapters.admission.publication import push_admission_report
 from ethos.adapters.mutation.proof import proof_for_repository_transition
@@ -303,6 +304,29 @@ def test_status_plan_closeout_and_hook_share_exact_apply_command(
         "pass",
         [],
         expected,
+    )
+
+
+def test_closeout_from_a_lane_root_names_the_accepted_roots_own_coordinates(
+    tmp_path: Path,
+) -> None:
+    """A lane never answers with its own head: the preview names the accepted root it runs at."""
+    repo, candidate, accepted_head, candidate_head = _closeout_repo(tmp_path, changed=True)
+    payload = _closeout(candidate, expect_head=candidate_head)
+
+    assert payload["verdict"] == "block", payload
+    assert "accepted_root_required" in payload["required_gaps"], payload
+    assert payload["next_action"] == (
+        "ethos land --closeout "
+        f"--expect-head {accepted_head} --candidate-head {candidate_head} "
+        f"--root {repo.resolve().as_posix()} --json"
+    )
+    command = payload["data"]["closeout_bootstrap"]["command"]
+    assert f"--expect-head {accepted_head}" in command, command
+    assert command.endswith(f"--root {repo.resolve().as_posix()} --json"), command
+    assert (
+        continuation.accepted_root_heads(repo / "absent", closeout.load_branch_role_policy(repo))
+        is None
     )
 
 

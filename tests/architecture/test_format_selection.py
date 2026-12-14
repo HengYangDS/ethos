@@ -66,7 +66,9 @@ def test_format_selection_receipt_exposes_owner_for_every_tracked_file(carrier_r
 def test_current_openspec_markdown_has_generic_and_semantic_validation(carrier_report) -> None:
     assignments = {entry["path"]: entry for entry in carrier_report["assignments"]}
     selected = {"openspec/config.yaml", "openspec/specs/quality/spec.md"}
-    selected.update(path for path in assignments if Path(path).match("openspec/changes/*/tasks.md"))
+    selected.update(
+        path for path in assignments if Path(path).match("openspec/changes/*/.openspec.yaml")
+    )
     for relative in sorted(selected):
         assignment = assignments[relative]
         assert assignment["format_owner"] == "official-openspec"
@@ -77,6 +79,15 @@ def test_current_openspec_markdown_has_generic_and_semantic_validation(carrier_r
         assert assignment["validation_owner"] == "official-openspec"
         assert assignment["validation_command"] == "ethos prove --gate openspec --json"
         assert assignment["semantic_companions"]
+    authored = {path for path in assignments if Path(path).match("openspec/changes/*/tasks.md")}
+    assert authored
+    for relative in sorted(authored):
+        assignment = assignments[relative]
+        assert (assignment["format_owner"], assignment["mutation_policy"]) == (
+            "prettier",
+            "native-formatter",
+        )
+        assert assignment["validation_owner"] == "markdownlint-cli2"
 
 
 def test_immutable_markdown_is_linted_without_rewrite_authority(carrier_report) -> None:
@@ -158,11 +169,11 @@ def test_native_carriers_separate_canonicalization_from_validation(
         ),
         (
             "openspec/changes/x/specs/cap/rebuild.toml",
-            ("official-openspec", "official-owner-only", "official-openspec"),
+            ("taplo", "native-formatter", "taplo"),
         ),
         (
             "openspec/changes/x/notes/rebuild.toml",
-            ("official-openspec", "official-owner-only", "official-openspec"),
+            ("taplo", "native-formatter", "taplo"),
         ),
         (
             "openspec/changes/x/.openspec.yaml",
@@ -194,10 +205,9 @@ def test_prettier_inputs_are_the_carriers_it_is_declared_to_own() -> None:
     assert "docs/README.md" in selected
     assert ".config/checks/pre-commit/.pre-commit-config.yaml" in selected
     assert ".gitlab-ci.yml" not in selected
-    assert not {
-        path for path in selected if path.startswith(("openspec/specs/", "openspec/changes/"))
-    }
+    assert not {path for path in selected if path.startswith("openspec/specs/")}
     assert "openspec/config.yaml" not in selected
+    assert any(Path(path).match("openspec/changes/*/tasks.md") for path in selected)
     assert "src/ethos/adapters/openspec/batch.mjs" in selected
 
 

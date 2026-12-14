@@ -76,6 +76,43 @@ def retirement_target(
     return lanes, _with_archive_absorption(repo, lane, accepted_head) if lane else {}
 
 
+def lane_branch_at_root(
+    *,
+    repo: Path,
+    policy: BranchRolePolicy,
+    worktrees: list[dict[str, object]],
+) -> str:
+    """Return the Work Lane this root is, by its path else by the branch it has checked out.
+
+    The root form of `lane retire landed` is a projection of the lane linked at that root, so it
+    names the lane here once; the branch form and this one then share one verdict. A root that is
+    no lane — the accepted root, a detached worktree, a branch with no linked worktree — names none,
+    and the admission's own `retire_branch_required` still refuses its apply.
+    """
+    resolved = repo.resolve()
+    for row in worktrees:
+        path = str(row.get("path") or "")
+        if not path:
+            continue
+        try:
+            if Path(path).resolve() != resolved:
+                continue
+        except OSError:
+            continue
+        branch = str(row.get("branch") or "")
+        return (
+            branch if row.get("role") == ROLE_WORK_LANE and policy.is_topic_branch(branch) else ""
+        )
+    branch = (effects.output(repo, "symbolic-ref", "--short", "HEAD") or "").strip()
+    if not branch or not policy.is_topic_branch(branch):
+        return ""
+    linked = any(
+        str(row.get("branch") or "") == branch and row.get("role") == ROLE_WORK_LANE
+        for row in worktrees
+    )
+    return branch if linked else ""
+
+
 def _unbound_retirement_target(
     *,
     policy: BranchRolePolicy,

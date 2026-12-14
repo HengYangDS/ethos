@@ -62,10 +62,20 @@ def _both(repo: Path, ref: str, pushed: str, peer_head: str = ZERO, remote: str 
         repo, target_ref=ref, proposed_head=pushed, remote_head=peer_head, remote_name=remote
     )
     expected_state = "observed" if pushed_report["verdict"] == "pass" else "blocked"
-    assert (updated["verdict"], updated["required_gaps"], updated["state"]) == (
+    assert (
+        updated["verdict"],
+        updated["required_gaps"],
+        updated["state"],
+        updated["ref_kind"],
+        updated["policy_ref"],
+        updated["decision"],
+    ) == (
         pushed_report["verdict"],
         pushed_report["required_gaps"],
         expected_state,
+        pushed_report["ref_kind"],
+        pushed_report["policy_ref"],
+        pushed_report["decision"],
     )
     assert pushed_report["state"] == (
         "admitted" if pushed_report["verdict"] == "pass" else "blocked"
@@ -155,7 +165,7 @@ def test_a_clone_without_its_accepted_branch_refuses_issue_data(repo: Path) -> N
 
 
 def test_only_the_commits_a_push_adds_are_judged(repo: Path) -> None:
-    """A commit the peer already holds is not read again; a commit the push adds is."""
+    """A commit the peer's current value covers is not read; the shape walk starts after it."""
     held = _carrier(repo, {"ops": "{}", "README.md": "already on the peer"})
     assert _both(repo, BUG, _bug(repo, 2, held), held)["verdict"] == "pass"
 
@@ -174,14 +184,19 @@ def test_a_deletion_a_rewrite_and_an_undeclared_peer_are_refused(repo: Path) -> 
 
 @pytest.mark.parametrize("ref", ["refs/bugs/x", "refs/bugsy/x", "refs/notes/commits"])
 def test_a_malformed_issue_ref_stays_unknown(repo: Path, ref: str) -> None:
-    """A name outside the namespaces' exact form takes the ordinary refusal of an unknown ref."""
+    """A name outside the namespaces' exact form takes the ordinary refusal in both entries."""
+    pushed = _bug(repo, 1)
     report = push_admission_report(
-        root=repo, target_ref=ref, pushed_head=_bug(repo, 1), remote_head=ZERO, remote_name="gitlab"
+        root=repo, target_ref=ref, pushed_head=pushed, remote_head=ZERO, remote_name="gitlab"
     )
-    assert (report["verdict"], report["ref_kind"], report["role"]) == ("block", "unknown", "other")
-    assert f"publication_ref_unavailable:unknown:other:{ref}" in string_sequence(
-        report["required_gaps"]
+    updated = ref_update_admission_report(
+        repo, target_ref=ref, proposed_head=pushed, remote_head=ZERO, remote_name="gitlab"
     )
+    for entry in (report, updated):
+        assert (entry["verdict"], entry["ref_kind"], entry["role"]) == ("block", "unknown", "other")
+        gaps = string_sequence(entry["required_gaps"])
+        assert gaps
+        assert not any(gap.startswith("issue_data_") for gap in gaps), gaps
 
 
 def test_issue_data_that_names_a_protected_peer_is_refused_until_advertised(repo: Path) -> None:

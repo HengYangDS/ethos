@@ -26,6 +26,8 @@ if TYPE_CHECKING:
     from ethos.repository.paradigm.peer_identity import Feed
 
 Advertisement = Literal["network", "tracking"]
+# The advisory that says the trusted commit's profile cannot answer; the one owner of the name.
+MODE_UNREAD = "peer_identity_mode_unread"
 _ZERO = frozenset({"0" * 40, "0" * 64})
 _HUNK = re.compile(r"^@@+ (?:-\S+ )+\+(\d+)(?:,\d+)? @@")
 
@@ -38,7 +40,7 @@ def peer_identity_push_gaps(
         return [], []
     mode = mode_at(repo, trusted)
     if mode is None:
-        return [], ["peer_identity_mode_unread"]
+        return [], [MODE_UNREAD]
     if mode != "required":
         return [], []
     known = local_feed(repo)

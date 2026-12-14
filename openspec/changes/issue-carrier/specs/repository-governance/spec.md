@@ -17,9 +17,10 @@ publication SHALL never target or lease an issue-data ref.
 
 #### Scenario: A commit outside the carrier's shape is refused
 
-- **WHEN** a commit that such a push adds has a tree other than the carrier's: for an issue, blobs
-  `ops`, `version-<n>`, `edit-clock-<n>` and optionally `create-clock-<n>`, and at most an `extra`
-  tree of blobs; for an author, the one blob `version`
+- **WHEN** a commit that such a push adds has a tree other than the carrier's: for an issue, the
+  blobs `ops` and `version-<n>` and optionally `edit-clock-<n>` and `create-clock-<n>`, and at most
+  an `extra` tree of blobs; for an author, the one blob `version`; and a tree missing `ops` or
+  `version-<n>`, or an empty one, is outside it
 - **THEN** push admission SHALL refuse the update before any remote write, naming the ref and the
   commit
 
@@ -29,6 +30,8 @@ publication SHALL never target or lease an issue-data ref.
   of a protected peer in any of its blobs
 - **THEN** push admission SHALL refuse with the same `peer_identity_literal` gap that a branch push
   gets, read under the mode of the accepted branch's profile
+- **AND** when the accepted branch cannot be resolved, it SHALL refuse rather than pass, because
+  no mode can be read
 
 #### Scenario: A rewrite or a deletion of issue data is refused
 

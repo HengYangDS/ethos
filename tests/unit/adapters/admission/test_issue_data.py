@@ -13,6 +13,7 @@ from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_publication_topology
+from tests.support.governed_repository import write_test_profile
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
 
 if TYPE_CHECKING:
@@ -78,9 +79,7 @@ def repo(tmp_path: Path) -> Path:
     git(repo, "remote", "add", "github", str(tmp_path / "github.git"))
     git(repo, "config", "remote.gitlab.forgePrivate", "true")
     git(repo, "config", "--add", "remote.gitlab.forgeFormer", f"host={HOST}")
-    (repo / ".ethos").mkdir(exist_ok=True)
-    profile = 'profile_id = "issue-data"\n\n[peer_identity]\nmode = "required"\n'
-    (repo / ".ethos/profile.toml").write_text(profile, encoding="utf-8")
+    write_test_profile(repo, peer_identity={"mode": "required"})
     commit_fixture(repo, "declare the required peer identity mode")
     git(repo, "push", "-q", "--no-verify", "gitlab", "HEAD:refs/heads/dev")
     return repo
@@ -115,9 +114,20 @@ def test_carrier_data_passes_by_creation_and_fast_forward(repo: Path) -> None:
         (BUG, {"ops": "{}", "README.md": "other content"}),
         (BUG, {"ops": "{}", "docs": {"page": "other content"}}),
         (BUG, {"ops": "{}", "extra": {"nested": {"file0": "x"}}}),
+        (BUG, {"edit-clock-1": "1"}),
+        (BUG, {"ops": "{}", "create-clock-1": "1"}),
         (AUTHOR, {"version": "{}", "ops": "{}"}),
+        (AUTHOR, {}),
     ],
-    ids=["stray-blob", "other-tree", "extra-holds-a-tree", "author-with-ops"],
+    ids=[
+        "stray-blob",
+        "other-tree",
+        "extra-holds-a-tree",
+        "no-ops",
+        "no-version",
+        "author-with-ops",
+        "empty-tree",
+    ],
 )
 def test_a_commit_outside_the_carriers_shape_is_refused(
     repo: Path, ref: str, entries: Tree
@@ -127,6 +137,14 @@ def test_a_commit_outside_the_carriers_shape_is_refused(
     report = _both(repo, ref, pushed)
     assert report["required_gaps"] == [f"issue_data_shape_refused:{ref}:{pushed}"]
     assert report["decision"] == {"action": "block", "reason": "issue_data_not_admitted"}
+
+
+def test_a_clone_without_its_accepted_branch_refuses_issue_data(repo: Path) -> None:
+    """The mode is read at the accepted branch; without one the push is refused, never passed."""
+    pushed = _bug(repo, 1)
+    git(repo, "checkout", "--detach")
+    git(repo, "branch", "-D", "dev")
+    assert _both(repo, BUG, pushed)["required_gaps"] == [f"issue_data_policy_unread:{BUG}"]
 
 
 def test_only_the_commits_a_push_adds_are_judged(repo: Path) -> None:

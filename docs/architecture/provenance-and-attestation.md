@@ -23,7 +23,8 @@ digest, effect digest, and verifier boundary. It does not establish a release.
 The canonical record is selected through `refs/ethos/attestations-set`; local
 command output is a projection, not a second proof selector. What such proof can claim belongs
 to the Product Design Contract's
-[Evidence Planes And Completion Claims](product-design-contract.md#evidence-planes-and-completion-claims).
+[Evidence Planes And Completion
+Claims](../governance/product-design-contract.md#evidence-planes-and-completion-claims).
 
 ## Release Artifacts
 

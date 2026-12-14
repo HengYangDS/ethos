@@ -157,4 +157,4 @@ ownership changes.
 
 Tool caches belong under ignored runtime locations. Evidence becomes durable only
 as an Attestation that its command owner records in `refs/ethos/attestations-set`
-(see [Proof Recording](generated-artifact-topology.md#proof-recording)).
+(see [Proof Recording](../reference/generated-artifact-topology.md#proof-recording)).

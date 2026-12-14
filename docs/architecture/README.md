@@ -25,8 +25,11 @@ See also: [Documentation Root](../README.md),
 
 - [Runner and mutation](runner-and-mutation.md), [transition plan](transition-plan.md), and [local state](local-state.md): intent-to-effect boundaries and recovery.
 - [Gate runner](gate-runner.md): how one quality decision reaches execution.
+- [Provenance and attestation](provenance-and-attestation.md): what evidence an Attestation carries.
+- [Learning and change relations](learning-relations.md): how learning survives session loss.
 
 ## Derived Structures
 
-- [Declarative governance compiler](declarative-governance-compiler.md) and [generated artifact topology](generated-artifact-topology.md): which declarations own projections.
+- [Declarative governance compiler](declarative-governance-compiler.md) and [generated artifact
+  topology](../reference/generated-artifact-topology.md): which declarations own projections.
 - [Schema validation](schema-validation.md): where structural contracts are checked.

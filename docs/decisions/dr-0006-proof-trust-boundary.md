@@ -15,7 +15,7 @@ Purpose: preserve why exact local proof and independent anti-forgery assurance
 are separate evidence planes rather than stronger names for the same claim.
 
 See also: [Documentation Root](../README.md),
-[Provenance And Attestation](../governance/provenance-and-attestation.md), and
+[Provenance And Attestation](../architecture/provenance-and-attestation.md), and
 [Independent Verification](../guides/independent-verification.md).
 
 ## Context
@@ -65,7 +65,7 @@ independent evidence fails only the action that selected that proof plane.
 
 ## Evidence and Revisit
 
-- [Provenance And Attestation](../governance/provenance-and-attestation.md)
+- [Provenance And Attestation](../architecture/provenance-and-attestation.md)
   defines the current Attestation and proof-plane contract.
 - `src/ethos/adapters/admission/evidence/external.py` admits independently
   produced receipts without treating them as local mutation authority.

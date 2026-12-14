@@ -59,8 +59,8 @@ Lease renewal or the Change's archive as its next action.
 ## Lane Footprint
 
 An executed proof observes its lane before its first gate and after its last, and reports the
-difference as `data.footprint`: for the evidence and artifact homes of the
-[artifact topology](generated-artifact-topology.md) the files and bytes that appeared or changed,
+difference as `data.footprint`: for the evidence and artifact homes of the [artifact
+topology](../reference/generated-artifact-topology.md) the files and bytes that appeared or changed,
 the new names directly under the work home, and each new nontracked root of Git's listing. The
 report is empty when nothing appeared. A path of those homes that cannot be read is counted as
 `unread`, so a reading that is not whole never says that nothing appeared. It decides nothing: no

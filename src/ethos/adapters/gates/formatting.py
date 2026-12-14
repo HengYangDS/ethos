@@ -144,14 +144,20 @@ def _other_owner_refusal(root: Path, relative: str) -> ValueError:
 
     A requested path whose suffix no native formatter takes still has a declared owner in most
     cases; the refusal then carries that owner and its check, exactly as `_selected_files`
-    reports one. A path no declaration selects keeps the bare refusal (D-4).
+    reports one. A path this gate would format but a review excluded (vendored, generated,
+    captured) keeps the bare refusal: naming its formatter would send the caller back to the
+    command that just refused it (D-4).
     """
     try:
         assignments = format_ownership(root, (relative,)).get("assignments", [])
     except OSError, ValueError:
         assignments = []
     for item in assignments:
-        if item.get("path") == relative and item.get("format_owner"):
+        if (
+            item.get("path") == relative
+            and item.get("format_owner")
+            and item.get("mutation_policy") not in _FORMATTED
+        ):
             return OtherOwnerError(
                 relative,
                 format_owner=str(item["format_owner"]),

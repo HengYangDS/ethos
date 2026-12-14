@@ -72,9 +72,9 @@ def test_current_openspec_markdown_has_generic_and_semantic_validation(carrier_r
     for relative in sorted(selected):
         assignment = assignments[relative]
         assert assignment["format_owner"] == "official-openspec"
-        assert assignment["format_check"] == (
-            "uv run --frozen --offline python -m nox -s format_check"
-        )
+        # The carrier's own check: `nox -s format_check` runs this gate again, and with no
+        # requested path the gate skips an `official-owner-only` item.
+        assert assignment["format_check"] == "ethos prove --gate openspec --json"
         assert assignment["mutation_policy"] == "official-owner-only"
         assert assignment["validation_owner"] == "official-openspec"
         assert assignment["validation_command"] == "ethos prove --gate openspec --json"

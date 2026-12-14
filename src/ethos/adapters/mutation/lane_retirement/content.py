@@ -193,7 +193,9 @@ def _snapshot(root: Path) -> dict[str, object]:
                         or not _under_ignored_directory(parent, ignored)
                         or (
                             record["kind"] == "file"
-                            and _this_repository_gitfile(root, Path(parent) / name)
+                            # `parent` is relative to the walked root, not to the process
+                            # working directory, so the gitfile is anchored at `root`.
+                            and _this_repository_gitfile(root, root / parent / name)
                         )
                     ):
                         refuse("retirement_nested_repository")

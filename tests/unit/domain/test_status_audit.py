@@ -293,7 +293,9 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     page.write_text(text, encoding="utf-8")
     commit_fixture(repo, "docs: add a long reference page")
 
-    unmarked = status.audit_for_root(repo)["docs"]["required_gaps"]
+    unmarked_docs = status.audit_for_root(repo)["docs"]
+    assert isinstance(unmarked_docs, dict)
+    unmarked = unmarked_docs["required_gaps"]
     assert isinstance(unmarked, list)
     length_gap = next(
         gap for gap in unmarked if gap.startswith("docs_length_exceeded:docs/reference/page.md:")
@@ -304,7 +306,9 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     )
     commit_fixture(repo, "docs: mark the reference page generated")
 
-    marked = status.audit_for_root(repo)["docs"]["required_gaps"]
+    marked_docs = status.audit_for_root(repo)["docs"]
+    assert isinstance(marked_docs, dict)
+    marked = marked_docs["required_gaps"]
     assert isinstance(marked, list)
     assert {gap for gap in unmarked if gap not in marked} == {length_gap}
     assert {gap for gap in marked if gap not in unmarked} == set()

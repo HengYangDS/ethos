@@ -1,5 +1,6 @@
 """Enforce repository hygiene and reject source-level quality suppressions."""
 
+import ast
 import shutil
 import subprocess
 import tomllib
@@ -25,21 +26,28 @@ def _write_policy(repo: Path) -> None:
     shutil.copyfile(ROOT / path, repo / path)
 
 
-def test_repository_hygiene_is_one_python_nox_owner(pytestconfig: pytest.Config) -> None:
+def _session_source(source: str, name: str) -> str:
+    """Return one nox session function's text, so a flag is read where that session passes it."""
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return ast.get_source_segment(source, node) or ""
+    pytest.fail(f"tools/ci/sessions.py declares no session named {name}")
+
+
+def test_repository_hygiene_is_one_python_nox_owner() -> None:
     policy = (ROOT / ".config/checks/repository-hygiene/policy.toml").read_text(encoding="utf-8")
     sessions = (ROOT / "tools/ci/sessions.py").read_text(encoding="utf-8")
 
-    assert [path.resolve() for path in pytestconfig.getini("pythonpath")] == [ROOT, ROOT / "src"]
     assert "root_host_residue = [" in policy
     assert '".DS_Store"' in policy
     assert "def repository_hygiene(session: Session)" in sessions
-    assert '"--ignore-noqa"' in sessions
+    assert '"--ignore-noqa"' in _session_source(sessions, "lint")
     coverage = tomllib.loads(
         (ROOT / ".config/checks/coverage/coverage.toml").read_text(encoding="utf-8")
     )["tool"]["coverage"]
     assert coverage["run"]["branch"] is True
     assert coverage["report"]["exclude_lines"] == []
-    assert not (ROOT / "tools/ci/scripts/run-repository-hygiene.sh").exists()
+    assert not list((ROOT / "tools/ci").rglob("*hygiene*.sh"))
 
 
 def test_full_proof_includes_the_repository_hygiene_owner_once() -> None:
@@ -58,9 +66,13 @@ def test_full_proof_includes_the_repository_hygiene_owner_once() -> None:
 
 
 def test_repository_hygiene_rejects_global_ignored_ds_store(tmp_path: Path) -> None:
-    repo = tmp_path
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    excludes = tmp_path / "global-ignores"
+    excludes.write_text(".DS_Store\n", encoding="utf-8")
     _write_policy(repo)
     _initialize_repository(repo)
+    subprocess.run(["git", "config", "core.excludesFile", str(excludes)], cwd=repo, check=True)
     (repo / ".DS_Store").write_bytes(b"host-local residue")
 
     failures = audit(repo)

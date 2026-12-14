@@ -76,6 +76,8 @@ def test_the_written_head_wraps_at_the_repository_width() -> None:
         sentence.append(line)
         if line.rstrip().endswith("."):
             break
+    else:
+        pytest.fail("the purpose sentence carries no line that ends it")
     assert len(sentence) > 1, "the purpose sentence does not wrap"
 
 

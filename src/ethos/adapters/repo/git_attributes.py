@@ -40,10 +40,12 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
     resolves the marks against that tree, by exact case, through an empty Git directory of the
     reading's own. So the repository's `info/attributes`, a configured attributes file, a
     `.gitattributes` file that an exclude rule hides and the host's case rule mark nothing, and
-    no attributes file is read from disk here. A name that leaves the tree receives nothing;
-    its own caller names it invalid. Without a head there is no tree, and nothing is received.
-    Git's refusal keeps its own error. Every other reader keeps `received_paths`; their use of
-    local state is the subject of the draft Change `local-git-state-binding`.
+    no attributes file is read from disk here. A name outside the tree's naming, absolute or
+    carrying `..`, receives nothing; its own caller names it invalid. A name inside the tree but
+    absent from it still takes the tree's glob rules (measured 2026-12-14: `tools/zzz-not-there.py`
+    takes `ethos-role=tooling` from `tools/**`). Without a head there is no tree, and nothing is
+    received. Git's refusal keeps its own error. Every other reader keeps `received_paths`; their
+    use of local state is the subject of the draft Change `local-git-state-binding`.
     """
     inside = tuple(
         name
@@ -85,9 +87,11 @@ def is_repository_top(root: Path) -> bool:
     the head's tree top, so a committed rule above can mark a different path than the caller names
     (measured 2026-12-14: `docs/page.md linguist-generated` at the top marks `docs/page.md` when
     the same name is read from `sub/`). The status report and the docs-registry gate both read
-    marks under this one condition, so one rule serves both. Git's refusal that this is no
-    worktree is the answer `False`; every other failure surfaces, as `repository_root`'s callers
-    see it.
+    marks under this one condition, so one rule serves both. Any non-zero `rev-parse
+    --show-toplevel` exit is the answer `False`: a plain directory, a bare repository, and Git's
+    other refusals (dubious ownership, a corrupt repository) alike. The cost is marks not read, so
+    the length ceiling stays applied and the docs-registry gate reads pages from disk; a Git that
+    cannot run at all is a different failure and surfaces, as `repository_root`'s callers see it.
     """
     try:
         return repository_root(root) == root.resolve()

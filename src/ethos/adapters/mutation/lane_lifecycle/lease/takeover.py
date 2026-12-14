@@ -49,6 +49,8 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
         else list(_takeover_gaps(repo, request, observed, expected))
     )
     binding, binding_gaps = _caller_binding(request, observed, recovered=recovered)
+    # The gaps already computed stay beside the binding's: a stale generation is still named when
+    # the caller's identity cannot be read.
     gaps = [*gaps, *binding_gaps]
     verdict = lease_verdict(gaps)
     lease: dict[str, object] = observed if recovered else {}
@@ -92,8 +94,7 @@ def _caller_binding(
         binding = minted_binding()
     except OSError, ValueError:
         # A caller whose identity cannot be read or validated is a refusal with its registered
-        # gap, not an exception at the command boundary. The gaps already computed stay beside it:
-        # a stale generation is still named when the identity cannot be read.
+        # gap, not an exception at the command boundary.
         return None, [f"lease_identity_unavailable:{request.branch}"]
     bound = observed.get("holder_binding") or observed.get("holder_binding_unreadable")
     if binding is None and bound and not recovered:

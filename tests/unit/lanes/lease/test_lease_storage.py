@@ -217,6 +217,27 @@ def test_public_lease_storage_failure_preserves_generation(
     assert read_attestation_set(root) == before
 
 
+def test_public_lease_operation_refuses_a_caller_whose_identity_cannot_be_read(
+    lease_context, monkeypatch
+):
+    root, database, acquired = lease_context
+
+    def unreadable():
+        message = "the process table cannot be read"
+        raise OSError(message)
+
+    monkeypatch.setattr(lease_operation, "minted_binding", unreadable)
+    report = lease_operation.execute_lease_operation(root=root, request=_operation(acquired))
+    assert (report["verdict"], report["state"], report["required_gaps"], report["lease"]) == (
+        "block",
+        "blocked",
+        ["lease_identity_unavailable:work/example"],
+        {},
+    )
+    assert report["diagnostics"] == [{"kind": "identity_unreadable", "message": "OSError"}]
+    assert lease_projection.observe_lease(database, "work/example").record() == acquired
+
+
 @pytest.mark.parametrize("operation", ["renew", "transfer"])
 def test_public_lease_operation_projects_and_applies_exact_four_coordinate_cas(
     lease_context, operation

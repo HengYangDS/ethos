@@ -36,3 +36,10 @@ earlier test declared other commands.
   `write_admission_gaps` key → that assertion pinned a parameter that the audit does not read, and
   its absence is not a behaviour: the audit's own tests cover which gaps it reports. The removal is
   accepted, and the test keeps its positive claim — the product audit forwards the tracked list.
+- The command reference's tests do not assert this repository's pytest carrier `pythonpath` → the
+  ruling of 2026-11-14 (recorded in `defects/pytest-carrier-pythonpath-ruling-undocumented.md`)
+  makes a carrier outside the root declare none, and `configuration-reference-gaps` plans to drop
+  this one. An assertion that the source tree is importable would pass through an editable install
+  and an inherited `PYTHONPATH` alike, so it pinned a mechanism scheduled to go. The surviving
+  contract, that a run imports this checkout's copy, is asserted by name in
+  `tests/architecture/test_pytest_configuration.py`.

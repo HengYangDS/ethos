@@ -3,7 +3,6 @@
 import ast
 import shutil
 import subprocess
-import sys
 import tomllib
 from pathlib import Path
 
@@ -55,10 +54,6 @@ def test_repository_hygiene_is_one_python_nox_owner() -> None:
     sessions = (ROOT / "tools/ci/sessions.py").read_text(encoding="utf-8")
 
     assert ["check", "--ignore-noqa"] in _session_calls(sessions, "lint")
-    # The declared pythonpath must put the source tree on the import path: asserted as the
-    # effect, not as a second reading of the ini, which would make this test an authority
-    # beside the configuration it checks.
-    assert (ROOT / "src").resolve() in {Path(entry).resolve() for entry in sys.path}
     assert "root_host_residue = [" in policy
     assert '".DS_Store"' in policy
     assert "def repository_hygiene(session: Session)" in sessions

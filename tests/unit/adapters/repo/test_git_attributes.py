@@ -190,3 +190,21 @@ def test_is_repository_top_surfaces_a_git_that_cannot_run(
     with pytest.raises(GitExecutionError) as failure:
         is_repository_top(tmp_path)
     assert failure.value.code == GIT_EXECUTABLE_UNAVAILABLE
+
+
+def test_bound_received_paths_keeps_an_unanswerable_git_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The top-level question is asked, not assumed: a Git that cannot answer leaves it raised.
+
+    The fallback covers reading the marks, whose failure leaves every name judged. It does not
+    cover deciding whether the root is the top, because then "not the top" and "could not tell"
+    would give one answer, and `audit_for_root` asked that question bare before this function
+    took it over.
+    """
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+    with pytest.raises(GitExecutionError) as failure:
+        bound_received_paths(tmp_path, ("docs/page.md",))
+    assert failure.value.code == GIT_EXECUTABLE_UNAVAILABLE

@@ -13,6 +13,7 @@ from coverage.results import should_fail_under
 from hypothesis import settings
 from hypothesis.configuration import storage_directory
 
+import ethos
 from ethos.adapters.process import run_command
 from tests.support.git_isolation import GIT_ISOLATION
 from tests.support.governed_repository import init_git_repo
@@ -468,3 +469,14 @@ def test_native_failure_report_never_renders_frame_arguments(tmp_path: Path) -> 
     assert result.returncode == 1, result.stdout + result.stderr
     assert "RuntimeError: interrupted" in result.stdout
     assert not marker.exists()
+
+
+def test_the_suite_imports_this_checkout_whichever_route_put_it_on_the_path() -> None:
+    """Whoever put the source on `sys.path`, the module under test is this tree's copy.
+
+    The ruling of 2026-11-14 leaves the import path to the environment, so this asserts the copy a
+    run imports rather than which carrier declared it: an editable install's `.pth` and an
+    inherited `PYTHONPATH` are both legitimate routes, and dropping this carrier's `pythonpath`, as
+    `configuration-reference-gaps` plans, neither breaks this test nor needs it changed.
+    """
+    assert Path(ethos.__file__).resolve().is_relative_to(ROOT / "src")

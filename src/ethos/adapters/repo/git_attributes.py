@@ -88,10 +88,12 @@ def is_repository_top(root: Path) -> bool:
     (measured 2026-12-14: `docs/page.md linguist-generated` at the top marks `docs/page.md` when
     the same name is read from `sub/`). The status report and the docs-registry gate both read
     marks under this one condition, so one rule serves both. Any non-zero `rev-parse
-    --show-toplevel` exit is the answer `False`: a plain directory, a bare repository, and Git's
+    --show-toplevel` exit is that answer `False`: a plain directory, a bare repository, and Git's
     other refusals (dubious ownership, a corrupt repository) alike. The cost is marks not read, so
-    the length ceiling stays applied and the docs-registry gate reads pages from disk; a Git that
-    cannot run at all is a different failure and surfaces, as `repository_root`'s callers see it.
+    the length ceiling stays applied and the docs-registry gate reads pages from disk. Only a Git
+    that answered is an answer: one that never started, or ran past its deadline, raises its own
+    `GitExecutionError` (`git_executable_unavailable`, `git_process_spawn_failed`,
+    `git_process_timed_out`) instead of answering `False`.
     """
     try:
         return repository_root(root) == root.resolve()

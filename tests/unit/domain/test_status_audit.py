@@ -20,10 +20,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_product_source_audit_does_not_observe_local_hook_runtime(
-    monkeypatch, tmp_path: Path
-) -> None:
-    """Source correctness is independent of local mutation-runtime activation."""
+def test_product_source_audit_carries_no_write_admission_gaps(monkeypatch, tmp_path: Path) -> None:
+    """Source correctness takes no write-admission gaps from the local mutation runtime."""
     root = tmp_path / "repo"
     root.mkdir()
     profile = root / ".ethos/profile.toml"
@@ -32,12 +30,6 @@ def test_product_source_audit_does_not_observe_local_hook_runtime(
     tracked = ["README.md", "docs/architecture/kernel-model.md"]
     received: dict[str, object] = {}
 
-    monkeypatch.setattr(
-        status,
-        "hook_runtime_binding",
-        lambda _root: (_ for _ in ()).throw(AssertionError("hook runtime must not be observed")),
-        raising=False,
-    )
     monkeypatch.setattr(status, "git_files", lambda _root, _pattern: tracked)
 
     def repository_audit(_root: Path, **kwargs: object) -> dict[str, object]:
@@ -264,8 +256,15 @@ def test_common_audit_keeps_its_reports_when_the_bound_reader_refuses(
     repo = init_git_repo(tmp_path / "repo")
     captured: dict[str, object] = {}
     _isolate_audit(monkeypatch, captured)
-    monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing_git)
+    asked: list[tuple[str, ...]] = []
+
+    def refusing(_root: Path, paths: tuple[str, ...]):
+        asked.append(paths)
+        refusing_git()
+
+    monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing)
     assert status.audit_for_root(repo) == {"verdict": "pass"}
+    assert asked == [("big.md",)]
     assert captured["received_documents"] == frozenset()
     assert captured["tracked_documents"] == ("big.md",)
 
@@ -293,22 +292,32 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     page.write_text(text, encoding="utf-8")
     commit_fixture(repo, "docs: add a long reference page")
 
-    unmarked_docs = status.audit_for_root(repo)["docs"]
+    unmarked_report = status.audit_for_root(repo)
+    unmarked_top = unmarked_report["required_gaps"]
+    assert isinstance(unmarked_top, list)
+    unmarked_docs = unmarked_report["docs"]
     assert isinstance(unmarked_docs, dict)
     unmarked = unmarked_docs["required_gaps"]
     assert isinstance(unmarked, list)
     length_gap = next(
         gap for gap in unmarked if gap.startswith("docs_length_exceeded:docs/reference/page.md:")
     )
+    assert length_gap in unmarked_top
 
-    (repo / ".gitattributes").write_text(
-        "docs/reference/page.md linguist-generated\n", encoding="utf-8"
+    attributes = repo / ".gitattributes"
+    attributes.write_text(
+        attributes.read_text(encoding="utf-8") + "docs/reference/page.md linguist-generated\n",
+        encoding="utf-8",
     )
     commit_fixture(repo, "docs: mark the reference page generated")
 
-    marked_docs = status.audit_for_root(repo)["docs"]
+    marked_report = status.audit_for_root(repo)
+    marked_top = marked_report["required_gaps"]
+    assert isinstance(marked_top, list)
+    marked_docs = marked_report["docs"]
     assert isinstance(marked_docs, dict)
     marked = marked_docs["required_gaps"]
     assert isinstance(marked, list)
     assert {gap for gap in unmarked if gap not in marked} == {length_gap}
     assert {gap for gap in marked if gap not in unmarked} == set()
+    assert length_gap not in marked_top

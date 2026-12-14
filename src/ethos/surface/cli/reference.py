@@ -48,7 +48,14 @@ def render() -> str:
 
 
 def main(root: Path) -> None:
-    """Write the page under one repository root, creating its directory and keeping LF endings."""
+    """Write the page under one existing root, creating its directory and keeping LF endings.
+
+    A root the filesystem does not have is refused, as the writer never invents a tree: a mistyped
+    root would otherwise gain `docs/reference/commands.md` and look like a page it wrote.
+    """
+    if not root.is_dir():
+        message = f"the root is not an existing directory: {root}"
+        raise NotADirectoryError(message)
     page = root / PAGE
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(render(), encoding="utf-8", newline="\n")

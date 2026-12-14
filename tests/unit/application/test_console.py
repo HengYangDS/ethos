@@ -11,13 +11,15 @@ if TYPE_CHECKING:
 
 
 def test_resolved_root_bound_binds_its_root_and_restores_the_earlier_one(tmp_path: Path) -> None:
-    """The block reads the bound root, and every exit restores what the context held."""
+    """The block reads its bound root, and every exit restores what the context held on entry."""
     first = tmp_path / "first"
     second = tmp_path / "second"
     first.mkdir()
     second.mkdir()
+    entry = console.resolved_root()
 
     with console.resolved_root_bound(None):
+        assert console.resolved_root() is None
         console.resolve_root(first)
         with console.resolved_root_bound(second):
             assert console.resolved_root() == second.resolve()
@@ -27,4 +29,4 @@ def test_resolved_root_bound_binds_its_root_and_restores_the_earlier_one(tmp_pat
             raise RuntimeError(message)
         assert console.resolved_root() == first.resolve()
 
-    assert console.resolved_root() is None
+    assert console.resolved_root() == entry

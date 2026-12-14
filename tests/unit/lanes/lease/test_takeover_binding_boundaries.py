@@ -10,20 +10,16 @@ import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.repo.attestation_set import record_attestations
 from tests.support.governed_repository import SOURCE_HOLDER
-from tests.support.lifecycle_cases import takeover_request
+from tests.support.lifecycle_cases import CASE_TARGET as TARGET
+from tests.support.lifecycle_cases import case_takeover
 
 SOURCE = SOURCE_HOLDER
-TARGET = "agent:test:case:target"
-
-
-def _takeover(lease: dict[str, object], **options: object):
-    return takeover_request(lease, target=TARGET, **options)
 
 
 def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, monkeypatch):
     """A binding that cannot be read still binds: a caller that cannot bind may not replace it."""
     root, database, acquired = lease_context
-    request = _takeover(acquired)
+    request = case_takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (request.authorization,))
     with closing(sqlite3.connect(database)) as connection:
@@ -49,7 +45,7 @@ def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, m
 def test_a_preview_and_an_apply_reach_one_binding_verdict(lease_context, monkeypatch):
     """A dry run of a takeover the caller cannot bind is refused before --apply, not after."""
     root, _database, acquired = lease_context
-    planned = _takeover(acquired).model_copy(update={"apply": False})
+    planned = case_takeover(acquired).model_copy(update={"apply": False})
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (planned.authorization,))
     monkeypatch.setattr(lease_takeover, "minted_binding", lambda: None)
@@ -69,7 +65,7 @@ def test_a_preview_and_an_apply_reach_one_binding_verdict(lease_context, monkeyp
 def test_a_caller_that_cannot_mint_keeps_the_gaps_it_already_computed(lease_context, monkeypatch):
     """An identity that cannot be read is named beside the Lease state that already refused."""
     root, database, acquired = lease_context
-    request = _takeover(acquired)
+    request = case_takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (request.authorization,))
     with closing(sqlite3.connect(database)) as connection:
@@ -98,7 +94,7 @@ def test_a_caller_that_cannot_mint_keeps_the_gaps_it_already_computed(lease_cont
 def test_a_takeover_names_an_unknown_lease_before_its_generation_drift(lease_context, monkeypatch):
     """The shared Lease vocabulary names the unknown state, and a definite drift still blocks."""
     root, database, acquired = lease_context
-    request = _takeover(acquired)
+    request = case_takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (request.authorization,))
     with closing(sqlite3.connect(database)) as connection:
@@ -120,7 +116,7 @@ def test_a_takeover_names_an_unknown_lease_before_its_generation_drift(lease_con
 def test_a_replay_of_an_applied_takeover_is_recognised_without_minting(lease_context, monkeypatch):
     """A recognised replay replaces nothing, so a caller that cannot mint still recognises it."""
     root, _database, acquired = lease_context
-    request = _takeover(acquired)
+    request = case_takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (request.authorization,))
     applied = lease_takeover.execute_lease_takeover(root=root, request=request)
@@ -136,7 +132,7 @@ def test_a_replay_of_an_applied_takeover_is_recognised_without_minting(lease_con
 def test_a_takeover_inside_the_transaction_refuses_an_unbound_replacement(lease_context):
     """A binding recorded before the write lock is read again inside it, never dropped unseen."""
     _root, database, acquired = lease_context
-    request = _takeover(acquired)
+    request = case_takeover(acquired)
 
     with pytest.raises(ValueError, match="lease_binding_unavailable:work/example"):
         lease_storage.takeover_lease(database, request=request, binding=None)
@@ -147,7 +143,7 @@ def test_a_takeover_inside_the_transaction_refuses_an_unbound_replacement(lease_
 def test_a_replay_is_not_recognised_once_the_lease_no_longer_reads(lease_context, monkeypatch):
     """Coordinates that match an applied takeover do not make an unread Lease a taken-over one."""
     root, database, acquired = lease_context
-    request = _takeover(acquired)
+    request = case_takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (request.authorization,))
     assert lease_takeover.execute_lease_takeover(root=root, request=request)["verdict"] == "pass"

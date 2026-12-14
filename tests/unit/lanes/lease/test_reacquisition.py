@@ -23,6 +23,7 @@ from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
+from tests.support.lifecycle_cases import refuse_store_write
 from tests.support.lifecycle_cases import strict_lease
 
 SOURCE = SOURCE_HOLDER
@@ -271,11 +272,7 @@ def test_reacquire_names_a_store_that_refuses_by_its_code(tmp_path, monkeypatch)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     planned = _reacquire(repo, target)
 
-    def locked(*_args, **_kwargs):
-        message = "database is locked: /private/state.sqlite"
-        raise sqlite3.OperationalError(message)
-
-    monkeypatch.setattr(lease_acquisition, "acquire_or_recognize_lease", locked)
+    monkeypatch.setattr(lease_acquisition, "acquire_or_recognize_lease", refuse_store_write)
     request = ReacquireRequest(path=target, holder_ref=TARGET, **_reacquire_arguments(planned))
     refused = reacquire_lane_lease(repo, request)
     # The store rolled the transaction back, so the refusal is a block, as every Lease command's.

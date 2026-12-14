@@ -15,6 +15,7 @@ from ethos.contracts.coordination import LeaseOperationRequest
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import observe_session
+from tests.support.lifecycle_cases import refuse_store_write
 from tests.support.lifecycle_cases import strict_lease
 
 # The holder names the session its binding carries, as a session's own ref does.
@@ -209,11 +210,7 @@ def test_a_store_that_cannot_take_the_binding_is_refused_with_its_bounded_cause(
     before = _observe(repo)
     _patch_identity(monkeypatch)
 
-    def refuse(*_args, **_kwargs):
-        message = "database is locked: /private/state.sqlite"
-        raise sqlite3.OperationalError(message)
-
-    monkeypatch.setattr(lease_rebind, "rebind_lease", refuse)
+    monkeypatch.setattr(lease_rebind, "rebind_lease", refuse_store_write)
     refused = lease_rebind.execute_lease_rebind(
         root=repo, request=_request(lease, apply=True), authorize=True
     )

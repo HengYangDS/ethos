@@ -45,3 +45,18 @@
   blocks unmarked and drops that gap once the worktree marks it generated). Verify: the three test
   files pass under `.config/checks/pytest/pytest.toml`; ruff check and format pass under
   `.config/checks/ruff/ruff.toml`.
+
+## 5. The refreshed base's review
+
+- [x] 5.1 Answer the eight findings of the model review `6903eb095..2190e71f5`: the docs-registry
+  report asks the top question once and never passes `None` to the seam; `GitExecutionError` is
+  named in the bound reader's fallback; the page-commit read is captured so an untracked page
+  reports its message; the docs-registry stub test becomes an end-to-end top-level counterpart; the
+  carrier's `pythonpath` list is constrained by its own test; the remaining status-audit stub test
+  is the one whose subject has no end-to-end route; and the schema instance's docs report receives
+  the same bound marks as the other two readers. Verify: `tests/unit/application/
+  test_docs_registry.py`, `tests/unit/domain/test_status_audit.py`,
+  `tests/unit/adapters/repo/test_git_attributes.py`, `tests/architecture/test_command_reference.py`,
+  `tests/architecture/test_pytest_configuration.py` and `tests/architecture/
+  test_repository_hygiene.py` pass under `.config/checks/pytest/pytest.toml`, and ruff check passes
+  under `.config/checks/ruff/ruff.toml`.

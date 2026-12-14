@@ -50,7 +50,10 @@ def load_schema(name: str, *, root: Path | None = None) -> dict[str, Any]:
 
 
 def schema_validation_report(
-    root: Path | None = None, *, retained_origins: DocumentOrigins | None = None
+    root: Path | None = None,
+    *,
+    retained_origins: DocumentOrigins | None = None,
+    received_documents: frozenset[str] = frozenset(),
 ) -> SchemaValidationReport:
     repo = root or Path.cwd()
     gaps: list[str] = []
@@ -65,7 +68,9 @@ def schema_validation_report(
             schemas[path.name] = {"verdict": "block", "error": str(exc)}
         else:
             schemas[path.name] = {"verdict": "pass", "title": schema.get("title", "")}
-    instances = _instance_validation_report(repo, retained_origins=retained_origins)
+    instances = _instance_validation_report(
+        repo, retained_origins=retained_origins, received_documents=received_documents
+    )
     for name, instance in instances.items():
         if report_verdict(instance) != "pass":
             gaps.extend(
@@ -116,10 +121,17 @@ def _bundle_node(value: Any, *, root: Path, seen: frozenset[str]) -> Any:
 
 
 def _instance_validation_report(
-    root: Path, *, retained_origins: DocumentOrigins | None = None
+    root: Path,
+    *,
+    retained_origins: DocumentOrigins | None = None,
+    received_documents: frozenset[str] = frozenset(),
 ) -> dict[str, SchemaInstanceValidation]:
+    # The docs report here is the same report `governance_audit` composes, so it is given the
+    # same marks: a caller that knows them gets one answer about the ceiling from every reader.
     instances: dict[str, SchemaInstanceValidation] = {}
-    docs = docs_health_report(root, retained_origins=retained_origins)
+    docs = docs_health_report(
+        root, retained_origins=retained_origins, received_paths=received_documents
+    )
     instances["docs-registry"] = validate_schema_instance(
         "docs-registry.schema.json",
         docs,

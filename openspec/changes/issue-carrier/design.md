@@ -125,14 +125,14 @@ entries. Git's own `pre-push` hook, which ETHOS already owns, is the only place 
 
 ### 3. The shape is git-bug's own write, stated once
 
-The allowed tree is a table in `contracts/branch/roles.py` beside the namespaces: for `refs/bugs/`,
-blobs named `ops`, `version-<n>`, `edit-clock-<n>`, `create-clock-<n>` and a tree `extra` holding
-only blobs; for `refs/identities/`, exactly the blob `version`. A second table names what every
-commit must also hold, so an empty tree or one without `ops` and a `version-<n>` is refused rather
-than admitted by a whitelist alone. ETHOS reads it with one `git ls-tree` per added commit and
-judges names and object kinds only. It is stricter than git-bug's reader, which ignores unknown
-entries, so it admits exactly what git-bug writes and nothing that would carry other content past
-the branch rules.
+The allowed tree is one row of a table in `contracts/branch/roles.py`, keyed by the namespace, so
+a namespace cannot be half declared: for `refs/bugs/`, blobs named `ops`, `version-<n>`,
+`edit-clock-<n>`, `create-clock-<n>`, a tree `extra` holding only blobs, and the mandatory `ops`
+and `version-<n>`; for `refs/identities/`, exactly the blob `version`. An empty tree or one
+without its mandatory entry is refused rather than admitted by a whitelist alone. ETHOS reads it
+with one `git ls-tree` per added commit and judges names and object kinds only. It is stricter
+than git-bug's reader, which ignores unknown entries, so it admits exactly what git-bug writes and
+nothing that would carry other content past the branch rules.
 
 ### 4. Deletion and rewrite stay refused
 

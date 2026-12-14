@@ -61,25 +61,28 @@ def _both(repo: Path, ref: str, pushed: str, peer_head: str = ZERO, remote: str 
     updated = ref_update_admission_report(
         repo, target_ref=ref, proposed_head=pushed, remote_head=peer_head, remote_name=remote
     )
-    expected_state = "observed" if pushed_report["verdict"] == "pass" else "blocked"
-    assert (
-        updated["verdict"],
-        updated["required_gaps"],
-        updated["state"],
-        updated["ref_kind"],
-        updated["policy_ref"],
-        updated["decision"],
-    ) == (
+    passed = pushed_report["verdict"] == "pass"
+    # Both entries build their report from the issue-data dict, so only `state` can differ; the
+    # rest are asserted as literals here, which is what a divergence would have to break.
+    assert (updated["verdict"], updated["required_gaps"]) == (
         pushed_report["verdict"],
         pushed_report["required_gaps"],
-        expected_state,
-        pushed_report["ref_kind"],
-        pushed_report["policy_ref"],
-        pushed_report["decision"],
     )
-    assert pushed_report["state"] == (
-        "admitted" if pushed_report["verdict"] == "pass" else "blocked"
+    assert updated["state"] == ("observed" if passed else "blocked")
+    assert (pushed_report["ref_kind"], pushed_report["role"]) == ("issue_data", "issue_data")
+    accepted = run_command(
+        repo,
+        ("git", "rev-parse", "--verify", "--quiet", "refs/heads/dev"),
+        check=False,
+        timeout=GIT_SECONDS,
+    ).stdout.strip()
+    assert pushed_report["policy_ref"] == accepted
+    assert pushed_report["decision"] == (
+        {"action": "allow", "reason": "push_admitted"}
+        if passed
+        else {"action": "block", "reason": "issue_data_not_admitted"}
     )
+    assert pushed_report["state"] == ("admitted" if passed else "blocked")
     return pushed_report
 
 
@@ -156,6 +159,13 @@ def test_a_commit_outside_the_carriers_shape_is_refused(
     assert report["decision"] == {"action": "block", "reason": "issue_data_not_admitted"}
 
 
+def test_a_merge_of_two_carrier_commits_passes(repo: Path) -> None:
+    """git-bug merges concurrent edits into a commit with two parents; its tree is the shape too."""
+    left, right = _bug(repo, 1), _bug(repo, 2)
+    merged = _carrier(repo, {"ops": "{}", "version-3": "", "edit-clock-3": "3"}, left, right)
+    assert _both(repo, BUG, merged, left)["verdict"] == "pass"
+
+
 def test_a_clone_without_its_accepted_branch_refuses_issue_data(repo: Path) -> None:
     """The mode is read at the accepted branch; without one the push is refused, never passed."""
     pushed = _bug(repo, 1)
@@ -192,11 +202,13 @@ def test_a_malformed_issue_ref_stays_unknown(repo: Path, ref: str) -> None:
     updated = ref_update_admission_report(
         repo, target_ref=ref, proposed_head=pushed, remote_head=ZERO, remote_name="gitlab"
     )
-    for entry in (report, updated):
+    baseline = f"commit_range_trusted_baseline_required:{ref}"
+    for entry, gaps in (
+        (report, [f"publication_ref_unavailable:unknown:other:{ref}", baseline]),
+        (updated, [baseline]),
+    ):
         assert (entry["verdict"], entry["ref_kind"], entry["role"]) == ("block", "unknown", "other")
-        gaps = string_sequence(entry["required_gaps"])
-        assert gaps
-        assert not any(gap.startswith("issue_data_") for gap in gaps), gaps
+        assert string_sequence(entry["required_gaps"]) == gaps
 
 
 def test_issue_data_that_names_a_protected_peer_is_refused_until_advertised(repo: Path) -> None:

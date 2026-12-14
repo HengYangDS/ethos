@@ -293,7 +293,7 @@ def _candidate_plan(
         lease = leases_by_branch(root).get(branch, {})
     except OSError, RuntimeError, sqlite3.Error, ValueError:
         return _blocked(
-            policy, current_head, ("state_store_unreadable",), path=candidate_path.as_posix()
+            policy, current_head, ["state_store_unreadable"], path=candidate_path.as_posix()
         )
     # The authority is the encoding of the exact source that the admitted proof carries.
     authority = next(
@@ -406,9 +406,12 @@ def _candidate_cas(
     try:
         return execute_git_effect(root, plan, issuer=issuer), None, "", 1
     except (ProcessExecutionError, ValueError) as error:
-        # A rejected compare-and-swap arrives as either a Git execution error or a refusal; any
-        # other failure observed nothing this retry can act on and is the caller's to see.
-        if str(error) not in {"git_effect_cas_mismatch", "git_effect_cas_rejected"}:
+        # A rejected compare-and-swap arrives as a Git execution error or a refusal. A Git error
+        # carries the observation the outer handler reports, so it always keeps its evidence and
+        # propagates; only a refusal, which observed nothing, is retried here.
+        if str(error) not in {"git_effect_cas_mismatch", "git_effect_cas_rejected"} or isinstance(
+            error, ProcessExecutionError
+        ):
             raise
         observed = run_git(root, "rev-parse", policy.candidate_branch, check=False).stdout.strip()
         if observed != candidate_head:
@@ -416,7 +419,10 @@ def _candidate_cas(
         try:
             return execute_git_effect(root, plan, issuer=issuer), None, observed, 2
         except (ProcessExecutionError, ValueError) as retry_error:
-            if str(retry_error) in {"git_effect_cas_mismatch", "git_effect_cas_rejected"}:
+            if str(retry_error) in {
+                "git_effect_cas_mismatch",
+                "git_effect_cas_rejected",
+            } and not isinstance(retry_error, ProcessExecutionError):
                 current = run_git(
                     root, "rev-parse", policy.candidate_branch, check=False
                 ).stdout.strip()

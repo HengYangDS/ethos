@@ -209,7 +209,14 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
             source, target, head, _plan = selected
             if not ref_head(root, source) and ref_head(root, target) == head:
                 report.update(state="partial_transition", applied=True)
-        return {**report, "required_gaps": list(refused_gaps(error))}
+        # A store that cannot be read or written names one registered code, never its own
+        # message, which may carry a path; every other failure keeps its own code.
+        gaps = (
+            ["state_store_unreadable"]
+            if isinstance(error, sqlite3.Error)
+            else list(refused_gaps(error))
+        )
+        return {**report, "required_gaps": gaps}
     return {
         **report,
         "verdict": "pass",

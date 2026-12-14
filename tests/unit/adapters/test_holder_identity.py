@@ -393,7 +393,18 @@ _LEASE = {"generation": 3, "expires_at": "2026-12-13T00:00:00Z", "holder_ref": _
     ("gaps", "holder", "expected"),
     [
         ((), _OWN, ""),
-        (("lease_identity_unavailable:work/example",), _OWN, ""),
+        (
+            ("lease_identity_unavailable:work/example",),
+            _OWN,
+            "the caller's own identity cannot be read from this process: run the command "
+            "from the session whose marker this install reads, then retry",
+        ),
+        (
+            ("lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other",),
+            _OWN,
+            "the declared ref names another session: this caller's own ref is "
+            "agent:claude:session:local_real",
+        ),
         (("lease_binding_mismatch:work/example",), _OWN, TAKEOVER_STEP),
         (("lease_binding_missing:work/example",), _HOLDER, TAKEOVER_STEP),
         (("lease_binding_missing:work/example",), _OWN, "rebind"),

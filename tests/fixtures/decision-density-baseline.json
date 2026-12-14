@@ -60,7 +60,6 @@
   "src/ethos/adapters/mutation/lane_lifecycle/candidate_projection.py::refresh_candidate_from_accepted": 39,
   "src/ethos/adapters/mutation/lane_lifecycle/handoff/package.py::_artifact_gaps": 18,
   "src/ethos/adapters/mutation/lane_lifecycle/handoff/transfer.py::revoke_cross_host_source": 21,
-  "src/ethos/adapters/mutation/lane_lifecycle/lease/takeover.py::execute_lease_takeover": 18,
   "src/ethos/adapters/mutation/lane_lifecycle/merge.py::_context": 20,
   "src/ethos/adapters/mutation/lane_lifecycle/start.py::start_work_lane": 22,
   "src/ethos/adapters/mutation/lane_lifecycle/work_lane_refresh.py::refresh_work_lane_base": 27,

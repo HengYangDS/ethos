@@ -11,11 +11,9 @@ from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_lane
 from ethos.adapters.holder_identity import identity_step
-from ethos.adapters.mutation.remediation.schema_repair import schema_repair_command
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.status.bindings import leases_by_branch
-from ethos.contracts.outcome import refused_gaps
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
@@ -67,10 +65,6 @@ class CurrentAuthority:
             ), True
         if self.reason.startswith("invocation_actor_missing:"):
             return ACTOR_STEP, False
-        # A store that cannot be read or a schema that refuses is repaired by the hook, not by a
-        # second read of the same store.
-        if self.reason == "state_store_unreadable" or self.reason.startswith("state_schema_"):
-            return schema_repair_command(root, self.gaps), True
         # A Lease whose coordinates cannot be read names no step; the step is the lane's status.
         if step := identity_step(
             self.identity_gaps, root=root, branch=self.branch, lease=self.lease, actor=self.actor
@@ -183,42 +177,8 @@ def _authority_gaps(
 def observe_current_authority(
     *, root: Path, branch: str, actor: str, required: bool, head_source: str = "head"
 ) -> CurrentAuthority:
-    """Read the minimal Lease and fresh Git coordinates once.
-
-    A state store that cannot be read names one registered code: the store's own message names
-    no code, and it is raised inside a reader that every write path shares.
-    """
-    try:
-        lease = leases_by_branch(root).get(branch, {}) if required else {}
-    except OSError, sqlite3.Error:
-        return CurrentAuthority(
-            "block",
-            "state_store_unreadable",
-            branch,
-            actor,
-            {},
-            "",
-            "",
-            head_source=head_source,
-            required=required,
-        )
-    except (RuntimeError, ValueError) as error:
-        # A schema refusal carries its own registered codes and its own repair; anything else is
-        # named as a store that cannot be read, never by its own message.
-        gaps = refused_gaps(error)
-        named = gaps if gaps and gaps[0].partition(":")[0].startswith("state_schema_") else ()
-        return CurrentAuthority(
-            "block",
-            named[0] if named else "state_store_unreadable",
-            branch,
-            actor,
-            {},
-            "",
-            "",
-            head_source=head_source,
-            required=required,
-            identity_gaps=named,
-        )
+    """Read the minimal Lease and fresh Git coordinates once."""
+    lease = leases_by_branch(root).get(branch, {}) if required else {}
     head = git_stdout(root, "rev-parse", "HEAD")
     binding = (
         git_stdout(root, "rev-parse", "--verify", f"refs/heads/{branch}")

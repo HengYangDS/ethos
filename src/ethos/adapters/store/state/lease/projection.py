@@ -181,11 +181,10 @@ _UNBOUND_SELECT = (
 )
 # A binding row this release cannot read is named by a value no binding parses to, so
 # `binding_from_json` returns None and `binding_unreadable` reports the row as unreadable
-# rather than unbound. The constant keeps the select and that inference from drifting apart.
-_UNREADABLE_BINDING = "ethos:binding-unreadable"
+# rather than unbound.
 _UNREADABLE_SELECT = (
     "select leases.lane_ref, leases.holder_ref, leases.generation, leases.expires_at, "
-    f"'{_UNREADABLE_BINDING}' from leases"
+    "'ethos:binding-unreadable' from leases"
 )
 _BOUND_SELECT = (
     "select leases.lane_ref, leases.holder_ref, leases.generation, leases.expires_at, "

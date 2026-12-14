@@ -9,9 +9,7 @@ from ethos.adapters.holder_identity import lease_identity_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
-from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
-    store_unavailable_diagnostic,
-)
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.git import current_head
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import repository_root
@@ -54,24 +52,9 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
     lease: dict[str, object] = {}
     diagnostics: list[dict[str, str]] = []
     if request.apply and verdict == "pass":
-        try:
-            binding = minted_binding()
-        except (OSError, ValueError) as error:
-            # A caller whose identity cannot be read is a refusal with its registered gap.
-            verdict, gaps = "block", (f"lease_identity_unavailable:{request.branch}",)
-            diagnostics = [{"kind": "identity_unreadable", "message": type(error).__name__}]
-        else:
-            try:
-                lease = apply_lease_operation(
-                    state_database(repo), request=request, binding=binding
-                )
-            except (OSError, sqlite3.Error) as error:
-                # A store that cannot take the write is named by a registered code; its own
-                # message names no code and may carry a path, so only its sqlite name is kept.
-                verdict, gaps = "block", (f"lease_store_unavailable:{request.branch}",)
-                diagnostics = [store_unavailable_diagnostic(error)]
-            except ValueError as error:
-                verdict, gaps = "block", refused_gaps(error)
+        lease, refusal, diagnostics = _applied_operation(repo, request)
+        if refusal:
+            verdict, gaps = "block", refusal
     state = (
         operation[0]
         if operation is not None and request.apply and verdict == "pass"
@@ -125,6 +108,27 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
             decision=decision,
         ),
     }
+
+
+def _applied_operation(
+    repo: Path, request: LeaseOperationRequest
+) -> tuple[dict[str, object], tuple[str, ...], list[dict[str, str]]]:
+    """Bind the caller and write the exact CAS; a refusal names its gaps and diagnostics."""
+    try:
+        binding = minted_binding()
+    except (OSError, ValueError) as error:
+        # A caller whose identity cannot be read is a refusal with its registered gap.
+        diagnostic = {"kind": "identity_unreadable", "message": type(error).__name__}
+        return {}, (f"lease_identity_unavailable:{request.branch}",), [diagnostic]
+    try:
+        return apply_lease_operation(state_database(repo), request=request, binding=binding), (), []
+    except sqlite3.Error as error:
+        # A store that cannot take the write is named by a registered code; its own message
+        # names no code and may carry a path, so only its sqlite name is kept.
+        gaps = (f"lease_store_unavailable:{request.branch}",)
+        return {}, gaps, [store_unavailable_diagnostic(error)]
+    except ValueError as error:
+        return {}, refused_gaps(error), []
 
 
 def _lease_operation_gaps(

@@ -210,7 +210,8 @@ def test_a_store_that_cannot_take_the_binding_is_refused_with_its_bounded_cause(
     _patch_identity(monkeypatch)
 
     def refuse(*_args, **_kwargs):
-        raise sqlite3.OperationalError("database is locked: /private/state.sqlite")
+        message = "database is locked: /private/state.sqlite"
+        raise sqlite3.OperationalError(message)
 
     monkeypatch.setattr(lease_rebind, "rebind_lease", refuse)
     refused = lease_rebind.execute_lease_rebind(

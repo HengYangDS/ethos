@@ -1,6 +1,5 @@
 """Git effects for Work Lane landing and accepted-root closeout."""
 
-import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import NamedTuple
@@ -289,22 +288,7 @@ def _candidate_plan(
     ):
         return _blocked(policy, current_head, gaps, path=candidate_path.as_posix())
     branch = current_branch(root)
-    try:
-        lease = leases_by_branch(root).get(branch, {})
-    except OSError, sqlite3.Error:
-        return _blocked(
-            policy, current_head, ["state_store_unreadable"], path=candidate_path.as_posix()
-        )
-    except (RuntimeError, ValueError) as error:
-        # A schema refusal names its own registered code; anything else is a store that cannot be
-        # read, never the error's own message.
-        gaps = list(refused_gaps(error))
-        named = (
-            gaps
-            if gaps[0].partition(":")[0].startswith("state_schema_")
-            else ["state_store_unreadable"]
-        )
-        return _blocked(policy, current_head, named, path=candidate_path.as_posix())
+    lease = leases_by_branch(root).get(branch, {})
     # The authority is the encoding of the exact source that the admitted proof carries.
     authority = next(
         (
@@ -405,14 +389,6 @@ def _candidate_materialization_plan(
     return plan, attestation
 
 
-_CAS_REFUSAL_CODES = frozenset({"git_effect_cas_mismatch", "git_effect_cas_rejected"})
-
-
-def _is_retryable_cas_refusal(error: ProcessExecutionError | ValueError) -> bool:
-    """Tell a refusal that observed nothing from a Git error that carries the observation."""
-    return str(error) in _CAS_REFUSAL_CODES and not isinstance(error, ProcessExecutionError)
-
-
 def _candidate_cas(
     *,
     root: Path,
@@ -423,24 +399,25 @@ def _candidate_cas(
     issuer = process_issuer()
     try:
         return execute_git_effect(root, plan, issuer=issuer), None, "", 1
-    except (ProcessExecutionError, ValueError) as error:
-        # A rejected compare-and-swap arrives as a Git execution error or a refusal. A Git error
-        # carries the observation the outer handler reports, so it always keeps its evidence and
-        # propagates; only a refusal, which observed nothing, is retried here.
-        if not _is_retryable_cas_refusal(error):
+    except ProcessExecutionError:
+        raise
+    except ValueError as error:
+        if str(error) not in {"git_effect_cas_mismatch", "git_effect_cas_rejected"}:
             raise
         observed = run_git(root, "rev-parse", policy.candidate_branch, check=False).stdout.strip()
         if observed != candidate_head:
             return None, (("candidate_cas_stale",), str(error)), observed, 1
         try:
             return execute_git_effect(root, plan, issuer=issuer), None, observed, 2
-        except (ProcessExecutionError, ValueError) as retry_error:
-            if not _is_retryable_cas_refusal(retry_error):
-                raise
-            current = run_git(
-                root, "rev-parse", policy.candidate_branch, check=False
-            ).stdout.strip()
-            return None, (("candidate_cas_retry_exhausted",), str(retry_error)), current, 2
+        except ProcessExecutionError:
+            raise
+        except ValueError as retry_error:
+            if str(retry_error) in {"git_effect_cas_mismatch", "git_effect_cas_rejected"}:
+                current = run_git(
+                    root, "rev-parse", policy.candidate_branch, check=False
+                ).stdout.strip()
+                return None, (("candidate_cas_retry_exhausted",), str(retry_error)), current, 2
+            raise
 
 
 def _candidate_admission_gaps(error: Exception) -> list[str]:

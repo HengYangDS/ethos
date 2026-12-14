@@ -17,9 +17,7 @@ from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import names_own_session
-from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
-    store_unavailable_diagnostic,
-)
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -63,7 +61,7 @@ def execute_lease_rebind(
     if request.apply and verdict == "pass" and not already:
         try:
             lease = rebind_lease(state_database(repo), request=request, binding=minted)
-        except (OSError, sqlite3.Error) as error:
+        except sqlite3.Error as error:
             # A store that cannot take the write is named by a registered code, never by the
             # store's own message, which names no code and may carry a path; its bounded
             # sqlite name keeps a lock distinguishable from a schema mismatch.

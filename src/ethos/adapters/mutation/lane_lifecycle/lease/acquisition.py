@@ -7,16 +7,13 @@ from dataclasses import asdict
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from collections.abc import Callable
 from pathlib import Path
 
 from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
-from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
-    store_unavailable_diagnostic,
-)
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -41,27 +38,7 @@ from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_text
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
-from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
-
-
-# The state store's own failures carry a bounded cause; every other failure keeps its own code.
-class LeaseStoreUnavailable(ValueError):
-    """A state-store read or write refused, carrying the bounded cause, never its message."""
-
-    def __init__(self, lane: str, cause: OSError | sqlite3.Error) -> None:
-        super().__init__(f"lease_store_unavailable:{lane}")
-        self.cause = cause
-
-
-def _store_call[T](lane: str, call: Callable[[], T]) -> T:
-    """Run one state-store read or write, or refuse as a store that could not take it."""
-    try:
-        return call()
-    except (OSError, sqlite3.Error) as error:
-        raise LeaseStoreUnavailable(lane, error) from error
-
-
 from ethos.contracts.outcome import require
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.semantic import canonical_json_digest
@@ -198,9 +175,8 @@ def reacquire_lease(
             )
 
         recheck()
-        lane = coordinates.get("branch") or path.name
         database = state_database(Path(coordinates["control_root"]))
-        observed = _store_call(lane, lambda: observe_lease(database, coordinates["branch"]))
+        observed = observe_lease(database, coordinates["branch"])
         existing = observed.record()
         minted = expected_lease.model_copy(update={"holder_binding": minted_binding()})
         # The preview recognises a generation exactly as the apply will, its session included.
@@ -235,9 +211,7 @@ def reacquire_lease(
                 "required_gaps": [],
                 "next_action": continuation,
             }
-        lease, recognized = _store_call(
-            lane, lambda: acquire_or_recognize_lease(database, lease=minted, recheck=recheck)
-        )
+        lease, recognized = acquire_or_recognize_lease(database, lease=minted, recheck=recheck)
         committed = True
         control = Path(coordinates["control_root"])
         after = {"coordinates": coordinates, "lease": lease}
@@ -313,12 +287,12 @@ def _refusal(
     """
     gaps = list(refused_gaps(error))
     diagnostics: list[dict[str, str]] = []
-    if isinstance(error, LeaseStoreUnavailable):
-        gaps = [str(error)]
-        diagnostics = [store_unavailable_diagnostic(error.cause)]
-    elif isinstance(error, OSError):
-        # A step other than the store failed; its own message names no code and may carry a path.
-        gaps = [os_error_gap("lease_reacquire_effect_unreadable", error)]
+    if isinstance(error, sqlite3.Error):
+        # The store's own message names no code and may carry its path: the refusal names the
+        # registered code and keeps only the store's condition name.
+        branch = coordinates.get("branch", "")
+        gaps = [f"lease_store_unavailable:{branch}" if branch else "lease_store_unavailable"]
+        diagnostics = [store_unavailable_diagnostic(error)]
     if str(error).startswith("state_schema_"):
         continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
     identity = identity_gaps_of(gaps)

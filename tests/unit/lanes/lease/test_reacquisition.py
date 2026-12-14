@@ -258,6 +258,26 @@ def test_reacquire_rejects_invalid_request_and_unreadable_state(tmp_path, monkey
     assert result["required_gaps"] == ["state_schema_lease_table_definition_mismatch"]
 
 
+def test_reacquire_names_a_store_that_refuses_by_its_code(tmp_path, monkeypatch):
+    """The store's message may carry its path; the refusal keeps only the store's condition."""
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    planned = _reacquire(repo, target)
+
+    def locked(*_args, **_kwargs):
+        message = "database is locked: /private/state.sqlite"
+        raise sqlite3.OperationalError(message)
+
+    monkeypatch.setattr(lease_acquisition, "acquire_or_recognize_lease", locked)
+    refused = _reacquire(repo, target, **_reacquire_arguments(planned))
+    assert (refused["verdict"], refused["required_gaps"], refused["diagnostics"]) == (
+        "unknown",
+        ["lease_store_unavailable:work/retained"],
+        [{"kind": "store_unavailable", "message": "OperationalError"}],
+    )
+    assert lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
+
+
 def test_reacquire_rolls_back_lease_when_content_changes_during_insertion(tmp_path, monkeypatch):
     repo, target = _unleased_dirty_lane(tmp_path)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)

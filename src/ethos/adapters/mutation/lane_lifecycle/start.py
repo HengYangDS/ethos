@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.holder_identity import holder_gaps
-from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.dirty.change_provenance import changed_paths

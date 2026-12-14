@@ -375,28 +375,29 @@ def identity_step(
         return ""
     observed = holder_identity() if identity is None else identity
     if "lease_holder_ref_contradicts_derived_identity" in codes:
-        if not observed.derived:
-            return (
-                "the declared ref names another session: declare the ref of the session this "
-                "command runs in"
-            )
-        own = _own_ref(observed)
-        if own:
-            return f"the declared ref names another session: this caller's own ref is {own}"
-        # The marker was read; it just cannot be written as a ref, so this caller cannot declare
-        # itself as a holder or as a takeover target, and no step of its own can succeed. No step
-        # is named, and the caller falls back to reading the lane's status.
-        return ""
+        return _contradiction_step(observed)
     if "lease_identity_unavailable" in codes:
         return (
             "the caller's own identity cannot be read from this process: run the command "
             "from the session whose marker this install reads, then retry"
         )
-    if "lease_binding_missing" not in codes:
-        return ""
-    if names_own_session(str(lease.get("holder_ref") or ""), observed):
-        return rebind_step(root, branch, lease)
-    return TAKEOVER_STEP
+    # What is left is a missing binding: the session its label names rebinds; others take over.
+    owns = names_own_session(str(lease.get("holder_ref") or ""), observed)
+    return rebind_step(root, branch, lease) if owns else TAKEOVER_STEP
+
+
+def _contradiction_step(observed: HolderIdentity) -> str:
+    """Return the step for a declared ref that names another session than the observed one."""
+    if not observed.derived:
+        return (
+            "the declared ref names another session: declare the ref of the session this "
+            "command runs in"
+        )
+    own = _own_ref(observed)
+    # When the marker was read but cannot be written as a ref, this caller cannot declare itself
+    # as a holder or as a takeover target, and no step of its own can succeed: no step is named,
+    # and the caller falls back to reading the lane's status.
+    return f"the declared ref names another session: this caller's own ref is {own}" if own else ""
 
 
 def identity_holds(identity: HolderIdentity) -> bool:

@@ -13,7 +13,6 @@ from ethos.application.console import resolved_root_bound
 from ethos.contracts.outcome import OutcomeError
 from ethos.surface.cli.reference import PAGE
 from ethos.surface.cli.reference import WRITER
-from ethos.surface.cli.reference import _write_page
 from ethos.surface.cli.reference import render
 from tests.support.governed_repository import init_git_repo
 
@@ -34,20 +33,6 @@ def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
     assert WRITER in page
 
 
-@pytest.mark.parametrize("existing", [False, True], ids=["fresh-root", "page-present"])
-def test_the_writer_puts_the_page_under_the_given_root(tmp_path: Path, *, existing: bool) -> None:
-    """The writer creates or reuses the page's directory and replaces a stale page with the render.
-
-    The `newline` argument is what keeps the file LF, and no host this suite runs on has another
-    native ending, so the byte comparison cannot tell the two apart there.
-    """
-    if existing:
-        (tmp_path / PAGE).parent.mkdir(parents=True)
-        (tmp_path / PAGE).write_text("stale\r\n", encoding="utf-8", newline="")
-    _write_page(tmp_path)
-    assert (tmp_path / PAGE).read_bytes() == render().encode()
-
-
 def test_the_module_entry_refuses_a_root_the_filesystem_does_not_have(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -63,19 +48,28 @@ def test_the_module_entry_refuses_a_root_the_filesystem_does_not_have(
 
 
 @pytest.mark.parametrize("built", [False, True], ids=["plain-directory", "worktree-top"])
+@pytest.mark.parametrize("existing", [False, True], ids=["fresh-page", "stale-page"])
 def test_the_module_entry_writes_the_page_under_its_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, built: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, built: bool, existing: bool
 ) -> None:
-    """An explicit root is kept as given outside a worktree and is its own top inside one."""
+    """An explicit root is kept as given outside a worktree and is its own top inside one.
+
+    The entry creates the page's directory when it is absent and replaces a stale page with the
+    render; the `newline` argument keeps the file LF, and no host this suite runs on has another
+    native ending, so the byte comparison cannot tell the two apart there.
+    """
     root = init_git_repo(tmp_path / "repo") if built else tmp_path / "plain"
     root.mkdir(exist_ok=True)
+    if existing:
+        (root / PAGE).parent.mkdir(parents=True, exist_ok=True)
+        (root / PAGE).write_text("stale\r\n", encoding="utf-8", newline="")
     monkeypatch.setattr(sys, "argv", ["ethos", str(root)])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
     # The entry resolves a root for the console's later readers; the scope keeps a temporary
     # root from outliving the run.
     with resolved_root_bound(None):
         runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
-    assert (root / PAGE).is_file()
+    assert (root / PAGE).read_bytes() == render().encode()
 
 
 def _repository_width() -> int:

@@ -14,6 +14,7 @@ from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.adapters.repo.git_attributes import is_repository_top
 from ethos.adapters.repo.git_attributes import received_paths
 from ethos.adapters.repo.git_attributes import worktree_received_paths
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 
@@ -114,10 +115,11 @@ def test_attribute_observations_conclude_nothing_when_git_refuses(
     "error",
     [
         subprocess.CalledProcessError(128, ("git",)),
+        GitExecutionError(GIT_EXECUTABLE_UNAVAILABLE, reason="not_found_on_effective_path"),
         ValueError("git cannot start"),
         OSError("git cannot be read"),
     ],
-    ids=["refused", "cannot-start", "unreadable"],
+    ids=["refused", "git-unavailable", "cannot-start", "unreadable"],
 )
 def test_bound_received_paths_receive_nothing_when_the_observation_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: BaseException
@@ -134,6 +136,23 @@ def test_bound_received_paths_receive_nothing_when_the_observation_fails(
     assert bound_received_paths(repo, ("docs/guide.md",)) == frozenset()
     with pytest.raises(type(error)):
         worktree_received_paths(repo, ("docs/guide.md",))
+
+
+def test_bound_received_paths_read_nothing_below_the_repository_top(tmp_path: Path) -> None:
+    """A mark earned at the top does not reach a subdirectory's names, and the raw read shows it.
+
+    The bound read resolves names from the head's tree top, so read from `docs/` the top-level
+    rule marks a page outside that root (measured 2026-12-14). The reader applies the top-level
+    condition itself, so the caller gets no mark and the ceiling stays applied.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
+    nested = repo / "docs"
+    nested.mkdir()
+
+    assert worktree_received_paths(nested, ("docs/page.md",)) == {"docs/page.md"}
+    assert bound_received_paths(nested, ("docs/page.md",)) == frozenset()
+    assert bound_received_paths(repo, ("docs/page.md",)) == {"docs/page.md"}
 
 
 def test_bound_received_paths_judge_every_name_outside_a_repository(tmp_path: Path) -> None:

@@ -104,14 +104,17 @@ def is_repository_top(root: Path) -> bool:
 def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     """Return the worktree-bound marks, or nothing when Git refuses to read them.
 
-    The status and docs-registry reports read their marks here. Any failure of this observation
-    leaves every name judged, the result before the marks were read, so a report that gains the
-    marks gains no new refusal (DR-0035): Git's refusal, a staging guard's `ValueError` and a
-    filesystem `OSError` all fall back to the empty set. `worktree_received_paths` keeps Git's
-    own error for the authored selection, which means to surface it.
+    The marks are read only under the condition `is_repository_top` states, and the check lives
+    here because this is where both reports read marks: a caller below the repository top gets no
+    mark, so no caller has to remember the condition and a mark earned at the top never exempts a
+    page in a subdirectory. Any failure of this observation, the top-level check included, leaves
+    every name judged, the result before the marks were read, so a report that gains the marks
+    gains no new refusal (DR-0035): Git's refusal, a staging guard's `ValueError` and a filesystem
+    `OSError` all fall back to the empty set. `worktree_received_paths` keeps Git's own error for
+    the authored selection, which means to surface it.
     """
     try:
-        return worktree_received_paths(root, paths)
+        return worktree_received_paths(root, paths) if is_repository_top(root) else frozenset()
     except OSError, ValueError, subprocess.SubprocessError:
         return frozenset()
 

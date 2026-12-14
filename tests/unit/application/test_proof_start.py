@@ -156,7 +156,9 @@ def test_the_registrys_own_spelling_reaches_the_residue_policy(tmp_path: Path) -
 def test_a_preview_notes_residue_and_names_its_removal(tmp_path: Path) -> None:
     """A preview adds no gap, so a caller that reads its gaps is not refused by residue."""
     root = _repository(tmp_path, residue=True)
-    start = full_proof_start(root, _resolution(lease=_LONG), _plan(_RESIDUE), execute=False)
+    start = full_proof_start(
+        root, _resolution(lease=_LONG), _plan(_RESIDUE), execute=False, now=_NOW
+    )
     (note,) = start.notes
     assert start.gaps == ()
     assert note["code"] == "generated_artifact_residue_before_proof"
@@ -174,7 +176,8 @@ def test_without_a_residue_gate_the_policy_is_not_applied(
 
     monkeypatch.setattr(proof_start, "generated_artifact_gate_report", unexpected)
     root = _repository(tmp_path, residue=True)
-    assert full_proof_start(root, _resolution(lease=_LONG), _plan(), execute=True) == ProofStart()
+    start = full_proof_start(root, _resolution(lease=_LONG), _plan(), execute=True, now=_NOW)
+    assert start == ProofStart()
 
 
 def test_a_refusal_names_the_residue_removal() -> None:

@@ -10,9 +10,8 @@ each call then checks the label alone, the weaker basis admission records for su
 from dataclasses import dataclass
 
 from ethos.adapters.actor import process_actor
-from ethos.adapters.holder_identity import ANCHOR_ABSENT
-from ethos.adapters.holder_identity import ANCHOR_HELD
 from ethos.adapters.holder_identity import ANCHOR_UNREADABLE
+from ethos.adapters.holder_identity import HOLDING_ANCHOR_STATES
 from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.holder_identity import holder_identity
 from ethos.adapters.holder_identity import identity_anchor_state
@@ -39,11 +38,13 @@ class BoundCaller:
 
         A changed label and a changed anchor are one cause: a restart with the intended actor
         settles both. An anchor the process table cannot be read for is kept apart, because a
-        restart changes nothing about the read that failed.
+        restart changes nothing about the read that failed. A bind whose own read failed is that
+        same unreadable state, never the declared basis: `identity_anchor_state` decides, and
+        the states that hold are its one owner.
         """
         if process_actor() != self.actor:
             return IDENTITY_CHANGED
         state = identity_anchor_state(self.identity)
-        if state in {ANCHOR_HELD, ANCHOR_ABSENT}:
+        if state in HOLDING_ANCHOR_STATES:
             return ""
         return IDENTITY_UNREADABLE if state == ANCHOR_UNREADABLE else IDENTITY_CHANGED

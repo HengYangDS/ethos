@@ -18,11 +18,11 @@ from ethos.adapters.holder_identity import ANCHOR_UNREADABLE
 from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.holder_identity import holder_identity
 from ethos.adapters.holder_identity import identity_anchor_state
-from ethos.adapters.holder_identity import identity_holds
 from ethos.adapters.holder_identity import native_lineage
 
 _MARKER = "CLAUDE_CODE_HOST_SESSION_ID"
-_STARTED = "Thu Dec 11 20:55:00 2026"
+# `ps -o lstart=` prints the date's own weekday, so the fixture keeps a real calendar date.
+_STARTED = "Fri Dec 11 20:55:00 2026"
 
 
 def _process(proc, pid: int, parent: int, name: str, environ: bytes | None = None) -> None:
@@ -63,21 +63,35 @@ def test_the_linux_table_names_the_runtime_session_and_keeps_its_anchor(
     assert sorted(native_lineage(proc_root=tmp_path)) == [1, 90, 100]
     lineage = native_lineage(proc_root=tmp_path)
     assert lineage[100].markers == {}
-    assert holder_identity(lineage=lineage) == expected
-    assert identity_holds(HolderIdentity("claude", "local_linux", 90, "9000"), proc_root=tmp_path)
-    assert not identity_holds(
-        HolderIdentity("claude", "local_linux", 90, "9001"), proc_root=tmp_path
+    # The fake tree is the table the default wiring reads, so the walk itself is exercised.
+    assert holder_identity(proc_root=tmp_path) == expected
+    assert (
+        identity_anchor_state(
+            HolderIdentity("claude", "local_linux", 90, "9000"), proc_root=tmp_path
+        )
+        == ANCHOR_HELD
     )
-    assert not identity_holds(
-        HolderIdentity("claude", "local_linux", 300, "30000"), proc_root=tmp_path
+    assert (
+        identity_anchor_state(
+            HolderIdentity("claude", "local_linux", 90, "9001"), proc_root=tmp_path
+        )
+        == ANCHOR_CHANGED
+    )
+    assert (
+        identity_anchor_state(
+            HolderIdentity("claude", "local_linux", 300, "30000"), proc_root=tmp_path
+        )
+        == ANCHOR_CHANGED
     )
 
 
 def test_an_anchor_is_told_apart_from_a_read_that_failed(tmp_path, monkeypatch) -> None:
     """Four states: held, changed, unreadable, and a declared identity that has no anchor.
 
-    Only a changed anchor is repaired by a restart, so the state is kept apart from the read
-    that failed; a declared identity holds on its label alone, as admission records it.
+    A pid the table was read and does not hold is a dead anchor, which a restart repairs, so it
+    is `changed`. Only a table or entry that could not be read is `unreadable`. A declared
+    identity holds on its label alone, as admission records it, and one whose read failed is
+    not declared: it is unreadable.
     """
     _process(tmp_path, 1, 0, "init")
     _process(tmp_path, 90, 1, "claude", f"{_MARKER}=local_linux\0".encode())
@@ -85,43 +99,61 @@ def test_an_anchor_is_told_apart_from_a_read_that_failed(tmp_path, monkeypatch) 
 
     held = HolderIdentity("claude", "local_linux", 90, "9000")
     assert identity_anchor_state(held, proc_root=tmp_path) == ANCHOR_HELD
-    assert identity_holds(held, proc_root=tmp_path)
     changed = HolderIdentity("claude", "local_linux", 90, "9001")
     assert identity_anchor_state(changed, proc_root=tmp_path) == ANCHOR_CHANGED
-    assert not identity_holds(changed, proc_root=tmp_path)
     reused = HolderIdentity("codex", "local_linux", 90, "9000")
     assert identity_anchor_state(reused, proc_root=tmp_path) == ANCHOR_CHANGED
-    unread = HolderIdentity("claude", "local_linux", 300, "30000")
+    dead = HolderIdentity("claude", "local_linux", 300, "30000")
+    assert identity_anchor_state(dead, proc_root=tmp_path) == ANCHOR_CHANGED
+    # A pid the table lists but whose entry cannot be read is a failed read, not a dead anchor.
+    (tmp_path / "400").mkdir()
+    unread = HolderIdentity("claude", "local_linux", 400, "40000")
     assert identity_anchor_state(unread, proc_root=tmp_path) == ANCHOR_UNREADABLE
-    assert not identity_holds(unread, proc_root=tmp_path)
+    (tmp_path / "500").mkdir()
+    (tmp_path / "500" / "stat").write_text("500 (short) S 1\n", encoding="utf-8")
+    (tmp_path / "500" / "comm").write_text("short\n", encoding="utf-8")
+    truncated = HolderIdentity("claude", "local_linux", 500, "50000")
+    assert identity_anchor_state(truncated, proc_root=tmp_path) == ANCHOR_UNREADABLE
     declared = HolderIdentity()
     assert identity_anchor_state(declared, proc_root=tmp_path) == ANCHOR_ABSENT
-    assert identity_holds(declared, proc_root=tmp_path)
+    # A read that failed at bind is not a declared caller, so no anchor state admits it.
+    unavailable = HolderIdentity(unavailable=True)
+    assert identity_anchor_state(unavailable, proc_root=tmp_path) == ANCHOR_UNREADABLE
 
 
 @pytest.mark.parametrize(
-    ("answer", "holds"),
+    ("answer", "returncode", "state"),
     [
-        (f"{_STARTED} claude\n", True),
-        (f"{_STARTED} codex\n", False),
-        ("", False),
-        (OSError("ps"), False),
+        (f"{_STARTED} claude\n", 0, ANCHOR_HELD),
+        (f"{_STARTED} codex\n", 0, ANCHOR_CHANGED),
+        # `ps` ran and found no such pid: a dead anchor, which a restart repairs.
+        ("", 1, ANCHOR_CHANGED),
+        # `ps` ran and printed nothing for a pid it should have shown: the read failed.
+        ("", 0, ANCHOR_UNREADABLE),
+        (OSError("ps"), 0, ANCHOR_UNREADABLE),
     ],
 )
-def test_the_macos_probe_keeps_an_identity_only_while_its_anchor_lives(
-    monkeypatch: pytest.MonkeyPatch, answer, holds
+def test_the_macos_probe_tells_a_dead_anchor_from_a_failed_read(
+    monkeypatch: pytest.MonkeyPatch, answer, returncode, state
 ) -> None:
-    """One `ps` read of the anchor: same start and runtime, or the identity no longer holds."""
+    """One `ps` read of the anchor: same start and runtime, or the identity no longer holds.
+
+    The return code separates the two ways `ps` prints no row: a pid it looked for and did not
+    find, and a read that failed.
+    """
 
     def ps(command: tuple[str, ...], **_options: object) -> subprocess.CompletedProcess:
         assert command[-2:] == ("-p", "90")
         if isinstance(answer, OSError):
             raise answer
-        return subprocess.CompletedProcess(args=command, returncode=0, stdout=answer.encode())
+        return subprocess.CompletedProcess(
+            args=command, returncode=returncode, stdout=answer.encode()
+        )
 
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(subprocess, "run", ps)
-    assert identity_holds(HolderIdentity("claude", "local_real", 90, _STARTED)) is holds
+    identity = HolderIdentity("claude", "local_real", 90, _STARTED)
+    assert identity_anchor_state(identity) == state
 
 
 @pytest.mark.parametrize("answer", ["  PID  PPID STARTED COMM\n", OSError("ps")])
@@ -149,8 +181,6 @@ def test_a_missing_process_table_is_unavailable(
     absent = tmp_path / "absent"
     monkeypatch.setattr(sys, "platform", platform)
     assert native_lineage(proc_root=absent) == {}
-    assert holder_identity(lineage=native_lineage(proc_root=absent)) == HolderIdentity(
-        unavailable=True
-    )
+    assert holder_identity(proc_root=absent) == HolderIdentity(unavailable=True)
     anchored = HolderIdentity("claude", "local_real", 90, _STARTED)
-    assert not identity_holds(anchored, proc_root=absent)
+    assert identity_anchor_state(anchored, proc_root=absent) == ANCHOR_UNREADABLE

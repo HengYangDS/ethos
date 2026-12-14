@@ -234,11 +234,24 @@ def prepare_state_transition(
     before = state_schema_state(connection)
     if before == "current":
         row_count = int(connection.execute("select count(*) from leases").fetchone()[0])
-        if binding_table_state(connection) == "readable":
+        binding = binding_table_state(connection)
+        if binding == "readable":
             return {
                 "before": before,
                 "after": "current",
                 "state": "recognized",
+                "row_count": row_count,
+            }
+        if binding == "absent":
+            # A relation of this release's own shape whose binding table is missing holds no
+            # binding row, so creating the table keeps every Lease and loses none. That is not a
+            # reset: an install completing a store a previous release left half-written needs no
+            # authorization.
+            connection.execute(BINDING_SCHEMA)
+            return {
+                "before": before,
+                "after": "current",
+                "state": "binding-created",
                 "row_count": row_count,
             }
         if not reset:
@@ -250,7 +263,10 @@ def prepare_state_transition(
             raise RuntimeError(msg)
         # Rows in that table cannot be read by this release, so keeping them buys nothing; the
         # reset trades them for a writable relation and keeps the Leases, which are the state a
-        # session still owns. A rebuilt table holds no binding, so no later Lease inherits one.
+        # session still owns. The rows cannot be told from a newer release's, so the count is
+        # reported and the reset needs explicit authorization. A rebuilt table holds no binding,
+        # so no later Lease inherits one.
+        dropped = int(connection.execute("select count(*) from lease_bindings").fetchone()[0])
         connection.execute("drop table if exists lease_bindings")
         connection.execute(BINDING_SCHEMA)
         return {
@@ -258,6 +274,7 @@ def prepare_state_transition(
             "after": "current",
             "state": "binding-rebuilt",
             "row_count": row_count,
+            "bindings_dropped": dropped,
         }
     # A Lease relation rebuilt from nothing or from the legacy shape has no binding to keep. The
     # drop runs in the branch that rebuilds, after every refusal, so a refused transition leaves

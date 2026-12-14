@@ -13,6 +13,7 @@ import pytest
 import ethos.adapters.mutation.lane_lifecycle.lease.acquisition as lease_acquisition
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters.actor import ACTOR_STEP
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.store.state.schema import state_database
 from ethos.application.lane.lease import reacquire_lane_lease
@@ -93,25 +94,51 @@ def test_reacquire_recognizes_the_same_session_under_a_new_process(tmp_path, mon
 def test_reacquire_recognizes_the_holders_own_run_without_a_lineage(tmp_path, monkeypatch):
     """A run the holder started outside its process tree reacquires its own bound generation.
 
-    It mints no binding, so the stored binding is compared with the ref the run declares; the
-    takeover it was once sent to needs a binding such a run can never mint.
+    It mints no binding, because the lineage carries no marker, so the stored binding is compared
+    with the ref the run declares; the takeover it was once sent to needs a binding such a run can
+    never mint. Both steps run the real `minted_binding` over the lineage the test fixes.
     """
     repo, target = _unleased_dirty_lane(tmp_path)
     session = "agent:claude:session:local_test"
-    observe_session(monkeypatch, None)
+    observe_session(monkeypatch, "local_test")
     monkeypatch.setenv("ETHOS_ACTOR", session)
-    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: BINDING)
     planned = lease_acquisition.reacquire_lease(root=repo, path=target, holder_ref=session)
     lease_acquisition.reacquire_lease(
         root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
     )
-    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: None)
+    observe_session(monkeypatch, None)
     recognized = lease_acquisition.reacquire_lease(
         root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
     )
     assert recognized["state"] == "recognized"
     assert recognized["required_gaps"] == []
     assert recognized["lease"]["holder_binding"]["session_id"] == "local_test"
+
+
+def test_reacquire_refuses_a_failed_identity_read_a_declared_run_would_recognize(
+    tmp_path, monkeypatch
+):
+    """A read that failed mints nothing, exactly like a declared run, and must not pass as one.
+
+    The label the run declares is all a failed read shares with the declared basis; the binding
+    it cannot read again is what tells them apart, so the refusal is the takeover's.
+    """
+    repo, target = _unleased_dirty_lane(tmp_path)
+    session = "agent:claude:session:local_test"
+    observe_session(monkeypatch, "local_test")
+    monkeypatch.setenv("ETHOS_ACTOR", session)
+    planned = lease_acquisition.reacquire_lease(root=repo, path=target, holder_ref=session)
+    lease_acquisition.reacquire_lease(
+        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
+    )
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.native_lineage", lambda _start=None, **_options: {}
+    )
+    refused = lease_acquisition.reacquire_lease(
+        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
+    )
+    assert refused["verdict"] == "block"
+    assert refused["required_gaps"] == ["lease_binding_mismatch:work/retained"]
 
 
 def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path, monkeypatch):
@@ -271,10 +298,9 @@ def test_reacquire_rejects_exact_snapshot_or_ownership_drift(tmp_path, monkeypat
         }[drift]
     ), result
     if drift == "actor":
-        # No Lease exists to hand off, so the refusal names the lane's status, never itself.
-        assert result["next_action"] == shlex.join(
-            ("ethos", "status", "--root", str(target), "--json")
-        )
+        # No Lease records a holder, so the mismatch is between the process and the label it runs
+        # under; that label is the repair, and no handoff can be named without a holder.
+        assert result["next_action"] == ACTOR_STEP
     observed = lease_projection.observe_lease(state_database(repo), "work/retained")
     assert observed.state == {
         "lease": "valid",
@@ -349,6 +375,36 @@ def test_reacquire_reports_a_commit_it_cannot_know_as_unknown(tmp_path, monkeypa
     ]
     # The same reacquire is the next step: run again, it recognizes a generation that landed.
     assert unknown.next_action == planned["next_action"]
+
+
+def test_a_failed_store_commit_reaches_the_unknown_outcome_from_its_own_connection(
+    tmp_path, monkeypatch
+):
+    """The connection the write runs on raises the failure; the report still says unknown.
+
+    The stub above proves the mapping from `CommitUncertainError`; this drives the origin of that
+    error, so the code from `connection.commit()` to the reported outcome is the real one.
+    """
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    planned = _reacquire(repo, target)
+    connect = sqlite3.connect
+
+    class CommitFailure(sqlite3.Connection):
+        def commit(self) -> None:
+            message = "disk I/O error"
+            raise sqlite3.OperationalError(message)
+
+    monkeypatch.setattr(
+        sqlite3,
+        "connect",
+        lambda *args, **options: connect(*args, factory=CommitFailure, **options),
+    )
+    unknown = _reacquire(repo, target, **_reacquire_arguments(planned))
+    # The adapter reports the outcome it cannot know; the application layer names the state.
+    assert (unknown["verdict"], unknown["state"]) == ("unknown", "blocked")
+    assert unknown["required_gaps"] == ["lease_commit_uncertain:work/retained"]
+    assert unknown["next_action"] == planned["next_action"]
 
 
 def test_reacquire_rolls_back_lease_when_content_changes_during_insertion(tmp_path, monkeypatch):

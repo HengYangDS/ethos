@@ -219,7 +219,11 @@ def _contract_failure_action(
     binding = str((schema or {}).get("binding_state") or "")
     # A Lease relation this release can read beside a binding table it cannot refuses every
     # Lease write, and only the reset rebuilds that table, so the reset is part of the repair.
-    resettable = observed not in {"absent", "current", "legacy"} or binding == "unreadable"
+    # A missing binding table is completed by the ordinary install, and the legacy migration
+    # keeps its own repair, so only a current relation with an unreadable table is resettable.
+    resettable = observed not in {"absent", "current", "legacy"} or (
+        observed == "current" and binding == "unreadable"
+    )
     if resettable and gap != "state_schema_migration_required":
         command.extend(("--reset-state", "--authorize"))
     command.append("--json")

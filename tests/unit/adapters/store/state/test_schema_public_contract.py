@@ -282,6 +282,43 @@ def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path
         assert schema.state_schema_state(reader) == "current"
 
 
+def test_a_current_relation_without_a_binding_table_is_completed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A readable Lease relation is not refused for a binding table this release can create.
+
+    The table holds no row, so creating it keeps every Lease and loses none; a second install
+    then reads the relation the first one completed.
+    """
+    common = tmp_path / ".git"
+    (common / "ethos").mkdir(parents=True)
+    monkeypatch.setattr(schema, "git_common_dir", lambda _root: common.as_posix())
+    database = schema.state_database(tmp_path)
+    with closing(_canonical_connection(database)) as connection:
+        connection.execute("drop table lease_bindings")
+        connection.execute(
+            "insert into leases (lane_ref, holder_ref, generation, expires_at) values (?, ?, ?, ?)",
+            ("work/example", SOURCE_HOLDER, 1, "2026-12-31T00:00:00+00:00"),
+        )
+        connection.commit()
+        assert schema.binding_table_state(connection) == "absent"
+        connection.execute("begin immediate")
+        transition = schema.prepare_state_transition(connection)
+        assert transition == {
+            "before": "current",
+            "after": "current",
+            "state": "binding-created",
+            "row_count": 1,
+        }
+        connection.commit()
+        assert schema.binding_table_state(connection) == "readable"
+        assert connection.execute("select count(*) from leases").fetchone() == (1,)
+        connection.execute("begin immediate")
+        assert schema.prepare_state_transition(connection)["state"] == "recognized"
+        connection.commit()
+    assert schema.state_schema_report(tmp_path)["binding_state"] == "readable"
+
+
 def test_an_authorized_transition_rebuilds_a_binding_table_of_another_shape(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -306,6 +343,10 @@ def test_an_authorized_transition_rebuilds_a_binding_table_of_another_shape(
         with pytest.raises(RuntimeError, match="state_schema_binding_table_incompatible"):
             schema.prepare_state_transition(connection)
         connection.rollback()
+        # The refusal left the foreign table exactly as it found it, and the observation every
+        # console reads still names it unreadable.
+        assert schema.binding_table_state(connection) == "unreadable"
+        assert schema.state_schema_report(tmp_path)["binding_state"] == "unreadable"
         connection.execute("begin immediate")
         transition = schema.prepare_state_transition(connection, reset=True)
         assert transition == {
@@ -313,6 +354,7 @@ def test_an_authorized_transition_rebuilds_a_binding_table_of_another_shape(
             "after": "current",
             "state": "binding-rebuilt",
             "row_count": 1,
+            "bindings_dropped": 0,
         }
         connection.commit()
         assert schema.binding_table_state(connection) == "readable"

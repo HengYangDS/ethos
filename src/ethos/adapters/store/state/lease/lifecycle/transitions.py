@@ -54,41 +54,34 @@ def same_generation(left: LaneLease, right: LaneLease) -> bool:
 
 
 def same_session(left: LaneLease, right: LaneLease) -> bool:
-    """Return whether no binding of either Lease names another session than the other's.
+    """Return whether both Leases name the same session; a bound and an unbound one do not.
 
-    Both sides bound: the bindings name one session or they do not. Neither bound: the declared
-    basis, which decides on the four coordinates the caller already compares. One side bound:
-    the unbound side is the holder's declared run, and it is this generation's session exactly
-    when its own ref names the session the binding records — the label the binding confirms,
-    not a takeover a run without a lineage could never complete.
+    The caller has already compared the four coordinates, so a bound/unbound pair is a declared
+    run reacquiring a generation another session minted: the label it declares cannot prove it is
+    that session — `self_identity_gaps` compared the same label already — so the pair is not the
+    same session and the repair is the takeover. Neither bound is the declared basis, which the
+    four coordinates alone decide.
     """
-    if left.holder_binding is None:
-        if right.holder_binding is None:
-            return True
-        return ref_names_session(
-            left.holder_ref.serialize(),
-            runtime=right.holder_binding.runtime,
-            session_id=right.holder_binding.session_id,
-        )
-    if right.holder_binding is None:
-        return ref_names_session(
-            right.holder_ref.serialize(),
-            runtime=left.holder_binding.runtime,
-            session_id=left.holder_binding.session_id,
-        )
+    if left.holder_binding is None or right.holder_binding is None:
+        return left.holder_binding is None and right.holder_binding is None
     return (left.holder_binding.runtime, left.holder_binding.session_id) == (
         right.holder_binding.runtime,
         right.holder_binding.session_id,
     )
 
 
-def recognition_gap(observed: LeaseObservation, lease: LaneLease) -> str:
+def recognition_gap(observed: LeaseObservation, lease: LaneLease, *, declared: bool = False) -> str:
     """Return why an existing Lease is not this mint's own generation; none when it is or is absent.
 
     The same four coordinates under another session's binding are that session's generation, so
     the gap names who holds it, and its step is the takeover rather than another reacquire. A
     binding row that cannot be read names no session, so no mint recognises the generation as
     its own; the session its label names rebinds it first.
+
+    A stored bound generation and a mint that binds nothing is a run holding no lineage. Only the
+    declared basis may recognise it — a read that failed is not that basis — and only when the
+    ref it declares names the session the binding records. `declared` is that basis, decided by
+    the caller that observed the process's own identity.
     """
     if observed.state == "missing":
         return ""
@@ -100,8 +93,24 @@ def recognition_gap(observed: LeaseObservation, lease: LaneLease) -> str:
             # The stored generation binds nothing yet, so this mint's session may record its own
             # binding on it: the gap names the rebind, not another session's takeover.
             return f"lease_binding_missing:{lease.lane_ref}"
+        if lease.holder_binding is None and current.holder_binding is not None:
+            return declared_recognition(current, lease, declared=declared)
         return "" if same_session(current, lease) else f"lease_binding_mismatch:{lease.lane_ref}"
     return f"lease_reacquire_existing_lease:{observed.state}"
+
+
+def declared_recognition(current: LaneLease, mint: LaneLease, *, declared: bool) -> str:
+    """Name why a mint binding nothing does not own a stored bound generation; none when it does.
+
+    Such a mint is the caller's run holding no lineage. Only the declared basis may recognise it —
+    a read that failed mints nothing in the same way and is not that basis — and only when the
+    ref it declares names the session the stored binding records.
+    """
+    binding = current.holder_binding
+    named = binding is not None and ref_names_session(
+        mint.holder_ref.serialize(), runtime=binding.runtime, session_id=binding.session_id
+    )
+    return "" if declared and named else f"lease_binding_mismatch:{mint.lane_ref}"
 
 
 def acquire_lease(db_path: Path, *, lease: LaneLease) -> dict[str, object]:
@@ -138,7 +147,11 @@ def acquire_lease_from_connection(
 
 
 def acquire_or_recognize_lease(
-    db_path: Path, *, lease: LaneLease, recheck: Callable[[], None]
+    db_path: Path,
+    *,
+    lease: LaneLease,
+    recheck: Callable[[], None],
+    declared: bool = False,
 ) -> tuple[dict[str, object], bool]:
     """Insert missing coordination or recognize its exact four-coordinate postimage."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -147,7 +160,7 @@ def acquire_or_recognize_lease(
         connection.execute("begin immediate")
         initialize_state_connection(connection)
         observed = observe_lease_from_connection(connection, lease.lane_ref)
-        if gap := recognition_gap(observed, lease):
+        if gap := recognition_gap(observed, lease, declared=declared):
             raise ValueError(gap)
         recognized = observed.state != "missing"
         recheck()

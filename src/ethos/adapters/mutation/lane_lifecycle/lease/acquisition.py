@@ -9,6 +9,7 @@ from datetime import datetime
 from datetime import timedelta
 from pathlib import Path
 
+from ethos.adapters.holder_identity import declared_identity
 from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
@@ -203,8 +204,13 @@ def reacquire_lease(
                 diagnostics=[identity_unreadable_diagnostic(error)],
             )
         minted = expected_lease.model_copy(update={"holder_binding": binding})
+        # A mint that binds nothing is either the declared basis or a read that failed; only the
+        # first may recognise a stored bound generation.
+        declared = declared_identity()
         # The preview recognises a generation exactly as the apply will, its session included.
-        _require_reacquire(condition=not (gap := recognition_gap(observed, minted)), gap=gap)
+        _require_reacquire(
+            condition=not (gap := recognition_gap(observed, minted, declared=declared)), gap=gap
+        )
         _require_reacquire(condition=not apply or authorize, gap="authorization_required")
         _require_reacquire(
             condition=not apply
@@ -236,7 +242,9 @@ def reacquire_lease(
                 "next_action": continuation,
             }
         wrote = True
-        lease, recognized = acquire_or_recognize_lease(database, lease=minted, recheck=recheck)
+        lease, recognized = acquire_or_recognize_lease(
+            database, lease=minted, recheck=recheck, declared=declared
+        )
         committed = True
         control = Path(coordinates["control_root"])
         after = {"coordinates": coordinates, "lease": lease}

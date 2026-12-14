@@ -8,6 +8,7 @@ variables, and the check is inert outside such a job. `status` names a protected
 
 from typing import TYPE_CHECKING
 
+from ethos.adapters.admission.peer_identity_push import MODE_UNREAD
 from ethos.adapters.admission.peer_identity_push import added_literals
 from ethos.adapters.admission.peer_identity_push import mode_at
 from ethos.adapters.admission.peer_identity_push import tracking_base
@@ -61,5 +62,5 @@ def peer_identity_status(repo: Path) -> list[str]:
         return []
     mode = mode_at(repo, "HEAD")
     if mode is None:
-        return ["peer_identity_mode_unread"]
+        return [MODE_UNREAD]
     return ["peer_identity_protected_peer_disabled"] if mode == "disabled" else []

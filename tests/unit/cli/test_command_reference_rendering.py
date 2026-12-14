@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from ethos.application.console import resolved_root_bound
+from ethos.contracts.outcome import OutcomeError
 from ethos.surface.cli.reference import PAGE
 from ethos.surface.cli.reference import WRITER
 from ethos.surface.cli.reference import main
@@ -33,17 +34,29 @@ def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
     assert WRITER in page
 
 
-def test_main_writes_the_page_under_the_given_root(tmp_path: Path) -> None:
-    """The writer creates the page's directory, writes what the renderer returns, and keeps LF."""
+@pytest.mark.parametrize("existing", [False, True], ids=["fresh-root", "page-present"])
+def test_main_writes_the_page_under_the_given_root(tmp_path: Path, *, existing: bool) -> None:
+    """The writer creates or reuses the page's directory and replaces a stale page with the render.
+
+    The `newline` argument is what keeps the file LF, and no host this suite runs on has another
+    native ending, so the byte comparison cannot tell the two apart there.
+    """
+    if existing:
+        (tmp_path / PAGE).parent.mkdir(parents=True)
+        (tmp_path / PAGE).write_text("stale\r\n", encoding="utf-8", newline="")
     main(tmp_path)
     assert (tmp_path / PAGE).read_bytes() == render().encode()
 
 
-def test_main_refuses_a_root_the_filesystem_does_not_have(tmp_path: Path) -> None:
-    """A mistyped root fails instead of gaining a page under it."""
+def test_the_module_entry_refuses_a_root_the_filesystem_does_not_have(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A mistyped root on the command line fails before the writer runs, and gains no page."""
     missing = tmp_path / "no-such-root"
-    with pytest.raises(NotADirectoryError):
-        main(missing)
+    monkeypatch.setattr(sys, "argv", ["ethos", str(missing)])
+    monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
+    with pytest.raises(OutcomeError), resolved_root_bound(None):
+        runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
     assert not missing.exists()
 
 

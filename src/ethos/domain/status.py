@@ -29,11 +29,13 @@ if TYPE_CHECKING:
 class ParadigmInputs:
     """The three repository facts the paradigm report takes beside its tracked paths.
 
-    One derivation for every caller: `paradigm_inputs` fills every field, so a field added here
-    breaks that derivation until it is derived. `audit_for_root` then passes all three to
-    `governance_audit`, and each report function takes them as its own named parameters, checked
-    against its signature. Typed fields rather than a mapping, so a misspelt name fails at its
-    call (review of 2026-12-11 on the status-paradigm-report lane).
+    One derivation for this module's two callers: `paradigm_inputs` fills every field, so a field
+    added here breaks that derivation until it is derived. `paradigm_report_for` passes all three
+    to `repository_paradigm_report`, `audit_for_root` passes them to `governance_audit`, and each
+    report function takes them as its own named parameters, checked against its signature. A
+    caller outside this module derives them itself, as the repair plan and the starter conformance
+    do. Typed fields rather than a mapping, so a misspelt name fails at its call (review of
+    2026-12-11 on the status-paradigm-report lane).
     """
 
     received_paths: frozenset[str]

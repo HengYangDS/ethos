@@ -40,7 +40,11 @@ def _session_calls(source: str, name: str) -> list[list[str]]:
                     if isinstance(argument, ast.Constant) and isinstance(argument.value, str)
                 ]
                 for call in ast.walk(node)
-                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "run"
+                if isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and call.func.attr == "run"
+                and isinstance(call.func.value, ast.Name)
+                and call.func.value.id == "session"
             ]
     pytest.fail(f"tools/ci/sessions.py declares no session named {name}")
 
@@ -85,6 +89,8 @@ def test_repository_hygiene_rejects_global_ignored_ds_store(tmp_path: Path) -> N
     _initialize_repository(repo)
     subprocess.run(["git", "config", "core.excludesFile", str(excludes)], cwd=repo, check=True)
     (repo / ".DS_Store").write_bytes(b"host-local residue")
+    # The name gives the case: prove the excludes file really ignores it, not only that it exists.
+    subprocess.run(["git", "check-ignore", "--quiet", ".DS_Store"], cwd=repo, check=True)
 
     failures = audit(repo)
 

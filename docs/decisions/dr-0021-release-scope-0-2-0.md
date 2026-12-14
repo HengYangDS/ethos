@@ -3,15 +3,19 @@ subject: ethos:decision:release-scope-0-2-0
 role: decision
 state: canonical
 decision_id: DR-0021
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-07
 relations:
   current_owner: ../../openspec/specs/distribution/spec.md
   updates: DR-0015
   updated_by: DR-0026
+  superseded_by: DR-0026
 ---
 
 # DR-0021: Release 0.2.0 Declares Three Journeys and Narrows DR-0015's Hosts
+
+> Superseded by [DR-0026](dr-0026-release-candidate-gate.md) on 2026-11-14. This record no longer
+> governs.
 
 Purpose: preserve why 0.2.0 declares macOS arm64, Linux x64 and Linux arm64 journeys, why Windows
 x64 and the Homebrew channel are conditional or deferred, and which of DR-0015 stays in force.

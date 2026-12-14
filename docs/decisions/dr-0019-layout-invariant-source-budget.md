@@ -3,15 +3,19 @@ subject: ethos:decision:layout-invariant-source-budget
 role: decision
 state: canonical
 decision_id: DR-0019
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-07
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0010
   updated_by: DR-0023
+  superseded_by: DR-0023
 ---
 
 # DR-0019: The Source Budget Counts Code, Not Layout
+
+> Superseded by [DR-0023](dr-0023-test-budget-step.md) on 2026-11-11. This record no longer
+> governs.
 
 Purpose: preserve why the Python source-budget ceilings count layout-invariant code tokens in
 line-equivalents, where the conversion came from, and why the test ceiling moved one step.

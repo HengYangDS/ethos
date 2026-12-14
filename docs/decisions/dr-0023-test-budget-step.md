@@ -3,15 +3,19 @@ subject: ethos:decision:test-budget-step
 role: decision
 state: canonical
 decision_id: DR-0023
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-11
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0019
   updated_by: DR-0028
+  superseded_by: DR-0028
 ---
 
 # DR-0023: The Test Ceiling Moves to 105,000 for the beta.8 Work
+
+> Superseded by [DR-0028](dr-0028-test-budget-step-110.md) on 2026-11-15. This record no longer
+> governs.
 
 Purpose: preserve the necessity review that moved the test ceiling one 5,000 step, what was removed
 first, and when to look again.

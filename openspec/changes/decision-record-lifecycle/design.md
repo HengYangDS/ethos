@@ -14,6 +14,13 @@ DR-0033→DR-0039, DR-0034→DR-0037, DR-0039→DR-0043. Five carry an empty `up
 DR-0012, DR-0015, DR-0026, DR-0029). The plan of 2026-12-09 (`plan-20261209-fleet.md` row C5)
 counted 14 with a successor.
 
+The two numbers part company on what was counted. Sixteen files carry the `updated_by` key today;
+two of them gained it on 2026-12-13 (DR-0027 by DR-0042 in `fd687d0c0`, DR-0039 by DR-0043 in
+`67e72ff4f`), so fourteen carried it on 2026-12-09, which is the plan's number. Five of the sixteen
+name no successor (DR-0011, DR-0012, DR-0015, DR-0026, DR-0029), and an empty field marks nothing.
+This change marks the eleven that name one: the plan's eleven of that day plus the two that gained
+a successor after it, and none of the five empty ones.
+
 ## Goals / Non-Goals
 
 - Goal: every record whose own `relations.updated_by` names a successor carries the three marks and

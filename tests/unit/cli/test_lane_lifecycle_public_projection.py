@@ -286,7 +286,13 @@ def test_a_lease_bound_to_another_session_projects_the_other_holders_takeover(
     )
     assert gaps == [f"lease_binding_mismatch:{ARCHIVE_BRANCH}"]
     report = archive.archive_preflight_report(
-        ARCHIVE_BRANCH, ARCHIVE_HEAD, ARCHIVE_CHANGE, gaps, lease=lease
+        ARCHIVE_BRANCH,
+        ARCHIVE_HEAD,
+        ARCHIVE_CHANGE,
+        gaps,
+        lease=lease,
+        root=tmp_path,
+        actor="agent:test",
     )
     assert (report["state"], report["user_decision_required"]) == ("different_holder", True)
     assert "lane-resolution:takeover" in str(report["next_action"])

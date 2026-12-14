@@ -37,13 +37,17 @@ class CurrentAuthority:
     binding_head: str = ""
     head_source: str = "head"
     required: bool = True
-    # Every identity gap the Lease check found, the reason first; a refusal carries them all.
+    # Every gap the Lease check found, the reason first; a refusal carries them all.
+    all_gaps: tuple[str, ...] = ()
+    # The same gaps restricted to holder identity; a reader that answers them by role uses these.
     identity_gaps: tuple[str, ...] = ()
 
     @property
     def gaps(self) -> tuple[str, ...]:
-        """Return every gap of a refusal: all its identity gaps, else its one reason."""
-        return () if self.verdict == "pass" else self.identity_gaps or (self.reason,)
+        """Return every gap of a refusal: all of them, else its one reason."""
+        return (
+            () if self.verdict == "pass" else self.all_gaps or self.identity_gaps or (self.reason,)
+        )
 
     def recovery(self, root: Path) -> tuple[str, bool]:
         """Return the sole public recovery command and decision boundary."""
@@ -154,6 +158,7 @@ def resolve_current_authority(
         authoritative_head,
         head_source,
         identity_gaps=identity_gaps_of(gaps),
+        all_gaps=gaps,
     )
 
 

@@ -308,16 +308,23 @@ def record_binding(
     row names all four coordinates of the Lease as stored, its expiry included, so the lane's
     earlier row never survives a later mint and never attaches to a Lease written without one,
     even one an earlier release mints again with the same holder and generation.
+
+    A mint that carries a binding names a generation the store holds; when no row matches, the
+    mint and the store disagree about state, so this refuses rather than leaving the lane bound
+    to nothing, and the caller's transaction rolls back.
     """
     drop_bindings(connection, lease.lane_ref)
     text = binding_json(binding)
+    if text is None:
+        return ""
     holder = lease.holder_ref.serialize()
     stored = connection.execute(
         "select expires_at from leases where lane_ref = ? and holder_ref = ? and generation = ?",
         (lease.lane_ref, holder, lease.generation),
     ).fetchone()
-    if text is None or stored is None:
-        return ""
+    if stored is None:
+        msg = f"lease_generation_stale:{lease.lane_ref}"
+        raise ValueError(msg)
     connection.execute(
         "insert into lease_bindings(lane_ref, holder_ref, generation, expires_at, binding_json) "
         "values (?, ?, ?, ?, ?)",

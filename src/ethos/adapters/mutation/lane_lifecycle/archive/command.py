@@ -447,10 +447,14 @@ def archive_preflight_report(
     lease: dict[str, object] | None = None,
     next_action: str | None = None,
     user_decision_required: bool | None = None,
-    root: Path | None = None,
-    actor: str = "",
+    root: Path,
+    actor: str,
 ) -> dict[str, object]:
-    """Project the first exact coordinate failure before any archive effect."""
+    """Project the first exact coordinate failure before any archive effect.
+
+    The root and the actor are required: an identity state names its own step only when the
+    caller is known, and a caller that omits them would publish a step nobody can run.
+    """
     first = gaps[0]
     state = {
         f"work_lane_missing_lease:{branch}": "lease_missing",

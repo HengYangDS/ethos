@@ -228,7 +228,10 @@ def test_archive_plan_binds_the_generation_only_for_a_valid_lease(
     )
 
     values = plan.facts["values"]
+    # The keys are emitted only for a valid lease: an absent key is not a key holding None.
+    assert ("lease_generation" in values) is (expected is not None)
     assert values.get("lease_generation") == expected
+    assert ("lease_generation_state" in values) is (expected is not None)
     assert values.get("lease_generation_state") == ("valid" if expected else None)
 
 

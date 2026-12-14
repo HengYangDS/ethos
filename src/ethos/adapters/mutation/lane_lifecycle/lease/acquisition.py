@@ -13,6 +13,7 @@ from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import identity_unreadable_diagnostic
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
@@ -38,6 +39,7 @@ from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_text
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
+from ethos.contracts.outcome import refusal
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
 from ethos.contracts.paradigm.declaration import binding_path
@@ -178,7 +180,24 @@ def reacquire_lease(
         database = state_database(Path(coordinates["control_root"]))
         observed = observe_lease(database, coordinates["branch"])
         existing = observed.record()
-        minted = expected_lease.model_copy(update={"holder_binding": minted_binding()})
+        try:
+            binding = minted_binding()
+        except (OSError, ValueError) as error:
+            # A caller whose identity cannot be read or validated is a refusal with its
+            # registered gap and diagnostic, never the raw error at the command boundary.
+            return _refusal(
+                refusal(f"lease_identity_unavailable:{coordinates['branch']}"),
+                root=root,
+                path=path,
+                coordinates=coordinates,
+                existing=existing,
+                lease=lease,
+                committed=committed,
+                continuation=continuation,
+                holder_ref=holder_ref,
+                diagnostics=[identity_unreadable_diagnostic(error)],
+            )
+        minted = expected_lease.model_copy(update={"holder_binding": binding})
         # The preview recognises a generation exactly as the apply will, its session included.
         _require_reacquire(condition=not (gap := recognition_gap(observed, minted)), gap=gap)
         _require_reacquire(condition=not apply or authorize, gap="authorization_required")
@@ -277,6 +296,7 @@ def _refusal(
     committed: bool,
     continuation: str,
     holder_ref: str,
+    diagnostics: list[dict[str, str]] | None = None,
 ) -> dict[str, object]:
     """Report a refused reacquire with the one step that resolves it.
 
@@ -286,10 +306,10 @@ def _refusal(
     reacquire again.
     """
     gaps = list(refused_gaps(error))
-    diagnostics: list[dict[str, str]] = []
+    carried: list[dict[str, str]] = list(diagnostics or [])
     if isinstance(error, sqlite3.Error):
         # The store is first read after the coordinates, so a store refusal always has its lane.
-        gaps, diagnostics = store_refusal(coordinates["branch"], error)
+        gaps, carried = store_refusal(coordinates["branch"], error)
     if str(error).startswith("state_schema_"):
         continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
     identity = identity_gaps_of(gaps)
@@ -313,7 +333,7 @@ def _refusal(
         "coordinates": coordinates,
         "required_gaps": gaps,
         "next_action": step or (status if identity else continuation),
-        **({"diagnostics": diagnostics} if diagnostics else {}),
+        **({"diagnostics": carried} if carried else {}),
     }
 
 

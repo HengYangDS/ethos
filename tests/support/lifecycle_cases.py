@@ -147,6 +147,12 @@ def replace_lease(
     )
 
 
+def expire_lease(connection: sqlite3.Connection, lane_ref: str, *, seconds_ago: int = 1) -> None:
+    """Move one Lease's expiry into the past through the store's exact swap, its binding with it."""
+    expired_at = datetime.now(UTC) - timedelta(seconds=seconds_ago)
+    replace_lease(connection, lane_ref, lambda _lease: {"expires_at": expired_at})
+
+
 def advance_generation(connection: sqlite3.Connection, lane_ref: str | None = None) -> None:
     """Move a Lease one generation on, keeping its binding.
 

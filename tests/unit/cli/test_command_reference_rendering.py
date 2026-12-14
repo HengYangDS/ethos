@@ -13,7 +13,7 @@ from ethos.application.console import resolved_root_bound
 from ethos.contracts.outcome import OutcomeError
 from ethos.surface.cli.reference import PAGE
 from ethos.surface.cli.reference import WRITER
-from ethos.surface.cli.reference import main
+from ethos.surface.cli.reference import _write_page
 from ethos.surface.cli.reference import render
 from tests.support.governed_repository import init_git_repo
 
@@ -35,7 +35,7 @@ def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
 
 
 @pytest.mark.parametrize("existing", [False, True], ids=["fresh-root", "page-present"])
-def test_main_writes_the_page_under_the_given_root(tmp_path: Path, *, existing: bool) -> None:
+def test_the_writer_puts_the_page_under_the_given_root(tmp_path: Path, *, existing: bool) -> None:
     """The writer creates or reuses the page's directory and replaces a stale page with the render.
 
     The `newline` argument is what keeps the file LF, and no host this suite runs on has another
@@ -44,7 +44,7 @@ def test_main_writes_the_page_under_the_given_root(tmp_path: Path, *, existing: 
     if existing:
         (tmp_path / PAGE).parent.mkdir(parents=True)
         (tmp_path / PAGE).write_text("stale\r\n", encoding="utf-8", newline="")
-    main(tmp_path)
+    _write_page(tmp_path)
     assert (tmp_path / PAGE).read_bytes() == render().encode()
 
 
@@ -55,8 +55,10 @@ def test_the_module_entry_refuses_a_root_the_filesystem_does_not_have(
     missing = tmp_path / "no-such-root"
     monkeypatch.setattr(sys, "argv", ["ethos", str(missing)])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
-    with pytest.raises(OutcomeError), resolved_root_bound(None):
+    with resolved_root_bound(None), pytest.raises(OutcomeError) as refused:
         runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    # The refusal names its cause: the probe's git spawn has no working directory to start in.
+    assert "git_process_spawn_failed" in str(refused.value)
     assert not missing.exists()
 
 

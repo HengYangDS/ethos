@@ -607,6 +607,11 @@ independent_verification_signature_invalid = { owner = "adapters.admission" }
 instance = { owner = "repository.policy", detail = "the value that follows the colon" }
 invocation_actor_missing = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 irreversible_confirmation_required = { owner = "adapters.mutation" }
+issue_data_deletion_refused = { owner = "adapters.admission", detail = "the ref the deletion names" }
+issue_data_not_admitted = { owner = "adapters.admission" }
+issue_data_policy_unread = { owner = "adapters.admission", detail = "the ref the push names" }
+issue_data_rewrite_refused = { owner = "adapters.admission", detail = "the ref the rewrite names" }
+issue_data_shape_refused = { owner = "adapters.admission", detail = "the ref and the commit outside the carrier's shape" }
 javascript_coverage_count_invalid = { owner = "repository.policy" }
 javascript_coverage_empty = { owner = "repository.policy" }
 javascript_coverage_failed = { owner = "adapters.gates" }

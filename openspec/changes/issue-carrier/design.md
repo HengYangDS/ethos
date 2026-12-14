@@ -96,12 +96,15 @@ verdict-to-state chains there became one lookup each. It refuses, in this order:
    `issue_data_rewrite_refused:<ref>`;
 4. an added commit whose tree is not the carrier's shape (Decision 3),
    `issue_data_shape_refused:<ref>:<commit>`;
-5. a clone whose accepted branch cannot be resolved, `issue_data_policy_unread:<ref>`;
+5. a clone whose accepted branch cannot be resolved, or whose profile at that branch cannot
+   answer, `issue_data_policy_unread:<ref>`;
 6. a protected peer identity in what the push adds, through `peer_identity_push_gaps` with the mode
    read at the accepted branch's head, since a carrier commit has no profile of its own.
 
 Step 5 is the review's first finding: without it the identity mode would be unread and the scan
-would silently pass, which is the one content check these refs get from the branch rules. Step 6
+would silently pass, which is the one content check these refs get from the branch rules. Both
+routes by which the mode goes unread take it — an absent branch and a profile there that cannot be
+read — so the same fact does not block on one route and pass on the other. Step 6
 reads the network advertisement and ignores a `tracking` request: no remote-tracking ref exists
 for these namespaces, so a tracking read would rescan the history the peer already holds and
 refuse a commit that is already disclosed. The report carries `state` in the push entry's

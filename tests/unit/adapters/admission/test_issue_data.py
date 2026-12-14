@@ -61,9 +61,14 @@ def _both(repo: Path, ref: str, pushed: str, peer_head: str = ZERO, remote: str 
     updated = ref_update_admission_report(
         repo, target_ref=ref, proposed_head=pushed, remote_head=peer_head, remote_name=remote
     )
-    assert (updated["verdict"], updated["required_gaps"]) == (
+    expected_state = "observed" if pushed_report["verdict"] == "pass" else "blocked"
+    assert (updated["verdict"], updated["required_gaps"], updated["state"]) == (
         pushed_report["verdict"],
         pushed_report["required_gaps"],
+        expected_state,
+    )
+    assert pushed_report["state"] == (
+        "admitted" if pushed_report["verdict"] == "pass" else "blocked"
     )
     return pushed_report
 
@@ -114,6 +119,7 @@ def test_carrier_data_passes_by_creation_and_fast_forward(repo: Path) -> None:
         (BUG, {"ops": "{}", "README.md": "other content"}),
         (BUG, {"ops": "{}", "docs": {"page": "other content"}}),
         (BUG, {"ops": "{}", "extra": {"nested": {"file0": "x"}}}),
+        (BUG, {"version-1": "{}"}),
         (BUG, {"edit-clock-1": "1"}),
         (BUG, {"ops": "{}", "create-clock-1": "1"}),
         (AUTHOR, {"version": "{}", "ops": "{}"}),
@@ -123,6 +129,7 @@ def test_carrier_data_passes_by_creation_and_fast_forward(repo: Path) -> None:
         "stray-blob",
         "other-tree",
         "extra-holds-a-tree",
+        "only-version",
         "no-ops",
         "no-version",
         "author-with-ops",
@@ -185,6 +192,26 @@ def test_issue_data_that_names_a_protected_peer_is_refused_until_advertised(repo
     git(repo, "update-ref", BUG, pushed)
     git(repo, "push", "-q", "--no-verify", "gitlab", f"{BUG}:{BUG}")
     assert _both(repo, BUG, pushed, pushed)["verdict"] == "pass"
+    # The publication request path asks for a tracking read; for these namespaces only the peer's
+    # own advertisement says what it holds, so the same push passes through that caller too.
+    tracking = push_admission_report(
+        root=repo,
+        target_ref=BUG,
+        pushed_head=pushed,
+        remote_head=pushed,
+        remote_name="gitlab",
+        advertisement="tracking",
+    )
+    assert tracking["verdict"] == "pass", tracking["required_gaps"]
+
+
+def test_an_unreadable_profile_at_the_accepted_branch_refuses_issue_data(repo: Path) -> None:
+    """A branch whose profile cannot answer is the same unread policy as an absent branch."""
+    (repo / ".ethos/profile.toml").write_text("profile_id = 1\n", encoding="utf-8")
+    commit_fixture(repo, "break the profile at the accepted branch")
+    git(repo, "push", "-q", "--no-verify", "gitlab", "HEAD:refs/heads/dev")
+    pushed = _bug(repo, 1)
+    assert _both(repo, BUG, pushed)["required_gaps"] == [f"issue_data_policy_unread:{BUG}"]
 
 
 def _push(repo: Path, *refspecs: str) -> int:

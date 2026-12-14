@@ -45,9 +45,9 @@ def docs_health_report(
 ) -> dict[str, object]:
     """Report docs metadata, structure, and live-command-example health.
 
-    A received page, which the repository's attributes mark vendored or generated or a byte-bound
-    carrier freezes, is judged like any other except for the length ceiling, which bounds authored
-    pages only.
+    A registered page that the worktree's bound `.gitattributes` files mark vendored or generated,
+    as the authored selection reads them, is judged like any other except for the length ceiling,
+    which bounds authored pages only.
     """
     root = root.resolve()
     try:
@@ -175,10 +175,10 @@ def current_document_length_gaps(
     tracked_documents: tuple[str, ...],
     received_paths: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """Bound authored Markdown; a received page must stay readable but has no length ceiling."""
+    """Bound authored Markdown; a received registered page must stay readable but has no ceiling."""
     paths = authored_document_paths(registry, tracked_documents, generated_outputs)
     readable = set(paths) | {str(entry["path"]) for entry in registry if entry.get("origin")}
-    bounded = set(paths) - received_paths
+    bounded = set(paths) - (received_paths & {str(entry["path"]) for entry in registry})
     ceiling = repository_resolution(root).values["size"]["document_nonblank_lines"]
     gaps: list[str] = []
     for relative in sorted(readable):

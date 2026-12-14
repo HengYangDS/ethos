@@ -130,6 +130,7 @@ def governance_audit(
     tracked_paths: tuple[str, ...] = (),
     retained_origins: DocumentOrigins | None = None,
     received_paths: frozenset[str] = frozenset(),
+    received_documents: frozenset[str] = frozenset(),
     line_endings: Mapping[str, tuple[str, str]] | None,
 ) -> dict[str, object]:
     """Compose applicable repository obligations without product-layout requirements."""
@@ -142,7 +143,7 @@ def governance_audit(
             root,
             tracked_documents=tracked_documents,
             retained_origins=retained_origins,
-            received_paths=received_paths,
+            received_paths=received_documents,
         ),
         "paradigm": repository_paradigm_report(
             root,

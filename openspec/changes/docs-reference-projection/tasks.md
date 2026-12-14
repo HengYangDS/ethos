@@ -4,10 +4,11 @@
   Done when running it writes `docs/reference/commands.md` and a second run leaves it
   byte-identical.
 - [ ] 1.2 Mark the page `linguist-generated` in `.gitattributes`, and have the docs registry's
-  length ceiling skip the received paths that `paradigm_received_paths` returns, in the gate and in
-  the governance audit, with `.gitattributes` in the docs-registry input statement. Done when
+  length ceiling skip a registered page that the bound `.gitattributes` marks, as
+  `worktree_received_paths` reads it, in the gate and in the governance audit, with `.gitattributes`
+  in the docs-registry input statement. Done when
   `source-format`, `markdown-lint`, `prose` and `docs-registry` pass with the page present, and the
-  generated-page cases in `test_markdown_length.py` fail without the skip.
+  generated-page cases in `test_markdown_length.py` and `test_docs_health.py` fail without the skip.
 - [ ] 1.3 Add `tests/architecture/test_command_reference.py`, comparing the committed page with a
   rendering in a fresh interpreter and naming the command that writes it. Done when it passes, and
   fails after one line of the committed page is changed.

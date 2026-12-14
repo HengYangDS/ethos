@@ -13,6 +13,9 @@ from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
+    store_unavailable_diagnostic,
+)
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -285,6 +288,11 @@ def _refusal(
     reacquire again.
     """
     gaps = list(refused_gaps(error))
+    diagnostics: list[dict[str, str]] = []
+    if isinstance(error, (OSError, sqlite3.Error)):
+        # The store could not take the write: its own message names no code and may carry a path.
+        gaps = [f"lease_store_unavailable:{coordinates.get('branch', '')}"]
+        diagnostics = [store_unavailable_diagnostic(error)]
     if str(error).startswith("state_schema_"):
         continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
     identity = identity_gaps_of(gaps)
@@ -306,4 +314,5 @@ def _refusal(
         "coordinates": coordinates,
         "required_gaps": gaps,
         "next_action": step or (status if identity else continuation),
+        **({"diagnostics": diagnostics} if diagnostics else {}),
     }

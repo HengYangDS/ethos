@@ -712,17 +712,18 @@ lease_rebind_raced = { owner = "adapters.store", detail = "the value that follow
 lease_rebind_ref_not_own_session = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_reissue_identity_mismatch = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_resume_blocked_by_decision = { owner = "adapters.mutation" }
+lease_store_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_takeover_authorization_blocked = { owner = "adapters.mutation" }
 lease_takeover_authorization_drift = { owner = "adapters.mutation" }
 lease_takeover_authorization_kind = { owner = "adapters.mutation" }
 lease_takeover_authorization_stale = { owner = "adapters.mutation" }
 lease_takeover_authorization_subject_drift = { owner = "adapters.mutation" }
-lease_store_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_takeover_authorization_unaccepted = { owner = "adapters.mutation" }
 lease_takeover_generation_drift = { owner = "adapters.mutation" }
 lease_takeover_store_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_unknown = { owner = "adapters.store", detail = "the value that follows the colon" }
 legacy_role_ref_protected = { owner = "adapters.admission" }
+legacy_role_rename_effect_unreadable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 legacy_role_rename_history_unshared = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 legacy_role_rename_policy_unavailable = { owner = "adapters.admission" }
 legacy_role_rename_shape_invalid = { owner = "adapters.admission" }

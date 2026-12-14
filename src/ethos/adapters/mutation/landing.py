@@ -291,9 +291,14 @@ def _candidate_plan(
     branch = current_branch(root)
     try:
         lease = leases_by_branch(root).get(branch, {})
-    except OSError, RuntimeError, sqlite3.Error, ValueError:
+    except OSError, sqlite3.Error:
         return _blocked(
             policy, current_head, ["state_store_unreadable"], path=candidate_path.as_posix()
+        )
+    except (RuntimeError, ValueError) as error:
+        # A schema refusal names its own registered code and its own repair.
+        return _blocked(
+            policy, current_head, list(refused_gaps(error)), path=candidate_path.as_posix()
         )
     # The authority is the encoding of the exact source that the admitted proof carries.
     authority = next(

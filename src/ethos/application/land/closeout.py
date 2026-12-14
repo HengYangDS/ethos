@@ -382,6 +382,17 @@ def land_next_action(
         return f"ethos lane refresh-base --apply --authorize --expect-head {current_head} --json"
     if {"proof_not_proven", "full_proof_required"}.intersection(gaps):
         return proof_recovery_command(current_head)
+    if any(gap == "state_store_unreadable" or gap.startswith("state_schema_") for gap in gaps):
+        # Neither a proof nor a landing can repair the state store; the hook owns its shape.
+        return shlex.join(
+            (
+                "ethos",
+                "hook",
+                "install",
+                *(("--root", str(root)) if root is not None else ()),
+                "--json",
+            )
+        )
     predecessor_gap = any(
         gap == "proof_attestation_repository_policy_mismatch"
         or gap.startswith(

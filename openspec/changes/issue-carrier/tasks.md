@@ -2,7 +2,7 @@
 
 ## 1. The issue-data kind
 
-- [ ] 1.1 Declare `ROLE_ISSUE_DATA`, the two namespaces and the carrier's tree shape in
+- [x] 1.1 Declare `ROLE_ISSUE_DATA`, the two namespaces and the carrier's tree shape in
       `contracts/branch/roles.py`, and make `publication_ref_role` return `("issue_data",
       ROLE_ISSUE_DATA, False)` for `<namespace><64-hex>`. Done when the full-ref role test reads
       that triple for both namespaces and the unknown triple for `refs/bugs/x`, `refs/bugsy/x` and

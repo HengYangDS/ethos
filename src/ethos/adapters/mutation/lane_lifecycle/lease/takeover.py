@@ -8,6 +8,9 @@ from typing import TYPE_CHECKING
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
+    store_unavailable_diagnostic,
+)
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -90,14 +93,7 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
                 else [f"lease_takeover_store_unavailable:{request.branch}"],
             )
             if isinstance(error, sqlite3.Error):
-                diagnostics = [
-                    {
-                        "kind": "store_unavailable",
-                        "message": str(
-                            getattr(error, "sqlite_errorname", "") or type(error).__name__
-                        ),
-                    }
-                ]
+                diagnostics = [store_unavailable_diagnostic(error)]
         else:
             after = {
                 "branch": request.branch,

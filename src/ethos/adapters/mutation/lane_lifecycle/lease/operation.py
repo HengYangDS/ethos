@@ -9,6 +9,9 @@ from ethos.adapters.holder_identity import lease_identity_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
+    store_unavailable_diagnostic,
+)
 from ethos.adapters.repo.git import current_head
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import repository_root
@@ -66,14 +69,7 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
                 # A store that cannot take the write is named by a registered code; its own
                 # message names no code and may carry a path, so only its sqlite name is kept.
                 verdict, gaps = "block", (f"lease_store_unavailable:{request.branch}",)
-                diagnostics = [
-                    {
-                        "kind": "store_unavailable",
-                        "message": str(
-                            getattr(error, "sqlite_errorname", "") or type(error).__name__
-                        ),
-                    }
-                ]
+                diagnostics = [store_unavailable_diagnostic(error)]
             except ValueError as error:
                 verdict, gaps = "block", refused_gaps(error)
     state = (

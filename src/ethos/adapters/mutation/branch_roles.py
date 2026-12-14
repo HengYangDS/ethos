@@ -213,7 +213,7 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
         # message, which may carry a path; every other failure keeps its own code.
         gaps = (
             ["state_store_unreadable"]
-            if isinstance(error, sqlite3.Error)
+            if isinstance(error, (OSError, sqlite3.Error))
             else list(refused_gaps(error))
         )
         return {**report, "required_gaps": gaps}

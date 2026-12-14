@@ -17,6 +17,9 @@ from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import names_own_session
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
+    store_unavailable_diagnostic,
+)
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -65,12 +68,7 @@ def execute_lease_rebind(
             # store's own message, which names no code and may carry a path; its bounded
             # sqlite name keeps a lock distinguishable from a schema mismatch.
             verdict, gaps = "block", [f"lease_store_unavailable:{request.branch}"]
-            diagnostics = [
-                {
-                    "kind": "store_unavailable",
-                    "message": str(getattr(error, "sqlite_errorname", "") or type(error).__name__),
-                }
-            ]
+            diagnostics = [store_unavailable_diagnostic(error)]
         except ValueError as error:
             verdict, gaps = "block", list(refused_gaps(error))
     return {

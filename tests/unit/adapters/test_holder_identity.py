@@ -426,6 +426,42 @@ def test_one_step_resolves_each_identity_refusal(tmp_path, gaps, holder, expecte
     assert identity_step(gaps, root=None, **options) == rootless.get(expected, step)
 
 
+def test_a_contradiction_without_a_derived_ref_asks_for_the_running_session() -> None:
+    gap = "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other"
+    lease = {**_LEASE, "holder_ref": _OWN}
+    step = identity_step(
+        (gap,),
+        root=None,
+        branch="work/example",
+        lease=lease,
+        actor=_HOLDER,
+        identity=_UNDERIVED,
+    )
+    assert step == (
+        "the declared ref names another session: declare the ref of the session this command "
+        "runs in"
+    )
+
+
+def test_a_session_marker_a_ref_cannot_hold_names_done_writing_this_ref() -> None:
+    gap = "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other"
+    lease = {**_LEASE, "holder_ref": _OWN}
+    writeable = HolderIdentity(runtime="claude", session_id="local:a")
+    step = identity_step(
+        (gap,),
+        root=None,
+        branch="work/example",
+        lease=lease,
+        actor=_HOLDER,
+        identity=writeable,
+    )
+    assert step == (
+        "the declared ref names another session, and this caller's own session marker cannot "
+        "be written as a ref: run the command from the session whose marker this install "
+        "reads, then retry"
+    )
+
+
 @pytest.mark.skipif(
     not (sys.platform == "darwin" or sys.platform.startswith("linux")),
     reason="the native process table is read on darwin and linux",

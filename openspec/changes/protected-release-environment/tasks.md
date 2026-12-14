@@ -13,7 +13,7 @@
 
 ## 2. Verification
 
-- [ ] 2.1 The lane's format checks pass on the committed head (`lane format --check` twice).
+- [x] 2.1 The lane's format checks pass on the committed head (`lane format --check` twice).
 - [ ] 2.2 The static checks, architecture tests and readiness tier pass on the committed head; the
   pre-check passes under its host ticket on the archived tree.
 - [ ] 2.3 The full proof passes under its host ticket, the Change is archived, and the archived

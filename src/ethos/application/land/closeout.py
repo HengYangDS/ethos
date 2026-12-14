@@ -22,6 +22,7 @@ from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.proof import proof_admission_report
 from ethos.adapters.mutation.remediation.guidance import closeout_apply_command
 from ethos.adapters.mutation.remediation.guidance import proof_recovery_command
+from ethos.adapters.mutation.remediation.schema_repair import schema_repair_command
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.adapters.repo.runtime.binding import runner_source_root
 from ethos.adapters.repo.status.bindings import accepted_worktree_root
@@ -380,19 +381,12 @@ def land_next_action(
         return "ethos land --closeout --json"
     if "candidate_base_stale" in gaps:
         return f"ethos lane refresh-base --apply --authorize --expect-head {current_head} --json"
+    if any(gap == "state_store_unreadable" or gap.startswith("state_schema_") for gap in gaps):
+        # Neither a proof nor a landing can repair the state store, so this is named before any
+        # proof gap a failed store read also produces; the hook owns its shape.
+        return schema_repair_command(root, gaps)
     if {"proof_not_proven", "full_proof_required"}.intersection(gaps):
         return proof_recovery_command(current_head)
-    if any(gap == "state_store_unreadable" or gap.startswith("state_schema_") for gap in gaps):
-        # Neither a proof nor a landing can repair the state store; the hook owns its shape.
-        return shlex.join(
-            (
-                "ethos",
-                "hook",
-                "install",
-                *(("--root", str(root)) if root is not None else ()),
-                "--json",
-            )
-        )
     predecessor_gap = any(
         gap == "proof_attestation_repository_policy_mismatch"
         or gap.startswith(

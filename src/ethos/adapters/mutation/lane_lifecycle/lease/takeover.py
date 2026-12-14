@@ -83,7 +83,7 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
                 if recovered
                 else takeover_lease(state_database(repo), request=request, binding=binding)
             )
-        except (sqlite3.Error, ValueError) as error:
+        except (OSError, sqlite3.Error, ValueError) as error:
             # A transition's own refusal carries a registered code; a store that cannot take the
             # write is named by one, never by the store's own message (which names no code).
             verdict, gaps = (
@@ -92,7 +92,7 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
                 if isinstance(error, ValueError)
                 else [f"lease_takeover_store_unavailable:{request.branch}"],
             )
-            if isinstance(error, sqlite3.Error):
+            if isinstance(error, (OSError, sqlite3.Error)):
                 diagnostics = [store_unavailable_diagnostic(error)]
         else:
             after = {

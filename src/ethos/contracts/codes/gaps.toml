@@ -702,6 +702,7 @@ lease_reacquire_branch_drift = { owner = "adapters.mutation" }
 lease_reacquire_common_directory_mismatch = { owner = "adapters.mutation" }
 lease_reacquire_control_root_unavailable = { owner = "adapters.mutation" }
 lease_reacquire_existing_lease = { owner = "ethos", detail = "the value that follows the colon" }
+lease_reacquire_effect_unreadable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_reacquire_expiry_invalid = { owner = "adapters.mutation" }
 lease_reacquire_snapshot_drift = { owner = "adapters.mutation" }
 lease_reacquire_work_lane_required = { owner = "adapters.mutation" }

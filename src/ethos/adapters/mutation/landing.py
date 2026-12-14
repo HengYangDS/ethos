@@ -296,10 +296,15 @@ def _candidate_plan(
             policy, current_head, ["state_store_unreadable"], path=candidate_path.as_posix()
         )
     except (RuntimeError, ValueError) as error:
-        # A schema refusal names its own registered code and its own repair.
-        return _blocked(
-            policy, current_head, list(refused_gaps(error)), path=candidate_path.as_posix()
+        # A schema refusal names its own registered code; anything else is a store that cannot be
+        # read, never the error's own message.
+        gaps = list(refused_gaps(error))
+        named = (
+            gaps
+            if gaps[0].partition(":")[0].startswith("state_schema_")
+            else ["state_store_unreadable"]
         )
+        return _blocked(policy, current_head, named, path=candidate_path.as_posix())
     # The authority is the encoding of the exact source that the admitted proof carries.
     authority = next(
         (

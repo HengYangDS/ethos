@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -53,6 +54,42 @@ def test_transition_continuations_request_the_admitted_proof_floor(gap):
     """Missing and insufficient proof must not lead through a knowingly weaker run."""
     command = f"ethos prove --full --execute --expect-head {ARCHIVE_HEAD} --json"
     assert land_next_action(verdict="block", gaps=(gap,), current_head=ARCHIVE_HEAD) == command
+
+
+def test_a_store_gap_names_the_hook_install_before_a_proof_gap() -> None:
+    """A store that cannot be read also leaves no proof; re-running the proof cannot repair it."""
+    assert (
+        land_next_action(
+            verdict="block",
+            gaps=("state_store_unreadable", "proof_not_proven"),
+            current_head=ARCHIVE_HEAD,
+        )
+        == "ethos hook install --json"
+    )
+
+
+@pytest.mark.parametrize(
+    ("gaps", "reset"),
+    [
+        (("state_store_unreadable",), False),
+        (("state_schema_migration_required",), False),
+        (("state_schema_migration_requires_reset",), True),
+    ],
+)
+def test_a_schema_gap_names_the_hook_install_that_is_admitted_by_git(
+    tmp_path, gaps: tuple[str, ...], reset: bool
+) -> None:
+    command = land_next_action(verdict="block", gaps=gaps, current_head=ARCHIVE_HEAD, root=tmp_path)
+    expected = [
+        "ethos",
+        "hook",
+        "install",
+        "--root",
+        tmp_path.resolve().as_posix(),
+        *(("--reset-state", "--authorize") if reset else ()),
+        "--json",
+    ]
+    assert command == shlex.join(expected)
 
 
 @pytest.mark.parametrize(

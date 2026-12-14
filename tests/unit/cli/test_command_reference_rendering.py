@@ -6,7 +6,8 @@ import runpy
 import sys
 import tomllib
 from pathlib import Path
-from typing import TYPE_CHECKING
+
+import pytest
 
 from ethos.application.console import resolved_root_bound
 from ethos.surface.cli.reference import PAGE
@@ -14,9 +15,6 @@ from ethos.surface.cli.reference import WRITER
 from ethos.surface.cli.reference import main
 from ethos.surface.cli.reference import render
 from tests.support.governed_repository import init_git_repo
-
-if TYPE_CHECKING:
-    import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -42,12 +40,14 @@ def test_main_writes_the_page_under_the_given_root(tmp_path: Path) -> None:
     assert (tmp_path / PAGE).read_text(encoding="utf-8") == render()
 
 
+@pytest.mark.parametrize("built", [False, True], ids=["plain-directory", "worktree-top"])
 def test_the_module_entry_writes_the_page_under_its_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, built: bool
 ) -> None:
-    """`python -m ethos.surface.cli.reference <root>` writes the page under the root it is given."""
-    root = init_git_repo(tmp_path / "repo")
-    (root / PAGE).parent.mkdir(parents=True)
+    """An explicit root is kept as given outside a worktree and is its own top inside one."""
+    root = init_git_repo(tmp_path / "repo") if built else tmp_path / "plain"
+    root.mkdir(exist_ok=True)
+    (root / PAGE).parent.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(sys, "argv", ["ethos", str(root)])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
     # The entry resolves a root for the console's later readers; the scope keeps a temporary
@@ -71,12 +71,12 @@ def test_the_written_head_wraps_at_the_repository_width() -> None:
     lines = head.splitlines()
     assert max(len(line) for line in lines) <= _repository_width()
     purpose = next(index for index, line in enumerate(lines) if line.startswith("Purpose:"))
-    paragraph = []
+    sentence = []
     for line in lines[purpose:]:
-        if not line.strip():
+        sentence.append(line)
+        if line.rstrip().endswith("."):
             break
-        paragraph.append(line)
-    assert len(paragraph) > 1, "the purpose sentence does not wrap"
+    assert len(sentence) > 1, "the purpose sentence does not wrap"
 
 
 def test_the_module_entry_with_no_argument_writes_at_the_worktree_root(

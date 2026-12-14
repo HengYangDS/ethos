@@ -79,16 +79,19 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
 def is_repository_top(root: Path) -> bool:
     """Return whether `root` is itself the Git worktree's top level.
 
-    Below it the bound observation lists only the attribute files inside the subdirectory, so an
-    uncommitted `.gitattributes` above it marks nothing: a read there understates the marks, and
-    never misnames one. The status report and the docs-registry gate both read marks under this
-    one condition, so one rule serves both. The top level is `repository_root`'s fact; a root Git
-    cannot resolve, or whose answer fails, has no top level — the same result as reading no
-    marks, which is what both callers acted on before the marks were read.
+    Below it the bound read is wrong in both directions. `git ls-files ':(glob)**/.gitattributes'`
+    lists only the attribute files inside the subdirectory, so an uncommitted `.gitattributes`
+    above it marks nothing; and the names the read gives `check-attr --source <tree>` resolve from
+    the head's tree top, so a committed rule above can mark a different path than the caller names
+    (measured 2026-12-14: `docs/page.md linguist-generated` at the top marks `docs/page.md` when
+    the same name is read from `sub/`). The status report and the docs-registry gate both read
+    marks under this one condition, so one rule serves both. Git's refusal that this is no
+    worktree is the answer `False`; every other failure surfaces, as `repository_root`'s callers
+    see it.
     """
     try:
         return repository_root(root) == root.resolve()
-    except OSError, ValueError, subprocess.SubprocessError:
+    except subprocess.CalledProcessError:
         return False
 
 

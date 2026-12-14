@@ -246,14 +246,13 @@ def test_common_audit_reads_bound_marks_only_at_the_repository_top_level(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A nested root reads no marks, as the gate reads none there, and keeps the ceiling."""
-    root = tmp_path / "repo"
-    root.mkdir()
+    repo = init_git_repo(tmp_path / "repo")
+    nested = repo / "docs"
+    nested.mkdir()
     captured: dict[str, object] = {}
     _isolate_audit(monkeypatch, captured)
-    top = "ethos.adapters.repo.git_attributes.repository_root"
-    monkeypatch.setattr(top, lambda _root: tmp_path)
     monkeypatch.setattr(status, "bound_received_paths", lambda _root, _paths: frozenset({"big.md"}))
-    status.audit_for_root(root)
+    status.audit_for_root(nested)
     assert captured["received_documents"] == frozenset()
     assert captured["tracked_documents"] == ("big.md",)
 
@@ -262,15 +261,11 @@ def test_common_audit_keeps_its_reports_when_the_bound_reader_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A refusing Git read leaves the ceiling applied, not the whole report lost."""
-    root = tmp_path / "repo"
-    root.mkdir()
+    repo = init_git_repo(tmp_path / "repo")
     captured: dict[str, object] = {}
     _isolate_audit(monkeypatch, captured)
-    top = "ethos.adapters.repo.git_attributes.repository_root"
-    monkeypatch.setattr(top, lambda _root: root)
-
     monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing_git)
-    assert status.audit_for_root(root) == {"verdict": "pass"}
+    assert status.audit_for_root(repo) == {"verdict": "pass"}
     assert captured["received_documents"] == frozenset()
     assert captured["tracked_documents"] == ("big.md",)
 
@@ -279,20 +274,17 @@ def test_common_audit_passes_the_bound_marks_of_a_top_level_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """At the top level the marks reach the audit, so a generated page keeps its exemption."""
-    root = tmp_path / "repo"
-    root.mkdir()
+    repo = init_git_repo(tmp_path / "repo")
     captured: dict[str, object] = {}
     _isolate_audit(monkeypatch, captured)
-    top = "ethos.adapters.repo.git_attributes.repository_root"
-    monkeypatch.setattr(top, lambda _root: root)
     marks = frozenset({"big.md"})
     monkeypatch.setattr(status, "bound_received_paths", lambda _root, _paths: marks)
-    assert status.audit_for_root(root) == {"verdict": "pass"}
+    assert status.audit_for_root(repo) == {"verdict": "pass"}
     assert captured["received_documents"] == marks
 
 
 def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: Path) -> None:
-    """A page the worktree marks generated is read past the ceiling; unmarked it is not."""
+    """The worktree's mark lifts exactly the page's length gap and adds no other."""
     repo = _adopter(tmp_path / "bounded-docs", registry=False)
     page = repo / "docs/reference/page.md"
     page.parent.mkdir(parents=True)
@@ -301,15 +293,18 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     page.write_text(text, encoding="utf-8")
     commit_fixture(repo, "docs: add a long reference page")
 
-    gaps = status.audit_for_root(repo)["required_gaps"]
-    assert isinstance(gaps, list)
-    assert any(gap.startswith("docs_length_exceeded:docs/reference/page.md:") for gap in gaps)
+    unmarked = status.audit_for_root(repo)["docs"]["required_gaps"]
+    assert isinstance(unmarked, list)
+    length_gap = next(
+        gap for gap in unmarked if gap.startswith("docs_length_exceeded:docs/reference/page.md:")
+    )
 
     (repo / ".gitattributes").write_text(
         "docs/reference/page.md linguist-generated\n", encoding="utf-8"
     )
     commit_fixture(repo, "docs: mark the reference page generated")
 
-    gaps = status.audit_for_root(repo)["required_gaps"]
-    assert isinstance(gaps, list)
-    assert not any(gap.startswith("docs_length_exceeded:docs/reference/page.md:") for gap in gaps)
+    marked = status.audit_for_root(repo)["docs"]["required_gaps"]
+    assert isinstance(marked, list)
+    assert {gap for gap in unmarked if gap not in marked} == {length_gap}
+    assert {gap for gap in marked if gap not in unmarked} == set()

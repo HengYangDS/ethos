@@ -18,6 +18,7 @@ from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
+from ethos.contracts.coordination import ref_names_session
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -55,18 +56,30 @@ def same_generation(left: LaneLease, right: LaneLease) -> bool:
 def same_session(left: LaneLease, right: LaneLease) -> bool:
     """Return whether no binding of either Lease names another session than the other's.
 
-    A generation recorded with a binding is recognised only by the session it names; a Lease
-    with a binding and one without are never the same session. Both sides unbound — the declared
-    basis — decide on the four coordinates alone.
+    Both sides bound: the bindings name one session or they do not. Neither bound: the declared
+    basis, which decides on the four coordinates the caller already compares. One side bound:
+    the unbound side is the holder's declared run, and it is this generation's session exactly
+    when its own ref names the session the binding records — the label the binding confirms,
+    not a takeover a run without a lineage could never complete.
     """
-    bindings = (left.holder_binding, right.holder_binding)
-    if (bindings[0] is None) != (bindings[1] is None):
-        # A generation bound to one session is recognised only by that session. One side
-        # without a binding would otherwise recognise any session's bound generation as its
-        # own; the declared basis is both sides unbound, which still compares the coordinates.
-        return False
-    sessions = {(binding.runtime, binding.session_id) for binding in bindings if binding}
-    return len(sessions) <= 1
+    if left.holder_binding is None:
+        if right.holder_binding is None:
+            return True
+        return ref_names_session(
+            left.holder_ref.serialize(),
+            runtime=right.holder_binding.runtime,
+            session_id=right.holder_binding.session_id,
+        )
+    if right.holder_binding is None:
+        return ref_names_session(
+            right.holder_ref.serialize(),
+            runtime=left.holder_binding.runtime,
+            session_id=left.holder_binding.session_id,
+        )
+    return (left.holder_binding.runtime, left.holder_binding.session_id) == (
+        right.holder_binding.runtime,
+        right.holder_binding.session_id,
+    )
 
 
 def recognition_gap(observed: LeaseObservation, lease: LaneLease) -> str:

@@ -76,6 +76,10 @@ class HolderRef(BaseModel):
         return f"{self.kind}:{self.namespace}:{self.instance_kind}:{self.opaque_id}"
 
 
+# The ref segment a runtime that names sessions uses for its own session instance.
+SESSION_INSTANCE_KIND = "session"
+
+
 class HolderBinding(BaseModel):
     """The process identity one minting process presented, as observed at mint."""
 
@@ -86,6 +90,21 @@ class HolderBinding(BaseModel):
     control_pid: int = Field(ge=1)
     control_started_at: str = Field(min_length=1)
     recorded_at: AwareDatetime
+
+
+def ref_names_session(holder_ref: str, *, runtime: str, session_id: str) -> bool:
+    """Return whether a holder ref names one runtime's session `session_id`.
+
+    Both ref shapes in use name their runtime, as the kind (`claude:desktop:session:<id>`) or as
+    the namespace (`agent:claude:session:<id>`); any other shape names no session of that runtime,
+    and a malformed ref names none.
+    """
+    try:
+        ref = HolderRef.parse(holder_ref)
+    except ValueError:
+        return False
+    named = runtime in {ref.kind, ref.namespace} and ref.instance_kind == SESSION_INSTANCE_KIND
+    return named and ref.opaque_id == session_id
 
 
 class LaneLease(BaseModel):

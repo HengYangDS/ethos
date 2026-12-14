@@ -30,8 +30,10 @@ from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import process_actor
 from ethos.adapters.actor import rebind_step
+from ethos.contracts.coordination import SESSION_INSTANCE_KIND
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
+from ethos.contracts.coordination import ref_names_session
 from ethos.contracts.outcome import refused_gaps
 from ethos.repository.paradigm.parameters import seconds
 
@@ -55,8 +57,8 @@ _PS_LINE = re.compile(
     r"^\s*(\d+)\s+(\d+)\s+([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d [0-9:]{8} \d{4})\s+(\S.*?)\s*$"
 )
 _LINUX_PROCESS = re.compile(r"^[0-9]+$")
-# The Linux process table; a test points it at a table of its own.
-_PROC = pathlib.Path("/proc")
+# The Linux process table, read when the caller names no root of its own.
+_LINUX_PROC_ROOT = pathlib.Path("/proc")
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,8 +78,6 @@ class ProcessEntry:
 DERIVED = "derived"
 DECLARED = "declared"
 UNAVAILABLE = "unavailable"
-# The ref segment a runtime that names sessions uses for its own session instance.
-SESSION_INSTANCE_KIND = "session"
 # The refusals that say who may write a lane, as opposed to the state of the lane itself.
 _IDENTITY_GAPS = frozenset(
     {
@@ -222,8 +222,9 @@ def _session_ref(holder_ref: str, runtime: str) -> HolderRef | None:
 
 def names_own_session(holder_ref: str, identity: HolderIdentity) -> bool:
     """Return whether a ref names exactly the session a derived identity carries."""
-    ref = _session_ref(holder_ref, identity.runtime) if identity.derived else None
-    return ref is not None and ref.opaque_id == identity.session_id
+    if not identity.derived:
+        return False
+    return ref_names_session(holder_ref, runtime=identity.runtime, session_id=identity.session_id)
 
 
 def declared_identity_gap(holder_ref: str) -> str:
@@ -375,7 +376,11 @@ def identity_step(
         return _contradiction_step(holder_identity() if identity is None else identity)
     if "lease_holder_mismatch" in codes:
         holder = str(lease.get("holder_ref") or "").strip()
-        if not (holder and holder != actor):
+        if not holder:
+            # No Lease records a holder, so no handoff names one; the caller reads the lane it
+            # addressed, as it does for any refusal its identity cannot resolve.
+            return ""
+        if holder == actor:
             # The Lease names this caller's own ref, so nothing is there to hand off: the
             # mismatch is between the process and the label it runs under, and the step is
             # that label's own.
@@ -429,27 +434,51 @@ def _contradiction_step(observed: HolderIdentity) -> str:
     return f"the declared ref names another session: this caller's own ref is {own}" if own else ""
 
 
-def identity_holds(identity: HolderIdentity) -> bool:
-    """Return whether the anchor that minted `identity` is still the same live process.
+# How the anchor that minted an identity stands when it is read again. `absent` is an identity
+# taken from the caller's declared label: it has no anchor, so a read has nothing to confirm.
+ANCHOR_HELD = "held"
+ANCHOR_CHANGED = "changed"
+ANCHOR_UNREADABLE = "unreadable"
+ANCHOR_ABSENT = "absent"
+
+
+def identity_anchor_state(
+    identity: HolderIdentity, *, proc_root: pathlib.Path | None = None
+) -> str:
+    """Return how the anchor that minted `identity` stands when it is read again.
 
     One process's own entry is read, so a long-lived caller can check its identity on every
     call: a restarted session leaves a dead or reused anchor, and a marker exported later does
-    not move it.
+    not move it. A read that fails is `unreadable`, kept apart from `changed` so a refusal can
+    name the condition it met: an anchor that changed is repaired by a restart, and one that
+    cannot be read is not.
     """
     if not identity.derived:
-        return True
-    entry = _process_entry(identity.control_pid)
-    return bool(
-        entry and entry.started == identity.control_started_at and entry.name == identity.runtime
-    )
+        return ANCHOR_ABSENT
+    entry = _process_entry(identity.control_pid, proc_root=proc_root)
+    if entry is None:
+        return ANCHOR_UNREADABLE
+    same = entry.started == identity.control_started_at and entry.name == identity.runtime
+    return ANCHOR_HELD if same else ANCHOR_CHANGED
 
 
-def _process_entry(pid: int) -> ProcessEntry | None:
+def identity_holds(identity: HolderIdentity, *, proc_root: pathlib.Path | None = None) -> bool:
+    """Return whether the caller may still act for `identity`.
+
+    A derived identity holds while its anchor is the same live process. A declared one carries
+    no anchor to read again and holds as long as the caller presents its label, the weaker basis
+    admission records for such a caller. An anchor that cannot be read does not hold.
+    """
+    state = identity_anchor_state(identity, proc_root=proc_root)
+    return state in {ANCHOR_HELD, ANCHOR_ABSENT}
+
+
+def _process_entry(pid: int, *, proc_root: pathlib.Path | None = None) -> ProcessEntry | None:
     """Read one process's entry from the platform's own table; none when it cannot."""
     if sys.platform == "darwin":
         return _darwin_entry(pid)
     if sys.platform.startswith("linux"):
-        return _linux_entry(pid)
+        return _linux_entry(pid, _LINUX_PROC_ROOT if proc_root is None else proc_root)
     return None
 
 
@@ -461,17 +490,23 @@ def _darwin_entry(pid: int) -> ProcessEntry | None:
     return ProcessEntry(pid=pid, parent=0, started=match.group(1), name=match.group(2))
 
 
-def native_lineage(start: int | None = None) -> Mapping[int, ProcessEntry]:
+def native_lineage(
+    start: int | None = None, *, proc_root: pathlib.Path | None = None
+) -> Mapping[int, ProcessEntry]:
     """Read the process table the current platform provides; empty when it provides none.
 
     The table carries no environment. The markers are read afterwards from the nearest runtime
     above `start` (this process by default) only, so no other process's environment is read.
+    `proc_root` names the table a Linux caller reads, so a test supplies its own tree.
     """
     origin = os.getpid() if start is None else start
     if sys.platform == "darwin":
         return _with_ancestor_markers(_darwin_lineage(), _darwin_markers, origin)
     if sys.platform.startswith("linux"):
-        return _with_ancestor_markers(_linux_lineage(), _linux_markers, origin)
+        lineage = _linux_lineage(proc_root)
+        return _with_ancestor_markers(
+            lineage, lambda entry: _linux_markers(entry, proc_root), origin
+        )
     return {}
 
 
@@ -564,25 +599,26 @@ def _parse_darwin(text: str) -> Mapping[int, ProcessEntry]:
     return entries
 
 
-def _linux_lineage() -> Mapping[int, ProcessEntry]:
+def _linux_lineage(proc_root: pathlib.Path | None = None) -> Mapping[int, ProcessEntry]:
+    root = _LINUX_PROC_ROOT if proc_root is None else proc_root
     entries: dict[int, ProcessEntry] = {}
     try:
-        names = [item.name for item in _PROC.iterdir()]
+        names = [item.name for item in root.iterdir()]
     except OSError:
         return {}
     for name in names:
         if not _LINUX_PROCESS.match(name):
             continue
-        entry = _linux_entry(int(name))
+        entry = _linux_entry(int(name), root)
         if entry is not None:
             entries[entry.pid] = entry
     return entries
 
 
-def _linux_entry(pid: int) -> ProcessEntry | None:
+def _linux_entry(pid: int, root: pathlib.Path) -> ProcessEntry | None:
     try:
-        stat = (_PROC / str(pid) / "stat").read_text(encoding="utf-8", errors="replace")
-        comm = (_PROC / str(pid) / "comm").read_text(encoding="utf-8", errors="replace").strip()
+        stat = (root / str(pid) / "stat").read_text(encoding="utf-8", errors="replace")
+        comm = (root / str(pid) / "comm").read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
         return None
     close = stat.rfind(")")
@@ -592,12 +628,15 @@ def _linux_entry(pid: int) -> ProcessEntry | None:
     return ProcessEntry(pid=pid, parent=int(fields[1]), started=fields[19], name=comm)
 
 
-def _linux_markers(entry: ProcessEntry) -> dict[str, str] | None:
+def _linux_markers(
+    entry: ProcessEntry, proc_root: pathlib.Path | None = None
+) -> dict[str, str] | None:
     """Read one runtime ancestor's own environment and keep its marker; none when it cannot."""
+    root = _LINUX_PROC_ROOT if proc_root is None else proc_root
     variable = SESSION_MARKERS[entry.name]
     prefix = f"{variable}=".encode()
     try:
-        raw = (_PROC / str(entry.pid) / "environ").read_bytes()
+        raw = (root / str(entry.pid) / "environ").read_bytes()
     except OSError:
         return None
     for token in raw.split(b"\0"):

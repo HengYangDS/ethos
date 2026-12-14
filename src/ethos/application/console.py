@@ -216,7 +216,11 @@ def _contract_failure_action(
         return "repair the reported gap and rerun the command"
     command = ["ethos", "hook", "install", "--root", root.as_posix()]
     observed = str((schema or {}).get("observed_state") or "")
-    if observed not in {"absent", "current", "legacy"} and gap != "state_schema_migration_required":
+    binding = str((schema or {}).get("binding_state") or "")
+    # A Lease relation this release can read beside a binding table it cannot refuses every
+    # Lease write, and only the reset rebuilds that table, so the reset is part of the repair.
+    resettable = observed not in {"absent", "current", "legacy"} or binding == "unreadable"
+    if resettable and gap != "state_schema_migration_required":
         command.extend(("--reset-state", "--authorize"))
     command.append("--json")
     return shlex.join(command)

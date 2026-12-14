@@ -10,6 +10,7 @@ from fastmcp import Client
 
 import ethos.adapters.mutation.lane_lifecycle.candidate_projection as candidate_projection
 from ethos.adapters.holder_identity import HolderIdentity
+from ethos.adapters.holder_identity import ProcessEntry
 from ethos.application.adoption import adopt_repository
 from ethos.application.result_projection import with_runtime
 from ethos.surface.mcp.server import create_server
@@ -78,20 +79,60 @@ def test_bound_tools_reject_spoofing_and_preserve_results(tmp_path, monkeypatch)
     asyncio.run(exercise())
 
 
+_ANCHOR_STARTED = "Thu Dec 11 20:55:00 2026"
+
+
+def _anchor_entry(pid: int, started: str) -> ProcessEntry:
+    """Return the process-table entry the guard reads for a bound session anchor."""
+    return ProcessEntry(pid=pid, parent=1, started=started, name="claude")
+
+
+def _no_entry(_pid: int, **_options: object) -> None:
+    """Answer every read with nothing: the process table cannot be read."""
+
+
 def test_bound_tools_reject_a_changed_lineage(tmp_path, monkeypatch):
     """A server whose session anchor no longer holds its identity refuses to act."""
     root = init_git_repo(tmp_path / "bound")
     monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
-    monkeypatch.setattr("ethos.application.caller.holder_identity", HolderIdentity)
+    anchor = HolderIdentity("claude", "local_bound", 4242, _ANCHOR_STARTED)
+    monkeypatch.setattr("ethos.application.caller.holder_identity", lambda: anchor)
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity._process_entry",
+        lambda pid, **_options: _anchor_entry(pid, _ANCHOR_STARTED),
+    )
     server = create_server(root)
 
     async def exercise():
         async with Client(server) as client:
             assert not (await client.call_tool("status")).is_error
-            monkeypatch.setattr("ethos.application.caller.identity_holds", lambda _self: False)
+            monkeypatch.setattr(
+                "ethos.adapters.holder_identity._process_entry",
+                lambda pid, **_options: _anchor_entry(pid, "Thu Dec 11 21:00:00 2026"),
+            )
             rejected = await client.call_tool("adopt", raise_on_error=False)
             assert rejected.is_error
-            assert "restart" in str(rejected.content)
+            assert "identity changed" in str(rejected.content)
+            assert not (root / ".ethos").exists()
+
+    asyncio.run(exercise())
+
+
+def test_bound_tools_name_an_unreadable_anchor_without_prescribing_a_restart(tmp_path, monkeypatch):
+    """A process table that cannot be read refuses the call and says a restart does not help."""
+    root = init_git_repo(tmp_path / "bound")
+    monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
+    anchor = HolderIdentity("claude", "local_bound", 4242, _ANCHOR_STARTED)
+    monkeypatch.setattr("ethos.application.caller.holder_identity", lambda: anchor)
+    monkeypatch.setattr("ethos.adapters.holder_identity._process_entry", _no_entry)
+    server = create_server(root)
+
+    async def exercise():
+        async with Client(server) as client:
+            rejected = await client.call_tool("adopt", raise_on_error=False)
+            assert rejected.is_error
+            assert "identity unreadable" in str(rejected.content)
+            assert "restart does not change" in str(rejected.content)
             assert not (root / ".ethos").exists()
 
     asyncio.run(exercise())

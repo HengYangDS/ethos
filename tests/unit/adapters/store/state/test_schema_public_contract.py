@@ -282,13 +282,13 @@ def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path
         assert schema.state_schema_state(reader) == "current"
 
 
-def test_a_binding_table_of_another_shape_is_left_for_its_reader_to_report(
+def test_an_authorized_transition_rebuilds_a_binding_table_of_another_shape(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A transition never drops a binding table it cannot read: those rows may be another's.
+    """The one named repair repairs: a reset rebuilds the table, and only a reset drops it.
 
-    The current relation is recognized as it is, the foreign table stays beside it, and the one
-    report that reads the store says so instead of calling the lanes unbound.
+    Without the reset the transition refuses with the gap `initialize_state_connection` raises,
+    instead of recognizing a store whose every Lease write would fail. The Leases survive.
     """
     common = tmp_path / ".git"
     (common / "ethos").mkdir(parents=True)
@@ -297,9 +297,24 @@ def test_a_binding_table_of_another_shape_is_left_for_its_reader_to_report(
     with closing(_canonical_connection(database)) as connection:
         connection.execute("drop table if exists lease_bindings")
         connection.execute("create table lease_bindings (lane_ref text primary key)")
+        connection.execute(
+            "insert into leases (lane_ref, holder_ref, generation, expires_at) values (?, ?, ?, ?)",
+            ("work/example", SOURCE_HOLDER, 1, "2026-12-31T00:00:00+00:00"),
+        )
         connection.commit()
         connection.execute("begin immediate")
-        assert schema.prepare_state_transition(connection)["state"] == "recognized"
-        assert schema.binding_table_state(connection) == "unreadable"
+        with pytest.raises(RuntimeError, match="state_schema_binding_table_incompatible"):
+            schema.prepare_state_transition(connection)
         connection.rollback()
-    assert schema.state_schema_report(tmp_path)["binding_state"] == "unreadable"
+        connection.execute("begin immediate")
+        transition = schema.prepare_state_transition(connection, reset=True)
+        assert transition == {
+            "before": "current",
+            "after": "current",
+            "state": "binding-rebuilt",
+            "row_count": 1,
+        }
+        connection.commit()
+        assert schema.binding_table_state(connection) == "readable"
+        assert connection.execute("select count(*) from leases").fetchone() == (1,)
+    assert schema.state_schema_report(tmp_path)["binding_state"] == "readable"

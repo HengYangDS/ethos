@@ -157,11 +157,14 @@ def _assignment(path: str, declaration: OwnerDeclaration) -> CarrierAssignment:
     mutation_policy = "forbidden" if immutable else declaration["mutation_policy"]
     format_owner = "immutable-carrier" if immutable else declaration["format_owner"]
     format_command = "not-applicable:immutable" if immutable else declaration["format_command"]
+    # An immutable carrier is checked, never rewritten, so the command that names it is its
+    # owner's read-only validation rather than the formatter apply/check pair (D-4).
+    format_check = declaration["validation_command"] if immutable else declaration["format_check"]
     return {
         "path": path,
         "format_owner": format_owner,
         "format_command": format_command,
-        "format_check": declaration["format_check"],
+        "format_check": format_check,
         "validation_owner": declaration["validation_owner"],
         "validation_command": declaration["validation_command"],
         "semantic_companions": declaration.get("semantic_companions", []),

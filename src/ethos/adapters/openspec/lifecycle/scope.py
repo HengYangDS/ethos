@@ -22,6 +22,7 @@ from ethos.contracts.semantic import Commitment
 from ethos.normalization.coercion import repository_path_matches
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.openspec.identifiers import active_change_root
+from ethos.repository.openspec.identifiers import inside_active_change
 from ethos.repository.openspec.identifiers import logical_change_identifier_issue
 from ethos.repository.profile import INVALID_PROFILE_ERROR
 from ethos.repository.profile import load_repository_profile
@@ -142,7 +143,7 @@ def official_change_bootstrap_scope_report(
     covered = tuple(path for path in paths if _official_artifact_path(path, outputs))
     uncovered = tuple(path for path in paths if path not in covered)
     gaps = [f"openspec_material_path_uncovered:{path}" for path in uncovered]
-    if uncovered:
+    if inside_active_change(uncovered, change):
         gaps.extend(_template_heading_gaps(official, change))
     report = _scope_report(
         paths,
@@ -211,7 +212,7 @@ def official_validation_repair_scope_report(
     covered = tuple(path for path in paths if path in repair_paths)
     uncovered = tuple(path for path in paths if path not in repair_paths)
     gaps = [f"openspec_material_path_uncovered:{path}" for path in uncovered]
-    if uncovered:
+    if inside_active_change(uncovered, change):
         gaps.extend(_template_heading_gaps(official, change))
     report = _scope_report(
         paths,

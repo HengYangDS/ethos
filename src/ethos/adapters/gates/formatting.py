@@ -131,13 +131,33 @@ def _candidate_path(
         raise ValueError(message)
     if excluded or (raw.suffix.lower() not in _SUFFIXES and not canonical):
         if explicit:
-            message = f"source_format_other_owner:{relative}"
-            raise ValueError(message)
+            raise _other_owner_refusal(root, relative)
         return False
     if not path.is_file() and explicit:
         message = f"source_format_input_missing:{relative}"
         raise FileNotFoundError(message)
     return path.is_file()
+
+
+def _other_owner_refusal(root: Path, relative: str) -> ValueError:
+    """Name the carrier owner of one requested path this gate never formats.
+
+    A requested path whose suffix no native formatter takes still has a declared owner in most
+    cases; the refusal then carries that owner and its check, exactly as `_selected_files`
+    reports one. A path no declaration selects keeps the bare refusal (D-4).
+    """
+    try:
+        assignments = format_ownership(root, (relative,)).get("assignments", [])
+    except OSError, ValueError:
+        assignments = []
+    for item in assignments:
+        if item.get("path") == relative and item.get("format_owner"):
+            return OtherOwnerError(
+                relative,
+                format_owner=str(item["format_owner"]),
+                format_check=str(item.get("format_check") or ""),
+            )
+    return ValueError(f"source_format_other_owner:{relative}")
 
 
 def _run(

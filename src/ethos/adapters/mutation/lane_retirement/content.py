@@ -145,6 +145,28 @@ def _under_ignored_directory(parent: str, ignored: frozenset[str]) -> bool:
     return False
 
 
+def _this_repository_gitfile(root: Path, gitfile: Path) -> bool:
+    """Whether one nested `.git` file names a worktree of this same repository.
+
+    A linked worktree keeps its administration under this repository's common Git directory, so
+    retiring the directory that holds it would delete a live checkout and leave its branch in
+    place. A foreign gitfile — a nested clone or a separate-git-dir checkout of another
+    repository — is deleted with its ignored directory like any other ignored unit.
+    """
+    try:
+        text = gitfile.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return True
+    if not text.startswith("gitdir:"):
+        return True
+    common = run_git(root, "rev-parse", "--git-common-dir", check=False)
+    if common.returncode:
+        return True
+    base = Path(common.stdout.strip())
+    base = (base if base.is_absolute() else root / base).resolve()
+    return (gitfile.parent / text.removeprefix("gitdir:").strip()).resolve().is_relative_to(base)
+
+
 def _snapshot(root: Path) -> dict[str, object]:
     with ExitStack() as stack:
         root_parent = _directory(root.parent, stack)
@@ -166,7 +188,14 @@ def _snapshot(root: Path) -> dict[str, object]:
                     if parent == ".":
                         if record["kind"] != "file":
                             refuse("retirement_nested_repository")
-                    elif ignored is None or not _under_ignored_directory(parent, ignored):
+                    elif (
+                        ignored is None
+                        or not _under_ignored_directory(parent, ignored)
+                        or (
+                            record["kind"] == "file"
+                            and _this_repository_gitfile(root, Path(parent) / name)
+                        )
+                    ):
                         refuse("retirement_nested_repository")
                 entries[(Path(parent) / name).as_posix()] = record
         if _entry(root.name, root_parent) != root_record:

@@ -100,16 +100,11 @@ def lane_branch_at_root(
         except OSError:
             continue
         branch = str(row.get("branch") or "")
-        return (
-            branch if row.get("role") == ROLE_WORK_LANE and policy.is_topic_branch(branch) else ""
-        )
+        return branch if policy.is_topic_branch(branch) else ""
     branch = (effects.output(repo, "symbolic-ref", "--short", "HEAD") or "").strip()
     if not branch or not policy.is_topic_branch(branch):
         return ""
-    linked = any(
-        str(row.get("branch") or "") == branch and row.get("role") == ROLE_WORK_LANE
-        for row in worktrees
-    )
+    linked = any(str(row.get("branch") or "") == branch for row in worktrees)
     return branch if linked else ""
 
 

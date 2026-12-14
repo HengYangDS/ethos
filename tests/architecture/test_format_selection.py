@@ -102,6 +102,11 @@ def test_immutable_markdown_is_linted_without_rewrite_authority(carrier_report) 
     assert {entry["mutation_policy"] for entry in immutable} == {"forbidden"}
     assert {entry["format_owner"] for entry in immutable} == {"immutable-carrier"}
     assert {entry["validation_owner"] for entry in immutable} == {"markdownlint-cli2"}
+    # The refusal names the read-only check of the archived carrier, never the apply it just
+    # refused: `ethos lane format --check` cannot repair an immutable path (D-4).
+    assert {entry["format_check"] for entry in immutable} == {
+        "uv run --frozen --offline python -m nox -s markdown_lint"
+    }
 
 
 def test_native_carriers_separate_canonicalization_from_validation(

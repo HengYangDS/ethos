@@ -188,6 +188,24 @@ def test_reviewed_inventory_rejects_incomplete_or_unsafe_observation(
     assert not operation.operation_store(repo).exists()
 
 
+def test_a_gitfile_below_an_ignored_path_naming_this_repository_refuses(divergent_lane):
+    """An exempted `.git` file that keeps its administration here is a live worktree of ours."""
+    repo, lane = divergent_lane
+    (lane / ".gitignore").write_text("build/\n", encoding="utf-8")
+    git(lane, "add", ".gitignore")
+    commit_fixture(lane, "ignore build")
+    admin = repo / ".git" / "worktrees" / "scratch"
+    admin.mkdir(parents=True)
+    (lane / "build/scratch").mkdir(parents=True)
+    (lane / "build/scratch/.git").write_text(f"gitdir: {admin}\n", encoding="utf-8")
+    (lane / "build/scratch/scratch.txt").write_text("scratch\n", encoding="utf-8")
+
+    with pytest.raises(OutcomeError) as caught:
+        _ = content.reviewed_content(lane)
+
+    assert "retirement_nested_repository" in str(caught.value)
+
+
 def test_a_git_below_an_ignored_path_is_reviewed_content(divergent_lane):
     """A scratch repository is deleted with its ignored directory; the review list already shows it.
 

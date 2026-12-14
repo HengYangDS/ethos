@@ -161,13 +161,13 @@ def closeout_resolution(
             accepted_head=accepted_head,
             candidate_head=candidate_head,
         )
+    elif "accepted_root_required" in gaps:
+        next_action = accepted_closeout_command(repo)
     elif "candidate_diverged_from_accepted" in gaps:
         next_action = (
             "ethos lane candidate --refresh-from-accepted --apply --authorize "
             f"--expect-head {accepted_head} --root {repo.resolve().as_posix()} --json"
         )
-    elif "accepted_root_required" in gaps:
-        next_action = accepted_closeout_command(repo)
     elif verification.get("required_gaps") and verification.get("next_action"):
         next_action = str(verification["next_action"])
     else:

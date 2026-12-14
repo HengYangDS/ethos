@@ -241,6 +241,11 @@ def _require_lease_actor(
         ):
             message = "git_effect_expired_lease_not_admitted"
             raise ValueError(message)
+        if identity_gaps := holder_gaps(lease):
+            # An expired Lease stays its own holder's to retire: the deletion of its
+            # coordination ref is admitted only for the holder the store records, never for a
+            # caller whose label matches a plan it compiled itself.
+            raise refusal(*identity_gaps)
     elif operation.startswith("lane.start"):
         declared = str(plan.policy.get("holder_ref") or "")
         require(

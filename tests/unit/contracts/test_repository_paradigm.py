@@ -313,12 +313,13 @@ def test_a_departing_state_is_neither_declared_nor_reserved(
         RepositoryParadigm.model_validate(payload)
 
 
-_DECLARED_ROLES = load_repository_paradigm().documents.roles
+_DECLARED = load_repository_paradigm().documents
+_ROLE_HOMES = _DECLARED.role_homes
 
 
 def test_the_packaged_paradigm_places_each_role_once() -> None:
-    """Each declared role has one role home or serves other pages as a companion."""
-    docs = load_repository_paradigm().documents
+    """Each declared role has one role home or is attached to the pages it serves."""
+    docs = _DECLARED
     placed = {
         home: [role for role in docs.roles if docs.role_home.get(role) == home]
         for home in docs.role_homes
@@ -332,25 +333,32 @@ def test_the_packaged_paradigm_places_each_role_once() -> None:
         "research": ["evidence", "research", "findings"],
         "plans": ["plan", "progress"],
     }
-    assert docs.companion_roles == ("index", "template", "history")
+    assert docs.attached_roles == ("index", "template", "history")
 
 
 @pytest.mark.parametrize(
     ("key", "value"),
     [
-        ("companion_roles", ["index", "template"]),
-        ("companion_roles", ["index", "template", "history", "policy"]),
-        ("companion_roles", ["index", "template", "history", "index"]),
-        (
-            "role_homes",
-            ["governance", "architecture", "reference", "guides", "decisions", "research"],
-        ),
-        ("roles", [*_DECLARED_ROLES[:-1]]),
+        ("attached_roles", ["index", "template"]),
+        ("attached_roles", ["index", "template", "history", "policy"]),
+        ("attached_roles", ["index", "template", "history", "index"]),
+        ("role_home", {}),
+        ("role_homes", [*_ROLE_HOMES[:-1]]),
+        ("role_homes", [*_ROLE_HOMES, "archive"]),
+        ("roles", [role for role in _DECLARED.roles if role != "tutorial"]),
     ],
-    ids=["unplaced", "placed-twice", "companion-twice", "home-outside", "home-of-undeclared-role"],
+    ids=[
+        "unplaced",
+        "placed-twice",
+        "attached-twice",
+        "no-table",
+        "home-outside",
+        "home-without-role",
+        "home-of-undeclared-role",
+    ],
 )
-def test_each_declared_role_has_one_place(key: str, value: list[str]) -> None:
-    """A role with no place, two places, a home outside the seven, or a home of no role fails."""
+def test_each_declared_role_has_one_place(key: str, value: object) -> None:
+    """A misplaced role, an empty table, or a home outside the seven or with no role fails."""
     payload = _packaged()
     documents = payload["documents"]
     assert isinstance(documents, dict)

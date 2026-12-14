@@ -277,9 +277,9 @@ class DocumentConventions(BaseModel):
 
     decision_record_name: str
     role_homes: FrozenTuple[str] = Field(min_length=1)
-    # The home of each role that has one; a companion role lives with the pages it serves.
-    role_home: FrozenMapping[str] = Field(min_length=1)
-    companion_roles: FrozenTuple[str] = ()
+    # The home of each role that has one; an attached role lives with the pages it serves.
+    role_home: FrozenMapping[str] = Field(default_factory=dict)
+    attached_roles: FrozenTuple[str] = ()
     required: FrozenTuple[str]
     metadata_fields: FrozenTuple[str] = Field(min_length=1)
     states: FrozenTuple[str] = Field(min_length=1)
@@ -338,13 +338,13 @@ class DocumentConventions(BaseModel):
 
     @model_validator(mode="after")
     def require_one_place_per_role(self) -> Self:
-        """Give each declared role one home among the role homes, or make it a companion role."""
-        homed, companions = set(self.role_home), set(self.companion_roles)
+        """Place each declared role once, in a role home or attached, and give each home a role."""
+        homed, attached = set(self.role_home), set(self.attached_roles)
         if (
-            homed & companions
-            or homed | companions != set(self.roles)
-            or len(companions) != len(self.companion_roles)
-            or not set(self.role_home.values()) <= set(self.role_homes)
+            homed & attached
+            or homed | attached != set(self.roles)
+            or len(attached) != len(self.attached_roles)
+            or set(self.role_home.values()) != set(self.role_homes)
         ):
             message = "paradigm_role_place_invalid"
             raise ValueError(message)

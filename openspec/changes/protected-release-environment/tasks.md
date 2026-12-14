@@ -19,6 +19,14 @@
 - [ ] 2.3 The full proof passes under its host ticket, the Change is archived, and the archived
   head is what lands.
 
+## 3. Review answers (review `a074242f9..aef713ba0`, 3 comments)
+
+- [x] 3.1 The approval is asked for only after the build legs passed: the model's `release-publish`
+  condition requires `needs.release-platforms.result == 'success'`, and an architecture test pins
+  that condition and the environment key.
+- [x] 3.2 The 14-day artifact retention against the 30-day approval window is written into
+  `design.md`'s Risks.
+
 ## Workflow follow-up
 
 - Publish dev and main to both peers; retire the lane.

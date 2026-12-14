@@ -34,10 +34,17 @@ def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
 
 
 def test_main_writes_the_page_under_the_given_root(tmp_path: Path) -> None:
-    """The writer writes what the renderer returns, into the directory the repository has."""
-    (tmp_path / PAGE).parent.mkdir(parents=True)
+    """The writer creates the page's directory, writes what the renderer returns, and keeps LF."""
     main(tmp_path)
-    assert (tmp_path / PAGE).read_text(encoding="utf-8") == render()
+    assert (tmp_path / PAGE).read_bytes() == render().encode()
+
+
+def test_main_refuses_a_root_the_filesystem_does_not_have(tmp_path: Path) -> None:
+    """A mistyped root fails instead of gaining a page under it."""
+    missing = tmp_path / "no-such-root"
+    with pytest.raises(NotADirectoryError):
+        main(missing)
+    assert not missing.exists()
 
 
 @pytest.mark.parametrize("built", [False, True], ids=["plain-directory", "worktree-top"])
@@ -47,7 +54,6 @@ def test_the_module_entry_writes_the_page_under_its_root(
     """An explicit root is kept as given outside a worktree and is its own top inside one."""
     root = init_git_repo(tmp_path / "repo") if built else tmp_path / "plain"
     root.mkdir(exist_ok=True)
-    (root / PAGE).parent.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(sys, "argv", ["ethos", str(root)])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
     # The entry resolves a root for the console's later readers; the scope keeps a temporary
@@ -73,11 +79,14 @@ def test_the_written_head_wraps_at_the_repository_width() -> None:
     purpose = next(index for index, line in enumerate(lines) if line.startswith("Purpose:"))
     sentence = []
     for line in lines[purpose:]:
+        if not line.strip():
+            break
         sentence.append(line)
         if line.rstrip().endswith("."):
             break
     else:
-        pytest.fail("the purpose sentence carries no line that ends it")
+        pytest.fail("the purpose paragraph ends without a sentence stop")
+    assert sentence[-1].rstrip().endswith("."), "the purpose sentence carries no line that ends it"
     assert len(sentence) > 1, "the purpose sentence does not wrap"
 
 
@@ -86,8 +95,7 @@ def test_the_module_entry_with_no_argument_writes_at_the_worktree_root(
 ) -> None:
     """A writer run from a subdirectory writes the page at the worktree root, not beneath it."""
     root = init_git_repo(tmp_path / "repo")
-    (root / PAGE).parent.mkdir(parents=True)
-    (root / "docs" / "nested").mkdir()
+    (root / "docs" / "nested").mkdir(parents=True)
     monkeypatch.chdir(root / "docs" / "nested")
     monkeypatch.setattr(sys, "argv", ["ethos"])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")

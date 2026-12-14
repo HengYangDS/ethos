@@ -26,11 +26,22 @@ def _write_policy(repo: Path) -> None:
     shutil.copyfile(ROOT / path, repo / path)
 
 
-def _session_source(source: str, name: str) -> str:
-    """Return one nox session function's text, so a flag is read where that session passes it."""
+def _session_calls(source: str, name: str) -> list[list[str]]:
+    """Return each `session.run` call's literal arguments inside one session function.
+
+    Read from the syntax tree, so a comment or a docstring that mentions a flag satisfies nothing.
+    """
     for node in ast.parse(source).body:
         if isinstance(node, ast.FunctionDef) and node.name == name:
-            return ast.get_source_segment(source, node) or ""
+            return [
+                [
+                    argument.value
+                    for argument in call.args
+                    if isinstance(argument, ast.Constant) and isinstance(argument.value, str)
+                ]
+                for call in ast.walk(node)
+                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "run"
+            ]
     pytest.fail(f"tools/ci/sessions.py declares no session named {name}")
 
 
@@ -38,10 +49,10 @@ def test_repository_hygiene_is_one_python_nox_owner() -> None:
     policy = (ROOT / ".config/checks/repository-hygiene/policy.toml").read_text(encoding="utf-8")
     sessions = (ROOT / "tools/ci/sessions.py").read_text(encoding="utf-8")
 
+    assert ["check", "--ignore-noqa"] in _session_calls(sessions, "lint")
     assert "root_host_residue = [" in policy
     assert '".DS_Store"' in policy
     assert "def repository_hygiene(session: Session)" in sessions
-    assert '"--ignore-noqa"' in _session_source(sessions, "lint")
     coverage = tomllib.loads(
         (ROOT / ".config/checks/coverage/coverage.toml").read_text(encoding="utf-8")
     )["tool"]["coverage"]

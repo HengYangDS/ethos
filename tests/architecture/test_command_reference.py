@@ -15,13 +15,13 @@ ROOT = Path(__file__).resolve().parents[2]
 # isolated, so it is given this checkout's `src` by hand rather than an editable install's `.pth`,
 # which may name another tree.
 _RENDER = (
-    f"import sys; sys.path.insert(0, {str(ROOT)!r}); "
+    f"import sys; sys.path.insert(0, {str(ROOT / 'src')!r}); "
     "from ethos.surface.cli.reference import render; sys.stdout.write(render())"
 )
 
 
 def test_command_reference_is_the_rendering_of_the_command_tree() -> None:
-    """A catalog change without a regenerated page fails here, naming the command that writes it."""
+    """A page regenerated but not written, or not committed, fails here; the page lives in Git."""
     rendered = subprocess.run(
         [sys.executable, *PYTHON_FLAGS, "-c", _RENDER],
         capture_output=True,
@@ -30,5 +30,7 @@ def test_command_reference_is_the_rendering_of_the_command_tree() -> None:
         check=True,
         timeout=60,
     ).stdout
-    committed = run_git(ROOT, "show", f"HEAD:{PAGE}").stdout
-    assert committed == rendered, f"{PAGE} is not the current command tree; run `{WRITER}`"
+    stale = f"{PAGE} is stale in the worktree; run `{WRITER}`"
+    assert (ROOT / PAGE).read_text(encoding="utf-8") == rendered, stale
+    uncommitted = f"{PAGE} is the current tree but is not committed; commit the page"
+    assert run_git(ROOT, "show", f"HEAD:{PAGE}").stdout == rendered, uncommitted

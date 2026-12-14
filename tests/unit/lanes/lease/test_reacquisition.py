@@ -15,6 +15,8 @@ import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.store.state.schema import state_database
+from ethos.application.lane.lease import reacquire_lane_lease
+from ethos.contracts.operations.lease import ReacquireRequest
 from ethos.repository.profile import load_repository_profile
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.governed_repository import SOURCE_HOLDER
@@ -226,6 +228,11 @@ def test_reacquire_rejects_exact_snapshot_or_ownership_drift(tmp_path, monkeypat
             "working": ["lease_reacquire_snapshot_drift"],
         }[drift]
     ), result
+    if drift == "actor":
+        # No Lease exists to hand off, so the refusal names the lane's status, never itself.
+        assert result["next_action"] == shlex.join(
+            ("ethos", "status", "--root", str(target), "--json")
+        )
     observed = lease_projection.observe_lease(state_database(repo), "work/retained")
     assert observed.state == {
         "lease": "valid",
@@ -269,12 +276,16 @@ def test_reacquire_names_a_store_that_refuses_by_its_code(tmp_path, monkeypatch)
         raise sqlite3.OperationalError(message)
 
     monkeypatch.setattr(lease_acquisition, "acquire_or_recognize_lease", locked)
-    refused = _reacquire(repo, target, **_reacquire_arguments(planned))
-    assert (refused["verdict"], refused["required_gaps"], refused["diagnostics"]) == (
-        "unknown",
-        ["lease_store_unavailable:work/retained"],
-        [{"kind": "store_unavailable", "message": "OperationalError"}],
+    request = ReacquireRequest(path=target, holder_ref=TARGET, **_reacquire_arguments(planned))
+    refused = reacquire_lane_lease(repo, request)
+    # The store rolled the transaction back, so the refusal is a block, as every Lease command's.
+    assert (refused.verdict, refused.required_gaps) == (
+        "block",
+        ("lease_store_unavailable:work/retained",),
     )
+    assert [dict(item) for item in refused.diagnostics] == [
+        {"kind": "store_unavailable", "message": "OperationalError"}
+    ]
     assert lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
 
 

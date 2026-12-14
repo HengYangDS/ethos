@@ -167,7 +167,7 @@ def test_generation_projection_preserves_integer_or_rejects_unknown(value, expec
 
 
 _LOCKED = sqlite3.OperationalError("locked")
-_STALE = ValueError("stale")
+_STALE = ValueError("lease_generation_stale:work/example")
 _DIAGNOSTIC = [{"kind": "store_unavailable", "message": "OperationalError"}]
 
 
@@ -175,9 +175,9 @@ _DIAGNOSTIC = [{"kind": "store_unavailable", "message": "OperationalError"}]
     ("takeover", "error", "gaps", "diagnostics"),
     [
         (False, _LOCKED, ["lease_store_unavailable:work/example"], _DIAGNOSTIC),
-        (True, _LOCKED, ["lease_takeover_store_unavailable:work/example"], _DIAGNOSTIC),
-        (False, _STALE, ["stale"], None),
-        (True, _STALE, ["stale"], None),
+        (True, _LOCKED, ["lease_store_unavailable:work/example"], _DIAGNOSTIC),
+        (False, _STALE, ["lease_generation_stale:work/example"], None),
+        (True, _STALE, ["lease_generation_stale:work/example"], None),
     ],
     ids=["renew-sqlite", "takeover-sqlite", "renew-refusal", "takeover-refusal"],
 )
@@ -201,9 +201,18 @@ def test_public_lease_storage_failure_preserves_generation(
         if isinstance(request, LeaseTakeoverRequest)
         else lease_operation.execute_lease_operation(root=root, request=request)
     )
-    assert (report["verdict"], report["required_gaps"], report["lease"]) == ("block", gaps, {})
-    # A refused write names its sqlite condition, never the store's own message.
-    assert report.get("diagnostics") == diagnostics
+    assert (report["verdict"], report["state"], report["required_gaps"], report["lease"]) == (
+        "block",
+        "blocked",
+        gaps,
+        {},
+    )
+    # A refused write names its sqlite condition, never the store's own message; a refusal
+    # without one carries no diagnostics at all.
+    assert ("diagnostics" in report, report.get("diagnostics")) == (
+        diagnostics is not None,
+        diagnostics,
+    )
     assert lease_projection.observe_lease(database, "work/example").record() == acquired
     assert read_attestation_set(root) == before
 

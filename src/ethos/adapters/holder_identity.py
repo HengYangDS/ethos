@@ -359,8 +359,11 @@ def identity_step(
     Every surface that refuses a lane write names its recovery here. A label that names another
     holder is that holder's to hand off; a Lease bound to another session is a takeover decision;
     an unbound Lease is rebound by the session its label names, and by any other caller only
-    through a takeover, since a rebind admits nobody else. Without a lane root no handoff can be
-    named, and a Lease whose coordinates cannot be read names no rebind.
+    through a takeover, since a rebind admits nobody else. A declared ref that contradicts the
+    derived session names this caller's own ref, and an identity that cannot be read names the
+    session to run from. Without a lane root or a Lease no handoff can be named, a Lease whose
+    coordinates cannot be read names no rebind, and a marker that cannot be written as a ref
+    names nothing.
     """
     codes = {gap.partition(":")[0] for gap in gaps}
     if "lease_holder_mismatch" in codes:

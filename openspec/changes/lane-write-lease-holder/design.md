@@ -213,6 +213,18 @@ derived holder records for one detached root process (its pid and start time,
 for one lane and generation), read by `holder_identity` as that root's identity;
 it joins at `holder_gaps` and `minted_binding` and changes no other caller.
 
+### D7 — A store that refuses a Lease write is named by one code
+
+Every Lease command that the state store cannot serve refuses with
+`lease_store_unavailable:<branch>` and one diagnostic that keeps only the
+store's sqlite condition name (`SQLITE_BUSY`, or the error class where sqlite
+names none), because the store's own message may carry the database path. Only
+`sqlite3.Error` takes this path; `lease/diagnostics.py` owns the code and the
+diagnostic. The refusal is a `block`, since the store rolled the transaction
+back. A store failure outside the Lease commands keeps its own handling and is
+not this Change's to name. The capability was surveyed with `tool-survey`
+before the module was written: no installed skill or CLI covers it.
+
 ## Risks / Trade-offs
 
 - [The identity is the session, not the process] → admission compares the

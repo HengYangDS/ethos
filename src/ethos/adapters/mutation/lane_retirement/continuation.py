@@ -154,7 +154,8 @@ def _identity_continuation(root: Path, request: RetirementOperation, gaps: set[s
 
     Rerunning the refused recovery cannot change who holds the lane, so a holder, binding or
     identity refusal names its own step instead: the holder's handoff, a takeover or a rebind,
-    and the lane's status where none of those applies, such as an identity that cannot be read.
+    and the lane's status where none of those applies, such as a holder refusal with no Lease
+    to hand off.
     """
     identity = identity_gaps_of(sorted(gaps))
     if not identity:

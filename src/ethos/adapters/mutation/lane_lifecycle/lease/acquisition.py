@@ -13,7 +13,7 @@ from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
-from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -250,7 +250,7 @@ def reacquire_lease(
             "head": coordinates["head"],
             "snapshot": snapshot,
             "required_gaps": [],
-            "next_action": shlex.join(("ethos", "status", "--root", str(path), "--json")),
+            "next_action": _lane_status(path),
         }
     except (OSError, sqlite3.Error, RuntimeError, subprocess.SubprocessError, ValueError) as error:
         return _refusal(
@@ -288,11 +288,8 @@ def _refusal(
     gaps = list(refused_gaps(error))
     diagnostics: list[dict[str, str]] = []
     if isinstance(error, sqlite3.Error):
-        # The store's own message names no code and may carry its path: the refusal names the
-        # registered code and keeps only the store's condition name.
-        branch = coordinates.get("branch", "")
-        gaps = [f"lease_store_unavailable:{branch}" if branch else "lease_store_unavailable"]
-        diagnostics = [store_unavailable_diagnostic(error)]
+        # The store is first read after the coordinates, so a store refusal always has its lane.
+        gaps, diagnostics = store_refusal(coordinates["branch"], error)
     if str(error).startswith("state_schema_"):
         continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
     identity = identity_gaps_of(gaps)
@@ -306,9 +303,11 @@ def _refusal(
     # An identity refusal never names the command that just failed: repeating it as the same
     # caller refuses again. Where no identity step can be named, the caller reads the lane the
     # command addresses, which is its worktree, not the accepted root it runs from.
-    status = shlex.join(("ethos", "status", "--root", str(path), "--json"))
+    status = _lane_status(path)
+    # A store refusal before the commit rolled its transaction back: its outcome is known.
+    known = isinstance(error, ValueError) or (isinstance(error, sqlite3.Error) and not committed)
     return {
-        "verdict": "block" if isinstance(error, ValueError) else "unknown",
+        "verdict": "block" if known else "unknown",
         "state": "partial_transition" if committed else "blocked",
         "lease": lease if committed else {},
         "coordinates": coordinates,
@@ -316,3 +315,8 @@ def _refusal(
         "next_action": step or (status if identity else continuation),
         **({"diagnostics": diagnostics} if diagnostics else {}),
     }
+
+
+def _lane_status(path: Path) -> str:
+    """The command that reads the lane a reacquire addresses: its worktree, not the root."""
+    return shlex.join(("ethos", "status", "--root", str(path), "--json"))

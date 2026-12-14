@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
-from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -122,10 +122,9 @@ def _applied_takeover(
             else takeover_lease(state_database(repo), request=request, binding=binding)
         )
     except sqlite3.Error as error:
-        # A store that cannot take the write is named by a registered code, never by the store's
-        # own message, which names no code.
-        gaps = [f"lease_takeover_store_unavailable:{request.branch}"]
-        return {}, None, gaps, [store_unavailable_diagnostic(error)]
+        # A store that cannot take the write is named by its registered code.
+        gaps, diagnostics = store_refusal(request.branch, error)
+        return {}, None, gaps, diagnostics
     except ValueError as error:
         # A transition's own refusal carries a registered code.
         return {}, None, list(refused_gaps(error)), []

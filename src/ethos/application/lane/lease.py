@@ -55,15 +55,20 @@ def lease_result(
     lease = held if isinstance(held, dict) else {}
     summary = {"branch": report["branch"], "generation": integer(lease.get("generation"))}
     summary |= {name: str(lease.get(name) or "") for name in ("holder_ref", "expires_at")}
-    diagnostics = object_sequence(report.get("diagnostics"))
     passed = "ethos lane status --json" if report["verdict"] == "pass" else ""
     return lane_result(
         command,
         report | {"next_action": passed if next_action is None else next_action},
         summary=summary,
-        diagnostics=tuple(item for item in diagnostics if isinstance(item, dict)),
+        diagnostics=_diagnostics(report),
         data=report,
     )
+
+
+def _diagnostics(report: dict[str, object]) -> tuple[dict[str, object], ...]:
+    """The report's diagnostics a result carries: each one that is a mapping."""
+    items = object_sequence(report.get("diagnostics"))
+    return tuple(item for item in items if isinstance(item, dict))
 
 
 def current_lease_coordinates(root: Path) -> dict[str, object]:
@@ -135,7 +140,10 @@ def reacquire_lane_lease(root: Path, request: ReacquireRequest) -> EthosResult:
     report = reacquire_lease(root=root, expect_head=request.expect_head or "", **fields)
     decision = not request.apply and report["verdict"] == "pass"
     return lane_result(
-        "lane lease reacquire", report | {"user_decision_required": decision}, data=report
+        "lane lease reacquire",
+        report | {"user_decision_required": decision},
+        diagnostics=_diagnostics(report),
+        data=report,
     )
 
 

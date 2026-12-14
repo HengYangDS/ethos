@@ -313,6 +313,9 @@ def test_a_departing_state_is_neither_declared_nor_reserved(
         RepositoryParadigm.model_validate(payload)
 
 
+_DECLARED_ROLES = load_repository_paradigm().documents.roles
+
+
 def test_the_packaged_paradigm_places_each_role_once() -> None:
     """Each declared role has one role home or serves other pages as a companion."""
     docs = load_repository_paradigm().documents
@@ -342,11 +345,12 @@ def test_the_packaged_paradigm_places_each_role_once() -> None:
             "role_homes",
             ["governance", "architecture", "reference", "guides", "decisions", "research"],
         ),
+        ("roles", [*_DECLARED_ROLES[:-1]]),
     ],
-    ids=["unplaced", "placed-twice", "companion-twice", "home-outside"],
+    ids=["unplaced", "placed-twice", "companion-twice", "home-outside", "home-of-undeclared-role"],
 )
 def test_each_declared_role_has_one_place(key: str, value: list[str]) -> None:
-    """A role without a place, with two, or with a home outside the role homes never loads."""
+    """A role with no place, two places, a home outside the seven, or a home of no role fails."""
     payload = _packaged()
     documents = payload["documents"]
     assert isinstance(documents, dict)

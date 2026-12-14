@@ -352,7 +352,17 @@ def identity_step(
         return TAKEOVER_STEP
     observed = holder_identity() if identity is None else identity
     if "lease_holder_ref_contradicts_derived_identity" in codes:
-        own = f"agent:{observed.runtime}:session:{observed.session_id}"
+        if not observed.derived:
+            return (
+                "the declared ref names another session: declare the ref of the session this "
+                "command runs in"
+            )
+        own = HolderRef(
+            kind="agent",
+            namespace=observed.runtime,
+            instance_kind=SESSION_INSTANCE_KIND,
+            opaque_id=observed.session_id,
+        ).serialize()
         return f"the declared ref names another session: this caller's own ref is {own}"
     if "lease_identity_unavailable" in codes:
         return (

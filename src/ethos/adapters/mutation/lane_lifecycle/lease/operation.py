@@ -62,10 +62,18 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
                 lease = apply_lease_operation(
                     state_database(repo), request=request, binding=binding
                 )
-            except sqlite3.Error:
+            except sqlite3.Error as error:
                 # A store that cannot take the write is named by a registered code; its own
-                # message names no code and may carry a path.
+                # message names no code and may carry a path, so only its sqlite name is kept.
                 verdict, gaps = "block", (f"lease_store_unavailable:{request.branch}",)
+                diagnostics = [
+                    {
+                        "kind": "store_unavailable",
+                        "message": str(
+                            getattr(error, "sqlite_errorname", "") or type(error).__name__
+                        ),
+                    }
+                ]
             except ValueError as error:
                 verdict, gaps = "block", refused_gaps(error)
     state = (

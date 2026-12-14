@@ -473,7 +473,8 @@ def archive_preflight_report(
             identity_step((first,), root=root, branch=branch, lease=generation, actor=actor)
             or resolved_action
         )
-    elif next_action is None and state == "different_holder":
+    elif next_action is None and first.partition(":")[0] == "lease_binding_mismatch":
+        # The one remaining different-holder case: another session's binding is a takeover.
         resolved_action = (
             "ethos attestation query --predicate lane-resolution:takeover "
             f"--subject git:branch:{branch} --json"

@@ -60,10 +60,17 @@ def execute_lease_rebind(
     if request.apply and verdict == "pass" and not already:
         try:
             lease = rebind_lease(state_database(repo), request=request, binding=minted)
-        except sqlite3.Error:
+        except sqlite3.Error as error:
             # A store that cannot take the write is named by a registered code, never by the
-            # store's own message, which names no code and may carry a path.
+            # store's own message, which names no code and may carry a path; its bounded
+            # sqlite name keeps a lock distinguishable from a schema mismatch.
             verdict, gaps = "block", [f"lease_store_unavailable:{request.branch}"]
+            diagnostics = [
+                {
+                    "kind": "store_unavailable",
+                    "message": str(getattr(error, "sqlite_errorname", "") or type(error).__name__),
+                }
+            ]
         except ValueError as error:
             verdict, gaps = "block", list(refused_gaps(error))
     return {

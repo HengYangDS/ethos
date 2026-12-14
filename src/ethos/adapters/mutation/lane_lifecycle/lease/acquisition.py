@@ -255,6 +255,7 @@ def reacquire_lease(
         return _refusal(
             error,
             root=root,
+            path=path,
             coordinates=coordinates,
             existing=existing,
             lease=lease,
@@ -268,6 +269,7 @@ def _refusal(
     error: BaseException,
     *,
     root: Path,
+    path: Path,
     coordinates: dict[str, str],
     existing: dict[str, object],
     lease: dict[str, object],
@@ -294,8 +296,9 @@ def _refusal(
         actor=holder_ref,
     )
     # An identity refusal never names the command that just failed: repeating it as the same
-    # caller refuses again. Where no identity step can be named, the caller reads the lane.
-    status = shlex.join(("ethos", "status", "--root", str(root), "--json"))
+    # caller refuses again. Where no identity step can be named, the caller reads the lane the
+    # command addresses, which is its worktree, not the accepted root it runs from.
+    status = shlex.join(("ethos", "status", "--root", str(path), "--json"))
     return {
         "verdict": "block" if isinstance(error, ValueError) else "unknown",
         "state": "partial_transition" if committed else "blocked",

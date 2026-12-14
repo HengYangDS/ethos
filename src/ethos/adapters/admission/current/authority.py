@@ -39,8 +39,6 @@ class CurrentAuthority:
     required: bool = True
     # Every identity gap the Lease check found, the reason first; a refusal carries them all.
     identity_gaps: tuple[str, ...] = ()
-    # The bounded name of a store failure, never its message, which may carry a path.
-    diagnostic: str = ""
 
     @property
     def gaps(self) -> tuple[str, ...]:
@@ -186,7 +184,7 @@ def observe_current_authority(
     """
     try:
         lease = leases_by_branch(root).get(branch, {}) if required else {}
-    except (OSError, RuntimeError, sqlite3.Error, ValueError) as error:
+    except OSError, RuntimeError, sqlite3.Error, ValueError:
         return CurrentAuthority(
             "block",
             "state_store_unreadable",
@@ -197,7 +195,6 @@ def observe_current_authority(
             "",
             head_source=head_source,
             required=required,
-            diagnostic=str(getattr(error, "sqlite_errorname", "") or type(error).__name__),
         )
     head = git_stdout(root, "rev-parse", "HEAD")
     binding = (

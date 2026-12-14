@@ -395,6 +395,14 @@ def _candidate_materialization_plan(
     return plan, attestation
 
 
+_CAS_REFUSAL_CODES = frozenset({"git_effect_cas_mismatch", "git_effect_cas_rejected"})
+
+
+def _is_retryable_cas_refusal(error: ProcessExecutionError | ValueError) -> bool:
+    """Tell a refusal that observed nothing from a Git error that carries the observation."""
+    return str(error) in _CAS_REFUSAL_CODES and not isinstance(error, ProcessExecutionError)
+
+
 def _candidate_cas(
     *,
     root: Path,
@@ -409,9 +417,7 @@ def _candidate_cas(
         # A rejected compare-and-swap arrives as a Git execution error or a refusal. A Git error
         # carries the observation the outer handler reports, so it always keeps its evidence and
         # propagates; only a refusal, which observed nothing, is retried here.
-        if str(error) not in {"git_effect_cas_mismatch", "git_effect_cas_rejected"} or isinstance(
-            error, ProcessExecutionError
-        ):
+        if not _is_retryable_cas_refusal(error):
             raise
         observed = run_git(root, "rev-parse", policy.candidate_branch, check=False).stdout.strip()
         if observed != candidate_head:
@@ -419,15 +425,12 @@ def _candidate_cas(
         try:
             return execute_git_effect(root, plan, issuer=issuer), None, observed, 2
         except (ProcessExecutionError, ValueError) as retry_error:
-            if str(retry_error) in {
-                "git_effect_cas_mismatch",
-                "git_effect_cas_rejected",
-            } and not isinstance(retry_error, ProcessExecutionError):
-                current = run_git(
-                    root, "rev-parse", policy.candidate_branch, check=False
-                ).stdout.strip()
-                return None, (("candidate_cas_retry_exhausted",), str(retry_error)), current, 2
-            raise
+            if not _is_retryable_cas_refusal(retry_error):
+                raise
+            current = run_git(
+                root, "rev-parse", policy.candidate_branch, check=False
+            ).stdout.strip()
+            return None, (("candidate_cas_retry_exhausted",), str(retry_error)), current, 2
 
 
 def _candidate_admission_gaps(error: Exception) -> list[str]:

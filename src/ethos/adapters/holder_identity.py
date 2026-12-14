@@ -328,6 +328,23 @@ def identity_refusal(error: BaseException, *, otherwise: str) -> list[str]:
     return identity if len(identity) == len(gaps) else [*identity, otherwise]
 
 
+def _own_ref(observed: HolderIdentity) -> str:
+    """Return the caller's own ref, or none when its session marker cannot be written as one.
+
+    A marker whose runtime or session id holds a character a ref forbids raises while the ref is
+    built; the caller still gets its refusal and a step, never that exception.
+    """
+    try:
+        return HolderRef(
+            kind="agent",
+            namespace=observed.runtime,
+            instance_kind=SESSION_INSTANCE_KIND,
+            opaque_id=observed.session_id,
+        ).serialize()
+    except ValueError:
+        return ""
+
+
 def identity_step(
     gaps: Sequence[str],
     *,
@@ -357,12 +374,13 @@ def identity_step(
                 "the declared ref names another session: declare the ref of the session this "
                 "command runs in"
             )
-        own = HolderRef(
-            kind="agent",
-            namespace=observed.runtime,
-            instance_kind=SESSION_INSTANCE_KIND,
-            opaque_id=observed.session_id,
-        ).serialize()
+        own = _own_ref(observed)
+        if not own:
+            return (
+                "the declared ref names another session, and this caller's own session marker "
+                "cannot be written as a ref: run the command from the session whose marker this "
+                "install reads, then retry"
+            )
         return f"the declared ref names another session: this caller's own ref is {own}"
     if "lease_identity_unavailable" in codes:
         return (

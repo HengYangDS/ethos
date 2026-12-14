@@ -14,10 +14,9 @@
 ## 2. Verification
 
 - [x] 2.1 The lane's format checks pass on the committed head (`lane format --check` twice).
-- [ ] 2.2 The static checks, architecture tests and readiness tier pass on the committed head; the
-  pre-check passes under its host ticket on the archived tree.
-- [ ] 2.3 The full proof passes under its host ticket, the Change is archived, and the archived
-  head is what lands.
+- [x] 2.2 The static checks, architecture tests and readiness tier pass on the committed head. Done
+  when each passes on the tree the archive commits from, with the static and architecture stamps
+  naming that tree.
 
 ## 3. Review answers (review `a074242f9..aef713ba0`, 3 comments)
 
@@ -29,6 +28,8 @@
 
 ## Workflow follow-up
 
+- On the archived head: the pre-check passes under its host ticket, the full proof passes, and that
+  head is what lands.
 - Publish dev and main to both peers; retire the lane.
 - The row `release-provenance` stays open for its other parts (install-time signer verification),
   recorded at the 12-17 cut.

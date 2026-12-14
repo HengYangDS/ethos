@@ -6,7 +6,6 @@ import runpy
 import sys
 from typing import TYPE_CHECKING
 
-from ethos.surface.cli.reference import _HEAD
 from ethos.surface.cli.reference import PAGE
 from ethos.surface.cli.reference import WRITER
 from ethos.surface.cli.reference import main
@@ -19,14 +18,17 @@ if TYPE_CHECKING:
 
 
 def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
-    """The page is the head that names the writer, then Cyclopts' rendering of the hidden tree."""
+    """The page opens with its front matter and title, names the writer, then renders the tree."""
     page = render()
-    assert page.startswith(_HEAD)
-    body = page[len(_HEAD) :]
-    assert body.startswith("## ")
+    assert page.startswith("---\nsubject: ethos:commands\n")
+    assert "role: reference\n" in page
+    lines = page.splitlines()
+    headings = [index for index, line in enumerate(lines) if line.startswith("## ")]
+    assert headings, "the page carries no rendered command section"
+    assert lines[headings[0] - 1] == ""
     for name in ("lane", "hook", "release"):
-        assert f"ethos {name}" in body
-    assert WRITER in _HEAD
+        assert any(f"ethos {name}" in line for line in lines)
+    assert WRITER in page
 
 
 def test_main_writes_the_page_under_the_given_root(tmp_path: Path) -> None:

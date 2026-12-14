@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from ethos.adapters.store.state.lease.projection import LeaseObservation
 
-OBSERVED_STARTED = "Thu Dec 11 20:55:00 2026"
+OBSERVED_STARTED = "Fri Dec 11 20:55:00 2026"
 # The identity a case takes over to and acts as; a test that needs it for an assertion imports it.
 CASE_TARGET = "agent:test:case:target"
 # A binding that a Claude session minted; the tests that read it compare its runtime and session.
@@ -56,7 +56,8 @@ def observe_session(monkeypatch: pytest.MonkeyPatch, session_id: str | None) -> 
     )
     lineage = {me: parent, 90: runtime} if session_id else {me: parent}
     monkeypatch.setattr(
-        "ethos.adapters.holder_identity.native_lineage", lambda _start=None: lineage
+        "ethos.adapters.holder_identity.native_lineage",
+        lambda _start=None, **_options: lineage,
     )
 
 

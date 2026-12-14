@@ -92,19 +92,25 @@ class HolderBinding(BaseModel):
     recorded_at: AwareDatetime
 
 
-def ref_names_session(holder_ref: str, *, runtime: str, session_id: str) -> bool:
-    """Return whether a holder ref names one runtime's session `session_id`.
+def session_ref(holder_ref: str, *, runtime: str) -> HolderRef | None:
+    """Return the parsed ref when it names a session of `runtime`, and none otherwise.
 
     Both ref shapes in use name their runtime, as the kind (`claude:desktop:session:<id>`) or as
     the namespace (`agent:claude:session:<id>`); any other shape names no session of that runtime,
-    and a malformed ref names none.
+    and a malformed ref names none. This is the one owner of that rule.
     """
     try:
         ref = HolderRef.parse(holder_ref)
     except ValueError:
-        return False
+        return None
     named = runtime in {ref.kind, ref.namespace} and ref.instance_kind == SESSION_INSTANCE_KIND
-    return named and ref.opaque_id == session_id
+    return ref if named else None
+
+
+def ref_names_session(holder_ref: str, *, runtime: str, session_id: str) -> bool:
+    """Return whether a holder ref names one runtime's session `session_id`."""
+    ref = session_ref(holder_ref, runtime=runtime)
+    return ref is not None and ref.opaque_id == session_id
 
 
 class LaneLease(BaseModel):

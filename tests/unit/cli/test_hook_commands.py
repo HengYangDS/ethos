@@ -33,6 +33,7 @@ def _raising(failure: Exception):
         ValueError("hook_runtime_installed_supply_unavailable:/missing/runtime/old"),
         ValueError("hook_runtime_installed_supply_invalid:/missing/runtime/old"),
         ValueError("state_schema_migration_requires_reset"),
+        ValueError("state_schema_binding_table_incompatible"),
         ValueError("state_reset_authorization_required"),
         ProcessExecutionError(
             "process_creation_failed", reason="missing_binary", command=("python",), cwd="/fixture"

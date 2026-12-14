@@ -334,21 +334,22 @@ def test_a_renew_without_an_observed_session_keeps_the_generations_binding(
     assert renewed["lease"]["holder_binding"] == BINDING.model_dump(mode="json")
 
 
-def test_a_bound_generation_recognizes_a_run_without_a_lineage_by_its_own_ref() -> None:
-    """The holder's declared run is recognised because its ref names the bound session.
+def test_a_bound_generation_is_not_recognized_by_a_run_without_a_lineage() -> None:
+    """A declared run reacquiring a bound generation is a takeover, not a recognition.
 
-    Its own run mints no binding, so the stored binding is what its label is compared with; a
-    ref that names another session is still refused, and two unbound Leases still decide on the
-    coordinates alone.
+    Its own run mints no binding, so nothing it presents proves it is the bound session, and the
+    label it declares is the one `self_identity_gaps` compares already. Two unbound Leases decide
+    on the four coordinates alone; two bindings name one session or they do not.
     """
     bound = strict_lease(holder="agent:claude:session:local_test", holder_binding=BINDING)
     declared = strict_lease(holder="agent:claude:session:local_test", holder_binding=None)
-    assert lease_storage.same_session(bound, declared) is True
-    assert lease_storage.same_session(declared, bound) is True
+    assert lease_storage.same_session(bound, declared) is False
+    assert lease_storage.same_session(declared, bound) is False
     other = strict_lease(holder="agent:claude:session:local_other", holder_binding=None)
     assert lease_storage.same_session(bound, other) is False
     unbound = strict_lease(holder="agent:test:case:target", holder_binding=None)
     assert lease_storage.same_session(unbound, unbound) is True
+    assert lease_storage.same_session(bound, bound) is True
 
 
 def test_record_binding_refuses_a_mint_the_store_does_not_hold(lease_context) -> None:

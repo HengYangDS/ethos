@@ -9,13 +9,17 @@ import pytest
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import rebind_step
+from ethos.adapters.holder_identity import ANCHOR_ABSENT
+from ethos.adapters.holder_identity import ANCHOR_CHANGED
+from ethos.adapters.holder_identity import ANCHOR_HELD
+from ethos.adapters.holder_identity import ANCHOR_UNREADABLE
 from ethos.adapters.holder_identity import HolderIdentity
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import declared_identity_gap
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import holder_identity
+from ethos.adapters.holder_identity import identity_anchor_state
 from ethos.adapters.holder_identity import identity_basis
-from ethos.adapters.holder_identity import identity_holds
 from ethos.adapters.holder_identity import identity_lane
 from ethos.adapters.holder_identity import identity_refusal
 from ethos.adapters.holder_identity import identity_step
@@ -220,9 +224,11 @@ def _darwin_entry_reads(monkeypatch: pytest.MonkeyPatch, rows: dict[int, str]) -
     read: list[str] = []
 
     def ps_reads(command: tuple[str, ...], **_options: object) -> subprocess.CompletedProcess:
+        pid = int(command[-1])
         read.append(command[-1])
+        row = rows.get(pid)
         return subprocess.CompletedProcess(
-            args=command, returncode=0, stdout=rows.get(int(command[-1]), "").encode()
+            args=command, returncode=0 if row is not None else 1, stdout=(row or "").encode()
         )
 
     monkeypatch.setattr(sys, "platform", "darwin")
@@ -233,23 +239,34 @@ def _darwin_entry_reads(monkeypatch: pytest.MonkeyPatch, rows: dict[int, str]) -
 @pytest.mark.parametrize(
     ("row", "expected"),
     [
-        ("", False),
-        (f"{_STARTED} claude", True),
-        (f"{_STARTED} codex", False),
+        ("", ANCHOR_UNREADABLE),
+        (f"{_STARTED} claude", ANCHOR_HELD),
+        (f"{_STARTED} codex", ANCHOR_CHANGED),
     ],
 )
 def test_a_holding_identity_reads_only_its_anchor(
-    monkeypatch: pytest.MonkeyPatch, row: str, *, expected: bool
+    monkeypatch: pytest.MonkeyPatch, row: str, *, expected: str
 ) -> None:
     """The guard's check is one process entry: alive, same start and runtime, nothing more."""
     read = _darwin_entry_reads(monkeypatch, {90: row})
-    assert identity_holds(HolderIdentity("claude", "local_real", 90, _STARTED)) is expected
+    assert identity_anchor_state(HolderIdentity("claude", "local_real", 90, _STARTED)) == expected
     assert read == ["90"]
-    # An unbound identity names no anchor; an anchor whose start moved was reused by another.
-    assert identity_holds(HolderIdentity())
-    replaced = HolderIdentity("claude", "local_real", 90, "Thu Dec 11 20:55:01 2026")
-    assert not identity_holds(replaced)
-    assert read == ["90", "90"]
+    # An unbound identity names no anchor; it reads no entry at all.
+    assert identity_anchor_state(HolderIdentity()) == ANCHOR_ABSENT
+    assert read == ["90"]
+
+
+def test_a_dead_or_reused_anchor_is_changed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pid the table does not hold has exited, and a moved start names another process.
+
+    Both are repaired by a restart, so both are `changed` and never `unreadable`.
+    """
+    read = _darwin_entry_reads(monkeypatch, {90: f"{_STARTED} claude"})
+    dead = HolderIdentity("claude", "local_real", 300, _STARTED)
+    assert identity_anchor_state(dead) == ANCHOR_CHANGED
+    replaced = HolderIdentity("claude", "local_real", 90, "Fri Dec 11 20:55:01 2026")
+    assert identity_anchor_state(replaced) == ANCHOR_CHANGED
+    assert read == ["300", "90"]
 
 
 def test_a_declared_identity_contradicts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -399,7 +416,9 @@ def test_a_runtime_without_a_declared_marker_ends_the_walk(
 def test_a_bound_lease_is_refused_while_the_table_cannot_be_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("ethos.adapters.holder_identity.native_lineage", lambda _start=None: {})
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.native_lineage", lambda _start=None, **_options: {}
+    )
     bound = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding": _BOUND}
     assert holder_gaps(bound, actor=_HOLDER) == ("lease_identity_unavailable:work/example",)
     # An unbound Lease never relied on the reader, and an identity the caller supplies was read.

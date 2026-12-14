@@ -2,8 +2,10 @@
 
 import json
 import platform
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,7 @@ from typing import cast
 import pytest
 
 import ethos.adapters.repo.runtime.authority as runtime_authority
+import ethos.adapters.store.state.schema as state_schema
 import ethos.application.result_projection as result_projection
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.git import GIT_PROCESS_TIMED_OUT
@@ -305,34 +308,57 @@ def test_public_boundary_normalizes_contract_failures_without_traceback(
         assert payload["next_action"].startswith("ethos hook install --root ")
 
 
+def _state_store(root: Path, *, binding: str) -> None:
+    """Write a canonical Lease relation, then leave its binding table in the shape named."""
+    database = state_schema.state_database(root)
+    database.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("begin immediate")
+        state_schema.initialize_state_connection(connection)
+        connection.execute("drop table lease_bindings")
+        if binding != "absent":
+            connection.execute("create table lease_bindings (lane_ref text primary key)")
+        connection.commit()
+
+
+def _raise_incompatible(*_args: object, **_kwargs: object) -> None:
+    """Refuse the run the way a store whose relation cannot be completed does."""
+    message = "state_schema_binding_table_incompatible"
+    raise RuntimeError(message)
+
+
 def test_a_binding_table_of_another_shape_names_the_reset_that_rebuilds_it(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A current Lease relation beside an unreadable binding table needs the reset, so it is named.
 
-    Without it the one repair `prepare_state_transition` recognizes would leave the table as it
-    is and every Lease write would fail the same way again.
+    The report is the real one, read from the store this test shaped, so the console's advice is
+    tied to the value `state_schema_report` produces rather than to a stub of it.
     """
-
-    def fail(*_args: object, **_kwargs: object) -> None:
-        message = "state_schema_binding_table_incompatible"
-        raise RuntimeError(message)
-
-    monkeypatch.setattr("ethos.surface.cli.application.dispatch_arguments", fail)
-    monkeypatch.setattr(
-        "ethos.application.console.state_schema_report",
-        lambda _root: {
-            "path": "/fixture/state.sqlite",
-            "expected_state": "current",
-            "observed_state": "current",
-            "binding_state": "unreadable",
-        },
-    )
-    payload = _invoke(monkeypatch, capsys, "status", "--json")
+    root, _candidate = init_repo_with_candidate(tmp_path)
+    _state_store(root, binding="foreign")
+    monkeypatch.setattr("ethos.surface.cli.application.dispatch_arguments", _raise_incompatible)
+    payload = _invoke(monkeypatch, capsys, "status", "--root", str(root), "--json")
     assert payload["required_gaps"] == ["state_schema_binding_table_incompatible"]
+    assert payload["data"]["state_schema"]["binding_state"] == "unreadable"
     assert payload["next_action"].startswith("ethos hook install --root ")
     assert payload["next_action"].endswith("--reset-state --authorize --json")
+
+
+def test_a_missing_binding_table_is_not_sent_to_the_destructive_reset(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A relation this release can complete itself keeps the ordinary install as its repair."""
+    root, _candidate = init_repo_with_candidate(tmp_path)
+    _state_store(root, binding="absent")
+    monkeypatch.setattr("ethos.surface.cli.application.dispatch_arguments", _raise_incompatible)
+    payload = _invoke(monkeypatch, capsys, "status", "--root", str(root), "--json")
+    assert payload["data"]["state_schema"]["binding_state"] == "absent"
+    assert "--reset-state" not in payload["next_action"]
 
 
 @pytest.mark.parametrize("entrypoint", [main, console_main])

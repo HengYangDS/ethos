@@ -55,13 +55,16 @@ in any adopter's tree: a false pass.
 **D5. The page-length ceiling skips a received page; every other registry check reads it.** The
 quality requirement "Current Markdown stays within one navigable topic" bounds hand-authored pages
 and leaves declared generated output to its own checks, and the attribute mark is that declaration.
-`docs_health_report` takes the received paths and hands them to the length check, which still
-reports such a page when it is a symbolic link or cannot be read but no longer counts its lines. The
-received paths are those the attributes mark and those the repository's byte-bound carriers freeze.
-The docs-registry gate reads them with `paradigm_received_paths`, the function the governance audit
-behind `ethos status` already uses, so the gate and `ethos status` give one answer; the input
-statement names `.gitattributes`. The page keeps its registry front matter, so the registry still
-judges its metadata, title, command examples and links. Rejected:
+The mark is read as the authored selection of the format, Markdown and prose gates reads it, with
+`worktree_received_paths`: only the `.gitattributes` files bound to the head count, so a mark in the
+Git directory's own attributes, a configured attributes file or the host's case rule lifts nothing,
+and the ceiling never lifts from a page those gates judge as authored. The docs-registry gate and
+the governance audit behind `ethos status` both pass that reading to `docs_health_report`, so they
+give one answer; the input statement names `.gitattributes`. Only a page in the registry, under the
+documentation root, leaves the ceiling: a marked page elsewhere, such as an active Change artifact,
+stays bounded as its own scenario requires. The length check still reports a received page that is a
+symbolic link or cannot be read; it no longer counts its lines. The page keeps its registry front
+matter, so the registry still judges its metadata, title, command examples and links. Rejected:
 
 - Taking received pages out of the registry's page list. The first form of this Change did that,
   and the independent review showed the cost: a line such as `docs/** linguist-generated` would
@@ -90,3 +93,6 @@ The change only removes gaps, so the freeze admits it.
   else: its metadata, title, examples and links are still judged, and the same mark already takes
   it out of the format, Markdown and prose gates; marking a page is a reviewed change to
   `.gitattributes`.
+- [`ethos status` now reads the bound marks] → a Git failure in that reading keeps Git's own error
+  there, as it already does in the Markdown gate's selection; the other readers of
+  `received_paths` keep local state until the draft Change `local-git-state-binding`.

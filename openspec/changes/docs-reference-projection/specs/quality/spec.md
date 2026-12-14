@@ -63,3 +63,5 @@ archive and declared generated output SHALL retain their own carrier-specific ch
   or received output
 - **AND** the docs registry still reads its metadata, title, command examples and links, and the
   same page without the mark is reported against the ceiling
+- **AND** a mark that only the Git directory's own attributes carry, or a mark on a page outside
+  the documentation root, lifts no ceiling

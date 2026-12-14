@@ -14,6 +14,7 @@ from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import tracked_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
+from ethos.adapters.repo.git_attributes import worktree_received_paths
 from ethos.repository.paradigm.report import repository_paradigm_report
 
 if TYPE_CHECKING:
@@ -76,11 +77,13 @@ def audit_for_root(
         )
     tracked = tracked_paths(root)
     inputs = paradigm_inputs(root, tracked)
+    documents = tuple(git_files(root, "*.md"))
     return repository_audit_module.governance_audit(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
-        tracked_documents=tuple(git_files(root, "*.md")),
+        tracked_documents=documents,
+        received_documents=worktree_received_paths(root, documents),
         tracked_paths=tracked,
         received_paths=inputs.received_paths,
         line_endings=inputs.line_endings,

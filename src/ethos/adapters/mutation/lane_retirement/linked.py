@@ -14,6 +14,7 @@ from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_retirement.continuation import content_review_command
 from ethos.adapters.mutation.lane_retirement.linked_admission import landed_gaps
+from ethos.adapters.mutation.lane_retirement.linked_admission import lane_branch_at_root
 from ethos.adapters.mutation.lane_retirement.linked_admission import leased_successor
 from ethos.adapters.mutation.lane_retirement.linked_admission import retirement_target
 from ethos.adapters.mutation.lane_retirement.linked_admission import superseded_gaps
@@ -45,6 +46,10 @@ def retire_linked_work_lane(
     worktrees = cast("list[dict[str, object]]", status["worktrees"])
     policy = load_branch_role_policy(repo)
     branch = (request.branch or "").strip()
+    if mode == "landed" and not branch:
+        branch = lane_branch_at_root(repo=repo, policy=policy, worktrees=worktrees)
+        if branch:
+            request = request.model_copy(update={"branch": branch})
     reason = request.reason.strip()
     absorbed_by = request.absorbed_by.strip()
     accepted_head = effects.output(repo, "rev-parse", policy.accepted_branch) or ""

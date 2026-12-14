@@ -105,6 +105,46 @@ def _entry(name: str, directory: int, *, digest: bool = True) -> dict[str, objec
     return record
 
 
+def _ignored_directories(root: Path) -> frozenset[str] | None:
+    """Return the directories one ignored view covers; None when this root's own view is unreadable.
+
+    A `.git` beneath an ignored path is deleted with its directory as one ignored unit and never
+    enters history. When Git cannot answer for this root — its own `.git` is missing, or an
+    interrupted retirement already removed it — the answer is None, and the walk keeps the refusal
+    every `.git` below the root used to meet.
+    """
+    top = run_git(root, "rev-parse", "--show-toplevel", check=False)
+    observed = run_git(
+        root,
+        "ls-files",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--directory",
+        "-z",
+        check=False,
+    )
+    if top.returncode or observed.returncode:
+        return None
+    try:
+        discovered = Path(top.stdout.strip()).resolve()
+    except OSError:
+        return None
+    if discovered != root.resolve():
+        return None
+    return frozenset(path.rstrip("/") for path in observed.stdout.split("\0") if path)
+
+
+def _under_ignored_directory(parent: str, ignored: frozenset[str]) -> bool:
+    """Whether one directory's nearest ignored ancestor carries it."""
+    path = PurePosixPath(parent)
+    while path.as_posix() != ".":
+        if path.as_posix() in ignored:
+            return True
+        path = path.parent
+    return False
+
+
 def _snapshot(root: Path) -> dict[str, object]:
     with ExitStack() as stack:
         root_parent = _directory(root.parent, stack)
@@ -113,6 +153,7 @@ def _snapshot(root: Path) -> dict[str, object]:
         if _identity(os.fstat(root_fd)) != root_record["identity"]:
             refuse("retirement_content_drift")
         entries: dict[str, dict[str, object]] = {}
+        ignored = _ignored_directories(root)
         for parent, directories, files, descriptor in os.fwalk(
             ".", dir_fd=root_fd, follow_symlinks=False, onerror=_walk_error
         ):
@@ -121,8 +162,12 @@ def _snapshot(root: Path) -> dict[str, object]:
                 refuse("retirement_content_drift")
             for name in sorted((*directories, *files)):
                 record = _entry(name, descriptor)
-                if name == ".git" and (parent != "." or record["kind"] != "file"):
-                    refuse("retirement_nested_repository")
+                if name == ".git":
+                    if parent == ".":
+                        if record["kind"] != "file":
+                            refuse("retirement_nested_repository")
+                    elif ignored is None or not _under_ignored_directory(parent, ignored):
+                        refuse("retirement_nested_repository")
                 entries[(Path(parent) / name).as_posix()] = record
         if _entry(root.name, root_parent) != root_record:
             refuse("retirement_content_drift")

@@ -72,6 +72,18 @@ class FormattedFile:
     ignored: bool = False
 
 
+class OtherOwnerError(ValueError):
+    """A requested path belongs to a carrier owner this gate never formats.
+
+    The refusal names that owner and its own check command, so the caller knows where the
+    carrier is repaired instead of retrying the same request.
+    """
+
+    def __init__(self, path: str, *, format_owner: str, format_check: str) -> None:
+        self.format_owner, self.format_check = format_owner, format_check
+        super().__init__(f"source_format_other_owner:{path}")
+
+
 def _selected_files(
     root: Path, requested: tuple[str, ...], authored: list[str]
 ) -> tuple[tuple[str, str], ...]:
@@ -95,8 +107,11 @@ def _selected_files(
     for item in ownership["assignments"]:
         if item["mutation_policy"] not in _FORMATTED:
             if requested:
-                message = f"source_format_other_owner:{item['path']}"
-                raise ValueError(message)
+                raise OtherOwnerError(
+                    item["path"],
+                    format_owner=item["format_owner"],
+                    format_check=item["format_check"],
+                )
             continue
         selected.append((item["path"], item["format_owner"]))
     return tuple(selected)
@@ -471,6 +486,12 @@ def source_format_failure(root: Path, error: Exception) -> dict[str, object]:
         "changed_paths": [],
         "file_count": 0,
     }
+    if isinstance(error, OtherOwnerError):
+        result.update(
+            format_owner=error.format_owner,
+            format_check=error.format_check,
+            next_action=error.format_check,
+        )
     if isinstance(error, GitExecutionError) or (
         isinstance(error, subprocess.CalledProcessError) and "ls-files" in error.cmd
     ):

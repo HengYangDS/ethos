@@ -26,6 +26,9 @@ from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.adapters.repo.runtime.binding import runner_source_root
 from ethos.adapters.repo.status.bindings import accepted_worktree_root
 from ethos.adapters.repo.status.workspace import worktree_records
+from ethos.application.land.continuation import accepted_closeout_command
+from ethos.application.land.continuation import accepted_root_heads
+from ethos.application.land.continuation import closeout_continuation
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
 from ethos.contracts.branch.roles import load_branch_role_policy
@@ -36,8 +39,6 @@ from ethos.repository.context import repository_context
 from ethos.result import EthosResult
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from ethos.contracts.admission import AdmissionDecision
 
 
@@ -165,6 +166,8 @@ def closeout_resolution(
             "ethos lane candidate --refresh-from-accepted --apply --authorize "
             f"--expect-head {accepted_head} --root {repo.resolve().as_posix()} --json"
         )
+    elif "accepted_root_required" in gaps:
+        next_action = accepted_closeout_command(repo)
     elif verification.get("required_gaps") and verification.get("next_action"):
         next_action = str(verification["next_action"])
     else:
@@ -205,20 +208,6 @@ def closeout_resolution(
             or bool(verification.get("required_gaps"))
         ),
     )
-
-
-def closeout_continuation(
-    binding: Mapping[str, object], *, root: Path, accepted_head: str, candidate_head: str
-) -> str:
-    """Name publication, or the bootstrap verb when the advance staled an armed hook runtime.
-
-    Only a self-hosted root builds its hook runtime from its own accepted head, so a stale
-    runtime built from the replaced head needs the advanced environment before reinstalling.
-    """
-    location = root.resolve().as_posix()
-    if not binding.get("current") and binding.get("source_commit") == accepted_head:
-        return shlex.join(("mise", "--cd", location, "run", "bootstrap"))
-    return f"ethos publish --expect-head {candidate_head} --root {location} --json"
 
 
 def closeout_audit_root(repo: Path, decision: AdmissionDecision) -> Path:
@@ -279,6 +268,10 @@ def closeout_bootstrap_package(
     candidate = next((item for item in worktrees if item["branch"] == policy.candidate_branch), {})
     accepted_root = accepted_worktree_root(worktrees, repo).resolve()
     policy = load_branch_role_policy(accepted_root)
+    if "accepted_root_required" in required_gaps:
+        heads = accepted_root_heads(accepted_root, policy)
+        if heads is not None:
+            accepted_head, candidate_head = heads
     command = closeout_apply_command(
         accepted_root,
         accepted_head=accepted_head,

@@ -158,23 +158,26 @@ def test_native_markdown_and_formatting_share_declared_authored_inputs(
     assert all((root / path).read_text() == content for path, content in preserved.items())
 
 
-def test_official_openspec_keeps_its_owner_and_is_never_formatted(lane: Path) -> None:
-    """Official OpenSpec carriers keep their byte owner; the shared formatter refuses them."""
+def test_official_openspec_keeps_its_metadata_and_never_formats_it(lane: Path) -> None:
+    """Official OpenSpec metadata keeps its byte owner; Change Markdown belongs to Prettier."""
     tasks = "openspec/changes/fixture-change/tasks.md"
-    original = (
-        "# Tasks\n## 1. Verification\n- [ ] 1.1 Verify `operation-intent-*` keeps its meaning.\n"
-    )
+    original = "# Tasks\n\n## 1. Verification\n\n- [ ] 1.1 Verify `operation-intent-*` keeps its meaning.\n"
     metadata = "openspec/changes/fixture-change/.openspec.yaml"
     yaml = "schema:   spec-driven\ncreated: 2026-10-14\n"
     write_tree(lane, {tasks: original, metadata: yaml})
     head, index = git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")
-    assert not any(item.path.startswith("openspec/") for item in prepare_source_format(lane))
-    for relative in (tasks, metadata):
-        for arguments in ((), ("--check",), ("--apply", "--authorize", "--expect-head", head)):
-            code, report = _command(lane, relative, *arguments)
-            assert (code, report["verdict"]) == (1, "block"), report
-            assert report["required_gaps"] == [f"source_format_other_owner:{relative}"], report
-    assert ((lane / tasks).read_text(), (lane / metadata).read_text()) == (original, yaml)
+    selected = {item.path for item in prepare_source_format(lane)}
+    assert tasks in selected
+    assert metadata not in selected
+    for arguments in ((), ("--check",), ("--apply", "--authorize", "--expect-head", head)):
+        code, report = _command(lane, metadata, *arguments)
+        assert (code, report["verdict"]) == (1, "block"), report
+        assert report["required_gaps"] == [f"source_format_other_owner:{metadata}"], report
+        assert report["data"]["format_owner"] == "official-openspec", report
+        assert report["next_action"] == "uv run --frozen --offline python -m nox -s format_check"
+    code, checked = _command(lane, tasks, "--check")
+    assert (code, checked["summary"]["file_count"]) == (0, 1), checked
+    assert (lane / metadata).read_text() == yaml
     assert (git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")) == (head, index)
 
 
@@ -310,7 +313,7 @@ def test_authored_text_is_judged_by_git_content_classification(
         (_CARRIER + "priority = 200\n", _DECLARATION),
         (_CARRIER.replace('["content/**", "assets/**"]', "[]"), _DECLARATION),
         (_CARRIER.replace("openspec-baseline", "unproven-verifier"), _DECLARATION),
-        (_CARRIER.replace("content/**", "openspec/changes/**"), "multiple primary quality owners"),
+        (_CARRIER.replace("content/**", "openspec/specs/**"), "multiple primary quality owners"),
         (_CARRIER + "[policy]\nline_width = 80\n", _INCREMENT),
         ("[[ownership]\n", _INCREMENT),
         (None, _INCREMENT),
@@ -320,7 +323,7 @@ def test_repository_carriers_cannot_take_or_weaken_product_ownership(
     lane: Path, policy: str | None, gap: str
 ) -> None:
     """An increment is one owned table that only forbids formatting under a proven verifier."""
-    sources = {"content/data.json": '{"value":true}\n', "openspec/changes/live/a.md": "# Live\n"}
+    sources = {"content/data.json": '{"value":true}\n', "openspec/specs/live/a.md": "# Live\n"}
     target = "carriers.toml" if policy is None else _CARRIERS
     write_tree(lane, {**sources, target: policy or _CARRIER})
     if policy is None:

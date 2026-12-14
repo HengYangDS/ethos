@@ -119,6 +119,35 @@ check below is one more case. The bullets below stay as named remainders.
   it. The owner decided on 2026-11-19 that the type joins, and the Change `commit-type-style`
   carries it; this Change keeps nothing of it.
 
+### The five gaps of 0.2.0-beta.14
+
+Reported by one governed repository's session on 2026-12-14 at 20:43 and 20:53 local, from repeated
+real runs. Read in this product's code at the accepted head `6903eb095` the same evening; each enters
+this lane as a red→green regression before it is repaired.
+
+- The two refusal entries of one operation disagree. `ethos land --closeout` derives its next action
+  from the root the command ran in, so from a lane root the answer is `accepted_root_required` whose
+  next action is refused in turn, with another next action that passes. The continuation is computed
+  once, from the accepted root that the gap already names.
+- `ethos lane retire landed`'s root form answers a pass that the branch form refuses.
+  `landed_gaps()` folds a lane's gaps only `if branch and lanes`, and the root form's next action
+  applies without `--branch`, which the same admission refuses. The root form becomes a projection
+  of the lane it names, and a continuation names only a command the admission accepts. Met on one
+  lane: a pass, then `retire branch required`; the branch form listed 45 unreviewed items, and after
+  they were deleted the apply retired the lane.
+- `ethos lane retire landed` refuses `retirement_nested_repository` on an ignored, tool-created
+  directory. `content.py`'s `_snapshot` walks the whole tree with `os.fwalk` and refuses any
+  non-root `.git` without consulting ignore rules, so a pytest `--basetemp` scratch repository
+  under `build/` fails retirement. The scan judges tracked paths only, or skips ignored ones.
+- `ethos lane prewrite` answers `openspec_material_path_uncovered:<dir>` while `ethos status` already
+  names the missing headings — `openspec_template_heading_missing:<change>:proposal:Capabilities`
+  and its subheadings. The prewrite gap carries those names, so the writer repairs it in one pass.
+- `ethos lane format --check` answers `source_format_other_owner` with `files=0` for a Change's own
+  Markdown and names no check that owns it, so the files read as unchecked and two real Prettier
+  failures in one Change were found by a reader instead. Whether Change Markdown is canonical text
+  for this check, or the refusal names the check that owns it, is decided in this Change's design
+  before any code moves; the files are not exempted from checking either way.
+
 ## Capabilities
 
 ### New Capabilities
@@ -131,9 +160,9 @@ None while this Change is a draft, so `skip_specs: true` applies. Its delta arri
 
 ## Impact
 
-Four checks' results and one docstring. Each narrows or clarifies a refusal, which the law freeze
-admits; none adds a rule.
+The results of nine checks and one docstring. Each narrows or clarifies a refusal, which the law
+freeze admits; none adds a rule.
 
-Owner: the release lead. Next action: the design and the measured patch of the first slice for
-the batch of 0.2.0-beta.13; then each remainder as its own small Change, or as one when they
-share a file. Read again: at the cut of 0.2.0-beta.14.
+Owner: the release lead. Next action: the five gaps of 0.2.0-beta.14, reproduced and repaired in one
+lane; each earlier remainder as its own small Change, or as one when they share a file. Read again:
+at the next cut.

@@ -157,12 +157,11 @@ def test_an_inline_request_continues_through_a_fresh_review(divergent_lane):
         ("./alias.py", _FILE),
         ("src//alias.py", _FILE),
         ("missing/file.py", _FILE),
-        ("src/.git", _FILE),
         ("src", {"kind": "symlink", "identity": ["3"] * 8, "target": "../external"}),
     ],
 )
 def test_a_manifest_holds_one_exact_relative_tree(path, node):
-    """Escaping, aliased, orphaned, nested-marker and linked parents are not a reviewed tree."""
+    """Escaping, aliased, orphaned and linked parents are not a reviewed tree."""
     entries = {".git": _FILE, "src": _DIRECTORY, "src/module.py": _FILE}
     if path == "src":
         entries["src"] = node
@@ -171,6 +170,15 @@ def test_a_manifest_holds_one_exact_relative_tree(path, node):
 
     with pytest.raises(ValueError, match="retirement_content_tree_invalid"):
         ReviewedManifest.model_validate({"entries": entries})
+
+
+def test_a_nested_git_marker_is_reviewed_content():
+    """A scratch repository's `.git` is a literal node; the snapshot decides what is a repository."""
+    manifest = ReviewedManifest.model_validate(
+        {"entries": {".git": _FILE, "nested": _DIRECTORY, "nested/.git": _FILE}}
+    )
+
+    assert manifest.entries["nested/.git"].kind == "file"
 
 
 def test_manifest_totals_count_each_top_level_name():

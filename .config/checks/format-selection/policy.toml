@@ -36,7 +36,11 @@ accounting = "generated_evidence"
 [[ownership]]
 id = "official-openspec"
 priority = 100
-paths = ["openspec/config.yaml", "openspec/specs/**", "openspec/changes/*/**"]
+paths = [
+  "openspec/config.yaml",
+  "openspec/specs/**",
+  "openspec/changes/*/.openspec.yaml",
+]
 exclude_paths = ["openspec/changes/archive/**"]
 format_owner = "official-openspec"
 format_command = "openspec owner-native mutation"

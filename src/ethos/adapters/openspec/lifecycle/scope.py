@@ -17,6 +17,7 @@ from ethos.adapters.openspec.lifecycle.validation import resolved_issue_repairs
 from ethos.adapters.openspec.lifecycle.validation import strict_blocking_issue_paths
 from ethos.adapters.openspec.relocation import archived_reference_repair_paths
 from ethos.adapters.openspec.selection import preserved_incoming_change_paths
+from ethos.adapters.openspec.template_conformance import TEMPLATE_HEADING_GAP
 from ethos.contracts.semantic import Commitment
 from ethos.normalization.coercion import repository_path_matches
 from ethos.normalization.coercion import string_sequence
@@ -141,6 +142,8 @@ def official_change_bootstrap_scope_report(
     covered = tuple(path for path in paths if _official_artifact_path(path, outputs))
     uncovered = tuple(path for path in paths if path not in covered)
     gaps = [f"openspec_material_path_uncovered:{path}" for path in uncovered]
+    if uncovered:
+        gaps.extend(_template_heading_gaps(official, change))
     report = _scope_report(
         paths,
         (),
@@ -208,6 +211,8 @@ def official_validation_repair_scope_report(
     covered = tuple(path for path in paths if path in repair_paths)
     uncovered = tuple(path for path in paths if path not in repair_paths)
     gaps = [f"openspec_material_path_uncovered:{path}" for path in uncovered]
+    if uncovered:
+        gaps.extend(_template_heading_gaps(official, change))
     report = _scope_report(
         paths,
         (),
@@ -499,6 +504,19 @@ def canonical_repair_action(
 
 def _official_artifact_path(path: str, outputs: tuple[str, ...]) -> bool:
     return any(repository_path_matches(path, output) for output in outputs)
+
+
+def _template_heading_gaps(official: dict[str, object], change: str) -> list[str]:
+    """Return the selected Change's template-heading gaps that status already computed.
+
+    Prewrite names them beside the uncovered path, so a writer repairs headings and
+    coverage in one pass; `template_conformance.py` stays the one owner of the rule.
+    """
+    return [
+        gap
+        for gap in string_sequence(official.get("required_gaps"))
+        if gap.startswith(TEMPLATE_HEADING_GAP) and not other_change_template_drift(gap, change)
+    ]
 
 
 def _scope_inputs(

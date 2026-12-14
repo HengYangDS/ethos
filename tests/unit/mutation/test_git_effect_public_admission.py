@@ -350,10 +350,45 @@ def test_expired_retirement_admits_only_exact_owned_ref_deletion(
     monkeypatch.setattr(
         admission,
         "leases_by_branch",
-        lambda _root: {branch: generation | {"lease_state": "expired"}},
+        lambda _root: {
+            branch: generation | {"lease_state": "expired", "holder_binding": binding_payload()}
+        },
     )
     if fault:
         with pytest.raises(ValueError, match="git_effect_expired_lease_not_admitted"):
             admission.require_lease_generation(root, carried)
     else:
+        admission.require_lease_generation(root, carried)
+
+
+def test_expired_retirement_refuses_a_caller_the_store_does_not_record_as_holder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stored holder decides, not an actor the caller wrote into its own plan."""
+    root = init_git_repo(tmp_path / "repo")
+    head = git(root, "rev-parse", "HEAD")
+    branch = "work/example"
+    generation = _generation(branch)
+    carried = plan(
+        root,
+        GitEffect(updates={f"refs/heads/{branch}": GitRefUpdate(expected=head, desired=ZERO)}),
+        values={"lease_generation": generation, "lease_generation_state": "expired"},
+        policy={
+            "operation": "lane.retire",
+            "retirement_kind": "linked-lane",
+            "retirement_mode": "landed",
+            "execution_branch": "dev",
+            "actor": "agent:test:case:other",
+        },
+    )
+    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:other")
+    monkeypatch.setattr(
+        admission,
+        "leases_by_branch",
+        lambda _root: {
+            branch: generation | {"lease_state": "expired", "holder_binding": binding_payload()}
+        },
+    )
+
+    with pytest.raises(ValueError, match="lease_holder_mismatch:work/example"):
         admission.require_lease_generation(root, carried)

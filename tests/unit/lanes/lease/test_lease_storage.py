@@ -8,11 +8,11 @@ from datetime import timedelta
 
 import pytest
 
-import ethos.adapters.holder_identity as holder_identity
 import ethos.adapters.mutation.lane_lifecycle.lease.operation as lease_operation
 import ethos.adapters.mutation.lane_lifecycle.lease.takeover as lease_takeover
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters import holder_identity
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
@@ -22,12 +22,12 @@ from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.lifecycle_cases import BINDING
+from tests.support.lifecycle_cases import CASE_TARGET as TARGET
+from tests.support.lifecycle_cases import case_takeover
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import strict_lease
-from tests.support.lifecycle_cases import takeover_request
 
 SOURCE = SOURCE_HOLDER
-TARGET = "agent:test:case:target"
 
 
 def _operation(
@@ -42,10 +42,6 @@ def _operation(
             **updates,
         }
     )
-
-
-def _takeover(lease: dict[str, object], **options: object) -> LeaseTakeoverRequest:
-    return takeover_request(lease, target=TARGET, **options)
 
 
 @pytest.mark.parametrize(
@@ -80,7 +76,7 @@ def test_storage_rejects_conflicting_nonapplying_or_unknown_operations(tmp_path)
         with pytest.raises(ValueError, match=gap):
             lease_storage.apply_lease_operation(database, request=request)
     with pytest.raises(ValueError, match="lease_apply_required:takeover"):
-        lease_storage.takeover_lease(database, request=_takeover(acquired, apply=False))
+        lease_storage.takeover_lease(database, request=case_takeover(acquired, apply=False))
     assert lease_projection.observe_lease(database, "work/example").record() == acquired
 
 
@@ -185,7 +181,7 @@ def test_public_lease_storage_failure_preserves_generation(
     lease_context, monkeypatch, takeover, error, gaps, diagnostics
 ):
     root, database, acquired = lease_context
-    request = _takeover(acquired) if takeover else _operation(acquired)
+    request = case_takeover(acquired) if takeover else _operation(acquired)
     module = lease_takeover if takeover else lease_operation
     if isinstance(request, LeaseTakeoverRequest):
         monkeypatch.setenv("ETHOS_ACTOR", TARGET)
@@ -279,7 +275,7 @@ def test_a_takeover_refuses_a_ref_that_contradicts_the_observed_session(
     root, database, acquired = lease_context
     gap = f"lease_holder_ref_contradicts_derived_identity:{TARGET}"
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    request = _takeover(acquired)
+    request = case_takeover(acquired)
     record_attestations(root, (request.authorization,))
     monkeypatch.setattr(lease_takeover, "self_identity_gaps", lambda _ref, _branch: (gap,))
     report = lease_takeover.execute_lease_takeover(root=root, request=request)
@@ -471,7 +467,7 @@ def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent
     lease_context, monkeypatch: pytest.MonkeyPatch, recovery_actor: str
 ) -> None:
     root, database, acquired = lease_context
-    request = _takeover(acquired)
+    request = case_takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (request.authorization,))
     applied = lease_takeover.execute_lease_takeover(root=root, request=request)
@@ -520,7 +516,7 @@ def test_public_lease_takeover_rejects_unaccepted_or_drifted_coordinates(
     lease_context, monkeypatch, accepted_count, actor, request_updates, gap
 ) -> None:
     root, database, acquired = lease_context
-    request = _takeover(acquired).model_copy(update=request_updates)
+    request = case_takeover(acquired).model_copy(update=request_updates)
     monkeypatch.setenv("ETHOS_ACTOR", actor)
     if accepted_count:
         record_attestations(root, (request.authorization,))

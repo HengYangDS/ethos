@@ -1,6 +1,7 @@
 """Shared state constructors for lifecycle contract matrices."""
 
 import os
+import sqlite3
 from dataclasses import astuple
 from datetime import UTC
 from datetime import datetime
@@ -23,7 +24,6 @@ from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.semantic import attestation_fixture
 
 if TYPE_CHECKING:
-    import sqlite3
     from collections.abc import Callable
 
     import pytest
@@ -31,6 +31,8 @@ if TYPE_CHECKING:
     from ethos.adapters.store.state.lease.projection import LeaseObservation
 
 OBSERVED_STARTED = "Thu Dec 11 20:55:00 2026"
+# The identity a case takes over to and acts as; a test that needs it for an assertion imports it.
+CASE_TARGET = "agent:test:case:target"
 # A binding that a Claude session minted; the tests that read it compare its runtime and session.
 BINDING = HolderBinding(
     runtime="claude",
@@ -189,3 +191,14 @@ def takeover_request(
             **updates,
         }
     )
+
+
+def case_takeover(lease: dict[str, object], **options: object) -> LeaseTakeoverRequest:
+    """Request a takeover of `lease` to the test case's own target identity."""
+    return takeover_request(lease, target=CASE_TARGET, **options)
+
+
+def refuse_store_write(*_args: object, **_kwargs: object) -> None:
+    """Refuse a store write as a locked database does; its message carries the store's path."""
+    message = "database is locked: /private/state.sqlite"
+    raise sqlite3.OperationalError(message)

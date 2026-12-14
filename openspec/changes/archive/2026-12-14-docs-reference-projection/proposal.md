@@ -4,7 +4,7 @@
 
 The requirement "Cyclopts And API Own Interface Semantics" in `command-plane` says that generated
 docs derive from the same operation declaration as the CLI, but no generated reference exists. The
-only command reference, [`command-plane.md`](../../../docs/reference/command-plane.md), is written
+only command reference, [`command-plane.md`](../../../../docs/reference/command-plane.md), is written
 by hand and covers part of the catalog: the hidden groups `lane`, `hook` and `release`, which agents
 run most, have no complete page. This is row C6 of the documentation plan D-99, which this lane
 starts now because nothing holds it: it refuses nothing, so the freeze from `0.2.0-beta.11` admits

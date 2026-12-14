@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ethos.adapters.repo import git_attributes
 from ethos.application import docs_registry
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.governed_repository import commit_fixture
@@ -12,8 +11,6 @@ from tests.support.governed_repository import init_git_repo
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 _CEILING = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
 _PAGE = "docs/reference/page.md"
@@ -50,29 +47,35 @@ def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_ma
     assert any(gap.startswith(f"docs_length_exceeded:{_PAGE}:") for gap in gaps)
 
 
-def test_docs_registry_asks_for_no_tracked_list_or_marks_below_the_top(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_docs_registry_lifts_the_ceiling_only_where_the_top_level_mark_is_read(
+    tmp_path: Path,
 ) -> None:
-    """The seam gets neither a tracked list nor marks below the top, so no name can be marked.
+    """The same page and mark judged at the top: unmarked it is bounded, marked it is not.
 
-    The patched reader answers with a mark wherever it is called, so the empty set the seam
-    receives proves the top gate kept the read from happening; a reader answering the empty set
-    would give the same seam value with or without the gate, and the assertion could not fail.
+    The nested test above leans on this one. At the top the committed mark reaches the report,
+    so the nested page's gap shows the gate below the repository top, not a mark that never
+    works anywhere; and both answers are the report's own, with no collaborator replaced.
     """
     repo = init_git_repo(tmp_path / "repo")
-    nested = repo / "docs"
-    nested.mkdir()
-    captured: dict[str, object] = {}
+    page = repo / _PAGE
+    page.parent.mkdir(parents=True)
+    front = (
+        "---\nsubject: sample:topic\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
+        "# Topic\n\nPurpose: exercise length.\n"
+    )
+    page.write_text(front + "record\n\n" * _CEILING, encoding="utf-8")
+    commit_fixture(repo, "an over-ceiling page with no mark")
 
-    def health(_root: Path, **kwargs: object) -> dict[str, object]:
-        captured.update(kwargs)
-        return {"verdict": "pass", "required_gaps": []}
+    unmarked = docs_registry.docs_registry_report(repo)["required_gaps"]
+    assert isinstance(unmarked, list)
+    assert any(gap.startswith(f"docs_length_exceeded:{_PAGE}:") for gap in unmarked)
 
-    def marks(_root: object, _paths: object) -> frozenset[str]:
-        return frozenset({"docs/page.md"})
+    attributes = repo / ".gitattributes"
+    attributes.write_text(
+        attributes.read_text(encoding="utf-8") + f"{_PAGE} linguist-generated\n", encoding="utf-8"
+    )
+    commit_fixture(repo, "a committed top-level mark receiving the page")
 
-    monkeypatch.setattr(docs_registry, "docs_health_report", health)
-    monkeypatch.setattr(git_attributes, "worktree_received_paths", marks)
-    assert docs_registry.docs_registry_report(nested) == {"verdict": "pass", "required_gaps": []}
-    assert captured["tracked_documents"] is None
-    assert captured["received_paths"] == frozenset()
+    marked = docs_registry.docs_registry_report(repo)["required_gaps"]
+    assert isinstance(marked, list)
+    assert not any(gap.startswith(f"docs_length_exceeded:{_PAGE}:") for gap in marked)

@@ -480,3 +480,18 @@ def test_the_suite_imports_this_checkout_whichever_route_put_it_on_the_path() ->
     `configuration-reference-gaps` plans, neither breaks this test nor needs it changed.
     """
     assert Path(ethos.__file__).resolve().is_relative_to(ROOT / "src")
+
+
+def test_the_carrier_names_no_source_outside_this_checkout() -> None:
+    """Every `pythonpath` entry the carrier declares resolves inside this checkout.
+
+    This is what survives of the exact entry list: a foreign tree listed here is the failure the
+    removed assertion caught, and once `configuration-reference-gaps` drops the key the loop runs
+    over no entry and the property still holds, so its removal breaks nothing.
+    """
+    carrier = tomllib.loads(PYTEST_CONFIG.read_text(encoding="utf-8"))["pytest"]
+    entries = carrier.get("pythonpath", [])
+    # pytest resolves a relative entry from the config file's own directory.
+    inside = [(PYTEST_CONFIG.parent / entry).resolve() for entry in entries]
+    outside = [path for path in inside if not path.is_relative_to(ROOT)]
+    assert outside == []

@@ -189,6 +189,7 @@ def repository_audit(
     commit_policy_observer: CommitPolicyObserver | None = None,
     retained_origins: DocumentOrigins | None = None,
     openspec_skills: frozenset[str] = frozenset(),
+    received_documents: frozenset[str] = frozenset(),
 ) -> dict[str, object]:
     required_docs = load_repository_paradigm().documents.required
     docs_missing = [doc for doc in required_docs if not (root / doc).exists()]
@@ -208,7 +209,9 @@ def repository_audit(
         for family in REQUIRED_OPENSPEC_CAPABILITIES
         if not (root / "openspec" / "specs" / family / "spec.md").exists()
     ]
-    schema_report = schema_validation_report(root, retained_origins=retained_origins)
+    schema_report = schema_validation_report(
+        root, retained_origins=retained_origins, received_documents=received_documents
+    )
     system_contracts = system_contracts_report(root)
     semantic_closure = repository_semantic_closure(
         root, system_contracts=system_contracts, retained_origins=retained_origins

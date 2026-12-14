@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
+from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.git import run_git
@@ -112,15 +113,16 @@ def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     when it asked bare: "not the top" and "could not tell" must not become one answer. Reading
     the marks is the observation that may fall back, because a failed read leaves every name
     judged, the result before the marks were read, so a report that gains the marks gains no new
-    refusal (DR-0035): Git's refusal, a staging guard's `ValueError` and a filesystem `OSError`
-    all fall back to the empty set. `worktree_received_paths` keeps Git's own error for the
-    authored selection, which means to surface it.
+    refusal (DR-0035): Git's refusal, a staging guard's `ValueError`, a Git that never answered
+    (`GitExecutionError`, itself one of those `ValueError`s today) and a filesystem `OSError` all
+    fall back to the empty set. `worktree_received_paths` keeps Git's own error for the authored
+    selection, which means to surface it.
     """
     if not is_repository_top(root):
         return frozenset()
     try:
         return worktree_received_paths(root, paths)
-    except OSError, ValueError, subprocess.SubprocessError:
+    except OSError, ValueError, GitExecutionError, subprocess.SubprocessError:
         return frozenset()
 
 

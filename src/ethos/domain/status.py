@@ -98,11 +98,13 @@ def audit_for_root(
 def product_audit(root: Path, *, openspec_mode: str = "shape") -> dict[str, object]:
     """Execute explicitly selected ETHOS product conformance, never infer identity."""
     reporter = openspec_governance_report if openspec_mode == "deep" else None
+    documents = tuple(git_files(root, "*.md"))
     return repository_audit_module.repository_audit(
         root,
         openspec_mode=openspec_mode,
         openspec_reporter=reporter,
-        tracked_documents=tuple(git_files(root, "*.md")),
+        tracked_documents=documents,
+        received_documents=bound_received_paths(root, documents),
         openspec_shape=openspec_shape_report(root),
         commit_policy_observer=commit_policy_report,
         retained_origins=observed_document_origins(root),

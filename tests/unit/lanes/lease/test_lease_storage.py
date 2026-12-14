@@ -202,6 +202,13 @@ def test_public_lease_storage_failure_preserves_generation(
         expected,
         {},
     )
+    if isinstance(error, sqlite3.Error):
+        # The refused write names its sqlite condition, never the store's own message.
+        assert report["diagnostics"] == [
+            {"kind": "store_unavailable", "message": "OperationalError"}
+        ]
+    else:
+        assert "diagnostics" not in report
     assert lease_projection.observe_lease(database, "work/example").record() == acquired
     assert read_attestation_set(root) == before
 

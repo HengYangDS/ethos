@@ -14,6 +14,7 @@ from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.status.bindings import leases_by_branch
+from ethos.contracts.outcome import refused_gaps
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
@@ -184,10 +185,24 @@ def observe_current_authority(
     """
     try:
         lease = leases_by_branch(root).get(branch, {}) if required else {}
-    except OSError, RuntimeError, sqlite3.Error, ValueError:
+    except OSError, sqlite3.Error:
         return CurrentAuthority(
             "block",
             "state_store_unreadable",
+            branch,
+            actor,
+            {},
+            "",
+            "",
+            head_source=head_source,
+            required=required,
+        )
+    except (RuntimeError, ValueError) as error:
+        # A schema refusal carries its own registered code and its own repair; it is not a store
+        # that cannot be read.
+        return CurrentAuthority(
+            "block",
+            refused_gaps(error)[0],
             branch,
             actor,
             {},

@@ -199,3 +199,26 @@ def test_a_caller_whose_identity_cannot_be_read_is_refused_not_raised(
         ["lease_binding_unavailable:work/example", "lease_identity_unavailable:work/example"],
     )
     assert _observe(repo) == before
+
+
+def test_a_store_that_cannot_take_the_binding_is_refused_with_its_bounded_cause(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rebind whose write the store refuses names the store code, never the store's message."""
+    repo, lease = _lease(tmp_path)
+    before = _observe(repo)
+    _patch_identity(monkeypatch)
+
+    def refuse(*_args, **_kwargs):
+        raise sqlite3.OperationalError("database is locked: /private/state.sqlite")
+
+    monkeypatch.setattr(lease_rebind, "rebind_lease", refuse)
+    refused = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=True
+    )
+    assert (refused["verdict"], refused["required_gaps"]) == (
+        "block",
+        ["lease_store_unavailable:work/example"],
+    )
+    assert refused["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
+    assert _observe(repo) == before

@@ -443,23 +443,20 @@ def test_a_contradiction_without_a_derived_ref_asks_for_the_running_session() ->
     )
 
 
-def test_a_session_marker_a_ref_cannot_hold_moves_the_lane_by_handoff_or_takeover(
-    tmp_path,
-) -> None:
+def test_a_session_marker_a_ref_cannot_hold_names_no_step_of_its_own(tmp_path) -> None:
     gap = "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other"
     lease = {**_LEASE, "holder_ref": _OWN}
-    writeable = HolderIdentity(runtime="claude", session_id="local:a")
+    unwritable = HolderIdentity(runtime="claude", session_id="local:a")
     options = {
         "branch": "work/example",
         "lease": lease,
         "actor": _HOLDER,
-        "identity": writeable,
+        "identity": unwritable,
     }
-    # Re-running from that session reproduces the same refusal, so no retry is named.
-    assert identity_step((gap,), root=None, **options) == TAKEOVER_STEP
-    assert identity_step((gap,), root=tmp_path, **options) == handoff_step(
-        tmp_path, "work/example", lease, _HOLDER
-    )
+    # This caller can be neither a holder nor a takeover target, so no command of its own can
+    # succeed; it reads the lane's status instead.
+    assert identity_step((gap,), root=None, **options) == ""
+    assert identity_step((gap,), root=tmp_path, **options) == ""
 
 
 @pytest.mark.skipif(

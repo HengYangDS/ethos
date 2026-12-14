@@ -367,6 +367,12 @@ def identity_step(
         return handoff_step(root, branch, lease, actor) if root is not None else ""
     if "lease_binding_mismatch" in codes:
         return TAKEOVER_STEP
+    if not codes & {
+        "lease_holder_ref_contradicts_derived_identity",
+        "lease_identity_unavailable",
+        "lease_binding_missing",
+    }:
+        return ""
     observed = holder_identity() if identity is None else identity
     if "lease_holder_ref_contradicts_derived_identity" in codes:
         if not observed.derived:
@@ -377,10 +383,10 @@ def identity_step(
         own = _own_ref(observed)
         if own:
             return f"the declared ref names another session: this caller's own ref is {own}"
-        # The marker was read; it just cannot be written as a ref, so no ref of this session can
-        # be declared and no retry can change that. The lane then moves by its holder's handoff,
-        # or, where no handoff can be named, by an authorized takeover.
-        return handoff_step(root, branch, lease, actor) if root is not None else TAKEOVER_STEP
+        # The marker was read; it just cannot be written as a ref, so this caller cannot declare
+        # itself as a holder or as a takeover target, and no step of its own can succeed. No step
+        # is named, and the caller falls back to reading the lane's status.
+        return ""
     if "lease_identity_unavailable" in codes:
         return (
             "the caller's own identity cannot be read from this process: run the command "

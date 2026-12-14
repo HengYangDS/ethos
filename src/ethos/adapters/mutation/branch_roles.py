@@ -43,6 +43,7 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import declared_role_names
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import GitEffect
@@ -215,11 +216,11 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
                 report.update(state="partial_transition", applied=True)
         # A store that cannot be read or written names one registered code, never its own
         # message, which may carry a path. An OSError from another step of the rename (a Git or
-        # worktree call) is no store failure: it keeps its class, which names no path either.
+        # worktree call) is no store failure: it names its own code and its errno.
         gaps = (
             ["state_store_unreadable"]
             if isinstance(error, sqlite3.Error)
-            else [type(error).__name__]
+            else [os_error_gap("legacy_role_rename_effect_unreadable", error)]
             if isinstance(error, OSError)
             else list(refused_gaps(error))
         )

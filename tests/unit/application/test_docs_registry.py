@@ -53,26 +53,26 @@ def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_ma
 def test_docs_registry_asks_for_no_tracked_list_or_marks_below_the_top(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The seam gets neither a tracked list nor marks below the top, so no name can be marked."""
+    """The seam gets neither a tracked list nor marks below the top, so no name can be marked.
+
+    The patched reader answers with a mark wherever it is called, so the empty set the seam
+    receives proves the top gate kept the read from happening; a reader answering the empty set
+    would give the same seam value with or without the gate, and the assertion could not fail.
+    """
     repo = init_git_repo(tmp_path / "repo")
     nested = repo / "docs"
     nested.mkdir()
     captured: dict[str, object] = {}
-    consulted: list[str] = []
 
     def health(_root: Path, **kwargs: object) -> dict[str, object]:
         captured.update(kwargs)
         return {"verdict": "pass", "required_gaps": []}
 
-    def marks(root: object, paths: object) -> frozenset[str]:
-        consulted.append(f"{root}:{paths}")
-        return frozenset()
+    def marks(_root: object, _paths: object) -> frozenset[str]:
+        return frozenset({"docs/page.md"})
 
     monkeypatch.setattr(docs_registry, "docs_health_report", health)
-    # Recording the read proves the top gate short-circuits before Git is consulted; a patch that
-    # merely failed would pass without the gate, because the mark read falls back to the empty set.
     monkeypatch.setattr(git_attributes, "worktree_received_paths", marks)
     assert docs_registry.docs_registry_report(nested) == {"verdict": "pass", "required_gaps": []}
     assert captured["tracked_documents"] is None
     assert captured["received_paths"] == frozenset()
-    assert consulted == []

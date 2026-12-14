@@ -313,6 +313,48 @@ def test_a_departing_state_is_neither_declared_nor_reserved(
         RepositoryParadigm.model_validate(payload)
 
 
+def test_the_packaged_paradigm_places_each_role_once() -> None:
+    """Each declared role has one role home or serves other pages as a companion."""
+    docs = load_repository_paradigm().documents
+    placed = {
+        home: [role for role in docs.roles if docs.role_home.get(role) == home]
+        for home in docs.role_homes
+    }
+    assert placed == {
+        "governance": ["policy"],
+        "architecture": ["explanation"],
+        "reference": ["reference"],
+        "guides": ["how-to", "tutorial"],
+        "decisions": ["decision"],
+        "research": ["evidence", "research", "findings"],
+        "plans": ["plan", "progress"],
+    }
+    assert docs.companion_roles == ("index", "template", "history")
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("companion_roles", ["index", "template"]),
+        ("companion_roles", ["index", "template", "history", "policy"]),
+        ("companion_roles", ["index", "template", "history", "index"]),
+        (
+            "role_homes",
+            ["governance", "architecture", "reference", "guides", "decisions", "research"],
+        ),
+    ],
+    ids=["unplaced", "placed-twice", "companion-twice", "home-outside"],
+)
+def test_each_declared_role_has_one_place(key: str, value: list[str]) -> None:
+    """A role without a place, with two, or with a home outside the role homes never loads."""
+    payload = _packaged()
+    documents = payload["documents"]
+    assert isinstance(documents, dict)
+    payload["documents"] = {**documents, key: value}
+    with pytest.raises(ValidationError, match="paradigm_role_place_invalid"):
+        RepositoryParadigm.model_validate(payload)
+
+
 @pytest.mark.parametrize(
     "reader",
     [

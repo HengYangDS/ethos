@@ -76,7 +76,9 @@ answered the plan's question without addressing DR-0027's reasons.
   outside them.
 - The check that reads them reports before it refuses, in DR-0027's order, and arrives after
   0.2.0. It brings the table from each document role to its home; this record does not decide
-  that table.
+  that table. The table was declared ahead of the check on 2026-12-14, as the paradigm's
+  `role_home` and `companion_roles`, so that each repository's move follows it; the check reads
+  it there.
 - Each repository moves its own pages in its own lane, ETHOS included.
 - DR-0027 stays in force. This record adds to its passages that keep a layout's names with each
   repository and to its rejection of a closed vocabulary of planes, and each is marked.

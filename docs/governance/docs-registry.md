@@ -173,8 +173,15 @@ the first-level directories of a documentation home.
   DR-0027](../decisions/dr-0027-common-semantic-structure.md "source-only") admits it, and the
   taxonomy, at the path the tool fixes today, moves as DR-0027's design states. Below a role home a
   repository keeps its own subjects, their names and their number, and no role home is required to
-  exist. No gate reads the role homes yet: a check after 0.2.0 brings the table from each role to
-  its home and reports before it refuses, in DR-0027's order.
+  exist.
+- **Each role that has a home has one.** The paradigm declares it as `role_home`, so a page's
+  declared role names the home it lives in. Evidence lives with research: an evidence page is a
+  dated record of what was observed, with its sources and limits. A reading that a tool or a
+  requirement names by its path keeps that path. The companion roles, `index`, `template` and
+  `history`, have no home of their own: such a page lives with the pages it indexes, shapes or
+  records, or directly in the documentation home where DR-0027 admits it. No gate reads the role
+  homes or this table yet: a check after 0.2.0 compares each page's directory with its role's
+  home and reports before it refuses, in DR-0027's order.
 - **Language variants are parallel.** The variants of a document, or of a tree of documents, in
   different languages are siblings under one parent, and no language's variant sits inside
   another's; any number of languages is admitted. How a split by language combines with the role

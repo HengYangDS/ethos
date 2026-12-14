@@ -45,8 +45,9 @@ def docs_health_report(
 ) -> dict[str, object]:
     """Report docs metadata, structure, and live-command-example health.
 
-    A received page, which the repository's attributes mark vendored or generated, is judged like
-    any other except for the length ceiling, which bounds authored pages only.
+    A received page, which the repository's attributes mark vendored or generated or a byte-bound
+    carrier freezes, is judged like any other except for the length ceiling, which bounds authored
+    pages only.
     """
     root = root.resolve()
     try:
@@ -99,7 +100,7 @@ def docs_health_report(
         ) + readme_role_gaps(root, registry, generated_outputs=generated_outputs)
         decision_identity = decision_record_gaps(root, registry)
         length_gaps = current_document_length_gaps(
-            root, registry, generated_outputs | received_paths, tracked_documents or ()
+            root, registry, generated_outputs, tracked_documents or (), received_paths
         )
         required_gaps = (
             missing
@@ -172,10 +173,12 @@ def current_document_length_gaps(
     registry: list[dict[str, Any]],
     generated_outputs: frozenset[str],
     tracked_documents: tuple[str, ...],
+    received_paths: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """Bound authored Markdown, not official intent or owned generated output."""
+    """Bound authored Markdown; a received page must stay readable but has no length ceiling."""
     paths = authored_document_paths(registry, tracked_documents, generated_outputs)
     readable = set(paths) | {str(entry["path"]) for entry in registry if entry.get("origin")}
+    bounded = set(paths) - received_paths
     ceiling = repository_resolution(root).values["size"]["document_nonblank_lines"]
     gaps: list[str] = []
     for relative in sorted(readable):
@@ -193,7 +196,7 @@ def current_document_length_gaps(
         except OSError, UnicodeError:
             gaps.append(f"docs_source_unavailable:{relative}")
             continue
-        if relative == RELEASE_HISTORY_FILE or relative not in paths:
+        if relative == RELEASE_HISTORY_FILE or relative not in bounded:
             continue
         count = sum(bool(line.strip()) for line in lines)
         if count > ceiling:

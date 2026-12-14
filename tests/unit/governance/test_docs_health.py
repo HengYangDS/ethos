@@ -14,6 +14,8 @@ from ethos.repository.registry.docs.health import ethos_command_tokens
 from ethos.repository.registry.docs.health import shell_commands
 from ethos.repository.registry.docs.registry import front_matter
 from tests.support.documentation import documentation_fixture
+from tests.support.governed_repository import git
+from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_file
 from tests.support.literal_cases import literal_case
 
@@ -587,3 +589,16 @@ def test_a_readme_outside_docs_that_is_its_directory_s_only_file_is_a_dead_carri
     assert report["readme_disposition"] == [
         "docs_readme_without_children:system/projections/README.md"
     ]
+
+
+def test_a_received_page_must_still_be_readable(tmp_path: Path) -> None:
+    """Only the length ceiling leaves a received page; unreadable bytes are still reported."""
+    root = init_git_repo(tmp_path / "repo")
+    write_file(root / ".gitattributes", "vendor/notes.md linguist-vendored\n")
+    (root / "vendor").mkdir()
+    (root / "vendor/notes.md").write_bytes(b"\xff")
+    git(root, "add", "--", ".gitattributes", "vendor/notes.md")
+
+    gaps = docs_registry_report(root)["required_gaps"]
+
+    assert gaps == ["docs_source_unavailable:vendor/notes.md"]

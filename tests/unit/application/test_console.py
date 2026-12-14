@@ -25,8 +25,10 @@ def test_resolved_root_bound_binds_its_root_and_restores_the_earlier_one(tmp_pat
             assert console.resolved_root() == second.resolve()
         assert console.resolved_root() == first.resolve()
         message = "a failure inside the block"
-        with pytest.raises(RuntimeError), console.resolved_root_bound(None):
-            raise RuntimeError(message)
+        with console.resolved_root_bound(None):
+            assert console.resolved_root() is None
+            with pytest.raises(RuntimeError):
+                raise RuntimeError(message)
         assert console.resolved_root() == first.resolve()
 
     assert console.resolved_root() == entry

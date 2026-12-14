@@ -21,6 +21,7 @@ from cyclopts.exceptions import CycloptsError
 from ethos.adapters.repo.invocation_facts import invocation_scope
 from ethos.application.catalog import Selected
 from ethos.application.catalog import select_operation
+from ethos.application.console import resolved_root_bound
 from ethos.contracts.codes.gaps import code_shaped
 from ethos.contracts.codes.gaps import gap_code
 from ethos.contracts.codes.gaps import registered
@@ -163,6 +164,7 @@ def _run_inprocess(*args: str, cwd: Path | None = None) -> subprocess.CompletedP
         redirect_stdout(stdout),
         redirect_stderr(stderr),
         invocation_scope(),
+        resolved_root_bound(None),
     ):
         try:
             run_application(list(args))

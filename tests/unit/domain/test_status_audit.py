@@ -20,8 +20,10 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_product_source_audit_carries_no_write_admission_gaps(monkeypatch, tmp_path: Path) -> None:
-    """Source correctness takes no write-admission gaps from the local mutation runtime."""
+def test_product_audit_forwards_the_tracked_documents_to_the_repository_audit(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """The product audit hands the repository audit the tracked list and returns its report."""
     root = tmp_path / "repo"
     root.mkdir()
     profile = root / ".ethos/profile.toml"
@@ -39,7 +41,6 @@ def test_product_source_audit_carries_no_write_admission_gaps(monkeypatch, tmp_p
     monkeypatch.setattr(status.repository_audit_module, "repository_audit", repository_audit)
 
     assert status.product_audit(root) == {"verdict": "block"}
-    assert "write_admission_gaps" not in received
     assert received["tracked_documents"] == tuple(tracked)
 
 

@@ -174,3 +174,14 @@ with five comments; each is answered in code, with a regression or an updated as
    It is now anchored at `root`. Regression:
    `test_a_foreign_gitfile_below_an_ignored_path_is_reviewed_content`, read from the accepted
    root, where a relative read would have refused a foreign gitfile it should accept.
+
+## The two split modules
+
+The second review's regressions pushed `tests/unit/adapters/gates/test_source_format.py` to 520
+and `tests/unit/lanes/retirement/test_content.py` to 505 effective lines, past the 500 ceiling
+that `ethos prove --gate openspec` enforces. Each splits by semantic ownership rather than by
+size: `test_source_format_ownership.py` holds the cases answering _whose_ a refused path is, and
+`test_content_gitlinks.py` holds the cases answering _which_ `.git` entry is reviewed content.
+After the split the four modules measure 461, 61, 457 and 53; `lane format`'s `(exit, result)`
+helper moved to `tests/support/ethos_cli_runner.py` as `lane_format`, so the two modules share
+one implementation. The four modules pass 115 cases in 88.06s at `75503edb8`.

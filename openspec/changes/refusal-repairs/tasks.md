@@ -84,8 +84,6 @@
       `defects/template-drift-prewrite-paths-uncovered.md`; one entry for the unchecked Change
       Markdown with D-4's decision. Done when each entry states the measurement, its date and the
       head it was read at.
-- [ ] 6.2 Answer the di-effect session with what was reproduced, what was fixed, and where. Done
-      when the message names the defects and the landing head.
 
 ## 7. Verification
 
@@ -95,11 +93,17 @@
       `lane format --check` passed after the product's own apply; `openspec validate --all`
       passed 61 items; `prove --gate openspec` keeps only the two quality obligations; the
       closeout-and-retirement combination passed 408 cases in 537.92s.
-- [ ] 7.2 Run the full proof in one host ticket before landing. Done when the proof attests the
-      lane head.
 
 ## Workflow follow-up
 
+Everything below belongs after this archive, so no checkbox holds it: the archived head is the
+one proven and landed, and the reply names the landing head.
+
 - Tick each task as it completes; archive the Change; prove the archived head; land through the
-  kit; publish dev and main on both peers; retire this lane; answer the reporting session with the
-  landed head.
+  kit; publish dev and main on both peers; retire this lane.
+- Run the full proof in one host ticket (`ethos host run --wait 14400`, START and DONE lines to
+  the keeper) at the archived head, then land that head. Unproven at archive: the host's memory
+  reading kept the ticket out of the queue (pressure level 2, 25.8 GiB of 26.6 GiB swap used, read
+  2026-12-15 07:4x local).
+- Answer the di-effect session `local_486b9c75-e59b-4daf-a186-87f2062c615a` with what was
+  reproduced, what was fixed and the landing head.

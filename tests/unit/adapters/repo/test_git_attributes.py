@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.adapters.repo.git_attributes as git_attributes
+from ethos.adapters.repo.git import GIT_PROCESS_SPAWN_FAILED
+from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git_attributes import binary_content_paths
 from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
@@ -150,3 +152,35 @@ def test_is_repository_top_names_only_the_worktree_root(tmp_path: Path) -> None:
     outside = tmp_path / "plain"
     outside.mkdir()
     assert not is_repository_top(outside)
+
+
+def test_is_repository_top_reads_a_bare_repository_as_no_top(tmp_path: Path) -> None:
+    """Git names no worktree in a bare repository, so its directory is no top level."""
+    bare = tmp_path / "bare.git"
+    git(tmp_path, "init", "--quiet", "--bare", str(bare))
+    assert not is_repository_top(bare)
+
+
+def test_is_repository_top_reads_gits_refusal_as_no_top(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Git's refusal that the root is no worktree is the answer False, not a failure."""
+
+    def refuse(_root: Path) -> Path:
+        raise subprocess.CalledProcessError(128, ("git", "rev-parse", "--show-toplevel"))
+
+    monkeypatch.setattr(git_attributes, "repository_root", refuse)
+    assert not is_repository_top(tmp_path)
+
+
+def test_is_repository_top_surfaces_a_git_that_cannot_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Git that cannot run is no answer about the root, and surfaces as its own failure."""
+
+    def cannot_run(_root: Path) -> Path:
+        raise GitExecutionError(GIT_PROCESS_SPAWN_FAILED, reason="git cannot start")
+
+    monkeypatch.setattr(git_attributes, "repository_root", cannot_run)
+    with pytest.raises(GitExecutionError):
+        is_repository_top(tmp_path)

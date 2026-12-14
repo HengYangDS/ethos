@@ -93,6 +93,7 @@ def test_hook_install_migrates_state_before_returning_current_runtime(
         "after": "current",
         "state": "migrated",
         "row_count": 1,
+        "bindings_dropped": 0,
     }
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute(

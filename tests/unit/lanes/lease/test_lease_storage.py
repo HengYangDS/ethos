@@ -438,6 +438,28 @@ def test_an_unreadable_holder_binding_is_refused_as_an_unread_row(lease_context)
     assert lease_projection.observe_lease(database, "work/example").record() == observed.record()
 
 
+def test_a_transfer_refuses_to_replace_an_unreadable_binding_with_none(lease_context) -> None:
+    """A transfer's generation binds nothing, so writing it would drop the row unread."""
+    _root, database, acquired = lease_context
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(
+            "update lease_bindings set binding_json = ? where lane_ref = ?",
+            ('{"runtime": ""}', acquired["lane_ref"]),
+        )
+        connection.commit()
+    before = lease_projection.observe_lease(database, "work/example").record()
+
+    # The storage layer is reached here without the operation's preflight, as a direct caller
+    # would: the row exists, so the refusal must come from the write itself.
+    with pytest.raises(ValueError, match="lease_binding_unreadable:work/example"):
+        lease_storage.apply_lease_operation(
+            database,
+            request=_operation(acquired, "transfer", target_holder_ref=TARGET),
+            binding=BINDING,
+        )
+    assert lease_projection.observe_lease(database, "work/example").record() == before
+
+
 def test_the_lease_decision_reports_the_identity_basis(lease_context, monkeypatch) -> None:
     root, _database, acquired = lease_context
     request = _operation(acquired).model_copy(update={"apply": False})

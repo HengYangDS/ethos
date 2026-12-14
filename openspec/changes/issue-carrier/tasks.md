@@ -7,7 +7,7 @@
       ROLE_ISSUE_DATA, False)` for `<namespace><64-hex>`. Done when the full-ref role test reads
       that triple for both namespaces and the unknown triple for `refs/bugs/x`, `refs/bugsy/x` and
       `refs/notes/commits`.
-- [ ] 1.2 Show that no other caller of the resolver changes its verdict. Done when the existing
+- [x] 1.2 Show that no other caller of the resolver changes its verdict. Done when the existing
       tests of the publish request, the release-tag check, the commit-range baseline, rebuild
       readiness and the retirement pass unchanged in the lane's pre-check, and the full-ref role
       test shows a publish request for an issue ref refused before any remote write.
@@ -28,10 +28,10 @@
 
 ## 3. The gates before the proof
 
-- [ ] 3.1 Run `ethos lane format --check` on the lane. Done when it reports no refusal and a second
+- [x] 3.1 Run `ethos lane format --check` on the lane. Done when it reports no refusal and a second
       run reports the same.
-- [ ] 3.2 Run the pre-check on the lane head. Done when it reports no finding.
-- [ ] 3.3 Run the readiness tier on the lane head. Done when every gate it can run without the full
+- [x] 3.2 Run the pre-check on the lane head. Done when it reports no finding.
+- [x] 3.3 Run the readiness tier on the lane head. Done when every gate it can run without the full
       proof passes.
 
 ## Workflow follow-up

@@ -266,7 +266,7 @@ def prepare_state_transition(
         # session still owns. The rows cannot be told from a newer release's, so the count is
         # reported and the reset needs explicit authorization. A rebuilt table holds no binding,
         # so no later Lease inherits one.
-        dropped = _readable_binding_count(connection)
+        dropped = _binding_row_count(connection)
         connection.execute("drop table if exists lease_bindings")
         connection.execute(BINDING_SCHEMA)
         return {
@@ -278,10 +278,10 @@ def prepare_state_transition(
         }
     # A Lease relation rebuilt from nothing or from the legacy shape has no binding to keep. The
     # drop runs in the branch that rebuilds, after every refusal, so a refused transition leaves
-    # the store exactly as it found it; a readable binding table beside such a relation is
-    # counted before it goes, so an authorized rebuild never destroys rows silently.
+    # the store exactly as it found it; a binding table beside such a relation is counted before
+    # it goes, read or not, so an authorized rebuild never destroys rows silently.
     if before == "absent":
-        dropped = _readable_binding_count(connection)
+        dropped = _binding_row_count(connection)
         connection.execute("drop table if exists lease_bindings")
         connection.execute(SCHEMA[0])
         _validate_lease_schema(connection)
@@ -293,7 +293,7 @@ def prepare_state_transition(
             "bindings_dropped": dropped,
         }
     if reset:
-        dropped = _readable_binding_count(connection)
+        dropped = _binding_row_count(connection)
         connection.execute("drop table if exists lease_bindings")
         connection.execute("drop table leases")
         connection.execute(SCHEMA[0])
@@ -308,9 +308,9 @@ def prepare_state_transition(
     if before != "legacy":
         msg = "state_schema_migration_requires_reset"
         raise RuntimeError(msg)
-    dropped = _readable_binding_count(connection)
-    connection.execute("drop table if exists lease_bindings")
     rows = _legacy_projection(connection)
+    dropped = _binding_row_count(connection)
+    connection.execute("drop table if exists lease_bindings")
     connection.execute("drop table leases")
     connection.execute(SCHEMA[0])
     connection.executemany(
@@ -327,9 +327,9 @@ def prepare_state_transition(
     }
 
 
-def _readable_binding_count(connection: sqlite3.Connection) -> int:
-    """Count the rows a rebuild is about to drop, from a table this release can read."""
-    if binding_table_state(connection) != "readable":
+def _binding_row_count(connection: sqlite3.Connection) -> int:
+    """Count the binding rows a rebuild drops, whether or not this release can read them."""
+    if binding_table_state(connection) == "absent":
         return 0
     return int(connection.execute("select count(*) from lease_bindings").fetchone()[0])
 

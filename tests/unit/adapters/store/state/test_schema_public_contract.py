@@ -259,6 +259,33 @@ def test_a_binding_table_of_another_shape_reads_as_unreadable_not_unbound(tmp_pa
     assert observation.record()["holder_binding_unreadable"] is True
 
 
+def test_an_authorized_rebuild_reports_the_binding_rows_it_drops(tmp_path: Path) -> None:
+    """A table this release cannot read still holds rows, and the reset says how many it loses."""
+    database = tmp_path / "state.sqlite"
+    with closing(_canonical_connection(database)) as connection:
+        connection.execute("drop table lease_bindings")
+        connection.execute("create table lease_bindings (lane_ref text primary key)")
+        connection.executemany(
+            "insert into lease_bindings (lane_ref) values (?)",
+            [("work/example",), ("work/other",)],
+        )
+        connection.execute(
+            "insert into leases (lane_ref, holder_ref, generation, expires_at) values (?, ?, ?, ?)",
+            ("work/example", SOURCE_HOLDER, 1, "2026-12-31T00:00:00+00:00"),
+        )
+        connection.commit()
+
+        connection.execute("begin immediate")
+        transition = schema.prepare_state_transition(connection, reset=True)
+
+        assert (transition["state"], transition["row_count"], transition["bindings_dropped"]) == (
+            "binding-rebuilt",
+            1,
+            2,
+        )
+        assert schema.binding_table_state(connection) == "readable"
+
+
 def test_a_binding_table_that_allows_null_bindings_is_another_shape(tmp_path: Path) -> None:
     """The same names with a nullable binding cannot hold the row the schema writes."""
     database = tmp_path / "state.sqlite"

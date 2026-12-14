@@ -435,6 +435,7 @@ _IDENTITY_STATES = {
     "lease_holder_mismatch": "different_holder",
     "lease_binding_mismatch": "different_holder",
     "lease_binding_missing": "lease_unbound",
+    "lease_binding_unreadable": "binding_unreadable",
 }
 
 
@@ -463,11 +464,15 @@ def archive_preflight_report(
     generation = lease or {}
     resolved_action = next_action or "ethos lane status --json"
     decision_required = (
-        state in {"lease_missing", "different_holder", "lease_unbound"}
+        state in {"lease_missing", "different_holder", "lease_unbound", "binding_unreadable"}
         if user_decision_required is None
         else user_decision_required
     )
-    if next_action is None and state in {"lease_unbound", "different_holder"}:
+    if next_action is None and state in {
+        "lease_unbound",
+        "different_holder",
+        "binding_unreadable",
+    }:
         # Every different-holder case, a crossed label and another session's binding alike, is
         # the one step `identity_step` owns: this surface hand-writes neither a handoff nor a
         # takeover, so the same gap reads the same way wherever it is refused.

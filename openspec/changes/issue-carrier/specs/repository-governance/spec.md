@@ -30,8 +30,9 @@ publication SHALL never target or lease an issue-data ref.
   of a protected peer in any of its blobs
 - **THEN** push admission SHALL refuse with the same `peer_identity_literal` gap that a branch push
   gets, read under the mode of the accepted branch's profile
-- **AND** when the accepted branch cannot be resolved, it SHALL refuse rather than pass, because
-  no mode can be read
+- **AND** when the accepted branch cannot be resolved, or its profile at that branch cannot be
+  read, it SHALL refuse with `issue_data_policy_unread` rather than pass, because no mode can be
+  read
 
 #### Scenario: A rewrite or a deletion of issue data is refused
 

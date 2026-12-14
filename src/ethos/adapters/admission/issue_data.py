@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 _ZERO = frozenset({"0" * 40, "0" * 64})
+# What the identity read answers when the trusted commit's profile cannot be read.
+_MODE_UNREAD = "peer_identity_mode_unread"
 
 
 def issue_data_admission(
@@ -56,6 +58,11 @@ def issue_data_admission(
             trusted=policy_ref,
             advertisement="network",
         )
+        if _MODE_UNREAD in advisories:
+            # The branch resolved but its profile cannot answer, which is the same unread policy
+            # as an absent branch: an advisory alone would let the push through.
+            gaps = [f"issue_data_policy_unread:{target_ref}"]
+            advisories = [item for item in advisories if item != _MODE_UNREAD]
     return {
         "verdict": "block" if gaps else "pass",
         "state": "blocked" if gaps else "admitted",

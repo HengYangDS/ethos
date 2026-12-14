@@ -330,6 +330,32 @@ def test_closeout_from_a_lane_root_names_the_accepted_roots_own_coordinates(
     )
 
 
+def test_a_lane_root_with_a_diverged_candidate_names_the_accepted_root_first(
+    tmp_path: Path,
+) -> None:
+    """Both gaps block together; the reader is sent to the root that can act, not a lane refresh."""
+    fixture = prepared_work_lane(tmp_path)
+    commit_fixture_file(
+        fixture.candidate, "README.md", "# candidate change\n", "test: candidate change"
+    )
+    accepted_head = git(fixture.repository, "rev-parse", "HEAD")
+    candidate_head = git(fixture.candidate, "rev-parse", "HEAD")
+    commit_fixture_file(fixture.worktree, "README.md", "# lane change\n", "test: lane change")
+    lane_head = git(fixture.worktree, "rev-parse", "HEAD")
+    payload = _closeout(fixture.worktree, expect_head=lane_head)
+
+    assert payload["verdict"] == "block", payload
+    assert {
+        "accepted_root_required",
+        "candidate_diverged_from_accepted",
+    } <= set(payload["required_gaps"]), payload
+    assert payload["next_action"] == (
+        "ethos land --closeout "
+        f"--expect-head {accepted_head} --candidate-head {candidate_head} "
+        f"--root {fixture.repository.resolve().as_posix()} --json"
+    )
+
+
 def test_land_closeout_rejects_stale_candidate_coordinate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

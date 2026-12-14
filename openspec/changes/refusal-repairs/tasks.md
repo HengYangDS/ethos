@@ -65,9 +65,12 @@
       an archived Change path stays `forbidden`; a still-other-owned explicit path's refusal names
       its `format_owner` and the command that checks it. Done when the first two and the last fail
       on the unmodified code.
-- [ ] 5.2 Narrow the `official-openspec` policy row to `openspec/config.yaml`,
+- [x] 5.2 Narrow the `official-openspec` policy row to `openspec/config.yaml`,
       `openspec/specs/**` and `openspec/changes/*/.openspec.yaml`. Done when 5.1's first three
       assertions pass and `ethos prove --gate openspec` still passes.
+      `.config/checks/format-selection/policy.toml` carries exactly those three path forms;
+      5.1's assertions passed in the 96-case format batch, and the gate answers only
+      `quality_obligation_unproven:behavior` and `:static-analysis`, as before.
 - [x] 5.3 Name the owning formatter in every `source_format_other_owner` refusal. Done when 5.1's
       last assertion passes and the format-selection suite passes.
 - [x] 5.4 Run `ethos lane format --check` over this Change's own three files. Done when it passes
@@ -86,9 +89,12 @@
 
 ## 7. Verification
 
-- [ ] 7.1 Run the repository's static checks and the gates the change touches (`format`, `openspec`,
+- [x] 7.1 Run the repository's static checks and the gates the change touches (`format`, `openspec`,
       `lane` suites) at the lane head. Done when each reports pass, or its remaining gaps are
       listed in the change's notes.
+      `lane format --check` passed after the product's own apply; `openspec validate --all`
+      passed 61 items; `prove --gate openspec` keeps only the two quality obligations; the
+      closeout-and-retirement combination passed 408 cases in 537.92s.
 - [ ] 7.2 Run the full proof in one host ticket before landing. Done when the proof attests the
       lane head.
 

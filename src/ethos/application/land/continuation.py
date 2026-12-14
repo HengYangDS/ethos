@@ -53,7 +53,7 @@ def accepted_closeout_command(repo: Path) -> str:
     policy = load_branch_role_policy(repo)
     worktrees = worktree_records(repo, current_path=repo, policy=policy)
     accepted_root = accepted_worktree_root(worktrees, repo).resolve()
-    heads = accepted_root_heads(accepted_root, policy)
+    heads = accepted_root_heads(accepted_root, load_branch_role_policy(accepted_root))
     if heads is None:
         return f"ethos status --root {accepted_root.as_posix()} --json"
     accepted_head, candidate_head = heads

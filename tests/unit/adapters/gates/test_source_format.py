@@ -161,7 +161,10 @@ def test_native_markdown_and_formatting_share_declared_authored_inputs(
 def test_official_openspec_keeps_its_metadata_and_never_formats_it(lane: Path) -> None:
     """Official OpenSpec metadata keeps its byte owner; Change Markdown belongs to Prettier."""
     tasks = "openspec/changes/fixture-change/tasks.md"
-    original = "# Tasks\n\n## 1. Verification\n\n- [ ] 1.1 Verify `operation-intent-*` keeps its meaning.\n"
+    original = (
+        "# Tasks\n\n## 1. Verification\n\n"
+        "- [ ] 1.1 Verify `operation-intent-*` keeps its meaning.\n"
+    )
     metadata = "openspec/changes/fixture-change/.openspec.yaml"
     yaml = "schema:   spec-driven\ncreated: 2026-10-14\n"
     write_tree(lane, {tasks: original, metadata: yaml})
@@ -179,6 +182,18 @@ def test_official_openspec_keeps_its_metadata_and_never_formats_it(lane: Path) -
     assert (code, checked["summary"]["file_count"]) == (0, 1), checked
     assert (lane / metadata).read_text() == yaml
     assert (git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")) == (head, index)
+
+
+def test_a_requested_unsupported_path_names_its_declared_owner(lane: Path) -> None:
+    """A path no formatter takes still has an owner; the refusal names it and its own check."""
+    write_tree(lane, {"uv.lock": 'version = 1\nrevision = 3\nrequires-python = ">=3.14,<3.15"\n'})
+
+    code, report = _command(lane, "uv.lock", "--check")
+
+    assert (code, report["verdict"]) == (1, "block"), report
+    assert report["required_gaps"] == ["source_format_other_owner:uv.lock"], report
+    assert report["data"]["format_owner"] == "uv", report
+    assert report["next_action"] == "uv lock --check", report
 
 
 _CARRIERS = ".config/checks/format-selection/policy.toml"

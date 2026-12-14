@@ -58,9 +58,22 @@ lanes`, and `retirement_target()` takes `lanes[0]`.
   `quality_obligation_unproven:static-analysis` only; its paradigm and OpenSpec readings pass,
   including `repository_paradigm_code_size` after `application/land/continuation.py` took the
   continuation owner out of `closeout.py` (464 and 52 effective lines).
+- Review fix 8 had pushed `adapters/openspec/lifecycle/scope.py` to 501 effective lines, which the
+  paradigm measure refuses at 500; moving `inside_active_change` beside `active_change_root` in
+  `repository/openspec/identifiers.py`, where the Change-root grammar owns it, left the two files
+  at 39 and 499 effective lines and the gate back to the same two obligations.
 - The closeout and retirement suites ran together once at `f34778bbb` in this lane's own venv:
   375 passed in 485.35s (CPU time 464.16s over 486.60s wall, 0.95 cores), with no other test
   changing verdict.
+
+## Archive preparation, read 2026-12-15 local
+
+- `openspec instructions archive --change refusal-repairs` asks that each durable cross-Change
+  ruling in the design move to its owner before the archive. None remains here: D-1's continuation
+  owner is `application/land/continuation.py`, which now computes it; D-2's rule is stated where
+  the snapshot applies it; D-3's names come from `openspec/template_conformance.py`; and D-4 is
+  carried by the format-selection policy row and `format_selection._assignment`'s archive forcing.
+  The design keeps their reasons as history.
 
 ## Test environment in a worktree, read 2026-12-15 local
 
@@ -77,3 +90,59 @@ lanes`, and `retirement_target()` takes `lanes[0]`.
 - The proof syncs its own environment per attempt (`_behavior_evidence` sets
   `UV_PROJECT_ENVIRONMENT` and runs `uv sync --locked --offline`), so it reads this lane's source
   and is not affected.
+- The same gap appears when the tree is edited while a run is in progress. `_invoking_build` is
+  observed once per process (`invocation_fact`) while each hook subprocess recomputes it, so a
+  fixture runtime installed before an edit answers another build afterwards. Two runs of the
+  four-file closeout-and-retirement combination failed 10 and then 8 closeout cases for this
+  reason; the same combination over an untouched tree passed, 408 passed in 537.92s.
+
+## Independent review, answered 2026-12-15 local
+
+`ocr` ran over `6903eb095..9cec77e` and returned nine comments (`execution_status: failed` with
+`analysis timed out`, so the review is partial; it reruns after these repairs). Eight describe
+real defects and are answered here; the ninth is a false positive.
+
+1. `lane_branch_at_root` accepted any topic branch in the branch form but only a `work/` lane in
+   the root form, so one lane got two verdicts (D-1). Both now judge `policy.is_topic_branch`
+   alone. Regression: `test_a_landed_root_form_retires_the_topic_checked_out_there` retires a
+   `topic/absorbed` lane from its own root.
+2. `accepted_closeout_command` loaded the lane root's policy for the accepted root's coordinates.
+   It now loads `load_branch_role_policy(accepted_root)`, the same source
+   `closeout_bootstrap_package` reads. In today's paradigm the release binding declares only the
+   mirror, so no branch role changes with it and the defect is not observable from a test.
+3. `accepted_root_required` was tested after `candidate_diverged_from_accepted`, so a lane that
+   had not landed (both gaps, reachable and reproduced) was answered with the lane-root refresh
+   command. The accepted-root branch now comes first. Regression:
+   `test_a_lane_root_with_a_diverged_candidate_names_the_accepted_root_first`.
+4. An explicitly requested path with no formatter suffix raised a bare `ValueError`, so a
+   `uv.lock` or `.png` request named no owner. `_other_owner_refusal` now reports the declared
+   owner and its check; a path no declaration selects keeps the bare refusal. Regression:
+   `test_a_requested_unsupported_path_names_its_declared_owner` (`uv.lock` → `uv`, `uv lock
+--check`).
+5. `retire_landed` matched the lane against `request.branch`, which is `None` in the root form.
+   It now uses `report["branch"]`, as `retire_superseded` does, so `selected_branch` and
+   `selected_retire_ready` describe the lane the report names (checked by test 1's assertions).
+6. An archived carrier's assignment forced `format_owner = "immutable-carrier"` and
+   `mutation_policy = "forbidden"` but kept the matched row's `format_check`, so the refusal named
+   `ethos lane format --check` — the command it had just refused. `_assignment` now gives an
+   immutable carrier its owner's read-only `validation_command`, declared once in the policy.
+   Assertion added to `test_immutable_markdown_is_linted_without_rewrite_authority`.
+7. A nested `.git` under an ignored path was exempted whatever it held, so a linked worktree of
+   this repository placed there would be deleted with its branch left behind. A gitfile whose
+   `gitdir:` resolves under this repository's common directory now refuses
+   `retirement_nested_repository`; foreign gitfiles and directories stay exempt. Regression:
+   `test_a_gitfile_below_an_ignored_path_naming_this_repository_refuses`.
+8. The heading gaps were appended for any uncovered path, including `README.md`, and two tests
+   pinned the contradiction. D-3 limits them to uncovered paths inside the selected Change;
+   `inside_active_change`, beside `active_change_root` in `repository/openspec/identifiers.py`,
+   applies that, and the two tests now agree with
+   `test_template_conformance.py`.
+9. False positive: `except OSError, ValueError, ...` is Python 3.14's PEP 758 form, legal without
+   parentheses and without `as`; this repository declares `>=3.14,<3.15`, the module imports and
+   the suites pass.
+
+Also repaired here: `f34778bbb` had left one 108-character line in
+`tests/unit/adapters/gates/test_source_format.py`, which the static gate's 100-column selection
+would have refused; the string is split. `ruff`'s import-order finding on that file is an artifact
+of running without the declared `force-single-line = true` import style; the gate's own
+selection reports no error there.

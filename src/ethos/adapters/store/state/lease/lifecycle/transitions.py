@@ -75,8 +75,9 @@ def recognition_gap(observed: LeaseObservation, lease: LaneLease, *, declared: b
 
     The same four coordinates under another session's binding are that session's generation, so
     the gap names who holds it, and its step is the takeover rather than another reacquire. A
-    binding row that cannot be read names no session, so no mint recognises the generation as
-    its own; the session its label names rebinds it first.
+    binding row that cannot be read names no session either, and its own gap says the row exists
+    unread: a surface that reports the store must not describe such a generation as one nobody
+    ever bound, though the repair is the same rebind.
 
     A stored bound generation and a mint that binds nothing is a run holding no lineage. Only the
     declared basis may recognise it — a read that failed is not that basis — and only when the
@@ -88,7 +89,7 @@ def recognition_gap(observed: LeaseObservation, lease: LaneLease, *, declared: b
     current = observed.lease
     if observed.state == "valid" and current is not None and same_generation(current, lease):
         if observed.binding_unreadable:
-            return f"lease_binding_missing:{lease.lane_ref}"
+            return f"lease_binding_unreadable:{lease.lane_ref}"
         if current.holder_binding is None and lease.holder_binding is not None:
             # The stored generation binds nothing yet, so this mint's session may record its own
             # binding on it: the gap names the rebind, not another session's takeover.
@@ -208,15 +209,11 @@ def apply_lease_operation(
             request=request,
             require_expired=request.operation == "resume",
         )
-        if (
-            request.operation != "transfer"
-            and binding is None
-            and row.holder_binding_json
-            and current.holder_binding is None
-        ):
-            # An unreadable binding row is refused, never erased: the next generation would
-            # otherwise read as plainly unbound and the `holder_binding_unreadable` marker, with
-            # the refusal it earns, would be gone.
+        if binding is None and row.holder_binding_json and current.holder_binding is None:
+            # An unreadable binding row is refused, never erased, for every operation: the next
+            # generation would otherwise read as plainly unbound and the
+            # `holder_binding_unreadable` marker, with the refusal it earns, would be gone. A
+            # transfer included — its replacement binds nothing, so it would drop the row.
             msg = f"lease_binding_unreadable:{current.lane_ref}"
             raise ValueError(msg)
         holder = (
@@ -367,11 +364,12 @@ def record_binding(
 
     A mint that carries a binding names a generation the store holds; when no row matches, the
     mint and the store disagree about state, so this refuses rather than leaving the lane bound
-    to nothing, and the caller's transaction rolls back.
+    to nothing, and the caller's transaction rolls back. The generation is checked before the
+    lane's existing row is dropped, so a refusal leaves the store exactly as it was.
     """
-    drop_bindings(connection, lease.lane_ref)
     text = binding_json(binding)
     if text is None:
+        drop_bindings(connection, lease.lane_ref)
         return ""
     holder = lease.holder_ref.serialize()
     stored = connection.execute(
@@ -381,6 +379,7 @@ def record_binding(
     if stored is None:
         msg = f"lease_generation_stale:{lease.lane_ref}"
         raise ValueError(msg)
+    drop_bindings(connection, lease.lane_ref)
     connection.execute(
         "insert into lease_bindings(lane_ref, holder_ref, generation, expires_at, binding_json) "
         "values (?, ?, ?, ?, ?)",

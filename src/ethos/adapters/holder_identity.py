@@ -26,6 +26,7 @@ from datetime import UTC
 from datetime import datetime
 
 from ethos.adapters.actor import ACTOR_STEP
+from ethos.adapters.actor import BINDING_UNREADABLE_STEP
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import process_actor
@@ -103,6 +104,7 @@ _IDENTITY_GAPS = frozenset(
     {
         "lease_holder_mismatch",
         "lease_binding_missing",
+        "lease_binding_unreadable",
         "lease_binding_mismatch",
         "lease_holder_ref_contradicts_derived_identity",
         "lease_identity_unavailable",
@@ -295,7 +297,9 @@ def holder_gaps(
     that outlives the session's process tree) are all such callers. A bound Lease is never
     decided on the label because its reader failed: when the identity could not be read, a Lease
     that records a binding, readable or not, is refused until it can. A binding row this release
-    cannot read names no session, so a derived caller finds it missing, as rebind expects.
+    cannot read names no session either, and its own gap says the row exists unread: the repair is
+    the same rebind, and a surface that reports the store neither hides that a row exists nor
+    calls the lane unbound.
     """
     observed = holder_identity() if identity is None else identity
     branch = branch or str(lease.get("lane_ref") or "")
@@ -308,14 +312,34 @@ def holder_gaps(
             isinstance(binding, Mapping) or lease.get("holder_binding_unreadable")
         ):
             gaps.append(f"lease_identity_unavailable:{branch}")
-    elif not isinstance(binding, Mapping):
-        gaps.append(f"lease_binding_missing:{branch}")
-    elif (str(binding.get("runtime") or ""), str(binding.get("session_id") or "")) != (
+    elif gap := _binding_gap(binding, lease, branch, observed):
+        gaps.append(gap)
+    return tuple(dict.fromkeys(gaps))
+
+
+def _binding_gap(
+    binding: object,
+    lease: Mapping[str, object],
+    branch: str,
+    observed: HolderIdentity,
+) -> str:
+    """Name what keeps a derived caller from a lane, from the binding the Lease records.
+
+    A row this release cannot read names no session, and its own gap says the row exists unread;
+    a readable row that names another session is that session's generation.
+    """
+    if not isinstance(binding, Mapping):
+        return (
+            f"lease_binding_unreadable:{branch}"
+            if lease.get("holder_binding_unreadable")
+            else f"lease_binding_missing:{branch}"
+        )
+    if (str(binding.get("runtime") or ""), str(binding.get("session_id") or "")) != (
         observed.runtime,
         observed.session_id,
     ):
-        gaps.append(f"lease_binding_mismatch:{branch}")
-    return tuple(dict.fromkeys(gaps))
+        return f"lease_binding_mismatch:{branch}"
+    return ""
 
 
 def identity_gaps_of(gaps: Sequence[str]) -> tuple[str, ...]:
@@ -429,6 +453,12 @@ def _identity_step_for(
             "the caller's own identity cannot be read from this process: run the command "
             "from the session whose marker this install reads, then retry"
         )
+    if "lease_binding_unreadable" in codes:
+        # The row exists and this release cannot read it. A takeover refuses such a generation,
+        # so only the session its label names may replace the row, through the same rebind.
+        observed = holder_identity() if identity is None else identity
+        owns = names_own_session(str(lease.get("holder_ref") or ""), observed)
+        return rebind_step(root, branch, lease) if owns else BINDING_UNREADABLE_STEP
     if "lease_binding_missing" not in codes:
         return ""
     # A missing binding: the session its label names rebinds; any other caller takes over.

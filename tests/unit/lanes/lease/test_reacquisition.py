@@ -24,12 +24,13 @@ from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
+from tests.support.lifecycle_cases import CASE_TARGET
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import refuse_store_write
 from tests.support.lifecycle_cases import strict_lease
 
 SOURCE = SOURCE_HOLDER
-TARGET = "agent:test:case:target"
+TARGET = CASE_TARGET
 
 
 def _unleased_dirty_lane(tmp_path):
@@ -441,7 +442,8 @@ def test_reacquire_recovers_evidence_failure_without_replacing_committed_lease(
 
     monkeypatch.setattr(lease_acquisition, "record_attestations", unavailable)
     partial = _reacquire(repo, target, **_reacquire_arguments(planned))
-    assert partial["state"] == "partial_transition"
+    # The generation landed and the attestation did not, so the report names both facts.
+    assert (partial["verdict"], partial["state"]) == ("block", "partial_transition")
     lease = lease_projection.observe_lease(state_database(repo), "work/retained").record()
     assert lease["holder_ref"] == TARGET
     monkeypatch.setattr(lease_acquisition, "record_attestations", record)

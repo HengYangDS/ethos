@@ -286,6 +286,7 @@ def test_version_source_movement_is_reported_with_its_actual_root(
 def test_public_boundary_normalizes_contract_failures_without_traceback(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
     phase: str,
     error: Exception,
 ) -> None:
@@ -294,7 +295,10 @@ def test_public_boundary_normalizes_contract_failures_without_traceback(
 
     target = {"registration": "catalog.register", "dispatch": "application.dispatch_arguments"}
     monkeypatch.setattr(f"ethos.surface.cli.{target[phase]}", fail)
-    payload = _invoke(monkeypatch, capsys, "status", "--json")
+    # The root names one store wherever the case runs, not the caller's directory; state is read
+    # from the repository's git directory, so the root is a repository.
+    root, _candidate = init_repo_with_candidate(tmp_path)
+    payload = _invoke(monkeypatch, capsys, "status", "--root", str(root), "--json")
     assert (payload["verdict"], payload["state"], payload["continuation"]) == (
         "block",
         "gapped",

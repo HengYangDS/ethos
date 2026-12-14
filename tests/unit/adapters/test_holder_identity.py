@@ -6,6 +6,7 @@ import sys
 
 import pytest
 
+from ethos.adapters.actor import BINDING_UNREADABLE_STEP
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import rebind_step
@@ -433,7 +434,7 @@ def test_an_unreadable_binding_row_refuses_as_bound_and_names_no_session() -> No
         "lease_identity_unavailable:work/example",
     )
     assert holder_gaps(lease, actor=_HOLDER, identity=_DERIVED) == (
-        "lease_binding_missing:work/example",
+        "lease_binding_unreadable:work/example",
     )
     # A declared caller is admitted on its label, as on any bound Lease (design D6).
     assert holder_gaps(lease, actor=_HOLDER, identity=_UNDERIVED) == ()
@@ -486,6 +487,8 @@ _LEASE = {"generation": 3, "expires_at": "2026-12-13T00:00:00Z", "holder_ref": _
         (("lease_binding_mismatch:work/example",), _OWN, TAKEOVER_STEP),
         (("lease_binding_missing:work/example",), _HOLDER, TAKEOVER_STEP),
         (("lease_binding_missing:work/example",), _OWN, "rebind"),
+        (("lease_binding_unreadable:work/example",), _OWN, "rebind"),
+        (("lease_binding_unreadable:work/example",), _HOLDER, BINDING_UNREADABLE_STEP),
         ((_MISMATCH, "lease_binding_mismatch:work/example"), _OWN, "handoff"),
     ],
 )

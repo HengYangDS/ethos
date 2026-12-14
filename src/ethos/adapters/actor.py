@@ -28,6 +28,11 @@ TAKEOVER_STEP = (
     "`ethos lane handoff transfer`, or an accepted takeover authorization admits "
     "`ethos lane lease takeover`"
 )
+# Prose as well: a takeover refuses a binding row it cannot read, so the row's owner replaces it.
+BINDING_UNREADABLE_STEP = (
+    "the lane's stored binding cannot be read by this release: only the session its holder names "
+    "can replace it with `ethos lane lease rebind`, and a takeover refuses that row"
+)
 LOCAL_ISSUER = "agent:local:process:ethos"
 
 

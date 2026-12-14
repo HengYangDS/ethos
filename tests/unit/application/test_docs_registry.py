@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ethos.adapters.repo import git_attributes
 from ethos.application import docs_registry
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.governed_repository import commit_fixture
@@ -57,12 +58,21 @@ def test_docs_registry_asks_for_no_tracked_list_or_marks_below_the_top(
     nested = repo / "docs"
     nested.mkdir()
     captured: dict[str, object] = {}
+    consulted: list[str] = []
 
     def health(_root: Path, **kwargs: object) -> dict[str, object]:
         captured.update(kwargs)
         return {"verdict": "pass", "required_gaps": []}
 
+    def marks(root: object, paths: object) -> frozenset[str]:
+        consulted.append(f"{root}:{paths}")
+        return frozenset()
+
     monkeypatch.setattr(docs_registry, "docs_health_report", health)
+    # Recording the read proves the top gate short-circuits before Git is consulted; a patch that
+    # merely failed would pass without the gate, because the mark read falls back to the empty set.
+    monkeypatch.setattr(git_attributes, "worktree_received_paths", marks)
     assert docs_registry.docs_registry_report(nested) == {"verdict": "pass", "required_gaps": []}
     assert captured["tracked_documents"] is None
     assert captured["received_paths"] == frozenset()
+    assert consulted == []

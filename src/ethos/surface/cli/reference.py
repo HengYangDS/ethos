@@ -22,8 +22,8 @@ relations: {{}}
 
 # Command Reference
 
-Purpose: list every ETHOS command with its arguments and options, the hidden `hook`, `lane` and
-`release` groups included.
+Purpose: list every ETHOS command with its arguments and options, the groups a help listing
+hides included.
 `{WRITER}` writes this page from the command catalog.
 Change the catalog, not the page.
 The [Command Plane](command-plane.md) explains what the commands mean.
@@ -34,17 +34,29 @@ The [Command Plane](command-plane.md) explains what the commands mean.
 def render() -> str:
     """Return the page: its front matter, title and purpose, then Cyclopts' rendering of the tree.
 
-    The application names itself `ethos` (`App(name="ethos")` in `application.py`), so every usage
-    line carries that word whatever process started the render; `sys.argv[0]` plays no part.
-    Measured 2026-12-14: a rendering under `sys.argv[0]='/a/b/weird-name'` was byte-identical, with
-    no `weird` in the output.
+    Cyclopts names the program from the interpreter invocation. Measured 2026-12-15: with
+    `__main__.__spec__` naming this module and `sys.argv[0]` its origin — what `python -m
+    ethos.surface.cli.reference` sets — every usage line carried `-m
+    ethos.surface.cli.reference`, so the documented writer produced a page unlike the same
+    render in-process; `usage_name` does not reach that token. The spec is cleared for the render
+    and put back, and the application's own name (`App(name="ethos")`) then speaks for the page.
     """
     register()
-    return (
-        _HEAD
-        + app.generate_docs(output_format="markdown", include_hidden=True, heading_level=2).strip()
-        + "\n"
-    )
+    main_module = sys.modules.get("__main__")
+    spec = getattr(main_module, "__spec__", None)
+    if main_module is not None:
+        main_module.__spec__ = None
+    try:
+        return (
+            _HEAD
+            + app.generate_docs(
+                output_format="markdown", include_hidden=True, heading_level=2
+            ).strip()
+            + "\n"
+        )
+    finally:
+        if main_module is not None:
+            main_module.__spec__ = spec
 
 
 def _write_page(root: Path) -> None:

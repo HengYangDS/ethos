@@ -5,11 +5,14 @@ from __future__ import annotations
 import runpy
 import sys
 import tomllib
+import types
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from ethos.application.console import resolved_root_bound
+from ethos.contracts.operations.catalog import GROUPS
 from ethos.contracts.outcome import OutcomeError
 from ethos.surface.cli.reference import PAGE
 from ethos.surface.cli.reference import WRITER
@@ -28,7 +31,9 @@ def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
     headings = [index for index, line in enumerate(lines) if line.startswith("## ")]
     assert headings, "the page carries no rendered command section"
     assert lines[headings[0] - 1] == ""
-    for name in ("lane", "hook", "release"):
+    hidden = sorted(name for name, group in GROUPS.items() if group.hidden and " " not in name)
+    assert hidden, "the catalogue declares no hidden group, so include_hidden would go untested"
+    for name in hidden:
         assert any(f"ethos {name}" in line for line in lines)
     assert WRITER in page
 
@@ -43,8 +48,25 @@ def test_the_module_entry_refuses_a_root_the_filesystem_does_not_have(
     with resolved_root_bound(None), pytest.raises(OutcomeError) as refused:
         runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
     # The refusal names its cause: the probe's git spawn has no working directory to start in.
-    assert "git_process_spawn_failed" in str(refused.value)
+    assert refused.value.outcome.gaps == ("git_process_spawn_failed",)
     assert not missing.exists()
+
+
+def test_render_does_not_depend_on_the_module_invocation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Started as `python -m`, Cyclopts writes `-m <module>` into usage lines; the page does not.
+
+    Measured 2026-12-15: with `__main__.__spec__` naming this module and `sys.argv[0]` its
+    origin — what the documented writer sets — every usage line carried the module invocation,
+    so the written page differed from the same render in-process.
+    """
+    plain = render()
+    origin = str(Path(__file__).resolve().parents[3] / "src/ethos/surface/cli/reference.py")
+    fake = types.ModuleType("__main__")
+    fake.__spec__ = SimpleNamespace(name="ethos.surface.cli.reference", origin=origin)
+    monkeypatch.setitem(sys.modules, "__main__", fake)
+    monkeypatch.setattr(sys, "argv", [origin])
+
+    assert render() == plain
 
 
 @pytest.mark.parametrize("built", [False, True], ids=["plain-directory", "worktree-top"])
@@ -73,7 +95,12 @@ def test_the_module_entry_writes_the_page_under_its_root(
 
 
 def _repository_width() -> int:
-    """Return the prose width the repository's own Markdown formatter configures."""
+    """Return the column width this repository declares for Markdown.
+
+    The formatter preserves prose as written (`.config/checks/prettier/prettier.toml` sets
+    `proseWrap = "preserve"`), so `printWidth` is a convention this test enforces on the
+    hand-written head, not something the formatter applies to the page.
+    """
     config = tomllib.loads(
         (ROOT / ".config/checks/prettier/prettier.toml").read_text(encoding="utf-8")
     )

@@ -216,26 +216,29 @@ def identity_basis_of(identity: HolderIdentity) -> str:
     return UNAVAILABLE if identity.unavailable else DECLARED
 
 
-def declared_identity() -> bool:
+def declared_identity(*, identity: HolderIdentity | None = None) -> bool:
     """Return whether this process presents the declared basis: a lineage with no marker.
 
     A read that failed is not the declared basis, so every caller that decides on a label alone
-    asks here rather than treating "no binding minted" as "declared".
+    asks here rather than treating "no binding minted" as "declared". A caller that also mints a
+    binding passes the identity it read, so both answers come from one process-table read.
     """
-    identity = holder_identity()
-    return not identity.derived and not identity.unavailable
+    observed = holder_identity() if identity is None else identity
+    return not observed.derived and not observed.unavailable
 
 
-def minted_binding(*, recorded_at: datetime | None = None) -> HolderBinding | None:
+def minted_binding(
+    *, identity: HolderIdentity | None = None, recorded_at: datetime | None = None
+) -> HolderBinding | None:
     """Return the binding this process can mint, or none when its lineage carries no identity."""
-    identity = holder_identity()
-    if not identity.derived:
+    observed = holder_identity() if identity is None else identity
+    if not observed.derived:
         return None
     return HolderBinding(
-        runtime=identity.runtime,
-        session_id=identity.session_id,
-        control_pid=identity.control_pid,
-        control_started_at=identity.control_started_at,
+        runtime=observed.runtime,
+        session_id=observed.session_id,
+        control_pid=observed.control_pid,
+        control_started_at=observed.control_started_at,
         recorded_at=datetime.now(UTC) if recorded_at is None else recorded_at,
     )
 
@@ -503,9 +506,14 @@ def _darwin_read(pid: int) -> ProcessRead:
     text, status = _ps_read(("ps", "-o", "lstart=,ucomm=", "-p", str(pid)))
     if status is None:
         return ProcessRead(PROCESS_UNREADABLE)
-    if status != 0:
-        # `ps` ran and reported no such pid; every other failure it has here is an argument
-        # error, which names no process either.
+    if status < 0:
+        # `ps` was killed by a signal: it did not answer the question.
+        return ProcessRead(PROCESS_UNREADABLE)
+    if status > 1:
+        # Any other non-zero status means `ps` itself failed (a bad argument, resource
+        # exhaustion, a vendor with another convention); only 1 is "no matching process".
+        return ProcessRead(PROCESS_UNREADABLE)
+    if status == 1:
         return ProcessRead(PROCESS_ABSENT)
     match = _PS_ENTRY.match(text.strip())
     if not match:
@@ -632,6 +640,8 @@ def _parse_darwin(text: str) -> Mapping[int, ProcessEntry]:
 
 def _linux_lineage(proc_root: pathlib.Path | None = None) -> Mapping[int, ProcessEntry]:
     root = _LINUX_PROC_ROOT if proc_root is None else proc_root
+    if not root.is_dir():
+        return {}
     entries: dict[int, ProcessEntry] = {}
     try:
         names = [item.name for item in root.iterdir()]
@@ -640,7 +650,7 @@ def _linux_lineage(proc_root: pathlib.Path | None = None) -> Mapping[int, Proces
     for name in names:
         if not _LINUX_PROCESS.match(name):
             continue
-        read = _linux_read(int(name), root)
+        read = _linux_entry(int(name), root)
         if read.entry is not None:
             entries[read.entry.pid] = read.entry
     return entries
@@ -651,6 +661,11 @@ def _linux_read(pid: int, root: pathlib.Path) -> ProcessRead:
     if not root.is_dir():
         # No table at all: nothing was read, so nothing is known about the process.
         return ProcessRead(PROCESS_UNREADABLE)
+    return _linux_entry(pid, root)
+
+
+def _linux_entry(pid: int, root: pathlib.Path) -> ProcessRead:
+    """Read one entry of a table the caller has already found: absent, unreadable or read."""
     directory = root / str(pid)
     try:
         stat = (directory / "stat").read_text(encoding="utf-8", errors="replace")
@@ -663,8 +678,13 @@ def _linux_read(pid: int, root: pathlib.Path) -> ProcessRead:
     fields = stat[close + 2 :].split() if close >= 0 else []
     if len(fields) < 20:
         return ProcessRead(PROCESS_UNREADABLE)
+    try:
+        parent = int(fields[1])
+    except ValueError:
+        # A field this reader cannot parse is a read it cannot complete, not a missing process.
+        return ProcessRead(PROCESS_UNREADABLE)
     return ProcessRead(
-        PROCESS_READ, ProcessEntry(pid=pid, parent=int(fields[1]), started=fields[19], name=comm)
+        PROCESS_READ, ProcessEntry(pid=pid, parent=parent, started=fields[19], name=comm)
     )
 
 

@@ -321,26 +321,20 @@ def _state_store(root: Path, *, binding: str) -> None:
         connection.commit()
 
 
-def _raise_incompatible(*_args: object, **_kwargs: object) -> None:
-    """Refuse the run the way a store whose relation cannot be completed does."""
-    message = "state_schema_binding_table_incompatible"
-    raise RuntimeError(message)
-
-
 def test_a_binding_table_of_another_shape_names_the_reset_that_rebuilds_it(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A current Lease relation beside an unreadable binding table needs the reset, so it is named.
+    """A current Lease relation beside a foreign binding table is refused, and the reset is named.
 
-    The report is the real one, read from the store this test shaped, so the console's advice is
-    tied to the value `state_schema_report` produces rather than to a stub of it.
+    The refusal comes from the store this test shaped, through `hook install`, so both the gap
+    code and the advice are asserted against the transition that produces them, not against a
+    failure injected at an internal seam.
     """
     root, _candidate = init_repo_with_candidate(tmp_path)
     _state_store(root, binding="foreign")
-    monkeypatch.setattr("ethos.surface.cli.application.dispatch_arguments", _raise_incompatible)
-    payload = _invoke(monkeypatch, capsys, "status", "--root", str(root), "--json")
+    payload = _invoke(monkeypatch, capsys, "hook", "install", "--root", str(root), "--json")
     assert payload["required_gaps"] == ["state_schema_binding_table_incompatible"]
     assert payload["data"]["state_schema"]["binding_state"] == "unreadable"
     assert payload["next_action"].startswith("ethos hook install --root ")
@@ -352,13 +346,16 @@ def test_a_missing_binding_table_is_not_sent_to_the_destructive_reset(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A relation this release can complete itself keeps the ordinary install as its repair."""
+    """A relation this release can complete itself installs without the destructive reset."""
     root, _candidate = init_repo_with_candidate(tmp_path)
     _state_store(root, binding="absent")
-    monkeypatch.setattr("ethos.surface.cli.application.dispatch_arguments", _raise_incompatible)
-    payload = _invoke(monkeypatch, capsys, "status", "--root", str(root), "--json")
-    assert payload["data"]["state_schema"]["binding_state"] == "absent"
-    assert "--reset-state" not in payload["next_action"]
+    payload = _invoke(
+        monkeypatch, capsys, "hook", "install", "--root", str(root), "--json", exit_code=0
+    )
+    assert payload["verdict"] == "pass"
+    assert "--reset-state" not in payload.get("next_action", "")
+    with closing(sqlite3.connect(state_schema.state_database(root))) as connection:
+        assert state_schema.binding_table_state(connection) == "readable"
 
 
 @pytest.mark.parametrize("entrypoint", [main, console_main])

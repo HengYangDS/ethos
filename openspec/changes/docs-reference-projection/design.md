@@ -59,12 +59,15 @@ The mark is read as the authored selection of the format, Markdown and prose gat
 `worktree_received_paths`: only the `.gitattributes` files bound to the head count, so a mark in the
 Git directory's own attributes, a configured attributes file or the host's case rule lifts nothing,
 and the ceiling never lifts from a page those gates judge as authored. The docs-registry gate and
-the governance audit behind `ethos status` both pass that reading to `docs_health_report`, so they
-give one answer; the input statement names `.gitattributes`. Only a page in the registry, under the
-documentation root, leaves the ceiling: a marked page elsewhere, such as an active Change artifact,
-stays bounded as its own scenario requires. The length check still reports a received page that is a
-symbolic link or cannot be read; it no longer counts its lines. The page keeps its registry front
-matter, so the registry still judges its metadata, title, command examples and links. Rejected:
+the repository audit that `ethos prove`, `ethos land` and the `repository-audit` gate run both pass
+that reading to `docs_health_report`, so they give one answer (`ethos status` reports the paradigm
+and runs neither); the input statement names `.gitattributes`. Only a page in the registry, under
+the documentation root, leaves the ceiling: a marked page elsewhere, such as an active Change
+artifact, stays bounded as its own scenario requires. The registry reads such a page before the
+length check and refuses it when it is a symbolic link (`docs_source_unavailable`) or not UTF-8
+(`docs_metadata_invalid`); the length check only stops counting its lines. The page keeps its
+registry front matter, so the registry still judges its metadata, title, command examples and links.
+Rejected:
 
 - Taking received pages out of the registry's page list. The first form of this Change did that,
   and the independent review showed the cost: a line such as `docs/** linguist-generated` would
@@ -93,6 +96,8 @@ The change only removes gaps, so the freeze admits it.
   else: its metadata, title, examples and links are still judged, and the same mark already takes
   it out of the format, Markdown and prose gates; marking a page is a reviewed change to
   `.gitattributes`.
-- [`ethos status` now reads the bound marks] → a Git failure in that reading keeps Git's own error
-  there, as it already does in the Markdown gate's selection; the other readers of
-  `received_paths` keep local state until the draft Change `local-git-state-binding`.
+- [The repository audit now reads the bound marks] → `ethos prove`, `ethos land` and publication's
+  audit call the reading, and a Git failure in it keeps Git's own error, as it already does in the
+  Markdown gate's selection (the reading runs `git check-attr --source`; this host's Git is 2.56).
+  The other readers of `received_paths` keep local state until the draft Change
+  `local-git-state-binding`.

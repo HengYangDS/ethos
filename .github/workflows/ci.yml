@@ -485,6 +485,7 @@ jobs:
     timeout-minutes: 45
     needs: release-platforms
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != '' }}
+    environment: release
     permissions:
       contents: write
       id-token: write

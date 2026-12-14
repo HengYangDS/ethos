@@ -14,6 +14,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
+- A plain push of an issue carrier's data passes: `refs/bugs/<64-hex>` and
+  `refs/identities/<64-hex>` are one ref kind, admitted by the `pre-push` hook and
+  `ethos hook ref-update` for a creation or a
+  fast-forward to a declared peer when every commit they add has the tree the carrier writes and
+  holds no protected peer identity. A deletion, a rewrite or any other shape under those namespaces
+  stays refused, and ETHOS never publishes an issue ref.
 - The paradigm report names each resolver in use whose release-age setting differs from the
   repository's (`release-age`, a reporting obligation that changes no verdict) and shows each
   resolver's own exemption entries under `release_age_exemptions`.

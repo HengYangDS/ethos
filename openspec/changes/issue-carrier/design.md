@@ -73,18 +73,22 @@ The third value stays `False` because every caller reads it as "ETHOS may publis
 
 The committee draft returned `True` and relied on `PublicationUpdate.target_ref`'s pattern to keep
 publication away; that makes the release-tag check and rebuild readiness answer yes for an issue
-ref behind one contract pattern. ETHOS's publication refuses an issue target in its request gaps and
-leases only its declared updates, so it never reaches the push entries with one.
+ref behind one contract pattern. ETHOS's publication refuses an issue target through its request's
+ref admission (`publication_ref_unavailable`), which `publication_admission_gaps` keeps beside each
+peer's push report, so an issue report that passes never admits a publication; its effect leases
+only declared updates, so execution never meets one.
 
 ### 2. Both push entries route issue data first, to one judgement
 
-`issue_data_admission(root, target_ref, pushed_head, remote_head, remote_name)` in
-`adapters/admission/publication.py` returns `None` for any ref outside the kind and otherwise a
-report with the keys both callers read: `verdict`, `required_gaps`, `ref_kind` and `role`
-(`issue_data`), `target_ref`, `policy_ref` (the accepted branch's head), `proposed_commit`,
-`next_action`, and no commit range. `push_admission_report` calls it before its deletion branch and
-`ref_update_admission_report` before its range, so the two entries give one verdict. It refuses, in
-this order:
+`issue_data_admission(repo, target_ref, pushed_head, remote_head, remote_name)` in its own module,
+`adapters/admission/issue_data.py`, beside `peer_identity_push.py`, returns `None` for any ref
+outside the kind and otherwise a report with the keys both callers read: `verdict`, `state`,
+`required_gaps`, `decision`, `ref_kind` and `role` (`issue_data`), `target_ref`, `policy_ref` (the
+accepted branch's head), `proposed_commit`, `next_action`, and no commit range.
+`push_admission_report` calls it before its deletion branch and adds `hook`, and
+`ref_update_admission_report` calls it before its range, so the two entries give one verdict. The
+module keeps `publication.py` under the file ceiling: the two calls take five lines, and the two
+verdict-to-state chains there became one lookup each. It refuses, in this order:
 
 1. a deletion, `issue_data_deletion_refused:<ref>`;
 2. a remote outside the declared peers, with the topology's own gap;
@@ -103,6 +107,10 @@ One fact would spread over the signature, message and baseline rules.
 
 Alternative rejected: refuse by name. The carrier's transport bypasses the hook, so a refusal is a
 rule its main writer never meets.
+
+What already exists (surveyed 2026-12-14 with `tool-survey`): no installed tool or Skill admits a
+push of git-bug data, and git-bug 0.12.0 validates nothing on push; its reader skips unknown
+entries. Git's own `pre-push` hook, which ETHOS already owns, is the only place a plain push meets.
 
 ### 3. The shape is git-bug's own write, stated once
 

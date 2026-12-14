@@ -6,6 +6,7 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING
 from typing import cast
 
+from ethos.adapters.admission.issue_data import issue_data_admission
 from ethos.adapters.admission.peer_identity_push import peer_identity_push_gaps
 from ethos.adapters.admission.ref_move_policy import accepted_advance_gaps
 from ethos.adapters.mutation.proof import proof_admission_report
@@ -94,6 +95,8 @@ def ref_update_admission_report(
     trusted_baseline: str = "",
 ) -> dict[str, object]:
     """Observe exact ref obligations without accepting a caller-supplied policy override."""
+    if issue := issue_data_admission(root, target_ref, proposed_head, remote_head, remote_name):
+        return issue
     report, _policy = _ref_update_admission(
         root,
         target_ref=target_ref,
@@ -186,11 +189,7 @@ def _ref_update_admission(
     )
     report = {
         "verdict": verdict,
-        "state": "observed"
-        if verdict == "pass"
-        else "unknown"
-        if verdict == "unknown"
-        else "blocked",
+        "state": {"pass": "observed", "unknown": "unknown"}.get(verdict, "blocked"),
         "target_ref": target_ref,
         "target_branch": target_ref.removeprefix("refs/heads/") if kind == "branch" else "",
         "proposed_head": proposed_head,
@@ -358,6 +357,11 @@ def push_admission_report(
         str(options.get("remote_head") or ""),
         str(options.get("remote_name") or ""),
     )
+    advertised = "tracking" if options.get("advertisement") == "tracking" else "network"
+    if issue := issue_data_admission(
+        repo, target_ref, pushed_head, remote_head, remote_name, advertisement=advertised
+    ):
+        return {**issue, "hook": "pre-push"}
     if pushed_head in _ZERO_OIDS:
         return proposal_retirement_report(
             repo, target_ref=target_ref, old=remote_head, remote=remote_name
@@ -476,7 +480,7 @@ def push_admission_report(
         remote=remote_name,
         pushed=pushed_head,
         trusted=str(baseline or remote_head or ""),
-        advertisement="tracking" if options.get("advertisement") == "tracking" else "network",
+        advertisement=advertised,
     )
     ref_gaps = list(string_sequence(ref_admission.get("enforcement_gaps")))
     # Each of these blocks the push by itself; the observed intent's own gaps reduce the verdict.
@@ -502,11 +506,7 @@ def push_admission_report(
     return {
         **observed,
         "verdict": verdict,
-        "state": "admitted"
-        if verdict == "pass"
-        else "unknown"
-        if verdict == "unknown"
-        else "blocked",
+        "state": {"pass": "admitted", "unknown": "unknown"}.get(verdict, "blocked"),
         "hook": "pre-push",
         "pushed_head": pushed_head,
         "target_branch": branch,

@@ -343,6 +343,7 @@ def test_the_packaged_paradigm_places_each_role_once() -> None:
         ("attached_roles", ["index", "template", "history", "policy"]),
         ("attached_roles", ["index", "template", "history", "index"]),
         ("role_home", {}),
+        ("role_home", None),
         ("role_homes", [*_ROLE_HOMES[:-1]]),
         ("role_homes", [*_ROLE_HOMES, "archive"]),
         ("roles", [role for role in _DECLARED.roles if role != "tutorial"]),
@@ -351,18 +352,25 @@ def test_the_packaged_paradigm_places_each_role_once() -> None:
         "unplaced",
         "placed-twice",
         "attached-twice",
-        "no-table",
+        "empty-table",
+        "absent-table",
         "home-outside",
         "home-without-role",
         "home-of-undeclared-role",
     ],
 )
 def test_each_declared_role_has_one_place(key: str, value: object) -> None:
-    """A misplaced role, an empty table, or a home outside the seven or with no role fails."""
+    """A misplaced role, a missing table, or a home outside the seven or with no role fails.
+
+    `None` removes the key, so an absent table is refused like an empty one.
+    """
     payload = _packaged()
     documents = payload["documents"]
     assert isinstance(documents, dict)
-    payload["documents"] = {**documents, key: value}
+    changed = {**documents, key: value}
+    if value is None:
+        del changed[key]
+    payload["documents"] = changed
     with pytest.raises(ValidationError, match="paradigm_role_place_invalid"):
         RepositoryParadigm.model_validate(payload)
 

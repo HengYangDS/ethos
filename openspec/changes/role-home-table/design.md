@@ -58,7 +58,8 @@ for a page beside the records in `decisions/`.
 refuses to load with the registered code `paradigm_role_place_invalid` when a declared role is in
 neither declaration, is in both or is attached twice, when a home is given to a role that is not
 declared or lies outside `role_homes`, or when a role home holds no role. `role_home` defaults to an
-empty table, so a missing or empty table refuses with the same code and not with a schema message.
+empty table, so a missing or empty table refuses with the same code and not with a schema message;
+the refusal comes from the partition, since the eleven homed roles then have no place.
 A role added to the vocabulary later therefore has to be placed in the same edit, and a home that
 loses its last role is seen. Rejected: leaving a role without a row to mean "attached", which would
 let a forgotten row pass as a decision.

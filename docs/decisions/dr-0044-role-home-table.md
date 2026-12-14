@@ -51,9 +51,9 @@ places the three.
   with one of them lives with the pages it indexes, shapes or records, or directly in the
   documentation home where DR-0027 admits it, and a home's own rule still holds: the `decisions`
   home keeps no template.
-- **One place for each role.** The paradigm's `[documents]` table declares the table as
-  `role_home` and the three as `attached_roles`. The paradigm refuses to load when a declared role
-  has no place or two, when a home is given to a role that is not declared or lies outside the
+- **One place for each role.** The paradigm's `[documents]` table declares the table as `role_home`
+  and the three as `attached_roles`. The paradigm refuses to load when a declared role has no place
+  or two, when a role that is not declared is given a home or attached, when a home lies outside the
   seven, or when a role home holds no role.
 - **A path that a reader fixes stays.** A machine-read file that a tool or a requirement names by
   its path keeps that path.

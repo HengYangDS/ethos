@@ -965,7 +965,7 @@ package_build_identity_missing = { owner = "ethos" }
 package_version_mismatch = { owner = "repository.release" }
 package_version_parallel_owner = { owner = "repository.release" }
 package_version_projection_invalid = { owner = "repository.release", detail = "the value that follows the colon" }
-paradigm_role_place_invalid = { owner = "contracts.paradigm", meaning = "The role table does not place each declared documentation role once: a role is neither homed nor attached, is both, or is attached twice, a home is given to an undeclared role or lies outside the role homes, or a role home holds no role.", guards = ["The paradigm declares the documentation role homes and required documents"] }
+paradigm_role_place_invalid = { owner = "contracts.paradigm", meaning = "The role table does not place each declared documentation role once: a role is neither homed nor attached, is both, or is attached twice, a role that is not declared is homed or attached, a home lies outside the role homes, or a role home holds no role.", guards = ["The paradigm declares the documentation role homes and required documents"] }
 pass = { owner = "repository.policy" }
 pass_with_required_gaps = { owner = "contracts" }
 pass_with_warnings = { owner = "contracts" }

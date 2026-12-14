@@ -30,6 +30,9 @@ from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import string_sequence
 
@@ -282,7 +285,8 @@ def _continuation(
 ) -> dict[str, object]:
     """Return the sole public continuation owned by linked retirement."""
     gaps = tuple(string_sequence(report.get("required_gaps")))
-    if step := _identity_step(repo, gaps, authority):
+    step = _identity_step(repo, gaps, authority)
+    if step:
         return step
     if "lane_retirement_receipt_required" in gaps:
         return _continuation(
@@ -331,11 +335,28 @@ def _identity_step(
 ) -> dict[str, object] | None:
     """Return the step of a refusal about who holds the lane, or none for any other refusal.
 
-    Another holder's lane continues to its handoff; any other identity gap continues to the step
-    every lane write names for it, the rebind or the takeover.
+    A malformed authority is its caller's defect. It joins the refusal beside the gaps already
+    found rather than replacing the report built from them, and the status step the caller can
+    still read stays its continuation.
     """
     if "foreign_work_lane_retire_authority_required" in gaps:
         return _foreign_actor_step(repo, gaps, authority)
+    try:
+        return _lane_identity_step(gaps, authority)
+    except OutcomeError as error:
+        named = (*gaps, *refused_gaps(error))
+        return {
+            "verdict": "block",
+            "required_gaps": list(named),
+            "next_action": _missing_actor_or_status(repo, named),
+            "user_decision_required": False,
+        }
+
+
+def _lane_identity_step(
+    gaps: tuple[str, ...], authority: dict[str, object]
+) -> dict[str, object] | None:
+    """Return the step for a refusal about the lane's binding, or none for any other refusal."""
     coordinates = _authority_lane(authority)
     if coordinates is None:
         return None
@@ -369,8 +390,7 @@ def _authority_lane(
         or not branch
         or not isinstance(lease, dict)
     ):
-        msg = "work_lane_authority_malformed"
-        raise ValueError(msg)
+        refuse("work_lane_authority_malformed")
     return Path(path), branch, lease
 
 

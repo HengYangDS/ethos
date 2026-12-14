@@ -242,10 +242,11 @@ def holder_gaps(lane: dict[str, object]) -> list[str]:
 
 def _missing_identity_gaps(actor: str, branch: str) -> list[str]:
     # An identity this process cannot read is a refusal with its registered code, never an
-    # exception at the boundary.
+    # exception at the boundary: the element it reads (the process table, a `/proc` entry) can
+    # fail as an `OSError`, a runtime error, or a value the reader cannot parse.
     try:
         return list(self_identity_gaps(actor, branch))
-    except OSError:
+    except OSError, RuntimeError, ValueError:
         return [f"lease_identity_unavailable:{branch}"]
 
 

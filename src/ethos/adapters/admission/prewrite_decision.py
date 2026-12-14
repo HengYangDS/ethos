@@ -26,6 +26,7 @@ def prewrite_decision(
     verdict: Verdict,
     gaps: tuple[str, ...],
     index_tree: str = "",
+    identity: str = "",
 ) -> AdmissionDecision:
     branch, role = effective["branch"], effective["role"]
     paths = tuple(
@@ -52,9 +53,7 @@ def prewrite_decision(
         basis=DecisionBasis(
             enforcement_boundary="local_process_guard",
             identity_basis=(
-                str(lease_check.get("identity_basis") or identity_basis())
-                if lease_check.get("required")
-                else "not_required"
+                (identity or identity_basis()) if lease_check.get("required") else "not_required"
             ),
             state_bindings=(*_STATE_BINDINGS, "index_tree") if index_tree else _STATE_BINDINGS,
             evidence_boundary="current_local_observation",

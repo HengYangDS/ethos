@@ -269,12 +269,18 @@ _NESTED = (
     "  54496       1 Thu Dec 11 20:55:00 2026 claude\n"
 )
 _ENVIRONMENTS = {
-    "54496": f"/bin/claude --note {_MARKER}=local_argument {_MARKER}=local_real {_PRIVATE}=secret",
+    "54496": f"/bin/claude --note note=local_argument {_MARKER}=local_real {_PRIVATE}=secret",
     "54495": f"/app/disclaimer {_MARKER}=local_forged",
     "54480": "(claude)",
 }
 # `ps -o command=` alone: the arguments with no environment, read to tell an argument from a value.
-_ARGUMENTS = {"54496": "/bin/claude", "54495": "/app/disclaimer", "54480": "(claude)"}
+# The ancestor's arguments here spell another assignment but not the marker, so what it prints
+# beside them is the environment's own value.
+_ARGUMENTS = {
+    "54496": "/bin/claude --note note=local_argument",
+    "54495": "/app/disclaimer",
+    "54480": "(claude)",
+}
 
 
 def _darwin_reads(

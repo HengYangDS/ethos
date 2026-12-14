@@ -242,6 +242,12 @@ def test_start_names_the_declared_contradiction_and_the_leases_own_refusal(
             f"lease_holder_mismatch:{BRANCH}",
         ],
     )
+    # The declared ref leads whatever the Lease records, and the step names the ref this caller
+    # actually runs under rather than the one it declared.
+    assert result["next_action"] == (
+        "the declared ref names another session: this caller's own ref is "
+        f"agent:claude:session:{BINDING.session_id}"
+    )
     assert ref_head(repo, BRANCH) == head
     with closing(sqlite3.connect(state_database(repo))) as connection:
         held = connection.execute("select holder_ref from leases").fetchone()

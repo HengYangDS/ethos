@@ -78,6 +78,11 @@ def reduce_verdicts(
     return close_verdict(candidate, required_gaps, warnings)
 
 
+def closed_verdict_gaps() -> frozenset[str]:
+    """Return every code a verdict that cannot close raises, the parse readers' one source."""
+    return frozenset({"pass_with_warnings", "pass_with_required_gaps"})
+
+
 def require_closed_verdict(
     verdict: Verdict,
     required_gaps: tuple[str, ...] = (),

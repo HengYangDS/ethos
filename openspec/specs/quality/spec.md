@@ -1751,6 +1751,18 @@ archive and declared generated output SHALL retain their own carrier-specific ch
 - **AND** still-live obligations from a shortened source have an identified surviving canonical
   owner; exact Git recoverability alone does not prove semantic preservation
 
+#### Scenario: A generated page exceeds the ceiling
+
+- **WHEN** `.gitattributes` marks a tracked page under the documentation root `linguist-generated`
+  or `linguist-vendored`, and the page has more nonblank lines than its repository's document
+  ceiling
+- **THEN** the documentation length rule does not block it, because the mark declares it generated
+  or received output
+- **AND** the docs registry still reads its metadata, title, command examples and links, and the
+  same page without the mark is reported against the ceiling
+- **AND** a mark that only the Git directory's own attributes carry, or a mark on a page outside
+  the documentation root, lifts no ceiling
+
 ### Requirement: Release protection projects configured branch roles
 
 ETHOS SHALL derive protected branch membership from the configured branch-role

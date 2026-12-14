@@ -116,6 +116,17 @@ DSL, re-export facade, or command-shaped quality plane.
 - **AND** command discovery still comes from the catalog and Cyclopts declarations, not a packaged
   command registry
 
+#### Scenario: The command reference is generated from the command tree
+
+- **WHEN** the catalog changes a command, its parameters or its help
+- **THEN** `docs/reference/commands.md` is rendered again by Cyclopts' own documentation generator
+  from the whole command tree, the hidden groups included, under the page's front matter and
+  header
+- **AND** `.gitattributes` marks the page `linguist-generated`, so the formatters and the prose
+  gate leave its bytes to the generator and the page-length ceiling does not bind it
+- **AND** a committed page that differs from a rendering in a fresh process fails the repository's
+  architecture tests, which name the command that renders it
+
 ### Requirement: Prove Is The Singular Quality Execution Surface
 
 Quality checks SHALL be selected by gate ID through `ethos prove --gate <gate-id>`.

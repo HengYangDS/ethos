@@ -61,7 +61,10 @@ def _both(repo: Path, ref: str, pushed: str, peer_head: str = ZERO, remote: str 
     updated = ref_update_admission_report(
         repo, target_ref=ref, proposed_head=pushed, remote_head=peer_head, remote_name=remote
     )
-    passed = pushed_report["verdict"] == "pass"
+    verdict = pushed_report["verdict"]
+    assert verdict in {"pass", "block"}
+    assert updated["verdict"] == verdict
+    passed = verdict == "pass"
     accepted = run_command(
         repo,
         ("git", "rev-parse", "--verify", "--quiet", "refs/heads/dev"),
@@ -73,21 +76,15 @@ def _both(repo: Path, ref: str, pushed: str, peer_head: str = ZERO, remote: str 
         if passed
         else {"action": "block", "reason": "issue_data_not_admitted"}
     )
-    for entry in (pushed_report, updated):
-        expected_state = (
-            ("admitted" if passed else "blocked")
-            if entry is pushed_report
-            else ("observed" if passed else "blocked")
-        )
-        assert (entry["verdict"], entry["ref_kind"], entry["role"]) == (
-            pushed_report["verdict"],
-            "issue_data",
-            "issue_data",
-        )
+    for entry, state in (
+        (pushed_report, "admitted" if passed else "blocked"),
+        (updated, "observed" if passed else "blocked"),
+    ):
+        assert (entry["ref_kind"], entry["role"]) == ("issue_data", "issue_data")
         assert (entry["policy_ref"], entry["decision"], entry["state"]) == (
             accepted,
             decision,
-            expected_state,
+            state,
         )
     assert updated["required_gaps"] == pushed_report["required_gaps"]
     return pushed_report

@@ -1,6 +1,7 @@
 """Compose common governance and explicitly invoked product conformance."""
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import ethos.repository.audit as repository_audit_module
@@ -12,14 +13,14 @@ from ethos.adapters.openspec.observation import openspec_shape_report
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import git_files
+from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import tracked_paths
+from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
-from ethos.adapters.repo.git_attributes import worktree_received_paths
 from ethos.repository.paradigm.report import repository_paradigm_report
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from pathlib import Path
 
     from ethos.repository.registry.docs.registry import DocumentOrigins
 
@@ -78,12 +79,22 @@ def audit_for_root(
     tracked = tracked_paths(root)
     inputs = paradigm_inputs(root, tracked)
     documents = tuple(git_files(root, "*.md"))
+    # The docs-registry gate reads the marks only at the repository's top level, because below it
+    # Git lists names relative to the subdirectory while the marks resolve against the head's
+    # tree. Read them under the same condition, so the gate and this report cannot disagree for
+    # one tree; a nested root keeps the ceiling applied, as it did before the marks were read.
+    top = git_stdout(root, "rev-parse", "--show-toplevel")
+    received_documents = (
+        bound_received_paths(root, documents)
+        if top and Path(top).resolve() == root.resolve()
+        else frozenset()
+    )
     return repository_audit_module.governance_audit(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
         tracked_documents=documents,
-        received_documents=worktree_received_paths(root, documents),
+        received_documents=received_documents,
         tracked_paths=tracked,
         received_paths=inputs.received_paths,
         line_endings=inputs.line_endings,

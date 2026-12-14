@@ -7,10 +7,13 @@ import pytest
 
 import ethos.adapters.repo.git_attributes as git_attributes
 from ethos.adapters.repo.git_attributes import binary_content_paths
+from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.adapters.repo.git_attributes import received_paths
+from ethos.adapters.repo.git_attributes import worktree_received_paths
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
+from tests.support.subprocesses import refusing_git
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -103,3 +106,17 @@ def test_attribute_observations_conclude_nothing_when_git_refuses(
     with pytest.raises(subprocess.CalledProcessError) as refusal:
         binary_content_paths(tmp_path, ("assets/fonts/OFL.txt",))
     assert (refusal.value.returncode, refusal.value.stderr) == (128, b"fatal: not a git repository")
+
+
+def test_bound_received_paths_receive_nothing_when_the_bound_reader_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refusal leaves the ceiling applied, where the authored selection keeps Git's error."""
+    repo = init_git_repo(tmp_path / "repo")
+    (repo / ".gitattributes").write_text("docs/guide.md linguist-generated\n", encoding="utf-8")
+    git(repo, "add", "--", ".gitattributes")
+
+    monkeypatch.setattr(git_attributes, "run_git", refusing_git)
+    assert bound_received_paths(repo, ("docs/guide.md",)) == frozenset()
+    with pytest.raises(subprocess.CalledProcessError):
+        worktree_received_paths(repo, ("docs/guide.md",))

@@ -6,7 +6,7 @@ from pathlib import Path
 from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import git_stdout
-from ethos.adapters.repo.git_attributes import worktree_received_paths
+from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.contracts.operations.catalog import GROUPS
 from ethos.contracts.operations.catalog import command_path
 from ethos.repository.registry.docs.health import docs_health_report
@@ -44,6 +44,6 @@ def docs_registry_report(root: Path) -> dict[str, object]:
         root,
         command_validator=_unknown_command,
         tracked_documents=tracked,
-        received_paths=worktree_received_paths(root, tracked or ()),
+        received_paths=bound_received_paths(root, tracked or ()),
         retained_origins=observed_document_origins(root),
     )

@@ -25,6 +25,11 @@ def completed(
     return subprocess.CompletedProcess([command], returncode, stdout, stderr)
 
 
+def refusing_git(*_args, **_options) -> frozenset[str]:
+    """Raise what Git raises when it refuses a read, as both bound readers see it."""
+    raise subprocess.CalledProcessError(128, ("git",), b"", b"fatal: refused")
+
+
 def interrupt_main(signum: int) -> None:
     """Deliver a signal to this process's main thread, where Python runs its handlers.
 

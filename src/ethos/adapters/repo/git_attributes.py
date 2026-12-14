@@ -2,6 +2,7 @@
 
 import itertools
 import os
+import subprocess
 from pathlib import PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
@@ -72,6 +73,20 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
             root, inside, _RECEIVED_ATTRIBUTES, *isolated, source=bound.tree, objects=objects
         )
         return _marked(observed)
+
+
+def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
+    """Return the worktree-bound marks, or nothing when Git refuses to read them.
+
+    The status and docs-registry reports read their marks here. A refusal leaves every name
+    judged, the result before the marks were read, so a report that gains the marks gains no
+    new refusal (DR-0035); `worktree_received_paths` keeps Git's own error for the authored
+    selection, which means to surface it.
+    """
+    try:
+        return worktree_received_paths(root, paths)
+    except OSError, ValueError, subprocess.SubprocessError:
+        return frozenset()
 
 
 def checkout_line_endings(root: Path, paths: tuple[str, ...]) -> dict[str, tuple[str, str]] | None:

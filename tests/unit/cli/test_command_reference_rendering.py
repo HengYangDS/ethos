@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import runpy
+import subprocess
 import sys
 from typing import TYPE_CHECKING
 
@@ -47,3 +48,25 @@ def test_the_module_entry_writes_the_page_under_its_root(
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
     runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
     assert (tmp_path / PAGE).is_file()
+
+
+def test_the_written_head_wraps_at_the_repository_width() -> None:
+    """The hand-written prose keeps the configured 100-column wrap beside the rendered body."""
+    head = render().split("\n## ", 1)[0]
+    assert max(len(line) for line in head.splitlines()) <= 100
+
+
+def test_the_module_entry_with_no_argument_writes_at_the_worktree_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A writer run from a subdirectory writes the page at the worktree root, not beneath it."""
+    root = tmp_path / "repo"
+    (root / PAGE).parent.mkdir(parents=True)
+    (root / "docs" / "nested").mkdir()
+    subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+    monkeypatch.chdir(root / "docs" / "nested")
+    monkeypatch.setattr(sys, "argv", ["ethos"])
+    monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
+    runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    assert (root / PAGE).is_file()
+    assert not (root / "docs" / "nested" / PAGE).exists()

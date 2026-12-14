@@ -7,6 +7,7 @@ committed page with `render()`, so a catalog change without a regenerated page f
 import sys
 from pathlib import Path
 
+from ethos.application.console import resolve_root
 from ethos.surface.cli.application import app
 from ethos.surface.cli.catalog import register
 
@@ -23,7 +24,8 @@ relations: {{}}
 
 Purpose: list every ETHOS command with its arguments and options, the hidden `hook`, `lane` and
 `release` groups included.
-`{WRITER}` writes this page from the command catalog; change the catalog, not the page.
+`{WRITER}` writes this page from the command catalog.
+Change the catalog, not the page.
 The [Command Plane](command-plane.md) explains what the commands mean.
 
 """
@@ -52,4 +54,4 @@ def main(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd())
+    main(resolve_root(Path(sys.argv[1]) if len(sys.argv) > 1 else None))

@@ -14,6 +14,7 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_paradigm_toolchain
 from tests.support.paradigm import PARADIGM_OPENSPEC_CONFIG
+from tests.support.subprocesses import refusing_git
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -221,3 +222,52 @@ def test_common_audit_cannot_omit_documentation_identity(tmp_path: Path) -> None
     assert observed.returncode != 0
     assert report["verdict"] == "block", report
     assert "docs_decision_name_invalid:docs/rulings/choice.md" in report["required_gaps"]
+
+
+def _isolate_audit(monkeypatch: pytest.MonkeyPatch, captured: dict[str, object]) -> None:
+    """Bind the composition to passed inputs, so only the marks' reading is under test."""
+
+    def governance(_root: Path, **kwargs: object) -> dict[str, object]:
+        captured.update(kwargs)
+        return {"verdict": "pass"}
+
+    monkeypatch.setattr(status.repository_audit_module, "governance_audit", governance)
+    monkeypatch.setattr(status, "openspec_profile_enabled", lambda _root: False)
+    monkeypatch.setattr(status, "tracked_paths", lambda _root: ())
+    monkeypatch.setattr(status, "git_files", lambda _root, _pattern: ["big.md"])
+    monkeypatch.setattr(
+        status,
+        "paradigm_inputs",
+        lambda _root, _tracked: status.ParadigmInputs(frozenset(), None, None),
+    )
+
+
+def test_common_audit_reads_bound_marks_only_at_the_repository_top_level(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A nested root reads no marks, as the gate reads none there, and keeps the ceiling."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    captured: dict[str, object] = {}
+    _isolate_audit(monkeypatch, captured)
+    monkeypatch.setattr(status, "git_stdout", lambda _root, *_args: str(tmp_path))
+    monkeypatch.setattr(status, "bound_received_paths", lambda _root, _paths: frozenset({"big.md"}))
+    status.audit_for_root(root)
+    assert captured["received_documents"] == frozenset()
+    assert captured["tracked_documents"] == ("big.md",)
+
+
+def test_common_audit_keeps_its_reports_when_the_bound_reader_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refusing Git read leaves the ceiling applied, not the whole report lost."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    captured: dict[str, object] = {}
+    _isolate_audit(monkeypatch, captured)
+    monkeypatch.setattr(status, "git_stdout", lambda _root, *_args: str(root))
+
+    monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing_git)
+    assert status.audit_for_root(root) == {"verdict": "pass"}
+    assert captured["received_documents"] == frozenset()
+    assert captured["tracked_documents"] == ("big.md",)

@@ -109,6 +109,9 @@ def test_hygiene_rejects_directory_indexes_across_authored_roots(
     denied = (
         "index.md",
         "docs/guides/index.md",
+        # The seven-role-home table no longer names `docs/concepts/`; this sample stays so the
+        # case the test proved before the role homes moved is still proved.
+        "docs/concepts/index.md",
         "rules/index.md",
         ".agents/skills/sample/index.md",
         "openspec/specs/sample/index.md",

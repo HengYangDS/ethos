@@ -14,3 +14,12 @@
 
 - [x] 2.1 Set `skip_specs: true` in this change's `.openspec.yaml` and pass `openspec validate
   reference-rendering-tests --strict`. Verify: the command exits 0.
+
+## 3. Independent review
+
+- [x] 3.1 Answer every code finding of the independent review in code and tests: one guarded bound
+  reader for the status and docs-registry reports, marks read only at the repository top level, the
+  writer's root from `resolve_root`, nested `.gitattributes` named in the gate-input statements, and
+  the hygiene test's earlier sample kept. Verify: the touched test files pass under
+  `.config/checks/pytest/pytest.toml`, and ruff check and format pass under
+  `.config/checks/ruff/ruff.toml`.

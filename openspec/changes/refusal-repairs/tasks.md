@@ -24,8 +24,13 @@
 - [x] 2.3 Make the retirement root form a projection of the lane linked at that root: fold that
       lane's gaps, and carry `--branch` in the continuation. Done when 2.1's retirement test passes
       and `tests/unit` for `lane_retirement` passes.
-- [ ] 2.4 Run the closeout and retirement suites together and read the result: no other test
+- [x] 2.4 Run the closeout and retirement suites together and read the result: no other test
       changes verdict. Done when both pass in one run.
+      375 passed in 485.35s at `f34778bbb` in one run over `tests/unit/lanes/retirement`,
+      `tests/unit/cli/test_contracts_closeout.py` and
+      `tests/unit/cli/test_lane_lifecycle_public_projection.py`, with this lane's own `.venv`
+      (`uv sync --locked --offline`); the run's CPU time was 464.16s over 486.60s wall (0.95 cores).
+      No test changed verdict.
 
 ## 3. The retirement snapshot follows Git's view of the worktree
 

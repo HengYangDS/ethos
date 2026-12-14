@@ -58,4 +58,22 @@ lanes`, and `retirement_target()` takes `lanes[0]`.
   `quality_obligation_unproven:static-analysis` only; its paradigm and OpenSpec readings pass,
   including `repository_paradigm_code_size` after `application/land/continuation.py` took the
   continuation owner out of `closeout.py` (464 and 52 effective lines).
-- The lane suite in the same run as the closeout and retirement suites is recorded when it ends.
+- The closeout and retirement suites ran together once at `f34778bbb` in this lane's own venv:
+  375 passed in 485.35s (CPU time 464.16s over 486.60s wall, 0.95 cores), with no other test
+  changing verdict.
+
+## Test environment in a worktree, read 2026-12-15 local
+
+- Four `test_killed_release_recovers_exact_native_objects` cases failed in this lane and pass in
+  the accepted root. The cause, read in the code and reproduced: `kill_after_marker` in
+  `tests/support/subprocesses.py` starts its child with `-I`, so `PYTHONPATH` is ignored and
+  `import ethos` resolves through the interpreter's editable path. A run made with the accepted
+  root's `.venv` therefore imports the accepted source in that child while the test process
+  imports this lane, and the hook runtime the fixture installed answers another build
+  (`write_admission_not_armed:runtime_build_stale`).
+- A clean detached worktree at `f34778bbb` failed the same way with the accepted venv, so neither
+  a dirty tree nor this Change's code causes it. With this lane's own environment
+  (`uv sync --locked --offline`), the four cases pass: 4 passed in 44.97s.
+- The proof syncs its own environment per attempt (`_behavior_evidence` sets
+  `UV_PROJECT_ENVIRONMENT` and runs `uv sync --locked --offline`), so it reads this lane's source
+  and is not affected.

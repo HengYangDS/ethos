@@ -57,9 +57,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
-- The page-length ceiling of the docs registry and `ethos status` no longer binds a page that
-  `.gitattributes` marks `linguist-generated` or `linguist-vendored`. The registry still reads such
-  a page's metadata, title, command examples and links.
+- The page-length ceiling of the docs registry and `ethos status` no longer binds a received page:
+  one that `.gitattributes` marks `linguist-generated` or `linguist-vendored`, or whose bytes a
+  byte-bound carrier freezes. The registry still reads such a page's metadata, title, command
+  examples and links, and still reports it when it cannot be read.
 - A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a
   fenced code block that follows a paragraph, and the list rule of `markdown-lint` and
   `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails

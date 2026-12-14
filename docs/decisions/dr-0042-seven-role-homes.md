@@ -8,6 +8,7 @@ date: 2026-12-10
 relations:
   current_owner: ../../openspec/specs/repository-paradigm/spec.md
   updates: DR-0027
+  updated_by: DR-0044
 ---
 
 # DR-0042: The First Level of Every Documentation Home Is One of Seven Role Homes
@@ -39,7 +40,8 @@ DR-0027 rejected a closed vocabulary of planes, one table that would name every 
 level, for three reasons. The direction design whose text the three review seats signed on
 2026-11-15 (commit 6f6165611) answered them for a first level named by document role. Its answers
 carry over with one condition: seven homes serve fourteen roles, so they hold once each role maps to
-one home, which is the table the later check brings. With that table, a page's first-level directory
+one home, which is the table the later check brings. (Added to by
+[DR-0044](dr-0044-role-home-table.md).) With that table, a page's first-level directory
 is compared with the home of its declared role, so a path does not stand for meaning; pages of two
 kinds in one directory separate only where their roles map to different homes, so no mixture needs a
 kind of its own; and the contract's three questions are met, since no carrier fixed where a role's
@@ -76,9 +78,7 @@ answered the plan's question without addressing DR-0027's reasons.
   outside them.
 - The check that reads them reports before it refuses, in DR-0027's order, and arrives after
   0.2.0. It brings the table from each document role to its home; this record does not decide
-  that table. The table was declared ahead of the check on 2026-12-14, as the paradigm's
-  `role_home` and `companion_roles`, so that each repository's move follows it; the check reads
-  it there.
+  that table. (Replaced by [DR-0044](dr-0044-role-home-table.md).)
 - Each repository moves its own pages in its own lane, ETHOS included.
 - DR-0027 stays in force. This record adds to its passages that keep a layout's names with each
   repository and to its rejection of a closed vocabulary of planes, and each is marked.

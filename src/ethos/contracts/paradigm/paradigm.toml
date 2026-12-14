@@ -381,15 +381,15 @@ lexer = "sql"
 # A repository that keeps numbered decision records names each with one grammar.
 # `role_homes` are the first-level documentation directories of every governed repository (the
 # owner's decision of 2026-12-10); no gate enforces them yet. `role_home` gives each role that has
-# one its home, and `companion_roles` live with the pages they index, shape or record; together
-# they place every declared role once. `required` lists the documents a
+# one its home, and `attached_roles` live with the pages they index, shape or record; together
+# they place every declared role once (DR-0044). `required` lists the documents a
 # repository must hold, and `design_owner` the contract with the anchors it owns and the
 # projections that link to it through `projection_anchor`; `front_matter_exempt` is the one
 # projection that carries no front matter.
 [documents]
 decision_record_name = '^dr-\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$'
 role_homes = ["governance", "architecture", "reference", "guides", "decisions", "research", "plans"]
-companion_roles = ["index", "template", "history"]
+attached_roles = ["index", "template", "history"]
 required = [
   "docs/README.md",
   "docs/reference/README.md",
@@ -509,8 +509,8 @@ role = "commands"
 path = "docs/reference/command-plane.md"
 
 # The home of each role that has one. Evidence is a dated record of what was observed, with its
-# sources and limits, so it lives with research; a reading that a tool or a requirement names by
-# path keeps that path.
+# sources and limits, so it lives with research; a machine-read file that a tool or a requirement
+# names by path keeps that path.
 [documents.role_home]
 policy = "governance"
 explanation = "architecture"

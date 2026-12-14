@@ -3,10 +3,10 @@
 ### Requirement: The paradigm declares the documentation role homes and required documents
 
 The paradigm's `[documents]` table SHALL declare the seven first-level documentation role homes of
-every governed repository with the home of each role and the companion roles, the documents a
-repository is required to hold, the design owner with its anchors, the projections that link to it
-with their anchor, and each reader role with the whole page it reads. The audit, design-integrity
-and docs-health checks SHALL read these from the declaration and SHALL hold no second list of them.
+every governed repository, the place of each role, the documents a repository is required to hold,
+the design owner with the anchors it owns, the projections that link to it with their anchor, and
+each reader role with the whole page that role reads. The audit, design-integrity and docs-health
+checks SHALL read these from the declaration and SHALL hold no second list of them.
 
 #### Scenario: A gate checks the required documents
 
@@ -48,18 +48,19 @@ and docs-health checks SHALL read these from the declaration and SHALL hold no s
   `research` and `plans`
 - **AND** a first-level directory outside them is reported by no gate under this requirement
 
-#### Scenario: Each role has one home or serves other pages
+#### Scenario: Each role has one home or is attached
 
 - **WHEN** the paradigm is loaded
 - **THEN** `policy` has the home `governance`, `explanation` has `architecture`, `reference` has
   `reference`, `how-to` and `tutorial` have `guides`, `decision` has `decisions`, `research`,
   `findings` and `evidence` have `research`, and `plan` and `progress` have `plans`
-- **AND** `index`, `template` and `history` are companion roles
+- **AND** `index`, `template` and `history` are attached roles
 - **AND** no gate reports a page whose directory differs from its role's home under this
   requirement
 
 #### Scenario: A role is left without a place or given two
 
-- **WHEN** a declared role has no home and is not a companion role, has a home and is also a
-  companion role, or has a home that is not one of the seven role homes
+- **WHEN** a declared role is in neither `role_home` nor `attached_roles`, is in both, or is
+  attached twice; a home is given to a role that is not declared or is not one of the seven role
+  homes; or a role home holds no role
 - **THEN** the paradigm refuses to load with `paradigm_role_place_invalid`

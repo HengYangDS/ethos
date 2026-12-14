@@ -96,7 +96,8 @@ def ref_update_admission_report(
 ) -> dict[str, object]:
     """Observe exact ref obligations without accepting a caller-supplied policy override."""
     if issue := issue_data_admission(root, target_ref, proposed_head, remote_head, remote_name):
-        return issue
+        # This entry reports a pass as "observed" on every other path, whatever its kind.
+        return {**issue, "state": "observed" if issue["verdict"] == "pass" else issue["state"]}
     report, _policy = _ref_update_admission(
         root,
         target_ref=target_ref,
@@ -357,11 +358,9 @@ def push_admission_report(
         str(options.get("remote_head") or ""),
         str(options.get("remote_name") or ""),
     )
-    advertised = "tracking" if options.get("advertisement") == "tracking" else "network"
-    if issue := issue_data_admission(
-        repo, target_ref, pushed_head, remote_head, remote_name, advertisement=advertised
-    ):
+    if issue := issue_data_admission(repo, target_ref, pushed_head, remote_head, remote_name):
         return {**issue, "hook": "pre-push"}
+    advertised = "tracking" if options.get("advertisement") == "tracking" else "network"
     if pushed_head in _ZERO_OIDS:
         return proposal_retirement_report(
             repo, target_ref=target_ref, old=remote_head, remote=remote_name

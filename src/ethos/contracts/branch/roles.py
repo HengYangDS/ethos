@@ -41,6 +41,12 @@ ISSUE_DATA_TREES = {
     "refs/identities/": (re.compile(r"version"), ""),
 }
 ISSUE_DATA_REF = re.compile(f"(?:{'|'.join(map(re.escape, ISSUE_DATA_TREES))})[0-9a-f]{{64}}")
+# What every commit of each namespace must also hold: one blob named exactly, and one name matching
+# when the carrier writes more than one of them; an issue always has its operations and a version.
+ISSUE_DATA_MANDATORY = {
+    "refs/bugs/": ("ops", re.compile(r"version-[0-9]+")),
+    "refs/identities/": ("version", None),
+}
 # The roles in which ETHOS itself creates commits, so each needs a local signer.
 LIFECYCLE_COMMIT_ROLES = frozenset({ROLE_ACCEPTED_ROOT, ROLE_CANDIDATE, ROLE_WORK_LANE})
 

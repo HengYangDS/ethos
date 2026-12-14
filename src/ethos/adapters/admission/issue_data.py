@@ -13,6 +13,7 @@ from ethos.adapters.admission.peer_identity_push import peer_identity_push_gaps
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git
+from ethos.contracts.branch.roles import ISSUE_DATA_MANDATORY
 from ethos.contracts.branch.roles import ISSUE_DATA_REF
 from ethos.contracts.branch.roles import ISSUE_DATA_TREES
 from ethos.contracts.branch.roles import ROLE_ISSUE_DATA
@@ -26,8 +27,6 @@ if TYPE_CHECKING:
     import re
     from pathlib import Path
 
-    from ethos.adapters.admission.peer_identity_push import Advertisement
-
 _ZERO = frozenset({"0" * 40, "0" * 64})
 
 
@@ -37,8 +36,6 @@ def issue_data_admission(
     pushed_head: str,
     remote_head: str,
     remote_name: str,
-    *,
-    advertisement: Advertisement = "network",
 ) -> dict[str, object] | None:
     """Return the push report of an issue-data ref, or None for any other ref."""
     if not ISSUE_DATA_REF.fullmatch(target_ref):
@@ -47,13 +44,17 @@ def issue_data_admission(
     policy_ref = git_stdout(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{accepted}")
     gaps = _refusals(repo, target_ref, pushed_head, remote_head, remote_name)
     advisories: list[str] = []
+    if not gaps and not policy_ref:
+        gaps = [f"issue_data_policy_unread:{target_ref}"]
     if not gaps:
+        # No remote-tracking ref exists for these namespaces, so only the peer's own advertisement
+        # says what it holds; a tracking read would rescan the history the peer already has.
         gaps, advisories = peer_identity_push_gaps(
             repo,
             remote=remote_name,
             pushed=pushed_head,
             trusted=policy_ref,
-            advertisement=advertisement,
+            advertisement="network",
         )
     return {
         "verdict": "block" if gaps else "pass",
@@ -98,19 +99,31 @@ def _refusals(
     current = "" if remote_head in _ZERO else remote_head
     if current and not is_ancestor(repo, current, pushed):
         return [f"issue_data_rewrite_refused:{target_ref}"]
-    pattern, subtree = next(v for k, v in ISSUE_DATA_TREES.items() if target_ref.startswith(k))
+    namespace = next(k for k in ISSUE_DATA_TREES if target_ref.startswith(k))
+    pattern, subtree = ISSUE_DATA_TREES[namespace]
+    named, matching = ISSUE_DATA_MANDATORY[namespace]
     if run_git(repo, "cat-file", "-t", pushed, check=False).stdout.strip() != "commit":
         return [f"issue_data_shape_refused:{target_ref}:{pushed}"]
     listed = run_git(repo, "rev-list", pushed, *([f"^{current}"] if current else ())).stdout
     return [
         f"issue_data_shape_refused:{target_ref}:{commit}"
         for commit in listed.split()
-        if not _carrier_shaped(repo, f"{commit}^{{tree}}", pattern, subtree)
+        if not _carrier_shaped(
+            repo, f"{commit}^{{tree}}", pattern, subtree, named=named, matching=matching
+        )
     ]
 
 
-def _carrier_shaped(repo: Path, tree: str, pattern: re.Pattern[str], subtree: str) -> bool:
-    """Whether a commit's tree holds only the carrier's blobs and, at most, its one blob tree."""
+def _carrier_shaped(
+    repo: Path,
+    tree: str,
+    pattern: re.Pattern[str],
+    subtree: str,
+    *,
+    named: str,
+    matching: re.Pattern[str] | None,
+) -> bool:
+    """Whether a commit's tree is exactly what the carrier writes for its namespace."""
     entries = _entries(repo, tree)
     if entries is None:
         return False
@@ -121,7 +134,8 @@ def _carrier_shaped(repo: Path, tree: str, pattern: re.Pattern[str], subtree: st
                 return False
         elif (mode, kind) != ("100644", "blob") or not pattern.fullmatch(name):
             return False
-    return True
+    names = {name for _mode, _kind, _oid, name in entries}
+    return named in names and (matching is None or any(matching.fullmatch(n) for n in names))
 
 
 def _entries(repo: Path, tree: str) -> list[tuple[str, str, str, str]] | None:

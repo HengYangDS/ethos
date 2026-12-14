@@ -96,8 +96,16 @@ verdict-to-state chains there became one lookup each. It refuses, in this order:
    `issue_data_rewrite_refused:<ref>`;
 4. an added commit whose tree is not the carrier's shape (Decision 3),
    `issue_data_shape_refused:<ref>:<commit>`;
-5. a protected peer identity in what the push adds, through `peer_identity_push_gaps` with the mode
+5. a clone whose accepted branch cannot be resolved, `issue_data_policy_unread:<ref>`;
+6. a protected peer identity in what the push adds, through `peer_identity_push_gaps` with the mode
    read at the accepted branch's head, since a carrier commit has no profile of its own.
+
+Step 5 is the review's first finding: without it the identity mode would be unread and the scan
+would silently pass, which is the one content check these refs get from the branch rules. Step 6
+reads the network advertisement and ignores a `tracking` request: no remote-tracking ref exists
+for these namespaces, so a tracking read would rescan the history the peer already holds and
+refuse a commit that is already disclosed. The report carries `state` in the push entry's
+vocabulary (`admitted`), and the ref-update entry rewrites it to its own (`observed`).
 
 The added commits are those `rev-list <pushed> ^<peer's current value>` reads, bounded like the
 identity scan; a creation reads the whole chain, which is the issue's own history.
@@ -116,10 +124,12 @@ entries. Git's own `pre-push` hook, which ETHOS already owns, is the only place 
 
 The allowed tree is a table in `contracts/branch/roles.py` beside the namespaces: for `refs/bugs/`,
 blobs named `ops`, `version-<n>`, `edit-clock-<n>`, `create-clock-<n>` and a tree `extra` holding
-only blobs; for `refs/identities/`, exactly the blob `version`. ETHOS reads it with one
-`git ls-tree` per added commit and judges names and object kinds only. It is stricter than git-bug's
-reader, which ignores unknown entries, so it admits exactly what git-bug writes and nothing that
-would carry other content past the branch rules.
+only blobs; for `refs/identities/`, exactly the blob `version`. A second table names what every
+commit must also hold, so an empty tree or one without `ops` and a `version-<n>` is refused rather
+than admitted by a whitelist alone. ETHOS reads it with one `git ls-tree` per added commit and
+judges names and object kinds only. It is stricter than git-bug's reader, which ignores unknown
+entries, so it admits exactly what git-bug writes and nothing that would carry other content past
+the branch rules.
 
 ### 4. Deletion and rewrite stay refused
 

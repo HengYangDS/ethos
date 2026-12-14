@@ -14,7 +14,6 @@ from ethos.adapters.admission.peer_identity_push import peer_identity_push_gaps
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git
-from ethos.contracts.branch.roles import ISSUE_DATA_MANDATORY
 from ethos.contracts.branch.roles import ISSUE_DATA_REF
 from ethos.contracts.branch.roles import ISSUE_DATA_TREES
 from ethos.contracts.branch.roles import ROLE_ISSUE_DATA
@@ -106,8 +105,7 @@ def _refusals(
     if current and not is_ancestor(repo, current, pushed):
         return [f"issue_data_rewrite_refused:{target_ref}"]
     namespace = next(k for k in ISSUE_DATA_TREES if target_ref.startswith(k))
-    pattern, subtree = ISSUE_DATA_TREES[namespace]
-    named, matching = ISSUE_DATA_MANDATORY[namespace]
+    pattern, subtree, named, matching = ISSUE_DATA_TREES[namespace]
     if run_git(repo, "cat-file", "-t", pushed, check=False).stdout.strip() != "commit":
         return [f"issue_data_shape_refused:{target_ref}:{pushed}"]
     listed = run_git(repo, "rev-list", pushed, *([f"^{current}"] if current else ())).stdout

@@ -30,6 +30,6 @@ See also: [Documentation Root](../README.md),
 
 ## Derived Structures
 
-- [Declarative governance compiler](declarative-governance-compiler.md) and [generated artifact
-  topology](../reference/generated-artifact-topology.md): which declarations own projections.
+- [Declarative governance compiler](declarative-governance-compiler.md): which declarations own
+  projections.
 - [Schema validation](schema-validation.md): where structural contracts are checked.

@@ -239,7 +239,7 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
             raise sqlite3.DatabaseError(message)
         return observed
 
-    def fail_acquire(*_args: object, **_kwargs: object) -> tuple[dict[str, object], bool]:
+    def fail_acquire(*_args: object, **_kwargs: object) -> dict[str, object]:
         message = "import_acquire_failed"
         raise ValueError(message)
 

@@ -234,7 +234,31 @@ def prepare_state_transition(
     before = state_schema_state(connection)
     if before == "current":
         row_count = int(connection.execute("select count(*) from leases").fetchone()[0])
-        return {"before": before, "after": "current", "state": "recognized", "row_count": row_count}
+        if binding_table_state(connection) == "readable":
+            return {
+                "before": before,
+                "after": "current",
+                "state": "recognized",
+                "row_count": row_count,
+            }
+        if not reset:
+            # A binding table of another shape refuses every Lease write, so recognizing the
+            # relation as it stands would leave the one named repair a no-op. The refusal is the
+            # same gap `initialize_state_connection` raises, and the authorized reset below is
+            # its repair.
+            msg = "state_schema_binding_table_incompatible"
+            raise RuntimeError(msg)
+        # Rows in that table cannot be read by this release, so keeping them buys nothing; the
+        # reset trades them for a writable relation and keeps the Leases, which are the state a
+        # session still owns. A rebuilt table holds no binding, so no later Lease inherits one.
+        connection.execute("drop table if exists lease_bindings")
+        connection.execute(BINDING_SCHEMA)
+        return {
+            "before": before,
+            "after": "current",
+            "state": "binding-rebuilt",
+            "row_count": row_count,
+        }
     # A Lease relation rebuilt from nothing or from the legacy shape has no binding to keep. The
     # drop runs in the branch that rebuilds, after every refusal, so a refused transition leaves
     # the store exactly as it found it.

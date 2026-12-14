@@ -90,6 +90,30 @@ def test_reacquire_recognizes_the_same_session_under_a_new_process(tmp_path, mon
     assert recognized["lease"]["holder_ref"] == TARGET
 
 
+def test_reacquire_recognizes_the_holders_own_run_without_a_lineage(tmp_path, monkeypatch):
+    """A run the holder started outside its process tree reacquires its own bound generation.
+
+    It mints no binding, so the stored binding is compared with the ref the run declares; the
+    takeover it was once sent to needs a binding such a run can never mint.
+    """
+    repo, target = _unleased_dirty_lane(tmp_path)
+    session = "agent:claude:session:local_test"
+    observe_session(monkeypatch, None)
+    monkeypatch.setenv("ETHOS_ACTOR", session)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: BINDING)
+    planned = lease_acquisition.reacquire_lease(root=repo, path=target, holder_ref=session)
+    lease_acquisition.reacquire_lease(
+        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
+    )
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: None)
+    recognized = lease_acquisition.reacquire_lease(
+        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
+    )
+    assert recognized["state"] == "recognized"
+    assert recognized["required_gaps"] == []
+    assert recognized["lease"]["holder_binding"]["session_id"] == "local_test"
+
+
 def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path, monkeypatch):
     repo, target = _unleased_dirty_lane(tmp_path)
     other = "agent:claude:session:local_other"
@@ -301,6 +325,30 @@ def test_reacquire_names_a_store_that_refuses_by_its_code(tmp_path, monkeypatch)
         {"kind": "store_unavailable", "message": "OperationalError"}
     ]
     assert lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
+
+
+def test_reacquire_reports_a_commit_it_cannot_know_as_unknown(tmp_path, monkeypatch):
+    """A commit that failed may have landed, so its outcome is unknown, never a store refusal."""
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    planned = _reacquire(repo, target)
+
+    def uncertain(*_args: object, **_kwargs: object) -> None:
+        msg = "work/retained"
+        raise lease_storage.CommitUncertainError(msg, sqlite3.OperationalError("disk I/O error"))
+
+    monkeypatch.setattr(lease_acquisition, "acquire_or_recognize_lease", uncertain)
+    request = ReacquireRequest(path=target, holder_ref=TARGET, **_reacquire_arguments(planned))
+    unknown = reacquire_lane_lease(repo, request)
+    # The report does not read the store back to guess, so its verdict says the outcome is
+    # unknown; the store's condition is carried beside the code for the reader.
+    assert (unknown.verdict, unknown.state) == ("unknown", "unknown")
+    assert unknown.required_gaps == ("lease_commit_uncertain:work/retained",)
+    assert [dict(item) for item in unknown.diagnostics] == [
+        {"kind": "store_unavailable", "message": "OperationalError"}
+    ]
+    # The same reacquire is the next step: run again, it recognizes a generation that landed.
+    assert unknown.next_action == planned["next_action"]
 
 
 def test_reacquire_rolls_back_lease_when_content_changes_during_insertion(tmp_path, monkeypatch):

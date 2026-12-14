@@ -305,6 +305,36 @@ def test_public_boundary_normalizes_contract_failures_without_traceback(
         assert payload["next_action"].startswith("ethos hook install --root ")
 
 
+def test_a_binding_table_of_another_shape_names_the_reset_that_rebuilds_it(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A current Lease relation beside an unreadable binding table needs the reset, so it is named.
+
+    Without it the one repair `prepare_state_transition` recognizes would leave the table as it
+    is and every Lease write would fail the same way again.
+    """
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        message = "state_schema_binding_table_incompatible"
+        raise RuntimeError(message)
+
+    monkeypatch.setattr("ethos.surface.cli.application.dispatch_arguments", fail)
+    monkeypatch.setattr(
+        "ethos.application.console.state_schema_report",
+        lambda _root: {
+            "path": "/fixture/state.sqlite",
+            "expected_state": "current",
+            "observed_state": "current",
+            "binding_state": "unreadable",
+        },
+    )
+    payload = _invoke(monkeypatch, capsys, "status", "--json")
+    assert payload["required_gaps"] == ["state_schema_binding_table_incompatible"]
+    assert payload["next_action"].startswith("ethos hook install --root ")
+    assert payload["next_action"].endswith("--reset-state --authorize --json")
+
+
 @pytest.mark.parametrize("entrypoint", [main, console_main])
 def test_a_host_other_than_macos_or_linux_is_refused_first(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, entrypoint

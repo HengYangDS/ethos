@@ -7,6 +7,7 @@ from dataclasses import asdict
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from collections.abc import Callable
 from pathlib import Path
 
 from ethos.adapters.holder_identity import identity_gaps_of
@@ -40,7 +41,27 @@ from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_text
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
+
+
+# The state store's own failures carry a bounded cause; every other failure keeps its own code.
+class LeaseStoreUnavailable(ValueError):
+    """A state-store read or write refused, carrying the bounded cause, never its message."""
+
+    def __init__(self, lane: str, cause: OSError | sqlite3.Error) -> None:
+        super().__init__(f"lease_store_unavailable:{lane}")
+        self.cause = cause
+
+
+def _store_call[T](lane: str, call: Callable[[], T]) -> T:
+    """Run one state-store read or write, or refuse as a store that could not take it."""
+    try:
+        return call()
+    except (OSError, sqlite3.Error) as error:
+        raise LeaseStoreUnavailable(lane, error) from error
+
+
 from ethos.contracts.outcome import require
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.semantic import canonical_json_digest
@@ -177,8 +198,9 @@ def reacquire_lease(
             )
 
         recheck()
+        lane = coordinates.get("branch") or path.name
         database = state_database(Path(coordinates["control_root"]))
-        observed = observe_lease(database, coordinates["branch"])
+        observed = _store_call(lane, lambda: observe_lease(database, coordinates["branch"]))
         existing = observed.record()
         minted = expected_lease.model_copy(update={"holder_binding": minted_binding()})
         # The preview recognises a generation exactly as the apply will, its session included.
@@ -213,7 +235,9 @@ def reacquire_lease(
                 "required_gaps": [],
                 "next_action": continuation,
             }
-        lease, recognized = acquire_or_recognize_lease(database, lease=minted, recheck=recheck)
+        lease, recognized = _store_call(
+            lane, lambda: acquire_or_recognize_lease(database, lease=minted, recheck=recheck)
+        )
         committed = True
         control = Path(coordinates["control_root"])
         after = {"coordinates": coordinates, "lease": lease}
@@ -289,10 +313,12 @@ def _refusal(
     """
     gaps = list(refused_gaps(error))
     diagnostics: list[dict[str, str]] = []
-    if isinstance(error, (OSError, sqlite3.Error)):
-        # The store could not take the write: its own message names no code and may carry a path.
-        gaps = [f"lease_store_unavailable:{coordinates.get('branch', '')}"]
-        diagnostics = [store_unavailable_diagnostic(error)]
+    if isinstance(error, LeaseStoreUnavailable):
+        gaps = [str(error)]
+        diagnostics = [store_unavailable_diagnostic(error.cause)]
+    elif isinstance(error, OSError):
+        # A step other than the store failed; its own message names no code and may carry a path.
+        gaps = [os_error_gap("lease_reacquire_effect_unreadable", error)]
     if str(error).startswith("state_schema_"):
         continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
     identity = identity_gaps_of(gaps)

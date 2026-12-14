@@ -7,6 +7,7 @@ pinned before their consumers were recorded.
 
 import shlex
 from collections.abc import Mapping
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,8 @@ from ethos.adapters.repo.hook.rollback import RollbackRefusalError
 from ethos.adapters.repo.runtime.host_store import host_store_root
 from ethos.adapters.repo.runtime.materialization.host_retention import absent_consumers
 from ethos.adapters.repo.runtime.materialization.host_retention import legacy_supply
+from ethos.adapters.mutation.remediation.schema_repair import SCHEMA_RESET_GAPS
+from ethos.adapters.mutation.remediation.schema_repair import schema_repair_command
 from ethos.adapters.repo.runtime.materialization.host_retention import repository_common_dirs
 from ethos.adapters.repo.runtime.retirement import operational_reference_paths
 from ethos.adapters.store.retention.budget import budget_row
@@ -166,10 +169,8 @@ def _install_recovery(repo: Path, gap: str, request: InstallRequest) -> str:
             "ethos hook install --runtime <runtime-root> "
             f"--root {shlex.quote(location)} --json"
         )
-    resets = gap in {"state_schema_migration_requires_reset", "state_reset_authorization_required"}
-    if resets and not (request.reset_state and request.authorize):
-        reset = ("--root", location, "--reset-state", "--authorize", "--json")
-        return shlex.join(("ethos", "hook", "install", *reset))
+    if gap in SCHEMA_RESET_GAPS and not (request.reset_state and request.authorize):
+        return schema_repair_command(repo, (gap,))
     # Any other gap, a deferred reclamation among them, is re-observed: status names the repair.
     return _status(repo)
 

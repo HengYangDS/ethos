@@ -3,14 +3,18 @@ subject: ethos:decision:source-budget-non-compensation
 role: decision
 state: canonical
 decision_id: DR-0010
-decision_status: accepted
+decision_status: superseded
 date: 2026-09-02
 relations:
   current_owner: ../../.config/checks/format-selection/policy.toml
   updated_by: DR-0019
+  superseded_by: DR-0019
 ---
 
 # DR-0010: Source Budget Non-Compensation
+
+> Superseded by [DR-0019](dr-0019-layout-invariant-source-budget.md) on 2026-11-07. This record no
+> longer governs.
 
 Purpose: preserve why unrelated source classes cannot compensate for one
 another and why size remains a tripwire rather than a design target.

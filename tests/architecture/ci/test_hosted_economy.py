@@ -39,3 +39,10 @@ def test_every_hosted_job_bounds_its_time_credentials_and_permissions(github, gi
     assert github["permissions"] == {"contents": "read"}
     widened = [name for name, job in jobs.items() if "write" in str(job.get("permissions"))]
     assert widened == ["supply-image", "release-publish"]
+    # The write job runs under the `release` environment, whose required reviewer binds the owner's
+    # approval and whose branch policy admits `main` alone (2026-12-14). Nothing else pins the key:
+    # a model edit that dropped it would unbind the gate with every other test green. The approval
+    # is asked for only after the build legs passed, since the condition holds a status function.
+    publish = jobs["release-publish"]
+    assert publish["environment"] == "release"
+    assert "needs.release-platforms.result == 'success'" in publish["if"]

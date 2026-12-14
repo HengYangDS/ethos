@@ -3,7 +3,7 @@ subject: ethos:decision:common-semantic-structure
 role: decision
 state: canonical
 decision_id: DR-0027
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-14
 relations:
   current_owner: ../../openspec/specs/repository-paradigm/spec.md
@@ -11,9 +11,13 @@ relations:
     - DR-0011
     - DR-0012
   updated_by: DR-0042
+  superseded_by: DR-0042
 ---
 
 # DR-0027: Common Semantic Structure
+
+> Superseded by [DR-0042](dr-0042-seven-role-homes.md) on 2026-12-10. This record no longer
+> governs.
 
 Purpose: preserve why every governed repository follows one semantic structure, which three
 invariants and seven rules state it, what the owner decided for the two rules that follow from no

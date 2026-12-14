@@ -3,14 +3,18 @@ subject: ethos:decision:product-budget-step
 role: decision
 state: canonical
 decision_id: DR-0020
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-07
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updated_by: DR-0025
+  superseded_by: DR-0025
 ---
 
 # DR-0020: The Product Ceiling Moves to 80,000 for the RC Work
+
+> Superseded by [DR-0025](dr-0025-product-budget-step-85.md) on 2026-11-12. This record no longer
+> governs.
 
 Purpose: preserve the necessity review that moved the product ceiling one 5,000 step, what was
 removed first, and when to look again.

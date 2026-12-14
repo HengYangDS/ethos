@@ -23,3 +23,17 @@
   the hygiene test's earlier sample kept. Verify: the touched test files pass under
   `.config/checks/pytest/pytest.toml`, and ruff check and format pass under
   `.config/checks/ruff/ruff.toml`.
+
+## 4. The fix round's second review
+
+- [x] 4.1 Answer the ten findings of the delta review `fea8a7863..5667474e3`: one top-level
+  predicate (`ethos.adapters.repo.git_attributes.is_repository_top`) for the audit and the registry
+  gate, the
+  observation's fallback stated for every failure it covers, the double's `NoReturn`, the head's
+  width read from the formatter's own config with a wrapping assertion, the shared repository
+  builder, the console's resolved root saved and restored around each in-process entry run, the
+  positive marks path at the top level, and the bound readers' result outside a worktree. The two
+  findings that read `except OSError, ValueError, ...` as a syntax error are answered, not changed:
+  the repository's Python 3.14 admits the parentheses-free form (PEP 758), and the module imports
+  there. Verify: the touched test files pass under `.config/checks/pytest/pytest.toml`, and ruff
+  check and format pass under `.config/checks/ruff/ruff.toml`.

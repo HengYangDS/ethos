@@ -1,7 +1,6 @@
 """Compose common governance and explicitly invoked product conformance."""
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import ethos.repository.audit as repository_audit_module
@@ -13,14 +12,15 @@ from ethos.adapters.openspec.observation import openspec_shape_report
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import git_files
-from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import tracked_paths
 from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
+from ethos.adapters.repo.git_attributes import is_repository_top
 from ethos.repository.paradigm.report import repository_paradigm_report
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from pathlib import Path
 
     from ethos.repository.registry.docs.registry import DocumentOrigins
 
@@ -83,11 +83,8 @@ def audit_for_root(
     # Git lists names relative to the subdirectory while the marks resolve against the head's
     # tree. Read them under the same condition, so the gate and this report cannot disagree for
     # one tree; a nested root keeps the ceiling applied, as it did before the marks were read.
-    top = git_stdout(root, "rev-parse", "--show-toplevel")
     received_documents = (
-        bound_received_paths(root, documents)
-        if top and Path(top).resolve() == root.resolve()
-        else frozenset()
+        bound_received_paths(root, documents) if is_repository_top(root) else frozenset()
     )
     return repository_audit_module.governance_audit(
         root,

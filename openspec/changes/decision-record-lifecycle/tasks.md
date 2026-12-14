@@ -16,7 +16,7 @@
 - [x] 2.1 Update `docs/decisions/README.md`: every marked record's row reads `Superseded by
   DR-MMMM` and links its successor. Verify: no marked record's row still reads `Accepted, updated
   by`.
-- [ ] 2.2 Run the repository's documentation check and the lane's precheck. Verify: 0 findings, and
+- [x] 2.2 Run the repository's documentation check and the lane's precheck. Verify: 0 findings, and
   the precheck stamp names the lane's tree.
 
 ## 3. Change bookkeeping

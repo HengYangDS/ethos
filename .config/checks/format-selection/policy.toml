@@ -44,27 +44,14 @@ paths = [
 exclude_paths = ["openspec/changes/archive/**"]
 format_owner = "official-openspec"
 format_command = "openspec owner-native mutation"
-format_check = "uv run --frozen --offline python -m nox -s format_check"
+# The carrier's own check, not `nox -s format_check`: that session delegates to
+# `ethos lane format --check`, which skips an `official-owner-only` path and would send the
+# reader back to the gate that refused it.
+format_check = "ethos prove --gate openspec --json"
 validation_owner = "official-openspec"
 validation_command = "ethos prove --gate openspec --json"
 semantic_companions = ["markdownlint-cli2", "repository-hygiene"]
 mutation_policy = "official-owner-only"
-
-# The one Change-local record that the paradigm declares beside a Change's official artifacts
-# (`rebuild.toml`) is hand-authored TOML: Taplo formats it at an active Change's root. A `*` here
-# also matches `/`, so the exclusion leaves a deeper `rebuild.toml` to the Change's owner, and an
-# archived record is immutable like every archived file.
-[[ownership]]
-id = "rebuild-record"
-priority = 110
-paths = ["openspec/changes/*/rebuild.toml"]
-exclude_paths = ["openspec/changes/*/*/rebuild.toml"]
-format_owner = "taplo"
-format_command = "ethos lane format --apply --authorize --expect-head <current-head>"
-format_check = "ethos lane format --check"
-validation_owner = "taplo"
-validation_command = "uv run --frozen --offline python -m nox -s config_quality"
-mutation_policy = "native-formatter"
 
 [[ownership]]
 id = "archived-openspec-yaml"
@@ -99,6 +86,8 @@ semantic_companions = ["markdownlint-cli2"]
 validation_command = "uv run --frozen --offline python -m nox -s markdown_lint"
 mutation_policy = "native-formatter"
 
+# The one Change-local record beside a Change's official artifacts (`rebuild.toml`) is
+# hand-authored TOML and reaches this row like every other TOML carrier.
 [[ownership]]
 id = "taplo"
 extensions = [".toml"]

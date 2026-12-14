@@ -268,16 +268,24 @@ def closeout_bootstrap_package(
     candidate = next((item for item in worktrees if item["branch"] == policy.candidate_branch), {})
     accepted_root = accepted_worktree_root(worktrees, repo).resolve()
     policy = load_branch_role_policy(accepted_root)
-    if "accepted_root_required" in required_gaps:
-        heads = accepted_root_heads(accepted_root, policy)
-        if heads is not None:
-            accepted_head, candidate_head = heads
-    command = closeout_apply_command(
-        accepted_root,
-        accepted_head=accepted_head,
-        candidate_head=candidate_head,
-        receipt_path=receipt_path,
-        status={"worktrees": worktrees},
+    accepted_root_required = "accepted_root_required" in required_gaps
+    heads = accepted_root_heads(accepted_root, policy) if accepted_root_required else None
+    if heads is not None:
+        accepted_head, candidate_head = heads
+    elif accepted_root_required:
+        # The accepted root's own heads could not be read: the invoking lane's heads never stand
+        # in for them, so the bootstrap is that root's status read (D-1).
+        accepted_head = candidate_head = ""
+    command = (
+        f"ethos status --root {accepted_root.as_posix()} --json"
+        if accepted_root_required and heads is None
+        else closeout_apply_command(
+            accepted_root,
+            accepted_head=accepted_head,
+            candidate_head=candidate_head,
+            receipt_path=receipt_path,
+            status={"worktrees": worktrees},
+        )
     )
     runner_binding = runner_binding_report(accepted_root=accepted_root, audit_root=audit_root)
     candidate_path = candidate.get("path", "")

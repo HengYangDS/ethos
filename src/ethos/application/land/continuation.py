@@ -38,7 +38,7 @@ def accepted_root_heads(accepted_root: Path, policy: BranchRolePolicy) -> tuple[
         "",
     )
     candidate_head = str(string_mapping(coordinates.get("candidate")).get("head") or "")
-    if not accepted_head or not candidate_head or accepted_head == candidate_head:
+    if not accepted_head or not candidate_head:
         return None
     return accepted_head, candidate_head
 

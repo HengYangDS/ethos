@@ -146,3 +146,31 @@ Also repaired here: `f34778bbb` had left one 108-character line in
 would have refused; the string is split. `ruff`'s import-order finding on that file is an artifact
 of running without the declared `force-single-line = true` import style; the gate's own
 selection reports no error there.
+
+## Second independent review, answered 2026-12-15 local
+
+`ocr review --from 6903eb095 --to d644abb18 --analysis` completed (`review_status: complete`)
+with five comments; each is answered in code, with a regression or an updated assertion.
+
+1. The narrowed `official-openspec` row left `rebuild-record` matching nothing the generic
+   `taplo` row does not already own. The row is removed, and the taplo row states the rule once:
+   a Change-local `rebuild.toml` reaches it like every other TOML carrier.
+2. `accepted_root_heads` returns the accepted root's pair whenever both heads are readable;
+   equal heads are a current accepted root, not an unreadable one. When the coordinates really
+   cannot be read, the bootstrap stops emitting the invoking lane's heads: it clears them and
+   its `command` is the accepted root's status read, which is what `accepted_closeout_command`
+   already falls back to.
+3. `_other_owner_refusal` attaches an owner only when the assignment's `mutation_policy` is not
+   one this gate formats. A vendored or generated path this gate would format keeps the bare
+   refusal instead of naming `prettier` and the command that just refused it. Regression:
+   `test_a_requested_path_the_review_excludes_keeps_the_bare_refusal`.
+4. The `official-openspec` row's `format_check` was `nox -s format_check`, which runs this gate
+   with no requested path and skips every `official-owner-only` item. It now names its own gate,
+   `ethos prove --gate openspec --json`. Regression:
+   `test_an_official_openspec_request_names_the_openspec_check`; the two assertions that pinned
+   the old value are updated with the reason.
+5. `_this_repository_gitfile` received a path relative to the walked root and read it from the
+   process working directory, so it missed every gitfile when closeout ran from another root.
+   It is now anchored at `root`. Regression:
+   `test_a_foreign_gitfile_below_an_ignored_path_is_reviewed_content`, read from the accepted
+   root, where a relative read would have refused a foreign gitfile it should accept.

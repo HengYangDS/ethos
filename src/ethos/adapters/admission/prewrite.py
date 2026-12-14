@@ -214,6 +214,7 @@ def _prewrite_guard(
         verdict=verdict,
         gaps=tuple(gaps),
         index_tree=str(patch_report.get("index_tree") or ""),
+        identity=current_authority.identity_basis,
     )
     next_action = str(scope.get("next_action") or "")
     user_decision_required = bool(scope.get("user_decision_required", False))

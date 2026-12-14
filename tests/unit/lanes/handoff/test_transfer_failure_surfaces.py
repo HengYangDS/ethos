@@ -140,12 +140,26 @@ def _foreign_bound_lease(_database: Path, branch: str) -> LeaseObservation:
     return bound_observation(branch=branch, holder=MINE, session_id="other")
 
 
+def _migration_required_lease(_database: Path, _branch: str) -> LeaseObservation:
+    """Raise what the store raises when its schema needs a migration this import cannot do."""
+    message = "state_schema_migration_required"
+    raise RuntimeError(message)
+
+
+def _unnamed_store_error(_database: Path, _branch: str) -> LeaseObservation:
+    """Raise a runtime failure the store does not name, which maps to no registered code."""
+    message = "something the store did not name"
+    raise RuntimeError(message)
+
+
 @pytest.mark.parametrize("apply", [False, True])
 @pytest.mark.parametrize(
     ("observe", "gap"),
     [
         (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
         (_unknown_lease, "handoff_import_lease_unknown"),
+        (_unnamed_store_error, "handoff_import_lease_unknown"),
+        (_migration_required_lease, "state_schema_migration_required"),
         (None, "handoff_import_lease_unknown"),
     ],
 )
@@ -207,8 +221,10 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
 ) -> None:
     """Compensation reads the Lease as the apply does; one it cannot read is left and named.
 
-    The import's own failure leads the refusal, and the unread Lease follows it. The failure is
-    raised by the store's own acquire, so the mint and the carrier checks run for real.
+    The import's own failure leads the refusal, and the unread Lease follows it. Every step of
+    the import is replaced here, so the surface's own merge of the two failures and the
+    compensation guard it keeps are what this test proves; its sibling runs the real mint and
+    the real ref step against an adopted repository.
     """
     reads = iter([LeaseObservation("missing", "work/example")] * 2 + [None])
 

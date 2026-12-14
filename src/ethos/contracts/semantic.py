@@ -22,6 +22,7 @@ from pydantic import model_validator
 from ethos.contracts.value import FrozenTuple
 from ethos.contracts.value import JsonObject
 from ethos.contracts.verdict import Verdict
+from ethos.contracts.verdict import closed_verdict_gaps
 from ethos.contracts.verdict import require_closed_verdict
 
 if TYPE_CHECKING:
@@ -66,6 +67,9 @@ def parse_refusals() -> frozenset[str]:
             _ATTESTATION_IDENTITY_MISMATCH,
             _ATTESTATION_RELATION_IDENTITY_DUPLICATE,
             _ATTESTATION_VALIDITY_INVALID,
+            # Raised by `verdict.require_closed_verdict`, which `Attestation.validate_identity`
+            # calls: a parse of an Attestation that claims a pass it cannot close raises these.
+            *closed_verdict_gaps(),
         }
     )
 

@@ -25,6 +25,7 @@ from dataclasses import replace
 from datetime import UTC
 from datetime import datetime
 
+from ethos.adapters.actor import ACTOR_STEP
 from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import process_actor
@@ -359,37 +360,59 @@ def identity_step(
 ) -> str:
     """Return the one step that resolves a refusal's identity gaps, or none when they name none.
 
-    Every surface that refuses a lane write names its recovery here. A label that names another
-    holder is that holder's to hand off; a Lease bound to another session is a takeover decision;
-    an unbound Lease is rebound by the session its label names, and by any other caller only
-    through a takeover, since a rebind admits nobody else. A declared ref that contradicts the
-    derived session names this caller's own ref, and an identity that cannot be read names the
-    session to run from. Without a lane root or a Lease no handoff can be named, a Lease whose
-    coordinates cannot be read names no rebind, and a marker that cannot be written as a ref
-    names nothing.
+    Every surface that refuses a lane write names its recovery here. A declared ref that
+    contradicts the derived session cannot act at all, so it leads whatever the Lease records; a
+    label that names another holder is that holder's to hand off, while a label that names the
+    caller's own ref can only be the process running under another actor, which names that actor;
+    a Lease bound to another session is a takeover decision; an unbound Lease is rebound by the
+    session its label names, and by any other caller only through a takeover, since a rebind
+    admits nobody else. An identity that cannot be read names the session to run from. Without a
+    lane root or a Lease no handoff can be named, a Lease whose coordinates cannot be read names
+    no rebind, and a marker that cannot be written as a ref names nothing.
     """
     codes = {gap.partition(":")[0] for gap in gaps}
+    if "lease_holder_ref_contradicts_derived_identity" in codes:
+        return _contradiction_step(holder_identity() if identity is None else identity)
     if "lease_holder_mismatch" in codes:
-        return handoff_step(root, branch, lease, actor) if root is not None else ""
+        holder = str(lease.get("holder_ref") or "").strip()
+        if not (holder and holder != actor):
+            # The Lease names this caller's own ref, so nothing is there to hand off: the
+            # mismatch is between the process and the label it runs under, and the step is
+            # that label's own.
+            return ACTOR_STEP
+        return _handoff_or_nothing(root, branch, lease, actor)
+    return _identity_step_for(codes, root=root, branch=branch, lease=lease, identity=identity)
+
+
+def _identity_step_for(
+    codes: set[str],
+    *,
+    root: pathlib.Path | None,
+    branch: str,
+    lease: Mapping[str, object],
+    identity: HolderIdentity | None,
+) -> str:
+    """Return the step for a refusal whose binding, not its label, the caller has to settle."""
     if "lease_binding_mismatch" in codes:
         return TAKEOVER_STEP
-    if not codes & {
-        "lease_holder_ref_contradicts_derived_identity",
-        "lease_identity_unavailable",
-        "lease_binding_missing",
-    }:
-        return ""
-    observed = holder_identity() if identity is None else identity
-    if "lease_holder_ref_contradicts_derived_identity" in codes:
-        return _contradiction_step(observed)
     if "lease_identity_unavailable" in codes:
         return (
             "the caller's own identity cannot be read from this process: run the command "
             "from the session whose marker this install reads, then retry"
         )
-    # What is left is a missing binding: the session its label names rebinds; others take over.
+    if "lease_binding_missing" not in codes:
+        return ""
+    # A missing binding: the session its label names rebinds; any other caller takes over.
+    observed = holder_identity() if identity is None else identity
     owns = names_own_session(str(lease.get("holder_ref") or ""), observed)
     return rebind_step(root, branch, lease) if owns else TAKEOVER_STEP
+
+
+def _handoff_or_nothing(
+    root: pathlib.Path | None, branch: str, lease: Mapping[str, object], actor: str
+) -> str:
+    """Render the handoff that moves another holder's Lease to this caller, or nothing."""
+    return handoff_step(root, branch, lease, actor) if root is not None else ""
 
 
 def _contradiction_step(observed: HolderIdentity) -> str:
@@ -513,7 +536,16 @@ def _darwin_markers(entry: ProcessEntry) -> dict[str, str] | None:
     unread = not command or (command.startswith("(") and command.endswith(")"))
     if unread:
         return None
-    arguments = _ps(("ps", "-o", "command=", "-p", str(entry.pid))).strip()
+    # The same width as the environment read, so an argument near the end of a long command line
+    # is present in both or neither; without `ww` the last column stops at the caller's terminal
+    # width, and an argument past that cut would be missed here and read from `ps eww` instead.
+    arguments = _ps(("ps", "-ww", "-o", "command=", "-p", str(entry.pid))).strip()
+    if not arguments or (arguments.startswith("(") and arguments.endswith(")")):
+        # A live process always prints its command line; no output means the read failed (the
+        # process exited or `ps` could not run), and a parenthesised name means it may not read
+        # the arguments. Neither proves the arguments spell nothing, so the identity is
+        # unavailable rather than taken from the environment's last assignment.
+        return None
     if any(token.startswith(prefix) for token in arguments.split()):
         return None
     return _markers(command, entry.name)

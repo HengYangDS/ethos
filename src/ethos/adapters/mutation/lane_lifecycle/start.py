@@ -472,7 +472,7 @@ def start_work_lane(
             == "applied"
         )
         hook_runtime = install_hook_launchers(target)
-    except (OSError, ValueError) as error:
+    except (OSError, RuntimeError, ValueError) as error:
         cleanup_gaps = _rollback_start(
             repo,
             policy=policy,

@@ -405,7 +405,9 @@ def _apply_report(
         gaps = refused_gaps(exc)
         own = next((later for later in gaps if later not in identity_gaps_of(gaps)), gaps[0])
         failure = identity_refusal(exc, otherwise=f"{gap}:{own}" if gap else own)
-        failure += [later for later in gaps[1:] if later not in failure]
+        # `own` already stands inside the leading gap when one prefixes it, so it is skipped by
+        # name as well as by membership; otherwise it is appended again bare beside its wrapper.
+        failure += [later for later in gaps[1:] if later != own and later not in failure]
         return report | {
             "verdict": "block",
             "state": "blocked",

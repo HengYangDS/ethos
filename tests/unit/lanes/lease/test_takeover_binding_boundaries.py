@@ -17,7 +17,12 @@ SOURCE = SOURCE_HOLDER
 
 
 def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, monkeypatch):
-    """A binding that cannot be read still binds: a caller that cannot bind may not replace it."""
+    """A binding that cannot be read still binds: a caller that cannot bind may not replace it.
+
+    The stored binding cannot be parsed at all, so nothing but the unreadable-binding rule is in
+    play: the caller cannot mint a replacement, and that alone refuses it. The preview reaches
+    the same verdict as the apply, so the rule is proved before any write.
+    """
     root, database, acquired = lease_context
     request = case_takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
@@ -30,12 +35,17 @@ def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, m
         connection.commit()
     monkeypatch.setattr(lease_takeover, "minted_binding", lambda: None)
 
-    report = lease_takeover.execute_lease_takeover(root=root, request=request)
+    reached = []
+    for apply in (False, True):
+        report = lease_takeover.execute_lease_takeover(
+            root=root, request=request.model_copy(update={"apply": apply})
+        )
+        reached.append((report["verdict"], report["required_gaps"]))
 
-    assert (report["verdict"], report["required_gaps"]) == (
-        "block",
-        ["lease_binding_unavailable:work/example"],
-    )
+    assert reached == [
+        ("block", ["lease_binding_unavailable:work/example"]),
+        ("block", ["lease_binding_unavailable:work/example"]),
+    ]
     observed = lease_projection.observe_lease(database, "work/example")
     assert observed.row is not None
     assert observed.row.holder_ref == SOURCE

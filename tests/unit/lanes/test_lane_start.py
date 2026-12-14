@@ -223,18 +223,23 @@ def test_start_refuses_a_ref_that_contradicts_the_observed_session(start_case):
     assert _observe(repo, target) == ("", False, None)
 
 
-def test_start_names_the_declared_contradiction_and_the_leases_own_refusal(start_case):
-    """A contradiction beside a live Lease reports both, and the caller still starts nothing."""
+def test_start_names_the_declared_contradiction_and_the_leases_own_refusal(
+    start_case, monkeypatch
+) -> None:
+    """A contradiction beside a live Lease reports both, each from its check, and starts none."""
     repo, _candidate, _target, start = start_case
     assert start(apply=True)["verdict"] == "pass"
     other = "agent:claude:session:local_other"
     head = ref_head(repo, BRANCH)
+    # The caller runs as the ref it declares, so only its lineage contradicts that ref; the
+    # mismatch then comes from the live Lease alone and each refusal names the check that made it.
+    monkeypatch.setenv("ETHOS_ACTOR", other)
     result = start(apply=True, holder_ref=other)
     assert (result["verdict"], result["required_gaps"]) == (
         "block",
         [
-            f"lease_holder_mismatch:{BRANCH}",
             f"lease_holder_ref_contradicts_derived_identity:{other}",
+            f"lease_holder_mismatch:{BRANCH}",
         ],
     )
     assert ref_head(repo, BRANCH) == head

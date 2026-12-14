@@ -47,8 +47,10 @@ def test_reviewed_abandonment_projects_bounded_summary_without_dropping_manifest
     ("lease_state", "reacquired"),
     [
         ("missing", False),
+        ("expired", False),
         ("valid", False),
         ("missing", True),
+        ("expired", True),
     ],
 )
 @pytest.mark.parametrize("historical", [False, True])
@@ -65,10 +67,12 @@ def test_reviewed_retirement_uses_current_coordination_not_historical_ownership(
             lease=exact_lease(
                 branch="work/abandon",
                 holder_ref="agent:test:case:former",
-                ttl_seconds=86_400,
+                ttl_seconds=-1 if lease_state == "expired" else 86_400,
             ),
         )
-    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:cleanup")
+    # An expired Lease is still its former holder's to retire; any other caller is refused.
+    actor = "agent:test:case:former" if lease_state == "expired" else "agent:test:case:cleanup"
+    monkeypatch.setenv("ETHOS_ACTOR", actor)
     if historical:
         git(lane, "reset", "--hard", git(repo, "rev-list", "--max-parents=0", "HEAD"))
     else:
@@ -105,6 +109,8 @@ def test_reviewed_retirement_uses_current_coordination_not_historical_ownership(
         request = operation.load_operation(repo, receipt["path"], receipt["sha256"])
         assert request.lease_state == lease_state
         if reacquired:
+            if lease_state == "expired":
+                operation.revoke_operation_lease(repo, request)
             acquire_lease(
                 state_database(repo),
                 lease=exact_lease(branch="work/abandon", holder_ref="agent:test:case:new-owner"),

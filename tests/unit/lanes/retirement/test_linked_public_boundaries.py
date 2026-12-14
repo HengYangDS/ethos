@@ -151,6 +151,8 @@ def test_landed_public_pre_effect_matrix_is_fail_closed(
             "agent:test:cleanup",
             {"foreign_work_lane_retire_authority_required"},
         ),
+        # An expired Lease stays its own holder's to retire; only another caller is refused.
+        ("expired", "agent:test:former", "agent:test:former", set()),
         ("expired", "agent:test:former", "", {f"invocation_actor_missing:{SOURCE}"}),
         ("missing", "", "agent:test:cleanup", set()),
         ("missing", "", "", {f"invocation_actor_missing:{SOURCE}"}),
@@ -221,7 +223,7 @@ def test_a_foreign_actor_is_offered_the_handoff_or_keeps_the_lane_status_step(
 ) -> None:
     """A readable Lease names its handoff; no other continues to the retirement that refused."""
     lane = _lane(holder=holder)
-    lane["lease"] = {"holder_ref": holder} | coordinates
+    lane["lease"] = effects.retirement_lease({"holder_ref": holder} | coordinates)
     _stub_retirement(
         monkeypatch,
         worktrees=[_worktree()] if linked else [],
@@ -266,7 +268,9 @@ def test_an_identity_refusal_names_its_one_recovery(
 ) -> None:
     """Only the session a Lease names rebinds it; every other identity refusal is a takeover."""
     lane = _lane()
-    lane["lease"] = {"holder_ref": holder, "holder_binding": binding} | _READABLE
+    lane["lease"] = effects.retirement_lease(
+        {"holder_ref": holder, "holder_binding": binding} | _READABLE
+    )
     _stub_retirement(
         monkeypatch, worktrees=[_worktree()], lanes={SOURCE: lane}, stub_holder_gaps=False
     )

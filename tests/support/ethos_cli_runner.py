@@ -243,14 +243,19 @@ def _require_live_next(stdout: str) -> None:
         raise AssertionError(message)
 
 
-def run_ethos_process(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
-    """Run the console path in a fresh process, whatever the arguments."""
+def child_environment(**overrides: str) -> dict[str, str]:
+    """Return this run's environment as a console child receives it, with `overrides` applied."""
     env = _without_test_git_config_overlay(os.environ)
     env["PYTHONPATH"] = PYTHONPATH
+    return env | overrides
+
+
+def run_ethos_process(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """Run the console path in a fresh process, whatever the arguments."""
     return subprocess.run(
         [sys.executable, "-m", "ethos.cli", *args],
         cwd=cwd or ROOT,
-        env=env,
+        env=child_environment(),
         check=False,
         text=True,
         capture_output=True,

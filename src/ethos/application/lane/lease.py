@@ -36,6 +36,7 @@ from ethos.contracts.operations.lease import ResumeRequest
 from ethos.contracts.operations.lease import TakeoverRequest
 from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.semantic import Attestation
+from ethos.contracts.semantic import parse_refusals
 from ethos.normalization.coercion import integer
 from ethos.normalization.coercion import object_sequence
 from ethos.result import EthosResult
@@ -114,6 +115,14 @@ def _current_lease(
         authorization = []
     if request.apply or report["verdict"] != "pass":
         return lease_result(command, report)
+    if report.get("state") == "already_bound":
+        # The generation already names this caller's session, so an authorized apply would write
+        # nothing: the next action is the lane's status, as it is for every passing transition.
+        return lease_result(command, report)
+    if isinstance(request, RebindRequest):
+        # Recording the caller's binding is the holder's decision, so a passing preview asks for
+        # it before the exact authorized apply it names is run.
+        report = report | {"user_decision_required": True}
     flags = [
         part for name in _COORDINATES for part in (f"--{name.replace('_', '-')}", str(given[name]))
     ]
@@ -152,28 +161,32 @@ def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
     return _current_lease("lane lease rebind", root, request)
 
 
-# The registered refusals a semantic parse raises as a plain ValueError carry no shape to read.
-_SEMANTIC_GAPS = frozenset(
-    {"semantic_json_noncanonical", "semantic_json_value_invalid", "semantic_object_key_duplicate"}
-)
-
-
 def parse_cause(error: ValueError) -> str:
     """Name a parse refusal by its registered code, by its first shape error, or by its class.
 
     A semantic refusal states its code as its whole message, and that code is what the reader
-    acts on. A shape error names its position; an extra key is the one position that holds an
-    input key, so it is reported without one.
+    acts on; the set of those codes is `contracts.semantic`'s, so this reader keeps no copy. A
+    validator's own code reaches a pydantic error wrapped as `Value error, <code>` and is read
+    back out of the message. A shape error names its position; an extra key is the one position
+    that holds an input key, so it is reported without one.
     """
     read = getattr(error, "errors", None)
     found = read() if callable(read) else []
     if not found:
         message = str(error).strip()
-        return message if message in _SEMANTIC_GAPS else type(error).__name__
+        return message if message in parse_refusals() else type(error).__name__
     first = found[0]
-    kind = str(first.get("type") or type(error).__name__)
+    kind = _semantic_code(str(first.get("msg") or "")) or str(
+        first.get("type") or type(error).__name__
+    )
     location = ".".join(str(part) for part in (first.get("loc") or ()))
     return kind + (f" at {location}" if location and kind != "extra_forbidden" else "")
+
+
+def _semantic_code(message: str) -> str:
+    """Return the registered code a validator's refusal carries, or none."""
+    named = message.removeprefix("Value error, ").strip()
+    return named if named in parse_refusals() else ""
 
 
 def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
@@ -187,6 +200,7 @@ def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
         # boundary: the gap names the authorization, and the diagnostic says which kind it is. An
         # OS error's own message holds the path, which no result prints; its errno names it, and a
         # validation error is named by its first type and location, never by the input it echoes.
+        # The exception's own class is kept beside that, so the caller sees which failure it was.
         unreadable = isinstance(error, OSError)
         if unreadable:
             cause = os_error_gap("lease_takeover_authorization_unaccepted", error)
@@ -204,6 +218,7 @@ def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
                     if unreadable
                     else "authorization_unparsable",
                     "message": cause,
+                    "error": type(error).__name__,
                 }
             ],
         }

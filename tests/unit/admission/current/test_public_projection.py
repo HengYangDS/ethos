@@ -127,11 +127,13 @@ def test_public_surfaces_preserve_one_current_authority_recovery(
         assert merged["next_action"] == shlex.join(("ethos", *handoff))
 
 
+# The holder and a foreign caller, so expiry is pinned as decided before the identity comparison.
+@pytest.mark.parametrize("actor", [_HOLDER, "agent:test:case:other"], ids=["own", "foreign"])
 def test_an_expired_lease_is_refused_first_on_every_write_surface(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, actor: str
 ) -> None:
     """Expiry is decided before any other gap; a surface that lost it lets the write through."""
-    monkeypatch.setenv("ETHOS_ACTOR", _HOLDER)
+    monkeypatch.setenv("ETHOS_ACTOR", actor)
     lane = leased_worktree(init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature")
     # The binding row names the Lease's expiry, and the store's own swap moves both together.
     with closing(sqlite3.connect(state_database(lane))) as connection, connection:
@@ -171,8 +173,13 @@ def test_a_foreign_lease_without_its_coordinates_continues_to_lane_status(
     assert authority.recovery(tmp_path) == (status, False)
 
 
-def test_a_foreign_unidentified_lease_carries_both_gaps(tmp_path: Path) -> None:
-    """A refusal names the holder and the missing generation, not the holder alone."""
+def test_a_foreign_unidentified_lease_carries_both_gaps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refusal names the holder, the binding and the missing generation, in that order."""
+    # The caller's lineage carries a session, so the missing binding is one of its gaps; a
+    # derived identity is never assumed from whatever process tree happens to run the test.
+    observe_session(monkeypatch, "local_real")
     lease: dict[str, object] = {"lease_state": "valid", "holder_ref": _HOLDER, "generation": 0}
     lease |= {"expires_at": "2099-01-01T00:00:00Z"}
     authority = resolve_current_authority(
@@ -180,8 +187,11 @@ def test_a_foreign_unidentified_lease_carries_both_gaps(tmp_path: Path) -> None:
     )
 
     assert authority.reason == "lease_holder_mismatch:work/feature"
-    assert "lease_holder_mismatch:work/feature" in authority.gaps
-    assert "lease_generation_missing:work/feature" in authority.gaps
+    assert authority.gaps == (
+        "lease_holder_mismatch:work/feature",
+        "lease_binding_missing:work/feature",
+        "lease_generation_missing:work/feature",
+    )
 
 
 def test_a_foreign_lease_names_the_generation_that_its_read_model_reads(tmp_path: Path) -> None:

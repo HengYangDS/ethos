@@ -105,10 +105,11 @@ def compile_archive_plan(
         message = "openspec_archive_target_invalid"
         raise ValueError(message)
     # The generation fact is an observation, as lane_retirement/linked_effect.py keeps it. An
-    # archive is a non-deleting update, which the admission admits only on a valid Lease: any
-    # other state keeps its own admission gap instead of a pair that would name the wrong one.
+    # archive is a non-deleting update, which the admission admits only on a valid Lease: the
+    # observed state is emitted as it stands, so a state this release does not admit is refused by
+    # the admission instead of losing its compare-and-swap guard quietly.
     lease_state = str(lease.get("lease_state") or "unknown")
-    generation_facts = lease_generation_facts(lease, lease_state if lease_state == "valid" else "")
+    generation_facts = lease_generation_facts(lease, lease_state)
     return compile_observed_git_effect(
         root,
         commitment,

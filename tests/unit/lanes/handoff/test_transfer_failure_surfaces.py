@@ -1,6 +1,7 @@
 """Expose handoff context, lease and holder failures without losing their causes."""
 
 import sqlite3
+import subprocess
 from contextlib import nullcontext
 from typing import TYPE_CHECKING
 from typing import Any
@@ -206,9 +207,14 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
 ) -> None:
     """Compensation reads the Lease as the apply does; one it cannot read is left and named.
 
-    The import's own failure leads the refusal, and the unread Lease follows it.
+    The import's own failure leads the refusal, and the unread Lease follows it. The failure is
+    raised by the store's own acquire, so the mint and the carrier checks run for real.
     """
-    reads = iter([LeaseObservation("missing", "work/example"), None])
+    reads = iter([LeaseObservation("missing", "work/example")] * 2 + [None])
+
+    # The mint runs for real, so the caller is the target's own session and not a stranger.
+    observe_session(monkeypatch, SESSION)
+    monkeypatch.setenv("ETHOS_ACTOR", MINE)
 
     def observe(_database: Path, _branch: str) -> LeaseObservation:
         observed = next(reads)
@@ -217,14 +223,20 @@ def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
             raise sqlite3.DatabaseError(message)
         return observed
 
-    def fail_acquire(*_args: object) -> tuple[dict[str, object], bool]:
+    def fail_acquire(*_args: object, **_kwargs: object) -> tuple[dict[str, object], bool]:
         message = "import_acquire_failed"
         raise ValueError(message)
 
     monkeypatch.setattr(destination_import, "state_database", lambda _root: tmp_path / "s.sqlite")
     monkeypatch.setattr(destination_import, "observe_lease", observe)
     monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext((None, None)))
-    monkeypatch.setattr(destination_import, "_acquire_or_recover_lease", fail_acquire)
+    monkeypatch.setattr(
+        destination_import,
+        "run_git",
+        lambda *_a, **_k: subprocess.CompletedProcess(args=(), returncode=1, stdout=b""),
+    )
+    monkeypatch.setattr(destination_import, "import_worktree_record", lambda *_a, **_k: None)
+    monkeypatch.setattr(destination_import, "acquire_lease", fail_acquire)
     monkeypatch.setattr(
         destination_import,
         "compensate_failed_import",

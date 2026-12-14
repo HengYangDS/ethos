@@ -315,9 +315,12 @@ def _require_current_holder(
     if "revoke_lease" not in progress.remaining_effects:
         return
     observed = observe_lease(state_database(control), request.branch)
-    # Design D3 decides a Lease in state valid or expired by the same holder comparison; a
-    # missing or unknown one records no generation whose binding could be compared here.
-    if observed.state not in {"valid", "expired"}:
+    # Design D3 decides a Lease in state valid or expired by the same holder comparison; only a
+    # Lease the store reports missing may pass without one, because it records no generation whose
+    # binding could be compared. Any other state, an unknown observation included, is refused.
+    if observed.state not in {"valid", "expired", "missing"}:
+        refuse(f"work_lane_lease_unknown:{request.branch}")
+    if observed.state == "missing":
         return
     actor = str(cast("Mapping[str, object]", request.authority).get("actor") or "")
     if gaps := holder_gaps(observed.record(), branch=request.branch, actor=actor):

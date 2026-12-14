@@ -34,6 +34,11 @@ def migrate_lease(
         connection.execute("pragma foreign_keys = on")
         connection.execute("begin immediate")
         row, lease = expected_current_lease(connection, request=request, require_expired=False)
+        if row.holder_binding_json and lease.holder_binding is None:
+            # A binding row this release cannot read is refused at the rename: moving it would
+            # drop the row and leave the target plainly unbound, losing the refusal it earns.
+            msg = f"lease_binding_unreadable:{row.lane_ref}"
+            raise ValueError(msg)
         if observe_lease_from_connection(connection, target).state != "missing":
             msg = f"retained_topic_target_lease_present:{target}"
             raise ValueError(msg)

@@ -215,22 +215,41 @@ def test_a_mint_acts_only_as_its_declared_and_observed_self(
     assert self_identity_gaps(real, "work/example") == ()
 
 
+def _darwin_entry_reads(monkeypatch: pytest.MonkeyPatch, rows: dict[int, str]) -> list[str]:
+    """Answer the platform's one-entry read per pid; return the pids it was asked for."""
+    read: list[str] = []
+
+    def ps_reads(command: tuple[str, ...], **_options: object) -> subprocess.CompletedProcess:
+        read.append(command[-1])
+        return subprocess.CompletedProcess(
+            args=command, returncode=0, stdout=rows.get(int(command[-1]), "").encode()
+        )
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(subprocess, "run", ps_reads)
+    return read
+
+
 @pytest.mark.parametrize(
-    ("entry", "expected"),
+    ("row", "expected"),
     [
-        (None, False),
-        (entry(90, 1, "claude", **{_MARKER: "local_real"}), True),
-        (entry(90, 1, "codex"), False),
+        ("", False),
+        (f"{_STARTED} claude", True),
+        (f"{_STARTED} codex", False),
     ],
 )
-def test_a_holding_identity_reads_only_its_anchor(monkeypatch: pytest.MonkeyPatch, entry, expected):
+def test_a_holding_identity_reads_only_its_anchor(
+    monkeypatch: pytest.MonkeyPatch, row: str, *, expected: bool
+) -> None:
     """The guard's check is one process entry: alive, same start and runtime, nothing more."""
-    monkeypatch.setattr("ethos.adapters.holder_identity._process_entry", lambda _pid: entry)
+    read = _darwin_entry_reads(monkeypatch, {90: row})
     assert identity_holds(HolderIdentity("claude", "local_real", 90, _STARTED)) is expected
+    assert read == ["90"]
     # An unbound identity names no anchor; an anchor whose start moved was reused by another.
     assert identity_holds(HolderIdentity())
     replaced = HolderIdentity("claude", "local_real", 90, "Thu Dec 11 20:55:01 2026")
     assert not identity_holds(replaced)
+    assert read == ["90", "90"]
 
 
 def test_a_declared_identity_contradicts_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -254,16 +273,28 @@ _ENVIRONMENTS = {
     "54495": f"/app/disclaimer {_MARKER}=local_forged",
     "54480": "(claude)",
 }
+# `ps -o command=` alone: the arguments with no environment, read to tell an argument from a value.
+_ARGUMENTS = {"54496": "/bin/claude", "54495": "/app/disclaimer", "54480": "(claude)"}
 
 
-def _darwin_reads(monkeypatch: pytest.MonkeyPatch, table: str) -> list[str]:
-    """Answer the table read and each `-p <pid>` read apart; return the pids whose env was read."""
+def _darwin_reads(
+    monkeypatch: pytest.MonkeyPatch,
+    table: str,
+    *,
+    arguments: dict[str, str] | None = None,
+) -> list[str]:
+    """Answer the table, `ps eww` and `ps -o command=` reads apart; return the pids it read."""
     read: list[str] = []
+    observed = _ARGUMENTS if arguments is None else arguments
 
     def ps_reads(command: tuple[str, ...], **_options: object) -> subprocess.CompletedProcess:
         if command[-2:-1] == ("-p",):
             read.append(command[-1])
-            text = _ENVIRONMENTS.get(command[-1], "")
+            text = (
+                _ENVIRONMENTS.get(command[-1], "")
+                if "eww" in command
+                else observed.get(command[-1], "")
+            )
         else:
             text = table
         return subprocess.CompletedProcess(args=command, returncode=0, stdout=text.encode())
@@ -277,15 +308,33 @@ def _darwin_reads(monkeypatch: pytest.MonkeyPatch, table: str) -> list[str]:
 def test_the_native_reader_reads_only_the_runtime_ancestor_and_its_marker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    read = _darwin_reads(monkeypatch, _TABLE)
+    read = _darwin_reads(
+        monkeypatch,
+        _TABLE,
+        arguments={**_ARGUMENTS, "54496": f"/bin/claude --note {_MARKER}=local_argument"},
+    )
     entries = native_lineage()
-    # The table carries no environment; one read takes the runtime ancestor's own and keeps only
-    # its marker, the last assignment (an argument that spells the same one comes earlier).
-    assert read == ["54496"]
-    assert entries[54496].markers == {_MARKER: "local_real"}
+    # The ancestor's command line is read twice, with the environment and on its own, and no other
+    # process is read at all: the table carries no environment.
+    assert read == ["54496", "54496"]
+    # Its own arguments spell the marker, so the environment's value cannot be told from them:
+    # the identity is unavailable rather than taken from an argument.
+    assert entries[54496].markers is None
+    assert holder_identity() == HolderIdentity(unavailable=True)
     assert entries[54495].name == "disclaimer"
     assert entries[54495].markers == {}
     assert entries[7044].markers == {}
+
+
+def test_a_marker_only_in_the_environment_names_the_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An argument that spells nothing leaves the environment's own marker as the evidence."""
+    read = _darwin_reads(monkeypatch, _TABLE)
+    entries = native_lineage()
+    assert read == ["54496", "54496"]
+    assert entries[54496].markers == {_MARKER: "local_real"}
+    assert holder_identity().session_id == "local_real"
 
 
 _UNREAD = (

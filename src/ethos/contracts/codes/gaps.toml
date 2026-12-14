@@ -686,16 +686,18 @@ lcov_invalid = { owner = "repository.policy" }
 lcov_line_invalid = { owner = "repository.policy" }
 lcov_record_unterminated = { owner = "repository.policy" }
 lease_apply_required = { owner = "adapters.store", detail = "the value that follows the colon" }
-lease_binding_mismatch = { owner = "adapters.mutation", detail = "the value that follows the colon" }
-lease_binding_missing = { owner = "adapters.mutation", detail = "the value that follows the colon" }
-lease_binding_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+lease_binding_mismatch = { owner = "adapters", detail = "the value that follows the colon" }
+lease_binding_missing = { owner = "adapters", detail = "the value that follows the colon" }
+lease_binding_unavailable = { owner = "adapters", detail = "the value that follows the colon" }
+lease_binding_unreadable = { owner = "adapters.store", detail = "the value that follows the colon" }
+lease_commit_uncertain = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_coordinates_required = { owner = "application.lane" }
 lease_expired = { owner = "adapters.store", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
 lease_generation_missing = { owner = "adapters.admission", detail = "the value that follows the colon" }
 lease_generation_stale = { owner = "ethos", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
 lease_holder_mismatch = { owner = "adapters.mutation", detail = "the value that follows the colon" }
-lease_holder_ref_contradicts_derived_identity = { owner = "adapters.mutation", detail = "the value that follows the colon" }
-lease_identity_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+lease_holder_ref_contradicts_derived_identity = { owner = "adapters", detail = "the value that follows the colon" }
+lease_identity_unavailable = { owner = "adapters", detail = "the value that follows the colon" }
 lease_not_expired = { owner = "ethos", detail = "the value that follows the colon" }
 lease_operation_unknown = { owner = "ethos", detail = "the value that follows the colon" }
 lease_reacquire_branch_drift = { owner = "adapters.mutation" }
@@ -718,7 +720,7 @@ lease_takeover_authorization_drift = { owner = "adapters.mutation" }
 lease_takeover_authorization_kind = { owner = "adapters.mutation" }
 lease_takeover_authorization_stale = { owner = "adapters.mutation" }
 lease_takeover_authorization_subject_drift = { owner = "adapters.mutation" }
-lease_takeover_authorization_unaccepted = { owner = "adapters.mutation" }
+lease_takeover_authorization_unaccepted = { owner = "ethos", detail = "the value that follows the colon" }
 lease_takeover_generation_drift = { owner = "adapters.mutation" }
 lease_unknown = { owner = "adapters.store", detail = "the value that follows the colon" }
 legacy_role_ref_protected = { owner = "adapters.admission" }
@@ -1686,6 +1688,7 @@ unknown_rule_gate = { owner = "repository.policy", detail = "the value that foll
 unknown_without_required_gaps = { owner = "ethos" }
 untracked_content_snapshot_drift = { owner = "adapters.repo" }
 work_lane_already_merged_use_retire_landed = { owner = "adapters.mutation" }
+work_lane_authority_malformed = { owner = "adapters.mutation" }
 work_lane_dirty = { owner = "ethos", meaning = "The work lane's tree holds uncommitted change." }
 work_lane_lease_expired = { owner = "ethos", detail = "the value that follows the colon" }
 work_lane_lease_generation_missing = { owner = "adapters.repo", detail = "the value that follows the colon" }

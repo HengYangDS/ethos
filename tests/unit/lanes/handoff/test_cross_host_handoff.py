@@ -6,9 +6,6 @@ import sqlite3
 import subprocess
 from contextlib import closing
 from contextlib import contextmanager
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +28,7 @@ from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import advance_generation
+from tests.support.lifecycle_cases import expire_lease
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import replace_lease
 from tests.support.runtime_scenarios import git_process
@@ -259,16 +257,9 @@ def _assert_source_revoked(
     )
     assert repeated_import["lease"] == imported["lease"]
     database = state_database(destination)
-    expired_at = datetime.now(UTC) - timedelta(seconds=1)
-    # The binding row names the Lease's expiry, so a Lease made to expire early moves both.
+    # The store's own swap moves the Lease's expiry and its binding row together.
     with closing(sqlite3.connect(database)) as connection, connection:
-        connection.execute(
-            "update leases set expires_at = ? where lane_ref = ?", (expired_at.isoformat(), branch)
-        )
-        connection.execute(
-            "update lease_bindings set expires_at = ? where lane_ref = ?",
-            (expired_at.isoformat(), branch),
-        )
+        expire_lease(connection, branch)
     resumed_import = import_cross_host_handoff(request)
     assert resumed_import["verdict"] == "pass"
     assert resumed_import["lease"]["generation"] == first_generation + 1

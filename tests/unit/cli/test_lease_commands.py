@@ -38,7 +38,13 @@ def _owner(
     planned = {"verdict": "pass", "state": "planned", "branch": "work/example", "lease": {}}
 
     def owner(*args: object, **kwargs: object) -> dict[str, object]:
-        calls.append({"root": kwargs.get("root"), "request": kwargs.get("request", *args)})
+        calls.append(
+            {
+                "root": kwargs.get("root"),
+                "request": kwargs.get("request", *args),
+                "authorize": kwargs.get("authorize"),
+            }
+        )
         return report or planned | {"required_gaps": []}
 
     monkeypatch.setattr(lease, name, owner)
@@ -65,6 +71,8 @@ def test_a_lease_preview_binds_its_coordinates_and_names_its_exact_apply(
 
     request = calls[0]["request"]
     assert (calls[0]["root"], request.operation, request.apply) == (tmp_path, operation, False)
+    # Only a rebind's owner decides on the holder's authorization, and a preview never grants it.
+    assert calls[0]["authorize"] is (False if operation == "rebind" else None)
     assert {name: getattr(request, name) for name in LEASE} == LEASE
     apply = (
         f"ethos lane lease {operation} --generation 3 --expires-at 2026-08-10T00:00:00+00:00"
@@ -76,6 +84,27 @@ def test_a_lease_preview_binds_its_coordinates_and_names_its_exact_apply(
         "planned",
         apply,
     )
+
+
+@pytest.mark.parametrize(
+    ("operation", "owner", "given", "authorize"),
+    [
+        ("renew", "execute_lease_operation", LEASE | {"apply": True}, None),
+        ("rebind", "execute_lease_rebind", LEASE | {"apply": True, "authorize": True}, True),
+        ("rebind", "execute_lease_rebind", LEASE | {"apply": True}, False),
+    ],
+    ids=["renew", "authorized-rebind", "unauthorized-rebind"],
+)
+def test_an_apply_hands_its_owner_the_authorization_it_names(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, operation, owner, given, authorize
+) -> None:
+    """An apply carries its coordinates unchanged, and a rebind its authorization as given."""
+    calls = _owner(monkeypatch, owner)
+    result = invoke(f"lane lease {operation}", tmp_path, given | {"branch": "work/example"})
+
+    recorded = calls[0]
+    assert (recorded["request"].apply, recorded["authorize"]) == (True, authorize)
+    assert (result.command, result.state) == (f"lane lease {operation}", "planned")
 
 
 def test_an_apply_without_every_coordinate_refuses_before_any_effect(
@@ -143,7 +172,7 @@ def test_a_takeover_loads_the_attestation_that_authorizes_it(
 def test_a_takeover_whose_authorization_cannot_be_read_names_the_errno_not_the_path(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The refusal names the authorization and its errno; no result prints the path it read."""
+    """The refusal names the authorization, its errno and its exception; never the path read."""
     calls = _owner(monkeypatch, "execute_lease_takeover")
     missing = tmp_path / "absent-authorization.json"
     source = {"source_holder_ref": SOURCE_HOLDER, "source_state": "source_lost"}
@@ -158,6 +187,7 @@ def test_a_takeover_whose_authorization_cannot_be_read_names_the_errno_not_the_p
         {
             "kind": "authorization_unreadable",
             "message": "lease_takeover_authorization_unaccepted:ENOENT",
+            "error": "FileNotFoundError",
         }
     ]
     assert missing.as_posix() not in str(result.to_dict())

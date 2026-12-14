@@ -213,31 +213,40 @@ def holder_ref(lane: dict[str, object]) -> str:
 
 def holder_gaps(lane: dict[str, object]) -> list[str]:
     branch = str(lane.get("branch") or "")
-    if lane.get("lease_state") == "unknown":
+    if not lane:
+        # No lane was observed to retire, so there is no authority here to retire it.
+        return ["foreign_work_lane_retire_authority_required"]
+    if lane.get("lease_state") not in {"valid", "expired", "missing"}:
+        # Only a Lease the store reports missing may skip the holder comparison. Any other state
+        # this release does not recognise, an unknown observation included, is refused outright
+        # rather than admitted on a comparison that never ran.
         return [f"work_lane_lease_unknown:{branch}"]
     actor = process_actor()
     if not actor:
         return [f"invocation_actor_missing:{branch}"]
     lease = cast("dict[str, object]", lane.get("lease") or {})
-    if lane.get("lease_state") not in {"valid", "expired"}:
+    if lane.get("lease_state") == "missing":
         # A missing Lease records no generation whose binding could be compared, so the caller
         # is held to the ref it declares and that ref to its own session (design D3). A record
-        # that still names another holder stays that holder's, and an identity this process
-        # cannot read is a refusal with its registered code, never an exception at the boundary.
+        # that still names another holder stays that holder's: not this caller's retirement.
         holder = str(lease.get("holder_ref") or "")
-        if not lane or (holder and holder != actor):
-            # No lane was observed to retire, or the one it names belongs to another holder:
-            # neither is this caller's retirement to perform.
+        if holder and holder != actor:
             return ["foreign_work_lane_retire_authority_required"]
-        try:
-            return list(self_identity_gaps(actor, branch))
-        except OSError, RuntimeError, ValueError:
-            return [f"lease_identity_unavailable:{branch}"]
+        return _missing_identity_gaps(actor, branch)
     identity_gaps = lease_holder_gaps(lease, branch=branch, actor=actor)
     # A label that names another holder is a foreign lane, its holder's to hand off; every other
     # identity gap keeps its own code, whose step is the rebind or the takeover.
     foreign = any(gap.startswith("lease_holder_mismatch:") for gap in identity_gaps)
     return ["foreign_work_lane_retire_authority_required"] if foreign else list(identity_gaps)
+
+
+def _missing_identity_gaps(actor: str, branch: str) -> list[str]:
+    # An identity this process cannot read is a refusal with its registered code, never an
+    # exception at the boundary.
+    try:
+        return list(self_identity_gaps(actor, branch))
+    except OSError:
+        return [f"lease_identity_unavailable:{branch}"]
 
 
 def effect_gaps(

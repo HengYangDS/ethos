@@ -56,7 +56,6 @@ _PS_LINE = re.compile(
 _LINUX_PROCESS = re.compile(r"^[0-9]+$")
 # The Linux process table; a test points it at a table of its own.
 _PROC = pathlib.Path("/proc")
-_PATH = "PATH"
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,7 +181,11 @@ def identity_basis(
     decision states that nothing about the caller was observed instead of treating the caller's
     own label as an observation.
     """
-    identity = holder_identity(process_id, lineage=lineage)
+    return identity_basis_of(holder_identity(process_id, lineage=lineage))
+
+
+def identity_basis_of(identity: HolderIdentity) -> str:
+    """Return how one already-observed identity is known, so basis and decision share a read."""
     if identity.derived:
         return DERIVED
     return UNAVAILABLE if identity.unavailable else DECLARED
@@ -428,18 +431,7 @@ def _process_entry(pid: int) -> ProcessEntry | None:
 
 
 def _darwin_entry(pid: int) -> ProcessEntry | None:
-    command = ("ps", "-o", "lstart=,ucomm=", "-p", str(pid))
-    try:
-        completed = subprocess.run(
-            command,
-            env=_PS_ENVIRONMENT,
-            capture_output=True,
-            check=False,
-            timeout=seconds("probe"),
-        )
-    except OSError, subprocess.SubprocessError:
-        return None
-    text = completed.stdout.decode(errors="replace").strip()
+    text = _ps(("ps", "-o", "lstart=,ucomm=", "-p", str(pid))).strip()
     match = _PS_ENTRY.match(text)
     if not match:
         return None
@@ -507,14 +499,24 @@ def _darwin_lineage() -> Mapping[int, ProcessEntry]:
 def _darwin_markers(entry: ProcessEntry) -> dict[str, str] | None:
     """Read one runtime ancestor's own command line and environment, and keep its marker.
 
-    A live process always prints its command line, so no output means the read failed (the
-    process exited, `ps` timed out or could not run): none, not an empty set of markers. So does
-    the accounting name alone in parentheses, which `ps` prints when it may not read the
-    process's arguments and environment.
+    `ps eww` prints the arguments before the environment and joins both with spaces, so an
+    argument that spells the assignment cannot be told from the environment's own value. The
+    arguments are read once more on their own; when they spell it, the environment's value is
+    unknowable and the identity is unavailable rather than taken from a prompt. A live process
+    always prints its command line, so no output means the read failed (the process exited, `ps`
+    timed out or could not run): none, not an empty set of markers. So does the accounting name
+    alone in parentheses, which `ps` prints when it may not read arguments and environment.
     """
+    variable = SESSION_MARKERS[entry.name]
+    prefix = f"{variable}="
     command = _ps(("ps", "eww", "-o", "command=", "-p", str(entry.pid))).strip()
     unread = not command or (command.startswith("(") and command.endswith(")"))
-    return None if unread else _markers(command, entry.name)
+    if unread:
+        return None
+    arguments = _ps(("ps", "-o", "command=", "-p", str(entry.pid))).strip()
+    if any(token.startswith(prefix) for token in arguments.split()):
+        return None
+    return _markers(command, entry.name)
 
 
 def _parse_darwin(text: str) -> Mapping[int, ProcessEntry]:

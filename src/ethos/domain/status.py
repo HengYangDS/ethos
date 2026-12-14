@@ -15,7 +15,6 @@ from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import tracked_paths
 from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
-from ethos.adapters.repo.git_attributes import is_repository_top
 from ethos.repository.paradigm.report import repository_paradigm_report
 
 if TYPE_CHECKING:
@@ -82,14 +81,7 @@ def audit_for_root(
     tracked = tracked_paths(root)
     inputs = paradigm_inputs(root, tracked)
     documents = tuple(git_files(root, "*.md"))
-    # The docs-registry gate reads the marks only at the repository's top level: below it the
-    # bound read misses an uncommitted `.gitattributes` above the subdirectory and resolves the
-    # names it is given from the head's tree top, so its marks can be missing or name another
-    # path. Read them under the same condition, so the gate and this report share one rule for
-    # the marks; a nested root keeps the ceiling applied, as it did before the marks were read.
-    received_documents = (
-        bound_received_paths(root, documents) if is_repository_top(root) else frozenset()
-    )
+    received_documents = bound_received_paths(root, documents)
     return repository_audit_module.governance_audit(
         root,
         openspec=openspec,

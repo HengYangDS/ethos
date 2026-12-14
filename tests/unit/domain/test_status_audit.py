@@ -6,10 +6,12 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.domain.status as status
+from ethos.adapters.repo.git_attributes import worktree_received_paths
 from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_paradigm_toolchain
@@ -238,13 +240,15 @@ def _isolate_audit(monkeypatch: pytest.MonkeyPatch, captured: dict[str, object])
 def test_common_audit_reads_bound_marks_only_at_the_repository_top_level(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A nested root reads no marks, as the gate reads none there, and keeps the ceiling."""
+    """A nested root reads no marks through the real reader, as the gate reads none there."""
     repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "big.md linguist-generated\n", "rule")
     nested = repo / "docs"
     nested.mkdir()
     captured: dict[str, object] = {}
     _isolate_audit(monkeypatch, captured)
-    monkeypatch.setattr(status, "bound_received_paths", lambda _root, _paths: frozenset({"big.md"}))
+    # The unguarded read from below the top does mark the name, so the empty set is the guard's.
+    assert worktree_received_paths(nested, ("big.md",)) == {"big.md"}
     status.audit_for_root(nested)
     assert captured["received_documents"] == frozenset()
     assert captured["tracked_documents"] == ("big.md",)

@@ -37,3 +37,11 @@
   the repository's Python 3.14 admits the parentheses-free form (PEP 758), and the module imports
   there. Verify: the touched test files pass under `.config/checks/pytest/pytest.toml`, and ruff
   check and format pass under `.config/checks/ruff/ruff.toml`.
+- [x] 4.2 Answer the four findings of the model review of `fea8a7863..ce98c952b`: the top-level
+  predicate reuses `repository_root` instead of repeating the rev-parse and resolve pair, the two
+  in-process entry tests share the console's new `resolved_root_bound` scope instead of the private
+  ContextVar, the entry test with a given root builds that root with the shared repository builder,
+  and a real repository proves the length exemption end to end (a registered page over the ceiling
+  blocks unmarked and drops that gap once the worktree marks it generated). Verify: the three test
+  files pass under `.config/checks/pytest/pytest.toml`; ruff check and format pass under
+  `.config/checks/ruff/ruff.toml`.

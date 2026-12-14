@@ -9,11 +9,11 @@ import ethos.adapters.repo.git_attributes as git_attributes
 from ethos.adapters.repo.git_attributes import binary_content_paths
 from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
+from ethos.adapters.repo.git_attributes import is_repository_top
 from ethos.adapters.repo.git_attributes import received_paths
 from ethos.adapters.repo.git_attributes import worktree_received_paths
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
-from tests.support.subprocesses import refusing_git
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -108,17 +108,29 @@ def test_attribute_observations_conclude_nothing_when_git_refuses(
     assert (refusal.value.returncode, refusal.value.stderr) == (128, b"fatal: not a git repository")
 
 
-def test_bound_received_paths_receive_nothing_when_the_bound_reader_refuses(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "error",
+    [
+        subprocess.CalledProcessError(128, ("git",)),
+        ValueError("git cannot start"),
+        OSError("git cannot be read"),
+    ],
+    ids=["refused", "cannot-start", "unreadable"],
+)
+def test_bound_received_paths_receive_nothing_when_the_observation_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: BaseException
 ) -> None:
-    """A refusal leaves the ceiling applied, where the authored selection keeps Git's error."""
+    """Any failure of the observation leaves the ceiling applied; the authored read keeps it."""
     repo = init_git_repo(tmp_path / "repo")
     (repo / ".gitattributes").write_text("docs/guide.md linguist-generated\n", encoding="utf-8")
     git(repo, "add", "--", ".gitattributes")
 
-    monkeypatch.setattr(git_attributes, "run_git", refusing_git)
+    def refuse(*_args, **_options):
+        raise error
+
+    monkeypatch.setattr(git_attributes, "run_git", refuse)
     assert bound_received_paths(repo, ("docs/guide.md",)) == frozenset()
-    with pytest.raises(subprocess.CalledProcessError):
+    with pytest.raises(type(error)):
         worktree_received_paths(repo, ("docs/guide.md",))
 
 
@@ -126,3 +138,15 @@ def test_bound_received_paths_judge_every_name_outside_a_repository(tmp_path: Pa
     """Outside a worktree there is no tree to bind, and the pre-change result is kept."""
     assert bound_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()
     assert worktree_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()
+
+
+def test_is_repository_top_names_only_the_worktree_root(tmp_path: Path) -> None:
+    """The worktree top is a top level; a subdirectory and a plain directory are not."""
+    repo = init_git_repo(tmp_path / "repo")
+    assert is_repository_top(repo)
+    nested = repo / "docs"
+    nested.mkdir()
+    assert not is_repository_top(nested)
+    outside = tmp_path / "plain"
+    outside.mkdir()
+    assert not is_repository_top(outside)

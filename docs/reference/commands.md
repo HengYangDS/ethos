@@ -7,8 +7,8 @@ relations: {}
 
 # Command Reference
 
-Purpose: list every ETHOS command with its arguments and options, the hidden `hook`, `lane` and
-`release` groups included.
+Purpose: list every ETHOS command with its arguments and options, the groups a help listing
+hides included.
 `python -m ethos.surface.cli.reference` writes this page from the command catalog.
 Change the catalog, not the page.
 The [Command Plane](command-plane.md) explains what the commands mean.

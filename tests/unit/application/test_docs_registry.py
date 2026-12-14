@@ -12,6 +12,8 @@ from tests.support.governed_repository import init_git_repo
 if TYPE_CHECKING:
     from pathlib import Path
 
+    import pytest
+
 _CEILING = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
 _PAGE = "docs/reference/page.md"
 
@@ -45,3 +47,22 @@ def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_ma
     assert isinstance(gaps, list)
 
     assert any(gap.startswith(f"docs_length_exceeded:{_PAGE}:") for gap in gaps)
+
+
+def test_docs_registry_asks_for_no_tracked_list_or_marks_below_the_top(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The seam gets neither a tracked list nor marks below the top, so no name can be marked."""
+    repo = init_git_repo(tmp_path / "repo")
+    nested = repo / "docs"
+    nested.mkdir()
+    captured: dict[str, object] = {}
+
+    def health(_root: Path, **kwargs: object) -> dict[str, object]:
+        captured.update(kwargs)
+        return {"verdict": "pass", "required_gaps": []}
+
+    monkeypatch.setattr(docs_registry, "docs_health_report", health)
+    assert docs_registry.docs_registry_report(nested) == {"verdict": "pass", "required_gaps": []}
+    assert captured["tracked_documents"] is None
+    assert captured["received_paths"] == frozenset()

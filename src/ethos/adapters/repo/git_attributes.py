@@ -107,14 +107,19 @@ def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     The marks are read only under the condition `is_repository_top` states, and the check lives
     here because this is where both reports read marks: a caller below the repository top gets no
     mark, so no caller has to remember the condition and a mark earned at the top never exempts a
-    page in a subdirectory. Any failure of this observation, the top-level check included, leaves
-    every name judged, the result before the marks were read, so a report that gains the marks
-    gains no new refusal (DR-0035): Git's refusal, a staging guard's `ValueError` and a filesystem
-    `OSError` all fall back to the empty set. `worktree_received_paths` keeps Git's own error for
-    the authored selection, which means to surface it.
+    page in a subdirectory. The condition is a question with two honest answers, so a Git that
+    cannot answer keeps it raised, as `is_repository_top` documents and as `audit_for_root` got
+    when it asked bare: "not the top" and "could not tell" must not become one answer. Reading
+    the marks is the observation that may fall back, because a failed read leaves every name
+    judged, the result before the marks were read, so a report that gains the marks gains no new
+    refusal (DR-0035): Git's refusal, a staging guard's `ValueError` and a filesystem `OSError`
+    all fall back to the empty set. `worktree_received_paths` keeps Git's own error for the
+    authored selection, which means to surface it.
     """
+    if not is_repository_top(root):
+        return frozenset()
     try:
-        return worktree_received_paths(root, paths) if is_repository_top(root) else frozenset()
+        return worktree_received_paths(root, paths)
     except OSError, ValueError, subprocess.SubprocessError:
         return frozenset()
 

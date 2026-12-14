@@ -3,15 +3,19 @@ subject: ethos:decision:product-budget-step-85
 role: decision
 state: canonical
 decision_id: DR-0025
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-12
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0020
   updated_by: DR-0036
+  superseded_by: DR-0036
 ---
 
 # DR-0025: The Product Ceiling Moves to 85,000 for the Common Rules
+
+> Superseded by [DR-0036](dr-0036-product-budget-step-90.md) on 2026-11-24. This record no longer
+> governs.
 
 Purpose: preserve the necessity review that moved the product ceiling one more 5,000 step, what
 was removed first, and when to look again.

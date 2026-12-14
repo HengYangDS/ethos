@@ -3,14 +3,18 @@ subject: ethos:decision:kept-items-have-a-consumer
 role: decision
 state: canonical
 decision_id: DR-0034
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-21
 relations:
   current_owner: ../../openspec/specs/repository-governance/spec.md
   updated_by: DR-0037
+  superseded_by: DR-0037
 ---
 
 # DR-0034: A Kept Item Has a Consumer and an Exit, and Five Kept Refs Leave
+
+> Superseded by [DR-0037](dr-0037-seven-kept-refs-leave.md) on 2026-11-26. This record no longer
+> governs.
 
 Purpose: preserve the owner's rule for anything kept outside the accepted history, the evidence
 that five kept refs of this repository hold nothing that the accepted history lacks, and which

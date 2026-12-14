@@ -3,15 +3,19 @@ subject: ethos:decision:test-budget-step-115
 role: decision
 state: canonical
 decision_id: DR-0033
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-17
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0028
   updated_by: DR-0039
+  superseded_by: DR-0039
 ---
 
 # DR-0033: The Test Ceiling Moves to 115,000 for the Built Slices That Wait
+
+> Superseded by [DR-0039](dr-0039-test-budget-step-120.md) on 2026-12-03. This record no longer
+> governs.
 
 Purpose: preserve the review that DR-0028's revisit point required, what was removed first, why the
 test ceiling moved one more 5,000 step, and when to look again.

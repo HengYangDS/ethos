@@ -62,6 +62,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   of the worktree marks `linguist-generated` or `linguist-vendored`; a mark in the Git directory's
   own attributes lifts nothing. The registry still reads such a page's metadata, title, command
   examples and links, and still reports it when it cannot be read.
+- The release publication runs in a protected environment. Its model job declares the `release`
+  environment, whose only reviewer is the repository owner and whose branch policy admits `main`
+  alone, and the repository enables immutable releases: a published release's tag and assets no
+  longer change, and a publication waits for the owner's approval before it starts. The
+  `release-provenance` row's other parts are unchanged, and no governed repository's pipeline
+  changes.
 - A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a
   fenced code block that follows a paragraph, and the list rule of `markdown-lint` and
   `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails

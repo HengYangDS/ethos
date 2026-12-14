@@ -3,15 +3,19 @@ subject: ethos:decision:test-budget-step-120
 role: decision
 state: canonical
 decision_id: DR-0039
-decision_status: accepted
+decision_status: superseded
 date: 2026-12-03
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0033
   updated_by: DR-0043
+  superseded_by: DR-0043
 ---
 
 # DR-0039: The Test Ceiling Moves to 120,000 for the Lanes and Rows That Wait
+
+> Superseded by [DR-0043](dr-0043-test-budget-step-125.md) on 2026-12-13. This record no longer
+> governs.
 
 Purpose: preserve the review that DR-0033's revisit point required, what was removed first, why the
 test ceiling moved one more 5,000 step, and when to look again.

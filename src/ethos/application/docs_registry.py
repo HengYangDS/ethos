@@ -5,8 +5,8 @@ from pathlib import Path
 
 from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import git_files
-from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git_attributes import bound_received_paths
+from ethos.adapters.repo.git_attributes import is_repository_top
 from ethos.contracts.operations.catalog import GROUPS
 from ethos.contracts.operations.catalog import command_path
 from ethos.repository.registry.docs.health import docs_health_report
@@ -34,12 +34,7 @@ def _unknown_command(tokens: list[str]) -> str:
 
 def docs_registry_report(root: Path) -> dict[str, object]:
     """Validate docs metadata, and their command examples against the catalog's paths."""
-    repository = git_stdout(root, "rev-parse", "--show-toplevel")
-    tracked = (
-        tuple(git_files(root, "*.md"))
-        if repository and Path(repository).resolve() == root.resolve()
-        else None
-    )
+    tracked = tuple(git_files(root, "*.md")) if is_repository_top(root) else None
     return docs_health_report(
         root,
         command_validator=_unknown_command,

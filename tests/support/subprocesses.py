@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import NoReturn
 
 from ethos.repository.paradigm.parameters import seconds
 
@@ -25,7 +26,7 @@ def completed(
     return subprocess.CompletedProcess([command], returncode, stdout, stderr)
 
 
-def refusing_git(*_args, **_options) -> frozenset[str]:
+def refusing_git(*_args, **_options) -> NoReturn:
     """Raise what Git raises when it refuses a read, as both bound readers see it."""
     raise subprocess.CalledProcessError(128, ("git",), b"", b"fatal: refused")
 

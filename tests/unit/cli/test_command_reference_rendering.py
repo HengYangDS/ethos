@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import runpy
-import subprocess
 import sys
+import tomllib
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ethos.application.console import _RESOLVED_ROOT
 from ethos.surface.cli.reference import PAGE
 from ethos.surface.cli.reference import WRITER
 from ethos.surface.cli.reference import main
 from ethos.surface.cli.reference import render
+from tests.support.governed_repository import init_git_repo
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
@@ -46,27 +49,48 @@ def test_the_module_entry_writes_the_page_under_its_root(
     (tmp_path / PAGE).parent.mkdir(parents=True)
     monkeypatch.setattr(sys, "argv", ["ethos", str(tmp_path)])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
-    runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    saved = _RESOLVED_ROOT.get()
+    try:
+        runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    finally:
+        # The entry resolves a root for the console's later readers; a test that runs it in
+        # process must not leave a temporary root behind for them.
+        _RESOLVED_ROOT.set(saved)
     assert (tmp_path / PAGE).is_file()
 
 
+def _repository_width() -> int:
+    """Return the prose width the repository's own Markdown formatter configures."""
+    config = tomllib.loads(
+        (ROOT / ".config/checks/prettier/prettier.toml").read_text(encoding="utf-8")
+    )
+    return int(config["printWidth"])
+
+
 def test_the_written_head_wraps_at_the_repository_width() -> None:
-    """The hand-written prose keeps the configured 100-column wrap beside the rendered body."""
+    """The hand-written prose keeps the configured wrap beside the rendered body."""
     head = render().split("\n## ", 1)[0]
-    assert max(len(line) for line in head.splitlines()) <= 100
+    lines = head.splitlines()
+    assert max(len(line) for line in lines) <= _repository_width()
+    purpose = next(index for index, line in enumerate(lines) if line.startswith("Purpose:"))
+    wrapped = not lines[purpose].endswith(("included.", "options,"))
+    assert wrapped, "the purpose sentence does not wrap"
 
 
 def test_the_module_entry_with_no_argument_writes_at_the_worktree_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A writer run from a subdirectory writes the page at the worktree root, not beneath it."""
-    root = tmp_path / "repo"
+    root = init_git_repo(tmp_path / "repo")
     (root / PAGE).parent.mkdir(parents=True)
     (root / "docs" / "nested").mkdir()
-    subprocess.run(["git", "init", "--quiet", str(root)], check=True)
     monkeypatch.chdir(root / "docs" / "nested")
     monkeypatch.setattr(sys, "argv", ["ethos"])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
-    runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    saved = _RESOLVED_ROOT.get()
+    try:
+        runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    finally:
+        _RESOLVED_ROOT.set(saved)
     assert (root / PAGE).is_file()
     assert not (root / "docs" / "nested" / PAGE).exists()

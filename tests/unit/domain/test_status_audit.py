@@ -250,7 +250,8 @@ def test_common_audit_reads_bound_marks_only_at_the_repository_top_level(
     root.mkdir()
     captured: dict[str, object] = {}
     _isolate_audit(monkeypatch, captured)
-    monkeypatch.setattr(status, "git_stdout", lambda _root, *_args: str(tmp_path))
+    top = "ethos.adapters.repo.git_attributes.git_stdout"
+    monkeypatch.setattr(top, lambda _root, *_args: str(tmp_path))
     monkeypatch.setattr(status, "bound_received_paths", lambda _root, _paths: frozenset({"big.md"}))
     status.audit_for_root(root)
     assert captured["received_documents"] == frozenset()
@@ -265,9 +266,26 @@ def test_common_audit_keeps_its_reports_when_the_bound_reader_refuses(
     root.mkdir()
     captured: dict[str, object] = {}
     _isolate_audit(monkeypatch, captured)
-    monkeypatch.setattr(status, "git_stdout", lambda _root, *_args: str(root))
+    top = "ethos.adapters.repo.git_attributes.git_stdout"
+    monkeypatch.setattr(top, lambda _root, *_args: str(root))
 
     monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing_git)
     assert status.audit_for_root(root) == {"verdict": "pass"}
     assert captured["received_documents"] == frozenset()
     assert captured["tracked_documents"] == ("big.md",)
+
+
+def test_common_audit_passes_the_bound_marks_of_a_top_level_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """At the top level the marks reach the audit, so a generated page keeps its exemption."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    captured: dict[str, object] = {}
+    _isolate_audit(monkeypatch, captured)
+    top = "ethos.adapters.repo.git_attributes.git_stdout"
+    monkeypatch.setattr(top, lambda _root, *_args: str(root))
+    marks = frozenset({"big.md"})
+    monkeypatch.setattr(status, "bound_received_paths", lambda _root, _paths: marks)
+    assert status.audit_for_root(root) == {"verdict": "pass"}
+    assert captured["received_documents"] == marks

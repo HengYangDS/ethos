@@ -120,3 +120,9 @@ def test_bound_received_paths_receive_nothing_when_the_bound_reader_refuses(
     assert bound_received_paths(repo, ("docs/guide.md",)) == frozenset()
     with pytest.raises(subprocess.CalledProcessError):
         worktree_received_paths(repo, ("docs/guide.md",))
+
+
+def test_bound_received_paths_judge_every_name_outside_a_repository(tmp_path: Path) -> None:
+    """Outside a worktree there is no tree to bind, and the pre-change result is kept."""
+    assert bound_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()
+    assert worktree_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()

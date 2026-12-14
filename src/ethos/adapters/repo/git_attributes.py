@@ -3,17 +3,18 @@
 import itertools
 import os
 import subprocess
+from pathlib import Path
 from pathlib import PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import current_tracked_head
+from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from pathlib import Path
 
 _RECEIVED_ATTRIBUTES = (b"linguist-vendored", b"linguist-generated")
 _ATTRIBUTE_FILES = (":(glob)**/.gitattributes",)
@@ -75,13 +76,26 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
         return _marked(observed)
 
 
+def is_repository_top(root: Path) -> bool:
+    """Return whether `root` is itself the Git worktree's top level.
+
+    Below it Git lists names relative to the subdirectory while the bound readers resolve marks
+    against the head's tree, so a mark read there may name a different path. The status report
+    and the docs-registry gate both read marks under this one condition, so the two cannot
+    disagree for one tree.
+    """
+    top = git_stdout(root, "rev-parse", "--show-toplevel")
+    return bool(top) and Path(top).resolve() == root.resolve()
+
+
 def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     """Return the worktree-bound marks, or nothing when Git refuses to read them.
 
-    The status and docs-registry reports read their marks here. A refusal leaves every name
-    judged, the result before the marks were read, so a report that gains the marks gains no
-    new refusal (DR-0035); `worktree_received_paths` keeps Git's own error for the authored
-    selection, which means to surface it.
+    The status and docs-registry reports read their marks here. Any failure of this observation
+    leaves every name judged, the result before the marks were read, so a report that gains the
+    marks gains no new refusal (DR-0035): Git's refusal, a staging guard's `ValueError` and a
+    filesystem `OSError` all fall back to the empty set. `worktree_received_paths` keeps Git's
+    own error for the authored selection, which means to surface it.
     """
     try:
         return worktree_received_paths(root, paths)

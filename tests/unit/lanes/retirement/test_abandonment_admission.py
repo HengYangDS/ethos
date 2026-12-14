@@ -65,7 +65,7 @@ def test_reviewed_retirement_uses_current_coordination_not_historical_ownership(
             lease=exact_lease(
                 branch="work/abandon",
                 holder_ref="agent:test:case:former",
-                ttl_seconds=-1 if lease_state == "expired" else 86_400,
+                ttl_seconds=86_400,
             ),
         )
     monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:cleanup")
@@ -105,8 +105,6 @@ def test_reviewed_retirement_uses_current_coordination_not_historical_ownership(
         request = operation.load_operation(repo, receipt["path"], receipt["sha256"])
         assert request.lease_state == lease_state
         if reacquired:
-            if lease_state == "expired":
-                operation.revoke_operation_lease(repo, request)
             acquire_lease(
                 state_database(repo),
                 lease=exact_lease(branch="work/abandon", holder_ref="agent:test:case:new-owner"),

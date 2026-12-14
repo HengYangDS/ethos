@@ -331,6 +331,17 @@ def test_a_renew_without_an_observed_session_keeps_the_generations_binding(
     assert renewed["lease"]["holder_binding"] == BINDING.model_dump(mode="json")
 
 
+def test_record_binding_refuses_a_mint_the_store_does_not_hold(lease_context) -> None:
+    """A binding names a generation the store holds; a mint it does not hold is no absence."""
+    _root, database, _acquired = lease_context
+    with closing(sqlite3.connect(database)) as connection, connection:
+        lease = lease_projection.observe_lease_from_connection(connection, "work/example").lease
+        assert lease is not None
+        connection.execute("delete from leases where lane_ref = ?", ("work/example",))
+        with pytest.raises(ValueError, match="lease_generation_stale:work/example"):
+            record_binding(connection, lease, BINDING)
+
+
 @pytest.mark.parametrize(
     ("rewrite", "value"),
     [

@@ -336,12 +336,14 @@ def _identity_step(
         return _foreign_actor_step(repo, gaps, authority)
     path = str(authority.get("path") or "")
     branch = str(authority.get("branch") or "")
+    observed = authority.get("lease")
+    lease = cast("dict[str, object]", observed) if isinstance(observed, dict) else {}
     step = (
         identity_step(
             gaps,
             root=Path(path) if path else None,
             branch=branch,
-            lease=cast("dict[str, object]", authority.get("lease") or {}),
+            lease=lease,
             actor=process_actor(),
         )
         if path and branch

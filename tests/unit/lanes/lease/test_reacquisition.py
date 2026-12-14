@@ -73,6 +73,22 @@ def test_reacquire_records_the_minted_binding(tmp_path, monkeypatch):
     assert refused["next_action"] == TAKEOVER_STEP
 
 
+def test_reacquire_recognizes_the_same_session_under_a_new_process(tmp_path, monkeypatch):
+    """A restarted session reacquires its own generation: the pid and start are not identity."""
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: BINDING)
+    planned = _reacquire(repo, target)
+    _reacquire(repo, target, **_reacquire_arguments(planned))
+    restarted = BINDING.model_copy(
+        update={"control_pid": 5252, "control_started_at": "Fri Dec 12 01:02:03 2026"}
+    )
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda: restarted)
+    recognized = _reacquire(repo, target, **_reacquire_arguments(planned))
+    assert recognized["state"] == "recognized"
+    assert recognized["lease"]["holder_ref"] == TARGET
+
+
 def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path, monkeypatch):
     repo, target = _unleased_dirty_lane(tmp_path)
     gap = f"lease_holder_ref_contradicts_derived_identity:{TARGET}"

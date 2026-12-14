@@ -3,9 +3,6 @@
 import shlex
 import sqlite3
 from contextlib import closing
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
@@ -25,6 +22,7 @@ from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import init_git_repo
 from tests.support.lane_scenarios import leased_worktree
+from tests.support.lifecycle_cases import expire_lease
 from tests.support.lifecycle_cases import observe_session
 
 if TYPE_CHECKING:
@@ -135,17 +133,9 @@ def test_an_expired_lease_is_refused_first_on_every_write_surface(
     """Expiry is decided before any other gap; a surface that lost it lets the write through."""
     monkeypatch.setenv("ETHOS_ACTOR", _HOLDER)
     lane = leased_worktree(init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature")
-    expired_at = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
-    # The binding row names the Lease's expiry, so a Lease made to expire early moves both.
+    # The binding row names the Lease's expiry, and the store's own swap moves both together.
     with closing(sqlite3.connect(state_database(lane))) as connection, connection:
-        connection.execute(
-            "update leases set expires_at = ? where lane_ref = ?",
-            (expired_at, "work/feature"),
-        )
-        connection.execute(
-            "update lease_bindings set expires_at = ? where lane_ref = ?",
-            (expired_at, "work/feature"),
-        )
+        expire_lease(connection, "work/feature")
     path = "README.md"
     editor_root = lane.resolve().as_posix()
     path_arguments = (path, "--editor-root", editor_root, "--require-editor-root", "--json")
@@ -179,6 +169,19 @@ def test_a_foreign_lease_without_its_coordinates_continues_to_lane_status(
     assert authority.reason == "lease_holder_mismatch:work/feature"
     status = f"ethos lane status --root {tmp_path.resolve().as_posix()} --json"
     assert authority.recovery(tmp_path) == (status, False)
+
+
+def test_a_foreign_unidentified_lease_carries_both_gaps(tmp_path: Path) -> None:
+    """A refusal names the holder and the missing generation, not the holder alone."""
+    lease: dict[str, object] = {"lease_state": "valid", "holder_ref": _HOLDER, "generation": 0}
+    lease |= {"expires_at": "2099-01-01T00:00:00Z"}
+    authority = resolve_current_authority(
+        root=tmp_path, branch="work/feature", lease=lease, actor="agent:a:b:c", current_head=""
+    )
+
+    assert authority.reason == "lease_holder_mismatch:work/feature"
+    assert "lease_holder_mismatch:work/feature" in authority.gaps
+    assert "lease_generation_missing:work/feature" in authority.gaps
 
 
 def test_a_foreign_lease_names_the_generation_that_its_read_model_reads(tmp_path: Path) -> None:

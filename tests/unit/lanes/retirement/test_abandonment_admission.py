@@ -140,7 +140,7 @@ def test_reviewed_retirement_uses_current_coordination_not_historical_ownership(
 
 def test_an_expired_lease_is_decided_by_its_holder(divergent_lane, monkeypatch):
     """An expired Lease admits only the label it names, as the Change decides every lane write."""
-    repo, lane = divergent_lane
+    repo, _lane = divergent_lane
     initial = derive_abandonment(repo)["receipt"]
     operation.revoke_operation_lease(
         repo, operation.load_operation(repo, initial["path"], initial["sha256"])
@@ -178,7 +178,7 @@ def test_an_expired_lease_is_decided_by_its_holder(divergent_lane, monkeypatch):
 
 def test_an_expired_receipt_is_refused_once_a_new_generation_acquires(divergent_lane, monkeypatch):
     """A receipt derived under an expired Lease cannot delete the lane a newer generation owns."""
-    repo, lane = divergent_lane
+    repo, _lane = divergent_lane
     initial = derive_abandonment(repo)["receipt"]
     operation.revoke_operation_lease(
         repo, operation.load_operation(repo, initial["path"], initial["sha256"])

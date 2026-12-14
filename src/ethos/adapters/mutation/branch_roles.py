@@ -10,7 +10,6 @@ checks before it moves a ref.
 """
 
 import shlex
-import sqlite3
 from dataclasses import asdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,7 +42,6 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import declared_role_names
 from ethos.contracts.coordination import LeaseOperationRequest
-from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import GitEffect
@@ -199,32 +197,18 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
             expires_at=row.expires_at,
             apply=True,
         )
-        try:
-            database = state_database(root)
-        except OSError as error:
-            raise ValueError("state_store_unreadable") from error
         migrated = migrate_lease(
-            database,
+            state_database(root),
             request=request,
             target=target,
             recheck=lambda: _require_topic_binding(root, source, target, head),
         )
-    except (OSError, TypeError, ValueError, sqlite3.Error) as error:
+    except (OSError, TypeError, ValueError) as error:
         if apply and selected is not None:
             source, target, head, _plan = selected
             if not ref_head(root, source) and ref_head(root, target) == head:
                 report.update(state="partial_transition", applied=True)
-        # A store that cannot be read or written names one registered code, never its own
-        # message, which may carry a path. An OSError from another step of the rename (a Git or
-        # worktree call) is no store failure: it names its own code and its errno.
-        gaps = (
-            ["state_store_unreadable"]
-            if isinstance(error, sqlite3.Error)
-            else [os_error_gap("legacy_role_rename_effect_unreadable", error)]
-            if isinstance(error, OSError)
-            else list(refused_gaps(error))
-        )
-        return {**report, "required_gaps": gaps}
+        return {**report, "required_gaps": list(refused_gaps(error))}
     return {
         **report,
         "verdict": "pass",

@@ -166,18 +166,23 @@ def test_generation_projection_preserves_integer_or_rejects_unknown(value, expec
     assert lease_projection.integer_value(value) == expected
 
 
-@pytest.mark.parametrize("takeover", [False, True], ids=["renew", "takeover"])
+_LOCKED = sqlite3.OperationalError("locked")
+_STALE = ValueError("stale")
+_DIAGNOSTIC = [{"kind": "store_unavailable", "message": "OperationalError"}]
+
+
 @pytest.mark.parametrize(
-    "error",
+    ("takeover", "error", "gaps", "diagnostics"),
     [
-        sqlite3.OperationalError("locked"),
-        PermissionError(13, "Permission denied", "/private/state.sqlite"),
-        ValueError("stale"),
+        (False, _LOCKED, ["lease_store_unavailable:work/example"], _DIAGNOSTIC),
+        (True, _LOCKED, ["lease_takeover_store_unavailable:work/example"], _DIAGNOSTIC),
+        (False, _STALE, ["stale"], None),
+        (True, _STALE, ["stale"], None),
     ],
-    ids=["sqlite", "operating-system", "refusal"],
+    ids=["renew-sqlite", "takeover-sqlite", "renew-refusal", "takeover-refusal"],
 )
 def test_public_lease_storage_failure_preserves_generation(
-    lease_context, monkeypatch, takeover, error
+    lease_context, monkeypatch, takeover, error, gaps, diagnostics
 ):
     root, database, acquired = lease_context
     request = _takeover(acquired) if takeover else _operation(acquired)
@@ -196,26 +201,9 @@ def test_public_lease_storage_failure_preserves_generation(
         if isinstance(request, LeaseTakeoverRequest)
         else lease_operation.execute_lease_operation(root=root, request=request)
     )
-    store_code = (
-        "lease_takeover_store_unavailable:work/example"
-        if takeover
-        else "lease_store_unavailable:work/example"
-    )
-    expected = [store_code] if isinstance(error, (OSError, sqlite3.Error)) else [str(error)]
-    assert (report["verdict"], report["required_gaps"], report["lease"]) == (
-        "block",
-        expected,
-        {},
-    )
-    if isinstance(error, sqlite3.Error):
-        # The refused write names its sqlite condition, never the store's own message.
-        assert report["diagnostics"] == [
-            {"kind": "store_unavailable", "message": "OperationalError"}
-        ]
-    elif isinstance(error, OSError):
-        assert report["diagnostics"] == [{"kind": "store_unavailable", "message": "EACCES"}]
-    else:
-        assert "diagnostics" not in report
+    assert (report["verdict"], report["required_gaps"], report["lease"]) == ("block", gaps, {})
+    # A refused write names its sqlite condition, never the store's own message.
+    assert report.get("diagnostics") == diagnostics
     assert lease_projection.observe_lease(database, "work/example").record() == acquired
     assert read_attestation_set(root) == before
 

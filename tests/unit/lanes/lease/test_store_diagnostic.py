@@ -1,36 +1,29 @@
-"""A store refusal reports its sqlite condition or errno name, never its own message."""
+"""A store refusal reports its sqlite condition, never its own message."""
 
-import errno
 import sqlite3
 from contextlib import closing
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
-    store_unavailable_diagnostic,
-)
+import pytest
+
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_a_store_condition_is_reported_without_the_store_message(tmp_path: Path) -> None:
     database = tmp_path / "state.sqlite"
     with closing(sqlite3.connect(database)) as holder:
         holder.execute("BEGIN IMMEDIATE")
-        with closing(sqlite3.connect(database, timeout=0)) as contender:
-            try:
-                contender.execute("BEGIN IMMEDIATE")
-            except sqlite3.OperationalError as error:
-                assert store_unavailable_diagnostic(error) == {
-                    "kind": "store_unavailable",
-                    "message": "SQLITE_BUSY",
-                }
-            else:
-                raise AssertionError("a held write lock was not refused")
-
-
-def test_an_operating_system_error_is_named_by_its_errno(tmp_path: Path) -> None:
-    error = PermissionError(errno.EACCES, "Permission denied", str(tmp_path / "state.sqlite"))
-    assert store_unavailable_diagnostic(error) == {
+        with (
+            closing(sqlite3.connect(database, timeout=0)) as contender,
+            pytest.raises(sqlite3.OperationalError) as refused,
+        ):
+            contender.execute("BEGIN IMMEDIATE")
+    assert store_unavailable_diagnostic(refused.value) == {
         "kind": "store_unavailable",
-        "message": "EACCES",
+        "message": "SQLITE_BUSY",
     }
 
 

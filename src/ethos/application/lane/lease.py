@@ -150,7 +150,7 @@ _SEMANTIC_GAPS = frozenset(
 )
 
 
-def _parse_cause(error: ValueError) -> str:
+def parse_cause(error: ValueError) -> str:
     """Name a parse refusal by its registered code, by its first shape error, or by its class.
 
     A semantic refusal states its code as its whole message, and that code is what the reader
@@ -183,7 +183,7 @@ def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
         if unreadable:
             cause = os_error_gap("lease_takeover_authorization_unaccepted", error)
         else:
-            cause = _parse_cause(error)
+            cause = parse_cause(error)
         refusal = {
             "verdict": "block",
             "state": "blocked",

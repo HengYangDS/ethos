@@ -132,7 +132,7 @@ def test_public_surfaces_preserve_one_current_authority_recovery(
 def test_an_expired_lease_is_refused_first_on_every_write_surface(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Expiry is decided before any other gap; a surface that lost it would let the write through."""
+    """Expiry is decided before any other gap; a surface that lost it lets the write through."""
     monkeypatch.setenv("ETHOS_ACTOR", _HOLDER)
     lane = leased_worktree(init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature")
     expired_at = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()

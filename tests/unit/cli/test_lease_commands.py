@@ -193,7 +193,7 @@ def test_a_handoff_hands_its_owner_the_exact_request_and_keeps_its_block(
 def test_a_takeover_whose_authorization_cannot_be_parsed_names_its_type_not_its_text(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An unparsable authorization is a refusal whose diagnostic names the failure, not the input."""
+    """An unparsable authorization is refused; its diagnostic names the failure, not the input."""
     calls = _owner(monkeypatch, "execute_lease_takeover")
     written = tmp_path / "authorization.json"
     written.write_text('{"echo": "SECRET-ECHO"}', encoding="utf-8")
@@ -213,17 +213,17 @@ def test_a_takeover_whose_authorization_cannot_be_parsed_names_its_type_not_its_
 
 def test_a_parse_refusal_names_its_registered_code_and_never_an_input_key() -> None:
     """A semantic refusal keeps the code a reader acts on; a shape refusal never echoes a key."""
-    assert lease._parse_cause(ValueError("semantic_json_noncanonical")) == (
+    assert lease.parse_cause(ValueError("semantic_json_noncanonical")) == (
         "semantic_json_noncanonical"
     )
-    assert lease._parse_cause(ValueError("boom")) == "ValueError"
+    assert lease.parse_cause(ValueError("boom")) == "ValueError"
     extra = ValidationError.from_exception_data(
         "Attestation",
         [{"type": "extra_forbidden", "loc": ("SECRET-ECHO",), "input": "SECRET-VALUE"}],
     )
-    assert lease._parse_cause(extra) == "extra_forbidden"
+    assert lease.parse_cause(extra) == "extra_forbidden"
     missing = ValidationError.from_exception_data(
         "Attestation",
         [{"type": "missing", "loc": ("body",), "input": {}}],
     )
-    assert lease._parse_cause(missing) == "missing at body"
+    assert lease.parse_cause(missing) == "missing at body"

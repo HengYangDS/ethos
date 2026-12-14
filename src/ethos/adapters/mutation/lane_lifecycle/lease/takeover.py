@@ -8,9 +8,7 @@ from typing import TYPE_CHECKING
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
-from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import (
-    store_unavailable_diagnostic,
-)
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -40,87 +38,33 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
     repo = repository_root(root)
     observed = leases_by_branch(repo).get(request.branch, {})
     expected = _takeover_authorized_state(request)
-    gaps = list(_takeover_gaps(repo, request, observed, expected))
     recovered = _takeover_already_applied(request, observed)
-    if recovered:
+    gaps = (
         # The applied generation is recognised only by the session it is bound to.
-        gaps = [
+        [
             *_takeover_authorization_gaps(repo, request, expected),
             *holder_gaps(observed, branch=request.branch, actor=request.target_holder_ref),
         ]
-    try:
-        binding: HolderBinding | None = minted_binding()
-    except OSError, ValueError:
-        # A caller whose identity cannot be read or validated is a refusal with its registered
-        # gap, not an exception at the command boundary. The gaps already computed stay beside it:
-        # a stale generation is still named when the identity cannot be read.
-        binding = None
-        gaps = [*gaps, f"lease_identity_unavailable:{request.branch}"]
-    else:
-        if (
-            not recovered
-            and binding is None
-            and (observed.get("holder_binding") or observed.get("holder_binding_unreadable"))
-        ):
-            # A generation bound to one session is replaced only by a caller that can bind the
-            # replacement too; a recognised replay replaces nothing and needs no binding. The
-            # gap is computed for a preview as well, so preview and apply reach one verdict.
-            gaps = [*gaps, f"lease_binding_unavailable:{request.branch}"]
+        if recovered
+        else list(_takeover_gaps(repo, request, observed, expected))
+    )
+    binding, binding_gaps = _caller_binding(request, observed, recovered=recovered)
+    gaps = [*gaps, *binding_gaps]
     verdict = lease_verdict(gaps)
     lease: dict[str, object] = observed if recovered else {}
     attestation: Attestation | None = None
     diagnostics: list[dict[str, str]] = []
     if request.apply and verdict == "pass":
-        before = {
-            **expected,
-            "head": current_head(repo),
-            "tree": current_tree(repo),
-            "dirty_content_sha256": dirty_content_sha256(repo),
-        }
-        try:
-            lease = (
-                observed
-                if recovered
-                else takeover_lease(state_database(repo), request=request, binding=binding)
-            )
-        except (OSError, sqlite3.Error, ValueError) as error:
-            # A transition's own refusal carries a registered code; a store that cannot take the
-            # write is named by one, never by the store's own message (which names no code).
-            verdict, gaps = (
-                "block",
-                list(refused_gaps(error))
-                if isinstance(error, ValueError)
-                else [f"lease_takeover_store_unavailable:{request.branch}"],
-            )
-            if isinstance(error, (OSError, sqlite3.Error)):
-                diagnostics = [store_unavailable_diagnostic(error)]
-        else:
-            after = {
-                "branch": request.branch,
-                "holder_ref": request.target_holder_ref,
-                "generation": integer_value(lease.get("generation")),
-                "expires_at": str(lease.get("expires_at") or ""),
-                "head": current_head(repo),
-                "tree": current_tree(repo),
-                "dirty_content_sha256": dirty_content_sha256(repo),
-            }
-            candidate = issue_native_effect(
-                repo,
-                effect=NativeEffect(
-                    predicate="lane-resolution:takeover",
-                    operation="takeover",
-                    command=("ethos", "lane", "lease", "takeover"),
-                    subject={"branch": request.branch},
-                    before=before,
-                    after=after,
-                ),
-                state="recognized" if recovered else "applied",
-                commitment_digest=request.authorization.commitment_digest,
-                repository_id=repository_identity(repo),
-                issued_at=datetime.now(UTC),
-            )
-            record_attestations(repo, (candidate,))
-            attestation = candidate
+        lease, attestation, refusal, diagnostics = _applied_takeover(
+            repo,
+            request,
+            expected=expected,
+            observed=observed,
+            recovered=recovered,
+            binding=binding,
+        )
+        if refusal:
+            verdict, gaps = "block", refusal
     state = (
         "taken_over"
         if verdict == "pass" and request.apply
@@ -137,6 +81,85 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
         "attestation": attestation.model_dump(mode="json") if attestation else {},
         "required_gaps": gaps,
         **({"diagnostics": diagnostics} if diagnostics else {}),
+    }
+
+
+def _caller_binding(
+    request: LeaseTakeoverRequest, observed: dict[str, object], *, recovered: bool
+) -> tuple[HolderBinding | None, list[str]]:
+    """Mint the caller's binding, or name why the new generation cannot be bound to it."""
+    try:
+        binding = minted_binding()
+    except OSError, ValueError:
+        # A caller whose identity cannot be read or validated is a refusal with its registered
+        # gap, not an exception at the command boundary. The gaps already computed stay beside it:
+        # a stale generation is still named when the identity cannot be read.
+        return None, [f"lease_identity_unavailable:{request.branch}"]
+    bound = observed.get("holder_binding") or observed.get("holder_binding_unreadable")
+    if binding is None and bound and not recovered:
+        # A generation bound to one session is replaced only by a caller that can bind the
+        # replacement too; a recognised replay replaces nothing and needs no binding. The gap is
+        # computed for a preview as well, so preview and apply reach one verdict.
+        return None, [f"lease_binding_unavailable:{request.branch}"]
+    return binding, []
+
+
+def _applied_takeover(
+    repo: Path,
+    request: LeaseTakeoverRequest,
+    *,
+    expected: dict[str, object],
+    observed: dict[str, object],
+    recovered: bool,
+    binding: HolderBinding | None,
+) -> tuple[dict[str, object], Attestation | None, list[str], list[dict[str, str]]]:
+    """Write the takeover, or recognise its replay, and attest it; a refusal names its gaps."""
+    before = {**expected, **_worktree_state(repo)}
+    try:
+        lease = (
+            observed
+            if recovered
+            else takeover_lease(state_database(repo), request=request, binding=binding)
+        )
+    except sqlite3.Error as error:
+        # A store that cannot take the write is named by a registered code, never by the store's
+        # own message, which names no code.
+        gaps = [f"lease_takeover_store_unavailable:{request.branch}"]
+        return {}, None, gaps, [store_unavailable_diagnostic(error)]
+    except ValueError as error:
+        # A transition's own refusal carries a registered code.
+        return {}, None, list(refused_gaps(error)), []
+    after = {
+        "branch": request.branch,
+        "holder_ref": request.target_holder_ref,
+        "generation": integer_value(lease.get("generation")),
+        "expires_at": str(lease.get("expires_at") or ""),
+        **_worktree_state(repo),
+    }
+    attestation = issue_native_effect(
+        repo,
+        effect=NativeEffect(
+            predicate="lane-resolution:takeover",
+            operation="takeover",
+            command=("ethos", "lane", "lease", "takeover"),
+            subject={"branch": request.branch},
+            before=before,
+            after=after,
+        ),
+        state="recognized" if recovered else "applied",
+        commitment_digest=request.authorization.commitment_digest,
+        repository_id=repository_identity(repo),
+        issued_at=datetime.now(UTC),
+    )
+    record_attestations(repo, (attestation,))
+    return lease, attestation, [], []
+
+
+def _worktree_state(repo: Path) -> dict[str, object]:
+    return {
+        "head": current_head(repo),
+        "tree": current_tree(repo),
+        "dirty_content_sha256": dirty_content_sha256(repo),
     }
 
 

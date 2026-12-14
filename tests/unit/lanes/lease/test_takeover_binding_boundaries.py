@@ -21,7 +21,7 @@ def _takeover(lease: dict[str, object], **options: object):
 
 
 def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, monkeypatch):
-    """A generation whose binding cannot be read is bound: a caller that cannot bind may not replace it."""
+    """A binding that cannot be read still binds: a caller that cannot bind may not replace it."""
     root, database, acquired = lease_context
     request = _takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
@@ -41,13 +41,14 @@ def test_a_takeover_refuses_to_replace_a_binding_it_cannot_read(lease_context, m
         ["lease_binding_unavailable:work/example"],
     )
     observed = lease_projection.observe_lease(database, "work/example")
-    assert observed.row is not None and observed.row.holder_ref == SOURCE
+    assert observed.row is not None
+    assert observed.row.holder_ref == SOURCE
     assert observed.binding_unreadable is True
 
 
 def test_a_preview_and_an_apply_reach_one_binding_verdict(lease_context, monkeypatch):
     """A dry run of a takeover the caller cannot bind is refused before --apply, not after."""
-    root, database, acquired = lease_context
+    root, _database, acquired = lease_context
     planned = _takeover(acquired).model_copy(update={"apply": False})
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (planned.authorization,))
@@ -79,7 +80,8 @@ def test_a_caller_that_cannot_mint_keeps_the_gaps_it_already_computed(lease_cont
         connection.commit()
 
     def unreadable():
-        raise OSError("the caller's lineage could not be read")
+        message = "the caller's lineage could not be read"
+        raise OSError(message)
 
     monkeypatch.setattr(lease_takeover, "minted_binding", unreadable)
 
@@ -117,7 +119,7 @@ def test_a_takeover_names_an_unknown_lease_before_its_generation_drift(lease_con
 
 def test_a_replay_of_an_applied_takeover_is_recognised_without_minting(lease_context, monkeypatch):
     """A recognised replay replaces nothing, so a caller that cannot mint still recognises it."""
-    root, database, acquired = lease_context
+    root, _database, acquired = lease_context
     request = _takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     record_attestations(root, (request.authorization,))

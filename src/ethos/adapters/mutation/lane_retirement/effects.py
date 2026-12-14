@@ -236,9 +236,8 @@ def holder_gaps(lane: dict[str, object]) -> list[str]:
     identity_gaps = lease_holder_gaps(lease, branch=branch, actor=actor)
     # A label that names another holder is a foreign lane, its holder's to hand off; every other
     # identity gap keeps its own code, whose step is the rebind or the takeover.
-    if any(gap.startswith("lease_holder_mismatch:") for gap in identity_gaps):
-        return ["foreign_work_lane_retire_authority_required"]
-    return list(identity_gaps)
+    foreign = any(gap.startswith("lease_holder_mismatch:") for gap in identity_gaps)
+    return ["foreign_work_lane_retire_authority_required"] if foreign else list(identity_gaps)
 
 
 def effect_gaps(

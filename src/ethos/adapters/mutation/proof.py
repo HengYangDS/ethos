@@ -1,6 +1,5 @@
 """Generic proof Attestation issuance, persistence, and admission."""
 
-import sqlite3
 from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
@@ -186,10 +185,7 @@ def _assert_proof_issuance_currentness(root: Path, plan: TransitionPlan) -> str:
     if not branch or current_branch(root) != branch:
         message = "proof_attestation_live_facts_stale"
         raise ValueError(message)
-    try:
-        lease = leases_by_branch(root).get(branch, {})
-    except (OSError, RuntimeError, sqlite3.Error, ValueError) as error:
-        raise ValueError("state_store_unreadable") from error
+    lease = leases_by_branch(root).get(branch, {})
     if mutable_json(expected_lease) != mutable_json(lease_generation(lease)):
         message = "proof_lease_generation_stale"
         raise ValueError(message)

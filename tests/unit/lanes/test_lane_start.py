@@ -225,7 +225,7 @@ def test_start_refuses_a_ref_that_contradicts_the_observed_session(start_case):
 
 def test_start_names_the_declared_contradiction_and_the_leases_own_refusal(start_case):
     """A contradiction beside a live Lease reports both, and the caller still starts nothing."""
-    repo, _candidate, target, start = start_case
+    repo, _candidate, _target, start = start_case
     assert start(apply=True)["verdict"] == "pass"
     other = "agent:claude:session:local_other"
     head = ref_head(repo, BRANCH)

@@ -702,7 +702,6 @@ lease_reacquire_branch_drift = { owner = "adapters.mutation" }
 lease_reacquire_common_directory_mismatch = { owner = "adapters.mutation" }
 lease_reacquire_control_root_unavailable = { owner = "adapters.mutation" }
 lease_reacquire_existing_lease = { owner = "ethos", detail = "the value that follows the colon" }
-lease_reacquire_effect_unreadable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_reacquire_expiry_invalid = { owner = "adapters.mutation" }
 lease_reacquire_snapshot_drift = { owner = "adapters.mutation" }
 lease_reacquire_work_lane_required = { owner = "adapters.mutation" }
@@ -724,7 +723,6 @@ lease_takeover_generation_drift = { owner = "adapters.mutation" }
 lease_takeover_store_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_unknown = { owner = "adapters.store", detail = "the value that follows the colon" }
 legacy_role_ref_protected = { owner = "adapters.admission" }
-legacy_role_rename_effect_unreadable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 legacy_role_rename_history_unshared = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 legacy_role_rename_policy_unavailable = { owner = "adapters.admission" }
 legacy_role_rename_shape_invalid = { owner = "adapters.admission" }
@@ -1648,7 +1646,6 @@ state_schema_lease_trigger_present = { owner = "adapters.store" }
 state_schema_migration_required = { owner = "adapters.store" }
 state_schema_migration_requires_reset = { owner = "adapters.store" }
 state_schema_transaction_required = { owner = "adapters.store" }
-state_store_unreadable = { owner = "adapters.store" }
 superseded_lane_not_absorbed_by_accepted = { owner = "adapters.mutation" }
 superseded_lane_not_absorbed_by_successor = { owner = "adapters.mutation" }
 superseded_retire_branch_not_found = { owner = "adapters.mutation" }

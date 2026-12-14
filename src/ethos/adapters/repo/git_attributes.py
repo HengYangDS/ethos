@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import current_tracked_head
-from ethos.adapters.repo.git import git_stdout
+from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
 
@@ -79,13 +79,17 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
 def is_repository_top(root: Path) -> bool:
     """Return whether `root` is itself the Git worktree's top level.
 
-    Below it Git lists names relative to the subdirectory while the bound readers resolve marks
-    against the head's tree, so a mark read there may name a different path. The status report
-    and the docs-registry gate both read marks under this one condition, so the two cannot
-    disagree for one tree.
+    Below it the bound observation lists only the attribute files inside the subdirectory, so an
+    uncommitted `.gitattributes` above it marks nothing: a read there understates the marks, and
+    never misnames one. The status report and the docs-registry gate both read marks under this
+    one condition, so one rule serves both. The top level is `repository_root`'s fact; a root Git
+    cannot resolve, or whose answer fails, has no top level — the same result as reading no
+    marks, which is what both callers acted on before the marks were read.
     """
-    top = git_stdout(root, "rev-parse", "--show-toplevel")
-    return bool(top) and Path(top).resolve() == root.resolve()
+    try:
+        return repository_root(root) == root.resolve()
+    except OSError, ValueError, subprocess.SubprocessError:
+        return False
 
 
 def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:

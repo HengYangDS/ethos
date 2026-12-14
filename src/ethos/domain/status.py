@@ -79,10 +79,11 @@ def audit_for_root(
     tracked = tracked_paths(root)
     inputs = paradigm_inputs(root, tracked)
     documents = tuple(git_files(root, "*.md"))
-    # The docs-registry gate reads the marks only at the repository's top level, because below it
-    # Git lists names relative to the subdirectory while the marks resolve against the head's
-    # tree. Read them under the same condition, so the gate and this report cannot disagree for
-    # one tree; a nested root keeps the ceiling applied, as it did before the marks were read.
+    # The docs-registry gate reads the marks only at the repository's top level: below it the
+    # bound observation would miss an uncommitted `.gitattributes` above the subdirectory, so a
+    # mark read there understates the marks. Read them under the same condition, so the gate and
+    # this report share one rule for the marks; a nested root keeps the ceiling applied, as it
+    # did before the marks were read.
     received_documents = (
         bound_received_paths(root, documents) if is_repository_top(root) else frozenset()
     )

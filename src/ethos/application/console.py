@@ -70,6 +70,22 @@ def resolved_root() -> Path | None:
     return _RESOLVED_ROOT.get()
 
 
+@contextmanager
+def resolved_root_bound(root: Path | None) -> Generator[None]:
+    """Bind the resolved root for the block, then restore what the context held before it.
+
+    An in-process entry sets the root its command resolved; a caller that runs one in this
+    process (a test, an embedding) brackets the run with this scope instead of saving and
+    restoring the private variable itself, so the state stays owned here.
+    """
+    saved = _RESOLVED_ROOT.get()
+    _RESOLVED_ROOT.set(root)
+    try:
+        yield
+    finally:
+        _RESOLVED_ROOT.set(saved)
+
+
 def run_console(argv: list[str], main: Callable[[], None]) -> EthosResult | None:
     """Run `main` under the target repository's selected runtime, re-executing into it if needed.
 

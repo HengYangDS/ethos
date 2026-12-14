@@ -32,3 +32,7 @@ earlier test declared other commands.
 - `runpy` registers the command catalog a second time in the same process → the catalog's
   registration is a dict-keyed registration, and the test suite passed with it in place; if a future
   change makes registration non-idempotent, this test fails loudly rather than silently.
+- The repo-wide audit test no longer asserts that `audit_for_root` receives no
+  `write_admission_gaps` key → that assertion pinned a parameter that the audit does not read, and
+  its absence is not a behaviour: the audit's own tests cover which gaps it reports. The removal is
+  accepted, and the test keeps its positive claim — the product audit forwards the tracked list.

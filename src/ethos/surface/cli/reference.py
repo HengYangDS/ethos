@@ -47,11 +47,12 @@ def render() -> str:
     )
 
 
-def main(root: Path) -> None:
+def _write_page(root: Path) -> None:
     """Write the page under one resolved root, creating the page's directory and keeping LF.
 
-    The root arrives from `resolve_root`, which refuses a path the filesystem does not have, so
-    this extends a tree that exists rather than inventing one under a mistyped argument.
+    Only the module entry calls this, and only with a root `resolve_root` returned: it runs its
+    git probe inside the candidate, so a mistyped path refuses there with `git_process_spawn_failed`
+    before this runs. The writer therefore extends a tree that exists rather than inventing one.
     """
     page = root / PAGE
     page.parent.mkdir(parents=True, exist_ok=True)
@@ -59,4 +60,4 @@ def main(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(resolve_root(Path(sys.argv[1]) if len(sys.argv) > 1 else None))
+    _write_page(resolve_root(Path(sys.argv[1]) if len(sys.argv) > 1 else None))

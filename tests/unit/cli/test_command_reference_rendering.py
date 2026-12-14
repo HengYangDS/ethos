@@ -44,5 +44,6 @@ def test_the_module_entry_writes_the_page_under_its_root(
     """`python -m ethos.surface.cli.reference <root>` writes the page under the root it is given."""
     (tmp_path / PAGE).parent.mkdir(parents=True)
     monkeypatch.setattr(sys, "argv", ["ethos", str(tmp_path)])
+    monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
     runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
     assert (tmp_path / PAGE).is_file()

@@ -7,10 +7,10 @@
       one partition of the declared roles over the seven homes in `declaration.py`, and register
       `paradigm_role_place_invalid` in `gaps.toml`. Done when the packaged paradigm loads and a
       test reads the table back.
-- [ ] 1.2 Test the refusals in `tests/unit/contracts/test_repository_paradigm.py`: a role in
-      neither declaration, a role in both, a role attached twice, an empty or absent table, a home
-      outside the seven, a home with no role and a home for a role that is not declared. Done when
-      each fails to load with the code.
+- [ ] 1.2 Test the refusals in `tests/unit/contracts/test_repository_paradigm.py`: a role in neither
+      declaration, a role in both, a role attached twice, an empty or absent table, a home outside
+      the seven, a home with no role, and a role that is not declared given a home or attached. Done
+      when each fails to load with the code.
 
 ## 2. Text
 

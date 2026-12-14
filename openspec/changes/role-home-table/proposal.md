@@ -18,8 +18,8 @@ DR-0042.
   lives with the pages it indexes, shapes or records, or directly in the documentation home where
   DR-0027 admits it, and a home's own rule still holds.
 - The paradigm refuses to load, with `paradigm_role_place_invalid`, when a declared role has no
-  place or two, when a home is given to a role that is not declared or lies outside the seven, or
-  when a role home holds no role.
+  place or two, when a role that is not declared is given a home or attached, when a home lies
+  outside the seven, or when a role home holds no role.
 - DR-0044 records the table and updates DR-0042, whose two passages that it changes are marked. The
   Docs Registry states the table's principle and points to DR-0044.
 - No gate reads the table. Nothing changes for any repository's verdict.

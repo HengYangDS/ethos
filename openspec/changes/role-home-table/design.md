@@ -54,15 +54,15 @@ index stays directly in the home, as DR-0027 admits, and a home's own rule still
 `decisions/` keeps no template. The name is not "companion", which the Docs Registry already uses
 for a page beside the records in `decisions/`.
 
-**D4. The two declarations partition the declared roles over the seven homes.** The paradigm
-refuses to load with the registered code `paradigm_role_place_invalid` when a declared role is in
-neither declaration, is in both or is attached twice, when a home is given to a role that is not
-declared or lies outside `role_homes`, or when a role home holds no role. `role_home` defaults to an
-empty table, so a missing or empty table refuses with the same code and not with a schema message;
-the refusal comes from the partition, since the eleven homed roles then have no place.
-A role added to the vocabulary later therefore has to be placed in the same edit, and a home that
-loses its last role is seen. Rejected: leaving a role without a row to mean "attached", which would
-let a forgotten row pass as a decision.
+**D4. The two declarations partition the declared roles over the seven homes.** The paradigm refuses
+to load with the registered code `paradigm_role_place_invalid` when a declared role is in neither
+declaration, is in both or is attached twice, when a role that is not declared is given a home or
+attached, when a home lies outside `role_homes`, or when a role home holds no role. `role_home`
+defaults to an empty table, so a missing or empty table refuses with the same code and not with a
+schema message; the refusal comes from the partition, since the eleven homed roles then have no
+place. A role added to the vocabulary later therefore has to be placed in the same edit, and a home
+that loses its last role is seen. Rejected: leaving a role without a row to mean "attached", which
+would let a forgotten row pass as a decision.
 
 **D5. A new record updates DR-0042.** DR-0042 says that the check brings the table and that the
 seven homes hold once each role maps to one home. An accepted record changes only by marks, so

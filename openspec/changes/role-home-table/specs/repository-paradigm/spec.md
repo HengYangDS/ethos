@@ -61,6 +61,6 @@ checks SHALL read these from the declaration and SHALL hold no second list of th
 #### Scenario: A role is left without a place or given two
 
 - **WHEN** a declared role is in neither `role_home` nor `attached_roles`, is in both, or is
-  attached twice; a home is given to a role that is not declared or is not one of the seven role
-  homes; or a role home holds no role
+  attached twice; a role that is not declared is given a home or attached; a home is not one of the
+  seven role homes; or a role home holds no role
 - **THEN** the paradigm refuses to load with `paradigm_role_place_invalid`

@@ -443,22 +443,22 @@ def test_a_contradiction_without_a_derived_ref_asks_for_the_running_session() ->
     )
 
 
-def test_a_session_marker_a_ref_cannot_hold_names_done_writing_this_ref() -> None:
+def test_a_session_marker_a_ref_cannot_hold_moves_the_lane_by_handoff_or_takeover(
+    tmp_path,
+) -> None:
     gap = "lease_holder_ref_contradicts_derived_identity:agent:claude:session:local_other"
     lease = {**_LEASE, "holder_ref": _OWN}
     writeable = HolderIdentity(runtime="claude", session_id="local:a")
-    step = identity_step(
-        (gap,),
-        root=None,
-        branch="work/example",
-        lease=lease,
-        actor=_HOLDER,
-        identity=writeable,
-    )
-    assert step == (
-        "the declared ref names another session, and this caller's own session marker cannot "
-        "be written as a ref: run the command from the session whose marker this install "
-        "reads, then retry"
+    options = {
+        "branch": "work/example",
+        "lease": lease,
+        "actor": _HOLDER,
+        "identity": writeable,
+    }
+    # Re-running from that session reproduces the same refusal, so no retry is named.
+    assert identity_step((gap,), root=None, **options) == TAKEOVER_STEP
+    assert identity_step((gap,), root=tmp_path, **options) == handoff_step(
+        tmp_path, "work/example", lease, _HOLDER
     )
 
 

@@ -198,8 +198,12 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
             expires_at=row.expires_at,
             apply=True,
         )
+        try:
+            database = state_database(root)
+        except OSError as error:
+            raise ValueError("state_store_unreadable") from error
         migrated = migrate_lease(
-            state_database(root),
+            database,
             request=request,
             target=target,
             recheck=lambda: _require_topic_binding(root, source, target, head),
@@ -210,10 +214,13 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
             if not ref_head(root, source) and ref_head(root, target) == head:
                 report.update(state="partial_transition", applied=True)
         # A store that cannot be read or written names one registered code, never its own
-        # message, which may carry a path; every other failure keeps its own code.
+        # message, which may carry a path. An OSError from another step of the rename (a Git or
+        # worktree call) is no store failure: it keeps its class, which names no path either.
         gaps = (
             ["state_store_unreadable"]
-            if isinstance(error, (OSError, sqlite3.Error))
+            if isinstance(error, sqlite3.Error)
+            else [type(error).__name__]
+            if isinstance(error, OSError)
             else list(refused_gaps(error))
         )
         return {**report, "required_gaps": gaps}

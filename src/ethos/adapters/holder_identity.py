@@ -375,13 +375,12 @@ def identity_step(
                 "command runs in"
             )
         own = _own_ref(observed)
-        if not own:
-            return (
-                "the declared ref names another session, and this caller's own session marker "
-                "cannot be written as a ref: run the command from the session whose marker this "
-                "install reads, then retry"
-            )
-        return f"the declared ref names another session: this caller's own ref is {own}"
+        if own:
+            return f"the declared ref names another session: this caller's own ref is {own}"
+        # The marker was read; it just cannot be written as a ref, so no ref of this session can
+        # be declared and no retry can change that. The lane then moves by its holder's handoff,
+        # or, where no handoff can be named, by an authorized takeover.
+        return handoff_step(root, branch, lease, actor) if root is not None else TAKEOVER_STEP
     if "lease_identity_unavailable" in codes:
         return (
             "the caller's own identity cannot be read from this process: run the command "

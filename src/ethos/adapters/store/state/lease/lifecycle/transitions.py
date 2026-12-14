@@ -209,11 +209,18 @@ def apply_lease_operation(
             request=request,
             require_expired=request.operation == "resume",
         )
-        if binding is None and row.holder_binding_json and current.holder_binding is None:
-            # An unreadable binding row is refused, never erased, for every operation: the next
-            # generation would otherwise read as plainly unbound and the
-            # `holder_binding_unreadable` marker, with the refusal it earns, would be gone. A
-            # transfer included — its replacement binds nothing, so it would drop the row.
+        replacement_binding = (
+            None if request.operation == "transfer" else binding or current.holder_binding
+        )
+        if (
+            row.holder_binding_json
+            and current.holder_binding is None
+            and replacement_binding is None
+        ):
+            # An unreadable binding row is refused, never erased: the next generation would
+            # otherwise read as plainly unbound and the `holder_binding_unreadable` marker, with
+            # the refusal it earns, would be gone. A transfer included — its generation binds
+            # nothing, so writing it would drop the row.
             msg = f"lease_binding_unreadable:{current.lane_ref}"
             raise ValueError(msg)
         holder = (
@@ -226,9 +233,7 @@ def apply_lease_operation(
             holder_ref=holder,
             generation=current.generation + 1,
             expires_at=datetime.now(UTC) + timedelta(seconds=request.ttl_seconds),
-            holder_binding=None
-            if request.operation == "transfer"
-            else binding or current.holder_binding,
+            holder_binding=replacement_binding,
         )
         result = replace_exact_lease_from_connection(
             connection,

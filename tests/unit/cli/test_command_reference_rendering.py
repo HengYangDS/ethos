@@ -6,8 +6,8 @@ import runpy
 import sys
 import tomllib
 import types
+from importlib.machinery import ModuleSpec
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -31,7 +31,7 @@ def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
     headings = [index for index, line in enumerate(lines) if line.startswith("## ")]
     assert headings, "the page carries no rendered command section"
     assert lines[headings[0] - 1] == ""
-    hidden = sorted(name for name, group in GROUPS.items() if group.hidden and " " not in name)
+    hidden = sorted(name for name, group in GROUPS.items() if group.hidden)
     assert hidden, "the catalogue declares no hidden group, so include_hidden would go untested"
     for name in hidden:
         assert any(f"ethos {name}" in line for line in lines)
@@ -62,11 +62,15 @@ def test_render_does_not_depend_on_the_module_invocation(monkeypatch: pytest.Mon
     plain = render()
     origin = str(Path(__file__).resolve().parents[3] / "src/ethos/surface/cli/reference.py")
     fake = types.ModuleType("__main__")
-    fake.__spec__ = SimpleNamespace(name="ethos.surface.cli.reference", origin=origin)
+    spec = ModuleSpec("ethos.surface.cli.reference", None, origin=origin)
+    fake.__spec__ = spec
     monkeypatch.setitem(sys.modules, "__main__", fake)
     monkeypatch.setattr(sys, "argv", [origin])
 
     assert render() == plain
+    # The restore is what keeps in-process callers from inheriting a cleared spec, and nothing else
+    # reads it here: without this line, deleting the `finally` assignment leaves the suite green.
+    assert fake.__spec__ is spec
 
 
 @pytest.mark.parametrize("built", [False, True], ids=["plain-directory", "worktree-top"])

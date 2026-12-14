@@ -22,7 +22,7 @@ it.
   formatters, the Markdown lint and the prose gate already leave such a path to its producer. The
   docs registry keeps reading the page's metadata, title, command examples and links; only its
   page-length ceiling, which the quality requirement already lifts from declared generated output,
-  skips a registered page that the committed `.gitattributes` marks generated or vendored.
+  skips a registered page that a `.gitattributes` file of the worktree marks generated or vendored.
 - The reference index and the command-plane page link to it.
 - The product design contract gains the construction principle that the product line handed to the
   documentation line: ETHOS judges only what it can judge whole and never re-enacts another tool's

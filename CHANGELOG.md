@@ -57,11 +57,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
-- The page-length ceiling of the docs registry and `ethos status` no longer binds a page under the
-  documentation root that the committed `.gitattributes` marks `linguist-generated` or
-  `linguist-vendored`; a mark in the Git directory's own attributes lifts nothing. The registry
-  still reads such a page's metadata, title, command examples and links, and still reports it when
-  it cannot be read.
+- The page-length ceiling of the docs registry and of the repository audit that `ethos prove` and
+  `ethos land` run no longer binds a page under the documentation root that a `.gitattributes` file
+  of the worktree marks `linguist-generated` or `linguist-vendored`; a mark in the Git directory's
+  own attributes lifts nothing. The registry still reads such a page's metadata, title, command
+  examples and links, and still reports it when it cannot be read.
 - A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a
   fenced code block that follows a paragraph, and the list rule of `markdown-lint` and
   `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails

@@ -87,12 +87,12 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "docs/architecture/fleet-and-adopters.md",
         "docs/architecture/runner-and-mutation.md",
         "docs/architecture/schema-validation.md",
+        "docs/architecture/provenance-and-attestation.md",
+        "docs/architecture/learning-relations.md",
         "docs/governance/product-design-contract.md",
         "docs/governance/adoption-contract.md",
         "docs/governance/recovery-contract.md",
-        "docs/governance/provenance-and-attestation.md",
         "docs/governance/docs-registry.md",
-        "docs/governance/evolution-campaign.md",
         "docs/plans/terminal-governance-product-design.md",
     )
     assert docs.metadata_fields == ("subject", "role", "state", "relations")

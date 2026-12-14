@@ -12,8 +12,8 @@ Status: canonical.
 Purpose: define generated-output ownership, lifecycle and the boundary between
 rebuildable material, persistent proof and maintained source.
 
-See also: [Command Plane](../reference/command-plane.md), [Local State](local-state.md),
-and [Provenance And Attestation](../governance/provenance-and-attestation.md).
+See also: [Command Plane](command-plane.md), [Local State](../architecture/local-state.md),
+and [Provenance And Attestation](../architecture/provenance-and-attestation.md).
 
 ## Contract
 

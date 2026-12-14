@@ -4,8 +4,8 @@ role: explanation
 state: canonical
 relations:
   projects:
-    - product-design-contract.md#recursive-domain-feedback
-    - product-design-contract.md#change-relations-and-learning
+    - ../governance/product-design-contract.md#recursive-domain-feedback
+    - ../governance/product-design-contract.md#change-relations-and-learning
 ---
 
 # Learning And Change Relations
@@ -15,8 +15,8 @@ Status: explanatory projection.
 Purpose: explain how useful learning survives session loss and remains reusable
 without a parallel lifecycle authority.
 
-See also: [Product Design Contract](product-design-contract.md),
-[Carrier Boundaries](docs-registry.md#semantic-authority-and-carrier-boundaries) and
+See also: [Product Design Contract](../governance/product-design-contract.md),
+[Carrier Boundaries](../governance/docs-registry.md#semantic-authority-and-carrier-boundaries) and
 [Command Plane](../reference/command-plane.md).
 
 Active research questions, experiment procedures, and declared dependencies remain
@@ -43,7 +43,7 @@ evidence, and Attestation verdict.
 
 ## Recursive Feedback In Each Repository
 
-The [product contract](product-design-contract.md#recursive-domain-feedback)
+The [product contract](../governance/product-design-contract.md#recursive-domain-feedback)
 owns this capability. Self-hosted quality improvement and adopted-domain
 improvement follow the same protocol without sharing business authority.
 

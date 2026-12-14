@@ -151,8 +151,9 @@ when it changes a later decision. Keep conditions, exceptions, evidence scope
 and the replaced remedy recoverable through that owner and Git history.
 Raw transcripts and machine memory support retrieval, never current authority.
 Open obligations remain in the existing Change; a handoff derives them rather
-than creating a second ledger. See [ETHOS source Learning And Change Relations](evolution-campaign.md "source-only")
-for repository-first continuation and domain transfer.
+than creating a second ledger. See [ETHOS source Learning And Change
+Relations](../architecture/learning-relations.md "source-only") for repository-first continuation
+and domain transfer.
 
 ## Page State, Role Homes And Language Variants
 

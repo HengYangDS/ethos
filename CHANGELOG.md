@@ -20,6 +20,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   fast-forward to a declared peer when every commit they add has the tree the carrier writes and
   holds no protected peer identity. A deletion, a rewrite or any other shape under those namespaces
   stays refused, and ETHOS never publishes an issue ref.
+- The paradigm declares the home of each documentation role that has one, as `role_home`, and the
+  companion roles `index`, `template` and `history`, whose pages live with the pages they serve.
+  `evidence` and `findings` live in `research`, and `progress` in `plans`. The paradigm refuses to
+  load when a declared role has no place, has two, or has a home outside the seven role homes. No
+  gate reads the table yet; the check after 0.2.0 does.
 - The paradigm report names each resolver in use whose release-age setting differs from the
   repository's (`release-age`, a reporting obligation that changes no verdict) and shows each
   resolver's own exemption entries under `release_age_exemptions`.

@@ -26,6 +26,7 @@ from tests.support.lifecycle_cases import CASE_TARGET as TARGET
 from tests.support.lifecycle_cases import case_takeover
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import strict_lease
+from tests.support.lifecycle_cases import takeover_request
 
 SOURCE = SOURCE_HOLDER
 
@@ -273,14 +274,16 @@ def test_a_takeover_refuses_a_ref_that_contradicts_the_observed_session(
     lease_context, monkeypatch
 ) -> None:
     root, database, acquired = lease_context
-    gap = f"lease_holder_ref_contradicts_derived_identity:{TARGET}"
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    request = case_takeover(acquired)
+    other = "agent:claude:session:local_other"
+    observe_session(monkeypatch, "local_real")
+    monkeypatch.setenv("ETHOS_ACTOR", other)
+    request = takeover_request(acquired, target=other)
     record_attestations(root, (request.authorization,))
-    monkeypatch.setattr(lease_takeover, "self_identity_gaps", lambda _ref, _branch: (gap,))
     report = lease_takeover.execute_lease_takeover(root=root, request=request)
-    assert report["verdict"] == "block"
-    assert gap in report["required_gaps"]
+    assert (report["verdict"], report["required_gaps"]) == (
+        "block",
+        [f"lease_holder_ref_contradicts_derived_identity:{other}"],
+    )
     assert lease_projection.observe_lease(database, "work/example").record() == acquired
 
 
@@ -420,8 +423,9 @@ def test_an_unreadable_holder_binding_reads_as_unbound(lease_context) -> None:
 def test_the_lease_decision_reports_the_identity_basis(lease_context, monkeypatch) -> None:
     root, _database, acquired = lease_context
     request = _operation(acquired).model_copy(update={"apply": False})
-    for basis in ("derived", "declared"):
-        monkeypatch.setattr(lease_operation, "identity_basis", lambda value=basis: value)
+    # Below a Claude ancestor the caller's identity is derived; below none it is only declared.
+    for session, basis in ((BINDING.session_id, "derived"), (None, "declared")):
+        observe_session(monkeypatch, session)
         decided = lease_operation.execute_lease_operation(root=root, request=request)
         decision = decided["mutation"]["decision"]
         assert decision["decision_basis"]["identity_basis"] == basis

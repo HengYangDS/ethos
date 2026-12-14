@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.holder_identity import holder_gaps
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
@@ -407,15 +408,24 @@ def start_work_lane(
                 *outcome_of(error, fallback="hook_runtime_current_invalid").gaps,
             )
     # Who may start or re-enter the lane is decided before the preview and before any effect.
-    if admission_block is None and (
-        identity_gaps := _identity_gaps(
-            branch, holder_ref, observe_lease(state_database(repo), branch)
-        )
-    ):
-        admission_block = _blocked(branch, target, *identity_gaps)
+    status_action = f"ethos status --root {shlex.quote(repo.as_posix())} --json"
+    if admission_block is None:
+        observed = observe_lease(state_database(repo), branch)
+        if identity_gaps := _identity_gaps(branch, holder_ref, observed):
+            # An identity refusal names its own recovery, as merge and archive do; the status
+            # command below only stands for a refusal that names none.
+            admission_block = _blocked(branch, target, *identity_gaps) | {
+                "next_action": identity_step(
+                    identity_gaps,
+                    root=repo,
+                    branch=branch,
+                    lease=observed.record(),
+                    actor=holder_ref,
+                )
+            }
     if admission_block is not None:
         return admission_block | {
-            "next_action": f"ethos status --root {shlex.quote(repo.as_posix())} --json"
+            "next_action": admission_block.get("next_action") or status_action
         }
     base_option = f"--base {head} " if base is not None else ""
     apply_action = (
@@ -475,15 +485,22 @@ def start_work_lane(
             ref_created=ref_created,
             worktree_created=worktree_created,
         )
+        gaps = outcome_of(error, fallback="lane_start_failed").gaps
+        observed = observe_lease(state_database(repo), branch)
+        # A refused apply must not name itself as its own recovery: an identity refusal names the
+        # step that can succeed, and only a failure with no such step replays the apply.
+        step = identity_step(
+            gaps, root=repo, branch=branch, lease=observed.record(), actor=holder_ref
+        )
         return _blocked(
             branch,
             target,
-            *outcome_of(error, fallback="lane_start_failed").gaps,
+            *gaps,
             *cleanup_gaps,
             head=head,
             ref_state="present" if ref_head(repo, branch) == head else "absent",
-            lease_state=observe_lease(state_database(repo), branch).state,
-            next_action=apply_action,
+            lease_state=observed.state,
+            next_action=step or apply_action,
         )
     return {
         "verdict": "pass",

@@ -23,6 +23,7 @@ from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
+from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import refuse_store_write
 from tests.support.lifecycle_cases import strict_lease
 
@@ -91,12 +92,12 @@ def test_reacquire_recognizes_the_same_session_under_a_new_process(tmp_path, mon
 
 def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path, monkeypatch):
     repo, target = _unleased_dirty_lane(tmp_path)
-    gap = f"lease_holder_ref_contradicts_derived_identity:{TARGET}"
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    monkeypatch.setattr(lease_acquisition, "self_identity_gaps", lambda _ref, _branch: (gap,))
-    refused = _reacquire(repo, target)
+    other = "agent:claude:session:local_other"
+    observe_session(monkeypatch, "local_real")
+    monkeypatch.setenv("ETHOS_ACTOR", other)
+    refused = lease_acquisition.reacquire_lease(root=repo, path=target, holder_ref=other)
     assert refused["verdict"] == "block"
-    assert refused["required_gaps"] == [gap]
+    assert refused["required_gaps"] == [f"lease_holder_ref_contradicts_derived_identity:{other}"]
     assert lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
 
 

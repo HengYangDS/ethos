@@ -10,6 +10,7 @@ from typing import cast
 
 import ethos.adapters.mutation.lane_lifecycle.handoff.package as handoff_package
 from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_refusal
 from ethos.adapters.holder_identity import lease_identity_gaps
 from ethos.adapters.holder_identity import self_identity_gaps
@@ -148,7 +149,10 @@ def import_cross_host_handoff(request: CrossHostHandoffImportRequest) -> dict[st
     if manifest and normalized_target != str(manifest.get("target_holder_ref") or ""):
         gaps.append("handoff_target_holder_mismatch")
     branch = str(manifest.get("source_lane_ref") or "")
-    gaps.extend(self_identity_gaps(normalized_target, branch))
+    # A verified manifest names its lane; one that failed verification names none, and the
+    # lane-scoped code would otherwise carry an empty detail. The package stands in for it, as
+    # it does for the envelope, so the code keeps a subject the caller can recognise.
+    gaps.extend(self_identity_gaps(normalized_target, _package_subject(branch, package)))
     if branch:
         observed = observe_destination_lease(destination, branch)
         gaps.extend(import_lease_gaps(observed, normalized_target))
@@ -396,8 +400,12 @@ def _apply_report(
     ) as exc:
         # Who may write the lane keeps its own code, so its step stays the one every write names;
         # what the refusal adds after its leading failure, such as a failed compensation, follows.
-        failure = identity_refusal(exc, otherwise=f"{gap}:{exc}" if gap else str(exc))
-        failure += [later for later in refused_gaps(exc)[1:] if later not in failure]
+        # `otherwise` stands for that other failure, so it takes the refusal's first non-identity
+        # gap; the leading gap is an identity gap whenever one is present.
+        gaps = refused_gaps(exc)
+        own = next((later for later in gaps if later not in identity_gaps_of(gaps)), gaps[0])
+        failure = identity_refusal(exc, otherwise=f"{gap}:{own}" if gap else own)
+        failure += [later for later in gaps[1:] if later not in failure]
         return report | {
             "verdict": "block",
             "state": "blocked",

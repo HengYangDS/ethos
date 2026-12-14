@@ -142,7 +142,9 @@ def retire_linked_work_lane(
                     if required_holder
                     else "git_ref_and_worktree_transition"
                 ),
-                identity_basis=identity_basis() if required_holder else "not_evaluated",
+                # The retirement decides identity whenever it names a lane, even when no holder
+                # ref is recorded, so the basis states how that identity was known.
+                identity_basis=identity_basis() if (required_holder or branch) else "not_evaluated",
                 state_bindings=tuple(expected_state),
                 evidence_boundary="current_git_lane_and_lease_observation",
                 verifier_provenance="current_runner",
@@ -334,22 +336,42 @@ def _identity_step(
     """
     if "foreign_work_lane_retire_authority_required" in gaps:
         return _foreign_actor_step(repo, gaps, authority)
-    path = str(authority.get("path") or "")
-    branch = str(authority.get("branch") or "")
-    observed = authority.get("lease")
-    lease = cast("dict[str, object]", observed) if isinstance(observed, dict) else {}
-    step = (
-        identity_step(
-            gaps,
-            root=Path(path) if path else None,
-            branch=branch,
-            lease=lease,
-            actor=process_actor(),
-        )
-        if path and branch
-        else ""
+    coordinates = _authority_lane(authority)
+    if coordinates is None:
+        return None
+    path, branch, lease = coordinates
+    step = identity_step(
+        gaps,
+        root=path,
+        branch=branch,
+        lease=lease,
+        actor=process_actor(),
     )
     return {"next_action": step, "user_decision_required": True} if step else None
+
+
+def _authority_lane(
+    authority: dict[str, object],
+) -> tuple[Path, str, dict[str, object]] | None:
+    """Return an authority's lane coordinates, or none when it found no lane.
+
+    An authority is either empty, because the retirement found no lane, or carries the lane's
+    exact coordinates. A partly built one is its caller's defect, not a lane this surface found
+    nothing for: refusing it keeps the surface from naming a step that cannot be run.
+    """
+    if not authority:
+        return None
+    path, branch, lease = authority.get("path"), authority.get("branch"), authority.get("lease")
+    if (
+        not isinstance(path, str)
+        or not path
+        or not isinstance(branch, str)
+        or not branch
+        or not isinstance(lease, dict)
+    ):
+        msg = "work_lane_authority_malformed"
+        raise ValueError(msg)
+    return Path(path), branch, lease
 
 
 def _foreign_actor_step(
@@ -362,11 +384,10 @@ def _foreign_actor_step(
     retirement that refused it.
     """
     handoff = ""
-    path = str(authority.get("path") or "")
-    branch = str(authority.get("branch") or "")
-    lease = authority.get("lease")
-    if path and branch and isinstance(lease, dict):
-        handoff = handoff_step(Path(path), branch, lease, process_actor())
+    coordinates = _authority_lane(authority)
+    if coordinates is not None:
+        path, branch, lease = coordinates
+        handoff = handoff_step(path, branch, lease, process_actor())
     return {
         "next_action": handoff or _missing_actor_or_status(repo, gaps),
         "user_decision_required": bool(handoff) or "authorization_required" in gaps,

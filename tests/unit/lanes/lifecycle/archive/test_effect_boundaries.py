@@ -10,6 +10,7 @@ import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.archive.command as archive
 import ethos.adapters.mutation.lane_lifecycle.archive.effect as archive_effect
+import ethos.adapters.repo.git_effect_admission as git_effect_admission
 import ethos.adapters.repo.git_effect_observation as git_effect_observation
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -136,11 +137,11 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
 
 
 @pytest.mark.parametrize(
-    ("lease", "expected"),
+    ("lease", "expected", "expected_state"),
     [
-        ({}, None),
-        ({"lease_state": "missing"}, None),
-        ({"lease_state": "unknown"}, None),
+        ({}, None, None),
+        ({"lease_state": "missing"}, None, None),
+        ({"lease_state": "unknown"}, None, None),
         (
             {
                 "lease_state": "expired",
@@ -149,7 +150,13 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
                 "generation": 1,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
-            None,
+            {
+                "lane_ref": "work/change",
+                "generation": 1,
+                "holder_ref": SOURCE_HOLDER,
+                "expires_at": "2026-12-31T00:00:00+00:00",
+            },
+            "expired",
         ),
         (
             {
@@ -165,6 +172,7 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
                 "holder_ref": SOURCE_HOLDER,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
+            "valid",
         ),
         (
             {
@@ -179,6 +187,7 @@ def test_archive_plan_uses_the_resolved_commitment_without_reloading_intent(
                 "holder_ref": SOURCE_HOLDER,
                 "expires_at": "2026-12-31T00:00:00+00:00",
             },
+            "valid",
         ),
     ],
 )
@@ -187,6 +196,7 @@ def test_archive_plan_binds_the_generation_only_for_a_valid_lease(
     monkeypatch: pytest.MonkeyPatch,
     lease: dict[str, object],
     expected: dict[str, object] | None,
+    expected_state: str | None,
 ) -> None:
     """An archive admits only a valid Lease: any other state keeps its own admission gap."""
     commitment = commitment_fixture(id="change:change")
@@ -228,11 +238,20 @@ def test_archive_plan_binds_the_generation_only_for_a_valid_lease(
     )
 
     values = plan.facts["values"]
-    # The keys are emitted only for a valid lease: an absent key is not a key holding None.
+    # The plan emits the state it observed, and admission refuses it by its own code: neither
+    # depends on whether a key happens to be present.
     assert ("lease_generation" in values) is (expected is not None)
     assert values.get("lease_generation") == expected
     assert ("lease_generation_state" in values) is (expected is not None)
-    assert values.get("lease_generation_state") == ("valid" if expected else None)
+    assert values.get("lease_generation_state") == expected_state
+    if expected_state == "expired":
+        monkeypatch.setattr(
+            git_effect_admission,
+            "leases_by_branch",
+            lambda _root: {"work/change": lease},
+        )
+        with pytest.raises(ValueError, match="git_effect_expired_lease_not_admitted"):
+            git_effect_admission.require_lease_generation(tmp_path, plan)
 
 
 def test_archive_effect_owns_postimage_commit_and_reuses_resolved_intent(

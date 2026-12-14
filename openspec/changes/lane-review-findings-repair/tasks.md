@@ -37,6 +37,33 @@
 - [x] 3.3 The repository's ruff check and format check pass on every touched file with
       `.config/checks/ruff/ruff.toml`, and the Markdown checks pass on the Change's own documents.
 
+## 4. Answer the model review of this repair
+
+- [x] 4.1 Every surface that reads a Lease reports the authority's full gap list: prewrite takes
+      the lease check's `required_gaps`, start and merge use `holder_identity.identity_step`, and
+      the archive effect records `lease_generation` for every state so admission itself refuses;
+      `pytest tests/unit/admission/current/test_public_projection.py
+      tests/unit/lanes/lifecycle/archive/test_effect_boundaries.py
+      tests/unit/lanes/test_lane_start.py` passes.
+- [x] 4.2 Retirement admits a Lease only when the store reports it `missing` and never converts a
+      structured store refusal into `unknown`; `pytest tests/unit/lanes/retirement` passes.
+- [x] 4.3 Holder identity reads the session marker only from the runtime's environment, through
+      one `ps` reader; `pytest tests/unit/adapters/test_holder_identity.py` passes.
+- [x] 4.4 Handoff, reacquire and takeover name identity gaps from `holder_identity`'s own checks
+      and keep the first non-identity gap; their tests drive the observed lineage rather than
+      replacing those checks, and `pytest tests/unit/lanes/handoff` plus
+      `tests/unit/lanes/lease/test_reacquisition.py` pass file by file.
+- [x] 4.5 The store keeps a generation's first binding, the command layer names `--authorize` only
+      for rebind, and a takeover authorization that cannot be read keeps its cause; `pytest
+      tests/unit/cli/test_lease_commands.py tests/unit/cli/test_lane_lifecycle_public_projection.py
+      tests/unit/lanes/lease/test_rebind.py tests/unit/lanes/lease/test_lease_storage.py` passes.
+- [x] 4.6 The reviewed tests use the shared child environment in `tests/support/ethos_cli_runner.py`
+      and restore the expired-Lease retirement rows; `pytest
+      tests/unit/lanes/test_lane_write_lease_holder.py
+      tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
+- [ ] 4.7 The repository's ruff check passes on every touched file, and the new head's review
+      record carries a triage with one verdict per finding.
+
 ## Workflow follow-up
 
 - Write the review record's triage, with one verdict per comment.

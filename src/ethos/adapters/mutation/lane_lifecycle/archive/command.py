@@ -467,21 +467,13 @@ def archive_preflight_report(
         if user_decision_required is None
         else user_decision_required
     )
-    if next_action is None and state == "lease_unbound":
-        unbound = identity_step((first,), root=root, branch=branch, lease=generation, actor=actor)
-        resolved_action = unbound or resolved_action
-    elif next_action is None and first.partition(":")[0] == "lease_holder_mismatch":
-        # A label that names another holder is that holder's to move: the lane is handed off to
-        # this caller, and a lane nobody else holds offers no takeover to query.
+    if next_action is None and state in {"lease_unbound", "different_holder"}:
+        # Every different-holder case, a crossed label and another session's binding alike, is
+        # the one step `identity_step` owns: this surface hand-writes neither a handoff nor a
+        # takeover, so the same gap reads the same way wherever it is refused.
         resolved_action = (
             identity_step((first,), root=root, branch=branch, lease=generation, actor=actor)
             or resolved_action
-        )
-    elif next_action is None and first.partition(":")[0] == "lease_binding_mismatch":
-        # The one remaining different-holder case: another session's binding is a takeover.
-        resolved_action = (
-            "ethos attestation query --predicate lane-resolution:takeover "
-            f"--subject git:branch:{branch} --json"
         )
     elif next_action is None and state == "lease_expired":
         resolved_action = (

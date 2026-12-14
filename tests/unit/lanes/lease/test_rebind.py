@@ -132,7 +132,13 @@ def test_the_store_keeps_the_first_binding_and_records_only_an_applied_one(
     session's is the no-op this rebind asked for, and another session's is a race it lost.
     """
     repo, lease = _lease(tmp_path)
-    before = BINDING.model_copy(update={"session_id": recorded}) if recorded else None
+    # The recorded row differs from this rebind's binding beyond the session, so keeping it is
+    # recognisable even where the two name the same session.
+    before = (
+        BINDING.model_copy(update={"session_id": recorded, "control_pid": 424242})
+        if recorded
+        else None
+    )
     if before is not None:
         with closing(sqlite3.connect(state_database(repo))) as connection:
             lease_storage.record_binding(connection, lease, before)

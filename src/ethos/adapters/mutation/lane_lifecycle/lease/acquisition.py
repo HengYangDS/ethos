@@ -15,6 +15,7 @@ from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import identity_unreadable_diagnostic
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -30,6 +31,7 @@ from ethos.adapters.repo.native_effect_attestation import NativeEffect
 from ethos.adapters.repo.native_effect_attestation import issue_native_effect
 from ethos.adapters.repo.profile import historical_repository_identity
 from ethos.adapters.repo.status.workspace import worktree_records
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_or_recognize_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import recognition_gap
 from ethos.adapters.store.state.lease.projection import observe_lease
@@ -144,6 +146,9 @@ def reacquire_lease(
     )
     continuation = shlex.join(derive_command)
     committed = False
+    # Set once the write transaction is entered: a store refusal after that point is one whose
+    # transaction rolled back, while a refusal before it wrote nothing at all.
+    wrote = False
     try:
         holder = HolderRef.parse(holder_ref)
         coordinates = _reacquire_coordinates(root, path)
@@ -230,6 +235,7 @@ def reacquire_lease(
                 "required_gaps": [],
                 "next_action": continuation,
             }
+        wrote = True
         lease, recognized = acquire_or_recognize_lease(database, lease=minted, recheck=recheck)
         committed = True
         control = Path(coordinates["control_root"])
@@ -280,6 +286,7 @@ def reacquire_lease(
             existing=existing,
             lease=lease,
             committed=committed,
+            wrote=wrote,
             continuation=continuation,
             holder_ref=holder_ref,
         )
@@ -296,6 +303,7 @@ def _refusal(
     committed: bool,
     continuation: str,
     holder_ref: str,
+    wrote: bool = False,
     diagnostics: list[dict[str, str]] | None = None,
 ) -> dict[str, object]:
     """Report a refused reacquire with the one step that resolves it.
@@ -310,6 +318,10 @@ def _refusal(
     if isinstance(error, sqlite3.Error):
         # The store is first read after the coordinates, so a store refusal always has its lane.
         gaps, carried = store_refusal(coordinates["branch"], error)
+    if isinstance(error, CommitUncertainError):
+        # The write's commit failed, so its own condition is carried beside the code: the report
+        # does not know whether the generation landed, and says so through the verdict below.
+        carried = [store_unavailable_diagnostic(error.cause), *carried]
     if str(error).startswith("state_schema_"):
         continuation = shlex.join(("ethos", "hook", "install", "--root", str(root), "--json"))
     identity = identity_gaps_of(gaps)
@@ -324,8 +336,12 @@ def _refusal(
     # caller refuses again. Where no identity step can be named, the caller reads the lane the
     # command addresses, which is its worktree, not the accepted root it runs from.
     status = _lane_status(path)
-    # A store refusal before the commit rolled its transaction back: its outcome is known.
-    known = isinstance(error, ValueError) or (isinstance(error, sqlite3.Error) and not committed)
+    # Only a store refusal inside the write transaction, before its commit, is an outcome this
+    # report knows: its transaction rolled back. A read that failed never observed the store,
+    # and a commit that failed may have landed, so neither is reported as a refusal.
+    known = isinstance(error, ValueError) or (
+        wrote and isinstance(error, sqlite3.Error) and not committed
+    )
     return {
         "verdict": "block" if known else "unknown",
         "state": "partial_transition" if committed else "blocked",

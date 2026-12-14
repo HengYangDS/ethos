@@ -96,6 +96,7 @@ def _lane(branch: str = "work/source") -> dict[str, object]:
         "branch": branch,
         "path": f"/{branch}",
         "head": "a" * 40,
+        "lease_state": "valid",
         "lease": {
             "holder_ref": "agent:test:case:holder",
             "generation": 1,

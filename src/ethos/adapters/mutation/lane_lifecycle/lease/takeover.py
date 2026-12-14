@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import identity_unreadable_diagnostic
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
@@ -48,14 +49,16 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
         if recovered
         else list(_takeover_gaps(repo, request, observed, expected))
     )
-    binding, binding_gaps = _caller_binding(request, observed, recovered=recovered)
+    binding, binding_gaps, identity_diagnostics = _caller_binding(
+        request, observed, recovered=recovered
+    )
     # The gaps already computed stay beside the binding's: a stale generation is still named when
     # the caller's identity cannot be read.
     gaps = [*gaps, *binding_gaps]
     verdict = lease_verdict(gaps)
     lease: dict[str, object] = observed if recovered else {}
     attestation: Attestation | None = None
-    diagnostics: list[dict[str, str]] = []
+    diagnostics: list[dict[str, str]] = [*identity_diagnostics]
     if request.apply and verdict == "pass":
         lease, attestation, refusal, diagnostics = _applied_takeover(
             repo,
@@ -88,21 +91,26 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
 
 def _caller_binding(
     request: LeaseTakeoverRequest, observed: dict[str, object], *, recovered: bool
-) -> tuple[HolderBinding | None, list[str]]:
+) -> tuple[HolderBinding | None, list[str], list[dict[str, str]]]:
     """Mint the caller's binding, or name why the new generation cannot be bound to it."""
     try:
         binding = minted_binding()
-    except OSError, ValueError:
+    except (OSError, ValueError) as error:
         # A caller whose identity cannot be read or validated is a refusal with its registered
-        # gap, not an exception at the command boundary.
-        return None, [f"lease_identity_unavailable:{request.branch}"]
+        # gap and the error that named it, not an exception at the command boundary. Every other
+        # Lease command reports the same diagnostic beside the same refusal.
+        return (
+            None,
+            [f"lease_identity_unavailable:{request.branch}"],
+            [identity_unreadable_diagnostic(error)],
+        )
     bound = observed.get("holder_binding") or observed.get("holder_binding_unreadable")
     if binding is None and bound and not recovered:
         # A generation bound to one session is replaced only by a caller that can bind the
         # replacement too; a recognised replay replaces nothing and needs no binding. The gap is
         # computed for a preview as well, so preview and apply reach one verdict.
-        return None, [f"lease_binding_unavailable:{request.branch}"]
-    return binding, []
+        return None, [f"lease_binding_unavailable:{request.branch}"], []
+    return binding, [], []
 
 
 def _applied_takeover(

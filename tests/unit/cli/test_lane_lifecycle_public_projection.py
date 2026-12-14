@@ -15,6 +15,7 @@ import ethos.adapters.mutation.lane_lifecycle.change_overlay as overlay
 import ethos.application.lane.admission as admission
 import ethos.application.lane.lifecycle as lifecycle
 import ethos.application.lane.repair as repair
+from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.application.catalog import invoke
 from ethos.application.land.closeout import land_next_action
 from ethos.application.land.continuation import closeout_continuation
@@ -295,4 +296,4 @@ def test_a_lease_bound_to_another_session_projects_the_other_holders_takeover(
         actor="agent:test",
     )
     assert (report["state"], report["user_decision_required"]) == ("different_holder", True)
-    assert "lane-resolution:takeover" in str(report["next_action"])
+    assert report["next_action"] == TAKEOVER_STEP

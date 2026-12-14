@@ -61,7 +61,7 @@
   "src/ethos/adapters/mutation/lane_lifecycle/handoff/package.py::_artifact_gaps": 18,
   "src/ethos/adapters/mutation/lane_lifecycle/handoff/transfer.py::revoke_cross_host_source": 21,
   "src/ethos/adapters/mutation/lane_lifecycle/merge.py::_context": 20,
-  "src/ethos/adapters/mutation/lane_lifecycle/start.py::start_work_lane": 22,
+  "src/ethos/adapters/mutation/lane_lifecycle/start.py::start_work_lane": 23,
   "src/ethos/adapters/mutation/lane_lifecycle/work_lane_refresh.py::refresh_work_lane_base": 27,
   "src/ethos/adapters/mutation/lane_retirement/abandonment.py::_selected_worktree": 19,
   "src/ethos/adapters/mutation/lane_retirement/abandonment.py::derive_lane_abandonment": 20,

@@ -7,10 +7,8 @@ admitted.
 """
 
 import json
-import os
 import subprocess
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import TAKEOVER_STEP
@@ -18,6 +16,7 @@ from ethos.adapters.mutation.lane_lifecycle.lease.takeover import execute_lease_
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
+from tests.support.ethos_cli_runner import child_environment
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import prepared_work_lane
@@ -26,6 +25,8 @@ from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import takeover_request
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     import pytest
 
 BRANCH = "work/feature"
@@ -34,7 +35,6 @@ SESSION_A = "local_session_a"
 SESSION_B = "local_session_b"
 HOLDER_A = f"agent:claude:session:{SESSION_A}"
 HOLDER_B = f"agent:claude:session:{SESSION_B}"
-LANE_ROOT = Path(__file__).resolve().parents[3]
 CHILD_TIMEOUT = 120
 CHILD = """
 import os
@@ -114,26 +114,12 @@ def _run_prewrite(worktree: Path, *, session: str, actor: str) -> subprocess.Com
             "--json",
         ],
         cwd=worktree,
-        env=_child_environment(actor),
+        env=child_environment(ETHOS_ACTOR=actor),
         capture_output=True,
         text=True,
         timeout=CHILD_TIMEOUT,
         check=False,
     )
-
-
-def _child_environment(actor: str) -> dict[str, str]:
-    """Keep the test's environment but drop the Git config overlay admission refuses."""
-    return {
-        key: value
-        for key, value in {
-            **os.environ,
-            "PYTHONPATH": str(LANE_ROOT / "src"),
-            "ETHOS_ACTOR": actor,
-        }.items()
-        if key != "GIT_CONFIG_COUNT"
-        and not key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
-    }
 
 
 def _take_over(worktree: Path, database: Path, monkeypatch: pytest.MonkeyPatch) -> None:

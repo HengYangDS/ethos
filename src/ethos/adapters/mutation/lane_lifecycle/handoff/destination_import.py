@@ -35,6 +35,8 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import expected_curr
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.codes.gaps import gap_code
+from ethos.contracts.codes.gaps import registered
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
@@ -167,11 +169,15 @@ def observe_destination_lease(destination: Path, branch: str) -> LeaseObservatio
 
     The preview and the apply read it here, so an unreadable store names one code in both: the
     preview's own gap, and the apply's effect failure. A refusal to locate the store keeps its own.
+    A refusal the store itself names — `state_schema_migration_required`, a misplaced trigger —
+    is a registered code, so it is kept verbatim for `import_lease_gaps` to emit as it stands.
     """
     database = state_database(destination)
     try:
         return observe_lease(database, branch)
-    except (OSError, RuntimeError, sqlite3.Error) as error:
+    except RuntimeError as error:
+        return LeaseObservation("unknown", branch, error=str(error))
+    except (OSError, sqlite3.Error) as error:
         return LeaseObservation("unknown", branch, error=type(error).__name__)
 
 
@@ -185,7 +191,10 @@ def import_lease_gaps(observed: LeaseObservation, target_holder_ref: str) -> tup
     if observed.state == "missing":
         return ()
     if observed.state == "unknown":
-        return ("handoff_import_lease_unknown",)
+        # The store's own registered refusal keeps its code, so the caller learns whether the
+        # store needs a migration or could not be read at all; anything else is the import's gap.
+        named = observed.error if registered(gap_code(observed.error)) else ""
+        return (named or "handoff_import_lease_unknown",)
     record = observed.record()
     if record.get("holder_ref") != target_holder_ref:
         return ("handoff_import_lease_conflict",)

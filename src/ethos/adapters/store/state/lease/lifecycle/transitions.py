@@ -24,6 +24,19 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+class CommitUncertainError(RuntimeError):
+    """A Lease write whose commit failed: whether it landed cannot be read from here.
+
+    The lane it names is the code's detail, so a caller reports the store's refusal without
+    having to read it back; the sqlite error is kept as the cause for its diagnostic.
+    """
+
+    def __init__(self, lane_ref: str, cause: sqlite3.Error) -> None:
+        super().__init__(f"lease_commit_uncertain:{lane_ref}")
+        self.lane_ref = lane_ref
+        self.cause = cause
+
+
 def same_generation(left: LaneLease, right: LaneLease) -> bool:
     """Compare the four coordinates that name a Lease generation; the binding is not one."""
     return (
@@ -131,7 +144,13 @@ def acquire_or_recognize_lease(
             else acquire_lease_from_connection(connection, lease=lease)
         )
         recheck()
-        connection.commit()
+        try:
+            connection.commit()
+        except sqlite3.Error as error:
+            # A failed commit leaves the transaction open, and `closing` rolls it back; nothing
+            # is known to have reached the file, but nothing is known to be missing either. The
+            # caller reports this as an outcome it does not know, not one the store refused.
+            raise CommitUncertainError(lease.lane_ref, error) from error
     return result, recognized
 
 
@@ -163,6 +182,17 @@ def apply_lease_operation(
             request=request,
             require_expired=request.operation == "resume",
         )
+        if (
+            request.operation != "transfer"
+            and binding is None
+            and row.holder_binding_json
+            and current.holder_binding is None
+        ):
+            # An unreadable binding row is refused, never erased: the next generation would
+            # otherwise read as plainly unbound and the `holder_binding_unreadable` marker, with
+            # the refusal it earns, would be gone.
+            msg = f"lease_binding_unreadable:{current.lane_ref}"
+            raise ValueError(msg)
         holder = (
             HolderRef.parse(request.target_holder_ref)
             if request.operation == "transfer"

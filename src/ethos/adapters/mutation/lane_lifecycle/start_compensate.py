@@ -1,6 +1,7 @@
 """Materialize and compensate the Git effects one Work Lane start owes its repository."""
 
 import os
+import sqlite3
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import current_tracked_head
@@ -101,7 +102,7 @@ def rollback_start(
     if worktree_created:
         try:
             remove_worktree(repo, target, branch=branch, head=head, force=False)
-        except OSError, ValueError:
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
             return ["lane_start_worktree_cleanup_failed"]
     if lease is not None:
         try:
@@ -116,7 +117,7 @@ def rollback_start(
                     apply=True,
                 ),
             )
-        except OSError, ValueError:
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
             return ["lane_start_lease_cleanup_failed"]
     if ref_created:
         try:
@@ -128,6 +129,6 @@ def rollback_start(
                 candidate_head=candidate_head,
                 holder_ref=holder_ref,
             )
-        except OSError, ValueError:
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
             return ["lane_start_ref_cleanup_failed"]
     return []

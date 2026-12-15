@@ -87,6 +87,22 @@ def observe_lease(
         return observe_lease_from_connection(connection, subject, observed_at=observed_at)
 
 
+def observe_lease_unknown(db_path: Path, subject: str) -> LeaseObservation:
+    """Read one Lease for a report: a store that cannot be read is unknown, never its failure.
+
+    A refusal the store itself names — `state_schema_migration_required`, a misplaced trigger —
+    keeps its message, so the caller can pass a registered code on as it stands; any other
+    runtime or store error is named by its class. An absent store or schema stays the ordinary
+    `missing` read.
+    """
+    try:
+        return observe_lease(db_path, subject)
+    except RuntimeError as error:
+        return LeaseObservation("unknown", subject, error=str(error))
+    except (OSError, sqlite3.Error) as error:
+        return LeaseObservation("unknown", subject, error=type(error).__name__)
+
+
 def observe_lease_from_connection(
     connection: sqlite3.Connection,
     subject: str,
@@ -189,7 +205,9 @@ def binding_from_json(text: str) -> HolderBinding | None:
         return None
 
 
-def _select_lease_rows(connection: sqlite3.Connection) -> list[sqlite3.Row | tuple[Any, ...]]:
+def _select_lease_rows(
+    connection: sqlite3.Connection,
+) -> list[sqlite3.Row | tuple[Any, ...]]:
     return connection.execute(f"{_lease_select(connection)} order by leases.lane_ref").fetchall()
 
 

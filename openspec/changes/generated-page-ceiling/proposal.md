@@ -21,7 +21,8 @@ installed runtime judges the landing with its own policy: landing the page first
   `repository-audit` gate run, and `ethos status` take the tracked list and the marks from one
   read, so they give one answer.
 - The gate input statement names `.gitattributes` and `*/.gitattributes` for the registry, prose,
-  Markdown-lint and configuration providers, so a mark change re-keys the gates that read it.
+  Markdown-lint and configuration providers, so a mark change re-keys the gates that read it, and
+  names `pyproject.toml` for the schemas provider, which reaches the docs report it composes.
 - The repository's document ceiling is not raised for this or any page: `document_nonblank_lines`
   keeps its paradigm default and no `[paradigm.size]` row is declared.
 

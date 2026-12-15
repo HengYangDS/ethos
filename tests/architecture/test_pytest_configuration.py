@@ -483,11 +483,13 @@ def test_the_suite_imports_this_checkout_whichever_route_put_it_on_the_path() ->
 
 
 def test_the_carrier_names_no_source_outside_this_checkout() -> None:
-    """Every `pythonpath` entry the carrier declares resolves inside this checkout.
+    """Every `pythonpath` entry the carrier declares resolves inside this checkout's source.
 
     This is what survives of the exact entry list: a foreign tree listed here is the failure the
-    removed assertion caught, and once `configuration-reference-gaps` drops the key the loop runs
-    over no entry and the property still holds, so its removal breaks nothing.
+    removed assertion caught, and a carrier that dropped the source entry while keeping others
+    would leave this run importing whatever `ethos` the environment offered. Once
+    `configuration-reference-gaps` drops the key the loop runs over no entry and both properties
+    hold, so neither removal breaks anything.
     """
     carrier = tomllib.loads(PYTEST_CONFIG.read_text(encoding="utf-8"))["pytest"]
     entries = carrier.get("pythonpath", [])
@@ -495,3 +497,4 @@ def test_the_carrier_names_no_source_outside_this_checkout() -> None:
     inside = [(PYTEST_CONFIG.parent / entry).resolve() for entry in entries]
     outside = [path for path in inside if not path.is_relative_to(ROOT)]
     assert outside == []
+    assert not entries or (ROOT / "src").resolve() in inside

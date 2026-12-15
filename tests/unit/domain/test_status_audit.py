@@ -42,6 +42,8 @@ def test_product_audit_forwards_the_tracked_documents_to_the_repository_audit(
 
     assert status.product_audit(root) == {"verdict": "block"}
     assert received["tracked_documents"] == tuple(tracked)
+    assert received["received_documents"] == frozenset()
+    assert "write_admission_gaps" not in received
 
 
 def _adopter(root: Path, *, registry: bool) -> Path:

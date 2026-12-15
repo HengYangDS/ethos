@@ -76,10 +76,12 @@ def resolved_root_bound(root: Path | None) -> Generator[None]:
 
     An in-process entry sets the root its command resolved; a caller that runs one in this
     process (a test, an embedding) brackets the run with this scope instead of saving and
-    restoring the private variable itself, so the state stays owned here.
+    restoring the private variable itself, so the state stays owned here. The bound root is
+    resolved, as `resolve_root` stores it, so a relative path answers the same inside the block
+    as the command would resolve it.
     """
     saved = _RESOLVED_ROOT.get()
-    _RESOLVED_ROOT.set(root)
+    _RESOLVED_ROOT.set(root.resolve() if root is not None else None)
     try:
         yield
     finally:

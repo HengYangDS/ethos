@@ -8,8 +8,8 @@ from pathlib import PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
-from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git import current_tracked_head
+from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
@@ -102,27 +102,33 @@ def is_repository_top(root: Path) -> bool:
         return False
 
 
-def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
-    """Return the worktree-bound marks, or nothing when Git refuses to read them.
+def bound_received_paths(root: Path, paths: tuple[str, ...] | None = None) -> frozenset[str]:
+    """Return the worktree-bound marks of `paths`, or nothing when Git refuses to read them.
 
-    The marks are read only under the condition `is_repository_top` states, and the check lives
-    here because this is where both reports read marks: a caller below the repository top gets no
-    mark, so no caller has to remember the condition and a mark earned at the top never exempts a
-    page in a subdirectory. The condition is a question with two honest answers, so a Git that
-    cannot answer keeps it raised, as `is_repository_top` documents and as `audit_for_root` got
-    when it asked bare: "not the top" and "could not tell" must not become one answer. Reading
-    the marks is the observation that may fall back, because a failed read leaves every name
-    judged, the result before the marks were read, so a report that gains the marks gains no new
-    refusal (DR-0035): Git's refusal, a staging guard's `ValueError`, a Git that never answered
-    (`GitExecutionError`, itself one of those `ValueError`s today) and a filesystem `OSError` all
-    fall back to the empty set. `worktree_received_paths` keeps Git's own error for the authored
-    selection, which means to surface it.
+    `paths` defaults to this repository's tracked Markdown pages, the set the docs report and the
+    schemas gate judge, so "which pages a mark can exempt" is answered once, here. The marks are
+    read only under the condition `is_repository_top` states, and the check lives here because
+    this is where every report reads marks: a caller below the repository top gets no mark, so no
+    caller has to remember the condition and a mark earned at the top never exempts a page in a
+    subdirectory. The condition is a question with two honest answers, so a Git that cannot answer
+    keeps it raised, as `is_repository_top` documents and as `audit_for_root` got when it asked
+    bare: "not the top" and "could not tell" must not become one answer. Reading the marks is the
+    observation that may fall back, because a failed read leaves every name judged, the result
+    before the marks were read, so a report that gains the marks gains no new refusal (DR-0035):
+    Git's refusal and a Git that never answered (`GitExecutionError`) arrive as `ValueError`, a
+    process that failed as `SubprocessError`, and a filesystem failure as `OSError`, and those
+    three bases are the effective set, so the clause names them rather than the subclasses they
+    cover. The whole read is one composition — the tracked list, a staging tree and four Git calls
+    — so the guard spans it: a failure anywhere inside leaves no mark, and none of those failures
+    can add a refusal. `worktree_received_paths` keeps Git's own error for the authored selection,
+    which means to surface it.
     """
     if not is_repository_top(root):
         return frozenset()
     try:
-        return worktree_received_paths(root, paths)
-    except OSError, ValueError, GitExecutionError, subprocess.SubprocessError:
+        judged = tuple(git_files(root, "*.md")) if paths is None else paths
+        return worktree_received_paths(root, judged)
+    except OSError, ValueError, subprocess.SubprocessError:
         return frozenset()
 
 

@@ -15,6 +15,7 @@ from pydantic import BaseModel
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_objects as destination_objects
 import ethos.adapters.repo.git_effects as git_effects
+import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import import_cross_host_handoff
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import revoke_cross_host_source
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -400,7 +401,7 @@ def test_handoff_import_rejects_object_format_mismatch_before_effects(
     monkeypatch.setattr(destination_objects, "run_git", observed_git)
     monkeypatch.setattr(destination_objects, "verified_package_snapshot", package_snapshot)
     monkeypatch.setattr(
-        destination_import,
+        lease_projection,
         "observe_lease",
         lambda _database, subject: LeaseObservation(state="missing", subject=subject),
     )

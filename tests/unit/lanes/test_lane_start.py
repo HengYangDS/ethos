@@ -26,12 +26,10 @@ from tests.support.lane_start_case import BRANCH
 from tests.support.lane_start_case import COMMAND
 from tests.support.lane_start_case import HOLDER
 from tests.support.lane_start_case import NOW
+from tests.support.lane_start_case import REFUSAL
 from tests.support.lane_start_case import observe_start_state
+from tests.support.lane_start_case import refuse_start
 from tests.support.lifecycle_cases import BINDING
-
-
-def _failure(*_args, message="lane_start_failed", **_kwargs):
-    raise ValueError(message)
 
 
 @pytest.mark.parametrize("fail_hook", [False, True])
@@ -61,14 +59,14 @@ def test_historical_start_preserves_candidate_and_compensates_only_owned_state(
     assert f"--base {base}" in planned["next_action"]
     assert observe_start_state(repo, target) == ("", False, None)
     if fail_hook:
-        monkeypatch.setattr(lane_start, "install_hook_launchers", _failure)
+        monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_start)
     applied = start(base=base, apply=True)
     assert applied["state"] == ("blocked" if fail_hook else "started")
     assert ref_head(repo, "candidate/dev") == candidate_head
     assert (git(repo, "write-tree"), git(candidate, "write-tree")) == indexes
     assert git(repo, "reflog", "show", "candidate/dev") == reflog
     if fail_hook:
-        assert applied["required_gaps"] == ["lane_start_failed"]
+        assert applied["required_gaps"] == [REFUSAL]
         assert observe_start_state(repo, target) == ("", False, None)
         assert f"--base {base}" in applied["next_action"]
     else:
@@ -346,7 +344,7 @@ def test_start_rejects_invalid_preconditions_without_effects(start_case, monkeyp
     repo, candidate, target, start = start_case
     if boundary == "runtime":
         gap = "hook_runtime_current_missing"
-        monkeypatch.setattr(lane_start, "runtime_command", partial(_failure, message=gap))
+        monkeypatch.setattr(lane_start, "runtime_command", partial(refuse_start, message=gap))
     elif boundary in {"accepted_dirty", "candidate_dirty"}:
         (repo if boundary == "accepted_dirty" else candidate).joinpath("dirty.txt").write_text(
             "keep\n"

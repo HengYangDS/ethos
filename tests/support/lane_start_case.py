@@ -15,6 +15,12 @@ HOLDER = "agent:test:case:lane-start"
 COMMAND = "/runtime/python -B -I -m ethos.cli"
 NOW = datetime.now(UTC)
 BRANCH = f"work/{NOW:%Y%m%d}-feature"
+REFUSAL = "lane_start_failed"
+
+
+def refuse_start(*_args: object, message: str = REFUSAL, **_kwargs: object) -> None:
+    """Fail one start step with a registered code, whichever entry point is replaced."""
+    raise ValueError(message)
 
 
 class StartClock(datetime):

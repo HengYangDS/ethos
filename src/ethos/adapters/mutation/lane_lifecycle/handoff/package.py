@@ -6,10 +6,8 @@ import hashlib
 import json
 import os
 import shutil
-import sqlite3
 import stat
 import tempfile
-from contextlib import closing
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -23,6 +21,7 @@ from ethos.adapters.repo.native_effect_attestation import issue_native_effect
 from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.store.state.lease.lifecycle.transitions import expected_current_lease
 from ethos.adapters.store.state.schema import state_database
+from ethos.adapters.store.state.schema import state_transaction
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.outcome import require
 from ethos.repository.policy.schema import validate_schema_instance
@@ -200,8 +199,7 @@ def _verify_export_snapshot(
     )
     source = cast("dict[str, Any]", handoff.to_payload()["source_lease_binding"])
     try:
-        with closing(sqlite3.connect(state_database(repo))) as connection:
-            connection.execute("begin immediate")
+        with state_transaction(state_database(repo)) as connection:
             expected_current_lease(
                 connection,
                 request=lease_binding(handoff.source_lane_ref, source),

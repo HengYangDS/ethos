@@ -2,8 +2,6 @@
 
 import hashlib
 import os
-import sqlite3
-from contextlib import closing
 from functools import partial
 from importlib import import_module
 from pathlib import Path
@@ -36,6 +34,7 @@ from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.lease.projection import observe_lease_from_connection
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.adapters.store.state.schema import state_database
+from ethos.adapters.store.state.schema import state_transaction
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.digest import is_sha256_hex
 from ethos.contracts.outcome import Outcome
@@ -420,9 +419,7 @@ def revoke_operation_lease(root: Path, request: RetirementOperation) -> None:
         apply=True,
     )
     database = state_database(root)
-    with closing(sqlite3.connect(database)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("begin immediate")
+    with state_transaction(database) as connection:
         current = observe_lease_from_connection(connection, request.branch)
         if current.state == "missing":
             connection.rollback()

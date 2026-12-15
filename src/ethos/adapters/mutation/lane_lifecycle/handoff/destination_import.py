@@ -3,7 +3,6 @@
 import os
 import sqlite3
 import subprocess
-from contextlib import closing
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -35,12 +34,12 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import expected_curr
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease_unknown
 from ethos.adapters.store.state.schema import state_database
+from ethos.adapters.store.state.schema import state_transaction
 from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.outcome import error_verdict
-from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
@@ -130,13 +129,7 @@ def apply_handoff_import(
                         run_git=run_git,
                         verify_destination_identity=_verify_destination_identity,
                     )
-                except (
-                    OSError,
-                    RuntimeError,
-                    sqlite3.Error,
-                    subprocess.SubprocessError,
-                    ValueError,
-                ) as compensation:
+                except ValueError as compensation:
                     # The import's own failure leads; the compensation that failed follows it,
                     # and never replaces it by escaping.
                     refuse(
@@ -183,14 +176,11 @@ def _compensable_lease(
 
 
 def _compensation_gaps(error: BaseException) -> tuple[str, ...]:
-    """Name a compensation's own failure without printing a path or a defect's prose.
+    """Name a compensation's own failure; `compensate_failed_import` folds it into one refusal.
 
-    A refusal the compensation raises keeps its registered code; an `OSError` is named under the
-    import's compensation code by its errno; anything else is that bare code, since the import's
-    own failure leads the refusal either way.
+    A refusal the compensation raises keeps its registered code; a plain message is not a code,
+    so it is replaced by the compensation code rather than printed as a gap.
     """
-    if isinstance(error, OSError):
-        return (os_error_gap("handoff_import_compensation_failed", error),)
     gaps = refused_gaps(error)
     return gaps if names_registered_code(gaps[0]) else ("handoff_import_compensation_failed",)
 
@@ -393,8 +383,7 @@ def _validate_import(
     *,
     object_environment: dict[str, str],
 ) -> dict[str, object]:
-    with closing(sqlite3.connect(state_database(destination))) as connection:
-        connection.execute("begin immediate")
+    with state_transaction(state_database(destination)) as connection:
         expected_current_lease(
             connection,
             request=lease_binding(str(manifest["source_lane_ref"]), lease),

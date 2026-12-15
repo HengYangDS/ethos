@@ -96,7 +96,13 @@ def rollback_start(
     ref_created: bool,
     worktree_created: bool | None,
 ) -> list[str]:
-    """Compensate proved creations; retain unknown projections and their dependencies."""
+    """Compensate proved creations; retain unknown projections and their dependencies.
+
+    A cleanup failure is named by its step's code alone, never by the error's own message, since
+    the original failure leads the refusal. A Lease revoke whose commit cannot be confirmed is
+    answered by the report's own read of the Lease after compensation, which states whether the
+    row is still there.
+    """
     if worktree_created is None and os.path.lexists(target):
         return ["lane_start_worktree_cleanup_failed"]
     if worktree_created:

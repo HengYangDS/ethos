@@ -48,6 +48,37 @@ record's two critical findings are that syntax read as a Python 2 leftover.
      binding; the key set stays exact — four or five keys, nothing else — so the wire stays strict.
    - `test_operation.py` is a wiring test beside the end-to-end sibling that drives the public
      preflight through a real repository.
+7. **One owner opens the state store's write transaction.** `schema.state_transaction` sets the
+   declared lock wait, `pragma foreign_keys`, an optional WAL mode, `begin immediate`, the
+   commit and a rollback in `finally`; fourteen sites in eight modules call it, and
+   `grep "begin immediate" src` finds only the helper. Before, only `exit.py` passed
+   `seconds("lock")`, so every other site waited SQLite's five-second default, not the declared
+   ten, and a copy of the preamble could drift from the rest. The alternative — the preamble
+   repeated per module — is the drift the repository-wide audit found.
+8. **A failed import removes its carriers between two short lease transactions.**
+   `destination_cleanup` ran the Lease check, the carrier removal and the revocation inside one
+   transaction, so a git subprocess ran while the write lock was held. The check now stands
+   alone, the removal runs with no lock held, and a second transaction checks the Lease again
+   and revokes it; a Lease that moved in between refuses with
+   `handoff_import_compensation_failed` instead of revoking a successor's row. The alternative —
+   holding the lock across the subprocess — blocks every other writer for the length of a
+   process spawn.
+9. **A store refusal during `lane start` names a code.** The start's catch now includes
+   `sqlite3.Error`, which is a refusal, not a defect: the report carries
+   `lane_start_state_unavailable` and the store's own condition as a `store_unavailable`
+   diagnostic, and the compensation still runs. Before, a busy store escaped as a traceback with
+   the started ref left behind. The alternative — publishing the raw `OperationalError` text as
+   the gap — gives the caller no registered step to run.
+10. **The hook's protocol layer keeps store and process failures inside its own refusal.** The
+    admission's catch gains `sqlite3.Error` and `subprocess.SubprocessError`, so a busy store or
+    a failed git read blocks the commit with `blocked_report`'s message and code instead of a
+    traceback. The alternative — widening only the entrypoint's catch — misses the paths the
+    admission raises from.
+11. **The staged size check reads every blob in one git process.** `staged_regular_entries`
+    returns each staged path with its index blob id, and `index_blob_contents` fetches them all
+    through one `git cat-file --batch`; `check_staged_sizes` and `check_staged_text` both use
+    the pair, so a commit's checks cost one process where every staged file used to cost a
+    `git show`. The alternative — a `git show` per path — grows with the commit.
 
 ## Risks / Trade-offs
 
@@ -57,6 +88,12 @@ record's two critical findings are that syntax read as a Python 2 leftover.
   set only by `resolve_current_authority`; tests build the authority through that resolver.
 - [Requiring root and actor breaks a caller] → the three production callers pass both today; the
   two test calls are updated in the same commit.
+- [Transactions now wait the declared ten seconds instead of SQLite's five-second default] → a
+  writer that stalls holds others longer; the value stays the owner's declaration, and the
+  contract test pins the wait to `seconds("lock")`.
+- [The second Lease check can refuse a compensation the single transaction used to run] → the
+  refusal names the moved Lease and the repair rerun handles it; the failure test drives both
+  transactions with a spy.
 
 ## Migration Plan
 

@@ -2,12 +2,14 @@
 
 import sqlite3
 import subprocess
+from contextlib import contextmanager
 from contextlib import nullcontext
 from typing import TYPE_CHECKING
 from typing import Any
 
 import pytest
 
+import ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup as destination_cleanup
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
 import ethos.adapters.repo.git_effects as git_effects
@@ -148,24 +150,36 @@ def test_import_wraps_effect_failure_in_public_gap(
 def test_an_unconfirmed_import_commit_reads_unknown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """An import whose Lease commit cannot be confirmed is unknown, not a known refusal."""
+    """An import whose Lease commit cannot be confirmed is unknown, not a known refusal.
+
+    The destination transaction itself runs; only its store commit is replaced, so the verdict
+    is the one the import's own failure carries and the public report keeps it.
+    """
     holder = "agent:test:case:target"
     package = tmp_path / "package"
     package.mkdir()
     monkeypatch.setenv("ETHOS_ACTOR", holder)
     _verified_package(monkeypatch, tmp_path, holder)
 
-    def unconfirmed(**_kwargs: object) -> dict[str, object]:
+    def unconfirmed(*_args: object, **_kwargs: object) -> dict[str, object]:
         lane = "work/example"
         message = "disk I/O error"
         raise CommitUncertainError(lane, sqlite3.OperationalError(message))
 
-    monkeypatch.setattr(transfer, "apply_handoff_import", unconfirmed)
+    monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext((None, None)))
+    monkeypatch.setattr(
+        destination_import,
+        "run_git",
+        lambda *_a, **_k: subprocess.CompletedProcess(args=(), returncode=1, stdout=b""),
+    )
+    monkeypatch.setattr(destination_import, "import_worktree_record", lambda *_a, **_k: None)
+    monkeypatch.setattr(destination_import, "acquire_lease", unconfirmed)
 
     report = _import(tmp_path, holder, apply=True)
 
     assert (report["verdict"], report["state"]) == ("unknown", "blocked")
     assert report["required_gaps"] == ["handoff_import_failed:lease_commit_uncertain:work/example"]
+    assert report["mutation"]["decision"]["verdict"] == "unknown"
 
 
 def _unknown_lease(_database: Path, branch: str) -> LeaseObservation:
@@ -453,6 +467,55 @@ def _import(root: Path, holder: str, *, apply: bool = True) -> dict[str, object]
         apply=apply,
     )
     return transfer.import_cross_host_handoff(request)
+
+
+def test_a_failed_import_removes_its_carriers_between_two_short_lease_transactions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The carriers are removed while no write transaction is held; each Lease step holds one."""
+    observed: list[str] = []
+    depth = [0]
+    transaction = destination_cleanup.state_transaction
+
+    @contextmanager
+    def counted(database: Path, *, wal: bool = False):
+        depth[0] += 1
+        try:
+            with transaction(database, wal=wal) as connection:
+                yield connection
+        finally:
+            depth[0] -= 1
+
+    monkeypatch.setattr(destination_cleanup, "state_transaction", counted)
+    monkeypatch.setattr(
+        destination_cleanup, "state_database", lambda _root: tmp_path / "state" / "state.db"
+    )
+    monkeypatch.setattr(destination_cleanup, "lease_binding", lambda *_args: object())
+    monkeypatch.setattr(
+        destination_cleanup,
+        "expected_current_lease",
+        lambda *_args, **_kwargs: observed.append(f"lease:{depth[0]}"),
+    )
+    monkeypatch.setattr(
+        destination_cleanup,
+        "revoke_lease_from_connection",
+        lambda *_args, **_kwargs: observed.append(f"revoke:{depth[0]}"),
+    )
+    monkeypatch.setattr(
+        destination_cleanup,
+        "remove_import_carriers",
+        lambda *_args, **_kwargs: observed.append(f"carriers:{depth[0]}"),
+    )
+    destination_cleanup.compensate_failed_import(
+        destination=tmp_path,
+        manifest={"source_lane_ref": "work/example"},
+        worktree_path=tmp_path / "worktree",
+        lease={},
+        object_environment={},
+        run_git=lambda *_args, **_kwargs: None,
+        verify_destination_identity=lambda *_args, **_kwargs: None,
+    )
+    assert observed == ["lease:1", "carriers:0", "lease:1", "revoke:1"]
 
 
 def _apply_import(destination: Path, package: Path, head: str = "a" * 40) -> None:

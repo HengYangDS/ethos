@@ -3,6 +3,7 @@
 import contextlib
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from functools import partial
@@ -31,7 +32,15 @@ def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]
             else:
                 admission = import_module("ethos.adapters.repo.hook.admission")
                 reports = admission.admit_hook(repo, name, args, stdin=stdin)
-    except (OSError, RuntimeError, TypeError, ValueError, ImportError) as error:
+    except (
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        ImportError,
+        sqlite3.Error,
+        subprocess.SubprocessError,
+    ) as error:
         reports = (blocked_report(name, str(error) or error.__class__.__name__),)
     failed = next((report for report in reports if report_verdict(report) != "pass"), None)
     if failed is not None:

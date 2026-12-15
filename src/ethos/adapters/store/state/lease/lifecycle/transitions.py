@@ -1,7 +1,6 @@
 """Exact four-coordinate SQLite Lane Lease transitions."""
 
 import sqlite3
-from contextlib import closing
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -13,6 +12,7 @@ from ethos.adapters.store.state.lease.projection import binding_json
 from ethos.adapters.store.state.lease.projection import lease_record
 from ethos.adapters.store.state.lease.projection import observe_lease_from_connection
 from ethos.adapters.store.state.schema import initialize_state_connection
+from ethos.adapters.store.state.schema import state_transaction
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
@@ -128,11 +128,7 @@ def declared_recognition(current: LaneLease, mint: LaneLease, *, declared: bool)
 
 def acquire_lease(db_path: Path, *, lease: LaneLease) -> dict[str, object]:
     """Persist one minimal lane-to-holder relation."""
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(db_path)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("pragma journal_mode = wal")
-        connection.execute("begin immediate")
+    with state_transaction(db_path, wal=True) as connection:
         result = acquire_lease_from_connection(connection, lease=lease)
         _commit_or_uncertain(connection, lease.lane_ref)
     return result
@@ -167,10 +163,7 @@ def acquire_or_recognize_lease(
     declared: bool = False,
 ) -> tuple[dict[str, object], bool]:
     """Insert missing coordination or recognize its exact four-coordinate postimage."""
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(db_path)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("begin immediate")
+    with state_transaction(db_path) as connection:
         initialize_state_connection(connection)
         observed = observe_lease_from_connection(connection, lease.lane_ref)
         if gap := recognition_gap(observed, lease, declared=declared):
@@ -207,9 +200,7 @@ def apply_lease_operation(
     if not request.apply:
         msg = f"lease_apply_required:{request.operation}"
         raise ValueError(msg)
-    with closing(sqlite3.connect(db_path)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("begin immediate")
+    with state_transaction(db_path) as connection:
         row, current = expected_current_lease(
             connection,
             request=request,
@@ -270,9 +261,7 @@ def takeover_lease(
         ttl_seconds=request.ttl_seconds,
         apply=True,
     )
-    with closing(sqlite3.connect(db_path)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("begin immediate")
+    with state_transaction(db_path) as connection:
         row, current = expected_current_lease(
             connection,
             request=operation,

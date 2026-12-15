@@ -683,6 +683,7 @@ lane_start_base_commit_untrusted = { owner = "adapters.mutation" }
 lane_start_failed = { owner = "adapters.mutation", detail = "the operating system error's name" }
 lane_start_lease_cleanup_failed = { owner = "adapters.mutation" }
 lane_start_ref_cleanup_failed = { owner = "adapters.mutation" }
+lane_start_state_unavailable = { owner = "adapters.mutation", meaning = "The state store refused the Lease or hook-runtime write a start needs." }
 lane_start_worktree_cleanup_failed = { owner = "adapters.mutation" }
 lcov_count_mismatch = { owner = "repository.policy" }
 lcov_files_missing = { owner = "repository.policy" }

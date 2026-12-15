@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.repo.hook.staged_size as staged_size
 from ethos.adapters.repo.hook.protocol import execute_hook
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.paradigm import python_lines
@@ -78,3 +79,23 @@ def test_pre_commit_refuses_a_staged_source_it_cannot_measure(
     assert git_process(repo, "add", "module.js").returncode == 0
     assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
     assert "pre_commit_code_size_unmeasurable:module.js" in capsys.readouterr().err
+
+
+def test_the_size_check_reads_every_staged_blob_in_one_git_process(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One `cat-file --batch` replaces a `git show` per staged file."""
+    for name in ("a.py", "b.py"):
+        (repo / name).write_text(python_lines(2), encoding="utf-8")
+    assert git_process(repo, "add", "a.py", "b.py").returncode == 0
+    calls: list[tuple[str, ...]] = []
+    run = staged_size.run_git
+
+    def record(root: Path, *args: str, **kwargs: object) -> object:
+        calls.append(args)
+        return run(root, *args, **kwargs)
+
+    monkeypatch.setattr(staged_size, "run_git", record)
+    staged_size.check_staged_sizes(repo)
+    assert [args for args in calls if args[0] == "cat-file"] == [("cat-file", "--batch")]
+    assert not [args for args in calls if args[0] == "show"]

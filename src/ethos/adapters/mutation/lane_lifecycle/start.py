@@ -3,6 +3,7 @@
 import os
 import re
 import shlex
+import sqlite3
 from datetime import UTC
 from datetime import date
 from datetime import datetime
@@ -361,7 +362,7 @@ def start_work_lane(
             == "applied"
         )
         hook_runtime = install_hook_launchers(target)
-    except (OSError, RuntimeError, ValueError) as error:
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as error:
         failed = _failed_start(
             repo,
             error,
@@ -402,7 +403,7 @@ def start_work_lane(
 
 def _failed_start(
     repo: Path,
-    error: OSError | RuntimeError | ValueError,
+    error: OSError | RuntimeError | ValueError | sqlite3.Error,
     *,
     policy: BranchRolePolicy,
     branch: str,
@@ -418,10 +419,12 @@ def _failed_start(
     """Compensate a failed apply and report the refusal it names, or None for a defect.
 
     A refusal is an `OSError`, whose errno names it under `lane_start_failed` without printing
-    the path it carries, or an error whose message opens with a registered code — the contract's
-    own `OutcomeError` and every `require` gap do. Anything else is a defect: its effects are
-    compensated, any residue is noted on the error, and it returns None so the caller re-raises
-    it from its own `except` clause, where a bare raise keeps the frames from the original raise.
+    the path it carries, a `sqlite3.Error` the state store raises, named
+    `lane_start_state_unavailable` with the store's own condition as its diagnostic, or an error
+    whose message opens with a registered code — the contract's own `OutcomeError` and every
+    `require` gap do. Anything else is a defect: its effects are compensated, any residue is
+    noted on the error, and it returns None so the caller re-raises it from its own `except`
+    clause, where a bare raise keeps the frames from the original raise.
 
     The report takes the verdict the error's own facts give it (`error_verdict`): an effect whose
     outcome cannot be confirmed reads `unknown`, and a cleanup gap rides beside it without
@@ -431,10 +434,13 @@ def _failed_start(
     unreadable store as unknown instead of replacing this failure with its own.
     """
     uncertain = isinstance(error, CommitUncertainError)
-    refusal_named = isinstance(error, OSError) or names_registered_code(str(error))
+    store_refused = isinstance(error, sqlite3.Error)
+    refusal_named = isinstance(error, OSError) or store_refused or names_registered_code(str(error))
     gaps = (
         (os_error_gap("lane_start_failed", error),)
         if isinstance(error, OSError)
+        else ("lane_start_state_unavailable",)
+        if store_refused
         else outcome_of(error, fallback="lane_start_failed").gaps
     )
     cleanup_gaps = rollback_start(
@@ -454,6 +460,9 @@ def _failed_start(
             error.add_note(f"compensation left {', '.join(cleanup_gaps)}")
         return None
     observed = observe_lease_unknown(state_database(repo), branch)
+    # The observation can be unknown because the store named its own refusal; that code is the
+    # actionable fact, so it rides beside the failure rather than inside the unread state.
+    store_gaps = (observed.error,) if names_registered_code(observed.error or "") else ()
     # A refused apply must not name itself as its own recovery: an identity refusal names the
     # step that can succeed, and only a failure with no such step replays the apply.
     step = identity_step(gaps, root=repo, branch=branch, lease=observed.record(), actor=holder_ref)
@@ -462,11 +471,14 @@ def _failed_start(
         target,
         *gaps,
         *cleanup_gaps,
+        *store_gaps,
         head=head,
         ref_state="present" if ref_head(repo, branch) == head else "absent",
         lease_state=observed.state,
         next_action=step or apply_action,
     )
+    if store_refused:
+        report = report | {"diagnostics": [store_unavailable_diagnostic(error)]}
     if error_verdict(error) != "unknown":
         return report
     unknown = report | {"verdict": "unknown"}

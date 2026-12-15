@@ -259,6 +259,25 @@ def test_compensation_reports_restore_failure(
     assert caught.value.observation["stderr"] == "restore rejected"
 
 
+def test_compensation_reports_an_unreadable_status_as_its_own_gap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A status read that fails after the restore is unknown residue, not residue found."""
+    repo = init_git_repo(tmp_path / "repo")
+    head = git(repo, "rev-parse", "HEAD")
+    native = git_effects.run_git
+
+    def status_fails(root: Path, *args: str, **kwargs: object) -> subprocess.CompletedProcess[str]:
+        if args[:1] == ("status",):
+            return subprocess.CompletedProcess(("git", *args), 128, "", "fatal: index unreadable")
+        return native(root, *args, **kwargs)
+
+    monkeypatch.setattr(git_effects, "run_git", status_fails)
+    with pytest.raises(ValueError, match="git_effect_status_unreadable") as caught:
+        git_effects.compensate_git_worktree(repo, head=head)
+    assert caught.value.observation == {"stderr": "fatal: index unreadable", "returncode": 128}
+
+
 def test_index_restore_preserves_working_bytes_and_rejects_an_unreadable_tree(
     tmp_path: Path,
 ) -> None:

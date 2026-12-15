@@ -35,9 +35,7 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import expected_curr
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
-from ethos.contracts.codes.gaps import code_shaped
-from ethos.contracts.codes.gaps import gap_code
-from ethos.contracts.codes.gaps import registered
+from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
@@ -197,8 +195,7 @@ def import_lease_gaps(observed: LeaseObservation, target_holder_ref: str) -> tup
     if observed.state == "unknown":
         # The store's own registered refusal keeps its code, so the caller learns whether the
         # store needs a migration or could not be read at all; anything else is the import's gap.
-        code = gap_code(observed.error)
-        named = observed.error if code_shaped(code) and registered(code) else ""
+        named = observed.error if names_registered_code(observed.error) else ""
         return (named or "handoff_import_lease_unknown",)
     record = observed.record()
     if record.get("holder_ref") != target_holder_ref:

@@ -79,43 +79,39 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
         return _marked(observed)
 
 
-def is_repository_top(root: Path) -> bool:
-    """Return whether `root` is itself the Git worktree's top level.
-
-    Below it the bound read is wrong in both directions. `git ls-files ':(glob)**/.gitattributes'`
-    lists only the attribute files inside the subdirectory, so an uncommitted `.gitattributes`
-    above it marks nothing; and the names the read gives `check-attr --source <tree>` resolve from
-    the head's tree top, so a committed rule above can mark a different path than the caller names
-    (measured 2026-12-14: `docs/page.md linguist-generated` at the top marks `docs/page.md` when
-    the same name is read from `sub/`). The status report and the docs-registry gate both read
-    marks under this one condition, so one rule serves both. Any non-zero `rev-parse
-    --show-toplevel` exit is that answer `False`: a plain directory, a bare repository, and Git's
-    other refusals (dubious ownership, a corrupt repository) alike. The cost is marks not read, so
-    the length ceiling stays applied and the docs-registry gate reads pages from disk. Only a Git
-    that answered is an answer: one that never started, or ran past its deadline, raises its own
-    `GitExecutionError` (`git_executable_unavailable`, `git_process_spawn_failed`,
-    `git_process_timed_out`) instead of answering `False`.
-    """
-    try:
-        return repository_root(root) == root.resolve()
-    except subprocess.CalledProcessError:
-        return False
-
-
 def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]:
     """Return this worktree's tracked Markdown pages and their bound marks, asked as one read.
 
-    A reader that needs both answers — the page set to judge and the marks that exempt a page —
-    asks `is_repository_top` once here instead of once per answer. Below the repository top the
-    page set is `None`, the report's own answer for "no tracked list", which sends it to what it
-    reads on disk, and no mark is read. At the top, `git_files` answers a refused listing with no
-    page, so a refusal there reads as `()`, a top with no tracked page, as it did when the caller
-    listed the pages itself; only a Git that never started or ran past its deadline raises. The
-    mark read falls back as `_marks` says.
+    A reader that needs both answers asks here instead of asking Git once per answer. Outside any
+    worktree the page set is `None`, the answer for "no tracked list" that sends the docs report
+    to the files it reads on disk; a plain directory, a bare repository and Git's other refusals
+    (dubious ownership, a corrupt repository) alike. Inside one it is what native Git lists under
+    `root`, at the top or below it, so a reader run in a subdirectory judges the pages it always
+    did.
+
+    The marks are read only at the top, because below it the bound read is wrong in both
+    directions. `git ls-files ':(glob)**/.gitattributes'` lists only the attribute files inside
+    the subdirectory, so an uncommitted `.gitattributes` above it marks nothing; and the names
+    the read gives `check-attr --source <tree>` resolve from the head's tree top, so a committed
+    rule above can mark a different path than the caller names (measured 2026-12-14:
+    `docs/page.md linguist-generated` at the top marks `docs/page.md` when the same name is read
+    from `sub/`). The status report and the docs-registry gate both read marks under this one
+    condition, so one rule serves both; below the top no mark is read and the ceiling stays
+    applied.
+
+    `git_files` answers a refused listing with no page, so a top with no tracked page reads as
+    `()`, as it did when the caller listed the pages itself. Only a Git that never started or ran
+    past its deadline raises: the top-level question is asked, not assumed, because then "not the
+    top" and "could not tell" would give one answer, and `audit_for_root` asked that question
+    bare before this function took it over. The mark read falls back as `_marks` says.
     """
-    if not is_repository_top(root):
+    try:
+        top = repository_root(root)
+    except subprocess.CalledProcessError:
         return None, frozenset()
     documents = tuple(git_files(root, "*.md"))
+    if top != root.resolve():
+        return documents, frozenset()
     return documents, _marks(root, documents)
 
 

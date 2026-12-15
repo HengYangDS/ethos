@@ -85,7 +85,10 @@ def audit_for_root(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
-        tracked_documents=documents,
+        # `None` says the root is outside any worktree, where this audit judged no tracked page
+        # before this Change and still does: an empty set, not the pages the docs report would
+        # discover on disk once it is handed a bare `None`.
+        tracked_documents=documents or (),
         received_documents=received_documents,
         tracked_paths=tracked,
         received_paths=inputs.received_paths,

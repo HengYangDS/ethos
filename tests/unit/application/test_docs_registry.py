@@ -37,7 +37,7 @@ def _mark(repo: Path, relative: str) -> None:
 def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_mark(
     tmp_path: Path,
 ) -> None:
-    """A nested root reads no mark at the top: its page is bounded, as the page on disk is read.
+    """A nested root reads no mark at the top: its tracked page is bounded.
 
     The top-level rule is spelled like the caller's own path, so a read from below would apply it
     to this page; the page is over the ceiling, so a wrongly applied mark would drop its gap.

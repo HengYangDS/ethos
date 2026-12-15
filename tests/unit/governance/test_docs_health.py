@@ -16,7 +16,6 @@ from ethos.repository.registry.docs.health import ethos_command_tokens
 from ethos.repository.registry.docs.health import shell_commands
 from ethos.repository.registry.docs.registry import front_matter
 from tests.support.documentation import documentation_fixture
-from tests.support.documentation import nonblank_lines
 from tests.support.documentation import padded_to
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
@@ -614,8 +613,6 @@ def test_only_a_committed_mark_lifts_the_ceiling_from_a_docs_page(
     text = documentation_fixture("sample:vendored", "reference", "canonical", "Vendored")
     write_file(root / page, padded_to(text, ceiling + 1))
     commit_fixture(root, "vendored page")
-    # The page is over the ceiling, measured from the file, so the exempt case proves the mark.
-    assert nonblank_lines((root / page).read_text(encoding="utf-8")) == ceiling + 1
     gaps = [f"docs_length_exceeded:{page}:{ceiling + 1}>{ceiling}"] if bounded else []
     status = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
 

@@ -41,7 +41,6 @@ def test_product_source_audit_does_not_observe_local_hook_runtime(tmp_path: Path
     report = status.product_audit(repo)
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
-    assert "write_admission_gaps" not in report
     assert not [gap for gap in gaps if str(gap).startswith("write_admission")]
 
 

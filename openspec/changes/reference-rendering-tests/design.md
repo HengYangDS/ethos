@@ -65,8 +65,8 @@ earlier test declared other commands.
   change makes registration non-idempotent, this test fails loudly rather than silently.
 - The product-audit test asserts the public report, not a double's arguments → on a real, unarmed
   repository the hook runtime reports `write_admission_not_armed:` gaps (the positive control),
-  and the product audit's report carries none of them and no `write_admission_gaps` key, so a
-  product audit that composed the local hook runtime fails it. The raising guard the base tree
+  and the product audit's report carries no `write_admission` gap, so a product audit that
+  composed the local hook runtime fails it. The raising guard the base tree
   installed for `hook_runtime_binding` is not kept: `status` neither defines nor imports that name,
   so it could never fire. The marks `status` reads are measured where they decide something: the
   real audit test compares the unmarked and marked gap lists, and a refusing mark read leaves the

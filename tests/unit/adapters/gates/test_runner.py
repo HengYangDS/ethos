@@ -18,6 +18,8 @@ from ethos.contracts.plan import PlanNode
 from ethos.repository.paradigm.parameters import repository_parameters
 from ethos.repository.policy.gates import gate_policy_fields
 from ethos.repository.policy.quality.obligations import quality_obligation_gaps
+from tests.support.governed_repository import commit_fixture_file
+from tests.support.governed_repository import init_git_repo
 
 
 def _gate(*providers: str) -> Gate:
@@ -122,6 +124,25 @@ def test_provider_report_preserves_verdict_and_root(monkeypatch, tmp_path, paylo
     )
     if gap:
         assert result.diagnostics[0]["required_gaps"] == [gap]
+
+
+def test_a_provider_declaring_the_marks_receives_the_tracked_pages_marks(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """A provider that judges the ceiling gets one answer: the same bound marks as the audit."""
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
+    seen = []
+
+    def report(_root, *, received_documents=frozenset()):
+        seen.append(received_documents)
+        return {"verdict": "pass"}
+
+    gate = _gate("ethos.test:report")
+    result = _runner(monkeypatch, report=report).run(_node(gate), gate, root=repo)
+    assert result.verdict == "pass"
+    assert seen == [{"docs/page.md"}]
 
 
 def test_legacy_name_runs_the_provider_of_its_id_and_a_note_names_that_id(

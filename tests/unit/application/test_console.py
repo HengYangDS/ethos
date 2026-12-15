@@ -1,13 +1,10 @@
 """The console's resolved-root state and the scope that brackets it."""
 
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
 from ethos.application import console
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def test_resolved_root_bound_binds_its_root_and_restores_the_earlier_one(tmp_path: Path) -> None:
@@ -29,6 +26,15 @@ def test_resolved_root_bound_binds_its_root_and_restores_the_earlier_one(tmp_pat
         assert console.resolved_root() == first.resolve()
 
     assert console.resolved_root() == entry
+
+
+def test_resolved_root_bound_resolves_a_relative_root_as_the_command_would(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A relative bound root reads resolved inside the block, the form `resolve_root` stores."""
+    monkeypatch.chdir(tmp_path)
+    with console.resolved_root_bound(Path("docs")):
+        assert console.resolved_root() == (tmp_path / "docs").resolve()
 
 
 def _fail_inside_a_bound_block() -> None:

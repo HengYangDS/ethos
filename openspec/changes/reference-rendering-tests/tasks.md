@@ -60,3 +60,17 @@
   `tests/architecture/test_pytest_configuration.py` and `tests/architecture/
   test_repository_hygiene.py` pass under `.config/checks/pytest/pytest.toml`, and ruff check passes
   under `.config/checks/ruff/ruff.toml`.
+
+## 6. The second review of the same range
+
+- [x] 6.1 Answer the eight findings of the model review `6903eb095..d2183f8a2`: the schemas provider
+  receives the bound marks through `_provider_report`, as `retained_origins` already did, and
+  `bound_received_paths` defaults to the tracked pages so that set has one owner; `provider.schemas`
+  declares `.gitattributes` among its inputs; `resolved_root_bound` stores its root resolved; the
+  caught set is narrowed to `OSError`, `ValueError` and `SubprocessError`; the audit test asserts
+  `received_documents` and that no `write_admission_gaps` key is passed; the carrier test requires
+  the source entry whenever it declares any entry; and a marked page over the ceiling is stated,
+  before and after, in the design. The `git-unavailable` case is kept: it reaches the fallback,
+  measured. Verify: the four touched unit test files and
+  `tests/architecture/test_pytest_configuration.py` pass under `.config/checks/pytest/pytest.toml`,
+  and ruff check and format pass under `.config/checks/ruff/ruff.toml`.

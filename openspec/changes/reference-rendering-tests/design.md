@@ -35,7 +35,17 @@ earlier test declared other commands.
    schema instance validates now receives the same bound marks as the status report and the
    docs-registry gate, so a page the worktree marks generated is exempted everywhere. The marks are
    passed in, never derived inside the report: `health.py` sits in `repository` and the marks are
-   read in `adapters`, and a `repository → adapters` import would close a cycle.
+   read in `adapters`, and a `repository → adapters` import would close a cycle. The router that
+   binds them is the one that already binds `retained_origins` (`_provider_report`), and
+   `bound_received_paths` defaults to the tracked Markdown pages, so "which pages a mark can
+   exempt" is answered once. Because the marks now decide the gate's answer, `provider.schemas`
+   declares `.gitattributes` among its inputs, as the other document-reading providers do; a
+   change to the rule alone re-keys the gate. What an author sees changes for exactly one page:
+   before, a page over the ceiling was reported as
+   `docs_length_exceeded:<path>:<count>><ceiling>` and blocked even when marked; after, a page the
+   worktree marks `linguist-generated` or `linguist-vendored` is judged on every other docs
+   obligation and the authored-length ceiling does not bound it. Every unmarked page keeps the
+   ceiling.
 
 ## Risks / Trade-offs
 
@@ -44,19 +54,21 @@ earlier test declared other commands.
 - `runpy` registers the command catalog a second time in the same process → the catalog's
   registration is a dict-keyed registration, and the test suite passed with it in place; if a future
   change makes registration non-idempotent, this test fails loudly rather than silently.
-- The repo-wide audit test no longer asserts that `audit_for_root` receives no
-  `write_admission_gaps` key → that assertion pinned a parameter that the audit does not read, and
-  its absence is not a behaviour: the audit's own tests cover which gaps it reports. The removal is
-  accepted, and the test keeps its positive claim — the product audit forwards the tracked list.
-- The command reference's tests do not assert this repository's pytest carrier `pythonpath` → the
+- The repo-wide audit test asserts what the product audit forwards, not that it withholds a key →
+  it keeps `tracked_documents`, adds `received_documents`, and keeps the assertion that no
+  `write_admission_gaps` key is passed, which is a property of the captured call. The raising guard
+  it used to install for `hook_runtime_binding` is not restored: `status` does not import that name
+  (the callers are `inspection.py` and `land/closeout.py`), so the old guard patched an attribute
+  the module never reads and could not fail either way. What that guard meant to pin — source
+  correctness is independent of local mutation-runtime activation — is held by the module's
+  imports, which this Change does not change.
+- The command reference's tests do not pin this repository's pytest carrier `pythonpath` → the
   ruling of 2026-11-14 (recorded in `defects/pytest-carrier-pythonpath-ruling-undocumented.md`)
   makes a carrier outside the root declare none, and `configuration-reference-gaps` plans to drop
-  this one. An assertion that the source tree is importable would pass through an editable install
-  and an inherited `PYTHONPATH` alike, so it pinned a mechanism scheduled to go. What survives is
-  the property, not the list: `test_the_carrier_names_no_source_outside_this_checkout` requires
-  every entry the carrier still declares to resolve inside this checkout, which fails on a foreign
-  tree today and holds trivially once the key is gone. A `..`-bearing entry that resolves inside
-  the checkout passes, because the carrier's own entry has that form.
+  this one, so the exact list cannot be pinned. Three properties replace it: every entry the
+  carrier still declares resolves inside this checkout; a run imports this tree's `src` copy
+  whichever route put it on `sys.path`; and a carrier that declares any entry declares the source
+  root, which fails on a foreign tree today and holds trivially once the key is gone.
 - The page-commit assertion reads `git show HEAD:<page>` with `check=False` → an untracked
   page makes the read fail rather than answer, so the captured read is what lets both
   not-committed shapes report its message instead of a traceback.

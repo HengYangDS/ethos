@@ -161,6 +161,16 @@ def test_bound_received_paths_judge_every_name_outside_a_repository(tmp_path: Pa
     assert worktree_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()
 
 
+def test_bound_received_paths_default_to_the_tracked_markdown_pages(tmp_path: Path) -> None:
+    """With no list given the marks cover the tracked pages, so every reader judges one set."""
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
+    commit_fixture_file(repo, "notes.txt", "free text\n", "note")
+
+    assert bound_received_paths(repo) == {"docs/page.md"}
+
+
 def test_is_repository_top_names_only_the_worktree_root(tmp_path: Path) -> None:
     """The worktree top is a top level; a subdirectory and a plain directory are not."""
     repo = init_git_repo(tmp_path / "repo")

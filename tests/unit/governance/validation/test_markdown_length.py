@@ -108,10 +108,14 @@ def test_current_markdown_uses_the_repository_ceiling(
         ("linguist-generated", False, ["docs/generated.md"]),
     ],
 )
-def test_a_page_marked_generated_is_registered_but_not_bounded(
+def test_a_page_marked_generated_keeps_every_check_but_the_ceiling(
     tmp_path: Path, *, attribute: str, registered: bool, expected: list[str]
 ) -> None:
-    """A received page keeps its metadata; only the ceiling on authored pages leaves it."""
+    """A received page keeps its metadata; only the ceiling on authored pages leaves it.
+
+    The unmarked case is the positive control: the same page without the mark is reported over
+    the ceiling, so the marked case's empty list is the mark's doing.
+    """
     root = init_git_repo(tmp_path / "repo")
     write_file(root / ".gitattributes", f"docs/generated.md {attribute}\n")
     if registered:

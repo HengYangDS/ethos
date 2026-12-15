@@ -48,6 +48,20 @@ def test_the_packaged_table_names_catalog_providers_and_none_twice() -> None:
     assert not unbounded & set(inputs)
 
 
+def test_the_gitattributes_carriers_are_stated_where_the_marks_are_read() -> None:
+    """Each provider that reads a mark states both carriers, so dropping one re-keys it."""
+    inputs, _ = input_key.statements()
+    readers = (
+        "provider.configuration",
+        "provider.docs-registry",
+        "provider.markdown-lint",
+        "provider.prose",
+    )
+    for provider in readers:
+        assert {".gitattributes", "*/.gitattributes"} <= set(inputs[provider]), provider
+    assert "pyproject.toml" in inputs["provider.schemas"]
+
+
 @pytest.mark.parametrize(
     ("identity", "kind"),
     [

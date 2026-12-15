@@ -18,8 +18,8 @@
       the marks from `bound_documents`/`bound_received_paths`. Done when the docs-registry report
       and the governance audit give the same `required_gaps` for one tree.
 - [ ] 2.2 `src/ethos/contracts/gate-inputs.toml` names `.gitattributes` and `*/.gitattributes` for
-      the registry, prose, Markdown-lint and configuration providers. Done when the provider test
-      that checks each stated provider against its reads passes.
+      the registry, prose, Markdown-lint and configuration providers, and `pyproject.toml` for the
+      schemas provider. Done when a test asserts both carriers for each of the four providers.
 
 ## 3. The requirement states it
 

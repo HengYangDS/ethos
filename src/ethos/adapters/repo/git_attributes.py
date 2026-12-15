@@ -119,19 +119,6 @@ def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]
     return documents, _marks(root, documents)
 
 
-def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
-    """Return the bound marks of the tracked Markdown pages among `paths`.
-
-    This is `bound_documents` restricted to the names the caller holds, so the two readers
-    cannot disagree about an untracked page: a name a committed rule matches but which is absent
-    from the tracked Markdown pages gets no mark from either. Only a Git that cannot answer the
-    top-level question, never started or ran past its deadline, raises; a non-zero `rev-parse`
-    exit or a refused listing reads as no mark, leaving the ceiling applied.
-    """
-    documents, marks = bound_documents(root)
-    return marks & set(paths) if documents is not None else frozenset()
-
-
 def _marks(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     """Read the worktree-bound marks of `paths` at a known top, falling back to none.
 

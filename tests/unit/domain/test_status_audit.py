@@ -45,6 +45,8 @@ def test_product_source_audit_does_not_observe_local_hook_runtime(
         message = "the product audit must not observe the hook runtime"
         raise AssertionError(message)
 
+    # This guards the module-level name only; a from-import elsewhere would bind its own.
+
     monkeypatch.setattr("ethos.adapters.repo.hook.observation.hook_runtime_binding", refuse)
 
     report = status.product_audit(repo)
@@ -238,9 +240,24 @@ def _over_length_page(repo: Path) -> str:
 def test_common_audit_keeps_the_ceiling_applied_when_the_mark_read_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A refusing mark read leaves the ceiling applied, not the whole report lost."""
+    """A refusing mark read leaves the ceiling applied, not the whole report lost.
+
+    The page is marked before the read refuses, so the gap below is the fallback's: a read that
+    succeeded would lift it, and this test would fail.
+    """
     repo = _adopter(tmp_path / "bounded-docs", registry=False)
     relative = _over_length_page(repo)
+    attributes = repo / ".gitattributes"
+    attributes.write_text(
+        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
+        encoding="utf-8",
+    )
+    commit_fixture(repo, "docs: mark the reference page generated")
+    assert not [
+        gap
+        for gap in status.audit_for_root(repo)["docs"]["required_gaps"]
+        if str(gap).startswith("docs_length_exceeded:")
+    ]
 
     monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing_git)
     report = status.audit_for_root(repo)

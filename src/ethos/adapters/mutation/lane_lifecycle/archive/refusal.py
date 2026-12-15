@@ -1,8 +1,6 @@
 """What an archive failure carries: a refusal's own gaps, or the defect it really is."""
 
-from ethos.contracts.codes.gaps import code_shaped
-from ethos.contracts.codes.gaps import gap_code
-from ethos.contracts.codes.gaps import registered
+from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
 
@@ -17,7 +15,6 @@ def refusal_gaps(error: ValueError | OSError | TypeError) -> list[str]:
     """
     if isinstance(error, OSError):
         return [os_error_gap("archive_operation_io_failed", error)]
-    code = gap_code(str(error))
-    if not (code_shaped(code) and registered(code)):
+    if not names_registered_code(str(error)):
         raise error
     return list(refused_gaps(error))

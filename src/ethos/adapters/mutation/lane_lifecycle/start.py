@@ -43,11 +43,11 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
-from ethos.contracts.verdict import lease_verdict
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -359,13 +359,9 @@ def start_work_lane(
         )
         hook_runtime = install_hook_launchers(target)
     except (OSError, RuntimeError, ValueError) as error:
-        # A Lease commit whose outcome is unknown keeps the store's own code. The Lease it may
-        # have written names the started ref, so the ref is retained with it; a rerun of the
-        # apply recognizes both. The verdict is read from every returned gap (`lease_verdict`).
-        uncertain = isinstance(error, CommitUncertainError)
-        gaps = (str(error),) if uncertain else outcome_of(error, fallback="lane_start_failed").gaps
-        cleanup_gaps = rollback_start(
+        return _failed_start(
             repo,
+            error,
             policy=policy,
             branch=branch,
             target=target,
@@ -373,33 +369,10 @@ def start_work_lane(
             candidate_head=candidate_head,
             holder_ref=holder_ref,
             lease=lease if lease_created else None,
-            ref_created=ref_created and not uncertain,
+            ref_created=ref_created,
             worktree_created=worktree_created,
+            apply_action=apply_action,
         )
-        observed = observe_lease(state_database(repo), branch)
-        # A refused apply must not name itself as its own recovery: an identity refusal names the
-        # step that can succeed, and only a failure with no such step replays the apply.
-        step = identity_step(
-            gaps, root=repo, branch=branch, lease=observed.record(), actor=holder_ref
-        )
-        return {
-            **_blocked(
-                branch,
-                target,
-                *gaps,
-                *cleanup_gaps,
-                head=head,
-                ref_state="present" if ref_head(repo, branch) == head else "absent",
-                lease_state=observed.state,
-                next_action=step or apply_action,
-                **(
-                    {"diagnostics": [store_unavailable_diagnostic(error.cause)]}
-                    if uncertain
-                    else {}
-                ),
-            ),
-            "verdict": lease_verdict((*gaps, *cleanup_gaps)) if uncertain else "block",
-        }
     return {
         "verdict": "pass",
         "state": "started",
@@ -416,6 +389,72 @@ def start_work_lane(
         "runner_bootstrap": bootstrap,
         "required_gaps": [],
         "next_action": bootstrap["next_action"],
+    }
+
+
+def _failed_start(
+    repo: Path,
+    error: OSError | RuntimeError | ValueError,
+    *,
+    policy: BranchRolePolicy,
+    branch: str,
+    target: Path,
+    head: str,
+    candidate_head: str,
+    holder_ref: str,
+    lease: dict[str, object] | None,
+    ref_created: bool,
+    worktree_created: bool | None,
+    apply_action: str,
+) -> dict[str, object]:
+    """Compensate a failed apply and report the refusal it names.
+
+    A Lease commit whose outcome is unknown keeps the store's own code and reads `unknown`
+    whatever its cleanup reports: a cleanup gap rides beside it, so the reader still learns the
+    store did not refuse. The Lease it may have written names the started ref, so the ref is kept
+    with it for a rerun to recognize. A `ValueError` is the contract's refusal channel and an
+    `OSError` a runtime one: both compensate and block, and so does a `RuntimeError` that names a
+    registered code. A `RuntimeError` with a prose message is a defect: its effects are
+    compensated, then it is raised rather than reported as a retryable refusal.
+    """
+    uncertain = isinstance(error, CommitUncertainError)
+    refusal_named = (
+        uncertain or isinstance(error, (OSError, ValueError)) or names_registered_code(str(error))
+    )
+    gaps = (str(error),) if uncertain else outcome_of(error, fallback="lane_start_failed").gaps
+    cleanup_gaps = rollback_start(
+        repo,
+        policy=policy,
+        branch=branch,
+        target=target,
+        head=head,
+        candidate_head=candidate_head,
+        holder_ref=holder_ref,
+        lease=lease,
+        ref_created=ref_created and not uncertain,
+        worktree_created=worktree_created,
+    )
+    if not refusal_named:
+        raise error
+    observed = observe_lease(state_database(repo), branch)
+    # A refused apply must not name itself as its own recovery: an identity refusal names the
+    # step that can succeed, and only a failure with no such step replays the apply.
+    step = identity_step(gaps, root=repo, branch=branch, lease=observed.record(), actor=holder_ref)
+    report = _blocked(
+        branch,
+        target,
+        *gaps,
+        *cleanup_gaps,
+        head=head,
+        ref_state="present" if ref_head(repo, branch) == head else "absent",
+        lease_state=observed.state,
+        next_action=step or apply_action,
+    )
+    if not uncertain:
+        return report
+    return report | {
+        "verdict": "unknown",
+        "diagnostics": [store_unavailable_diagnostic(error.cause)],
     }
 
 

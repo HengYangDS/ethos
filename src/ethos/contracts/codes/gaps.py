@@ -161,6 +161,16 @@ def registered(code: str) -> bool:
     return code in rows or any(code.startswith(prefix) for prefix in prefixes)
 
 
+def names_registered_code(message: str) -> bool:
+    """Whether a message opens with a code-shaped registered code, as a refusal's message does.
+
+    An error whose message passes is a refusal that names its gap; any other message is prose,
+    and the error that carries it is a defect rather than a refusal.
+    """
+    code = gap_code(message)
+    return code_shaped(code) and registered(code)
+
+
 def record(code: str) -> GapRecord | None:
     """Return a copy of one code's row, or None if it has none; a family has no single row."""
     found = _registry()[0].get(code)

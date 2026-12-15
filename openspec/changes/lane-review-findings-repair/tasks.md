@@ -61,8 +61,10 @@ tests/unit/lanes/lease/test_rebind.py tests/unit/lanes/lease/storage` passes.
       and restore the expired-Lease retirement rows; `pytest
 tests/unit/lanes/test_lane_write_lease_holder.py
 tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
-- [ ] 4.7 The repository's ruff check passes on every touched file, and the new head's review
-      record carries a triage with one verdict per finding.
+- [x] 4.7 The repository's ruff check passes on every touched file, and the new head's review
+      record carries a triage with one verdict per finding. Done: static precheck passed at tree
+      `f8a6e4e2` (2026-12-15); triage written to
+      `proof/review-1f6aab233-5873141d5.triage.md` with verdicts for all 7 comments.
 
 ## Workflow follow-up
 

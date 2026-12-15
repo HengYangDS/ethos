@@ -522,7 +522,11 @@ def test_start_rejects_invalid_preconditions_without_effects(start_case, monkeyp
 def test_an_unconfirmed_lease_mint_keeps_its_ref_and_reads_unknown(
     start_case, monkeypatch, residue
 ):
-    """The mint's own commit fails: the ref the Lease may name stays; any other failure blocks."""
+    """An unconfirmed lease mint keeps its ref and reads unknown.
+
+    The mint's own commit fails: the ref the Lease may name stays, and a cleanup gap rides
+    beside the unknown outcome without turning it into a known refusal.
+    """
     _repo, _candidate, target, start = start_case
     native = lane_start.acquire_lease
 
@@ -537,9 +541,8 @@ def test_an_unconfirmed_lease_mint_keeps_its_ref_and_reads_unknown(
     result = start(apply=True)
     uncertain = f"lease_commit_uncertain:{BRANCH}"
     assert (result["verdict"], result["required_gaps"]) == (
-        ("block", [uncertain, "lane_start_worktree_cleanup_failed"])
-        if residue
-        else ("unknown", [uncertain])
+        "unknown",
+        [uncertain, "lane_start_worktree_cleanup_failed"] if residue else [uncertain],
     )
     assert result["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
     assert (result["ref_state"], result["lease_state"]) == ("present", "missing")
@@ -561,4 +564,18 @@ def test_a_store_refusal_after_the_ref_is_created_is_compensated_and_blocks(
         "block",
         ["state_schema_lease_table_definition_mismatch"],
     )
+    assert _observe(repo, target) == ("", False, None)
+
+
+def test_a_prose_runtime_error_is_compensated_and_raised_as_a_defect(start_case, monkeypatch):
+    """A failure whose message names no registered code is a defect: rolled back, then raised."""
+    repo, _candidate, target, start = start_case
+
+    def defect(*_args, **_kwargs):
+        message = "unexpected internal state"
+        raise RuntimeError(message)
+
+    monkeypatch.setattr(lane_start, "acquire_lease", defect)
+    with pytest.raises(RuntimeError, match="unexpected internal state"):
+        start(apply=True)
     assert _observe(repo, target) == ("", False, None)

@@ -26,6 +26,7 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.status.workspace import workspace_status
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
+from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import string_sequence
@@ -65,37 +66,27 @@ def retire_linked_work_lane(
         branch=branch,
         accepted_head=accepted_head,
     )
-    successor = (
-        leased_successor(
-            repo=repo,
-            policy=policy,
-            worktrees=worktrees,
-            leases=leases,
-            target_branch=branch,
-            absorbed_by=absorbed_by,
-            accepted_head=accepted_head,
-        )
-        if mode == "superseded"
-        and absorbed_by != accepted_head
-        and not absorbed_by.startswith("refs/heads/")
-        else {}
+    successor = _leased_successor(
+        mode=mode,
+        repo=repo,
+        policy=policy,
+        worktrees=worktrees,
+        leases=leases,
+        branch=branch,
+        absorbed_by=absorbed_by,
+        accepted_head=accepted_head,
     )
     authority = successor or lane
-    gaps = (
-        landed_gaps(
-            branch=branch,
-            request=request,
-            lanes=lanes,
-        )
-        if mode == "landed"
-        else superseded_gaps(
-            repo=repo,
-            policy=policy,
-            request=request,
-            lane=lane,
-            successor=successor,
-            accepted_head=accepted_head,
-        )
+    gaps = _retirement_gaps(
+        mode=mode,
+        branch=branch,
+        request=request,
+        lanes=lanes,
+        repo=repo,
+        policy=policy,
+        lane=lane,
+        successor=successor,
+        accepted_head=accepted_head,
     )
     if request.apply and control_root is None:
         gaps.append("retirement_control_root_unavailable")
@@ -117,9 +108,7 @@ def retire_linked_work_lane(
     if lane:
         lane = {**lane, "retire_ready": not required_gaps, "required_gaps": required_gaps}
 
-    state = "planned" if mode == "landed" else "ready_to_retire_superseded"
-    if verdict != "pass":
-        state = "blocked" if verdict == "block" else "unknown"
+    state = _state(mode, verdict)
 
     def mutation(current_gaps: list[str]) -> dict[str, object]:
         required_holder = effects.holder_ref(authority)
@@ -212,6 +201,71 @@ def retire_linked_work_lane(
     )
     effect_gaps = string_sequence(effect.get("required_gaps"))
     return report | effect | {"receipt": receipt, "mutation": mutation(effect_gaps)}
+
+
+def _state(mode: Literal["landed", "superseded"], verdict: str) -> str:
+    """Name the report state this mode reaches when its gaps produce this verdict."""
+    if verdict != "pass":
+        return "blocked" if verdict == "block" else "unknown"
+    return "planned" if mode == "landed" else "ready_to_retire_superseded"
+
+
+def _leased_successor(
+    *,
+    mode: Literal["landed", "superseded"],
+    repo: Path,
+    policy: BranchRolePolicy,
+    worktrees: list[dict[str, object]],
+    leases: dict[str, dict[str, object]],
+    branch: str,
+    absorbed_by: str,
+    accepted_head: str,
+) -> dict[str, object]:
+    """Lease the successor a superseded retirement names, unless it absorbs into the accepted head.
+
+    A branch ref names a lane that still exists rather than work another lane absorbed, and a
+    landed retirement has no successor at all.
+    """
+    if not (
+        mode == "superseded"
+        and absorbed_by != accepted_head
+        and not absorbed_by.startswith("refs/heads/")
+    ):
+        return {}
+    return leased_successor(
+        repo=repo,
+        policy=policy,
+        worktrees=worktrees,
+        leases=leases,
+        target_branch=branch,
+        absorbed_by=absorbed_by,
+        accepted_head=accepted_head,
+    )
+
+
+def _retirement_gaps(
+    *,
+    mode: Literal["landed", "superseded"],
+    branch: str,
+    request: LinkedRetirementRequest,
+    lanes: list[dict[str, object]],
+    repo: Path,
+    policy: BranchRolePolicy,
+    lane: dict[str, object],
+    successor: dict[str, object],
+    accepted_head: str,
+) -> list[str]:
+    """Collect the gaps the selected retirement mode requires before its effect."""
+    if mode == "landed":
+        return landed_gaps(branch=branch, request=request, lanes=lanes)
+    return superseded_gaps(
+        repo=repo,
+        policy=policy,
+        request=request,
+        lane=lane,
+        successor=successor,
+        accepted_head=accepted_head,
+    )
 
 
 def _continuation(

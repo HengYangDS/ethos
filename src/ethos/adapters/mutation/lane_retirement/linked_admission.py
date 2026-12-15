@@ -76,6 +76,14 @@ def retirement_target(
     return lanes, _with_archive_absorption(repo, lane, accepted_head) if lane else {}
 
 
+def _names_root(path: str, resolved: Path) -> bool:
+    """Whether one worktree row's path resolves to this root; an unresolvable path names none."""
+    try:
+        return Path(path).resolve() == resolved
+    except OSError:
+        return False
+
+
 def lane_branch_at_root(
     *,
     repo: Path,
@@ -92,15 +100,9 @@ def lane_branch_at_root(
     resolved = repo.resolve()
     for row in worktrees:
         path = str(row.get("path") or "")
-        if not path:
-            continue
-        try:
-            if Path(path).resolve() != resolved:
-                continue
-        except OSError:
-            continue
-        branch = str(row.get("branch") or "")
-        return branch if policy.is_topic_branch(branch) else ""
+        if path and _names_root(path, resolved):
+            branch = str(row.get("branch") or "")
+            return branch if policy.is_topic_branch(branch) else ""
     branch = (effects.output(repo, "symbolic-ref", "--short", "HEAD") or "").strip()
     if not branch or not policy.is_topic_branch(branch):
         return ""

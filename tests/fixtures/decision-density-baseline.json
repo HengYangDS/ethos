@@ -72,7 +72,7 @@
   "src/ethos/adapters/mutation/lane_retirement/absorbed.py::retire_absorbed_ref": 36,
   "src/ethos/adapters/mutation/lane_retirement/effects.py::effect_gaps": 17,
   "src/ethos/adapters/mutation/lane_retirement/linked.py::_continuation": 17,
-  "src/ethos/adapters/mutation/lane_retirement/linked.py::retire_linked_work_lane": 22,
+  "src/ethos/adapters/mutation/lane_retirement/linked.py::retire_linked_work_lane": 19,
   "src/ethos/adapters/mutation/lane_retirement/linked_admission.py::retirement_target": 16,
   "src/ethos/adapters/mutation/lane_retirement/linked_effect.py::linked_retirement_plan": 20,
   "src/ethos/adapters/mutation/lane_retirement/operation.py::_worktree_outcome": 18,

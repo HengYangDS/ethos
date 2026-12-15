@@ -8,6 +8,7 @@ from ethos.adapters.openspec.lifecycle.bootstrap import bootstrap_artifacts
 from ethos.adapters.openspec.lifecycle.bootstrap import new_change_root_intent
 from ethos.adapters.openspec.lifecycle.template_repair import other_change_template_drift
 from ethos.adapters.openspec.lifecycle.template_repair import template_conformance_repair_paths
+from ethos.adapters.openspec.lifecycle.template_repair import template_heading_gaps
 from ethos.adapters.openspec.lifecycle.validation import canonical_info_only_capabilities
 from ethos.adapters.openspec.lifecycle.validation import canonical_spec_repair_paths
 from ethos.adapters.openspec.lifecycle.validation import failed_validation_item
@@ -17,7 +18,6 @@ from ethos.adapters.openspec.lifecycle.validation import resolved_issue_repairs
 from ethos.adapters.openspec.lifecycle.validation import strict_blocking_issue_paths
 from ethos.adapters.openspec.relocation import archived_reference_repair_paths
 from ethos.adapters.openspec.selection import preserved_incoming_change_paths
-from ethos.adapters.openspec.template_conformance import TEMPLATE_HEADING_GAP
 from ethos.contracts.semantic import Commitment
 from ethos.normalization.coercion import repository_path_matches
 from ethos.normalization.coercion import string_sequence
@@ -144,7 +144,7 @@ def official_change_bootstrap_scope_report(
     uncovered = tuple(path for path in paths if path not in covered)
     gaps = [f"openspec_material_path_uncovered:{path}" for path in uncovered]
     if inside_active_change(uncovered, change):
-        gaps.extend(_template_heading_gaps(official, change))
+        gaps.extend(template_heading_gaps(official, change))
     report = _scope_report(
         paths,
         (),
@@ -157,6 +157,11 @@ def official_change_bootstrap_scope_report(
     report["authorized_paths"] = list(outputs)
     report["next_action"] = next_action
     return report
+
+
+def _change_name(change: str, archived: tuple[Commitment, dict[str, object]] | None) -> str:
+    """Return the named Change, else the archived one a repair serves."""
+    return change or (archived[0].id.removeprefix("change:") if archived else "")
 
 
 def official_validation_repair_scope_report(
@@ -176,15 +181,13 @@ def official_validation_repair_scope_report(
     paths = tuple(dict.fromkeys(filter(None, requested_paths)))
     if not paths or not _official_observation_available(official):
         return {}
-    change = str(official.get("change") or "") or (
-        archived[0].id.removeprefix("change:") if archived else ""
-    )
+    change = _change_name(str(official.get("change") or ""), archived)
     if logical_change_identifier_issue(change):
         return {}
     state = "canonical_spec_repair"
     repair_paths = canonical_repair_paths(root, official, change=change, archived=archived)
-    if not repair_paths and archived is not None:
-        reference_repair = _archived_reference_repair_scope_report(
+    reference_repair = (
+        _archived_reference_repair_scope_report(
             repository,
             head=head,
             official=official,
@@ -192,8 +195,11 @@ def official_validation_repair_scope_report(
             archived=archived,
             paths=paths,
         )
-        if reference_repair:
-            return reference_repair
+        if not repair_paths and archived is not None
+        else {}
+    )
+    if reference_repair:
+        return reference_repair
     if not repair_paths:
         state = "official_change_validation_repair"
         repair_paths = _active_change_validation_repair_paths(
@@ -213,7 +219,7 @@ def official_validation_repair_scope_report(
     uncovered = tuple(path for path in paths if path not in repair_paths)
     gaps = [f"openspec_material_path_uncovered:{path}" for path in uncovered]
     if inside_active_change(uncovered, change):
-        gaps.extend(_template_heading_gaps(official, change))
+        gaps.extend(template_heading_gaps(official, change))
     report = _scope_report(
         paths,
         (),
@@ -478,7 +484,7 @@ def canonical_repair_paths(
     archived: tuple[Commitment, dict[str, object]] | None = None,
 ) -> tuple[str, ...]:
     """Select the same exact canonical repair paths for readers and prewrite."""
-    selected = change or (archived[0].id.removeprefix("change:") if archived else "")
+    selected = _change_name(change, archived)
     paths = canonical_active_repair_paths(root, official, change=selected)
     if not paths and archived is not None:
         paths = _archived_canonical_repair_paths(root, official, selected, archived)
@@ -505,19 +511,6 @@ def canonical_repair_action(
 
 def _official_artifact_path(path: str, outputs: tuple[str, ...]) -> bool:
     return any(repository_path_matches(path, output) for output in outputs)
-
-
-def _template_heading_gaps(official: dict[str, object], change: str) -> list[str]:
-    """Return the selected Change's template-heading gaps that status already computed.
-
-    Prewrite names them beside the uncovered path, so a writer repairs headings and
-    coverage in one pass; `template_conformance.py` stays the one owner of the rule.
-    """
-    return [
-        gap
-        for gap in string_sequence(official.get("required_gaps"))
-        if gap.startswith(TEMPLATE_HEADING_GAP) and not other_change_template_drift(gap, change)
-    ]
 
 
 def _scope_inputs(

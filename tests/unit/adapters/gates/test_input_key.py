@@ -49,7 +49,12 @@ def test_the_packaged_table_names_catalog_providers_and_none_twice() -> None:
 
 
 def test_the_gitattributes_carriers_are_stated_where_the_marks_are_read() -> None:
-    """Each provider that reads a mark states both carriers, so dropping one re-keys it."""
+    """Each provider that reads a mark states both carriers, so neither is read unstated.
+
+    The table is one declaration read by one consumer, and that a stated name moves the key is
+    proven there once (`test_local_git_state_is_a_named_input_and_no_environment_value_is`,
+    `test_another_build_s_docs_registry_key_states_the_wheel_table_it_reads`), not per row.
+    """
     inputs, _ = input_key.statements()
     readers = (
         "provider.configuration",
@@ -59,6 +64,12 @@ def test_the_gitattributes_carriers_are_stated_where_the_marks_are_read() -> Non
     )
     for provider in readers:
         assert {".gitattributes", "*/.gitattributes"} <= set(inputs[provider]), provider
+
+
+def test_the_schemas_provider_states_the_pyproject_table_it_reads() -> None:
+    """Another build selects no product path, so the schemas row itself names `pyproject.toml`."""
+    inputs, _ = input_key.statements()
+
     assert "pyproject.toml" in inputs["provider.schemas"]
 
 

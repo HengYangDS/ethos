@@ -11,7 +11,6 @@ from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git_attributes import binary_content_paths
 from ethos.adapters.repo.git_attributes import bound_documents
 from ethos.adapters.repo.git_attributes import checkout_line_endings
-from ethos.adapters.repo.git_attributes import is_repository_top
 from ethos.adapters.repo.git_attributes import received_paths
 from ethos.adapters.repo.git_attributes import worktree_received_paths
 from tests.support.governed_repository import commit_fixture_file
@@ -127,9 +126,9 @@ def test_bound_documents_receive_nothing_when_the_observation_fails(
 ) -> None:
     """A failed mark read at a known top leaves the ceiling applied, and the page set intact.
 
-    The mark is visible before the read refuses, so an empty result below is the fallback's: a
-    reader that stopped reading marks would pass this only by accident, and one that let the
-    failure through fails here.
+    The fault is injected at the composition's own first Git call, so the raw read keeps each
+    error and only `_marks`' guard answers empty; and the mark is visible before the read
+    refuses, so an empty result below is the fallback's, not an unmarked page's.
     """
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(repo, ".gitattributes", "docs/guide.md linguist-generated\n", "rule")
@@ -139,17 +138,19 @@ def test_bound_documents_receive_nothing_when_the_observation_fails(
     def refuse(*_args, **_options):
         raise error
 
-    monkeypatch.setattr(git_attributes, "worktree_received_paths", refuse)
+    monkeypatch.setattr(git_attributes, "run_git", refuse)
+    with pytest.raises(type(error)):
+        worktree_received_paths(repo, ("docs/guide.md",))
     documents, marks = bound_documents(repo)
     assert "docs/guide.md" in documents
     assert marks == frozenset()
 
 
-def test_bound_documents_read_nothing_below_the_repository_top(tmp_path: Path) -> None:
+def test_bound_documents_give_no_mark_below_the_repository_top(tmp_path: Path) -> None:
     """A mark earned at the top does not reach a subdirectory's names, and the raw read shows it.
 
     The bound read resolves names from the head's tree top, so read from `docs/` the top-level
-    rule marks a page outside that root (measured 2026-12-14). The reader applies the top-level
+    rule marks a page outside that root (measured 2026-12-14). The read applies the top-level
     condition itself, so the caller gets no mark and the ceiling stays applied.
     """
     repo = init_git_repo(tmp_path / "repo")
@@ -158,12 +159,16 @@ def test_bound_documents_read_nothing_below_the_repository_top(tmp_path: Path) -
     nested = repo / "docs"
 
     assert worktree_received_paths(nested, ("docs/page.md",)) == {"docs/page.md"}
-    assert bound_documents(nested) == (None, frozenset())
+    assert bound_documents(nested) == (("page.md",), frozenset())
     assert bound_documents(repo)[1] == {"docs/page.md"}
 
 
 def test_bound_documents_give_no_mark_to_an_untracked_page(tmp_path: Path) -> None:
-    """The bound read judges only tracked Markdown pages; an untracked marked name earns none."""
+    """The bound read judges only tracked Markdown pages; an untracked marked name earns none.
+
+    The raw read marks both, so the absence is the judged set's doing, and the untracked page is
+    left out of the page set as well as out of the marks.
+    """
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(repo, ".gitattributes", "docs/*.md linguist-generated\n", "rule")
     commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
@@ -173,7 +178,8 @@ def test_bound_documents_give_no_mark_to_an_untracked_page(tmp_path: Path) -> No
         "docs/untracked.md",
         "docs/page.md",
     }
-    _, marks = bound_documents(repo)
+    documents, marks = bound_documents(repo)
+    assert "docs/untracked.md" not in documents
     assert marks == {"docs/page.md"}
 
 
@@ -206,50 +212,9 @@ def test_bound_documents_answers_the_page_set_and_its_marks_in_one_read(tmp_path
 
     documents, marks = bound_documents(repo)
 
-    assert documents is not None
     assert "docs/page.md" in documents
     assert "docs/untracked.md" not in documents
     assert marks == {"docs/page.md"}
-
-
-def test_bound_documents_answers_no_tracked_list_below_the_top(tmp_path: Path) -> None:
-    """Below the top both answers are the "no tracked list" pair, so the reader reads disk."""
-    repo = init_git_repo(tmp_path / "repo")
-    commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
-    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
-
-    assert bound_documents(repo / "docs") == (None, frozenset())
-
-
-def test_is_repository_top_names_only_the_worktree_root(tmp_path: Path) -> None:
-    """The worktree top is a top level; a subdirectory and a plain directory are not."""
-    repo = init_git_repo(tmp_path / "repo")
-    assert is_repository_top(repo)
-    nested = repo / "docs"
-    nested.mkdir()
-    assert not is_repository_top(nested)
-    outside = tmp_path / "plain"
-    outside.mkdir()
-    assert not is_repository_top(outside)
-
-
-def test_is_repository_top_reads_a_bare_repository_as_no_top(tmp_path: Path) -> None:
-    """Git names no worktree in a bare repository, so its directory is no top level."""
-    bare = tmp_path / "bare.git"
-    git(tmp_path, "init", "--quiet", "--bare", str(bare))
-    assert not is_repository_top(bare)
-
-
-def test_is_repository_top_surfaces_a_git_that_cannot_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A Git that cannot run is no answer about the root, and surfaces as its own failure."""
-    empty = tmp_path / "empty"
-    empty.mkdir()
-    monkeypatch.setenv("PATH", str(empty))
-    with pytest.raises(GitExecutionError) as failure:
-        is_repository_top(tmp_path)
-    assert failure.value.code == GIT_EXECUTABLE_UNAVAILABLE
 
 
 def test_bound_documents_keeps_an_unanswerable_git_raised(

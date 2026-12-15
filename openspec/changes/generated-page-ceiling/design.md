@@ -43,12 +43,13 @@ Git state, not committed intent: a mark there would lift a committed page's ceil
 reviewed change.
 
 **D3. One read feeds every reader.** `bound_documents` returns the tracked page list and the marks
-in one call; `bound_received_paths` answers the marks of the tracked Markdown pages among the
-names a caller holds, through that same read, so the two cannot give different marks for an
-untracked page. `docs_registry_report`, `audit_for_root` and `ethos status` take their lists from
-them, so the registry gate, the governance audit and status cannot answer differently. `None` and
-`()` stay two answers: `None` says the root is not a repository top, `()` says a top with no
-tracked page.
+in one call. The page list is what native Git lists under the root, at any directory inside the
+worktree; the marks are read only at the repository top, where the bound read is right. Below it
+the caller gets the pages it always judged and no mark, so the ceiling stays applied. The
+registry gate, the governance audit and `ethos status` all take their lists from that one call, so
+they cannot answer differently. An earlier draft of this rule answered `None` below the top; that
+sent both readers to what they could discover on disk and dropped tracked pages outside the
+documentation root out of the judgement, so it is withdrawn: the audit keeps the answer it had.
 
 **D4. The statement names the mark's carriers.** The docs-registry input statement names
 `.gitattributes` and `*/.gitattributes`, and the prose, Markdown-lint and configuration providers

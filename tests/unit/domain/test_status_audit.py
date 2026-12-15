@@ -302,3 +302,25 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     assert {gap for gap in unmarked if gap not in marked} == {length_gap}
     assert {gap for gap in marked if gap not in unmarked} == set()
     assert length_gap not in marked_top
+
+
+def test_common_audit_judges_no_page_when_the_read_names_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one read's "no tracked list" answer reaches the report as no page, not disk discovery.
+
+    `bound_documents` answers `None` outside any worktree, and this audit judged no page there
+    before this Change and still does, so the composition turns that answer into an empty set.
+    Passing it on as `None` would send the docs report to the pages on disk, and this over-length
+    page would raise a length gap this audit never reported.
+    """
+    repo = _adopter(tmp_path / "unbound", registry=False)
+    _over_length_page(repo)
+    monkeypatch.setattr(status, "bound_documents", lambda _root: (None, frozenset()))
+
+    docs = status.audit_for_root(repo)["docs"]
+    assert isinstance(docs, dict)
+    assert docs["document_count"] == 0
+    assert not [
+        gap for gap in docs["required_gaps"] if str(gap).startswith("docs_length_exceeded:")
+    ]

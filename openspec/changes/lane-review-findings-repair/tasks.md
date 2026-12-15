@@ -66,6 +66,21 @@ tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
       `f8a6e4e2` (2026-12-15); triage written to
       `proof/review-1f6aab233-5873141d5.triage.md` with verdicts for all 7 comments.
 
+## 5. Answer the later review rounds
+
+- [x] 5.1 The round-23 review's four findings are answered: the status-unreadable test, the
+      takeover helper's default confirmed, the uncertain verdict kept, and the prose defect
+      re-raised. `fd21762fa` and `90bc8b92a` carry the fixes, and
+      `proof/review-5873141d5-fb43d4ff1.triage.md` states one verdict per comment.
+- [x] 5.2 The round-24 review's traceback finding is fixed and pinned, and its weakened-check
+      finding is confirmed as the intended repair of round-23's verdict finding;
+      `proof/review-fb43d4ff1-fd21762fa.triage.md` carries both verdicts.
+- [x] 5.3 The round-25 review ran on the second bound model (`dmxapi/gpt-6.3-astra`) and showed
+      the traceback test did not discriminate the fix; `2aa659b5e` strengthens it and
+      `proof/review-fd21762fa-90bc8b92a.triage.md` states the verdict.
+- [ ] 5.4 The files the round-23 review could not read are covered by an independent reader, one
+      `- ` line per file under that record's triage section (pending the reader's report).
+
 ## Workflow follow-up
 
 - Write the review record's triage, with one verdict per comment.

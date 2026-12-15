@@ -483,13 +483,14 @@ def test_the_suite_imports_this_checkout_whichever_route_put_it_on_the_path() ->
 
 
 def test_the_carrier_names_no_source_outside_this_checkout() -> None:
-    """Every `pythonpath` entry the carrier declares resolves inside this checkout's source.
+    """Every `pythonpath` entry resolves inside this checkout, and a declared list is exact.
 
     This is what survives of the exact entry list: a foreign tree listed here is the failure the
-    removed assertion caught, and a carrier that dropped the source entry while keeping others
-    would leave this run importing whatever `ethos` the environment offered. Once
-    `configuration-reference-gaps` drops the key the loop runs over no entry and both properties
-    hold, so neither removal breaks anything.
+    removed assertion caught, and while the key is declared the entries are exactly the checkout
+    root and the source tree. An added in-tree entry would put a second copy of a module on the
+    path, and a dropped root entry leaves `tests` unimportable; once
+    `configuration-reference-gaps` drops the key the tuple is empty and the property holds,
+    which is why the removal path stays open.
     """
     carrier = tomllib.loads(PYTEST_CONFIG.read_text(encoding="utf-8"))["pytest"]
     entries = carrier.get("pythonpath", [])
@@ -497,4 +498,5 @@ def test_the_carrier_names_no_source_outside_this_checkout() -> None:
     inside = [(PYTEST_CONFIG.parent / entry).resolve() for entry in entries]
     outside = [path for path in inside if not path.is_relative_to(ROOT)]
     assert outside == []
-    assert not entries or (ROOT / "src").resolve() in inside
+    declared = (ROOT.resolve(), (ROOT / "src").resolve())
+    assert not entries or tuple(sorted(inside)) == tuple(sorted(declared))

@@ -24,6 +24,7 @@ from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import current_head
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import current_tree
+from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.runtime.authority import execution_source_naming
 from ethos.adapters.repo.runtime.authority import invoking_build_identity
@@ -351,6 +352,10 @@ def _provider_report(
         # The same marks the audit and the docs-registry gate read, asked of the same owner: the
         # schemas report judges the ceiling of each page, so a marked page must get one answer.
         kwargs["received_documents"] = bound_received_paths(root)
+    if "tracked_documents" in parameters:
+        # The same page set that report judges, for the same reason: a page the audit counts and
+        # the gate skips is one tree with two answers.
+        kwargs["tracked_documents"] = tuple(git_files(root, "*.md"))
     if "openspec_skills" in parameters:
         kwargs["openspec_skills"] = openspec_owned_skills(root)
     if execution is not None and "execution" in parameters:

@@ -49,11 +49,11 @@ BINDING_SCHEMA = (
 )
 _COLUMNS = tuple(name for name, _declared, _notnull, _primary_key in _LEASE_DECLARATIONS)
 _LEASE_SHAPE = tuple(
-    (name, declared.split()[0].upper(), int(notnull), int(primary_key))
+    (name, declared.split()[0].upper(), int(notnull), int(primary_key), 0)
     for name, declared, notnull, primary_key in _LEASE_DECLARATIONS
 )
 _BINDING_SHAPE = tuple(
-    (name, declared.split()[0].upper(), int(notnull), int(primary_key))
+    (name, declared.split()[0].upper(), int(notnull), int(primary_key), 0)
     for name, declared, notnull, primary_key in _BINDING_DECLARATIONS
 )
 _LEGACY_COLUMNS = ("id", "subject", "owner", "expires_at", "payload_json")
@@ -99,10 +99,11 @@ def _legacy_lease_schema(connection: sqlite3.Connection) -> bool:
 
 def _validate_lease_schema(connection: sqlite3.Connection) -> None:
     # `table_xinfo` reports generated and virtual-table columns that `table_info` omits, so the
-    # shape below sees every column a reader would meet; a hidden one is a fifth entry and is
-    # refused by the same comparison as any other column the declaration does not name.
+    # shape below sees every column a reader would meet, and its hidden flag (item 6: 0 is an
+    # ordinary column, 2 generated, 3 a virtual-table hidden column) refuses a generated column
+    # that kept a declared name and nullability.
     shape = tuple(
-        (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]))
+        (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]), int(item[6]))
         for item in connection.execute("pragma table_xinfo(leases)")
     )
     if shape != _LEASE_SHAPE:
@@ -168,7 +169,7 @@ def binding_table_state(
     if found is None:
         return "absent"
     shape = tuple(
-        (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]))
+        (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]), int(item[6]))
         for item in connection.execute("pragma table_xinfo(lease_bindings)")
     )
     if shape != _BINDING_SHAPE:

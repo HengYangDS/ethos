@@ -11,6 +11,7 @@ import ethos.adapters.mutation.lane_lifecycle.archive.command as archive
 import ethos.adapters.mutation.lane_lifecycle.archive.compensation as compensation
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.git_effect_attestation import recover_plan
+from ethos.contracts.outcome import refusal
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.governed_repository import git
 from tests.support.openspec_lifecycle import completed_lifecycle
@@ -177,19 +178,36 @@ def test_a_type_error_whose_prose_starts_with_a_family_prefix_is_raised(
         )
 
 
-def test_a_plain_value_error_from_git_effects_is_still_a_refusal(
+def test_an_unregistered_value_error_escapes_as_the_defect_it_is(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`git_effects` raises `ValueError(git stderr)`; the archive reports it, never raises it."""
+    """A `ValueError("<prose>")` is a defect, not a refusal; it must not become a report."""
     lifecycle = completed_lifecycle(tmp_path, monkeypatch)
     message = "fatal: Unable to create '.git/index.lock': File exists."
     monkeypatch.setattr(archive, "load_commit_policy", Mock(side_effect=ValueError(message)))
+
+    with pytest.raises(ValueError, match=r"index\.lock"):
+        archive.archive_change(
+            root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
+        )
+
+
+def test_a_git_effect_refusal_still_reports_its_registered_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`git_effects` raises a registered refusal; the archive reports its code, never raises it."""
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        archive,
+        "load_commit_policy",
+        Mock(side_effect=refusal("git_effect_compensation_failed")),
+    )
 
     report = archive.archive_change(
         root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
     )
 
-    assert report["required_gaps"] == [message]
+    assert report["required_gaps"] == ["git_effect_compensation_failed"]
 
 
 def test_an_interrupted_compensation_finishes_its_restore(

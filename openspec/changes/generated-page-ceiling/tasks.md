@@ -29,7 +29,8 @@
 ## 4. Gates, review and archive
 
 - [x] 4.1 The lane's architecture gates and the affected test files pass on the committed head.
-- [ ] 4.2 One independent review of the whole Change; its findings are answered in code or here.
+- [x] 4.2 One independent review of the whole Change; its findings are answered in code or here.
+      Evidence: review `7157f41fa..5f8652bc5` (9 comments, triaged) answered in `4e3a9eca8`.
 - [ ] 4.3 The Change is archived by `ethos lane archive-change`.
 
 ## 5. Proof and landing

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import runpy
 import sys
-import tomllib
 import types
 from importlib.machinery import ModuleSpec
 from pathlib import Path
@@ -13,13 +12,11 @@ import pytest
 
 from ethos.application.console import resolved_root_bound
 from ethos.contracts.operations.catalog import GROUPS
-from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.surface.cli.reference import PAGE
 from ethos.surface.cli.reference import WRITER
 from ethos.surface.cli.reference import render
 from tests.support.governed_repository import init_git_repo
-
-ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
@@ -39,16 +36,21 @@ def test_render_keeps_the_page_shape_and_names_its_writer() -> None:
 
 
 def test_the_module_entry_refuses_a_root_the_filesystem_does_not_have(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A mistyped root on the command line fails before the writer runs, and gains no page."""
+    """A mistyped root on the command line fails before the writer runs, and gains no page.
+
+    The entry reports the refusal as one line on stderr and exits 1, as the product's other
+    module entries do, rather than letting a traceback stand for it.
+    """
     missing = tmp_path / "no-such-root"
     monkeypatch.setattr(sys, "argv", ["ethos", str(missing)])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
-    with resolved_root_bound(), pytest.raises(OutcomeError) as refused:
+    with resolved_root_bound(), pytest.raises(SystemExit) as refused:
         runpy.run_module("ethos.surface.cli.reference", run_name="__main__", alter_sys=True)
+    assert refused.value.code == 1
     # The refusal names its cause: the probe's git spawn has no working directory to start in.
-    assert refused.value.outcome.gaps == ("git_process_spawn_failed",)
+    assert capsys.readouterr().err == f"{WRITER}: refused: git_process_spawn_failed\n"
     assert not missing.exists()
 
 
@@ -102,16 +104,14 @@ def test_the_module_entry_writes_the_page_under_its_root(
 
 
 def _repository_width() -> int:
-    """Return the column width this repository declares for Markdown.
+    """Return the column width the paradigm's Markdown formatter binding declares.
 
-    The formatter preserves prose as written (`.config/checks/prettier/prettier.toml` sets
-    `proseWrap = "preserve"`), so `printWidth` is a convention this test enforces on the
-    hand-written head, not something the formatter applies to the page.
+    The binding preserves prose as written (`proseWrap = "preserve"`), so `printWidth` is a
+    convention this test enforces on the hand-written head, not something the formatter applies
+    to the page. The value is read from its one owner, the paradigm declaration.
     """
-    config = tomllib.loads(
-        (ROOT / ".config/checks/prettier/prettier.toml").read_text(encoding="utf-8")
-    )
-    return int(config["printWidth"])
+    binding = next(item for item in load_repository_paradigm().formatter if ".md" in item.suffixes)
+    return int(binding.settings["printWidth"])
 
 
 def test_the_written_head_wraps_at_the_repository_width() -> None:

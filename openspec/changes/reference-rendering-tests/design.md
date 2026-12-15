@@ -51,7 +51,10 @@ earlier test declared other commands.
    ceiling. The mark is the tree's own declaration and matches by glob, so one line such as
    `docs/** linguist-generated` exempts every registered page from the ceiling, hand-authored ones
    included; that is the tree declaring it, every other docs check still applies, and tracked
-   Markdown outside the registry stays bounded.
+   Markdown outside the registry stays bounded. The same door lets a change certify the size of the
+   page it introduces: a page and its mark can land in one commit, so the ceiling no longer bounds
+   a page that no reviewer has watched grow. Against that, a received page is the one class the
+   ceiling was never meant for — third-party or generated text whose length its producer set.
 
 ## Risks / Trade-offs
 

@@ -23,6 +23,8 @@ from ethos.repository.registry.docs.health import docs_health_report
 from ethos.repository.registry.docs.registry import DocumentOrigins
 from ethos.repository.registry.docs.registry import retained_document_origins
 from ethos.repository.release.resources import canonical_resource
+from tests.support.documentation import documentation_fixture
+from tests.support.documentation import padded_to
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
@@ -37,15 +39,12 @@ _CEILING = load_repository_paradigm().parameter_defaults("size")["document_nonbl
 
 def _write_topic(root: Path, relative: str, state: str, count: int) -> None:
     """Write and track one Markdown topic with exactly count nonblank lines."""
-    path = root / relative
-    path.parent.mkdir(parents=True, exist_ok=True)
     base = (
-        f"---\nsubject: sample:topic\nrole: reference\nstate: {state}\nrelations: {{}}\n"
-        "---\n\n# Topic\n\nPurpose: exercise length.\n"
+        documentation_fixture("sample:topic", "reference", state, "Topic")
         if relative.startswith("docs/")
         else "# Topic\n"
     )
-    path.write_text(base + "record\n\n" * (count - sum(bool(x.strip()) for x in base.splitlines())))
+    write_file(root / relative, padded_to(base, count))
     git(root, "add", "--", relative)
 
 

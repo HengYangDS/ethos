@@ -9,6 +9,7 @@ import ethos.adapters.repo.git_attributes as git_attributes
 from ethos.adapters.repo.git import GIT_EXECUTABLE_UNAVAILABLE
 from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git_attributes import binary_content_paths
+from ethos.adapters.repo.git_attributes import bound_documents
 from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.adapters.repo.git_attributes import is_repository_top
@@ -120,12 +121,17 @@ def test_attribute_observations_conclude_nothing_when_git_refuses(
         ValueError("git cannot start"),
         OSError("git cannot be read"),
     ],
-    ids=["refused", "git-unavailable", "cannot-start", "unreadable"],
+    ids=["refused", "read-raises-git-execution-error", "cannot-start", "unreadable"],
 )
 def test_bound_received_paths_receive_nothing_when_the_observation_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: BaseException
 ) -> None:
-    """Any failure of the observation leaves the ceiling applied; the authored read keeps it."""
+    """A failed mark read at a known top leaves the ceiling applied; the authored read keeps it.
+
+    The top-level check goes through the git module's own `run_git`, so it answers for real here
+    and only the read raises. A Git that cannot answer the top-level question stays raised, as
+    `test_bound_received_paths_keeps_an_unanswerable_git_raised` asserts.
+    """
     repo = init_git_repo(tmp_path / "repo")
     (repo / ".gitattributes").write_text("docs/guide.md linguist-generated\n", encoding="utf-8")
     git(repo, "add", "--", ".gitattributes")
@@ -162,8 +168,12 @@ def test_bound_received_paths_judge_every_name_outside_a_repository(tmp_path: Pa
     assert worktree_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()
 
 
-def test_bound_received_paths_default_to_the_tracked_markdown_pages(tmp_path: Path) -> None:
-    """With no list given the marks cover the tracked pages, so every reader judges one set."""
+def test_bound_documents_answers_the_page_set_and_its_marks_in_one_read(tmp_path: Path) -> None:
+    """The pair holds the tracked Markdown pages and the marks of exactly those pages.
+
+    A marked tracked file that is not Markdown and a marked page that is not tracked can only be
+    absent because the set judged is the tracked Markdown pages: a wider set would return either.
+    """
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(
         repo,
@@ -173,13 +183,24 @@ def test_bound_received_paths_default_to_the_tracked_markdown_pages(tmp_path: Pa
         "rule",
     )
     commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
-    commit_fixture_file(repo, "notes.txt", "free text\n", "note")
     commit_fixture_file(repo, "tools.bin", "binary\n", "a marked tracked file that is not Markdown")
     write_file(repo / "docs/untracked.md", "# Untracked\n")
 
-    # The marked non-Markdown file and the marked untracked page can only be absent because the
-    # default judges the tracked Markdown pages: a wider set would return either of them.
-    assert bound_received_paths(repo) == {"docs/page.md"}
+    documents, marks = bound_documents(repo)
+
+    assert documents is not None
+    assert "docs/page.md" in documents
+    assert "docs/untracked.md" not in documents
+    assert marks == {"docs/page.md"}
+
+
+def test_bound_documents_answers_no_tracked_list_below_the_top(tmp_path: Path) -> None:
+    """Below the top both answers are the "no tracked list" pair, so the reader reads disk."""
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
+
+    assert bound_documents(repo / "docs") == (None, frozenset())
 
 
 def test_is_repository_top_names_only_the_worktree_root(tmp_path: Path) -> None:

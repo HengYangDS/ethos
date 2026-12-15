@@ -9,6 +9,17 @@ def documentation_fixture(subject: str, role: str, state: str, title: str) -> st
     )
 
 
+def padded_to(text: str, nonblank: int) -> str:
+    """Pad a carrier with numbered lines until it holds exactly `nonblank` nonblank lines.
+
+    The length cases build a page to a count and derive the expected
+    `docs_length_exceeded:<path>:<count>><ceiling>` gap from the same count, so the page and the
+    gap cannot drift apart.
+    """
+    held = sum(bool(line.strip()) for line in text.splitlines())
+    return text + "".join(f"\nLine {number}.\n" for number in range(nonblank - held))
+
+
 def decision_fixture(identity: str = "DR-0001", *, subject: str = "sample:decision") -> str:
     """Build a complete accepted decision for shared identity and rationale checks."""
     return (

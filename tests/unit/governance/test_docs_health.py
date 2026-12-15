@@ -16,6 +16,7 @@ from ethos.repository.registry.docs.health import ethos_command_tokens
 from ethos.repository.registry.docs.health import shell_commands
 from ethos.repository.registry.docs.registry import front_matter
 from tests.support.documentation import documentation_fixture
+from tests.support.documentation import padded_to
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_file
@@ -610,12 +611,9 @@ def test_only_a_committed_mark_lifts_the_ceiling_from_a_docs_page(
     write_file(root / attributes, f"{page} linguist-vendored\n")
     ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
     text = documentation_fixture("sample:vendored", "reference", "canonical", "Vendored")
-    text += "".join(f"\nLine {number}.\n" for number in range(ceiling + 1))
-    write_file(root / page, text)
+    write_file(root / page, padded_to(text, ceiling + 1))
     commit_fixture(root, "vendored page")
-    nonblank = sum(bool(line.strip()) for line in text.splitlines())
-    assert nonblank > ceiling
-    gaps = [f"docs_length_exceeded:{page}:{nonblank}>{ceiling}"] if bounded else []
+    gaps = [f"docs_length_exceeded:{page}:{ceiling + 1}>{ceiling}"] if bounded else []
     status = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
 
     assert docs_registry_report(root)["required_gaps"] == gaps

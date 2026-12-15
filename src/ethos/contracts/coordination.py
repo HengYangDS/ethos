@@ -5,19 +5,18 @@ They do not model users, teams, permissions, or durable repository truth.
 """
 
 import json
-from typing import Annotated
-from typing import Any
-from typing import Literal
-from typing import Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import AwareDatetime
-from pydantic import BaseModel
-from pydantic import ConfigDict
-from pydantic import Field
-from pydantic import JsonValue
-from pydantic import TypeAdapter
-from pydantic import ValidationError
-from pydantic import field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+)
 
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.value import FrozenTuple
@@ -103,7 +102,13 @@ def session_ref(holder_ref: str, *, runtime: str) -> HolderRef | None:
         ref = HolderRef.parse(holder_ref)
     except ValueError:
         return None
-    named = runtime in {ref.kind, ref.namespace} and ref.instance_kind == SESSION_INSTANCE_KIND
+    # Both shapes in use name the runtime in a fixed position: the kind when it is not "agent"
+    # (e.g. `claude:desktop:session:<id>`), and the namespace when the kind is "agent"
+    # (e.g. `agent:claude:session:<id>`). Matching either field without fixing the position would
+    # accept the wrong runtime: `claude:desktop:session:<id>` matches runtime `desktop` on the
+    # namespace, and `agent:claude:session:<id>` matches runtime `agent` on the kind.
+    runtime_in_ref = ref.namespace if ref.kind == "agent" else ref.kind
+    named = runtime_in_ref == runtime and ref.instance_kind == SESSION_INSTANCE_KIND
     return ref if named else None
 
 

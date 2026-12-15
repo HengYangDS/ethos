@@ -10,6 +10,7 @@ from functools import partial
 import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.start as lane_start
+import ethos.adapters.mutation.lane_lifecycle.start_compensate as lane_start_compensate
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.git import ref_head
@@ -267,13 +268,13 @@ def test_failed_start_only_compensates_resources_created_by_this_invocation(
         (target / "uncommitted.txt").write_text("preserve existing user content\n")
     before = _observe(repo, target)
     removed = []
-    native_remove = lane_start.remove_worktree
+    native_remove = lane_start_compensate.remove_worktree
 
     def remove(root, path, **kwargs):
         removed.append((path, kwargs))
         return native_remove(root, path, **kwargs)
 
-    monkeypatch.setattr(lane_start, "remove_worktree", remove)
+    monkeypatch.setattr(lane_start_compensate, "remove_worktree", remove)
     if failure_at == "holder":
         result = start(apply=True, holder_ref="agent:test:case:foreign" if existing else "invalid")
     else:
@@ -387,7 +388,7 @@ def test_unreceipted_worktree_creation_is_retained_for_recovery(start_case, monk
         monkeypatch.setattr(lane_start, "add_worktree", interrupted)
     elif failure in {"remove", "lease", "ref"}:
         monkeypatch.setattr(
-            lane_start,
+            lane_start_compensate,
             {"remove": "remove_worktree", "lease": "revoke_lease", "ref": "_delete_started_ref"}[
                 failure
             ],

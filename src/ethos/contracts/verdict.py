@@ -4,7 +4,11 @@ from collections.abc import Mapping
 from typing import Literal
 
 Verdict = Literal["pass", "block", "unknown"]
-_VERDICTS: dict[object, Verdict] = {"pass": "pass", "block": "block", "unknown": "unknown"}
+_VERDICTS: dict[object, Verdict] = {
+    "pass": "pass",
+    "block": "block",
+    "unknown": "unknown",
+}
 
 
 def _items(value: object) -> tuple[object, ...]:
@@ -101,5 +105,11 @@ def lease_verdict(gaps: list[str] | tuple[str, ...]) -> Verdict:
     """
     if not gaps:
         return "pass"
-    unknown = ("work_lane_lease_unknown:", "lease_commit_uncertain:")
-    return "unknown" if all(gap.startswith(unknown) for gap in gaps) else "block"
+    # Both forms of the commit-uncertain code mean the same outcome: with the lane as its
+    # detail (`lease_commit_uncertain:<lane>`) and bare, as a caller that kept only the code.
+    prefixes = ("work_lane_lease_unknown:", "lease_commit_uncertain:")
+    return (
+        "unknown"
+        if all(gap.startswith(prefixes) or gap == "lease_commit_uncertain" for gap in gaps)
+        else "block"
+    )

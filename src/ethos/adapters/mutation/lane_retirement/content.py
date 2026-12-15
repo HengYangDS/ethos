@@ -167,6 +167,24 @@ def _this_repository_gitfile(root: Path, gitfile: Path) -> bool:
     return (gitfile.parent / text.removeprefix("gitdir:").strip()).resolve().is_relative_to(base)
 
 
+def _refuse_nested_repository(
+    root: Path, parent: str, name: str, record: dict[str, object], ignored: frozenset[str] | None
+) -> None:
+    """Refuse a `.git` whose deletion would take an unnoticed repository with it.
+
+    The root's own `.git` is a directory, and every nested one refuses unless it sits below an
+    ignored directory and, when it is a file, names another repository's worktree.
+    """
+    if parent == ".":
+        if record["kind"] != "file":
+            refuse("retirement_nested_repository")
+        return
+    below_ignored = ignored is not None and _under_ignored_directory(parent, ignored)
+    foreign = record["kind"] == "file" and _this_repository_gitfile(root, root / parent / name)
+    if not below_ignored or foreign:
+        refuse("retirement_nested_repository")
+
+
 def _snapshot(root: Path) -> dict[str, object]:
     with ExitStack() as stack:
         root_parent = _directory(root.parent, stack)
@@ -185,20 +203,9 @@ def _snapshot(root: Path) -> dict[str, object]:
             for name in sorted((*directories, *files)):
                 record = _entry(name, descriptor)
                 if name == ".git":
-                    if parent == ".":
-                        if record["kind"] != "file":
-                            refuse("retirement_nested_repository")
-                    elif (
-                        ignored is None
-                        or not _under_ignored_directory(parent, ignored)
-                        or (
-                            record["kind"] == "file"
-                            # `parent` is relative to the walked root, not to the process
-                            # working directory, so the gitfile is anchored at `root`.
-                            and _this_repository_gitfile(root, root / parent / name)
-                        )
-                    ):
-                        refuse("retirement_nested_repository")
+                    # `parent` is relative to the walked root, not to the process working
+                    # directory, so the gitfile is anchored at `root`.
+                    _refuse_nested_repository(root, parent, name, record, ignored)
                 entries[(Path(parent) / name).as_posix()] = record
         if _entry(root.name, root_parent) != root_record:
             refuse("retirement_content_drift")

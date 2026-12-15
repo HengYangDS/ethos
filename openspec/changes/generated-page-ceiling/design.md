@@ -47,9 +47,14 @@ in one call. The page list is what native Git lists under the root, at any direc
 worktree; the marks are read only at the repository top, where the bound read is right. Below it
 the caller gets the pages it always judged and no mark, so the ceiling stays applied. The
 registry gate, the governance audit and `ethos status` all take their lists from that one call, so
-they cannot answer differently. An earlier draft of this rule answered `None` below the top; that
-sent both readers to what they could discover on disk and dropped tracked pages outside the
-documentation root out of the judgement, so it is withdrawn: the audit keeps the answer it had.
+they cannot answer differently. `None` has two sources — a root outside any worktree, and an
+`ls-files` Git refuses — and both readers hand it on unchanged: the docs report judges the pages it
+finds on disk then, and the governance audit takes that same answer rather than judging no page, so
+a refused listing cannot pass one reader where the other blocks. A root outside any worktree
+refuses at the commit policy before the docs section is composed (measured 2026-12-16), so the
+shared answer differs only on the refused-listing path. An earlier draft of this rule answered
+`None` below the top; that sent both readers to what they could discover on disk and dropped
+tracked pages outside the documentation root out of the judgement, so it is withdrawn.
 
 **D4. The statement names the mark's carriers.** The docs-registry input statement names
 `.gitattributes` and `*/.gitattributes`, and the prose, Markdown-lint and configuration providers

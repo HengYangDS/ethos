@@ -30,7 +30,9 @@
 
 - [x] 4.1 The lane's architecture gates and the affected test files pass on the committed head.
 - [x] 4.2 One independent review of the whole Change; its findings are answered in code or here.
-      Evidence: review `7157f41fa..5f8652bc5` (9 comments, triaged) answered in `4e3a9eca8`.
+      Evidence: reviews `7157f41fa..5f8652bc5` (9 comments), `5f8652bc5..b664f9e37` (6 comments)
+      and `b664f9e37..b6f267090` (2 comments), each triaged; the first answered in `4e3a9eca8`,
+      the second in `7a6305047`, the third in D3's contract sentence and the refusal test.
 - [ ] 4.3 The Change is archived by `ethos lane archive-change`.
 
 ## 5. Proof and landing

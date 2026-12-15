@@ -10,15 +10,21 @@ from typing import Literal
 from ethos.adapters.repo.git import git_common_dir
 from ethos.contracts.coordination import LaneLease
 
+# The Lease relation's own declaration: the created table and the shape a reader accepts come
+# from this one place, as the binding table's do. A column added, retyped, made nullable, or
+# moved off the key can never read as the relation this release writes.
+_LEASE_DECLARATIONS = (
+    ("lane_ref", "text primary key", False, True),
+    ("holder_ref", "text not null", True, False),
+    ("generation", "integer not null check (generation >= 1)", True, False),
+    ("expires_at", "text not null", True, False),
+)
 SCHEMA = (
-    """
-    create table if not exists leases (
-      lane_ref text primary key,
-      holder_ref text not null,
-      generation integer not null check (generation >= 1),
-      expires_at text not null
+    "create table if not exists leases ("
+    + ",\n      ".join(
+        f"{name} {declared}" for name, declared, _notnull, _primary_key in _LEASE_DECLARATIONS
     )
-    """,
+    + ")",
 )
 # The holder binding a mint records lives beside the Lease, one row per lane, so the Lease relation
 # keeps the four columns that every earlier ETHOS reads and validates. The row names the holder and
@@ -41,7 +47,11 @@ BINDING_SCHEMA = (
     )
     + ")"
 )
-_COLUMNS = ("lane_ref", "holder_ref", "generation", "expires_at")
+_COLUMNS = tuple(name for name, _declared, _notnull, _primary_key in _LEASE_DECLARATIONS)
+_LEASE_SHAPE = tuple(
+    (name, declared.split()[0].upper(), int(notnull), int(primary_key))
+    for name, declared, notnull, primary_key in _LEASE_DECLARATIONS
+)
 _BINDING_SHAPE = tuple(
     (name, declared.split()[0].upper(), int(notnull), int(primary_key))
     for name, declared, notnull, primary_key in _BINDING_DECLARATIONS
@@ -88,7 +98,11 @@ def _legacy_lease_schema(connection: sqlite3.Connection) -> bool:
 
 
 def _validate_lease_schema(connection: sqlite3.Connection) -> None:
-    if _column_names(connection) != _COLUMNS:
+    shape = tuple(
+        (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]))
+        for item in connection.execute("pragma table_info(leases)")
+    )
+    if shape != _LEASE_SHAPE:
         msg = "state_schema_lease_table_definition_mismatch"
         raise RuntimeError(msg)
     indexes = tuple(
@@ -241,6 +255,7 @@ def prepare_state_transition(
                 "after": "current",
                 "state": "recognized",
                 "row_count": row_count,
+                "bindings_dropped": 0,
             }
         if binding == "absent":
             # A relation of this release's own shape whose binding table is missing holds no
@@ -253,6 +268,7 @@ def prepare_state_transition(
                 "after": "current",
                 "state": "binding-created",
                 "row_count": row_count,
+                "bindings_dropped": 0,
             }
         if not reset:
             # A binding table of another shape refuses every Lease write, so recognizing the
@@ -368,7 +384,9 @@ def _legacy_projection(connection: sqlite3.Connection) -> list[tuple[str, str, i
                     lease.expires_at.isoformat(),
                 )
             )
-    except (TypeError, ValueError, json.JSONDecodeError) as error:
+    except (TypeError, ValueError) as error:
+        # `json.JSONDecodeError` is a `ValueError`, so the tuple already covers a payload that
+        # is not JSON; the registered gap names the repair, and the cause carries the detail.
         msg = "state_schema_migration_requires_reset"
         raise RuntimeError(msg) from error
     return projected

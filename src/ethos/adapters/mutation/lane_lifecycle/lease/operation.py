@@ -11,16 +11,19 @@ from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import identity_unreadable_diagnostic
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.git import current_head
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.status.workspace import workspace_status
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
 from ethos.contracts.outcome import refused_gaps
+from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
@@ -43,13 +46,7 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
     observed = leases_by_branch(repo).get(request.branch, {})
     operation = _OPERATIONS.get(request.operation)
     gaps = _lease_operation_gaps(status, request, observed, operation)
-    verdict = (
-        "unknown"
-        if any(gap.startswith("work_lane_lease_unknown:") for gap in gaps)
-        else "block"
-        if gaps
-        else "pass"
-    )
+    verdict = lease_verdict(gaps)
     lease: dict[str, object] = {}
     diagnostics: list[dict[str, str]] = []
     if request.apply and verdict == "pass":
@@ -123,6 +120,10 @@ def _applied_operation(
         return {}, gaps, [identity_unreadable_diagnostic(error)]
     try:
         return apply_lease_operation(state_database(repo), request=request, binding=binding), (), []
+    except CommitUncertainError as error:
+        # A commit that failed may still have reached the file: the caller reads this as an
+        # outcome it does not know, never as a refusal the store made.
+        return {}, (str(error),), [store_unavailable_diagnostic(error.cause)]
     except sqlite3.Error as error:
         # A store that cannot take the write is named by its registered code.
         gaps, diagnostics = store_refusal(request.branch, error)

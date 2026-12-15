@@ -14,7 +14,6 @@ from ethos.adapters.store.state.schema import read_only_state_uri
 from ethos.adapters.store.state.schema import validate_current_lease_schema
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LaneLease
-from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -107,7 +106,12 @@ def observe_lease_from_connection(
 def observe_lease_row(
     row: sqlite3.Row | tuple[Any, ...], *, observed_at: datetime | None = None
 ) -> LeaseObservation:
-    exact = lease_row(row)
+    try:
+        exact = lease_row(row)
+    except (TypeError, ValueError) as error:
+        # The row itself carries no generation this release can compare, so it names no exact
+        # relation to report beside the refusal.
+        return LeaseObservation("unknown", str(row[0]), error=str(error))
     try:
         lease = LaneLease(
             lane_ref=exact.lane_ref,
@@ -145,10 +149,24 @@ def lease_row(row: sqlite3.Row | tuple[Any, ...]) -> LeaseRow:
     return LeaseRow(
         str(row[0]),
         str(row[1]),
-        integer_value(row[2]),
+        _exact_generation(row[2]),
         str(row[3]),
         "" if binding is None else str(binding),
     )
+
+
+def _exact_generation(value: object) -> int:
+    """Read the persisted generation exactly; anything else leaves the row unreadable.
+
+    The generation is the token every exact swap compares, so a value this release did not
+    mint cannot be coerced to a number it can compare: a stored text that read as 0 would
+    report the Lease valid at a generation no writer ever issued. The observation turns this
+    into `unknown`, which every caller already refuses.
+    """
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    msg = f"lease_generation_unreadable:{value!r}"
+    raise TypeError(msg)
 
 
 def binding_json(binding: HolderBinding | None) -> str | None:

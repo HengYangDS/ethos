@@ -69,6 +69,7 @@ adoption_runtime_source_changed = { owner = "adapters.repo" }
 advisory_request_failed = { owner = "repository.policy" }
 archive_commit_subject_required = { owner = "adapters.mutation" }
 archive_content_changed = { owner = "adapters.gates" }
+archive_operation_io_failed = { owner = "adapters.mutation", detail = "the operating system error's name", meaning = "The archive's own file or process work failed after it started.", repair = "read the named error, restore the working tree it needs, then repeat the request" }
 archive_path_link_or_type_forbidden = { owner = "adapters.gates" }
 archive_projection_compensation_conflict = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 archive_projection_completion_invalid = { owner = "adapters.mutation" }
@@ -695,6 +696,7 @@ lease_coordinates_required = { owner = "application.lane" }
 lease_expired = { owner = "adapters.store", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
 lease_generation_missing = { owner = "adapters.admission", detail = "the value that follows the colon" }
 lease_generation_stale = { owner = "adapters", detail = "the value that follows the colon", guards = ["Current Work Lane authority has one fresh resolver"] }
+lease_generation_unreadable = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_holder_mismatch = { owner = "adapters", detail = "the value that follows the colon" }
 lease_holder_ref_contradicts_derived_identity = { owner = "adapters", detail = "the value that follows the colon" }
 lease_identity_unavailable = { owner = "adapters", detail = "the value that follows the colon" }
@@ -703,6 +705,7 @@ lease_operation_unknown = { owner = "ethos", detail = "the value that follows th
 lease_reacquire_branch_drift = { owner = "adapters.mutation" }
 lease_reacquire_common_directory_mismatch = { owner = "adapters.mutation" }
 lease_reacquire_control_root_unavailable = { owner = "adapters.mutation" }
+lease_reacquire_control_root_unreadable = { owner = "adapters.mutation", meaning = "A candidate worktree's release binding could not be read or did not prove its control role, so no root can be proven the only control.", repair = "make that worktree's `.ethos/` release binding readable and valid, then repeat the reacquire" }
 lease_reacquire_existing_lease = { owner = "ethos", detail = "the value that follows the colon" }
 lease_reacquire_expiry_invalid = { owner = "adapters.mutation" }
 lease_reacquire_snapshot_drift = { owner = "adapters.mutation" }

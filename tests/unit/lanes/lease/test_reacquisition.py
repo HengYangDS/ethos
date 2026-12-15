@@ -317,12 +317,17 @@ def test_reacquire_rejects_invalid_request_and_unreadable_state(tmp_path, monkey
     repo, target = _unleased_dirty_lane(tmp_path)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     arguments = _reacquire_arguments(_reacquire(repo, target))
-    for invalid in (
-        {"authorize": False},
-        {"expires_at": ""},
-        {"expires_at": "2020-01-01T00:00:00Z"},
+    # A malformed or timezone-less expiry is refused under the one registered gap, never by the
+    # parser's own message: `--expires-at` is an input to the CAS, not a second refusal language.
+    for invalid, gap in (
+        ({"authorize": False}, "authorization_required"),
+        ({"expires_at": ""}, "lease_reacquire_expiry_invalid"),
+        ({"expires_at": "2020-01-01T00:00:00Z"}, "lease_reacquire_expiry_invalid"),
+        ({"expires_at": "not-a-date"}, "lease_reacquire_expiry_invalid"),
+        ({"expires_at": "2030-01-01T00:00:00"}, "lease_reacquire_expiry_invalid"),
     ):
-        assert _reacquire(repo, target, **(arguments | invalid))["verdict"] == "block"
+        refused = _reacquire(repo, target, **(arguments | invalid))
+        assert (refused["verdict"], refused["required_gaps"]) == ("block", [gap])
         assert (
             lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
         )
@@ -514,7 +519,7 @@ def test_reacquire_rejects_unproved_control_roles_or_historical_identity(
         (
             ".ethos/release.toml",
             '[release]\nmirror = "invalid"\n',
-            "lease_reacquire_control_root_unavailable",
+            "lease_reacquire_control_root_unreadable",
         )
         if invalid_owner == "release"
         else (

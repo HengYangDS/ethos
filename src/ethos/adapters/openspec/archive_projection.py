@@ -8,6 +8,7 @@ from ethos.adapters.gates.formatting import render_source_content
 from ethos.adapters.openspec.relocation import archive_relocation
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
+from ethos.contracts.outcome import refuse
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -58,7 +59,7 @@ def refresh_archive_projections(root: Path, *, source_head: str) -> None:
             content,
         }:
             message = f"archive_projection_preimage_changed:{relative}"
-            raise ValueError(message)
+            refuse(message)
         if path.read_bytes() != content:
             path.write_bytes(content)
 
@@ -72,7 +73,7 @@ def _blob(
     result = run_git(root, "show", f"{tree}:{path}", check=False, text=False, env=environment)
     if result.returncode:
         message = f"archive_projection_input_unavailable:{path}"
-        raise ValueError(message)
+        refuse(message)
     return result.stdout
 
 

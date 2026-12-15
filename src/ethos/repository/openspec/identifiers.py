@@ -29,6 +29,12 @@ def active_change_root(change: str) -> str:
     return f"openspec/changes/{change}"
 
 
+def inside_active_change(paths: tuple[str, ...], change: str) -> bool:
+    """Whether any path lies inside one active Change's own root."""
+    root = active_change_root(change)
+    return any(path == root or path.startswith(f"{root}/") for path in paths)
+
+
 def archived_change_root(change: str, archived_on: date) -> str:
     """Return the dated immutable OpenSpec root for one logical Change."""
     if logical_change_identifier_issue(change):

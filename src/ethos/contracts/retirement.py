@@ -68,7 +68,6 @@ class ReviewedManifest(BaseModel):
                 or path.is_absolute()
                 or ".." in path.parts
                 or path.as_posix() != name
-                or (path.name == ".git" and name != ".git")
                 or (
                     path.parent != PurePosixPath()
                     and (parent is None or parent.kind != "directory")

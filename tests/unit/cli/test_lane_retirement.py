@@ -179,6 +179,29 @@ def test_landed_topic_retirement_survives_an_accepted_identity_rename(tmp_path: 
     assert observe_lease(state_database(repo), branch).state == "missing"
 
 
+def test_a_landed_root_form_retires_the_topic_checked_out_there(tmp_path: Path) -> None:
+    """The root form is one projection of the linked lane; its summary names that same branch."""
+    repo = init_git_repo(tmp_path / "repo")
+    historical = git(repo, "rev-parse", "HEAD")
+    adopt_and_commit(repo)
+    branch = "topic/absorbed"
+    worktree = tmp_path / "absorbed"
+    git(repo, "worktree", "add", "-b", branch, worktree.as_posix(), historical)
+    install_fixture_hook_runtime(repo)
+
+    planned = run_ethos(
+        "lane", "retire", "landed", "--root", worktree.as_posix(), "--json", cwd=worktree
+    )
+
+    assert (planned["verdict"], planned["required_gaps"]) == ("pass", []), planned
+    assert [lane["branch"] for lane in planned["data"]["lanes"]] == [branch]
+    assert planned["summary"]["selected_branch"] == branch
+    assert planned["summary"]["selected_retire_ready"] is True
+    applied = run_ethos(*shlex.split(planned["next_action"])[1:], cwd=repo)
+    assert applied["verdict"] == "pass"
+    assert (worktree.exists(), git(repo, "branch", "--list", branch)) == (False, "")
+
+
 @pytest.mark.parametrize(
     "boundary",
     [

@@ -20,6 +20,7 @@ from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.retirement import OpenFileBoundary
 from ethos.contracts.semantic import model_digest
 from tests.support.ethos_cli_runner import run_ethos
@@ -152,7 +153,7 @@ def test_reviewed_inventory_preserves_literal_link_without_opening_target(diverg
     assert external.read_text() == "unrelated data\n"
 
 
-@pytest.mark.parametrize("fault", ["unavailable", "enumeration", "nested", "fifo"])
+@pytest.mark.parametrize("fault", ["unavailable", "enumeration", "fifo"])
 def test_reviewed_inventory_rejects_incomplete_or_unsafe_observation(
     divergent_lane, monkeypatch, fault
 ):
@@ -166,8 +167,6 @@ def test_reviewed_inventory_rejects_incomplete_or_unsafe_observation(
             return iter(())
 
         monkeypatch.setattr(content.os, "fwalk", fail_walk)
-    elif fault == "nested":
-        (lane / "nested/.git").mkdir(parents=True)
     else:
         os.mkfifo(lane / "pipe")
     before = git(repo, "show-ref")
@@ -179,13 +178,26 @@ def test_reviewed_inventory_rejects_incomplete_or_unsafe_observation(
         {
             "unavailable": "retirement_content_observation_unavailable",
             "enumeration": "selected_directory_unreadable",
-            "nested": "retirement_nested_repository",
             "fifo": "retirement_content_unsafe",
         }[fault]
     ]
     assert git(repo, "show-ref") == before
     assert (lane / "abandoned.txt").read_text() == "abandoned\n"
     assert not operation.operation_store(repo).exists()
+
+
+def test_a_tracked_submodule_refuses_the_review(divergent_lane):
+    """Only a submodule stages foreign objects; its `.git` is not disposable content."""
+    _repo, lane = divergent_lane
+    (lane / "sub").mkdir()
+    head = git(lane, "rev-parse", "HEAD")
+    git(lane, "update-index", "--add", "--cacheinfo", f"160000,{head},sub")
+    (lane / "sub/.git").mkdir()
+
+    with pytest.raises(OutcomeError) as caught:
+        _ = content.reviewed_content(lane)
+
+    assert "retirement_index_unmerged_or_submodule" in str(caught.value)
 
 
 @pytest.mark.parametrize("consumer", ["cwd", "file", "mapping", "hardlink", "writer", "index"])

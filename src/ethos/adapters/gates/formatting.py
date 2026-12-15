@@ -72,6 +72,18 @@ class FormattedFile:
     ignored: bool = False
 
 
+class OtherOwnerError(ValueError):
+    """A requested path belongs to a carrier owner this gate never formats.
+
+    The refusal names that owner and its own check command, so the caller knows where the
+    carrier is repaired instead of retrying the same request.
+    """
+
+    def __init__(self, path: str, *, format_owner: str, format_check: str) -> None:
+        self.format_owner, self.format_check = format_owner, format_check
+        super().__init__(f"source_format_other_owner:{path}")
+
+
 def _selected_files(
     root: Path, requested: tuple[str, ...], authored: list[str]
 ) -> tuple[tuple[str, str], ...]:
@@ -95,8 +107,11 @@ def _selected_files(
     for item in ownership["assignments"]:
         if item["mutation_policy"] not in _FORMATTED:
             if requested:
-                message = f"source_format_other_owner:{item['path']}"
-                raise ValueError(message)
+                raise OtherOwnerError(
+                    item["path"],
+                    format_owner=item["format_owner"],
+                    format_check=item["format_check"],
+                )
             continue
         selected.append((item["path"], item["format_owner"]))
     return tuple(selected)
@@ -116,13 +131,39 @@ def _candidate_path(
         raise ValueError(message)
     if excluded or (raw.suffix.lower() not in _SUFFIXES and not canonical):
         if explicit:
-            message = f"source_format_other_owner:{relative}"
-            raise ValueError(message)
+            raise _other_owner_refusal(root, relative)
         return False
     if not path.is_file() and explicit:
         message = f"source_format_input_missing:{relative}"
         raise FileNotFoundError(message)
     return path.is_file()
+
+
+def _other_owner_refusal(root: Path, relative: str) -> ValueError:
+    """Name the carrier owner of one requested path this gate never formats.
+
+    A requested path whose suffix no native formatter takes still has a declared owner in most
+    cases; the refusal then carries that owner and its check, exactly as `_selected_files`
+    reports one. A path this gate would format but a review excluded (vendored, generated,
+    captured) keeps the bare refusal: naming its formatter would send the caller back to the
+    command that just refused it (D-4).
+    """
+    try:
+        assignments = format_ownership(root, (relative,)).get("assignments", [])
+    except OSError, ValueError:
+        assignments = []
+    for item in assignments:
+        if (
+            item.get("path") == relative
+            and item.get("format_owner")
+            and item.get("mutation_policy") not in _FORMATTED
+        ):
+            return OtherOwnerError(
+                relative,
+                format_owner=str(item["format_owner"]),
+                format_check=str(item.get("format_check") or ""),
+            )
+    return ValueError(f"source_format_other_owner:{relative}")
 
 
 def _run(
@@ -471,6 +512,12 @@ def source_format_failure(root: Path, error: Exception) -> dict[str, object]:
         "changed_paths": [],
         "file_count": 0,
     }
+    if isinstance(error, OtherOwnerError):
+        result.update(
+            format_owner=error.format_owner,
+            format_check=error.format_check,
+            next_action=error.format_check,
+        )
     if isinstance(error, GitExecutionError) or (
         isinstance(error, subprocess.CalledProcessError) and "ls-files" in error.cmd
     ):

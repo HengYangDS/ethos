@@ -31,6 +31,19 @@ def other_change_template_drift(gap: str, change: str) -> bool:
     return gap.startswith(TEMPLATE_HEADING_GAP) and len(parts) == 4 and parts[1] != change
 
 
+def template_heading_gaps(official: dict[str, object], change: str) -> list[str]:
+    """Return the selected Change's template-heading gaps that status already computed.
+
+    Prewrite names them beside the uncovered path, so a writer repairs headings and
+    coverage in one pass; this module stays the one owner of the rule.
+    """
+    return [
+        gap
+        for gap in string_sequence(official.get("required_gaps"))
+        if gap.startswith(TEMPLATE_HEADING_GAP) and not other_change_template_drift(gap, change)
+    ]
+
+
 def template_conformance_repair_paths(
     root: Path,
     official: dict[str, object],

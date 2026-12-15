@@ -107,11 +107,11 @@ def retire_landed(root: Path, request: LandedRequest) -> EthosResult:
     linked = LinkedRetirementRequest(**request.model_dump())
     report = retire_linked_work_lane(root=root, mode="landed", request=linked)
     lanes = cast("list[dict[str, object]]", report["lanes"])
-    selected = next((lane for lane in lanes if lane["branch"] == request.branch), {})
+    selected = next((lane for lane in lanes if lane["branch"] == report["branch"]), {})
     passed = report_verdict(report) == "pass"
     summary = {
         "landed_lane_count": sum(bool(lane.get("retire_ready")) for lane in lanes) if passed else 0,
-        "selected_branch": request.branch or "",
+        "selected_branch": report["branch"],
         "selected_retire_ready": bool(selected.get("retire_ready")) and passed,
         "selected_blockers": tuple(string_sequence(selected.get("required_gaps"))),
     }

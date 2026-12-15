@@ -163,6 +163,35 @@ def test_an_unregistered_type_error_escapes_as_the_defect_it_is(
         )
 
 
+def test_a_type_error_whose_prose_starts_with_a_family_prefix_is_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signature error names a registered prefix but is not a code; it must escape."""
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    message = "openspec_base_command() takes 0 positional arguments but 1 was given"
+    monkeypatch.setattr(archive, "load_commit_policy", Mock(side_effect=TypeError(message)))
+
+    with pytest.raises(TypeError, match="positional arguments"):
+        archive.archive_change(
+            root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
+        )
+
+
+def test_a_plain_value_error_from_git_effects_is_still_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`git_effects` raises `ValueError(git stderr)`; the archive reports it, never raises it."""
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    message = "fatal: Unable to create '.git/index.lock': File exists."
+    monkeypatch.setattr(archive, "load_commit_policy", Mock(side_effect=ValueError(message)))
+
+    report = archive.archive_change(
+        root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
+    )
+
+    assert report["required_gaps"] == [message]
+
+
 def test_an_interrupted_compensation_finishes_its_restore(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -210,7 +210,10 @@ def repository_audit(
         if not (root / "openspec" / "specs" / family / "spec.md").exists()
     ]
     schema_report = schema_validation_report(
-        root, retained_origins=retained_origins, received_documents=received_documents
+        root,
+        tracked_documents=tracked_documents,
+        retained_origins=retained_origins,
+        received_documents=received_documents,
     )
     system_contracts = system_contracts_report(root)
     semantic_closure = repository_semantic_closure(

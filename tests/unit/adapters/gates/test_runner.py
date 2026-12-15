@@ -129,20 +129,24 @@ def test_provider_report_preserves_verdict_and_root(monkeypatch, tmp_path, paylo
 def test_a_provider_declaring_the_marks_receives_the_tracked_pages_marks(
     monkeypatch, tmp_path: Path
 ) -> None:
-    """A provider that judges the ceiling gets one answer: the same bound marks as the audit."""
+    """A provider that judges the ceiling gets one answer: the audit's page set and its marks."""
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
     commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
     seen = []
 
-    def report(_root, *, received_documents=frozenset()):
-        seen.append(received_documents)
+    def report(_root, *, tracked_documents=None, received_documents=frozenset()):
+        seen.append((tracked_documents, received_documents))
         return {"verdict": "pass"}
 
     gate = _gate("ethos.test:report")
     result = _runner(monkeypatch, report=report).run(_node(gate), gate, root=repo)
     assert result.verdict == "pass"
-    assert seen == [{"docs/page.md"}]
+    tracked, marks = seen[0]
+    # The fixture repository's base commit holds its own Markdown, so the claim is membership:
+    # the page the gate judges is in the set the audit reads, and it is the page marked.
+    assert "docs/page.md" in tracked
+    assert marks == {"docs/page.md"}
 
 
 def test_legacy_name_runs_the_provider_of_its_id_and_a_note_names_that_id(

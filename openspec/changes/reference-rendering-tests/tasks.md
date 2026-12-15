@@ -74,3 +74,15 @@
   measured. Verify: the four touched unit test files and
   `tests/architecture/test_pytest_configuration.py` pass under `.config/checks/pytest/pytest.toml`,
   and ruff check and format pass under `.config/checks/ruff/ruff.toml`.
+
+## 7. The third review of the same range
+
+- [x] 7.1 Answer the seven findings of the model review `6903eb095..24a741512`: the page set and its
+  marks are required parameters of `schema_validation_report`, threaded into the docs report inside
+  `instances`, so the audit, the docs-registry gate and the schema instance judge one set; the
+  router binds `tracked_documents`; `tools/ci/sessions.py:schemas()` passes both from the same
+  owners; the carrier test requires the exact declared entry set while the key exists; the audit
+  test reads marks from a real repository and shows both the unmarked and the marked answer; and
+  the rendering test asserts the absence of a carriage return, where the LF choice is observable.
+  Verify: the seven touched test files pass under `.config/checks/pytest/pytest.toml`, and ruff
+  check and format pass under `.config/checks/ruff/ruff.toml`.

@@ -45,7 +45,13 @@ earlier test declared other commands.
    `docs_length_exceeded:<path>:<count>><ceiling>` and blocked even when marked; after, a page the
    worktree marks `linguist-generated` or `linguist-vendored` is judged on every other docs
    obligation and the authored-length ceiling does not bound it. Every unmarked page keeps the
-   ceiling.
+   ceiling. The two inputs the report judges with — the page set and its marks — are required
+   parameters of `schema_validation_report`, not defaults, so a reader that omits them fails at the
+   call instead of quietly judging a page the others exempt; `repository_audit` threads its own
+   tracked list in, the router binds both names it declares, and `tools/ci/sessions.py:schemas()`
+   reads the same two answers from the same owners. The docs report inside `instances` receives
+   that page set, so a tracked page outside the registry is judged by the audit and by this
+   instance alike.
 
 ## Risks / Trade-offs
 

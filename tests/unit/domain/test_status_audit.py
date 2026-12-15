@@ -10,6 +10,7 @@ from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_paradigm_toolchain
@@ -20,30 +21,39 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_product_audit_forwards_the_tracked_documents_to_the_repository_audit(
+def test_product_audit_forwards_the_tracked_documents_and_their_marks(
     monkeypatch, tmp_path: Path
 ) -> None:
-    """The product audit hands the repository audit the tracked list and returns its report."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    profile = root / ".ethos/profile.toml"
-    profile.parent.mkdir()
-    profile.write_text("", encoding="utf-8")
-    tracked = ["README.md", "docs/architecture/kernel-model.md"]
-    received: dict[str, object] = {}
+    """The product audit hands over the tracked list and the marks a real worktree reads.
 
-    monkeypatch.setattr(status, "git_files", lambda _root, _pattern: tracked)
+    The root is a real repository, so the empty set in the first phase means "read, and no page
+    marked", not "no marks could be read"; the second phase marks one page and the same call
+    returns it, which no unreadable repository could produce.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    # Both are new files: the fixture repository's base commit already holds README.md, and
+    # rewriting it unchanged would leave `git commit` with nothing to record.
+    tracked = ("docs/architecture/kernel-model.md", "docs/guide.md")
+    commit_fixture_file(repo, tracked[0], "# Kernel model\n", "page")
+    commit_fixture_file(repo, tracked[1], "# Guide\n", "guide")
+    seen: dict[str, object] = {}
+
+    monkeypatch.setattr(status, "git_files", lambda _root, _pattern: list(tracked))
 
     def repository_audit(_root: Path, **kwargs: object) -> dict[str, object]:
-        received.update(kwargs)
+        seen.update(kwargs)
         return {"verdict": "block"}
 
     monkeypatch.setattr(status.repository_audit_module, "repository_audit", repository_audit)
 
-    assert status.product_audit(root) == {"verdict": "block"}
-    assert received["tracked_documents"] == tuple(tracked)
-    assert received["received_documents"] == frozenset()
-    assert "write_admission_gaps" not in received
+    assert status.product_audit(repo) == {"verdict": "block"}
+    assert seen["tracked_documents"] == tracked
+    assert seen["received_documents"] == frozenset()
+    assert "write_admission_gaps" not in seen
+
+    commit_fixture_file(repo, ".gitattributes", "docs/guide.md linguist-generated\n", "rule")
+    assert status.product_audit(repo) == {"verdict": "block"}
+    assert seen["received_documents"] == {"docs/guide.md"}
 
 
 def _adopter(root: Path, *, registry: bool) -> Path:

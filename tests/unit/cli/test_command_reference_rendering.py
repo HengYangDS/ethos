@@ -78,11 +78,12 @@ def test_render_does_not_depend_on_the_module_invocation(monkeypatch: pytest.Mon
 def test_the_module_entry_writes_the_page_under_its_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, built: bool, existing: bool
 ) -> None:
-    """An explicit root is kept as given outside a worktree and is its own top inside one.
+    r"""An explicit root is kept as given outside a worktree and is its own top inside one.
 
     The entry creates the page's directory when it is absent and replaces a stale page with the
-    render; the `newline` argument keeps the file LF, and no host this suite runs on has another
-    native ending, so the byte comparison cannot tell the two apart there.
+    render. The page carries no carriage return, which is where `newline="\\n"` is observable: a
+    host whose native ending is CRLF would otherwise translate every line, while on a POSIX host
+    the two forms write the same bytes and the equality below cannot tell them apart.
     """
     root = init_git_repo(tmp_path / "repo") if built else tmp_path / "plain"
     root.mkdir(exist_ok=True)
@@ -95,7 +96,9 @@ def test_the_module_entry_writes_the_page_under_its_root(
     # root from outliving the run.
     with resolved_root_bound(None):
         runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
-    assert (root / PAGE).read_bytes() == render().encode()
+    written = (root / PAGE).read_bytes()
+    assert b"\r" not in written
+    assert written == render().encode()
 
 
 def _repository_width() -> int:

@@ -19,7 +19,7 @@
 
 - [x] 2.1 `pytest tests/architecture/test_parallel_implementations.py` passes. This is the check
       the four files above failed on the lane head `f2cb5b44f` with 1 failed, 3 passed.
-      Done: 4 passed (14:2x, rerun at this tree).
+      Done: 4 passed in 8.26 s (16:40:09, rerun at this tree, 2026-12-15).
 - [x] 2.2 The four affected units pass with their assertions unchanged:
       `test_takeover_binding_boundaries.py`, `test_lease_storage.py`, `test_rebind.py` and
       `test_reacquisition.py`. Done: 98 passed in 86.90 s.

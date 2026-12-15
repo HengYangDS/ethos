@@ -15,6 +15,7 @@ from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.mutation.lane_lifecycle.start_compensate import create_started_ref
 from ethos.adapters.mutation.lane_lifecycle.start_compensate import rollback_start
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
@@ -46,6 +47,7 @@ from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
+from ethos.contracts.verdict import lease_verdict
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -356,10 +358,11 @@ def start_work_lane(
             == "applied"
         )
         hook_runtime = install_hook_launchers(target)
-    except (CommitUncertainError, OSError, ValueError) as error:
+    except (OSError, RuntimeError, ValueError) as error:
+        # A Lease commit whose outcome is unknown keeps the store's own code. The Lease it may
+        # have written names the started ref, so the ref is retained with it; a rerun of the
+        # apply recognizes both. The verdict is read from every returned gap (`lease_verdict`).
         uncertain = isinstance(error, CommitUncertainError)
-        # A commit whose outcome is unknown is not a known refusal: it is reported as unknown,
-        # with the store's own code kept, so nothing is confirmed and nothing known missing.
         gaps = (str(error),) if uncertain else outcome_of(error, fallback="lane_start_failed").gaps
         cleanup_gaps = rollback_start(
             repo,
@@ -370,7 +373,7 @@ def start_work_lane(
             candidate_head=candidate_head,
             holder_ref=holder_ref,
             lease=lease if lease_created else None,
-            ref_created=ref_created,
+            ref_created=ref_created and not uncertain,
             worktree_created=worktree_created,
         )
         observed = observe_lease(state_database(repo), branch)
@@ -379,17 +382,24 @@ def start_work_lane(
         step = identity_step(
             gaps, root=repo, branch=branch, lease=observed.record(), actor=holder_ref
         )
-        return _blocked(
-            branch,
-            target,
-            *gaps,
-            *cleanup_gaps,
-            verdict="unknown" if uncertain else "block",
-            head=head,
-            ref_state="present" if ref_head(repo, branch) == head else "absent",
-            lease_state=observed.state,
-            next_action=step or apply_action,
-        )
+        return {
+            **_blocked(
+                branch,
+                target,
+                *gaps,
+                *cleanup_gaps,
+                head=head,
+                ref_state="present" if ref_head(repo, branch) == head else "absent",
+                lease_state=observed.state,
+                next_action=step or apply_action,
+                **(
+                    {"diagnostics": [store_unavailable_diagnostic(error.cause)]}
+                    if uncertain
+                    else {}
+                ),
+            ),
+            "verdict": lease_verdict((*gaps, *cleanup_gaps)) if uncertain else "block",
+        }
     return {
         "verdict": "pass",
         "state": "started",
@@ -409,11 +419,9 @@ def start_work_lane(
     }
 
 
-def _blocked(
-    branch: str, target: Path, *gaps: str, verdict: object = "block", **details: object
-) -> dict[str, object]:
+def _blocked(branch: str, target: Path, *gaps: str, **details: object) -> dict[str, object]:
     return {
-        "verdict": verdict,
+        "verdict": "block",
         "state": "blocked",
         "branch": branch,
         "path": target.as_posix(),

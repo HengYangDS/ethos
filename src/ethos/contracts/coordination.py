@@ -5,18 +5,19 @@ They do not model users, teams, permissions, or durable repository truth.
 """
 
 import json
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated
+from typing import Any
+from typing import Literal
+from typing import Self
 
-from pydantic import (
-    AwareDatetime,
-    BaseModel,
-    ConfigDict,
-    Field,
-    JsonValue,
-    TypeAdapter,
-    ValidationError,
-    field_validator,
-)
+from pydantic import AwareDatetime
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import JsonValue
+from pydantic import TypeAdapter
+from pydantic import ValidationError
+from pydantic import field_validator
 
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.value import FrozenTuple

@@ -7,6 +7,7 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import TYPE_CHECKING
+from typing import override
 
 from ethos.adapters.holder_identity import SESSION_MARKERS
 from ethos.adapters.holder_identity import ProcessEntry
@@ -201,9 +202,11 @@ def takeover_request(
     )
 
 
-def case_takeover(lease: dict[str, object], **options: object) -> LeaseTakeoverRequest:
+def case_takeover(
+    lease: dict[str, object], *, apply: bool = True, **updates: object
+) -> LeaseTakeoverRequest:
     """Request a takeover of `lease` to the test case's own target identity."""
-    return takeover_request(lease, target=CASE_TARGET, **options)
+    return takeover_request(lease, target=CASE_TARGET, apply=apply, **updates)
 
 
 def operation_request(
@@ -230,6 +233,7 @@ def refuse_store_write(*_args: object, **_kwargs: object) -> None:
 class FailedCommitConnection(sqlite3.Connection):
     """A connection whose commit fails, as a store that cannot confirm the write does."""
 
+    @override
     def commit(self) -> None:
         message = "disk I/O error"
         raise sqlite3.OperationalError(message)

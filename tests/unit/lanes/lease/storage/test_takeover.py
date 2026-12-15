@@ -8,7 +8,7 @@ from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from tests.support.governed_repository import SOURCE_HOLDER
-from tests.support.lifecycle_cases import CASE_TARGET as TARGET
+from tests.support.lifecycle_cases import CASE_TARGET
 from tests.support.lifecycle_cases import assert_commit_uncertain_report
 from tests.support.lifecycle_cases import break_commit
 from tests.support.lifecycle_cases import case_takeover
@@ -42,7 +42,7 @@ def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent
 ) -> None:
     root, database, acquired = lease_context
     request = case_takeover(acquired)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    monkeypatch.setenv("ETHOS_ACTOR", CASE_TARGET)
     record_attestations(root, (request.authorization,))
     applied = lease_takeover.execute_lease_takeover(root=root, request=request)
     recovered = lease_takeover.execute_lease_takeover(root=root, request=request)
@@ -53,7 +53,7 @@ def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent
     assert (applied["verdict"], applied["state"], lease["holder_ref"]) == (
         "pass",
         "taken_over",
-        TARGET,
+        CASE_TARGET,
     )
     assert (recovered["verdict"], recovered["state"], recovered_lease["generation"]) == (
         "pass",
@@ -70,7 +70,7 @@ def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent
     assert revoked == {
         "revoked": True,
         "lane_ref": "work/example",
-        "holder_ref": TARGET,
+        "holder_ref": CASE_TARGET,
         "generation": 2,
         "expires_at": lease["expires_at"],
     }
@@ -80,18 +80,18 @@ def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent
 @pytest.mark.parametrize(
     ("accepted_count", "actor", "request_updates", "expected"),
     [
-        (0, TARGET, {}, ["lease_takeover_authorization_unaccepted"]),
+        (0, CASE_TARGET, {}, ["lease_takeover_authorization_unaccepted"]),
         (1, SOURCE, {}, ["lease_holder_mismatch:work/example"]),
         (
             1,
-            TARGET,
+            CASE_TARGET,
             {"generation": 2},
             ["lease_takeover_generation_drift", "lease_takeover_authorization_drift"],
         ),
         (
             1,
-            TARGET,
-            {"source_holder_ref": TARGET},
+            CASE_TARGET,
+            {"source_holder_ref": CASE_TARGET},
             ["lease_takeover_generation_drift", "lease_takeover_authorization_drift"],
         ),
     ],
@@ -116,7 +116,7 @@ def test_a_takeover_whose_commit_fails_reads_unknown(lease_context, monkeypatch)
     """A commit nobody can confirm is reported unknown, as reacquire reports the same error."""
     root, _database, acquired = lease_context
     request = case_takeover(acquired)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    monkeypatch.setenv("ETHOS_ACTOR", CASE_TARGET)
     record_attestations(root, (request.authorization,))
     break_commit(monkeypatch)
     report = lease_takeover.execute_lease_takeover(root=root, request=request)

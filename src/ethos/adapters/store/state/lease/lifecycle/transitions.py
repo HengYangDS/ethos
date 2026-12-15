@@ -134,7 +134,7 @@ def acquire_lease(db_path: Path, *, lease: LaneLease) -> dict[str, object]:
         connection.execute("pragma journal_mode = wal")
         connection.execute("begin immediate")
         result = acquire_lease_from_connection(connection, lease=lease)
-        connection.commit()
+        _commit_or_uncertain(connection, lease.lane_ref)
     return result
 
 

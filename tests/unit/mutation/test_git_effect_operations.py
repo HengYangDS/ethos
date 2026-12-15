@@ -8,13 +8,17 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.adapters.repo.git as git_adapter
+import ethos.adapters.repo.git_effects as git_effects
 import ethos.adapters.repo.worktree_postimage as postimage
-from ethos.adapters.repo import git_effects
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
-from ethos.contracts.plan import GitEffect, GitRefUpdate
-from tests.support.git_effect import fixture, plan
-from tests.support.governed_repository import commit_fixture_file, git, init_git_repo
+from ethos.contracts.plan import GitEffect
+from ethos.contracts.plan import GitRefUpdate
+from tests.support.git_effect import fixture
+from tests.support.git_effect import plan
+from tests.support.governed_repository import commit_fixture_file
+from tests.support.governed_repository import git
+from tests.support.governed_repository import init_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

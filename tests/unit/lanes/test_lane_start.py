@@ -29,6 +29,7 @@ from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
+from tests.support.lifecycle_cases import break_commit
 from tests.support.lifecycle_cases import observe_session
 
 HOLDER = "agent:test:case:lane-start"
@@ -515,3 +516,49 @@ def test_start_rejects_invalid_preconditions_without_effects(start_case, monkeyp
     assert _observe(repo, target) == before
     if boundary == "target_path":
         assert (target / "user.txt").read_text() == "keep\n"
+
+
+@pytest.mark.parametrize("residue", [False, True])
+def test_an_unconfirmed_lease_mint_keeps_its_ref_and_reads_unknown(
+    start_case, monkeypatch, residue
+):
+    """The mint's own commit fails: the ref the Lease may name stays; any other failure blocks."""
+    _repo, _candidate, target, start = start_case
+    native = lane_start.acquire_lease
+
+    def unconfirmed(*args, **kwargs):
+        if residue:
+            target.mkdir(parents=True)
+        with monkeypatch.context() as patch:
+            break_commit(patch)
+            return native(*args, **kwargs)
+
+    monkeypatch.setattr(lane_start, "acquire_lease", unconfirmed)
+    result = start(apply=True)
+    uncertain = f"lease_commit_uncertain:{BRANCH}"
+    assert (result["verdict"], result["required_gaps"]) == (
+        ("block", [uncertain, "lane_start_worktree_cleanup_failed"])
+        if residue
+        else ("unknown", [uncertain])
+    )
+    assert result["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
+    assert (result["ref_state"], result["lease_state"]) == ("present", "missing")
+
+
+def test_a_store_refusal_after_the_ref_is_created_is_compensated_and_blocks(
+    start_case, monkeypatch
+):
+    """A store failure that is not an unconfirmed commit still rolls the started ref back."""
+    repo, _candidate, target, start = start_case
+
+    def schema_mismatch(*_args, **_kwargs):
+        message = "state_schema_lease_table_definition_mismatch"
+        raise RuntimeError(message)
+
+    monkeypatch.setattr(lane_start, "acquire_lease", schema_mismatch)
+    result = start(apply=True)
+    assert (result["verdict"], result["required_gaps"]) == (
+        "block",
+        ["state_schema_lease_table_definition_mismatch"],
+    )
+    assert _observe(repo, target) == ("", False, None)

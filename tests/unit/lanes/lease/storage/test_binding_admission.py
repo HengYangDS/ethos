@@ -5,13 +5,13 @@ from contextlib import closing
 
 import pytest
 
+import ethos.adapters.holder_identity as holder_identity
 import ethos.adapters.mutation.lane_lifecycle.lease.operation as lease_operation
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
-from ethos.adapters import holder_identity
 from ethos.adapters.store.state.lease.lifecycle.transitions import record_binding
 from tests.support.lifecycle_cases import BINDING
-from tests.support.lifecycle_cases import CASE_TARGET as TARGET
+from tests.support.lifecycle_cases import CASE_TARGET
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import operation_request
 from tests.support.lifecycle_cases import strict_lease
@@ -98,7 +98,7 @@ def test_record_binding_refuses_a_mint_the_store_does_not_hold(lease_context) ->
 @pytest.mark.parametrize(
     ("rewrite", "value"),
     [
-        ("update leases set holder_ref = ? where lane_ref = ?", TARGET),
+        ("update leases set holder_ref = ? where lane_ref = ?", CASE_TARGET),
         ("update leases set expires_at = ? where lane_ref = ?", "2999-01-01T00:00:00+00:00"),
     ],
 )
@@ -187,7 +187,7 @@ def test_a_transfer_refuses_to_replace_an_unreadable_binding_with_none(lease_con
     with pytest.raises(ValueError, match="lease_binding_unreadable:work/example"):
         lease_storage.apply_lease_operation(
             database,
-            request=operation_request(acquired, "transfer", target_holder_ref=TARGET),
+            request=operation_request(acquired, "transfer", target_holder_ref=CASE_TARGET),
             binding=None,
         )
     assert lease_projection.observe_lease(database, "work/example").record() == before

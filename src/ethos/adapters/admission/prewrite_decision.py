@@ -2,9 +2,13 @@
 
 from typing import TYPE_CHECKING
 
-from ethos.contracts.admission import AdmissionDecision, DecisionBasis, MutationSubject
-from ethos.contracts.verdict import Verdict, report_verdict
-from ethos.normalization.coercion import integer_value, string_sequence
+from ethos.contracts.admission import AdmissionDecision
+from ethos.contracts.admission import DecisionBasis
+from ethos.contracts.admission import MutationSubject
+from ethos.contracts.verdict import Verdict
+from ethos.contracts.verdict import report_verdict
+from ethos.normalization.coercion import integer_value
+from ethos.normalization.coercion import string_sequence
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,7 +59,9 @@ def prewrite_decision(
         evidence_refs=("evidence:current-worktree-and-lease-observation",),
         basis=DecisionBasis(
             enforcement_boundary="local_process_guard",
-            identity_basis=identity if lease_check.get("required") else "not_required",
+            identity_basis=(identity or "not_observed")
+            if lease_check.get("required")
+            else "not_required",
             state_bindings=(*_STATE_BINDINGS, "index_tree") if index_tree else _STATE_BINDINGS,
             evidence_boundary="current_local_observation",
             verifier_provenance="current_worktree_runner",

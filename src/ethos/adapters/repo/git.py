@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
     from ethos.contracts.verdict import Verdict
 
+
 _GIT_IDENTITY_ENV = (
     "GIT_AUTHOR_NAME",
     "GIT_AUTHOR_EMAIL",

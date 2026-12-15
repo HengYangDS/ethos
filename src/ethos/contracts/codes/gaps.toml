@@ -477,6 +477,7 @@ handoff_artifact_unsafe = { owner = "adapters.mutation", detail = "the value tha
 handoff_destination_carrier_state_unknown = { owner = "adapters.mutation" }
 handoff_export_lease_drift = { owner = "adapters.mutation" }
 handoff_import_compensation_failed = { owner = "adapters.mutation" }
+handoff_import_lease_left_behind = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 handoff_import_object_cleanup_failed = { owner = "adapters.mutation" }
 handoff_repository_identity_invalid = { owner = "adapters.mutation" }
 handoff_target_holder_mismatch = { owner = "adapters.mutation" }
@@ -519,6 +520,7 @@ hook_install_failed = { owner = "application.hook", detail = "the value that fol
 hook_launcher_declaration_invalid = { owner = "adapters.repo" }
 hook_launcher_projection_invalid = { owner = "adapters.repo" }
 hook_name_invalid = { owner = "adapters.repo" }
+hook_process_failed = { owner = "adapters.repo" }
 hook_runtime_activation_compensation_failed = { owner = "adapters.repo", detail = "the value that follows the colon" }
 hook_runtime_activation_drift = { owner = "adapters.repo" }
 hook_runtime_activation_invalid = { owner = "adapters.repo", detail = "the value that follows the colon" }
@@ -571,6 +573,7 @@ hook_runtime_wheel_invalid = { owner = "adapters.repo" }
 hook_runtime_wheel_provenance_missing = { owner = "adapters.repo" }
 hook_runtime_worktree_activation_drift = { owner = "adapters.repo" }
 hook_runtime_worktrees_unreadable = { owner = "adapters.repo" }
+hook_store_unavailable = { owner = "adapters.repo" }
 host_admission_contended = { owner = "adapters.gates", detail = "operation, pid and start time, colon-separated" }
 host_admission_unavailable = { owner = "adapters.gates" }
 host_command_failed = { owner = "application", detail = "the value that follows the colon" }
@@ -991,6 +994,7 @@ peer_occurrence_unclassified = { owner = "ethos", detail = "the value that follo
 plan_not_admitted = { owner = "application.proof", guards = ["Proof States Distinguish Planning From Execution"] }
 pre_commit_code_size_exceeded = { owner = "adapters.repo", detail = "the value that follows the colon" }
 pre_commit_code_size_unmeasurable = { owner = "adapters.repo", detail = "the value that follows the colon" }
+pre_commit_index_unreadable = { owner = "adapters.repo" }
 pre_commit_markdown_spacing = { owner = "adapters.repo", detail = "the value that follows the colon" }
 pre_commit_native_policy_head_changed = { owner = "adapters.repo" }
 pre_commit_native_policy_invalid_dependency = { owner = "adapters.repo", detail = "the value that follows the colon" }

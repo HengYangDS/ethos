@@ -52,9 +52,12 @@ from ethos.contracts.outcome import error_verdict
 from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
+from ethos.contracts.verdict import unconfirmed_gap
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from ethos.contracts.semantic import Attestation
 
 
 def _slug(name: str) -> str:
@@ -192,13 +195,37 @@ def _require_base(repo: Path, base: str | None) -> None:
         raise ValueError(message)
     policy = commit_policy_for_revision(repo, current_tracked_head(repo))
     admission = commit_policy_report(repo, policy, base, verify_trust=False)
-    if admission["required_gaps"]:
-        message = ";".join(cast("list[str]", admission["required_gaps"]))
-        raise ValueError(message)
+    if admission_gaps := cast("list[str]", admission["required_gaps"]):
+        # A refusal, not a joined message: `names_registered_code` reads one code, and every gap
+        # of a multi-gap base refusal would otherwise be lost behind the first one.
+        raise refusal(*admission_gaps)
     trust = verify_commit_trust(repo, base)
     if trust["verdict"] != "pass":
-        message = ";".join(cast("list[str]", trust["required_gaps"]))
-        raise ValueError(message or "lane_start_base_commit_untrusted")
+        raise refusal(
+            *(cast("list[str]", trust["required_gaps"]) or ["lane_start_base_commit_untrusted"])
+        )
+
+
+def _started_ref(
+    repo: Path,
+    *,
+    policy: BranchRolePolicy,
+    branch: str,
+    head: str,
+    candidate_head: str,
+    holder_ref: str,
+) -> Attestation | None:
+    """Create the started ref, unless the branch already stands where the lane starts."""
+    if ref_head(repo, branch) == head:
+        return None
+    return create_started_ref(
+        repo,
+        policy=policy,
+        branch=branch,
+        head=head,
+        candidate_head=candidate_head,
+        holder_ref=holder_ref,
+    )
 
 
 def _identity_gaps(branch: str, holder_ref: str, observation: LeaseObservation) -> tuple[str, ...]:
@@ -343,18 +370,15 @@ def start_work_lane(
     try:
         require_runtime_wheel_provenance()
         _require_base(repo, base)
-        if ref_head(repo, branch) == head:
-            ref_attestation = None
-        else:
-            ref_attestation = create_started_ref(
-                repo,
-                policy=policy,
-                branch=branch,
-                head=head,
-                candidate_head=candidate_head,
-                holder_ref=holder_ref,
-            )
-            ref_created = True
+        ref_attestation = _started_ref(
+            repo,
+            policy=policy,
+            branch=branch,
+            head=head,
+            candidate_head=candidate_head,
+            holder_ref=holder_ref,
+        )
+        ref_created = ref_attestation is not None
         lease, lease_created = _lease(repo, branch, holder_ref)
         worktree_attestation = add_worktree(repo, target, branch=branch, head=head)
         worktree_created = (
@@ -427,11 +451,12 @@ def _failed_start(
     clause, where a bare raise keeps the frames from the original raise.
 
     The report takes the verdict the error's own facts give it (`error_verdict`): an effect whose
-    outcome cannot be confirmed reads `unknown`, and a cleanup gap rides beside it without
-    turning it into a known refusal. A Lease commit that failed keeps the store's own code and a
-    diagnostic, and the started ref is retained with it, since the Lease it may have written names
-    that ref for a rerun to recognize. The Lease is observed through a read that reports an
-    unreadable store as unknown instead of replacing this failure with its own.
+    outcome cannot be confirmed reads `unknown`, and so does a cleanup gap that names an
+    unconfirmed write, since the compensation may have landed. A Lease commit that failed keeps
+    the store's own code and a diagnostic, and the started ref is retained with it, since the
+    Lease it may have written names that ref for a rerun to recognize. The Lease is observed
+    through a read that reports an unreadable store as unknown instead of replacing this failure
+    with its own.
     """
     uncertain = isinstance(error, CommitUncertainError)
     store_refused = isinstance(error, sqlite3.Error)
@@ -479,7 +504,8 @@ def _failed_start(
     )
     if store_refused:
         report = report | {"diagnostics": [store_unavailable_diagnostic(error)]}
-    if error_verdict(error) != "unknown":
+    unconfirmed_cleanup = any(unconfirmed_gap(gap) for gap in cleanup_gaps)
+    if error_verdict(error) != "unknown" and not unconfirmed_cleanup:
         return report
     unknown = report | {"verdict": "unknown"}
     if not uncertain:

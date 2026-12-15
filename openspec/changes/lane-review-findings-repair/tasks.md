@@ -83,6 +83,11 @@ tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
       `4f528c147` or in this Change's text, one `- ` line per file under that record's triage.
 - [x] 5.5 The round-26 review of `4f528c147` records one verdict per comment under
       `proof/review-d7a8a64ab-4f528c147.triage.md`; all eleven are answered in the worktree.
+- [x] 5.6 The round-27 review of `d09fdb60c..13aa05864` states one verdict per comment under
+      `proof/review-d09fdb60c-13aa05864.triage.md`; all twenty are answered, and the regression
+      they exposed (two test stubs pinned to a moved reader, three functions over the
+      decision-density allowance) is fixed, with 1706 tests passing across the six directories
+      those fixes touch.
 
 ## 6. Answer the repository-wide audit
 

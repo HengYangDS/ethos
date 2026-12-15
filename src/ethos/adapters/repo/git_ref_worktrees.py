@@ -6,6 +6,7 @@ from ethos.adapters.repo.dirty.change_provenance import working_content_changed
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
+from ethos.adapters.repo.git_refusal import git_effect_diagnostic
 from ethos.adapters.repo.worktree_effects import sync_worktree
 
 
@@ -167,7 +168,7 @@ def sync_ref_worktrees(
                     head=head,
                 )
             except ValueError as exc:
-                error = str(exc)
+                error = git_effect_diagnostic(exc)
         post_gap = (
             worktree_sync_gap(
                 root, paths=(path,), branch=branch, ref_head=head, previous=head, head=head

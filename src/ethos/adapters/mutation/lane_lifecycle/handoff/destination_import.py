@@ -131,12 +131,17 @@ def apply_handoff_import(
                     )
                 except ValueError as compensation:
                     # The import's own failure leads; the compensation that failed follows it,
-                    # and never replaces it by escaping.
+                    # and never replaces it by escaping. An unconfirmed write on either side
+                    # keeps the merged verdict unknown, where no known refusal describes it.
                     refuse(
                         *refused_gaps(error),
                         *_compensation_gaps(compensation),
                         cause=error,
-                        verdict=leading,
+                        verdict=(
+                            "unknown"
+                            if "unknown" in {leading, error_verdict(compensation)}
+                            else "block"
+                        ),
                     )
             raise
     return {
@@ -176,13 +181,16 @@ def _compensable_lease(
 
 
 def _compensation_gaps(error: BaseException) -> tuple[str, ...]:
-    """Name a compensation's own failure; `compensate_failed_import` folds it into one refusal.
+    """Name a compensation's own failure: its registered gaps, or the compensation code alone.
 
-    A refusal the compensation raises keeps its registered code; a plain message is not a code,
-    so it is replaced by the compensation code rather than printed as a gap.
+    `compensate_failed_import` re-raises the store's or a check's own refusal, so those codes
+    reach here for the caller to act on; a message that is not a registered code is a defect,
+    and one gap naming the compensation keeps prose out of the refusal.
     """
     gaps = refused_gaps(error)
-    return gaps if names_registered_code(gaps[0]) else ("handoff_import_compensation_failed",)
+    if all(names_registered_code(gap) for gap in gaps):
+        return gaps
+    return ("handoff_import_compensation_failed",)
 
 
 def observe_destination_lease(destination: Path, branch: str) -> LeaseObservation:

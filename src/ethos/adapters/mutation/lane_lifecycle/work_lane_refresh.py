@@ -27,6 +27,7 @@ from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_effect_attestation import recover_plan
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.git_effects import execute_git_effect
+from ethos.adapters.repo.git_refusal import git_effect_diagnostic
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.adapters.repo.merge.observation import git_path
 from ethos.adapters.repo.merge.observation import pending_merge_heads
@@ -375,7 +376,7 @@ def _attach_work_lane(root: Path, branch: str, head: str) -> Attestation:
     try:
         return attach_worktree(root, root, branch=branch, head=head)
     except ValueError as error:
-        message = f"work-lane branch attachment stale:{error}"
+        message = f"work-lane branch attachment stale:{git_effect_diagnostic(error)}"
         raise ValueError(message) from error
 
 

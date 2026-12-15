@@ -99,3 +99,26 @@ def test_the_size_check_reads_every_staged_blob_in_one_git_process(
     staged_size.check_staged_sizes(repo)
     assert [args for args in calls if args[0] == "cat-file"] == [("cat-file", "--batch")]
     assert not [args for args in calls if args[0] == "show"]
+
+
+def test_pre_commit_names_the_one_staged_file_over_the_ceiling(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """In one batch, the path named is the one whose own bytes exceed the ceiling."""
+    (repo / "small.py").write_text(python_lines(2), encoding="utf-8")
+    (repo / "large.py").write_text(python_lines(_CEILING + 1), encoding="utf-8")
+    assert git_process(repo, "add", "small.py", "large.py").returncode == 0
+    assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
+    error = capsys.readouterr().err
+    assert f"pre_commit_code_size_exceeded:large.py:{_CEILING + 1}>{_CEILING}" in error
+    assert "small.py" not in error
+
+
+def test_the_size_check_names_a_staged_entry_whose_blob_is_missing(repo: Path) -> None:
+    """An index entry whose object is absent is named by its path, not measured as empty."""
+    (repo / "gone.py").write_text(python_lines(2), encoding="utf-8")
+    assert git_process(repo, "add", "gone.py").returncode == 0
+    object_id = git_process(repo, "rev-parse", ":gone.py").stdout.strip()
+    (repo / ".git" / "objects" / object_id[:2] / object_id[2:]).unlink()
+    with pytest.raises(RuntimeError, match=r"^pre_commit_code_size_unmeasurable:gone\.py$"):
+        staged_size.check_staged_sizes(repo)

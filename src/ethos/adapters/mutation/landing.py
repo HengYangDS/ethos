@@ -22,6 +22,7 @@ from ethos.adapters.repo.git_effect_observation import compile_observed_git_effe
 from ethos.adapters.repo.git_effects import admit_git_effect
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_ref_worktrees import worktree_sync_gap
+from ethos.adapters.repo.git_refusal import git_effect_diagnostic
 from ethos.adapters.repo.status.bindings import has_changed_paths
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -147,7 +148,7 @@ def apply_land_to_candidate(
             current_head,
             ["candidate_worktree_sync_failed"],
             path=candidate_path.as_posix(),
-            stderr=str(error),
+            stderr=git_effect_diagnostic(error),
             attestation=attestation.model_dump(mode="json") if attestation is not None else {},
         )
     return {

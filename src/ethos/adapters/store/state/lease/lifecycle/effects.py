@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 from typing import Any
 
+from ethos.adapters.store.state.lease.lifecycle.transitions import commit_or_uncertain
 from ethos.adapters.store.state.lease.lifecycle.transitions import drop_bindings
 from ethos.adapters.store.state.lease.lifecycle.transitions import expected_current_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import record_binding
@@ -108,10 +109,10 @@ def revoke_lease(
     *,
     request: LeaseOperationRequest,
 ) -> dict[str, Any]:
-    """Delete one exact local Lease generation."""
+    """Delete one exact local Lease generation, and say so if its commit cannot be confirmed."""
     with state_transaction(db_path) as connection:
         revoked = revoke_lease_from_connection(connection, request=request)
-        connection.commit()
+        commit_or_uncertain(connection, request.branch)
     return revoked
 
 

@@ -9,8 +9,8 @@ from typing import cast
 
 from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import close_verdict
-from ethos.contracts.verdict import lease_verdict
 from ethos.contracts.verdict import reduce_verdicts
+from ethos.contracts.verdict import unconfirmed_gap
 from ethos.normalization.coercion import string_sequence
 
 if TYPE_CHECKING:
@@ -141,16 +141,17 @@ def outcome_of(error: BaseException, *, fallback: str = "") -> Outcome:
 
 
 def error_verdict(error: BaseException) -> Verdict:
-    """Read the verdict an error gives its own effect: an unconfirmed outcome or a block.
+    """Read the verdict an error gives its own effect: an unconfirmed write or a block.
 
-    An `OutcomeError` declares its verdict; any other error is `unknown` only when every gap it
-    names is a Lease write whose commit failed, which is `lease_verdict`'s rule. The result is
-    never a pass: an error that carries no gap still reports a block.
+    A declared `unknown` leads, and so does any gap naming a Lease write whose commit failed:
+    one unconfirmed write makes the effect's fate unread, whatever else the error names, so an
+    uncertain commit is never reported as a known refusal. The result is never a pass: an error
+    that carries no gap still reports a block.
     """
     outcome = outcome_of(error)
-    if outcome.verdict == "unknown":
+    if outcome.verdict == "unknown" or any(unconfirmed_gap(gap) for gap in outcome.gaps):
         return "unknown"
-    return "unknown" if lease_verdict(outcome.gaps) == "unknown" else "block"
+    return "block"
 
 
 def refused_gaps(error: BaseException) -> tuple[str, ...]:

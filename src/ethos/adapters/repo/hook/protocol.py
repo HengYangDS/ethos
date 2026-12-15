@@ -20,6 +20,19 @@ from ethos.contracts.verdict import report_verdict
 _ZERO_OIDS = {"0" * 40, "0" * 64}
 
 
+def _failure_gap(error: BaseException) -> str:
+    """The registered code a hook failure keeps, or its own message when it already carries one.
+
+    The store and a failed command keep a code: their own messages carry paths and driver text,
+    and a committer reads the code, not the prose.
+    """
+    if isinstance(error, sqlite3.Error):
+        return "hook_store_unavailable"
+    if isinstance(error, subprocess.SubprocessError):
+        return "hook_process_failed"
+    return str(error) or error.__class__.__name__
+
+
 def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]) -> int:
     """Parse one native invocation and load authority only for required admission."""
     repo = root.resolve()
@@ -41,7 +54,7 @@ def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]
         sqlite3.Error,
         subprocess.SubprocessError,
     ) as error:
-        reports = (blocked_report(name, str(error) or error.__class__.__name__),)
+        reports = (blocked_report(name, _failure_gap(error)),)
     failed = next((report for report in reports if report_verdict(report) != "pass"), None)
     if failed is not None:
         try:

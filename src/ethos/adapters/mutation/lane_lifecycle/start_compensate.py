@@ -9,13 +9,20 @@ from ethos.adapters.repo.git_effect_observation import compile_observed_git_effe
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.worktree_effects import remove_worktree
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import outcome_of
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
+from ethos.contracts.verdict import unconfirmed_gap
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from ethos.contracts.branch.roles import BranchRolePolicy
@@ -83,6 +90,46 @@ def _delete_started_ref(
     execute_git_effect(repo, plan, issuer=holder_ref)
 
 
+def _revoke_lease(repo: Path, branch: str, holder_ref: str, lease: dict[str, object]) -> None:
+    revoke_lease(
+        state_database(repo),
+        request=LeaseOperationRequest(
+            operation="revoke",
+            branch=branch,
+            holder_ref=holder_ref,
+            generation=integer_value(lease["generation"]),
+            expires_at=str(lease["expires_at"]),
+            apply=True,
+        ),
+    )
+
+
+def _cleanup_step(code: str, step: Callable[[], object]) -> list[str]:
+    """Run one compensation step and name its failure, or return no gap.
+
+    An unconfirmed write keeps its own code, so the report takes `unknown` rather than naming a
+    failure the store never made. Every other failure is named by the step's code alone, never by
+    its prose: the original failure leads the refusal, and these gaps only say which step failed.
+    A `RuntimeError` or `ValueError` whose message is not a registered code is a defect, and it is
+    re-raised.
+    """
+    try:
+        step()
+    except CommitUncertainError as error:
+        return [str(error)]
+    except OutcomeError as error:
+        unknown = [gap for gap in outcome_of(error).gaps if unconfirmed_gap(gap)]
+        return unknown or [code]
+    except (OSError, sqlite3.Error) as error:
+        gaps = [gap for gap in refused_gaps(error) if unconfirmed_gap(gap)]
+        return gaps or [code]
+    except (RuntimeError, ValueError) as error:
+        if not names_registered_code(str(error)):
+            raise
+        return [code]
+    return []
+
+
 def rollback_start(
     repo: Path,
     *,
@@ -98,43 +145,38 @@ def rollback_start(
 ) -> list[str]:
     """Compensate proved creations; retain unknown projections and their dependencies.
 
-    A cleanup failure is named by its step's code alone, never by the error's own message, since
-    the original failure leads the refusal. A Lease revoke whose commit cannot be confirmed is
-    answered by the report's own read of the Lease after compensation, which states whether the
-    row is still there.
+    A step that fails stops the rollback and names itself: a retained worktree keeps the Lease
+    and the ref that name it. The report's own read of the Lease states whether the row is
+    still there after a revoke, so an unconfirmed commit is reported rather than assumed gone.
     """
     if worktree_created is None and os.path.lexists(target):
         return ["lane_start_worktree_cleanup_failed"]
     if worktree_created:
-        try:
-            remove_worktree(repo, target, branch=branch, head=head, force=False)
-        except OSError, RuntimeError, sqlite3.Error, ValueError:
-            return ["lane_start_worktree_cleanup_failed"]
+        gaps = _cleanup_step(
+            "lane_start_worktree_cleanup_failed",
+            lambda: remove_worktree(repo, target, branch=branch, head=head, force=False),
+        )
+        if gaps:
+            return gaps
     if lease is not None:
-        try:
-            revoke_lease(
-                state_database(repo),
-                request=LeaseOperationRequest(
-                    operation="revoke",
-                    branch=branch,
-                    holder_ref=holder_ref,
-                    generation=integer_value(lease["generation"]),
-                    expires_at=str(lease["expires_at"]),
-                    apply=True,
-                ),
-            )
-        except OSError, RuntimeError, sqlite3.Error, ValueError:
-            return ["lane_start_lease_cleanup_failed"]
+        gaps = _cleanup_step(
+            "lane_start_lease_cleanup_failed",
+            lambda: _revoke_lease(repo, branch, holder_ref, lease),
+        )
+        if gaps:
+            return gaps
     if ref_created:
-        try:
-            _delete_started_ref(
+        gaps = _cleanup_step(
+            "lane_start_ref_cleanup_failed",
+            lambda: _delete_started_ref(
                 repo,
                 policy=policy,
                 branch=branch,
                 head=head,
                 candidate_head=candidate_head,
                 holder_ref=holder_ref,
-            )
-        except OSError, RuntimeError, sqlite3.Error, ValueError:
-            return ["lane_start_ref_cleanup_failed"]
+            ),
+        )
+        if gaps:
+            return gaps
     return []

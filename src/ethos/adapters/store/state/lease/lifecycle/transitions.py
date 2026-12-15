@@ -38,7 +38,7 @@ class CommitUncertainError(RuntimeError):
         self.cause = cause
 
 
-def _commit_or_uncertain(connection: sqlite3.Connection, lane_ref: str) -> None:
+def commit_or_uncertain(connection: sqlite3.Connection, lane_ref: str) -> None:
     """Commit one exact CAS; a failure leaves it open for `closing` to roll back unread.
 
     Nothing is known to have reached the file, but nothing is known to be missing either, so
@@ -128,9 +128,9 @@ def declared_recognition(current: LaneLease, mint: LaneLease, *, declared: bool)
 
 def acquire_lease(db_path: Path, *, lease: LaneLease) -> dict[str, object]:
     """Persist one minimal lane-to-holder relation."""
-    with state_transaction(db_path, wal=True) as connection:
+    with state_transaction(db_path, wal=True, create=True) as connection:
         result = acquire_lease_from_connection(connection, lease=lease)
-        _commit_or_uncertain(connection, lease.lane_ref)
+        commit_or_uncertain(connection, lease.lane_ref)
     return result
 
 
@@ -163,7 +163,7 @@ def acquire_or_recognize_lease(
     declared: bool = False,
 ) -> tuple[dict[str, object], bool]:
     """Insert missing coordination or recognize its exact four-coordinate postimage."""
-    with state_transaction(db_path) as connection:
+    with state_transaction(db_path, create=True) as connection:
         initialize_state_connection(connection)
         observed = observe_lease_from_connection(connection, lease.lane_ref)
         if gap := recognition_gap(observed, lease, declared=declared):
@@ -176,7 +176,7 @@ def acquire_or_recognize_lease(
             else acquire_lease_from_connection(connection, lease=lease)
         )
         recheck()
-        _commit_or_uncertain(connection, lease.lane_ref)
+        commit_or_uncertain(connection, lease.lane_ref)
     return result, recognized
 
 
@@ -237,7 +237,7 @@ def apply_lease_operation(
             current=row,
             replacement=replacement,
         )
-        _commit_or_uncertain(connection, replacement.lane_ref)
+        commit_or_uncertain(connection, replacement.lane_ref)
     return result
 
 
@@ -285,7 +285,7 @@ def takeover_lease(
             current=row,
             replacement=replacement,
         )
-        _commit_or_uncertain(connection, replacement.lane_ref)
+        commit_or_uncertain(connection, replacement.lane_ref)
     return result
 
 

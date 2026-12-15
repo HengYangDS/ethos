@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 
+from ethos.contracts.codes.gaps import names_registered_code
+from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
 
 if TYPE_CHECKING:
@@ -20,6 +23,8 @@ from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.worktree_effects import remove_worktree
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease_from_connection
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
+from ethos.adapters.store.state.lease.lifecycle.transitions import commit_or_uncertain
 from ethos.adapters.store.state.lease.lifecycle.transitions import expected_current_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.adapters.store.state.schema import state_transaction
@@ -37,12 +42,18 @@ def compensate_failed_import(
     run_git: Callable[..., Any],
     verify_destination_identity: Callable[..., None],
 ) -> None:
-    """Remove only verified import carriers, then revoke the local lease."""
+    """Remove only verified import carriers, then revoke the local lease.
+
+    The Lease is checked before and after the git work, each under its own short transaction,
+    so the carriers are removed while no write lock is held. A Lease that changed in between
+    names `handoff_import_lease_left_behind` beside its own gap: the carriers are gone and the
+    row is not, which no other gap describes. The revoke commits through the uncertain-commit
+    path, so a commit that cannot be confirmed keeps its own code; any other failure whose
+    message is registered keeps it too, and prose is folded into the compensation code.
+    """
     try:
         binding = lease_binding(str(manifest["source_lane_ref"]), lease)
         database = state_database(destination)
-        # The Lease is checked before and after the git work, each under its own short
-        # transaction: the carriers are removed while no write lock is held.
         with state_transaction(database) as connection:
             expected_current_lease(connection, request=binding, require_expired=False)
         remove_import_carriers(
@@ -54,12 +65,23 @@ def compensate_failed_import(
             run_git=run_git,
             verify_destination_identity=verify_destination_identity,
         )
+    except (OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError) as error:
+        if names_registered_code(str(error)):
+            raise
+        msg = "handoff_import_compensation_failed"
+        raise ValueError(msg) from error
+    try:
         with state_transaction(database) as connection:
             expected_current_lease(connection, request=binding, require_expired=False)
             revoke_lease_from_connection(connection, request=binding)
-    except OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError:
-        msg = "handoff_import_compensation_failed"
-        raise ValueError(msg) from None
+            commit_or_uncertain(connection, binding.branch)
+    except CommitUncertainError:
+        raise
+    except (OSError, RuntimeError, sqlite3.Error, ValueError) as error:
+        if not names_registered_code(str(error)):
+            msg = "handoff_import_compensation_failed"
+            raise ValueError(msg) from error
+        refuse("handoff_import_lease_left_behind", *refused_gaps(error), cause=error)
 
 
 def remove_import_carriers(

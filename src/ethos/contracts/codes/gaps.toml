@@ -680,6 +680,7 @@ lane_retirement_receipt_required = { owner = "application.lane" }
 lane_retirement_receipt_sha256_mismatch = { owner = "adapters.mutation" }
 lane_start_base_commit_invalid = { owner = "adapters.mutation" }
 lane_start_base_commit_untrusted = { owner = "adapters.mutation" }
+lane_start_failed = { owner = "adapters.mutation", detail = "the operating system error's name" }
 lane_start_lease_cleanup_failed = { owner = "adapters.mutation" }
 lane_start_ref_cleanup_failed = { owner = "adapters.mutation" }
 lane_start_worktree_cleanup_failed = { owner = "adapters.mutation" }

@@ -33,12 +33,14 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
 from ethos.adapters.store.state.lease.lifecycle.transitions import expected_current_lease
 from ethos.adapters.store.state.lease.projection import LeaseObservation
-from ethos.adapters.store.state.lease.projection import observe_lease
+from ethos.adapters.store.state.lease.projection import observe_lease_unknown
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import error_verdict
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
@@ -109,12 +111,14 @@ def apply_handoff_import(
             subprocess.SubprocessError,
             ValueError,
         ) as error:
+            leading = error_verdict(error)
             unresumable: tuple[str, ...] = ()
             if compensate_on_failure and not lease:
                 lease, unresumable = _compensable_lease(destination, branch, target_holder_ref)
             if unresumable:
-                # The import's own failure leads; why its Lease was left uncompensated follows.
-                refuse(*refused_gaps(error), *unresumable, cause=error)
+                # The import's own failure leads, with the verdict its own facts give it; why its
+                # Lease was left uncompensated follows.
+                refuse(*refused_gaps(error), *unresumable, cause=error, verdict=leading)
             if lease and compensate_on_failure:
                 try:
                     compensate_failed_import(
@@ -126,9 +130,21 @@ def apply_handoff_import(
                         run_git=run_git,
                         verify_destination_identity=_verify_destination_identity,
                     )
-                except ValueError as compensation:
-                    # The import's own failure leads; the compensation that failed follows it.
-                    refuse(*refused_gaps(error), *refused_gaps(compensation), cause=error)
+                except (
+                    OSError,
+                    RuntimeError,
+                    sqlite3.Error,
+                    subprocess.SubprocessError,
+                    ValueError,
+                ) as compensation:
+                    # The import's own failure leads; the compensation that failed follows it,
+                    # and never replaces it by escaping.
+                    refuse(
+                        *refused_gaps(error),
+                        *_compensation_gaps(compensation),
+                        cause=error,
+                        verdict=leading,
+                    )
             raise
     return {
         "state": "imported",
@@ -166,21 +182,26 @@ def _compensable_lease(
     return ({}, gaps) if gaps else (observed.record(), ())
 
 
+def _compensation_gaps(error: BaseException) -> tuple[str, ...]:
+    """Name a compensation's own failure without printing a path or a defect's prose.
+
+    A refusal the compensation raises keeps its registered code; an `OSError` is named under the
+    import's compensation code by its errno; anything else is that bare code, since the import's
+    own failure leads the refusal either way.
+    """
+    if isinstance(error, OSError):
+        return (os_error_gap("handoff_import_compensation_failed", error),)
+    gaps = refused_gaps(error)
+    return gaps if names_registered_code(gaps[0]) else ("handoff_import_compensation_failed",)
+
+
 def observe_destination_lease(destination: Path, branch: str) -> LeaseObservation:
     """Read the destination's Lease for the import; a store that cannot be read reads as unknown.
 
     The preview and the apply read it here, so an unreadable store names one code in both: the
     preview's own gap, and the apply's effect failure. A refusal to locate the store keeps its own.
-    A refusal the store itself names — `state_schema_migration_required`, a misplaced trigger —
-    is a registered code, so it is kept verbatim for `import_lease_gaps` to emit as it stands.
     """
-    database = state_database(destination)
-    try:
-        return observe_lease(database, branch)
-    except RuntimeError as error:
-        return LeaseObservation("unknown", branch, error=str(error))
-    except (OSError, sqlite3.Error) as error:
-        return LeaseObservation("unknown", branch, error=type(error).__name__)
+    return observe_lease_unknown(state_database(destination), branch)
 
 
 def import_lease_gaps(observed: LeaseObservation, target_holder_ref: str) -> tuple[str, ...]:

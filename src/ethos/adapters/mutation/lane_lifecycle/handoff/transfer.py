@@ -38,6 +38,7 @@ from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import error_verdict
 from ethos.contracts.outcome import refused_gaps
 from ethos.normalization.coercion import integer_value
 
@@ -45,7 +46,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-def export_cross_host_handoff(request: CrossHostHandoffExportRequest) -> dict[str, object]:
+def export_cross_host_handoff(
+    request: CrossHostHandoffExportRequest,
+) -> dict[str, object]:
     """Create a portable Git/context package without copying local lease state."""
     repo = repository_root(Path(request.root))
     status = workspace_status(repo)
@@ -126,7 +129,9 @@ def export_cross_host_handoff(request: CrossHostHandoffExportRequest) -> dict[st
     )
 
 
-def import_cross_host_handoff(request: CrossHostHandoffImportRequest) -> dict[str, object]:
+def import_cross_host_handoff(
+    request: CrossHostHandoffImportRequest,
+) -> dict[str, object]:
     """Import a verified package and create destination-local coordination."""
     destination = repository_root(Path(request.root))
     package = Path(request.package)
@@ -157,7 +162,10 @@ def import_cross_host_handoff(request: CrossHostHandoffImportRequest) -> dict[st
         observed = observe_destination_lease(destination, branch)
         gaps.extend(import_lease_gaps(observed, normalized_target))
     checks = (
-        (status.get("role") == ROLE_ACCEPTED_ROOT, "handoff_import_requires_accepted_root"),
+        (
+            status.get("role") == ROLE_ACCEPTED_ROOT,
+            "handoff_import_requires_accepted_root",
+        ),
         (not bool(status.get("dirty")), "handoff_import_requires_clean_destination"),
     )
     required_gaps = _guarded(tuple(gaps), checks=checks)
@@ -175,7 +183,11 @@ def import_cross_host_handoff(request: CrossHostHandoffImportRequest) -> dict[st
         )
     return _finish_report(
         report,
-        ("lane-handoff-import", "lane.handoff.import", _package_subject(branch, package)),
+        (
+            "lane-handoff-import",
+            "lane.handoff.import",
+            _package_subject(branch, package),
+        ),
         expected_state,
         apply=request.apply,
     )
@@ -217,7 +229,11 @@ def revoke_cross_host_source(
             request.holder_ref,
             "handoff_source_holder_mismatch",
         ),
-        (int(binding.get("generation") or 0), request.generation, "handoff_source_lease_mismatch"),
+        (
+            int(binding.get("generation") or 0),
+            request.generation,
+            "handoff_source_lease_mismatch",
+        ),
         (
             str(ack.get("package_id") or ""),
             str(manifest.get("package_id") or ""),
@@ -320,7 +336,9 @@ def _holder_ref_gaps(holder_ref: str, target_holder_ref: str) -> list[str]:
 
 
 def _live_source_checks(
-    lease: dict[str, object], request: CrossHostHandoffSourceRevocationRequest, branch: str
+    lease: dict[str, object],
+    request: CrossHostHandoffSourceRevocationRequest,
+    branch: str,
 ) -> tuple[tuple[bool, str], ...]:
     """Compare a present source Lease with the revoked generation and admit its holder alone.
 
@@ -334,8 +352,16 @@ def _live_source_checks(
             request.holder_ref,
             f"lease_holder_mismatch:{branch}",
         ),
-        (integer_value(lease.get("generation")), request.generation, "lease_generation_stale"),
-        (str(lease.get("expires_at") or ""), request.expires_at, "lease_generation_stale"),
+        (
+            integer_value(lease.get("generation")),
+            request.generation,
+            "lease_generation_stale",
+        ),
+        (
+            str(lease.get("expires_at") or ""),
+            request.expires_at,
+            "lease_generation_stale",
+        ),
     )
     return (
         *((actual == expected, gap) for actual, expected, gap in comparisons if present),
@@ -409,7 +435,7 @@ def _apply_report(
         # name as well as by membership; otherwise it is appended again bare beside its wrapper.
         failure += [later for later in gaps[1:] if later != own and later not in failure]
         return report | {
-            "verdict": "block",
+            "verdict": error_verdict(exc),
             "state": "blocked",
             "required_gaps": failure,
         }

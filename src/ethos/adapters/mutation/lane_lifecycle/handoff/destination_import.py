@@ -4,47 +4,43 @@ import os
 import sqlite3
 import subprocess
 from contextlib import closing
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
-from typing import TYPE_CHECKING
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any
 
-from ethos.adapters.holder_identity import declared_identity_gap
-from ethos.adapters.holder_identity import holder_gaps
-from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.holder_identity import (
+    declared_identity_gap,
+    holder_gaps,
+    minted_binding,
+)
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup import (
     compensate_failed_import,
-)
-from ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup import (
     import_worktree_record,
 )
-from ethos.adapters.mutation.lane_lifecycle.handoff.destination_objects import import_objects
-from ethos.adapters.mutation.lane_lifecycle.handoff.destination_objects import install_pack
-from ethos.adapters.mutation.lane_lifecycle.handoff.package import lease_binding
-from ethos.adapters.mutation.lane_lifecycle.handoff.package import validated_handoff_acknowledgement
+from ethos.adapters.mutation.lane_lifecycle.handoff.destination_objects import (
+    import_objects,
+    install_pack,
+)
+from ethos.adapters.mutation.lane_lifecycle.handoff.package import (
+    lease_binding,
+    validated_handoff_acknowledgement,
+)
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.worktree_effects import add_worktree
-from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
-from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
-from ethos.adapters.store.state.lease.lifecycle.transitions import expected_current_lease
-from ethos.adapters.store.state.lease.projection import LeaseObservation
-from ethos.adapters.store.state.lease.projection import observe_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import (
+    acquire_lease,
+    apply_lease_operation,
+    expected_current_lease,
+)
+from ethos.adapters.store.state.lease.projection import LeaseObservation, observe_lease
 from ethos.adapters.store.state.schema import state_database
-from ethos.contracts.codes.gaps import gap_code
-from ethos.contracts.codes.gaps import registered
-from ethos.contracts.coordination import HolderRef
-from ethos.contracts.coordination import LaneLease
-from ethos.contracts.coordination import LeaseOperationRequest
-from ethos.contracts.outcome import refuse
-from ethos.contracts.outcome import refused_gaps
-from ethos.contracts.outcome import require
-from ethos.contracts.plan import GitEffect
-from ethos.contracts.plan import GitRefUpdate
+from ethos.contracts.codes.gaps import code_shaped, gap_code, registered
+from ethos.contracts.coordination import HolderRef, LaneLease, LeaseOperationRequest
+from ethos.contracts.outcome import refuse, refused_gaps, require
+from ethos.contracts.plan import GitEffect, GitRefUpdate
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -63,7 +59,10 @@ def apply_handoff_import(
     observed = observe_destination_lease(destination, branch)
     lease = _recover_import_lease(observed, target_holder_ref)
     compensate_on_failure = observed.state == "missing"
-    with import_objects(destination, package, manifest) as (object_environment, prepared_pack):
+    with import_objects(destination, package, manifest) as (
+        object_environment,
+        prepared_pack,
+    ):
         try:
             lease, compensate_on_failure = _acquire_or_recover_lease(
                 destination,
@@ -193,7 +192,8 @@ def import_lease_gaps(observed: LeaseObservation, target_holder_ref: str) -> tup
     if observed.state == "unknown":
         # The store's own registered refusal keeps its code, so the caller learns whether the
         # store needs a migration or could not be read at all; anything else is the import's gap.
-        named = observed.error if registered(gap_code(observed.error)) else ""
+        code = gap_code(observed.error)
+        named = observed.error if code_shaped(code) and registered(code) else ""
         return (named or "handoff_import_lease_unknown",)
     record = observed.record()
     if record.get("holder_ref") != target_holder_ref:

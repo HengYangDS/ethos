@@ -2,37 +2,33 @@
 
 import shlex
 from pathlib import Path
-from typing import TYPE_CHECKING
-from typing import Literal
-from typing import cast
+from typing import TYPE_CHECKING, Literal, cast
 
-import ethos.adapters.mutation.lane_retirement.effects as effects
-from ethos.adapters.actor import ACTOR_STEP
-from ethos.adapters.actor import handoff_step
-from ethos.adapters.actor import process_actor
-from ethos.adapters.holder_identity import identity_basis
-from ethos.adapters.holder_identity import identity_step
-from ethos.adapters.mutation.decision import admission_decision
-from ethos.adapters.mutation.decision import mutation_envelope
+from ethos.adapters.actor import ACTOR_STEP, handoff_step, process_actor
+from ethos.adapters.holder_identity import identity_basis, identity_step
+from ethos.adapters.mutation.decision import admission_decision, mutation_envelope
+from ethos.adapters.mutation.lane_retirement import effects
 from ethos.adapters.mutation.lane_retirement.continuation import content_review_command
-from ethos.adapters.mutation.lane_retirement.linked_admission import landed_gaps
-from ethos.adapters.mutation.lane_retirement.linked_admission import lane_branch_at_root
-from ethos.adapters.mutation.lane_retirement.linked_admission import leased_successor
-from ethos.adapters.mutation.lane_retirement.linked_admission import retirement_target
-from ethos.adapters.mutation.lane_retirement.linked_admission import superseded_gaps
-from ethos.adapters.mutation.lane_retirement.linked_effect import compile_retirement_operation
-from ethos.adapters.mutation.lane_retirement.operation import apply_operation
-from ethos.adapters.mutation.lane_retirement.operation import persist_operation
+from ethos.adapters.mutation.lane_retirement.linked_admission import (
+    landed_gaps,
+    lane_branch_at_root,
+    leased_successor,
+    retirement_target,
+    superseded_gaps,
+)
+from ethos.adapters.mutation.lane_retirement.linked_effect import (
+    compile_retirement_operation,
+)
+from ethos.adapters.mutation.lane_retirement.operation import (
+    apply_operation,
+    persist_operation,
+)
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.status.workspace import workspace_status
-from ethos.contracts.admission import DecisionBasis
-from ethos.contracts.admission import MutationSubject
-from ethos.contracts.branch.roles import BranchRolePolicy
-from ethos.contracts.branch.roles import load_branch_role_policy
-from ethos.contracts.outcome import OutcomeError
-from ethos.contracts.outcome import refuse
-from ethos.contracts.outcome import refused_gaps
+from ethos.contracts.admission import DecisionBasis, MutationSubject
+from ethos.contracts.branch.roles import BranchRolePolicy, load_branch_role_policy
+from ethos.contracts.outcome import OutcomeError, refuse, refused_gaps
 from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import string_sequence
 
@@ -111,7 +107,11 @@ def retire_linked_work_lane(
 
     verdict = lease_verdict(required_gaps)
     if lane:
-        lane = {**lane, "retire_ready": not required_gaps, "required_gaps": required_gaps}
+        lane = {
+            **lane,
+            "retire_ready": not required_gaps,
+            "required_gaps": required_gaps,
+        }
 
     state = _state(mode, verdict)
 
@@ -382,7 +382,11 @@ def _authority_lane(
     """
     if not authority:
         return None
-    path, branch, lease = authority.get("path"), authority.get("branch"), authority.get("lease")
+    path, branch, lease = (
+        authority.get("path"),
+        authority.get("branch"),
+        authority.get("lease"),
+    )
     if (
         not isinstance(path, str)
         or not path
@@ -404,7 +408,16 @@ def _foreign_actor_step(
     retirement that refused it.
     """
     handoff = ""
-    coordinates = _authority_lane(authority)
+    try:
+        coordinates = _authority_lane(authority)
+    except OutcomeError as error:
+        named = (*gaps, *refused_gaps(error))
+        return {
+            "verdict": "block",
+            "required_gaps": list(named),
+            "next_action": _missing_actor_or_status(repo, named),
+            "user_decision_required": False,
+        }
     if coordinates is not None:
         path, branch, lease = coordinates
         handoff = handoff_step(path, branch, lease, process_actor())

@@ -4,38 +4,42 @@ import os
 import shutil
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
-from typing import Any
-from typing import Literal
-from typing import NoReturn
-from typing import cast
+from typing import TYPE_CHECKING, Any, Literal, NoReturn, cast
 
 import ethos.adapters.repo.git_effect_attestation
 from ethos.adapters.actor import ACTOR_VARIABLE
-from ethos.adapters.admission.ref_intent import claim_ref_intent
-from ethos.adapters.admission.ref_intent import clear_ref_intent
-from ethos.adapters.admission.ref_intent import write_ref_intent
-from ethos.adapters.admission.ref_move_policy import candidate_destination_gaps
-from ethos.adapters.admission.ref_move_policy import ref_transition_operation
-from ethos.adapters.admission.ref_move_policy import resolve_ref_move_policy
+from ethos.adapters.admission.ref_intent import (
+    claim_ref_intent,
+    clear_ref_intent,
+    write_ref_intent,
+)
+from ethos.adapters.admission.ref_move_policy import (
+    candidate_destination_gaps,
+    ref_transition_operation,
+    resolve_ref_move_policy,
+)
 from ethos.adapters.process import ProcessExecutionError
-from ethos.adapters.repo.git import GitExecutionError
-from ethos.adapters.repo.git import current_tracked_head
-from ethos.adapters.repo.git import git_common_dir
-from ethos.adapters.repo.git import run_git
-from ethos.adapters.repo.git_effect_admission import admit_git_effect_state
-from ethos.adapters.repo.git_effect_admission import require_effect_permission
-from ethos.adapters.repo.git_effect_admission import require_effect_proof
-from ethos.adapters.repo.git_effect_admission import require_lease_generation
+from ethos.adapters.repo.git import (
+    GitExecutionError,
+    current_tracked_head,
+    git_common_dir,
+    run_git,
+)
+from ethos.adapters.repo.git_effect_admission import (
+    admit_git_effect_state,
+    require_effect_permission,
+    require_effect_proof,
+    require_lease_generation,
+)
 from ethos.adapters.repo.git_effect_observation import observe_git_effect
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
-from ethos.contracts.outcome import Outcome
-from ethos.contracts.outcome import OutcomeError
-from ethos.contracts.outcome import outcome_of
-from ethos.contracts.plan import GitEffect
-from ethos.contracts.plan import GitRefUpdate
-from ethos.contracts.plan import TransitionPlan
-from ethos.contracts.plan import git_effect_from_plan
+from ethos.contracts.outcome import Outcome, OutcomeError, outcome_of
+from ethos.contracts.plan import (
+    GitEffect,
+    GitRefUpdate,
+    TransitionPlan,
+    git_effect_from_plan,
+)
 
 if TYPE_CHECKING:
     import subprocess
@@ -45,7 +49,10 @@ if TYPE_CHECKING:
 
 def _refuse_git(code: str, completed: subprocess.CompletedProcess[Any]) -> NoReturn:
     """Raise one registered refusal, keeping Git's own stderr as its diagnostic."""
-    observation = {"stderr": completed.stderr.strip(), "returncode": completed.returncode}
+    observation = {
+        "stderr": completed.stderr.strip(),
+        "returncode": completed.returncode,
+    }
     raise OutcomeError(Outcome.of("block", code), observation=observation)
 
 
@@ -105,7 +112,9 @@ def compensate_git_worktree(root: Path, *, head: str, untracked_path: str = "") 
     if untracked_path:
         remove_untracked_tree(root, untracked_path)
     observed = run_git(root, "status", "--porcelain", "--untracked-files=all", check=False)
-    if observed.returncode or observed.stdout.strip():
+    if observed.returncode:
+        _refuse_git("git_effect_status_unreadable", observed)
+    if observed.stdout.strip():
         _refuse_git("git_effect_compensation_residue", observed)
 
 
@@ -141,7 +150,9 @@ def remove_untracked_tree(root: Path, path: str) -> None:
             relative.as_posix(),
             check=False,
         )
-        if tracked.returncode or tracked.stdout:
+        if tracked.returncode:
+            _refuse_git("git_effect_index_unreadable", tracked)
+        if tracked.stdout:
             _refuse_git("git_effect_compensation_path_tracked", tracked)
         shutil.rmtree(target, ignore_errors=False)
 

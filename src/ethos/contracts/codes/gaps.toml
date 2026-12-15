@@ -393,6 +393,8 @@ git_effect_compensation_path_outside_root = { owner = "adapters.repo" }
 git_effect_compensation_path_tracked = { owner = "adapters.repo" }
 git_effect_compensation_path_unsafe = { owner = "adapters.repo" }
 git_effect_compensation_residue = { owner = "adapters.repo" }
+git_effect_index_unreadable = { owner = "adapters.repo" }
+git_effect_status_unreadable = { owner = "adapters.repo" }
 git_effect_expired_lease_not_admitted = { owner = "adapters.repo" }
 git_effect_head_stale = { owner = "adapters.repo" }
 git_effect_historical_identity_plan_required = { owner = "adapters.repo" }

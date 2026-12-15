@@ -15,6 +15,8 @@ from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.adapters.mutation.lane_lifecycle.start_compensate import create_started_ref
+from ethos.adapters.mutation.lane_lifecycle.start_compensate import rollback_start
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.dirty.change_provenance import changed_paths
@@ -23,8 +25,6 @@ from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.git import run_git
-from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
-from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.hook.activation import install_hook_launchers
 from ethos.adapters.repo.runtime.materialization.input_resolution import (
     require_runtime_wheel_provenance,
@@ -33,9 +33,8 @@ from ethos.adapters.repo.runtime.selection import runtime_command
 from ethos.adapters.repo.status.workspace import workspace_status
 from ethos.adapters.repo.trust_anchor.verification import verify_commit_trust
 from ethos.adapters.repo.worktree_effects import add_worktree
-from ethos.adapters.repo.worktree_effects import remove_worktree
 from ethos.adapters.repo.worktree_list import listed_worktrees
-from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
@@ -45,17 +44,11 @@ from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
-from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
-from ethos.contracts.plan import GitEffect
-from ethos.contracts.plan import GitRefUpdate
-from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-
-    from ethos.contracts.semantic import Attestation
 
 
 def _slug(name: str) -> str:
@@ -170,7 +163,11 @@ def _admit(
     if current_ref and current_ref != head:
         return {}, _blocked(branch, target, "lane_start_target_ref_exists")
     if os.path.lexists(target):
-        expected = {"worktree": str(target), "HEAD": head, "branch": f"refs/heads/{branch}"}
+        expected = {
+            "worktree": str(target),
+            "HEAD": head,
+            "branch": f"refs/heads/{branch}",
+        }
         if not any(expected.items() <= item.items() for item in listed_worktrees(repo) or ()):
             return {}, _blocked(branch, target, "lane_start_target_path_exists")
     return candidate, None
@@ -239,119 +236,6 @@ def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object],
         ),
         True,
     )
-
-
-def _rollback_start(
-    repo: Path,
-    *,
-    policy: BranchRolePolicy,
-    branch: str,
-    target: Path,
-    head: str,
-    candidate_head: str,
-    holder_ref: str,
-    lease: dict[str, object] | None,
-    ref_created: bool,
-    worktree_created: bool | None,
-) -> list[str]:
-    """Compensate proved creations; retain unknown projections and their dependencies."""
-    gaps: list[str] = []
-    if worktree_created is None and os.path.lexists(target):
-        return ["lane_start_worktree_cleanup_failed"]
-    if worktree_created:
-        try:
-            remove_worktree(repo, target, branch=branch, head=head, force=False)
-        except OSError, ValueError:
-            return ["lane_start_worktree_cleanup_failed"]
-    if lease is not None:
-        try:
-            revoke_lease(
-                state_database(repo),
-                request=LeaseOperationRequest(
-                    operation="revoke",
-                    branch=branch,
-                    holder_ref=holder_ref,
-                    generation=integer_value(lease["generation"]),
-                    expires_at=str(lease["expires_at"]),
-                    apply=True,
-                ),
-            )
-        except OSError, ValueError:
-            return ["lane_start_lease_cleanup_failed"]
-    if ref_created:
-        try:
-            _delete_started_ref(
-                repo,
-                policy=policy,
-                branch=branch,
-                head=head,
-                candidate_head=candidate_head,
-                holder_ref=holder_ref,
-            )
-        except OSError, ValueError:
-            gaps.append("lane_start_ref_cleanup_failed")
-    return gaps
-
-
-def _start_effect(
-    policy: BranchRolePolicy, branch: str, head: str, candidate_head: str
-) -> GitEffect:
-    return GitEffect(
-        updates={f"refs/heads/{branch}": GitRefUpdate(expected="0" * len(head), desired=head)},
-        assertions={f"refs/heads/{policy.candidate_branch}": candidate_head},
-    )
-
-
-def _create_ref(
-    repo: Path,
-    *,
-    policy: BranchRolePolicy,
-    branch: str,
-    head: str,
-    candidate_head: str,
-    holder_ref: str,
-) -> Attestation:
-    effect = _start_effect(policy, branch, head, candidate_head)
-    plan = compile_observed_git_effect(
-        repo,
-        None,
-        effect,
-        head=current_tracked_head(repo),
-        prior_attestations={},
-        policy={
-            "operation": "lane.start",
-            "subject": branch,
-            "holder_ref": holder_ref,
-            "candidate_branch": policy.candidate_branch,
-        },
-    )
-    return execute_git_effect(repo, plan, issuer=holder_ref)
-
-
-def _delete_started_ref(
-    repo: Path,
-    *,
-    policy: BranchRolePolicy,
-    branch: str,
-    head: str,
-    candidate_head: str,
-    holder_ref: str,
-) -> None:
-    effect = _start_effect(policy, branch, head, candidate_head).inverse()
-    plan = compile_observed_git_effect(
-        repo,
-        None,
-        effect,
-        head=head,
-        prior_attestations={},
-        policy={
-            "operation": "lane.start.compensate",
-            "subject": branch,
-            "holder_ref": holder_ref,
-            "candidate_branch": policy.candidate_branch,
-        },
-    )
-    execute_git_effect(repo, plan, issuer=holder_ref)
 
 
 def _runner_bootstrap(repo: Path, target: Path) -> dict[str, str]:
@@ -456,7 +340,7 @@ def start_work_lane(
         if ref_head(repo, branch) == head:
             ref_attestation = None
         else:
-            ref_attestation = _create_ref(
+            ref_attestation = create_started_ref(
                 repo,
                 policy=policy,
                 branch=branch,
@@ -472,8 +356,12 @@ def start_work_lane(
             == "applied"
         )
         hook_runtime = install_hook_launchers(target)
-    except (OSError, RuntimeError, ValueError) as error:
-        cleanup_gaps = _rollback_start(
+    except (CommitUncertainError, OSError, ValueError) as error:
+        uncertain = isinstance(error, CommitUncertainError)
+        # A commit whose outcome is unknown is not a known refusal: it is reported as unknown,
+        # with the store's own code kept, so nothing is confirmed and nothing known missing.
+        gaps = (str(error),) if uncertain else outcome_of(error, fallback="lane_start_failed").gaps
+        cleanup_gaps = rollback_start(
             repo,
             policy=policy,
             branch=branch,
@@ -485,7 +373,6 @@ def start_work_lane(
             ref_created=ref_created,
             worktree_created=worktree_created,
         )
-        gaps = outcome_of(error, fallback="lane_start_failed").gaps
         observed = observe_lease(state_database(repo), branch)
         # A refused apply must not name itself as its own recovery: an identity refusal names the
         # step that can succeed, and only a failure with no such step replays the apply.
@@ -497,6 +384,7 @@ def start_work_lane(
             target,
             *gaps,
             *cleanup_gaps,
+            verdict="unknown" if uncertain else "block",
             head=head,
             ref_state="present" if ref_head(repo, branch) == head else "absent",
             lease_state=observed.state,
@@ -521,9 +409,11 @@ def start_work_lane(
     }
 
 
-def _blocked(branch: str, target: Path, *gaps: str, **details: object) -> dict[str, object]:
+def _blocked(
+    branch: str, target: Path, *gaps: str, verdict: object = "block", **details: object
+) -> dict[str, object]:
     return {
-        "verdict": "block",
+        "verdict": verdict,
         "state": "blocked",
         "branch": branch,
         "path": target.as_posix(),

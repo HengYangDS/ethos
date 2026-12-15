@@ -2,17 +2,20 @@
 
 import itertools
 import os
+import subprocess
+from pathlib import Path
 from pathlib import PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import current_tracked_head
+from ethos.adapters.repo.git import git_files
+from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from pathlib import Path
 
 _RECEIVED_ATTRIBUTES = (b"linguist-vendored", b"linguist-generated")
 _ATTRIBUTE_FILES = (":(glob)**/.gitattributes",)
@@ -38,10 +41,12 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
     resolves the marks against that tree, by exact case, through an empty Git directory of the
     reading's own. So the repository's `info/attributes`, a configured attributes file, a
     `.gitattributes` file that an exclude rule hides and the host's case rule mark nothing, and
-    no attributes file is read from disk here. A name that leaves the tree receives nothing;
-    its own caller names it invalid. Without a head there is no tree, and nothing is received.
-    Git's refusal keeps its own error. Every other reader keeps `received_paths`; their use of
-    local state is the subject of the draft Change `local-git-state-binding`.
+    no attributes file is read from disk here. A name outside the tree's naming, absolute or
+    carrying `..`, receives nothing; its own caller names it invalid. A name inside the tree but
+    absent from it still takes the tree's glob rules (measured 2026-12-14: `tools/zzz-not-there.py`
+    takes `ethos-role=tooling` from `tools/**`). Without a head there is no tree, and nothing is
+    received. Git's refusal keeps its own error. Every other reader keeps `received_paths`; their
+    use of local state is the subject of the draft Change `local-git-state-binding`.
     """
     inside = tuple(
         name
@@ -72,6 +77,80 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
             root, inside, _RECEIVED_ATTRIBUTES, *isolated, source=bound.tree, objects=objects
         )
         return _marked(observed)
+
+
+def is_repository_top(root: Path) -> bool:
+    """Return whether `root` is itself the Git worktree's top level.
+
+    Below it the bound read is wrong in both directions. `git ls-files ':(glob)**/.gitattributes'`
+    lists only the attribute files inside the subdirectory, so an uncommitted `.gitattributes`
+    above it marks nothing; and the names the read gives `check-attr --source <tree>` resolve from
+    the head's tree top, so a committed rule above can mark a different path than the caller names
+    (measured 2026-12-14: `docs/page.md linguist-generated` at the top marks `docs/page.md` when
+    the same name is read from `sub/`). The status report and the docs-registry gate both read
+    marks under this one condition, so one rule serves both. Any non-zero `rev-parse
+    --show-toplevel` exit is that answer `False`: a plain directory, a bare repository, and Git's
+    other refusals (dubious ownership, a corrupt repository) alike. The cost is marks not read, so
+    the length ceiling stays applied and the docs-registry gate reads pages from disk. Only a Git
+    that answered is an answer: one that never started, or ran past its deadline, raises its own
+    `GitExecutionError` (`git_executable_unavailable`, `git_process_spawn_failed`,
+    `git_process_timed_out`) instead of answering `False`.
+    """
+    try:
+        return repository_root(root) == root.resolve()
+    except subprocess.CalledProcessError:
+        return False
+
+
+def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]:
+    """Return this worktree's tracked Markdown pages and their bound marks, asked as one read.
+
+    A reader that needs both answers — the page set to judge and the marks that exempt a page —
+    asks `is_repository_top` once here instead of once per answer. Below the repository top the
+    page set is `None`, the report's own answer for "no tracked list", which sends it to what it
+    reads on disk, and no mark is read. At the top, `git_files` answers a refused listing with no
+    page, so a refusal there reads as `()`, a top with no tracked page, as it did when the caller
+    listed the pages itself; only a Git that never started or ran past its deadline raises. The
+    mark read falls back as `_marks` says.
+    """
+    if not is_repository_top(root):
+        return None, frozenset()
+    documents = tuple(git_files(root, "*.md"))
+    return documents, _marks(root, documents)
+
+
+def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
+    """Return the worktree-bound marks of `paths`, or nothing below the top or when Git refuses.
+
+    The marks are read only under the condition `is_repository_top` states, and the check lives
+    here because this is where a caller with its own page list reads marks: below the repository
+    top it gets no mark, so no caller has to remember the condition and a mark earned at the top
+    never exempts a page in a subdirectory. The condition is a question with two honest answers,
+    so a Git that cannot answer keeps it raised, as `is_repository_top` documents and as
+    `audit_for_root` got when it asked bare: "not the top" and "could not tell" must not become one
+    answer. A reader that also needs the page set asks `bound_documents` instead.
+    """
+    if not is_repository_top(root):
+        return frozenset()
+    return _marks(root, paths)
+
+
+def _marks(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
+    """Read the worktree-bound marks of `paths` at a known top, falling back to none.
+
+    Reading the marks is the observation that may fall back, because a failed read leaves every
+    name judged, the result before the marks were read, so a report that gains the marks gains no
+    new refusal (DR-0035): Git's refusal and a Git that never answered (`GitExecutionError`) arrive
+    as `ValueError`, a process that failed as `SubprocessError`, and a filesystem failure as
+    `OSError`, and those three bases are the effective set, so the clause names them rather than
+    the subclasses they cover. The read is one composition — a staging tree and four Git calls — so
+    the guard spans it: a failure anywhere inside leaves no mark. `worktree_received_paths` keeps
+    Git's own error for the authored selection, which means to surface it.
+    """
+    try:
+        return worktree_received_paths(root, paths)
+    except OSError, ValueError, subprocess.SubprocessError:
+        return frozenset()
 
 
 def checkout_line_endings(root: Path, paths: tuple[str, ...]) -> dict[str, tuple[str, str]] | None:

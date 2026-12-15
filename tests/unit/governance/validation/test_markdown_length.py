@@ -23,6 +23,8 @@ from ethos.repository.registry.docs.health import docs_health_report
 from ethos.repository.registry.docs.registry import DocumentOrigins
 from ethos.repository.registry.docs.registry import retained_document_origins
 from ethos.repository.release.resources import canonical_resource
+from tests.support.documentation import documentation_fixture
+from tests.support.documentation import padded_to
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
@@ -37,15 +39,12 @@ _CEILING = load_repository_paradigm().parameter_defaults("size")["document_nonbl
 
 def _write_topic(root: Path, relative: str, state: str, count: int) -> None:
     """Write and track one Markdown topic with exactly count nonblank lines."""
-    path = root / relative
-    path.parent.mkdir(parents=True, exist_ok=True)
     base = (
-        f"---\nsubject: sample:topic\nrole: reference\nstate: {state}\nrelations: {{}}\n"
-        "---\n\n# Topic\n\nPurpose: exercise length.\n"
+        documentation_fixture("sample:topic", "reference", state, "Topic")
         if relative.startswith("docs/")
         else "# Topic\n"
     )
-    path.write_text(base + "record\n\n" * (count - sum(bool(x.strip()) for x in base.splitlines())))
+    write_file(root / relative, padded_to(base, count))
     git(root, "add", "--", relative)
 
 
@@ -99,6 +98,31 @@ def test_current_markdown_uses_the_repository_ceiling(
     gaps = docs_registry_report(root)["required_gaps"]
 
     assert [gap for gap in gaps if gap.startswith("docs_length_exceeded:")] == expected
+
+
+@pytest.mark.parametrize(
+    ("attribute", "registered", "expected"),
+    [
+        ("linguist-generated", True, []),
+        ("text", True, [f"docs_length_exceeded:docs/generated.md:{_CEILING + 1}>{_CEILING}"]),
+        ("linguist-generated", False, ["docs/generated.md"]),
+    ],
+)
+def test_a_page_marked_generated_is_registered_but_not_bounded(
+    tmp_path: Path, *, attribute: str, registered: bool, expected: list[str]
+) -> None:
+    """A received page keeps its metadata; only the ceiling on authored pages leaves it."""
+    root = init_git_repo(tmp_path / "repo")
+    write_file(root / ".gitattributes", f"docs/generated.md {attribute}\n")
+    if registered:
+        _write_topic(root, "docs/generated.md", "canonical", _CEILING + 1)
+    else:
+        write_file(root / "docs/generated.md", "# Generated\n\nlines\n" * (_CEILING + 1))
+    commit_fixture(root, "generated page")
+    status = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
+
+    assert docs_registry_report(root)["required_gaps"] == expected
+    assert status["docs"]["required_gaps"] == expected
 
 
 def test_release_history_is_not_bounded_by_document_length(tmp_path: Path) -> None:

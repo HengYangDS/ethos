@@ -13,6 +13,7 @@ from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import tracked_paths
+from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.repository.paradigm.report import repository_paradigm_report
 
@@ -27,10 +28,13 @@ if TYPE_CHECKING:
 class ParadigmInputs:
     """The three repository facts the paradigm report takes beside its tracked paths.
 
-    One derivation for every caller: `audit_for_root` passes these to `governance_audit` and
-    `status` builds the report with them, so an input later added for one caller cannot be
-    silently missed by the other (review of 2026-12-11 on the status-paradigm-report lane). Typed
-    fields rather than a mapping, so each call site is checked against its own signature.
+    One derivation for this module's two callers: `paradigm_inputs` fills every field, so a field
+    added here breaks that derivation until it is derived. `paradigm_report_for` passes all three
+    to `repository_paradigm_report`, `audit_for_root` passes them to `governance_audit`, and each
+    report function takes them as its own named parameters, checked against its signature. A
+    caller outside this module derives them itself, as the repair plan and the starter conformance
+    do. Typed fields rather than a mapping, so a misspelt name fails at its call (review of
+    2026-12-11 on the status-paradigm-report lane).
     """
 
     received_paths: frozenset[str]
@@ -76,11 +80,14 @@ def audit_for_root(
         )
     tracked = tracked_paths(root)
     inputs = paradigm_inputs(root, tracked)
+    documents = tuple(git_files(root, "*.md"))
+    received_documents = bound_received_paths(root, documents)
     return repository_audit_module.governance_audit(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
-        tracked_documents=tuple(git_files(root, "*.md")),
+        tracked_documents=documents,
+        received_documents=received_documents,
         tracked_paths=tracked,
         received_paths=inputs.received_paths,
         line_endings=inputs.line_endings,
@@ -91,11 +98,12 @@ def audit_for_root(
 def product_audit(root: Path, *, openspec_mode: str = "shape") -> dict[str, object]:
     """Execute explicitly selected ETHOS product conformance, never infer identity."""
     reporter = openspec_governance_report if openspec_mode == "deep" else None
+    documents = tuple(git_files(root, "*.md"))
     return repository_audit_module.repository_audit(
         root,
         openspec_mode=openspec_mode,
         openspec_reporter=reporter,
-        tracked_documents=tuple(git_files(root, "*.md")),
+        tracked_documents=documents,
         openspec_shape=openspec_shape_report(root),
         commit_policy_observer=commit_policy_report,
         retained_origins=observed_document_origins(root),

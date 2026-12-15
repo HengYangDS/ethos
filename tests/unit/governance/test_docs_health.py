@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from ethos.application.docs_registry import docs_registry_report
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.domain.status import audit_for_root
 from ethos.repository.design.integrity import design_integrity_report
 from ethos.repository.design.integrity import front_matter_ok
 from ethos.repository.policy.references.closure import repository_semantic_closure
@@ -14,6 +16,9 @@ from ethos.repository.registry.docs.health import ethos_command_tokens
 from ethos.repository.registry.docs.health import shell_commands
 from ethos.repository.registry.docs.registry import front_matter
 from tests.support.documentation import documentation_fixture
+from tests.support.documentation import padded_to
+from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_file
 from tests.support.literal_cases import literal_case
 
@@ -587,3 +592,29 @@ def test_a_readme_outside_docs_that_is_its_directory_s_only_file_is_a_dead_carri
     assert report["readme_disposition"] == [
         "docs_readme_without_children:system/projections/README.md"
     ]
+
+
+@pytest.mark.parametrize(
+    ("attributes", "page", "bounded"),
+    [
+        (".gitattributes", "docs/vendored.md", False),
+        (".git/info/attributes", "docs/vendored.md", True),
+        (".gitattributes", "notes/vendored.md", True),
+    ],
+    ids=["committed-mark", "local-mark", "outside-docs"],
+)
+def test_only_a_committed_mark_lifts_the_ceiling_from_a_docs_page(
+    tmp_path: Path, attributes: str, page: str, *, bounded: bool
+) -> None:
+    """The mark the authored selection reads lifts the ceiling, from a registered page only."""
+    root = init_git_repo(tmp_path / "repo")
+    write_file(root / attributes, f"{page} linguist-vendored\n")
+    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
+    text = documentation_fixture("sample:vendored", "reference", "canonical", "Vendored")
+    write_file(root / page, padded_to(text, ceiling + 1))
+    commit_fixture(root, "vendored page")
+    gaps = [f"docs_length_exceeded:{page}:{ceiling + 1}>{ceiling}"] if bounded else []
+    status = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
+
+    assert docs_registry_report(root)["required_gaps"] == gaps
+    assert status["docs"]["required_gaps"] == gaps

@@ -169,7 +169,7 @@ def binding_table_state(
         return "absent"
     shape = tuple(
         (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]))
-        for item in connection.execute("pragma table_info(lease_bindings)")
+        for item in connection.execute("pragma table_xinfo(lease_bindings)")
     )
     if shape != _BINDING_SHAPE:
         return "unreadable"

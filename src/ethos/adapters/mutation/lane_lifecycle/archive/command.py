@@ -32,7 +32,6 @@ from ethos.adapters.repo.git_effects import move_tracked_tree
 from ethos.adapters.repo.status.workspace import workspace_status_observation
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
 from ethos.contracts.outcome import refuse
-from ethos.contracts.outcome import refused_gaps
 from ethos.repository.openspec.identifiers import archived_change_root
 from ethos.repository.policy.commit import load_commit_policy
 
@@ -228,12 +227,10 @@ def _archive_active_change(
     if not gaps:
         try:
             collision = archive_collision(repo, head, change)
-        except ValueError as error:
-            # A refusal this graph raises is a preflight gap: `refused_gaps` keeps an
-            # `OutcomeError`'s every gap and flattens a collaborator's plain `ValueError` to
-            # its message, so the report stays a blocked preflight rather than escaping as
-            # residue. A defect (`TypeError`) is not caught here and is never reported so.
-            gaps = list(refused_gaps(error))
+        except (ValueError, TypeError) as error:
+            # The collision check reads a refusal as any other archive step does, and a defect
+            # still escapes rather than becoming a blocked preflight.
+            gaps = refusal_gaps(error)
     if not gaps and not apply and resolution.authority is not None:
         # A preview simulates the merge as the proof does; an apply keeps the native diagnostics.
         tree = resolution.authority.current_tree

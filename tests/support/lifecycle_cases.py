@@ -249,6 +249,10 @@ def assert_commit_uncertain_report(
     report: dict[str, object], *, branch: str = "work/example"
 ) -> None:
     """Assert an unconfirmable commit reads unknown, with the store's condition beside it."""
-    assert (report["verdict"], report["state"]) == ("unknown", "blocked")
-    assert report["required_gaps"] == [f"lease_commit_uncertain:{branch}"]
+    assert_public_decision(
+        report,
+        verdict="unknown",
+        state="blocked",
+        gaps=[f"lease_commit_uncertain:{branch}"],
+    )
     assert report["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]

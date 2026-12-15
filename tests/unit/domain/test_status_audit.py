@@ -6,12 +6,15 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.domain.status as status
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
+from tests.support.documentation import padded_to
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
+from tests.support.governed_repository import write_file
 from tests.support.governed_repository import write_paradigm_toolchain
 from tests.support.paradigm import PARADIGM_OPENSPEC_CONFIG
 from tests.support.subprocesses import refusing_git
@@ -226,11 +229,9 @@ def test_common_audit_cannot_omit_documentation_identity(tmp_path: Path) -> None
 
 def _over_length_page(repo: Path) -> str:
     """Write one registered page over the paradigm's ceiling, commit it, and name its path."""
-    page = repo / "docs/reference/page.md"
-    page.parent.mkdir(parents=True)
+    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
     text = documentation_fixture("sample:page", "reference", "canonical", "Page")
-    text += "".join(f"\nLine {number}.\n" for number in range(1001))
-    page.write_text(text, encoding="utf-8")
+    write_file(repo / "docs/reference/page.md", padded_to(text, ceiling + 1))
     commit_fixture(repo, "docs: add a long reference page")
     return "docs/reference/page.md"
 

@@ -106,3 +106,16 @@
   negative controls strengthen the remaining tests. Verify: the twelve touched test files pass
   under `.config/checks/pytest/pytest.toml`, and ruff check and format pass under
   `.config/checks/ruff/ruff.toml`.
+
+## 9. The fifth review of the same range
+
+- [x] 9.1 Answer the seven findings of the model review `6903eb095..b41aff6ad`. `bound_documents`
+  answers the page set and its marks from one top-level question, the docs-registry report takes
+  both from it, and `bound_received_paths` takes a required list, so no unused default claims to own
+  the judged set; the fallback lives in one helper. The module writer reports a refused root as one
+  line on stderr with exit 1. The width test reads `printWidth` from the paradigm's formatter
+  binding. The over-ceiling page is built by `padded_to` in `tests/support/documentation.py` at all
+  four call sites. The read-failure case is named for what it reaches. Decision 5 states that a page
+  and its mark can land in one commit. Verify: the seven touched test files pass under
+  `.config/checks/pytest/pytest.toml`, and ruff check and format pass under
+  `.config/checks/ruff/ruff.toml`.

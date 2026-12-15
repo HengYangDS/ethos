@@ -4,9 +4,7 @@ from itertools import takewhile
 from pathlib import Path
 
 from ethos.adapters.repo.content.observation import observed_document_origins
-from ethos.adapters.repo.git import git_files
-from ethos.adapters.repo.git_attributes import bound_received_paths
-from ethos.adapters.repo.git_attributes import is_repository_top
+from ethos.adapters.repo.git_attributes import bound_documents
 from ethos.contracts.operations.catalog import GROUPS
 from ethos.contracts.operations.catalog import command_path
 from ethos.repository.registry.docs.health import docs_health_report
@@ -35,15 +33,17 @@ def _unknown_command(tokens: list[str]) -> str:
 def docs_registry_report(root: Path) -> dict[str, object]:
     """Validate docs metadata, and their command examples against the catalog's paths.
 
-    Below the repository top the report is asked for neither a tracked list nor marks, so the
-    ceiling is judged against what `docs_health_report` reads on disk. `None` and `()` are two
-    answers and stay two: `None` says the root is not a top, `()` says a top with no tracked page.
+    The tracked list and the marks come from one read, `bound_documents`, so the question "is
+    this the repository top" is asked once per report. Below the top both answers are the "no
+    tracked list" pair, and the ceiling is judged against what `docs_health_report` reads on disk.
+    `None` and `()` are two answers and stay two: `None` says the root is not a top, `()` says a
+    top with no tracked page.
     """
-    tracked = tuple(git_files(root, "*.md")) if is_repository_top(root) else None
+    tracked, marks = bound_documents(root)
     return docs_health_report(
         root,
         command_validator=_unknown_command,
         tracked_documents=tracked,
-        received_paths=bound_received_paths(root, tracked) if tracked is not None else frozenset(),
+        received_paths=marks,
         retained_origins=observed_document_origins(root),
     )

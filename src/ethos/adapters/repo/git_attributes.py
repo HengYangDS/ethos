@@ -102,32 +102,51 @@ def is_repository_top(root: Path) -> bool:
         return False
 
 
-def bound_received_paths(root: Path, paths: tuple[str, ...] | None = None) -> frozenset[str]:
-    """Return the worktree-bound marks of `paths`, or nothing when Git refuses to read them.
+def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]:
+    """Return this worktree's tracked Markdown pages and their bound marks, asked as one read.
 
-    `paths` defaults to this repository's tracked Markdown pages, the set the docs report and the
-    schemas gate judge, so "which pages a mark can exempt" is answered once, here. The marks are
-    read only under the condition `is_repository_top` states, and the check lives here because
-    this is where every report reads marks: a caller below the repository top gets no mark, so no
-    caller has to remember the condition and a mark earned at the top never exempts a page in a
-    subdirectory. The condition is a question with two honest answers, so a Git that cannot answer
-    keeps it raised, as `is_repository_top` documents and as `audit_for_root` got when it asked
-    bare: "not the top" and "could not tell" must not become one answer. Reading the marks is the
-    observation that may fall back, because a failed read leaves every name judged, the result
-    before the marks were read, so a report that gains the marks gains no new refusal (DR-0035):
-    Git's refusal and a Git that never answered (`GitExecutionError`) arrive as `ValueError`, a
-    process that failed as `SubprocessError`, and a filesystem failure as `OSError`, and those
-    three bases are the effective set, so the clause names them rather than the subclasses they
-    cover. The whole read is one composition — the tracked list, a staging tree and four Git calls
-    — so the guard spans it: a failure anywhere inside leaves no mark, and none of those failures
-    can add a refusal. `worktree_received_paths` keeps Git's own error for the authored selection,
-    which means to surface it.
+    A reader that needs both answers — the page set to judge and the marks that exempt a page —
+    asks `is_repository_top` once here instead of once per answer. Below the repository top the
+    page set is `None`, the report's own answer for "no tracked list", which sends it to what it
+    reads on disk, and no mark is read. A Git that refused or failed the listing keeps its own
+    error, as it did when the caller listed the pages; the mark read falls back as `_marks` says.
+    """
+    if not is_repository_top(root):
+        return None, frozenset()
+    documents = tuple(git_files(root, "*.md"))
+    return documents, _marks(root, documents)
+
+
+def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
+    """Return the worktree-bound marks of `paths`, or nothing below the top or when Git refuses.
+
+    The marks are read only under the condition `is_repository_top` states, and the check lives
+    here because this is where a caller with its own page list reads marks: below the repository
+    top it gets no mark, so no caller has to remember the condition and a mark earned at the top
+    never exempts a page in a subdirectory. The condition is a question with two honest answers,
+    so a Git that cannot answer keeps it raised, as `is_repository_top` documents and as
+    `audit_for_root` got when it asked bare: "not the top" and "could not tell" must not become one
+    answer. A reader that also needs the page set asks `bound_documents` instead.
     """
     if not is_repository_top(root):
         return frozenset()
+    return _marks(root, paths)
+
+
+def _marks(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
+    """Read the worktree-bound marks of `paths` at a known top, falling back to none.
+
+    Reading the marks is the observation that may fall back, because a failed read leaves every
+    name judged, the result before the marks were read, so a report that gains the marks gains no
+    new refusal (DR-0035): Git's refusal and a Git that never answered (`GitExecutionError`) arrive
+    as `ValueError`, a process that failed as `SubprocessError`, and a filesystem failure as
+    `OSError`, and those three bases are the effective set, so the clause names them rather than
+    the subclasses they cover. The read is one composition — a staging tree and four Git calls — so
+    the guard spans it: a failure anywhere inside leaves no mark. `worktree_received_paths` keeps
+    Git's own error for the authored selection, which means to surface it.
+    """
     try:
-        judged = tuple(git_files(root, "*.md")) if paths is None else paths
-        return worktree_received_paths(root, judged)
+        return worktree_received_paths(root, paths)
     except OSError, ValueError, subprocess.SubprocessError:
         return frozenset()
 

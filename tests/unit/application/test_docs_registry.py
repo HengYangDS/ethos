@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from ethos.application import docs_registry
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.documentation import documentation_fixture
+from tests.support.documentation import padded_to
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_file
@@ -21,8 +22,7 @@ _PAGE = "docs/reference/page.md"
 def _over_ceiling_page(root: Path, relative: str = _PAGE) -> None:
     """Write one registered page over the paradigm's ceiling under `root`, uncommitted."""
     text = documentation_fixture("sample:topic", "reference", "canonical", "Topic")
-    text += "".join(f"\nLine {number}.\n" for number in range(_CEILING + 1))
-    write_file(root / relative, text)
+    write_file(root / relative, padded_to(text, _CEILING + 1))
 
 
 def _mark(repo: Path, relative: str) -> None:

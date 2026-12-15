@@ -53,6 +53,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- A known-defect entry is added: a pytest session whose `--basetemp` lies inside the checkout ends
+  as an `INTERNALERROR` about a crashed worker with `no tests ran`, because the guard in
+  `tests/conftest.py` calls `pytest.exit` in every worker, so the refusal it wrote never reaches the
+  controller's summary. The gates are unaffected: they place their temporary root outside the lane.
 - The release publication runs in a protected environment. Its model job declares the `release`
   environment, whose only reviewer is the repository owner and whose branch policy admits `main`
   alone, and the repository enables immutable releases: a published release's tag and assets no

@@ -8,6 +8,7 @@ import pytest
 import ethos.domain.status as status
 from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
 from tests.support.documentation import mark_generated
@@ -324,27 +325,28 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     assert length_gap not in marked_top
 
 
-def test_common_audit_judges_no_page_when_the_read_names_none(
+def test_a_refused_read_sends_the_audit_to_the_pages_on_disk(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The one read's "no tracked list" answer reaches the report as no page, not disk discovery.
+    """The one read's "no tracked list" answer reaches the docs report as disk discovery.
 
-    `bound_documents` answers `None` when Git names no worktree or refuses the question, and this
-    audit judged the pages Git lists there before this Change and still does, so the composition
-    turns that answer into an empty set. Passing it on as `None` would send the docs report to the
-    pages on disk, and this over-length page would raise a length gap this audit never reported.
+    `bound_documents` answers `None` when Git names no worktree for the root or refuses the
+    question, and the docs-registry provider judges the pages on disk then. This audit takes the
+    same answer, so an over-length page on disk is reported here too and the two readers cannot
+    disagree.
 
     The read is replaced on purpose: a plain directory cannot carry this composition, because the
-    commit-policy observer runs first and refuses there (`git_revision_batch_invalid`, measured).
-    The verdict and the empty gap list keep a refused docs report from satisfying the assertions
-    its `document_count` alone would.
+    commit-policy observer runs first and refuses there (`git_revision_batch_invalid`, measured
+    2026-12-16).
     """
     repo = _adopter(tmp_path / "unbound", registry=False)
     _over_length_page(repo)
     monkeypatch.setattr(status, "bound_documents", lambda _root: (None, frozenset()))
+    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
 
     docs = status.audit_for_root(repo)["docs"]
     assert isinstance(docs, dict)
-    assert docs["document_count"] == 0
-    assert docs["verdict"] == "pass"
-    assert docs["required_gaps"] == []
+    assert docs["required_gaps"] == [
+        f"docs_length_exceeded:docs/reference/page.md:{ceiling + 1}>{ceiling}"
+    ]
+    assert docs["verdict"] == "block"

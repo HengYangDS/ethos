@@ -131,7 +131,11 @@ def test_hook_install_restores_state_and_activation_after_failure(
         if failure == "activation":
             patch.setattr(hook_activation, "_require_common_activation", fail_activation)
         else:
-            patch.setattr(sqlite3, "connect", lambda path: connect(path, factory=CommitFailure))
+            patch.setattr(
+                sqlite3,
+                "connect",
+                lambda path, **options: connect(path, factory=CommitFailure, **options),
+            )
         reason = (
             "activation failed"
             if failure == "activation"

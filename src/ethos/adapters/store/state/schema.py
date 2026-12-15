@@ -149,15 +149,24 @@ def state_database(root: Path) -> Path:
 
 
 @contextmanager
-def state_transaction(db_path: Path, *, wal: bool = False) -> Generator[sqlite3.Connection]:
+def state_transaction(
+    db_path: Path, *, wal: bool = False, create: bool = False
+) -> Generator[sqlite3.Connection]:
     """Open the state database's write transaction under the one declared lock wait.
 
     Every writer takes the same reserved lock with `timeout.lock_seconds`, so a busy store
     refuses after one declared deadline rather than SQLite's five-second default at each call
     site. A block that returns normally commits; one that raises rolls back, and a block that
-    committed for itself leaves nothing for the final commit to do.
+    committed for itself leaves nothing for the final commit to do. A rollback that itself
+    fails is kept as a note, so the block's own outcome still leads its caller.
+
+    `create` makes the state directory, and only a writer that mints a Lease passes it: every
+    other writer leaves an absent store to `sqlite3.connect`, which refuses it as the store
+    error its callers already name, rather than creating a directory and an empty database
+    behind a refusal.
     """
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if create:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(db_path, timeout=seconds("lock"))) as connection:
         connection.execute("pragma foreign_keys = on")
         if wal:
@@ -166,9 +175,13 @@ def state_transaction(db_path: Path, *, wal: bool = False) -> Generator[sqlite3.
         try:
             yield connection
             connection.commit()
-        finally:
+        except BaseException as error:
             if connection.in_transaction:
-                connection.rollback()
+                try:
+                    connection.rollback()
+                except sqlite3.Error as rollback_error:
+                    error.add_note(f"rollback failed: {type(rollback_error).__name__}")
+            raise
 
 
 def initialize_state_connection(connection: sqlite3.Connection) -> None:

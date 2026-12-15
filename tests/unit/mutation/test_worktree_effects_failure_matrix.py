@@ -92,7 +92,8 @@ def test_worktree_effect_surfaces_git_failure_without_terminal_claim(
     )
     with pytest.raises(ValueError, match=rf"^{code}\b") as raised:
         effect(repo, target, head=head, branch="linked", runner=runner)
-    assert raised.value.__notes__ == [stderr]
+    assert str(raised.value) == code
+    assert raised.value.observation["stderr"] == stderr
 
     assert target.exists() is (operation != "add")
 

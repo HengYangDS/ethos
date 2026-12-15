@@ -63,18 +63,22 @@ def _protocol(root: Path, phase: str, body: str) -> subprocess.CompletedProcess[
 
 
 @pytest.mark.parametrize(
-    ("kind", "message"),
-    [(sqlite3.OperationalError, "database is locked"), (subprocess.SubprocessError, "git failed")],
+    ("kind", "message", "gap"),
+    [
+        (sqlite3.OperationalError, "database is locked", "hook_store_unavailable"),
+        (subprocess.SubprocessError, "git failed", "hook_process_failed"),
+    ],
     ids=["store", "process"],
 )
-def test_a_store_or_process_failure_blocks_the_hook_with_its_own_message(
+def test_a_store_or_process_failure_blocks_the_hook_under_its_own_code(
     repo: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     kind: type[Exception],
     message: str,
+    gap: str,
 ) -> None:
-    """Admission whose store or subprocess fails refuses the commit instead of raising."""
+    """Admission whose store or subprocess fails refuses with a registered code, not its prose."""
 
     def fail(*_args: object, **_kwargs: object) -> None:
         raise kind(message)
@@ -82,7 +86,7 @@ def test_a_store_or_process_failure_blocks_the_hook_with_its_own_message(
     monkeypatch.setattr(hook_admission, "admit_hook", fail)
     assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
     report = json.loads(capsys.readouterr().err)
-    assert (report["verdict"], report["required_gaps"]) == ("block", [message])
+    assert (report["verdict"], report["required_gaps"]) == ("block", [gap])
 
 
 @pytest.mark.parametrize(

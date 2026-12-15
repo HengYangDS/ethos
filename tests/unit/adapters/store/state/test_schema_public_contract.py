@@ -9,6 +9,7 @@ import pytest
 
 import ethos.adapters.store.state.lease.projection as lease_projection
 import ethos.adapters.store.state.schema as schema
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.repository.paradigm.parameters import seconds
 from tests.support.governed_repository import SOURCE_HOLDER
 
@@ -447,6 +448,7 @@ def test_state_transaction_waits_the_declared_lock_and_keeps_its_blocks_outcome(
 ) -> None:
     """Every writer waits the declared lock; a returned block commits, a raised one rolls back."""
     path = tmp_path / "state" / "state.db"
+    path.parent.mkdir()
     waits: list[float | None] = []
     real_connect = sqlite3.connect
 
@@ -471,3 +473,67 @@ def test_state_transaction_waits_the_declared_lock_and_keeps_its_blocks_outcome(
     with closing(real_connect(path)) as connection:
         assert connection.execute("select value from sample").fetchall() == [(1,)]
     assert waits == [seconds("lock"), seconds("lock")]
+
+
+def _enter_busy_transaction(path: Path, entered: list[int]) -> None:
+    """Enter the write transaction and write one row; a busy store refuses here."""
+    with schema.state_transaction(path) as connection:
+        entered.append(1)
+        connection.execute("insert into sample values (2)")
+
+
+def test_state_transaction_refuses_a_busy_store_after_its_declared_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A store another writer holds refuses at the declared deadline instead of blocking."""
+    path = tmp_path / "state.db"
+    with closing(sqlite3.connect(path)) as seeder:
+        seeder.execute("create table sample (value integer)")
+        seeder.commit()
+    with closing(sqlite3.connect(path)) as blocker:
+        blocker.execute("begin immediate")
+        blocker.execute("insert into sample values (1)")
+        monkeypatch.setattr(schema, "seconds", lambda *_args, **_kwargs: 0.05)
+        entered: list[int] = []
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            _enter_busy_transaction(path, entered)
+        blocker.rollback()
+        assert entered == []
+
+
+def test_a_block_that_commits_for_itself_leaves_nothing_for_the_helper(tmp_path: Path) -> None:
+    """A committed block's rows survive the helper's own commit on exit."""
+    path = tmp_path / "state.db"
+    with schema.state_transaction(path) as connection:
+        connection.execute("create table sample (value integer)")
+        connection.execute("insert into sample values (1)")
+        connection.commit()
+    with closing(sqlite3.connect(path)) as reader:
+        assert reader.execute("select value from sample").fetchall() == [(1,)]
+
+
+def test_state_transaction_sets_wal_only_when_asked(tmp_path: Path) -> None:
+    """The journal mode changes on request and stays the store's default otherwise."""
+    with schema.state_transaction(tmp_path / "wal.db", wal=True) as connection:
+        assert connection.execute("pragma journal_mode").fetchone() == ("wal",)
+    with schema.state_transaction(tmp_path / "plain.db") as connection:
+        assert connection.execute("pragma journal_mode").fetchone() == ("delete",)
+
+
+def test_an_uncertain_commit_error_survives_the_helpers_cleanup(tmp_path: Path) -> None:
+    """The block's own error leads: rollback happens behind it and its rows are gone."""
+    path = tmp_path / "state.db"
+    with schema.state_transaction(path) as connection:
+        connection.execute("create table sample (value integer)")
+    uncertain = CommitUncertainError("work/example", sqlite3.OperationalError("disk I/O error"))
+
+    def insert_then_raise() -> None:
+        with schema.state_transaction(path) as connection:
+            connection.execute("insert into sample values (1)")
+            raise uncertain
+
+    with pytest.raises(CommitUncertainError) as raised:
+        insert_then_raise()
+    assert raised.value is uncertain
+    with closing(sqlite3.connect(path)) as reader:
+        assert reader.execute("select value from sample").fetchall() == []

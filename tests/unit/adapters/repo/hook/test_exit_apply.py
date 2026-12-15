@@ -16,6 +16,7 @@ from filelock import Timeout
 import ethos.adapters.repo.config_effects as config_effects
 import ethos.adapters.repo.hook.exit as repository_exit
 import ethos.adapters.repo.runtime.retirement as retirement
+import ethos.adapters.store.state.schema as state_schema
 from ethos.adapters.repo.config_effects import config_values
 from ethos.adapters.repo.hook.activation import install_hook_launchers
 from ethos.adapters.repo.hook.exit_plan import exit_preview
@@ -262,7 +263,7 @@ def test_a_busy_fence_is_a_gap(
         lock = _BusyLock(common / "ethos/runtime-selection.lock")
         monkeypatch.setattr(repository_exit, "runtime_selection_lock", lambda _common: lock)
     else:
-        monkeypatch.setattr(repository_exit, "seconds", lambda _kind: 0.05)
+        monkeypatch.setattr(state_schema, "seconds", lambda _kind: 0.05)
         holder.execute("begin immediate")
     try:
         result = apply_exit(repo)

@@ -1,10 +1,7 @@
 """What a failure's own facts say about its verdict: an unconfirmed write, or a block."""
 
-import sqlite3
-
 import pytest
 
-from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.contracts.outcome import Outcome
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import error_verdict
@@ -20,21 +17,31 @@ from ethos.contracts.outcome import refuse
         (("lease_commit_uncertain:work/example",), "unknown"),
         (("lease_commit_uncertain",), "unknown"),
         (("work_lane_lease_unknown:work/example",), "unknown"),
-        (("lease_commit_uncertain:work/example", "lane_start_ref_cleanup_failed"), "block"),
+        (("lease_commit_uncertain:work/example", "lane_start_ref_cleanup_failed"), "unknown"),
     ],
 )
-def test_a_refusal_reads_unknown_only_when_every_gap_is_unconfirmed(
-    gaps: tuple[str, ...], verdict: str
-):
-    """One confirmed gap makes the refusal a block, however many unconfirmed gaps it carries."""
+def test_any_unconfirmed_gap_keeps_the_refusal_unknown(gaps: tuple[str, ...], verdict: str):
+    """One unconfirmed write makes the effect's fate unread, whatever else the error names."""
     assert error_verdict(refusal(*gaps)) == verdict
 
 
-def test_an_unconfirmed_commit_error_reads_unknown_from_its_own_message():
-    """The store's own unconfirmed-commit error is unknown without being an `OutcomeError`."""
-    error = CommitUncertainError("work/example", sqlite3.OperationalError("disk I/O error"))
+@pytest.mark.parametrize(
+    "error",
+    [
+        OSError("a path no result prints"),
+        RuntimeError("some prose"),
+        RuntimeError(""),
+        ValueError("lane_start_failed;lane_start_base_commit_untrusted"),
+    ],
+)
+def test_an_error_without_an_unconfirmed_gap_reads_block(error: BaseException):
+    """A plain error blocks: only a registered unconfirmed write may read unknown."""
+    assert error_verdict(error) == "block"
 
-    assert error_verdict(error) == "unknown"
+
+def test_an_unconfirmed_commit_message_reads_unknown_outside_an_outcome_error():
+    """The store's own error is a `RuntimeError` whose message is the registered code."""
+    assert error_verdict(RuntimeError("lease_commit_uncertain:work/example")) == "unknown"
 
 
 def test_a_declared_block_whose_gaps_are_unconfirmed_still_reads_unknown():
@@ -52,10 +59,20 @@ def test_a_declared_unknown_stays_unknown_beside_a_confirmed_gap():
 
 
 def test_a_declared_unknown_keeps_its_cause_chained():
-    """`refuse` records the cause it is given, and the verdict still reads from the gaps."""
-    cause = sqlite3.OperationalError("disk I/O error")
+    """`refuse` keeps the verdict it is given, which a confirmed gap alone would not give."""
+    cause = RuntimeError("the failed apply")
     with pytest.raises(OutcomeError) as raised:
-        refuse("lease_commit_uncertain:work/example", cause=cause, verdict="unknown")
+        refuse("lane_start_failed", cause=cause, verdict="unknown")
 
-    assert error_verdict(raised.value) == "unknown"
+    assert raised.value.outcome.verdict == "unknown"
     assert raised.value.__cause__ is cause
+    assert error_verdict(raised.value) == "unknown"
+
+
+def test_a_declared_unknown_without_a_cause_still_declares_it():
+    """The cause is optional, and its absence does not change the declared verdict."""
+    with pytest.raises(OutcomeError) as raised:
+        refuse("lane_start_failed", verdict="unknown")
+
+    assert raised.value.outcome.verdict == "unknown"
+    assert raised.value.__cause__ is None

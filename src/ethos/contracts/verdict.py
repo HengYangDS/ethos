@@ -97,6 +97,17 @@ def require_closed_verdict(
         raise ValueError("pass_with_warnings" if warnings else "pass_with_required_gaps")
 
 
+def unconfirmed_gap(gap: str) -> bool:
+    """Say whether one gap names a Lease write whose commit cannot be confirmed.
+
+    Both forms of the code mean the same outcome: with the lane as its detail
+    (`lease_commit_uncertain:<lane>`) and bare, as a caller that kept only the code.
+    """
+    return gap.startswith(("work_lane_lease_unknown:", "lease_commit_uncertain:")) or (
+        gap == "lease_commit_uncertain"
+    )
+
+
 def lease_verdict(gaps: list[str] | tuple[str, ...]) -> Verdict:
     """Pass without gaps; stay unknown when every gap is an unknown outcome; otherwise block.
 
@@ -105,11 +116,4 @@ def lease_verdict(gaps: list[str] | tuple[str, ...]) -> Verdict:
     """
     if not gaps:
         return "pass"
-    # Both forms of the commit-uncertain code mean the same outcome: with the lane as its
-    # detail (`lease_commit_uncertain:<lane>`) and bare, as a caller that kept only the code.
-    prefixes = ("work_lane_lease_unknown:", "lease_commit_uncertain:")
-    return (
-        "unknown"
-        if all(gap.startswith(prefixes) or gap == "lease_commit_uncertain" for gap in gaps)
-        else "block"
-    )
+    return "unknown" if all(unconfirmed_gap(gap) for gap in gaps) else "block"

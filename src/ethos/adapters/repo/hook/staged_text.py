@@ -37,14 +37,7 @@ def check_staged_text(root: Path, *, index_env: Mapping[str, str] | None = None)
     if not staged:
         return
     canonical = canonical_text_paths(staged, governing_policy(root))
-    # A reporting obligation is the audit's to name; the hook refuses only an armed one.
-    markers = paradigm.armed(PACKAGE_DOCSTRING)
-    judged = []
-    for path in sorted(set(staged) - paradigm_received_paths(root, staged)):
-        markdown = path.endswith(".md")
-        marker = markers and path.rpartition("/")[2] == PACKAGE_MARKER
-        if markdown or marker or path in canonical:
-            judged.append((path, markdown, marker))
+    judged = _judged_staged(root, staged, canonical)
     blobs = index_blob_contents(
         root, [entries[path] for path, _markdown, _marker in judged], index_env
     )
@@ -58,6 +51,24 @@ def check_staged_text(root: Path, *, index_env: Mapping[str, str] | None = None)
             raise RuntimeError(message) from error
         if gap := _layout_gap(path, text, markdown=markdown, marker=marker):
             raise RuntimeError(gap)
+
+
+def _judged_staged(
+    root: Path, staged: tuple[str, ...], canonical: frozenset[str]
+) -> list[tuple[str, bool, bool]]:
+    """Each staged path a rule judges, with the two facts the judgment needs.
+
+    A reporting obligation is the audit's to name; the hook refuses only an armed one.
+    """
+    paradigm = load_repository_paradigm()
+    markers = paradigm.armed(PACKAGE_DOCSTRING)
+    judged = []
+    for path in sorted(set(staged) - paradigm_received_paths(root, staged)):
+        markdown = path.endswith(".md")
+        marker = markers and path.rpartition("/")[2] == PACKAGE_MARKER
+        if markdown or marker or path in canonical:
+            judged.append((path, markdown, marker))
+    return judged
 
 
 def _layout_gap(path: str, text: str, *, markdown: bool, marker: bool) -> str:

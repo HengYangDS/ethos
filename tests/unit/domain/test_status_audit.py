@@ -59,7 +59,7 @@ def test_product_source_audit_does_not_observe_local_hook_runtime(
 def test_product_audit_forwards_the_tracked_markdown_listing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The audit hands on exactly the Markdown pages Git lists, and no hook-runtime answer."""
+    """The audit hands on the Markdown pages Git lists and exactly the answers it computes."""
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(repo, "docs/architecture/kernel-model.md", "# Kernel model\n", "page")
     received: dict[str, object] = {}
@@ -73,7 +73,16 @@ def test_product_audit_forwards_the_tracked_markdown_listing(
 
     assert report == {"verdict": "pass", "required_gaps": []}
     assert received["tracked_documents"] == tuple(git_files(repo, "*.md"))
-    assert "write_admission_gaps" not in received
+    # The forwarded set is the seam: an answer gained or lost here changes what the audit sees.
+    assert set(received) == {
+        "openspec_mode",
+        "openspec_reporter",
+        "tracked_documents",
+        "openspec_shape",
+        "commit_policy_observer",
+        "retained_origins",
+        "openspec_skills",
+    }
 
 
 def _adopter(root: Path, *, registry: bool) -> Path:

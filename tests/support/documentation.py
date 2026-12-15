@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from tests.support.governed_repository import write_file
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -36,19 +37,16 @@ def over_ceiling_page(
 ) -> None:
     """Write one canonical reference page over the paradigm's ceiling; the caller commits it."""
     ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
-    page = root / relative
-    page.parent.mkdir(parents=True, exist_ok=True)
     text = documentation_fixture(subject, "reference", "canonical", title)
-    page.write_text(padded_to(text, ceiling + 1), encoding="utf-8")
+    write_file(root / relative, padded_to(text, ceiling + 1))
 
 
 def mark_generated(root: Path, relative: str) -> None:
     """Append one generated mark for `relative` to the worktree's top-level `.gitattributes`."""
     attributes = root / ".gitattributes"
-    attributes.write_text(
-        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
-        encoding="utf-8",
-    )
+    held = attributes.read_text(encoding="utf-8")
+    separator = "" if not held or held.endswith("\n") else "\n"
+    write_file(attributes, f"{held}{separator}{relative} linguist-generated\n")
 
 
 def decision_fixture(identity: str = "DR-0001", *, subject: str = "sample:decision") -> str:

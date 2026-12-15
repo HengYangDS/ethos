@@ -104,7 +104,6 @@ def product_audit(root: Path, *, openspec_mode: str = "shape") -> dict[str, obje
         openspec_mode=openspec_mode,
         openspec_reporter=reporter,
         tracked_documents=documents,
-        received_documents=bound_received_paths(root, documents),
         openspec_shape=openspec_shape_report(root),
         commit_policy_observer=commit_policy_report,
         retained_origins=observed_document_origins(root),

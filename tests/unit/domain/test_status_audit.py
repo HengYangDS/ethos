@@ -10,7 +10,6 @@ from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
-from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_paradigm_toolchain
@@ -21,39 +20,35 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_product_audit_forwards_the_tracked_documents_and_their_marks(
+def test_product_source_audit_does_not_observe_local_hook_runtime(
     monkeypatch, tmp_path: Path
 ) -> None:
-    """The product audit hands over the tracked list and the marks a real worktree reads.
+    """Source correctness is independent of local mutation-runtime activation."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    profile = root / ".ethos/profile.toml"
+    profile.parent.mkdir()
+    profile.write_text("", encoding="utf-8")
+    tracked = ["README.md", "docs/architecture/kernel-model.md"]
+    received: dict[str, object] = {}
 
-    The root is a real repository, so the empty set in the first phase means "read, and no page
-    marked", not "no marks could be read"; the second phase marks one page and the same call
-    returns it, which no unreadable repository could produce.
-    """
-    repo = init_git_repo(tmp_path / "repo")
-    # Both are new files: the fixture repository's base commit already holds README.md, and
-    # rewriting it unchanged would leave `git commit` with nothing to record.
-    tracked = ("docs/architecture/kernel-model.md", "docs/guide.md")
-    commit_fixture_file(repo, tracked[0], "# Kernel model\n", "page")
-    commit_fixture_file(repo, tracked[1], "# Guide\n", "guide")
-    seen: dict[str, object] = {}
-
-    monkeypatch.setattr(status, "git_files", lambda _root, _pattern: list(tracked))
+    monkeypatch.setattr(
+        status,
+        "hook_runtime_binding",
+        lambda _root: (_ for _ in ()).throw(AssertionError("hook runtime must not be observed")),
+        raising=False,
+    )
+    monkeypatch.setattr(status, "git_files", lambda _root, _pattern: tracked)
 
     def repository_audit(_root: Path, **kwargs: object) -> dict[str, object]:
-        seen.update(kwargs)
+        received.update(kwargs)
         return {"verdict": "block"}
 
     monkeypatch.setattr(status.repository_audit_module, "repository_audit", repository_audit)
 
-    assert status.product_audit(repo) == {"verdict": "block"}
-    assert seen["tracked_documents"] == tracked
-    assert seen["received_documents"] == frozenset()
-    assert "write_admission_gaps" not in seen
-
-    commit_fixture_file(repo, ".gitattributes", "docs/guide.md linguist-generated\n", "rule")
-    assert status.product_audit(repo) == {"verdict": "block"}
-    assert seen["received_documents"] == {"docs/guide.md"}
+    assert status.product_audit(root) == {"verdict": "block"}
+    assert "write_admission_gaps" not in received
+    assert received["tracked_documents"] == tuple(tracked)
 
 
 def _adopter(root: Path, *, registry: bool) -> Path:
@@ -229,53 +224,37 @@ def test_common_audit_cannot_omit_documentation_identity(tmp_path: Path) -> None
     assert "docs_decision_name_invalid:docs/rulings/choice.md" in report["required_gaps"]
 
 
-def _isolate_audit(monkeypatch: pytest.MonkeyPatch, captured: dict[str, object]) -> None:
-    """Bind the composition to passed inputs, so only the marks' reading is under test."""
-
-    def governance(_root: Path, **kwargs: object) -> dict[str, object]:
-        captured.update(kwargs)
-        return {"verdict": "pass"}
-
-    monkeypatch.setattr(status.repository_audit_module, "governance_audit", governance)
-    monkeypatch.setattr(status, "openspec_profile_enabled", lambda _root: False)
-    monkeypatch.setattr(status, "tracked_paths", lambda _root: ())
-    monkeypatch.setattr(status, "git_files", lambda _root, _pattern: ["big.md"])
-    monkeypatch.setattr(
-        status,
-        "paradigm_inputs",
-        lambda _root, _tracked: status.ParadigmInputs(frozenset(), None, None),
-    )
-
-
-def test_common_audit_keeps_its_reports_when_the_bound_reader_refuses(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A refusing Git read leaves the ceiling applied, not the whole report lost."""
-    repo = init_git_repo(tmp_path / "repo")
-    captured: dict[str, object] = {}
-    _isolate_audit(monkeypatch, captured)
-    asked: list[tuple[str, ...]] = []
-
-    def refusing(_root: Path, paths: tuple[str, ...]):
-        asked.append(paths)
-        refusing_git()
-
-    monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing)
-    assert status.audit_for_root(repo) == {"verdict": "pass"}
-    assert asked == [("big.md",)]
-    assert captured["received_documents"] == frozenset()
-    assert captured["tracked_documents"] == ("big.md",)
-
-
-def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: Path) -> None:
-    """The worktree's mark lifts exactly the page's length gap and adds no other."""
-    repo = _adopter(tmp_path / "bounded-docs", registry=False)
+def _over_length_page(repo: Path) -> str:
+    """Write one registered page over the paradigm's ceiling, commit it, and name its path."""
     page = repo / "docs/reference/page.md"
     page.parent.mkdir(parents=True)
     text = documentation_fixture("sample:page", "reference", "canonical", "Page")
     text += "".join(f"\nLine {number}.\n" for number in range(1001))
     page.write_text(text, encoding="utf-8")
     commit_fixture(repo, "docs: add a long reference page")
+    return "docs/reference/page.md"
+
+
+def test_common_audit_keeps_the_ceiling_applied_when_the_mark_read_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refusing mark read leaves the ceiling applied, not the whole report lost."""
+    repo = _adopter(tmp_path / "bounded-docs", registry=False)
+    relative = _over_length_page(repo)
+
+    monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing_git)
+    report = status.audit_for_root(repo)
+    docs = report["docs"]
+    assert isinstance(docs, dict)
+    gaps = docs["required_gaps"]
+    assert isinstance(gaps, list)
+    assert any(str(gap).startswith(f"docs_length_exceeded:{relative}:") for gap in gaps)
+
+
+def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: Path) -> None:
+    """The worktree's mark lifts exactly the page's length gap and adds no other."""
+    repo = _adopter(tmp_path / "bounded-docs", registry=False)
+    relative = _over_length_page(repo)
 
     unmarked_report = status.audit_for_root(repo)
     unmarked_top = unmarked_report["required_gaps"]
@@ -285,13 +264,13 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     unmarked = unmarked_docs["required_gaps"]
     assert isinstance(unmarked, list)
     length_gap = next(
-        gap for gap in unmarked if gap.startswith("docs_length_exceeded:docs/reference/page.md:")
+        gap for gap in unmarked if gap.startswith(f"docs_length_exceeded:{relative}:")
     )
     assert length_gap in unmarked_top
 
     attributes = repo / ".gitattributes"
     attributes.write_text(
-        attributes.read_text(encoding="utf-8") + "docs/reference/page.md linguist-generated\n",
+        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
         encoding="utf-8",
     )
     commit_fixture(repo, "docs: mark the reference page generated")

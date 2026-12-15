@@ -73,7 +73,8 @@
   before and after, in the design. The `git-unavailable` case is kept: it reaches the fallback,
   measured. Verify: the four touched unit test files and
   `tests/architecture/test_pytest_configuration.py` pass under `.config/checks/pytest/pytest.toml`,
-  and ruff check and format pass under `.config/checks/ruff/ruff.toml`.
+  and ruff check and format pass under `.config/checks/ruff/ruff.toml`. The schemas-provider
+  bindings this task added are removed in 8.1.
 
 ## 7. The third review of the same range
 
@@ -85,4 +86,23 @@
   test reads marks from a real repository and shows both the unmarked and the marked answer; and
   the rendering test asserts the absence of a carriage return, where the LF choice is observable.
   Verify: the seven touched test files pass under `.config/checks/pytest/pytest.toml`, and ruff
-  check and format pass under `.config/checks/ruff/ruff.toml`.
+  check and format pass under `.config/checks/ruff/ruff.toml`. The required parameters and the
+  router, audit and session bindings this task added are removed in 8.1, which keeps the carried
+  answer where it is observable.
+
+## 8. The fourth review of the same range
+
+- [x] 8.1 Answer the twenty-five findings of the model review `6903eb095..47a5bf175`. The schema
+  provider's page-set and mark bindings, `schema_validation_report`'s required parameters,
+  `repository_audit`'s marks parameter and the session's two reads are removed: the review measured
+  that the schema instance validates shape only, so none of them could change a verdict, while they
+  turned a refused observation into an empty page set and gave `provider.schemas` a Git refusal it
+  did not have; decision 5 now states what decides the ceiling. `provider.schemas` names
+  `pyproject.toml`, which the docs report it composes reads. `resolved_root_bound` loses its unused
+  root parameter, so its docstring no longer claims the command's worktree-top lift. The carrier
+  test's exact effective-ini assertion is restored in the repository-hygiene test, and the
+  marked-versus-unmarked gap comparison, the derived ceiling, the real fail-closed audit case,
+  `check=False` with the child's stderr, `alter_sys=True`, and the marked non-Markdown and untracked
+  negative controls strengthen the remaining tests. Verify: the twelve touched test files pass
+  under `.config/checks/pytest/pytest.toml`, and ruff check and format pass under
+  `.config/checks/ruff/ruff.toml`.

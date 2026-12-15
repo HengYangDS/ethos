@@ -164,7 +164,7 @@ def _run_inprocess(*args: str, cwd: Path | None = None) -> subprocess.CompletedP
         redirect_stdout(stdout),
         redirect_stderr(stderr),
         invocation_scope(),
-        resolved_root_bound(None),
+        resolved_root_bound(),
     ):
         try:
             run_application(list(args))

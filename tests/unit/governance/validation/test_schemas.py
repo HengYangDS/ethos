@@ -8,8 +8,6 @@ import pytest
 from pydantic import ValidationError
 
 from ethos.adapters.repo.content.observation import observed_document_origins
-from ethos.adapters.repo.git import git_files
-from ethos.adapters.repo.git_attributes import bound_received_paths
 from ethos.contracts.gates import Gate
 from ethos.contracts.gates import NativeOutput
 from ethos.repository.audit import REQUIRED_SCHEMAS
@@ -38,13 +36,7 @@ def test_schema_loader_uses_active_product_checkout_not_adopter_schema(tmp_path)
 
 
 def test_schema_validation_report_covers_all_ethos_schemas() -> None:
-    tracked = tuple(git_files(ROOT, "*.md"))
-    report = schema_validation_report(
-        ROOT,
-        tracked_documents=tracked,
-        received_documents=bound_received_paths(ROOT, tracked),
-        retained_origins=observed_document_origins(ROOT),
-    )
+    report = schema_validation_report(ROOT, retained_origins=observed_document_origins(ROOT))
 
     assert report["verdict"] == "pass"
     assert "ok" not in report
@@ -95,9 +87,7 @@ def test_schema_reports_keep_native_ownership_across_adopter_shapes(tmp_path, co
             "---\nsubject: docs:governance\nrole: reference\nstate: canonical\n"
             "relations: {}\n---\n# Governance Docs\n"
         )
-    report = schema_validation_report(
-        tmp_path, tracked_documents=None, received_documents=frozenset()
-    )
+    report = schema_validation_report(tmp_path)
     assert report["mode"] == "product"
     assert "ok" not in report
     assert report["verdict"] == "pass"
@@ -269,9 +259,7 @@ def test_schema_report_rejects_malformed_live_skill_inputs(tmp_path, scope) -> N
             path.write_text(text)
         expected = ("live-skill-package-manifests",)
     (tmp_path / "docs").mkdir()
-    report = schema_validation_report(
-        tmp_path, tracked_documents=None, received_documents=frozenset()
-    )
+    report = schema_validation_report(tmp_path)
     assert report["verdict"] == "block"
     for name in expected:
         assert report["instances"][name]["verdict"] == "block"

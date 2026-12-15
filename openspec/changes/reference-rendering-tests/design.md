@@ -31,27 +31,27 @@ earlier test declared other commands.
    guard anyway, because other callers always ask it and a caller that forgot the condition would
    otherwise mark a page in a subdirectory. Measured by mutation: the gate itself is not
    observable through the report, since either guard alone leaves a nested page unmarked.
-5. **One page gets one answer about the ceiling from every reader.** The docs report that the
-   schema instance validates now receives the same bound marks as the status report and the
-   docs-registry gate, so a page the worktree marks generated is exempted everywhere. The marks are
+5. **One page gets one answer about the ceiling from every reader that judges the ceiling.** The
+   docs report that decides the ceiling receives the same bound marks wherever it is composed for a
+   verdict: `docs_registry_report` at `provider.docs-registry` and the docs section of
+   `governance_audit`, which `status` feeds from one `bound_received_paths` call. The marks are
    passed in, never derived inside the report: `health.py` sits in `repository` and the marks are
-   read in `adapters`, and a `repository → adapters` import would close a cycle. The router that
-   binds them is the one that already binds `retained_origins` (`_provider_report`), and
+   read in `adapters`, and a `repository → adapters` import would close a cycle.
    `bound_received_paths` defaults to the tracked Markdown pages, so "which pages a mark can
-   exempt" is answered once. Because the marks now decide the gate's answer, `provider.schemas`
-   declares `.gitattributes` among its inputs, as the other document-reading providers do; a
-   change to the rule alone re-keys the gate. What an author sees changes for exactly one page:
-   before, a page over the ceiling was reported as
+   exempt" is answered once. `provider.schemas` is not one of those readers: it validates each
+   instance's shape against its schema, and the docs-registry schema accepts any gap strings and
+   any verdict, so the ceiling cannot reach its answer. It therefore takes neither the page set nor
+   the marks; an earlier round of this Change bound them there, and the fourth review measured that
+   the bindings changed no verdict while adding Git reads and a refusal to a gate that does not
+   need Git, so they are removed and the docstrings say what that gate decides. What an author sees
+   changes for exactly one page: before, a page over the ceiling was reported as
    `docs_length_exceeded:<path>:<count>><ceiling>` and blocked even when marked; after, a page the
    worktree marks `linguist-generated` or `linguist-vendored` is judged on every other docs
    obligation and the authored-length ceiling does not bound it. Every unmarked page keeps the
-   ceiling. The two inputs the report judges with — the page set and its marks — are required
-   parameters of `schema_validation_report`, not defaults, so a reader that omits them fails at the
-   call instead of quietly judging a page the others exempt; `repository_audit` threads its own
-   tracked list in, the router binds both names it declares, and `tools/ci/sessions.py:schemas()`
-   reads the same two answers from the same owners. The docs report inside `instances` receives
-   that page set, so a tracked page outside the registry is judged by the audit and by this
-   instance alike.
+   ceiling. The mark is the tree's own declaration and matches by glob, so one line such as
+   `docs/** linguist-generated` exempts every registered page from the ceiling, hand-authored ones
+   included; that is the tree declaring it, every other docs check still applies, and tracked
+   Markdown outside the registry stays bounded.
 
 ## Risks / Trade-offs
 
@@ -61,26 +61,22 @@ earlier test declared other commands.
   registration is a dict-keyed registration, and the test suite passed with it in place; if a future
   change makes registration non-idempotent, this test fails loudly rather than silently.
 - The repo-wide audit test asserts what the product audit forwards, not that it withholds a key →
-  it keeps `tracked_documents`, adds `received_documents`, and keeps the assertion that no
-  `write_admission_gaps` key is passed, which is a property of the captured call. The raising guard
-  it used to install for `hook_runtime_binding` is not restored: `status` does not import that name
-  (the callers are `inspection.py` and `land/closeout.py`), so the old guard patched an attribute
-  the module never reads and could not fail either way. What that guard meant to pin — source
+  it keeps `tracked_documents` and the assertion that no `write_admission_gaps` key is passed, and
+  the raising guard for `hook_runtime_binding` is restored as the base tree had it: `status` does
+  not import that name, so the guard cannot fail, and the property it meant to pin — source
   correctness is independent of local mutation-runtime activation — is held by the module's
-  imports, which this Change does not change.
-- The command reference's tests do not pin this repository's pytest carrier `pythonpath` → the
-  ruling of 2026-11-14 (recorded in `defects/pytest-carrier-pythonpath-ruling-undocumented.md`)
-  makes a carrier outside the root declare none, and `configuration-reference-gaps` plans to drop
-  this one, so the exact list cannot be pinned. Three properties replace it: every entry the
-  carrier still declares resolves inside this checkout; a run imports this tree's `src` copy
-  whichever route put it on `sys.path`; and a carrier that declares any entry declares the source
-  root, which fails on a foreign tree today and holds trivially once the key is gone.
+  imports. The marks `status` reads are measured where they decide something: the real audit test
+  compares the unmarked and marked gap lists, and a refusing mark read leaves the ceiling applied.
+- The pytest carrier's exact `pythonpath` list is pinned where it was pinned before: the
+  repository-hygiene test asserts the running session's effective ini value, so a missing,
+  reordered or overridden list fails. The second test added here checks the other half — a run
+  imports this tree's `src` copy whichever route put it on `sys.path` — so a later change that
+  drops the key under the ruling of 2026-11-14 keeps that property and has one assertion, not two,
+  to adjust.
 - The page-commit assertion reads `git show HEAD:<page>` with `check=False` → an untracked
   page makes the read fail rather than answer, so the captured read is what lets both
   not-committed shapes report its message instead of a traceback.
-- Three stub tests of the status audit are gone rather than rewritten → two asserted a captured
-  stub's arguments, and their claims live where they are observable: the bound reader's own unit
-  tests say no mark is read below the top, and the length-exemption test measures the gap
-  difference through `audit_for_root`, as the docs-registry pair proves the same gate at both
-  levels. The third stub test is kept: no end-to-end route can make the bound read refuse, so it
-  is the only way to observe the fallback.
+- The status audit's fail-closed case is measured on the real report rather than a double → it
+  builds an over-ceiling registered page, patches the mark read to refuse, and asserts the real
+  `audit_for_root` still carries the `docs_length_exceeded:` gap: a failed read leaves every name
+  judged, which a double could only restate.

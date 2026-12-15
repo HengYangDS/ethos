@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from ethos.application.docs_registry import docs_registry_report
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.domain.status import audit_for_root
 from ethos.repository.design.integrity import design_integrity_report
 from ethos.repository.design.integrity import front_matter_ok
@@ -607,10 +608,14 @@ def test_only_a_committed_mark_lifts_the_ceiling_from_a_docs_page(
     """The mark the authored selection reads lifts the ceiling, from a registered page only."""
     root = init_git_repo(tmp_path / "repo")
     write_file(root / attributes, f"{page} linguist-vendored\n")
-    front = "---\nsubject: sample:vendored\nrole: reference\nstate: canonical\nrelations: {}\n---\n"
-    write_file(root / page, front + "# Vendored\n" + "line\n" * 600)
+    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
+    text = documentation_fixture("sample:vendored", "reference", "canonical", "Vendored")
+    text += "".join(f"\nLine {number}.\n" for number in range(ceiling + 1))
+    write_file(root / page, text)
     commit_fixture(root, "vendored page")
-    gaps = [f"docs_length_exceeded:{page}:607>500"] if bounded else []
+    nonblank = sum(bool(line.strip()) for line in text.splitlines())
+    assert nonblank > ceiling
+    gaps = [f"docs_length_exceeded:{page}:{nonblank}>{ceiling}"] if bounded else []
     status = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
 
     assert docs_registry_report(root)["required_gaps"] == gaps

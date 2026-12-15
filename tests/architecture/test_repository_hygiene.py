@@ -49,10 +49,11 @@ def _session_calls(source: str, name: str) -> list[list[str]]:
     pytest.fail(f"tools/ci/sessions.py declares no session named {name}")
 
 
-def test_repository_hygiene_is_one_python_nox_owner() -> None:
+def test_repository_hygiene_is_one_python_nox_owner(pytestconfig: pytest.Config) -> None:
     policy = (ROOT / ".config/checks/repository-hygiene/policy.toml").read_text(encoding="utf-8")
     sessions = (ROOT / "tools/ci/sessions.py").read_text(encoding="utf-8")
 
+    assert [path.resolve() for path in pytestconfig.getini("pythonpath")] == [ROOT, ROOT / "src"]
     assert ["check", "--ignore-noqa"] in _session_calls(sessions, "lint")
     assert "root_host_residue = [" in policy
     assert '".DS_Store"' in policy

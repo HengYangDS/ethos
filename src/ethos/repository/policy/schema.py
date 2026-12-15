@@ -50,19 +50,15 @@ def load_schema(name: str, *, root: Path | None = None) -> dict[str, Any]:
 
 
 def schema_validation_report(
-    root: Path | None = None,
-    *,
-    tracked_documents: tuple[str, ...] | None,
-    received_documents: frozenset[str],
-    retained_origins: DocumentOrigins | None = None,
+    root: Path | None = None, *, retained_origins: DocumentOrigins | None = None
 ) -> SchemaValidationReport:
     """Validate the product schemas and the instances this tree declares.
 
-    The docs page set and its bound marks are required, not defaulted: the docs report inside
-    `instances` must judge the same pages as the audit and the docs-registry gate, and a reader
-    that could omit either would judge the ceiling of a page the others exempt — the divergence
-    this seam exists to remove. A caller below the repository top passes `None` for the page set,
-    which is that report's own answer for "no tracked list"; it is not the empty set.
+    Each instance is judged by its shape, not by its own verdict: the docs-registry instance
+    confirms that the docs report carries the declared fields, so a page over its length ceiling
+    still produces a well-formed report here. The ceiling and the page set that the mark changes
+    are decided by the readers of the report itself, `provider.docs-registry` and the governance
+    audit; this report is not one of them.
     """
     repo = root or Path.cwd()
     gaps: list[str] = []
@@ -77,12 +73,7 @@ def schema_validation_report(
             schemas[path.name] = {"verdict": "block", "error": str(exc)}
         else:
             schemas[path.name] = {"verdict": "pass", "title": schema.get("title", "")}
-    instances = _instance_validation_report(
-        repo,
-        tracked_documents=tracked_documents,
-        retained_origins=retained_origins,
-        received_documents=received_documents,
-    )
+    instances = _instance_validation_report(repo, retained_origins=retained_origins)
     for name, instance in instances.items():
         if report_verdict(instance) != "pass":
             gaps.extend(
@@ -133,22 +124,13 @@ def _bundle_node(value: Any, *, root: Path, seen: frozenset[str]) -> Any:
 
 
 def _instance_validation_report(
-    root: Path,
-    *,
-    tracked_documents: tuple[str, ...] | None,
-    retained_origins: DocumentOrigins | None = None,
-    received_documents: frozenset[str] = frozenset(),
+    root: Path, *, retained_origins: DocumentOrigins | None = None
 ) -> dict[str, SchemaInstanceValidation]:
-    # The docs report here is the same report `governance_audit` composes, so it is given the
-    # same page set and the same marks: without the set, a tracked page outside the registry is
-    # judged by the audit and skipped here, and the two readers disagree about one tree.
+    # The docs report is validated as an instance of its schema: this reader answers whether the
+    # report is well formed, while the docs-registry gate and the governance audit answer what
+    # it says.
     instances: dict[str, SchemaInstanceValidation] = {}
-    docs = docs_health_report(
-        root,
-        tracked_documents=tracked_documents,
-        retained_origins=retained_origins,
-        received_paths=received_documents,
-    )
+    docs = docs_health_report(root, retained_origins=retained_origins)
     instances["docs-registry"] = validate_schema_instance(
         "docs-registry.schema.json",
         docs,

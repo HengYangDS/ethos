@@ -30,17 +30,26 @@
 
 - [x] 4.1 The lane's architecture gates and the affected test files pass on the committed head.
 - [x] 4.2 One independent review of the whole Change; its findings are answered in code or here.
-      Evidence: reviews `7157f41fa..5f8652bc5` (9 comments), `5f8652bc5..b664f9e37` (6 comments)
-      and `b664f9e37..b6f267090` (2 comments), each triaged; the first answered in `4e3a9eca8`,
-      the second in `7a6305047`, the third in D3's contract sentence and the refusal test.
-- [ ] 4.3 The Change is archived by `ethos lane archive-change`.
+      Evidence: reviews `7157f41fa..5f8652bc5` (9 comments), `5f8652bc5..b664f9e37` (6 comments),
+      `b664f9e37..b6f267090` (2 comments) and `222309784..7c736f28e` (0 comments), each triaged;
+      the first answered in `4e3a9eca8`, the second in `7a6305047`, the third in D3's contract
+      sentence and the refusal test, and the fourth in `7c736f28e`.
 
-## 5. Proof and landing
+## Workflow follow-up
 
-- [ ] 5.1 A full precheck passes on the pre-archive tree, then an incremental precheck on the
-      archived head.
-- [ ] 5.2 A full proof passes on the archived head under one host ticket.
-- [ ] 5.3 `ethos land` moves `candidate/dev`, the closeout moves `dev`, `mise run bootstrap` and
-      `ethos hook install` run on the accepted root, and the lane retires.
-- [ ] 5.4 The generated page's Change is refreshed onto the new `dev` and lands under the runtime
-      that now carries this rule.
+Everything below belongs after this archive, so no checkbox holds it: the archived head is the one
+proven and landed, and the landing head is named in the reply.
+
+- The full precheck passed on the pre-archive tree `ebe685be` (7748 passed, 1 skipped in 1922.26s,
+  0 findings, 2026-12-16 06:38:39) and the review chain covers through `7c736f28e`. This commit
+  changes `tasks.md`, so the precheck runs again on the tree the archive takes, and
+  `ethos lane archive-change` archives the Change.
+- An incremental precheck on the archived tree (`PRECHECK_SINCE` naming the passed pre-archive
+  precheck), then the full proof in one host ticket (`ethos host run --wait 14400`, START and DONE
+  lines to the keeper) at the archived head.
+- `ethos land` moves `candidate/dev`, the closeout moves `dev`, `mise run bootstrap` and
+  `ethos hook install` rebind the accepted root, and `ethos status` reads clean; the lane retires
+  after that.
+- The generated page's Change (`work/20261213-docs-reference-projection`, at `40fb63be6`) is
+  refreshed onto the new `dev`, proved at its archived head and landed under the runtime that now
+  carries this rule. No forge publication (D-156).

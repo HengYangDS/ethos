@@ -359,7 +359,7 @@ def start_work_lane(
         )
         hook_runtime = install_hook_launchers(target)
     except (OSError, RuntimeError, ValueError) as error:
-        return _failed_start(
+        failed = _failed_start(
             repo,
             error,
             policy=policy,
@@ -373,6 +373,11 @@ def start_work_lane(
             worktree_created=worktree_created,
             apply_action=apply_action,
         )
+        if failed is None:
+            # A programming defect keeps its original traceback: only a bare raise inside this
+            # clause preserves the frames from the raise site here.
+            raise
+        return failed
     return {
         "verdict": "pass",
         "state": "started",
@@ -406,8 +411,8 @@ def _failed_start(
     ref_created: bool,
     worktree_created: bool | None,
     apply_action: str,
-) -> dict[str, object]:
-    """Compensate a failed apply and report the refusal it names.
+) -> dict[str, object] | None:
+    """Compensate a failed apply and report the refusal it names, or None for a defect.
 
     A Lease commit whose outcome is unknown keeps the store's own code and reads `unknown`
     whatever its cleanup reports: a cleanup gap rides beside it, so the reader still learns the
@@ -415,7 +420,8 @@ def _failed_start(
     with it for a rerun to recognize. A `ValueError` is the contract's refusal channel and an
     `OSError` a runtime one: both compensate and block, and so does a `RuntimeError` that names a
     registered code. A `RuntimeError` with a prose message is a defect: its effects are
-    compensated, then it is raised rather than reported as a retryable refusal.
+    compensated, then it returns None and the caller re-raises it from its own `except` clause,
+    where a bare raise keeps the frames from the original raise site.
     """
     uncertain = isinstance(error, CommitUncertainError)
     refusal_named = (
@@ -435,7 +441,7 @@ def _failed_start(
         worktree_created=worktree_created,
     )
     if not refusal_named:
-        raise error
+        return None
     observed = observe_lease(state_database(repo), branch)
     # A refused apply must not name itself as its own recovery: an identity refusal names the
     # step that can succeed, and only a failure with no such step replays the apply.

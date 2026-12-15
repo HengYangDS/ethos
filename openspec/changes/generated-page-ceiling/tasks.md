@@ -15,7 +15,7 @@
 
 - [x] 2.1 `docs_registry_report`, `audit_for_root` and `ethos status` pass the tracked list and
       the marks from `bound_documents`. Done when the docs-registry report and the governance audit
-      give the same `required_gaps` for one tree.
+      judge the same page list and marks for one tree, so their length verdicts agree.
 - [x] 2.2 `src/ethos/contracts/gate-inputs.toml` names `.gitattributes` and `*/.gitattributes` for
       the registry, prose, Markdown-lint and configuration providers, and `pyproject.toml` for the
       schemas provider. Done when a test asserts both carriers for each of the four providers.

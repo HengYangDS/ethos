@@ -337,7 +337,15 @@ def test_no_stated_provider_opens_a_committed_file_outside_its_statement(provide
     assert input_key.opened_outside(ROOT, gate, run) == []
 
 
-@pytest.mark.parametrize("provider", ["provider.docs-registry", "provider.schemas"])
+@pytest.mark.parametrize(
+    "provider",
+    [
+        "provider.docs-registry",
+        "provider.markdown-lint",
+        "provider.prose",
+        "provider.schemas",
+    ],
+)
 def test_another_build_s_provider_key_states_every_committed_file_it_reads(
     provider: str,
 ) -> None:

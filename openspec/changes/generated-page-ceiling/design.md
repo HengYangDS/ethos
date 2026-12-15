@@ -47,14 +47,18 @@ in one call. The page list is what native Git lists under the root, at any direc
 worktree; the marks are read only at the repository top, where the bound read is right. Below it
 the caller gets the pages it always judged and no mark, so the ceiling stays applied. The
 registry gate, the governance audit and `ethos status` all take their lists from that one call, so
-they cannot answer differently. `None` has two sources — a root outside any worktree, and an
-`ls-files` Git refuses — and both readers hand it on unchanged: the docs report judges the pages it
-finds on disk then, and the governance audit takes that same answer rather than judging no page, so
-a refused listing cannot pass one reader where the other blocks. A root outside any worktree
-refuses at the commit policy before the docs section is composed (measured 2026-12-16), so the
-shared answer differs only on the refused-listing path. An earlier draft of this rule answered
-`None` below the top; that sent both readers to what they could discover on disk and dropped
-tracked pages outside the documentation root out of the judgement, so it is withdrawn.
+they cannot answer differently about the pages and the marks they judge. (The registry gate also
+validates command examples against a console, which the audit does not run; that check is not this
+rule's subject.) `None` has two sources — a root outside any worktree, and an `ls-files` Git
+refuses — and both readers hand it on unchanged: the docs report judges the pages it finds on disk
+then, and the governance audit takes that same answer rather than judging no page, so a refused
+listing cannot pass one reader where the other blocks. A root outside any worktree raises at the
+commit policy while its revision batch is unreadable (measured 2026-12-16), so the shared answer
+differs only on the refused-listing path; where the policy declaration itself is broken, that
+report returns and the docs section is composed with the same answer the registry gate gives. An
+earlier draft of this rule answered `None` below the top; that sent both readers to what they could
+discover on disk and dropped tracked pages outside the documentation root out of the judgement, so
+it is withdrawn.
 
 **D4. The statement names the mark's carriers.** The docs-registry input statement names
 `.gitattributes` and `*/.gitattributes`, and the prose, Markdown-lint and configuration providers
@@ -76,6 +80,11 @@ ceiling would loosen every authored page in the repository to admit one generate
   silently lifting or lowering a ceiling.
 - [A mark on a page outside the documentation root] → it lifts nothing: the bound set is
   intersected with the registry's pages, which live under the documentation root.
+- [`provider.product-audit` keeps its own conversion of a refused listing] → that gate takes its
+  own tracked list without the marks and reads a refused `ls-files` as no pages, so a broken index
+  yields a missing-owner gap instead of a pass. Fail-closed, and it never read the marks; this
+  repository's rules admit no such gate. Recorded rather than changed: the three readers D3 names
+  take their lists from the one read.
 
 ## Migration Plan
 

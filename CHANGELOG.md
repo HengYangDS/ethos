@@ -53,6 +53,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- A known-defect entry is added: a lane venv built by `uv sync` on Homebrew's framework Python is
+  refused by the full proof's `local-install-smoke` with
+  `hook_runtime_interpreter_source_unavailable`, after most of the proof has run; a venv built on a
+  relocatable interpreter avoids it.
 - A known-defect entry is added: a pytest session whose `--basetemp` lies inside the checkout ends
   as an `INTERNALERROR` about a crashed worker with `no tests ran`, because the guard in
   `tests/conftest.py` calls `pytest.exit` in every worker, so the refusal it wrote never reaches the

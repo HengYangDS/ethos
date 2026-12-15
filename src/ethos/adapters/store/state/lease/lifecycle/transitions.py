@@ -183,13 +183,7 @@ def acquire_or_recognize_lease(
             else acquire_lease_from_connection(connection, lease=lease)
         )
         recheck()
-        try:
-            connection.commit()
-        except sqlite3.Error as error:
-            # A failed commit leaves the transaction open, and `closing` rolls it back; nothing
-            # is known to have reached the file, but nothing is known to be missing either. The
-            # caller reports this as an outcome it does not know, not one the store refused.
-            raise CommitUncertainError(lease.lane_ref, error) from error
+        _commit_or_uncertain(connection, lease.lane_ref)
     return result, recognized
 
 

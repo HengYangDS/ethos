@@ -130,6 +130,39 @@ def test_a_published_archive_waits_for_its_proposal_retirement(
     assert (_compensate(lifecycle, archived)["state"], lifecycle.head) == ("compensated", source)
 
 
+def test_a_registered_refusal_raised_as_type_error_is_reported_not_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`commit_policy_invalid:must_be_table` arrives as `TypeError`; it is still a refusal."""
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    head = lifecycle.head
+    monkeypatch.setattr(
+        archive,
+        "load_commit_policy",
+        Mock(side_effect=TypeError("commit_policy_invalid:must_be_table")),
+    )
+
+    report = archive.archive_change(
+        root=lifecycle.worktree, change="fixture-change", expect_head=head
+    )
+
+    assert report["required_gaps"] == ["commit_policy_invalid:must_be_table"]
+    assert (report["state"], report["effect_state"]) == ("repair_required", "zero_effect")
+    assert lifecycle.head == head
+
+
+def test_an_unregistered_type_error_escapes_as_the_defect_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    monkeypatch.setattr(archive, "load_commit_policy", Mock(side_effect=TypeError("boom")))
+
+    with pytest.raises(TypeError, match="boom"):
+        archive.archive_change(
+            root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
+        )
+
+
 def test_an_interrupted_compensation_finishes_its_restore(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -142,6 +175,8 @@ def test_an_interrupted_compensation_finishes_its_restore(
         )
         stopped = _compensate(lifecycle, archived)
     assert (stopped["state"], stopped["effect_state"]) == ("repair_required", "committed")
+    # An operating-system failure is named under its registered code, not by its message.
+    assert stopped["required_gaps"] == ["archive_operation_io_failed"]
     assert stopped["next_action"] == (
         f"ethos lane archive-change --change fixture-change --expect-head {archived} "
         "--compensate --apply --json"

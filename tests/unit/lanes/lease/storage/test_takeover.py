@@ -9,6 +9,8 @@ from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.lifecycle_cases import CASE_TARGET as TARGET
+from tests.support.lifecycle_cases import assert_commit_uncertain_report
+from tests.support.lifecycle_cases import break_commit
 from tests.support.lifecycle_cases import case_takeover
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import operation_request
@@ -76,16 +78,26 @@ def test_public_lease_takeover_requires_accepted_authorization_and_is_idempotent
 
 
 @pytest.mark.parametrize(
-    ("accepted_count", "actor", "request_updates", "gap"),
+    ("accepted_count", "actor", "request_updates", "expected"),
     [
-        (0, TARGET, {}, "lease_takeover_authorization_unaccepted"),
-        (1, SOURCE, {}, "lease_holder_mismatch:work/example"),
-        (1, TARGET, {"generation": 2}, "lease_takeover_generation_drift"),
-        (1, TARGET, {"source_holder_ref": TARGET}, "lease_takeover_generation_drift"),
+        (0, TARGET, {}, ["lease_takeover_authorization_unaccepted"]),
+        (1, SOURCE, {}, ["lease_holder_mismatch:work/example"]),
+        (
+            1,
+            TARGET,
+            {"generation": 2},
+            ["lease_takeover_generation_drift", "lease_takeover_authorization_drift"],
+        ),
+        (
+            1,
+            TARGET,
+            {"source_holder_ref": TARGET},
+            ["lease_takeover_generation_drift", "lease_takeover_authorization_drift"],
+        ),
     ],
 )
 def test_public_lease_takeover_rejects_unaccepted_or_drifted_coordinates(
-    lease_context, monkeypatch, accepted_count, actor, request_updates, gap
+    lease_context, monkeypatch, accepted_count, actor, request_updates, expected
 ) -> None:
     root, database, acquired = lease_context
     request = case_takeover(acquired).model_copy(update=request_updates)
@@ -96,7 +108,16 @@ def test_public_lease_takeover_rejects_unaccepted_or_drifted_coordinates(
     report = lease_takeover.execute_lease_takeover(root=root, request=request)
 
     assert report["verdict"] == "block"
-    gaps = report["required_gaps"]
-    assert isinstance(gaps, list)
-    assert gap in gaps
+    assert report["required_gaps"] == expected
     assert lease_projection.observe_lease(database, "work/example").record() == acquired
+
+
+def test_a_takeover_whose_commit_fails_reads_unknown(lease_context, monkeypatch) -> None:
+    """A commit nobody can confirm is reported unknown, as reacquire reports the same error."""
+    root, _database, acquired = lease_context
+    request = case_takeover(acquired)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    record_attestations(root, (request.authorization,))
+    break_commit(monkeypatch)
+    report = lease_takeover.execute_lease_takeover(root=root, request=request)
+    assert_commit_uncertain_report(report)

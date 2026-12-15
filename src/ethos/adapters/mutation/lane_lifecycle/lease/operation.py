@@ -52,7 +52,10 @@ def execute_lease_operation(*, root: Path, request: LeaseOperationRequest) -> di
     if request.apply and verdict == "pass":
         lease, refusal, diagnostics = _applied_operation(repo, request)
         if refusal:
-            verdict, gaps = "block", refusal
+            # The applied gaps decide the verdict: a commit nobody can confirm reduces to
+            # `unknown` through `lease_verdict`, never to the block a store refusal earns.
+            gaps = refusal
+            verdict = lease_verdict(gaps)
     state = (
         operation[0]
         if operation is not None and request.apply and verdict == "pass"

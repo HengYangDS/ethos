@@ -13,6 +13,8 @@ from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import CASE_TARGET as TARGET
+from tests.support.lifecycle_cases import assert_commit_uncertain_report
+from tests.support.lifecycle_cases import break_commit
 from tests.support.lifecycle_cases import case_takeover
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import operation_request
@@ -186,3 +188,11 @@ def test_public_lease_operation_fails_closed_with_one_precise_reason(
     # second identity gap would leave the caller guessing which one the operation failed on.
     assert gaps == expected
     assert report["lease"] == {}
+
+
+def test_a_commit_that_fails_reads_unknown_not_blocked(lease_context, monkeypatch) -> None:
+    """A commit nobody can confirm reduces to an outcome unknown, never a refusal the store made."""
+    root, _database, acquired = lease_context
+    break_commit(monkeypatch)
+    report = lease_operation.execute_lease_operation(root=root, request=operation_request(acquired))
+    assert_commit_uncertain_report(report)

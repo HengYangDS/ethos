@@ -71,7 +71,10 @@ def execute_lease_takeover(*, root: Path, request: LeaseTakeoverRequest) -> dict
             binding=binding,
         )
         if refusal:
-            verdict, gaps = "block", refusal
+            # The applied gaps decide the verdict: a commit nobody can confirm reduces to
+            # `unknown` through `lease_verdict`, never to the block a store refusal earns.
+            gaps = refusal
+            verdict = lease_verdict(gaps)
     state = (
         "taken_over"
         if verdict == "pass" and request.apply

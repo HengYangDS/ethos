@@ -144,11 +144,13 @@ def test_landed_plan_binds_and_admits_exact_git_and_lease_facts(
         "target_lease_state": lease_state,
     }
     if lease_state != "missing":
+        # The lane's own session holds the Lease in both states: an expired Lease is still its
+        # recorded holder's to retire, so a fixture minted by anyone else could not be admitted.
         record = acquire_lease(
             state_database(root),
             lease=strict_lease(
                 branch="work/source",
-                holder=ACTOR if lease_state == "valid" else "agent:test:case:former-holder",
+                holder=ACTOR,
                 expires_at=datetime.now(UTC) + timedelta(days=1 if lease_state == "valid" else -1),
             ),
         )

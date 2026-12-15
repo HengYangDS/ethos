@@ -141,34 +141,22 @@ def test_state_schema_rejects_extra_subject_authority_or_triggers(
             schema.validate_current_lease_schema(connection)
 
 
-def test_state_schema_rejects_columns_hidden_behind_canonical_catalog_sql() -> None:
+def test_state_schema_rejects_a_generated_column_behind_the_canonical_four() -> None:
+    """`table_info` omits a generated column, so the validator reads every `table_xinfo` row."""
     with closing(sqlite3.connect(":memory:")) as connection:
         connection.execute(
             "create table leases ("
             "lane_ref text primary key, holder_ref text not null, "
-            "generation integer not null, expires_at text not null, extra text)"
+            "generation integer not null check (generation >= 1), expires_at text not null, "
+            "extra text generated always as ('x') virtual)"
         )
-        connection.execute("pragma writable_schema = on")
-        connection.execute(
-            "update sqlite_master set sql = ? where type = 'table' and name = 'leases'",
-            (
-                (
-                    "CREATE TABLE leases (\n"
-                    "      lane_ref text primary key,\n"
-                    "      holder_ref text not null,\n"
-                    "      generation integer not null,\n"
-                    "      expires_at text not null,\n"
-                    "    )"
-                ),
-            ),
+        # The premise of the case: the canonical four are all `table_info` reports.
+        visible = tuple(row[1] for row in connection.execute("pragma table_info(leases)"))
+        every = tuple(row[1] for row in connection.execute("pragma table_xinfo(leases)"))
+        assert (visible, every) == (
+            ("lane_ref", "holder_ref", "generation", "expires_at"),
+            ("lane_ref", "holder_ref", "generation", "expires_at", "extra"),
         )
-        connection.execute("pragma writable_schema = off")
-        # The catalog now advertises the canonical columns, so the validator must refuse the
-        # relation for the column the catalog hides, not because the rewrite never took effect.
-        rewritten = connection.execute(
-            "select sql from sqlite_master where type = 'table' and name = 'leases'"
-        ).fetchone()[0]
-        assert "extra" not in rewritten
 
         with pytest.raises(RuntimeError, match="state_schema_lease_table_definition_mismatch"):
             schema.validate_current_lease_schema(connection)

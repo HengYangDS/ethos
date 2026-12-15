@@ -1,5 +1,6 @@
 """Exact Git effects preserve preimages and reject unsafe recovery operations."""
 
+import re
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -247,8 +248,9 @@ def test_compensation_reports_restore_failure(
         ),
     )
 
-    with pytest.raises(ValueError, match="restore rejected"):
+    with pytest.raises(ValueError, match="git_effect_compensation_failed") as caught:
         git_effects.compensate_git_worktree(repo, head="a" * 40)
+    assert caught.value.observation["stderr"] == "restore rejected"
 
 
 def test_index_restore_preserves_working_bytes_and_rejects_an_unreadable_tree(
@@ -265,8 +267,9 @@ def test_index_restore_preserves_working_bytes_and_rejects_an_unreadable_tree(
 
     assert git(repo, "write-tree") == original
     assert readme.read_text() == "unstaged content survives index recovery\n"
-    with pytest.raises(ValueError, match="failed to unpack tree object"):
+    with pytest.raises(ValueError, match="git_effect_index_restore_failed") as caught:
         git_effects.restore_git_index(repo, tree="f" * 40)
+    assert "failed to unpack tree object" in caught.value.observation["stderr"]
     assert git(repo, "write-tree") == original
     assert readme.read_text() == "unstaged content survives index recovery\n"
 
@@ -281,8 +284,9 @@ def test_compensation_refuses_deletion_when_native_index_observation_fails(tmp_p
     original = index.read_bytes()
     index.write_bytes(b"invalid native index\n")
 
-    with pytest.raises(ValueError, match=r"fatal:.*index"):
+    with pytest.raises(ValueError, match="git_effect_compensation_path_tracked") as caught:
         git_effects.remove_untracked_tree(repo, "owned")
+    assert re.search(r"fatal:.*index", caught.value.observation["stderr"])
 
     assert owned.read_text() == "preserve on failed observation\n"
     assert index.read_bytes() == b"invalid native index\n"

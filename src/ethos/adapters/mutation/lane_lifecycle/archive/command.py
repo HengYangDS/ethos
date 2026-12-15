@@ -228,8 +228,6 @@ def _archive_active_change(
         try:
             collision = archive_collision(repo, head, change)
         except ValueError as error:
-            # The collision check reads a refusal as any other archive step does; a `TypeError`
-            # is left to the outer handler, which names a registered one and re-raises the rest.
             gaps = refusal_gaps(error)
     if not gaps and not apply and resolution.authority is not None:
         # A preview simulates the merge as the proof does; an apply keeps the native diagnostics.

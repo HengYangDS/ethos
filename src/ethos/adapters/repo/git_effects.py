@@ -5,7 +5,9 @@ import shutil
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import Literal
+from typing import NoReturn
 from typing import cast
 
 import ethos.adapters.repo.git_effect_attestation
@@ -41,6 +43,12 @@ if TYPE_CHECKING:
     from ethos.contracts.semantic import Attestation
 
 
+def _refuse_git(code: str, completed: subprocess.CompletedProcess[Any]) -> NoReturn:
+    """Raise one registered refusal, keeping Git's own stderr as its diagnostic."""
+    observation = {"stderr": completed.stderr.strip(), "returncode": completed.returncode}
+    raise OutcomeError(Outcome.of("block", code), observation=observation)
+
+
 def stage_git_worktree(root: Path, *, previous: str) -> None:
     """Stage the complete current delta at one exact pre-effect HEAD."""
     if current_tracked_head(root) != previous:
@@ -48,14 +56,14 @@ def stage_git_worktree(root: Path, *, previous: str) -> None:
         raise ValueError(message)
     completed = run_git(root, "add", "--all", check=False)
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "git_effect_stage_failed")
+        _refuse_git("git_effect_stage_failed", completed)
 
 
 def restore_git_index(root: Path, *, tree: str) -> None:
     """Restore only the real index to one previously observed tree."""
     completed = run_git(root, "read-tree", tree, check=False)
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "git_effect_index_restore_failed")
+        _refuse_git("git_effect_index_restore_failed", completed)
 
 
 def move_tracked_tree(root: Path, source: str, target: str) -> None:
@@ -93,12 +101,12 @@ def compensate_git_worktree(root: Path, *, head: str, untracked_path: str = "") 
         check=False,
     )
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "git_effect_compensation_failed")
+        _refuse_git("git_effect_compensation_failed", completed)
     if untracked_path:
         remove_untracked_tree(root, untracked_path)
     observed = run_git(root, "status", "--porcelain", "--untracked-files=all", check=False)
     if observed.returncode or observed.stdout.strip():
-        raise ValueError(observed.stderr.strip() or "git_effect_compensation_residue")
+        _refuse_git("git_effect_compensation_residue", observed)
 
 
 def remove_untracked_tree(root: Path, path: str) -> None:
@@ -134,7 +142,7 @@ def remove_untracked_tree(root: Path, path: str) -> None:
             check=False,
         )
         if tracked.returncode or tracked.stdout:
-            raise ValueError(tracked.stderr.strip() or "git_effect_compensation_path_tracked")
+            _refuse_git("git_effect_compensation_path_tracked", tracked)
         shutil.rmtree(target, ignore_errors=False)
 
 

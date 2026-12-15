@@ -254,11 +254,11 @@ def test_archive_public_rejects_invalid_coordinates_before_any_effect(
     else:
 
         def refuse(*_args, **_kwargs):
-            message = "postimage_unavailable"
+            message = "openspec_archive_delta_invalid"
             raise ValueError(message)
 
         monkeypatch.setattr(archive, "archive_postimage", refuse)
-        gap = "postimage_unavailable"
+        gap = "openspec_archive_delta_invalid"
     result = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=expected, apply=True)
     if boundary == "recovery":
         assert result == {"state": "recognized"}

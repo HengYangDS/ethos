@@ -82,12 +82,12 @@ def worktree_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str
 def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]:
     """Return this worktree's tracked Markdown pages and their bound marks, asked as one read.
 
-    A reader that needs both answers asks here instead of asking Git once per answer. Outside any
-    worktree the page set is `None`, the answer for "no tracked list" that sends the docs report
-    to the files it reads on disk; a plain directory, a bare repository and Git's other refusals
-    (dubious ownership, a corrupt repository) alike. Inside one it is what native Git lists under
-    `root`, at the top or below it, so a reader run in a subdirectory judges the pages it always
-    did.
+    A reader that needs both answers asks here instead of asking Git once per answer. The page set
+    is `None` when Git names no worktree for the root -- a plain directory or a bare repository --
+    or refuses the question (dubious ownership, a corrupt repository). That is the answer for "no
+    tracked list", which sends the docs report to the files it reads on disk. Inside a worktree it
+    is what native Git lists under `root`, at the top or below it, so a reader run in a
+    subdirectory judges the pages it always did.
 
     The marks are read only at the top, because below it the bound read is wrong in both
     directions. `git ls-files ':(glob)**/.gitattributes'` lists only the attribute files inside

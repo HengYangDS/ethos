@@ -85,9 +85,10 @@ def audit_for_root(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
-        # `None` says the root is outside any worktree, where this audit judged no tracked page
-        # before this Change and still does: an empty set, not the pages the docs report would
-        # discover on disk once it is handed a bare `None`.
+        # `None` says Git named no worktree for this root, or refused the question (dubious
+        # ownership, a corrupt repository). This audit judged the pages Git lists there before
+        # this Change, `()` on a refusal, and still does: handing the bare `None` on would send
+        # the docs report to the pages on disk, which this composition never did.
         tracked_documents=documents or (),
         received_documents=received_documents,
         tracked_paths=tracked,

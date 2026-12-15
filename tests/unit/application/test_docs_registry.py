@@ -37,21 +37,26 @@ def _mark(repo: Path, relative: str) -> None:
 def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_mark(
     tmp_path: Path,
 ) -> None:
-    """A nested root reads no mark at the top: its tracked page is bounded.
+    """A nested root applies no top-level mark: the tracked page is bounded, the untracked unread.
 
     The top-level rule is spelled like the caller's own path, so a read from below would apply it
-    to this page; the page is over the ceiling, so a wrongly applied mark would drop its gap.
+    to this page; the page is over the ceiling, so a wrongly applied mark would drop its gap. The
+    untracked page is the control for the page set: a report sent to the pages on disk would
+    bound it too.
     """
     repo = init_git_repo(tmp_path / "repo")
     nested = repo / "docs"
     _over_ceiling_page(nested)
     _mark(repo, _PAGE)
     commit_fixture(repo, "a nested page and a top-level mark")
+    untracked = "docs/reference/untracked.md"
+    _over_ceiling_page(nested, untracked)
 
     gaps = docs_registry.docs_registry_report(nested)["required_gaps"]
     assert isinstance(gaps, list)
 
     assert any(gap.startswith(f"docs_length_exceeded:{_PAGE}:") for gap in gaps)
+    assert not any(gap.startswith(f"docs_length_exceeded:{untracked}:") for gap in gaps)
 
 
 def test_docs_registry_lifts_the_ceiling_only_where_the_top_level_mark_is_read(

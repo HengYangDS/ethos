@@ -31,6 +31,7 @@ _GATE = {"id": "docs-registry", "execution_identity": list(_DOCS), "sources": []
 _COMMAND = {"execution_identity": ["python", "check.py"]}
 _NAMED = dict.fromkeys(("product", "python", "platform", "git", "attributes", "ignored"), "one")
 _DOC, _CODE = ("docs/a.md", "100644 blob 1"), ("lib/a.py", "100644 blob 2")
+_CARRIER = ("docs/.gitattributes", "100644 blob 1")
 _MOVED = (_DOC, ("lib/a.py", "100644 blob 9"))
 _RUN = input_key.RunInputs((_DOC, _CODE), _NAMED, frozenset(), 0)
 _OTHER = BuildIdentity("1", "1", "c" * 40, "d" * 40)
@@ -51,9 +52,9 @@ def test_the_packaged_table_names_catalog_providers_and_none_twice() -> None:
 def test_the_gitattributes_carriers_are_stated_where_the_marks_are_read() -> None:
     """Each provider that reads a mark states both carriers, so neither is read unstated.
 
-    The table is one declaration read by one consumer, and that a stated name moves the key is
-    proven there once (`test_local_git_state_is_a_named_input_and_no_environment_value_is`,
-    `test_another_build_s_docs_registry_key_states_the_wheel_table_it_reads`), not per row.
+    The table is one declaration read by one consumer, and that a path its statement selects
+    moves the key is proven there once
+    (`test_the_key_follows_the_gate_its_selected_paths_and_each_named_input`), not per row.
     """
     inputs, _ = input_key.statements()
     readers = (
@@ -102,6 +103,9 @@ def test_a_gate_is_stated_keyed_by_the_whole_tree_or_open(identity, kind) -> Non
         ({}, {}, {"entries": (("docs/a.md", "100755 blob 1"), _CODE)}, False),
         ({}, {}, {"entries": (_CODE,)}, False),
         ({}, {}, {"entries": _MOVED, "product_paths": {"lib/a.py"}}, False),
+        # A committed carrier the statement names is a path of the key: drop the name from the
+        # table and this entry is selected no more, so the run's key equals the base's.
+        ({}, {}, {"entries": (_DOC, _CODE, _CARRIER)}, False),
         (_COMMAND, {}, {"entries": _MOVED}, False),
         ({}, {"timeout_seconds": 5}, {}, False),
         ({}, {"sources": [{"path": "lib/a.py", "sha256": "1"}]}, {}, False),

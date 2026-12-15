@@ -309,10 +309,15 @@ def test_common_audit_judges_no_page_when_the_read_names_none(
 ) -> None:
     """The one read's "no tracked list" answer reaches the report as no page, not disk discovery.
 
-    `bound_documents` answers `None` outside any worktree, and this audit judged no page there
-    before this Change and still does, so the composition turns that answer into an empty set.
-    Passing it on as `None` would send the docs report to the pages on disk, and this over-length
-    page would raise a length gap this audit never reported.
+    `bound_documents` answers `None` when Git names no worktree or refuses the question, and this
+    audit judged the pages Git lists there before this Change and still does, so the composition
+    turns that answer into an empty set. Passing it on as `None` would send the docs report to the
+    pages on disk, and this over-length page would raise a length gap this audit never reported.
+
+    The read is replaced on purpose: a plain directory cannot carry this composition, because the
+    commit-policy observer runs first and refuses there (`git_revision_batch_invalid`, measured).
+    The verdict and the empty gap list keep a refused docs report from satisfying the assertions
+    its `document_count` alone would.
     """
     repo = _adopter(tmp_path / "unbound", registry=False)
     _over_length_page(repo)
@@ -321,6 +326,5 @@ def test_common_audit_judges_no_page_when_the_read_names_none(
     docs = status.audit_for_root(repo)["docs"]
     assert isinstance(docs, dict)
     assert docs["document_count"] == 0
-    assert not [
-        gap for gap in docs["required_gaps"] if str(gap).startswith("docs_length_exceeded:")
-    ]
+    assert docs["verdict"] == "pass"
+    assert docs["required_gaps"] == []

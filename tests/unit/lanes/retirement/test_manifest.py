@@ -173,7 +173,7 @@ def test_a_manifest_holds_one_exact_relative_tree(path, node):
 
 
 def test_a_nested_git_marker_is_reviewed_content():
-    """A scratch repository's `.git` is a literal node; the snapshot decides what is a repository."""
+    """A scratch repository's `.git` is a literal node; the snapshot decides what is one."""
     manifest = ReviewedManifest.model_validate(
         {"entries": {".git": _FILE, "nested": _DIRECTORY, "nested/.git": _FILE}}
     )

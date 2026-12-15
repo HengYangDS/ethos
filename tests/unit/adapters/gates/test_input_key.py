@@ -343,6 +343,9 @@ def test_another_build_s_provider_key_states_every_committed_file_it_reads(
 ) -> None:
     """Another build selects no product path, so the statement itself names each data file read."""
     gate = {"id": provider, "execution_identity": ["provider", provider]}
+    # The statement's own row is pinned here: a dropped `pyproject.toml` (or `.gitattributes`)
+    # would otherwise fail only while the provider still opens it.
+    assert "pyproject.toml" in input_key.statements()[0][provider]
     with input_key.watching(ROOT, provider, gate["execution_identity"]):
         reports, _verdict, diagnostics = provider_reports(
             provider, (provider,), ROOT, candidate=True

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from ethos.application.console import resolve_root
+from ethos.contracts.operations.declaration import EXIT_CODES
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import refused_gaps
 from ethos.surface.cli.application import app
@@ -78,14 +79,14 @@ def main(argv: list[str]) -> None:
     """Write the page under the root the argument names, or the containing worktree's top.
 
     A root `resolve_root` refuses (a mistyped path, where its git probe cannot start) is reported
-    as one line on stderr with the refusal's gaps and exit status 1, as the product's other module
-    entries report theirs, rather than as a traceback.
+    as one line on stderr with the refusal's gaps and the exit table's `blocked` status, as the
+    product's other module entries report theirs, rather than as a traceback.
     """
     try:
         root = resolve_root(Path(argv[1]) if len(argv) > 1 else None)
     except OutcomeError as refused:
         sys.stderr.write(f"{WRITER}: refused: {', '.join(refused_gaps(refused))}\n")
-        raise SystemExit(1) from refused
+        raise SystemExit(EXIT_CODES["blocked"].status) from refused
     _write_page(root)
 
 

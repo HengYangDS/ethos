@@ -6,48 +6,42 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.domain.status as status
+from ethos.adapters.repo.hook.observation import hook_runtime_binding
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
+from tests.support.documentation import padded_to
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
+from tests.support.governed_repository import write_file
 from tests.support.governed_repository import write_paradigm_toolchain
 from tests.support.paradigm import PARADIGM_OPENSPEC_CONFIG
+from tests.support.subprocesses import refusing_git
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_product_source_audit_does_not_observe_local_hook_runtime(
-    monkeypatch, tmp_path: Path
-) -> None:
-    """Source correctness is independent of local mutation-runtime activation."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    profile = root / ".ethos/profile.toml"
-    profile.parent.mkdir()
-    profile.write_text("", encoding="utf-8")
-    tracked = ["README.md", "docs/architecture/kernel-model.md"]
-    received: dict[str, object] = {}
+def test_product_source_audit_does_not_observe_local_hook_runtime(tmp_path: Path) -> None:
+    """Source correctness is independent of local mutation-runtime activation.
 
-    monkeypatch.setattr(
-        status,
-        "hook_runtime_binding",
-        lambda _root: (_ for _ in ()).throw(AssertionError("hook runtime must not be observed")),
-        raising=False,
-    )
-    monkeypatch.setattr(status, "git_files", lambda _root, _pattern: tracked)
+    The repository is real and its hooks are not armed, so the hook runtime itself reports
+    `write_admission_not_armed:` gaps here; a product audit that composed that observation would
+    carry them, and this one carries none.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, "docs/architecture/kernel-model.md", "# Kernel model\n", "page")
 
-    def repository_audit(_root: Path, **kwargs: object) -> dict[str, object]:
-        received.update(kwargs)
-        return {"verdict": "block"}
+    runtime_gaps = hook_runtime_binding(repo)["required_gaps"]
+    assert any(gap.startswith("write_admission_not_armed:") for gap in runtime_gaps)
 
-    monkeypatch.setattr(status.repository_audit_module, "repository_audit", repository_audit)
-
-    assert status.product_audit(root) == {"verdict": "block"}
-    assert "write_admission_gaps" not in received
-    assert received["tracked_documents"] == tuple(tracked)
+    report = status.product_audit(repo)
+    gaps = report["required_gaps"]
+    assert isinstance(gaps, list)
+    assert not [gap for gap in gaps if str(gap).startswith("write_admission")]
 
 
 def _adopter(root: Path, *, registry: bool) -> Path:
@@ -221,3 +215,64 @@ def test_common_audit_cannot_omit_documentation_identity(tmp_path: Path) -> None
     assert observed.returncode != 0
     assert report["verdict"] == "block", report
     assert "docs_decision_name_invalid:docs/rulings/choice.md" in report["required_gaps"]
+
+
+def _over_length_page(repo: Path) -> str:
+    """Write one registered page over the paradigm's ceiling, commit it, and name its path."""
+    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
+    text = documentation_fixture("sample:page", "reference", "canonical", "Page")
+    write_file(repo / "docs/reference/page.md", padded_to(text, ceiling + 1))
+    commit_fixture(repo, "docs: add a long reference page")
+    return "docs/reference/page.md"
+
+
+def test_common_audit_keeps_the_ceiling_applied_when_the_mark_read_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refusing mark read leaves the ceiling applied, not the whole report lost."""
+    repo = _adopter(tmp_path / "bounded-docs", registry=False)
+    relative = _over_length_page(repo)
+
+    monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing_git)
+    report = status.audit_for_root(repo)
+    docs = report["docs"]
+    assert isinstance(docs, dict)
+    gaps = docs["required_gaps"]
+    assert isinstance(gaps, list)
+    assert any(str(gap).startswith(f"docs_length_exceeded:{relative}:") for gap in gaps)
+
+
+def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: Path) -> None:
+    """The worktree's mark lifts exactly the page's length gap and adds no other."""
+    repo = _adopter(tmp_path / "bounded-docs", registry=False)
+    relative = _over_length_page(repo)
+
+    unmarked_report = status.audit_for_root(repo)
+    unmarked_top = unmarked_report["required_gaps"]
+    assert isinstance(unmarked_top, list)
+    unmarked_docs = unmarked_report["docs"]
+    assert isinstance(unmarked_docs, dict)
+    unmarked = unmarked_docs["required_gaps"]
+    assert isinstance(unmarked, list)
+    length_gap = next(
+        gap for gap in unmarked if gap.startswith(f"docs_length_exceeded:{relative}:")
+    )
+    assert length_gap in unmarked_top
+
+    attributes = repo / ".gitattributes"
+    attributes.write_text(
+        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
+        encoding="utf-8",
+    )
+    commit_fixture(repo, "docs: mark the reference page generated")
+
+    marked_report = status.audit_for_root(repo)
+    marked_top = marked_report["required_gaps"]
+    assert isinstance(marked_top, list)
+    marked_docs = marked_report["docs"]
+    assert isinstance(marked_docs, dict)
+    marked = marked_docs["required_gaps"]
+    assert isinstance(marked, list)
+    assert {gap for gap in unmarked if gap not in marked} == {length_gap}
+    assert {gap for gap in marked if gap not in unmarked} == set()
+    assert length_gap not in marked_top

@@ -70,6 +70,25 @@ def resolved_root() -> Path | None:
     return _RESOLVED_ROOT.get()
 
 
+@contextmanager
+def resolved_root_bound() -> Generator[None]:
+    """Clear the resolved root for the block, then restore what the context held before it.
+
+    An in-process entry sets the root its command resolved; a caller that runs one in this
+    process (a test, an embedding) brackets the run with this scope instead of saving and
+    restoring the private variable itself, so the state stays owned here. The scope binds no
+    root of its own: `resolve_root` is the one owner of that answer, and a second one — which
+    would have to lift to the worktree top and refuse a missing path to match it — is not
+    wanted.
+    """
+    saved = _RESOLVED_ROOT.get()
+    _RESOLVED_ROOT.set(None)
+    try:
+        yield
+    finally:
+        _RESOLVED_ROOT.set(saved)
+
+
 def run_console(argv: list[str], main: Callable[[], None]) -> EthosResult | None:
     """Run `main` under the target repository's selected runtime, re-executing into it if needed.
 

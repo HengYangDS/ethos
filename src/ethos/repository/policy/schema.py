@@ -52,6 +52,14 @@ def load_schema(name: str, *, root: Path | None = None) -> dict[str, Any]:
 def schema_validation_report(
     root: Path | None = None, *, retained_origins: DocumentOrigins | None = None
 ) -> SchemaValidationReport:
+    """Validate the product schemas and the instances this tree declares.
+
+    Each instance is judged by its shape, not by its own verdict: the docs-registry instance
+    confirms that the docs report carries the declared fields, so a page over its length ceiling
+    still produces a well-formed report here. The ceiling and the page set that the mark changes
+    are decided by the readers of the report itself, `provider.docs-registry` and the governance
+    audit; this report is not one of them.
+    """
     repo = root or Path.cwd()
     gaps: list[str] = []
     schemas: dict[str, dict[str, str]] = {}
@@ -118,6 +126,9 @@ def _bundle_node(value: Any, *, root: Path, seen: frozenset[str]) -> Any:
 def _instance_validation_report(
     root: Path, *, retained_origins: DocumentOrigins | None = None
 ) -> dict[str, SchemaInstanceValidation]:
+    # The docs report is validated as an instance of its schema: this reader answers whether the
+    # report is well formed, while the docs-registry gate and the governance audit answer what
+    # it says.
     instances: dict[str, SchemaInstanceValidation] = {}
     docs = docs_health_report(root, retained_origins=retained_origins)
     instances["docs-registry"] = validate_schema_instance(

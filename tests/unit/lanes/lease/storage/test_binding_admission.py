@@ -182,11 +182,12 @@ def test_a_transfer_refuses_to_replace_an_unreadable_binding_with_none(lease_con
     before = lease_projection.observe_lease(database, "work/example").record()
 
     # The storage layer is reached here without the operation's preflight, as a direct caller
-    # would: the row exists, so the refusal must come from the write itself.
+    # would, and with the binding the transfer path itself uses: a transfer ignores the caller's
+    # binding, so passing one would mask whether the row survives its own `None`.
     with pytest.raises(ValueError, match="lease_binding_unreadable:work/example"):
         lease_storage.apply_lease_operation(
             database,
             request=operation_request(acquired, "transfer", target_holder_ref=TARGET),
-            binding=BINDING,
+            binding=None,
         )
     assert lease_projection.observe_lease(database, "work/example").record() == before

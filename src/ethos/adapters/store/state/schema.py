@@ -98,9 +98,12 @@ def _legacy_lease_schema(connection: sqlite3.Connection) -> bool:
 
 
 def _validate_lease_schema(connection: sqlite3.Connection) -> None:
+    # `table_xinfo` reports generated and virtual-table columns that `table_info` omits, so the
+    # shape below sees every column a reader would meet; a hidden one is a fifth entry and is
+    # refused by the same comparison as any other column the declaration does not name.
     shape = tuple(
         (str(item[1]), str(item[2]).upper(), int(item[3]), int(item[5]))
-        for item in connection.execute("pragma table_info(leases)")
+        for item in connection.execute("pragma table_xinfo(leases)")
     )
     if shape != _LEASE_SHAPE:
         msg = "state_schema_lease_table_definition_mismatch"

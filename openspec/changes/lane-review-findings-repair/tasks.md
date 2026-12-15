@@ -4,7 +4,7 @@
 
 - [x] 1.1 `record_binding` refuses with `lease_generation_stale:<lane_ref>` when a mint that
       carries a binding names no stored `leases` row; a case drops that row, calls it, and
-      asserts the refusal; `pytest tests/unit/lanes/lease/test_lease_storage.py` passes.
+      asserts the refusal; `pytest tests/unit/lanes/lease/storage` passes.
 - [x] 1.2 `reacquire_lease` maps a `minted_binding` failure to `lease_identity_unavailable:<branch>`
       with `identity_unreadable_diagnostic`; a `test_reacquisition.py` case stubs the reader to
       raise and asserts the gap, and the file passes.
@@ -31,7 +31,7 @@
 
 ## 3. Verify the whole batch
 
-- [x] 3.1 The four lease test files pass together: `test_lease_storage.py`,
+- [x] 3.1 The lease test files pass together: `tests/unit/lanes/lease/storage/`,
       `test_takeover_binding_boundaries.py`, `test_rebind.py`, `test_reacquisition.py`.
 - [x] 3.2 `pytest tests/architecture/test_parallel_implementations.py` passes.
 - [x] 3.3 The repository's ruff check and format check pass on every touched file with
@@ -56,7 +56,7 @@
 - [x] 4.5 The store keeps a generation's first binding, the command layer names `--authorize` only
       for rebind, and a takeover authorization that cannot be read keeps its cause; `pytest
       tests/unit/cli/test_lease_commands.py tests/unit/cli/test_lane_lifecycle_public_projection.py
-      tests/unit/lanes/lease/test_rebind.py tests/unit/lanes/lease/test_lease_storage.py` passes.
+      tests/unit/lanes/lease/test_rebind.py tests/unit/lanes/lease/storage` passes.
 - [x] 4.6 The reviewed tests use the shared child environment in `tests/support/ethos_cli_runner.py`
       and restore the expired-Lease retirement rows; `pytest
       tests/unit/lanes/test_lane_write_lease_holder.py

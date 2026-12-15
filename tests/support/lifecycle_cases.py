@@ -225,3 +225,30 @@ def refuse_store_write(*_args: object, **_kwargs: object) -> None:
     """Refuse a store write as a locked database does; its message carries the store's path."""
     message = "database is locked: /private/state.sqlite"
     raise sqlite3.OperationalError(message)
+
+
+class FailedCommitConnection(sqlite3.Connection):
+    """A connection whose commit fails, as a store that cannot confirm the write does."""
+
+    def commit(self) -> None:
+        message = "disk I/O error"
+        raise sqlite3.OperationalError(message)
+
+
+def break_commit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every connection's commit fail, as a store that cannot confirm the write does."""
+    connect = sqlite3.connect
+    monkeypatch.setattr(
+        sqlite3,
+        "connect",
+        lambda *args, **options: connect(*args, factory=FailedCommitConnection, **options),
+    )
+
+
+def assert_commit_uncertain_report(
+    report: dict[str, object], *, branch: str = "work/example"
+) -> None:
+    """Assert an unconfirmable commit reads unknown, with the store's condition beside it."""
+    assert (report["verdict"], report["state"]) == ("unknown", "blocked")
+    assert report["required_gaps"] == [f"lease_commit_uncertain:{branch}"]
+    assert report["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]

@@ -14,6 +14,7 @@ from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
 from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.mutation.lane_lifecycle.archive.compensation import compensate_archive
+from ethos.adapters.mutation.lane_lifecycle.archive.refusal import refusal_gaps
 from ethos.adapters.mutation.lane_lifecycle.change_overlay import lifecycle_effect_outcome
 from ethos.adapters.mutation.lane_lifecycle.change_overlay import lifecycle_report
 from ethos.adapters.mutation.remediation.guidance import archive_recovery_command
@@ -30,8 +31,6 @@ from ethos.adapters.repo.git_effects import compensate_git_worktree
 from ethos.adapters.repo.git_effects import move_tracked_tree
 from ethos.adapters.repo.status.workspace import workspace_status_observation
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
-from ethos.contracts.outcome import OutcomeError
-from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from ethos.repository.openspec.identifiers import archived_change_root
@@ -60,20 +59,6 @@ def archive_collision(root: Path, head: str, change: str) -> ArchiveCollision | 
     if git_stdout(root, "rev-parse", f"{head}:{preserved}") or os.path.lexists(root / preserved):
         refuse("openspec_archive_collision_preservation_conflict")
     return ArchiveCollision(path, tree, preserved)
-
-
-def _archive_failure_gaps(error: OSError | ValueError) -> list[str]:
-    """Read a refusal's own gaps, and name an operating system failure by its errno.
-
-    A refusal keeps every gap it carries. The archive graph still reports a few of its refusals
-    as a plain `ValueError` whose message is the gap (relocation and the Git effect executor);
-    reading it through `refused_gaps` keeps that one gap, and an unexpected `TypeError` or any
-    other error class is not caught here at all, so a defect is never reported as recoverable
-    residue.
-    """
-    if isinstance(error, OSError):
-        return [os_error_gap("archive_operation_io_failed", error)]
-    return list(refused_gaps(error))
 
 
 def archive_change(
@@ -175,13 +160,13 @@ def archive_change(
                 apply=apply,
                 resolution=resolution,
             )
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, TypeError) as error:
         current = current_tracked_head(repo)
         return lifecycle_report(
             branch,
             current,
             "repair_required",
-            _archive_failure_gaps(error),
+            refusal_gaps(error),
             change=change,
             **lifecycle_effect_outcome(
                 kind="committed_residue" if current != expect_head else "zero_effect",
@@ -243,7 +228,11 @@ def _archive_active_change(
     if not gaps:
         try:
             collision = archive_collision(repo, head, change)
-        except OutcomeError as error:
+        except ValueError as error:
+            # A refusal this graph raises is a preflight gap: `refused_gaps` keeps an
+            # `OutcomeError`'s every gap and flattens a collaborator's plain `ValueError` to
+            # its message, so the report stays a blocked preflight rather than escaping as
+            # residue. A defect (`TypeError`) is not caught here and is never reported so.
             gaps = list(refused_gaps(error))
     if not gaps and not apply and resolution.authority is not None:
         # A preview simulates the merge as the proof does; an apply keeps the native diagnostics.
@@ -277,13 +266,13 @@ def _archive_active_change(
             resolution=resolution,
             collision=collision,
         )
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, TypeError) as error:
         if current_tracked_head(repo) != head:
             return lifecycle_report(
                 branch,
                 current_tracked_head(repo),
                 "repair_required",
-                _archive_failure_gaps(error),
+                refusal_gaps(error),
                 change=change,
                 **lifecycle_effect_outcome(
                     kind="committed_residue",
@@ -303,7 +292,7 @@ def _archive_active_change(
             branch,
             head,
             change,
-            _archive_failure_gaps(error),
+            refusal_gaps(error),
             compensate=compensate,
             subject=subject,
             **({"archive_collision": collision._asdict()} if collision else {}),
@@ -414,12 +403,12 @@ def _apply_archive(
     try:
         normalize_projected_specs(repo, paths=changed_paths(repo))
         observed = archive_postimage(repo, head=head, change=change)
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, TypeError) as error:
         return archive_failure_report(
             branch,
             head,
             change,
-            _archive_failure_gaps(error),
+            refusal_gaps(error),
             compensate=compensate,
             subject=subject,
         )

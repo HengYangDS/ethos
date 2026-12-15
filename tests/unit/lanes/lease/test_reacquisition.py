@@ -25,6 +25,7 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import CASE_TARGET
+from tests.support.lifecycle_cases import break_commit
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import refuse_store_write
 from tests.support.lifecycle_cases import strict_lease
@@ -394,18 +395,7 @@ def test_a_failed_store_commit_reaches_the_unknown_outcome_from_its_own_connecti
     repo, target = _unleased_dirty_lane(tmp_path)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     planned = _reacquire(repo, target)
-    connect = sqlite3.connect
-
-    class CommitFailure(sqlite3.Connection):
-        def commit(self) -> None:
-            message = "disk I/O error"
-            raise sqlite3.OperationalError(message)
-
-    monkeypatch.setattr(
-        sqlite3,
-        "connect",
-        lambda *args, **options: connect(*args, factory=CommitFailure, **options),
-    )
+    break_commit(monkeypatch)
     unknown = _reacquire(repo, target, **_reacquire_arguments(planned))
     # The adapter reports the outcome it cannot know; the application layer names the state.
     assert (unknown["verdict"], unknown["state"]) == ("unknown", "blocked")

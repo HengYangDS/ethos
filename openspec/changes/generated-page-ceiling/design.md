@@ -43,8 +43,9 @@ Git state, not committed intent: a mark there would lift a committed page's ceil
 reviewed change.
 
 **D3. One read feeds every reader.** `bound_documents` returns the tracked page list and the marks
-in one call, and `bound_received_paths` derives the marks for a caller that already holds the
-tracked list. `docs_registry_report`, `audit_for_root` and `ethos status` take their lists from
+in one call; `bound_received_paths` answers the marks of the tracked Markdown pages among the
+names a caller holds, through that same read, so the two cannot give different marks for an
+untracked page. `docs_registry_report`, `audit_for_root` and `ethos status` take their lists from
 them, so the registry gate, the governance audit and status cannot answer differently. `None` and
 `()` stay two answers: `None` says the root is not a repository top, `()` says a top with no
 tracked page.

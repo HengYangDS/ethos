@@ -120,19 +120,16 @@ def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]
 
 
 def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
-    """Return the worktree-bound marks of `paths`, or nothing below the top or when Git refuses.
+    """Return the bound marks of the tracked Markdown pages among `paths`.
 
-    The marks are read only under the condition `is_repository_top` states, and the check lives
-    here because this is where a caller with its own page list reads marks: below the repository
-    top it gets no mark, so no caller has to remember the condition and a mark earned at the top
-    never exempts a page in a subdirectory. The condition is a question with two honest answers,
-    so a Git that cannot answer keeps it raised, as `is_repository_top` documents and as
-    `audit_for_root` got when it asked bare: "not the top" and "could not tell" must not become one
-    answer. A reader that also needs the page set asks `bound_documents` instead.
+    This is `bound_documents` restricted to the names the caller holds, so the two readers
+    cannot disagree about an untracked page: a name a committed rule matches but which is absent
+    from the tracked Markdown pages gets no mark from either. Only a Git that cannot answer the
+    top-level question, never started or ran past its deadline, raises; a non-zero `rev-parse`
+    exit or a refused listing reads as no mark, leaving the ceiling applied.
     """
-    if not is_repository_top(root):
-        return frozenset()
-    return _marks(root, paths)
+    documents, marks = bound_documents(root)
+    return marks & set(paths) if documents is not None else frozenset()
 
 
 def _marks(root: Path, paths: tuple[str, ...]) -> frozenset[str]:

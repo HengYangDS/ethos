@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from ethos.application import console
+import ethos.application.console as console
 
 if TYPE_CHECKING:
     from pathlib import Path

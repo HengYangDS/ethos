@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ethos.application import docs_registry
+import ethos.application.docs_registry as docs_registry
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.documentation import documentation_fixture
 from tests.support.documentation import padded_to

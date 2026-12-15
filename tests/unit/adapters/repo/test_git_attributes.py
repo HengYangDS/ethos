@@ -189,6 +189,26 @@ def test_an_unbound_read_outside_a_repository_keeps_its_pre_change_answer(tmp_pa
     assert bound_documents(tmp_path) == (None, frozenset())
 
 
+def test_bound_documents_answer_a_refused_listing_with_no_page_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A listing Git refuses is the "no tracked list" answer, not an empty one.
+
+    `git_files` answers a non-zero `ls-files` with no name by default; asked to raise, the refusal
+    reaches the guard that already answers a root with no worktree, so the docs report falls back
+    to the pages it reads on disk instead of judging none.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
+
+    def refuse(*_args, **_options):
+        raise subprocess.CalledProcessError(128, ("git", "ls-files"))
+
+    monkeypatch.setattr(git_attributes, "git_files", refuse)
+
+    assert bound_documents(repo) == (None, frozenset())
+
+
 def test_bound_documents_answers_the_page_set_and_its_marks_in_one_read(tmp_path: Path) -> None:
     """The pair holds the tracked Markdown pages and the marks of exactly those pages.
 

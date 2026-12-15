@@ -67,13 +67,6 @@ def test_the_gitattributes_carriers_are_stated_where_the_marks_are_read() -> Non
         assert {".gitattributes", "*/.gitattributes"} <= set(inputs[provider]), provider
 
 
-def test_the_schemas_provider_states_the_pyproject_table_it_reads() -> None:
-    """Another build selects no product path, so the schemas row itself names `pyproject.toml`."""
-    inputs, _ = input_key.statements()
-
-    assert "pyproject.toml" in inputs["provider.schemas"]
-
-
 @pytest.mark.parametrize(
     ("identity", "kind"),
     [
@@ -344,9 +337,11 @@ def test_no_stated_provider_opens_a_committed_file_outside_its_statement(provide
     assert input_key.opened_outside(ROOT, gate, run) == []
 
 
-def test_another_build_s_docs_registry_key_states_the_wheel_table_it_reads() -> None:
-    """Another build selects no product path, so the statement itself names `pyproject.toml`."""
-    provider = "provider.docs-registry"
+@pytest.mark.parametrize("provider", ["provider.docs-registry", "provider.schemas"])
+def test_another_build_s_provider_key_states_every_committed_file_it_reads(
+    provider: str,
+) -> None:
+    """Another build selects no product path, so the statement itself names each data file read."""
     gate = {"id": provider, "execution_identity": ["provider", provider]}
     with input_key.watching(ROOT, provider, gate["execution_identity"]):
         reports, _verdict, diagnostics = provider_reports(

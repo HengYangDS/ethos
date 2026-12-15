@@ -6,17 +6,17 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.domain.status as status
+from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
-from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
-from tests.support.documentation import padded_to
+from tests.support.documentation import mark_generated
+from tests.support.documentation import over_ceiling_page
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
-from tests.support.governed_repository import write_file
 from tests.support.governed_repository import write_paradigm_toolchain
 from tests.support.paradigm import PARADIGM_OPENSPEC_CONFIG
 from tests.support.subprocesses import refusing_git
@@ -45,14 +45,35 @@ def test_product_source_audit_does_not_observe_local_hook_runtime(
         message = "the product audit must not observe the hook runtime"
         raise AssertionError(message)
 
-    # This guards the module-level name only; a from-import elsewhere would bind its own.
-
+    # `product_audit` may reach the name through the defining module or its own import, so both
+    # are replaced; the second patch is tolerant because `status` lacks the name today.
     monkeypatch.setattr("ethos.adapters.repo.hook.observation.hook_runtime_binding", refuse)
+    monkeypatch.setattr(status, "hook_runtime_binding", refuse, raising=False)
 
     report = status.product_audit(repo)
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
     assert not [gap for gap in gaps if str(gap).startswith("write_admission")]
+
+
+def test_product_audit_forwards_the_tracked_markdown_listing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit hands on exactly the Markdown pages Git lists, and no hook-runtime answer."""
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, "docs/architecture/kernel-model.md", "# Kernel model\n", "page")
+    received: dict[str, object] = {}
+
+    def record(_root: Path, **options: object) -> dict[str, object]:
+        received.update(options)
+        return {"verdict": "pass", "required_gaps": []}
+
+    monkeypatch.setattr(status.repository_audit_module, "repository_audit", record)
+    report = status.product_audit(repo)
+
+    assert report == {"verdict": "pass", "required_gaps": []}
+    assert received["tracked_documents"] == tuple(git_files(repo, "*.md"))
+    assert "write_admission_gaps" not in received
 
 
 def _adopter(root: Path, *, registry: bool) -> Path:
@@ -230,9 +251,7 @@ def test_common_audit_cannot_omit_documentation_identity(tmp_path: Path) -> None
 
 def _over_length_page(repo: Path) -> str:
     """Write one registered page over the paradigm's ceiling, commit it, and name its path."""
-    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
-    text = documentation_fixture("sample:page", "reference", "canonical", "Page")
-    write_file(repo / "docs/reference/page.md", padded_to(text, ceiling + 1))
+    over_ceiling_page(repo, "docs/reference/page.md")
     commit_fixture(repo, "docs: add a long reference page")
     return "docs/reference/page.md"
 
@@ -247,11 +266,7 @@ def test_common_audit_keeps_the_ceiling_applied_when_the_mark_read_refuses(
     """
     repo = _adopter(tmp_path / "bounded-docs", registry=False)
     relative = _over_length_page(repo)
-    attributes = repo / ".gitattributes"
-    attributes.write_text(
-        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
-        encoding="utf-8",
-    )
+    mark_generated(repo, relative)
     commit_fixture(repo, "docs: mark the reference page generated")
     assert not [
         gap
@@ -285,11 +300,7 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     )
     assert length_gap in unmarked_top
 
-    attributes = repo / ".gitattributes"
-    attributes.write_text(
-        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
-        encoding="utf-8",
-    )
+    mark_generated(repo, relative)
     commit_fixture(repo, "docs: mark the reference page generated")
 
     marked_report = status.audit_for_root(repo)

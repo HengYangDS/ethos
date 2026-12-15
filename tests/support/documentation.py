@@ -1,5 +1,12 @@
 """Canonical documentation carriers shared by reader-quality regressions."""
 
+from typing import TYPE_CHECKING
+
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
 
 def documentation_fixture(subject: str, role: str, state: str, title: str) -> str:
     """Build one canonical documentation carrier for health and navigation cases."""
@@ -22,6 +29,26 @@ def padded_to(text: str, nonblank: int) -> str:
         message = f"the carrier holds {held} nonblank lines, more than the {nonblank} requested"
         raise ValueError(message)
     return text + "".join(f"\nLine {number}.\n" for number in range(nonblank - held))
+
+
+def over_ceiling_page(
+    root: Path, relative: str, *, subject: str = "sample:page", title: str = "Page"
+) -> None:
+    """Write one canonical reference page over the paradigm's ceiling; the caller commits it."""
+    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
+    page = root / relative
+    page.parent.mkdir(parents=True, exist_ok=True)
+    text = documentation_fixture(subject, "reference", "canonical", title)
+    page.write_text(padded_to(text, ceiling + 1), encoding="utf-8")
+
+
+def mark_generated(root: Path, relative: str) -> None:
+    """Append one generated mark for `relative` to the worktree's top-level `.gitattributes`."""
+    attributes = root / ".gitattributes"
+    attributes.write_text(
+        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
+        encoding="utf-8",
+    )
 
 
 def decision_fixture(identity: str = "DR-0001", *, subject: str = "sample:decision") -> str:

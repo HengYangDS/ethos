@@ -6,32 +6,18 @@ from typing import TYPE_CHECKING
 
 import ethos.application.docs_registry as docs_registry
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
-from tests.support.documentation import documentation_fixture
-from tests.support.documentation import padded_to
+from tests.support.documentation import mark_generated
+from tests.support.documentation import over_ceiling_page
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
-from tests.support.governed_repository import write_file
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    import pytest
+
 _CEILING = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
 _PAGE = "docs/reference/page.md"
-
-
-def _over_ceiling_page(root: Path, relative: str = _PAGE) -> None:
-    """Write one registered page over the paradigm's ceiling under `root`, uncommitted."""
-    text = documentation_fixture("sample:topic", "reference", "canonical", "Topic")
-    write_file(root / relative, padded_to(text, _CEILING + 1))
-
-
-def _mark(repo: Path, relative: str) -> None:
-    """Append one generated mark to the repository's top-level attributes file."""
-    attributes = repo / ".gitattributes"
-    attributes.write_text(
-        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
-        encoding="utf-8",
-    )
 
 
 def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_mark(
@@ -46,11 +32,11 @@ def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_ma
     """
     repo = init_git_repo(tmp_path / "repo")
     nested = repo / "docs"
-    _over_ceiling_page(nested)
-    _mark(repo, _PAGE)
+    over_ceiling_page(nested, _PAGE)
+    mark_generated(repo, _PAGE)
     commit_fixture(repo, "a nested page and a top-level mark")
     untracked = "docs/reference/untracked.md"
-    _over_ceiling_page(nested, untracked)
+    over_ceiling_page(nested, untracked)
 
     gaps = docs_registry.docs_registry_report(nested)["required_gaps"]
     assert isinstance(gaps, list)
@@ -71,17 +57,54 @@ def test_docs_registry_lifts_the_ceiling_only_where_the_top_level_mark_is_read(
     leaves every other check in place.
     """
     repo = init_git_repo(tmp_path / "repo")
-    _over_ceiling_page(repo)
+    over_ceiling_page(repo, _PAGE)
     commit_fixture(repo, "an over-ceiling page with no mark")
 
     unmarked = docs_registry.docs_registry_report(repo)["required_gaps"]
     assert isinstance(unmarked, list)
     length_gap = next(gap for gap in unmarked if gap.startswith(f"docs_length_exceeded:{_PAGE}:"))
 
-    _mark(repo, _PAGE)
+    mark_generated(repo, _PAGE)
     commit_fixture(repo, "a committed top-level mark receiving the page")
 
     marked = docs_registry.docs_registry_report(repo)["required_gaps"]
     assert isinstance(marked, list)
     assert {gap for gap in unmarked if gap not in marked} == {length_gap}
     assert {gap for gap in marked if gap not in unmarked} == set()
+
+
+def test_a_refused_bound_read_sends_the_report_to_the_pages_on_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Git refusing the page list is "no tracked list": an untracked page is judged again.
+
+    `bound_documents` answers `None` for a refused listing, and the report reads the pages on
+    disk, as it does outside a worktree. A refusal that read as an empty set would judge no page
+    and pass.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    over_ceiling_page(repo, _PAGE)
+    monkeypatch.setattr(docs_registry, "bound_documents", lambda _root: (None, frozenset()))
+
+    gaps = docs_registry.docs_registry_report(repo)["required_gaps"]
+    assert isinstance(gaps, list)
+    assert any(gap.startswith(f"docs_length_exceeded:{_PAGE}:") for gap in gaps)
+
+
+def test_an_uncommitted_worktree_mark_lifts_the_ceiling(tmp_path: Path) -> None:
+    """The bound read is the worktree post-image, so a mark applies before it is committed.
+
+    The page is committed unmarked and bounded first, so the lifted gap below is the mark's doing;
+    `.git/info/attributes` is out of that read, which the docs-health case pins.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    over_ceiling_page(repo, _PAGE)
+    commit_fixture(repo, "an over-ceiling page")
+
+    assert docs_registry.docs_registry_report(repo)["required_gaps"] == [
+        f"docs_length_exceeded:{_PAGE}:{_CEILING + 1}>{_CEILING}"
+    ]
+
+    mark_generated(repo, _PAGE)
+
+    assert docs_registry.docs_registry_report(repo)["required_gaps"] == []

@@ -108,8 +108,10 @@ def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]
     A reader that needs both answers — the page set to judge and the marks that exempt a page —
     asks `is_repository_top` once here instead of once per answer. Below the repository top the
     page set is `None`, the report's own answer for "no tracked list", which sends it to what it
-    reads on disk, and no mark is read. A Git that refused or failed the listing keeps its own
-    error, as it did when the caller listed the pages; the mark read falls back as `_marks` says.
+    reads on disk, and no mark is read. At the top, `git_files` answers a refused listing with no
+    page, so a refusal there reads as `()`, a top with no tracked page, as it did when the caller
+    listed the pages itself; only a Git that never started or ran past its deadline raises. The
+    mark read falls back as `_marks` says.
     """
     if not is_repository_top(root):
         return None, frozenset()

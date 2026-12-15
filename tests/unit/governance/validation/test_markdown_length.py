@@ -101,7 +101,7 @@ def test_current_markdown_uses_the_repository_ceiling(
 
 
 @pytest.mark.parametrize(
-    ("attribute", "registered", "expected"),
+    ("attribute", "with_metadata", "expected"),
     [
         ("linguist-generated", True, []),
         ("text", True, [f"docs_length_exceeded:docs/generated.md:{_CEILING + 1}>{_CEILING}"]),
@@ -109,18 +109,20 @@ def test_current_markdown_uses_the_repository_ceiling(
     ],
 )
 def test_a_page_marked_generated_keeps_its_metadata_gap_and_loses_the_ceiling(
-    tmp_path: Path, *, attribute: str, registered: bool, expected: list[str]
+    tmp_path: Path, *, attribute: str, with_metadata: bool, expected: list[str]
 ) -> None:
     """A received page keeps its metadata gap; only the ceiling on authored pages leaves it.
 
-    The unmarked case is the positive control: the same page without the mark is reported over
-    the ceiling, so the marked rows' gaps are the mark's doing. That no other check is lifted is
-    the rule's own shape rather than this test's: the mark skips one branch, the ceiling's, and
-    every other check still reads the page.
+    The first row is the positive control: the same registered page without the mark is reported
+    over the ceiling, so the first two rows' answers are the mark's doing. The last row is its own
+    page -- a tracked file with no front matter, so not a registered one -- and says a mark
+    outside the registry lifts nothing. That no other check is lifted is the rule's own shape
+    rather than this test's: the mark skips one branch, the ceiling's, and every other check still
+    reads the page.
     """
     root = init_git_repo(tmp_path / "repo")
     write_file(root / ".gitattributes", f"docs/generated.md {attribute}\n")
-    if registered:
+    if with_metadata:
         _write_topic(root, "docs/generated.md", "canonical", _CEILING + 1)
     else:
         write_file(root / "docs/generated.md", "# Generated\n\nlines\n" * (_CEILING + 1))

@@ -86,8 +86,9 @@ def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]
     is `None` when Git names no worktree for the root -- a plain directory or a bare repository --
     or refuses the question (dubious ownership, a corrupt repository). That is the answer for "no
     tracked list", which sends the docs report to the files it reads on disk. Inside a worktree it
-    is what native Git lists under `root`, at the top or below it, so a reader run in a
-    subdirectory judges the pages it always did.
+    is what native Git lists under `root`, at the top or below it. The audit always listed that
+    way; the docs-registry provider read every page on disk below the top before this Change and
+    reads the tracked pages there now.
 
     The marks are read only at the top, because below it the bound read is wrong in both
     directions. `git ls-files ':(glob)**/.gitattributes'` lists only the attribute files inside
@@ -99,17 +100,18 @@ def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]
     condition, so one rule serves both; below the top no mark is read and the ceiling stays
     applied.
 
-    `git_files` answers a refused listing with no page, so a top with no tracked page reads as
-    `()`, as it did when the caller listed the pages itself. Only a Git that never started or ran
-    past its deadline raises: the top-level question is asked, not assumed, because then "not the
-    top" and "could not tell" would give one answer, and `audit_for_root` asked that question
-    bare before this function took it over. The mark read falls back as `_marks` says.
+    A refused listing reads as `None`, like no worktree, so the report falls back to the pages it
+    reads on disk; a listing that succeeds with no page reads as `()`. Only a Git that never
+    started or ran past its deadline raises: the top-level question is asked, not assumed,
+    because then "not the top" and "could not tell" would give one answer, and `audit_for_root`
+    asked that question bare before this function took it over. The mark read falls back as
+    `_marks` says.
     """
     try:
         top = repository_root(root)
+        documents = tuple(git_files(root, "*.md", check=True))
     except subprocess.CalledProcessError:
         return None, frozenset()
-    documents = tuple(git_files(root, "*.md"))
     if top != root.resolve():
         return documents, frozenset()
     return documents, _marks(root, documents)

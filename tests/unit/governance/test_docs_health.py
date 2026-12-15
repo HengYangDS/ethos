@@ -16,7 +16,7 @@ from ethos.repository.registry.docs.health import ethos_command_tokens
 from ethos.repository.registry.docs.health import shell_commands
 from ethos.repository.registry.docs.registry import front_matter
 from tests.support.documentation import documentation_fixture
-from tests.support.documentation import padded_to
+from tests.support.documentation import over_ceiling_page
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_file
@@ -603,15 +603,14 @@ def test_a_readme_outside_docs_that_is_its_directory_s_only_file_is_a_dead_carri
     ],
     ids=["committed-mark", "local-mark", "outside-docs"],
 )
-def test_only_a_committed_mark_lifts_the_ceiling_from_a_docs_page(
+def test_only_a_postimage_mark_lifts_the_ceiling_from_a_registered_page(
     tmp_path: Path, attributes: str, page: str, *, bounded: bool
 ) -> None:
     """The mark the authored selection reads lifts the ceiling, from a registered page only."""
     root = init_git_repo(tmp_path / "repo")
     write_file(root / attributes, f"{page} linguist-vendored\n")
     ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
-    text = documentation_fixture("sample:vendored", "reference", "canonical", "Vendored")
-    write_file(root / page, padded_to(text, ceiling + 1))
+    over_ceiling_page(root, page, subject="sample:vendored", title="Vendored")
     commit_fixture(root, "vendored page")
     gaps = [f"docs_length_exceeded:{page}:{ceiling + 1}>{ceiling}"] if bounded else []
     status = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})

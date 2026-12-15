@@ -25,18 +25,27 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_product_source_audit_does_not_observe_local_hook_runtime(tmp_path: Path) -> None:
+def test_product_source_audit_does_not_observe_local_hook_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Source correctness is independent of local mutation-runtime activation.
 
-    The repository is real and its hooks are not armed, so the hook runtime itself reports
-    `write_admission_not_armed:` gaps here; a product audit that composed that observation would
-    carry them, and this one carries none.
+    Two independent guards: the real repository's hooks are not armed, so the hook runtime
+    itself reports `write_admission_not_armed:` gaps and any composition that reaches the output
+    fails the prefix check; and the hook runtime's binding raises when called, so a product audit
+    that observes it fails at the call, not only at the output it keeps.
     """
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(repo, "docs/architecture/kernel-model.md", "# Kernel model\n", "page")
 
     runtime_gaps = hook_runtime_binding(repo)["required_gaps"]
     assert any(gap.startswith("write_admission_not_armed:") for gap in runtime_gaps)
+
+    def refuse(_root: Path, **_options: object) -> dict[str, object]:
+        message = "the product audit must not observe the hook runtime"
+        raise AssertionError(message)
+
+    monkeypatch.setattr("ethos.adapters.repo.hook.observation.hook_runtime_binding", refuse)
 
     report = status.product_audit(repo)
     gaps = report["required_gaps"]

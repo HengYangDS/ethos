@@ -154,12 +154,28 @@ def test_bound_received_paths_read_nothing_below_the_repository_top(tmp_path: Pa
     """
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
     nested = repo / "docs"
-    nested.mkdir()
 
     assert worktree_received_paths(nested, ("docs/page.md",)) == {"docs/page.md"}
     assert bound_received_paths(nested, ("docs/page.md",)) == frozenset()
     assert bound_received_paths(repo, ("docs/page.md",)) == {"docs/page.md"}
+
+
+def test_bound_received_paths_give_no_mark_to_an_untracked_page(tmp_path: Path) -> None:
+    """Both bound readers judge only tracked Markdown pages; an untracked marked name gets none."""
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "docs/*.md linguist-generated\n", "rule")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
+    write_file(repo / "docs/untracked.md", "# Untracked\n")
+
+    assert worktree_received_paths(repo, ("docs/untracked.md", "docs/page.md")) == {
+        "docs/untracked.md",
+        "docs/page.md",
+    }
+    assert bound_received_paths(repo, ("docs/untracked.md",)) == frozenset()
+    _, marks = bound_documents(repo)
+    assert marks == {"docs/page.md"}
 
 
 def test_bound_received_paths_judge_every_name_outside_a_repository(tmp_path: Path) -> None:

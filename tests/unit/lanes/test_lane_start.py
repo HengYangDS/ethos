@@ -580,7 +580,10 @@ def test_a_prose_runtime_error_is_compensated_and_raised_as_a_defect(start_case,
     with pytest.raises(RuntimeError, match="unexpected internal state") as caught:
         start(apply=True)
     # The defect is raised from the caller's except clause by a bare raise, so the frames from
-    # the original raise site survive for the reader who debugs it.
+    # the original raise site survive for the reader who debugs it. An explicit `raise error`
+    # inside the helper also keeps the original frames but adds the helper and a second caller
+    # frame (verified on this interpreter), so their absence is what pins the bare raise.
     names = [frame.name for frame in traceback.extract_tb(caught.value.__traceback__)]
     assert "defect" in names
+    assert "_failed_start" not in names
     assert _observe(repo, target) == ("", False, None)

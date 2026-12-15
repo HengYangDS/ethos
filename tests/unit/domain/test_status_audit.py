@@ -337,11 +337,18 @@ def test_a_refused_read_sends_the_audit_to_the_pages_on_disk(
 
     The read is replaced on purpose: a plain directory cannot carry this composition, because the
     commit-policy observer runs first and refuses there (`git_revision_batch_invalid`, measured
-    2026-12-16).
+    2026-12-16). The fake records its call, so a read that stops going through this name fails here
+    instead of passing on the real listing, which carries the same page.
     """
     repo = _adopter(tmp_path / "unbound", registry=False)
     _over_length_page(repo)
-    monkeypatch.setattr(status, "bound_documents", lambda _root: (None, frozenset()))
+    seen: list[Path] = []
+
+    def answer(root: Path) -> tuple[None, frozenset[str]]:
+        seen.append(root)
+        return None, frozenset()
+
+    monkeypatch.setattr(status, "bound_documents", answer)
     ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
 
     docs = status.audit_for_root(repo)["docs"]
@@ -350,3 +357,4 @@ def test_a_refused_read_sends_the_audit_to_the_pages_on_disk(
         f"docs_length_exceeded:docs/reference/page.md:{ceiling + 1}>{ceiling}"
     ]
     assert docs["verdict"] == "block"
+    assert seen == [repo]

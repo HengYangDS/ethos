@@ -6,14 +6,32 @@ from typing import TYPE_CHECKING
 
 from ethos.application import docs_registry
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from tests.support.documentation import documentation_fixture
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
+from tests.support.governed_repository import write_file
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 _CEILING = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
 _PAGE = "docs/reference/page.md"
+
+
+def _over_ceiling_page(root: Path, relative: str = _PAGE) -> None:
+    """Write one registered page over the paradigm's ceiling under `root`, uncommitted."""
+    text = documentation_fixture("sample:topic", "reference", "canonical", "Topic")
+    text += "".join(f"\nLine {number}.\n" for number in range(_CEILING + 1))
+    write_file(root / relative, text)
+
+
+def _mark(repo: Path, relative: str) -> None:
+    """Append one generated mark to the repository's top-level attributes file."""
+    attributes = repo / ".gitattributes"
+    attributes.write_text(
+        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
+        encoding="utf-8",
+    )
 
 
 def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_mark(
@@ -26,19 +44,8 @@ def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_ma
     """
     repo = init_git_repo(tmp_path / "repo")
     nested = repo / "docs"
-    page = nested / _PAGE
-    page.parent.mkdir(parents=True)
-    front = (
-        "---\nsubject: sample:topic\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
-        "# Topic\n\nPurpose: exercise length.\n"
-    )
-    page.write_text(front + "record\n\n" * _CEILING, encoding="utf-8")
-    written = page.read_text(encoding="utf-8")
-    assert sum(bool(line.strip()) for line in written.splitlines()) > _CEILING
-    attributes = repo / ".gitattributes"
-    attributes.write_text(
-        attributes.read_text(encoding="utf-8") + f"{_PAGE} linguist-generated\n", encoding="utf-8"
-    )
+    _over_ceiling_page(nested)
+    _mark(repo, _PAGE)
     commit_fixture(repo, "a nested page and a top-level mark")
 
     gaps = docs_registry.docs_registry_report(nested)["required_gaps"]
@@ -50,32 +57,26 @@ def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_ma
 def test_docs_registry_lifts_the_ceiling_only_where_the_top_level_mark_is_read(
     tmp_path: Path,
 ) -> None:
-    """The same page and mark judged at the top: unmarked it is bounded, marked it is not.
+    """The same page and mark judged at the top: unmarked it is bounded, marked only it is not.
 
     The nested test above leans on this one. At the top the committed mark reaches the report,
     so the nested page's gap shows the gate below the repository top, not a mark that never
-    works anywhere; and both answers are the report's own, with no collaborator replaced.
+    works anywhere; and both answers are the report's own, with no collaborator replaced. The
+    marked list loses exactly the length gap and gains none, so the mark removes the ceiling and
+    leaves every other check in place.
     """
     repo = init_git_repo(tmp_path / "repo")
-    page = repo / _PAGE
-    page.parent.mkdir(parents=True)
-    front = (
-        "---\nsubject: sample:topic\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
-        "# Topic\n\nPurpose: exercise length.\n"
-    )
-    page.write_text(front + "record\n\n" * _CEILING, encoding="utf-8")
+    _over_ceiling_page(repo)
     commit_fixture(repo, "an over-ceiling page with no mark")
 
     unmarked = docs_registry.docs_registry_report(repo)["required_gaps"]
     assert isinstance(unmarked, list)
-    assert any(gap.startswith(f"docs_length_exceeded:{_PAGE}:") for gap in unmarked)
+    length_gap = next(gap for gap in unmarked if gap.startswith(f"docs_length_exceeded:{_PAGE}:"))
 
-    attributes = repo / ".gitattributes"
-    attributes.write_text(
-        attributes.read_text(encoding="utf-8") + f"{_PAGE} linguist-generated\n", encoding="utf-8"
-    )
+    _mark(repo, _PAGE)
     commit_fixture(repo, "a committed top-level mark receiving the page")
 
     marked = docs_registry.docs_registry_report(repo)["required_gaps"]
     assert isinstance(marked, list)
-    assert not any(gap.startswith(f"docs_length_exceeded:{_PAGE}:") for gap in marked)
+    assert {gap for gap in unmarked if gap not in marked} == {length_gap}
+    assert {gap for gap in marked if gap not in unmarked} == set()

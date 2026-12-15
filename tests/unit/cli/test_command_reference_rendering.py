@@ -45,8 +45,8 @@ def test_the_module_entry_refuses_a_root_the_filesystem_does_not_have(
     missing = tmp_path / "no-such-root"
     monkeypatch.setattr(sys, "argv", ["ethos", str(missing)])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
-    with resolved_root_bound(None), pytest.raises(OutcomeError) as refused:
-        runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    with resolved_root_bound(), pytest.raises(OutcomeError) as refused:
+        runpy.run_module("ethos.surface.cli.reference", run_name="__main__", alter_sys=True)
     # The refusal names its cause: the probe's git spawn has no working directory to start in.
     assert refused.value.outcome.gaps == ("git_process_spawn_failed",)
     assert not missing.exists()
@@ -94,8 +94,8 @@ def test_the_module_entry_writes_the_page_under_its_root(
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
     # The entry resolves a root for the console's later readers; the scope keeps a temporary
     # root from outliving the run.
-    with resolved_root_bound(None):
-        runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    with resolved_root_bound():
+        runpy.run_module("ethos.surface.cli.reference", run_name="__main__", alter_sys=True)
     written = (root / PAGE).read_bytes()
     assert b"\r" not in written
     assert written == render().encode()
@@ -142,7 +142,7 @@ def test_the_module_entry_with_no_argument_writes_at_the_worktree_root(
     monkeypatch.chdir(root / "docs" / "nested")
     monkeypatch.setattr(sys, "argv", ["ethos"])
     monkeypatch.delitem(sys.modules, "ethos.surface.cli.reference")
-    with resolved_root_bound(None):
-        runpy.run_module("ethos.surface.cli.reference", run_name="__main__")
+    with resolved_root_bound():
+        runpy.run_module("ethos.surface.cli.reference", run_name="__main__", alter_sys=True)
     assert (root / PAGE).is_file()
     assert not (root / "docs" / "nested" / PAGE).exists()

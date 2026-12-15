@@ -27,14 +27,17 @@ def test_command_reference_is_the_rendering_of_the_command_tree() -> None:
         capture_output=True,
         text=True,
         encoding="utf-8",
-        check=True,
+        check=False,
         timeout=60,
-    ).stdout
+    )
+    # The child's own traceback says why a render failed; `CalledProcessError` would report only
+    # the argv and the exit status.
+    assert rendered.returncode == 0, rendered.stderr
     stale = f"{PAGE} is stale in the worktree; run `{WRITER}`"
-    assert (ROOT / PAGE).read_text(encoding="utf-8") == rendered, stale
+    assert (ROOT / PAGE).read_text(encoding="utf-8") == rendered.stdout, stale
     # A page the index does not hold yet makes `git show HEAD:<path>` fail instead of answering,
     # so the read is captured: an untracked page and a stale commit both report one message.
     uncommitted = f"{PAGE} is the current tree but is not committed; commit the page"
     committed = run_git(ROOT, "show", f"HEAD:{PAGE}", check=False)
     assert committed.returncode == 0, uncommitted
-    assert committed.stdout == rendered, uncommitted
+    assert committed.stdout == rendered.stdout, uncommitted

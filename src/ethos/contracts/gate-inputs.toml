@@ -25,5 +25,5 @@ open = [
 "provider.module-layout" = ["*.py", "*.pyi", ".config/checks/module-layout/**"]
 "provider.openspec" = ["openspec/**", "package.json", "package-lock.json"]
 "provider.prose" = ["*.md", "docs/_meta/**", ".config/checks/codespell/**", ".config/checks/vale/**", ".config/checks/*/policy.toml", ".gitattributes", "*/.gitattributes"]
-"provider.schemas" = ["*.md", "system/**", ".agents/**", "docs/_meta/**", ".config/checks/*/policy.toml", ".gitattributes", "*/.gitattributes"]
+"provider.schemas" = ["*.md", "system/**", ".agents/**", "docs/_meta/**", ".config/checks/*/policy.toml", "pyproject.toml"]
 "provider.skill-portfolio" = [".agents/**", "system/**"]

@@ -15,8 +15,6 @@ import tomli_w
 from markdown_it import MarkdownIt
 
 import ethos.adapters.repo.content.observation as content_observation
-import ethos.adapters.repo.git as git_owner
-import ethos.adapters.repo.git_attributes as git_attributes_owner
 import ethos.repository.policy.schema as schema_owner
 import tools.ci.toolchain.native as native_owner
 from ethos.adapters.process import run_command
@@ -133,33 +131,16 @@ def test_quality_inventory_excludes_deleted_worktree_paths(tmp_path, monkeypatch
 
 
 def test_schema_gate_reuses_repository_validator(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The nox session passes the page set and the marks the gate judges with.
-
-    A caller that left either out would report a generated page as over the ceiling while
-    `provider.schemas` exempted it, so the arguments are asserted, not just the call.
-    """
+    """The nox session asks the one repository validator with the observation it already holds."""
     origins = Mock()
     observe = Mock(return_value=origins)
     validate = Mock(return_value={"verdict": "pass", "schema_count": 1, "required_gaps": []})
-    tracked = ("README.md", "docs/reference/commands.md")
-    marks = frozenset({"docs/reference/commands.md"})
-    files = Mock(return_value=list(tracked))
-    marked = Mock(return_value=marks)
     monkeypatch.setattr(content_observation, "observed_document_origins", observe)
     monkeypatch.setattr(schema_owner, "schema_validation_report", validate)
-    monkeypatch.setattr(git_owner, "git_files", files)
-    monkeypatch.setattr(git_attributes_owner, "bound_received_paths", marked)
     session = Mock()
     sessions.schemas(session)
     observe.assert_called_once_with(sessions.ROOT)
-    files.assert_called_once_with(sessions.ROOT, "*.md")
-    marked.assert_called_once_with(sessions.ROOT, tracked)
-    validate.assert_called_once_with(
-        sessions.ROOT,
-        tracked_documents=tracked,
-        received_documents=marks,
-        retained_origins=origins,
-    )
+    validate.assert_called_once_with(sessions.ROOT, retained_origins=origins)
     session.log.assert_called_once()
     session.run.assert_not_called()
     session.error.assert_not_called()

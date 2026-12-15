@@ -17,6 +17,7 @@ from ethos.adapters.repo.git_attributes import worktree_received_paths
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
+from tests.support.governed_repository import write_file
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -164,10 +165,20 @@ def test_bound_received_paths_judge_every_name_outside_a_repository(tmp_path: Pa
 def test_bound_received_paths_default_to_the_tracked_markdown_pages(tmp_path: Path) -> None:
     """With no list given the marks cover the tracked pages, so every reader judges one set."""
     repo = init_git_repo(tmp_path / "repo")
-    commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
+    commit_fixture_file(
+        repo,
+        ".gitattributes",
+        "docs/page.md linguist-generated\n*.bin linguist-generated\n"
+        "docs/untracked.md linguist-generated\n",
+        "rule",
+    )
     commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
     commit_fixture_file(repo, "notes.txt", "free text\n", "note")
+    commit_fixture_file(repo, "tools.bin", "binary\n", "a marked tracked file that is not Markdown")
+    write_file(repo / "docs/untracked.md", "# Untracked\n")
 
+    # The marked non-Markdown file and the marked untracked page can only be absent because the
+    # default judges the tracked Markdown pages: a wider set would return either of them.
     assert bound_received_paths(repo) == {"docs/page.md"}
 
 

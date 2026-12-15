@@ -439,15 +439,8 @@ def schemas(session: Session) -> None:
     origins = import_module("ethos.adapters.repo.content.observation").observed_document_origins(
         ROOT
     )
-    # The gate provider and the audit judge the ceiling with these two answers; a caller that
-    # leaves them out reports a generated page as over the ceiling while the gate exempts it.
-    tracked = tuple(import_module("ethos.adapters.repo.git").git_files(ROOT, "*.md"))
-    marks = import_module("ethos.adapters.repo.git_attributes").bound_received_paths(ROOT, tracked)
     report = import_module("ethos.repository.policy.schema").schema_validation_report(
-        ROOT,
-        tracked_documents=tracked,
-        received_documents=marks,
-        retained_origins=origins,
+        ROOT, retained_origins=origins
     )
     session.log(json.dumps(report, sort_keys=True))
     if report["verdict"] != "pass":

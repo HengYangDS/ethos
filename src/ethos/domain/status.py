@@ -86,10 +86,10 @@ def audit_for_root(
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
         # `None` says Git named no worktree for this root, or refused the question (dubious
-        # ownership, a corrupt repository). This audit judged the pages Git lists there before
-        # this Change, `()` on a refusal, and still does: handing the bare `None` on would send
-        # the docs report to the pages on disk, which this composition never did.
-        tracked_documents=documents or (),
+        # ownership, a corrupt repository). The docs-registry provider reads the pages on disk
+        # there, and this audit takes the same answer, so the two cannot disagree; a root with no
+        # worktree refuses at the commit policy before this composition reaches the docs section.
+        tracked_documents=documents,
         received_documents=received_documents,
         tracked_paths=tracked,
         received_paths=inputs.received_paths,

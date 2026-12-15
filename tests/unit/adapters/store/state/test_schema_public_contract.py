@@ -294,6 +294,24 @@ def test_a_binding_table_that_allows_null_bindings_is_another_shape(tmp_path: Pa
         assert schema.binding_table_state(connection) == "unreadable"
 
 
+def test_a_generated_column_behind_the_binding_five_reads_as_unreadable(tmp_path: Path) -> None:
+    """`table_info` omits a generated column, so the binding table is read by `table_xinfo`."""
+    database = tmp_path / "state.sqlite"
+    with closing(_canonical_connection(database)) as connection:
+        connection.execute("drop table lease_bindings")
+        connection.execute(
+            "create table lease_bindings ("
+            "lane_ref text primary key, holder_ref text not null, "
+            "generation integer not null, expires_at text not null, binding_json text not null, "
+            "extra text generated always as ('x') virtual)"
+        )
+        visible = tuple(row[1] for row in connection.execute("pragma table_info(lease_bindings)"))
+        every = tuple(row[1] for row in connection.execute("pragma table_xinfo(lease_bindings)"))
+        assert (len(visible), len(every)) == (5, 6)
+
+        assert schema.binding_table_state(connection) == "unreadable"
+
+
 def test_holder_bindings_live_beside_the_unchanged_lease_relation(tmp_path: Path) -> None:
     """A binding table never alters `leases`, so a release that predates it reads the same state."""
     database = tmp_path / "state.sqlite"

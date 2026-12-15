@@ -36,12 +36,12 @@ operations"). See proposal.md - Why for the drift this answers.
   each leaf names a declared peer selected by `select_publication_peers`, so an undeclared or
   repeated peer keeps the existing codes, and a repository that declares no such peer is refused.
 
-  | operation | command | effects | authorization |
-  | --- | --- | --- | --- |
-  | `forge.target` | `ethos forge target <root> --peer <id>` | `read` | none |
-  | `forge.job.show` | `ethos forge job show <root> --peer <id> --job <n>` | `read remote-read` | none |
-  | `forge.job.retry.probe` | `ethos forge job retry … --job <n> --expect-head <sha>` | `read remote-read` | none |
-  | `forge.job.retry.apply` | the same with `--apply --authorize` | `read remote-read local-evidence-write remote-write` | `authorize` |
+  | operation               | command                                                 | effects                                              | authorization |
+  | ----------------------- | ------------------------------------------------------- | ---------------------------------------------------- | ------------- |
+  | `forge.target`          | `ethos forge target <root> --peer <id>`                 | `read`                                               | none          |
+  | `forge.job.show`        | `ethos forge job show <root> --peer <id> --job <n>`     | `read remote-read`                                   | none          |
+  | `forge.job.retry.probe` | `ethos forge job retry … --job <n> --expect-head <sha>` | `read remote-read`                                   | none          |
+  | `forge.job.retry.apply` | the same with `--apply --authorize`                     | `read remote-read local-evidence-write remote-write` | `authorize`   |
 
   `target` answers the provider, web URL, `owner/repo` path, API base (`scheme://netloc`) and the
   URL-encoded project in JSON; callers read fields from it, and no shell `eval` output is built.

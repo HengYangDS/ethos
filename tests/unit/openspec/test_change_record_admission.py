@@ -79,7 +79,7 @@ def test_another_changes_record_is_refused(tmp_path: Path) -> None:
 def test_taplo_owns_the_record_and_its_archived_copy_is_immutable(tmp_path: Path) -> None:
     """The format and config gates format the record in an active Change and never once archived.
 
-    The record's own row outranks the official OpenSpec owner of the Change's directory.
+    The record's own row outranks the Prettier row that owns the Change's Markdown.
     """
     archived = f"openspec/changes/archive/2026-11-11-{CHANGE}/rebuild.toml"
     for path in (RECORD, archived):
@@ -96,5 +96,5 @@ def test_taplo_owns_the_record_and_its_archived_copy_is_immutable(tmp_path: Path
     assert owners == {
         RECORD: ("taplo", "native-formatter"),
         archived: ("immutable-carrier", "forbidden"),
-        f"openspec/changes/{CHANGE}/design.md": ("official-openspec", "official-owner-only"),
+        f"openspec/changes/{CHANGE}/design.md": ("prettier", "native-formatter"),
     }

@@ -13,9 +13,9 @@
       as its parent when it runs in a proof, and the temporary root otherwise. Done when one
       parametrized test over the six finds each directory inside the root during an attempt and
       under the temporary root outside one, and was seen failing first.
-      (Seen failing first at the restored base: 12 of 12 cases, each `TypeError: <maker>() got an
-      unexpected keyword argument 'attempt_root'` (drafts/proof-output-scratch/
-      task-1-2-seen-failing-first.txt). After the code: `test_scratch.py` 23 pass,
+      (Seen failing first at the restored base: 12 of 12 cases, each a `TypeError` about
+      `attempt_root` (drafts/proof-output-scratch/task-1-2-seen-failing-first.txt). After the
+      code: `test_scratch.py` 23 pass,
       `tests/unit/adapters/gates` 553 pass, the 1914 cases of the modules that import the
       changed ones pass under one host ticket (16 min 37 s). `attempt_root` arrives through
       `verification.provider_reports`, which hands it only to a provider that declares it, and

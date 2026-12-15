@@ -97,6 +97,13 @@ def run_ethos(*args: str, cwd: Path | None = None, full_payload: bool = True) ->
     return expand_result(payload) if full_payload else payload
 
 
+def lane_format(root: Path, *arguments: str) -> tuple[int, dict[str, Any]]:
+    """Run `lane format` against one root; return its exit code and bounded JSON result."""
+    completed = run_ethos_raw("lane", "format", *arguments, "--root", str(root), "--json", cwd=root)
+    assert completed.stdout.startswith("{"), completed.stderr
+    return completed.returncode, json.loads(completed.stdout)
+
+
 def commit_policy_capability(repo: Path) -> tuple[dict[str, Any], CommitPolicyEnforcement]:
     """Return public status and the commit-policy enforcement it projects for one repository."""
     projected = run_ethos("status", "--root", repo.as_posix(), "--json", cwd=repo)

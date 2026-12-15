@@ -2,7 +2,6 @@
 
 import json
 from typing import TYPE_CHECKING
-from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -17,7 +16,7 @@ from ethos.adapters.gates.native.inputs import authored_text_gaps
 from ethos.adapters.gates.native.inputs import paradigm_received_paths
 from ethos.repository.profile import ProofPolicy
 from ethos.repository.profile import SourceContract
-from tests.support.ethos_cli_runner import run_ethos_raw
+from tests.support.ethos_cli_runner import lane_format
 from tests.support.governed_repository import BASE_MARKDOWN
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
@@ -26,12 +25,6 @@ from tests.support.governed_repository import write_tree
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-
-def _command(root: Path, *arguments: str) -> tuple[int, dict[str, Any]]:
-    completed = run_ethos_raw("lane", "format", *arguments, "--root", str(root), "--json", cwd=root)
-    assert completed.stdout.startswith("{"), completed.stderr
-    return completed.returncode, json.loads(completed.stdout)
 
 
 def test_public_native_fix_and_check_share_literal_inputs(lane: Path) -> None:
@@ -70,14 +63,14 @@ def test_public_native_fix_and_check_share_literal_inputs(lane: Path) -> None:
     git(lane, "add", "-f", "src/ignored.py")
     head, index = git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")
     paths = tuple(sources)
-    code, preview = _command(lane, *paths)
+    code, preview = lane_format(lane, *paths)
     assert (code, preview["verdict"], preview["state"]) == (0, "pass", "ready")
     assert set(preview["data"]["files"]) == set(preview["data"]["changed_paths"]) == set(paths)
     assert all((lane / path).read_text() == content for path, content in sources.items())
 
-    code, refused = _command(lane, *paths, "--check")
+    code, refused = lane_format(lane, *paths, "--check")
     assert (code, refused["verdict"]) == (1, "block")
-    code, applied = _command(lane, *paths, "--apply", "--authorize", "--expect-head", head)
+    code, applied = lane_format(lane, *paths, "--apply", "--authorize", "--expect-head", head)
     assert (code, applied["verdict"], applied["state"]) == (0, "pass", "formatted"), applied
     assert (lane / "src/product.py").read_text() == "value = 1\n"
     assert (lane / "src/ignored.py").read_text() == "ignored = 2\n"
@@ -86,15 +79,15 @@ def test_public_native_fix_and_check_share_literal_inputs(lane: Path) -> None:
     assert (lane / "src/product.py").stat().st_mode & 0o777 == 0o755
     assert (lane / "docs/new.md").stat().st_mode & 0o777 == 0o640
     accepted = {path: (lane / path).read_bytes() for path in paths}
-    code, checked = _command(lane, *paths, "--check")
+    code, checked = lane_format(lane, *paths, "--check")
     assert (code, checked["verdict"], checked["next_action"]) == (0, "pass", ""), checked
-    code, repeated = _command(lane, *paths, "--apply", "--authorize", "--expect-head", head)
+    code, repeated = lane_format(lane, *paths, "--apply", "--authorize", "--expect-head", head)
     assert (code, repeated["verdict"], repeated["data"]["changed_paths"]) == (0, "pass", [])
     assert all((lane / path).read_bytes() == content for path, content in accepted.items())
     assert all((lane / path).read_text() == content for path, content in preserved.items())
     assert (git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")) == (head, index)
 
-    code, inventory = _command(lane)
+    code, inventory = lane_format(lane)
     assert (code, inventory["verdict"]) == (0, "pass"), inventory
     files = set(inventory["data"]["files"])
     assert {"src/ignored.py", "docs/new.md"} <= files
@@ -158,26 +151,6 @@ def test_native_markdown_and_formatting_share_declared_authored_inputs(
     assert all((root / path).read_text() == content for path, content in preserved.items())
 
 
-def test_official_openspec_keeps_its_owner_and_is_never_formatted(lane: Path) -> None:
-    """Official OpenSpec carriers keep their byte owner; the shared formatter refuses them."""
-    tasks = "openspec/changes/fixture-change/tasks.md"
-    original = (
-        "# Tasks\n## 1. Verification\n- [ ] 1.1 Verify `operation-intent-*` keeps its meaning.\n"
-    )
-    metadata = "openspec/changes/fixture-change/.openspec.yaml"
-    yaml = "schema:   spec-driven\ncreated: 2026-10-14\n"
-    write_tree(lane, {tasks: original, metadata: yaml})
-    head, index = git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")
-    assert not any(item.path.startswith("openspec/") for item in prepare_source_format(lane))
-    for relative in (tasks, metadata):
-        for arguments in ((), ("--check",), ("--apply", "--authorize", "--expect-head", head)):
-            code, report = _command(lane, relative, *arguments)
-            assert (code, report["verdict"]) == (1, "block"), report
-            assert report["required_gaps"] == [f"source_format_other_owner:{relative}"], report
-    assert ((lane / tasks).read_text(), (lane / metadata).read_text()) == (original, yaml)
-    assert (git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")) == (head, index)
-
-
 _CARRIERS = ".config/checks/format-selection/policy.toml"
 _RECEIVED = ("linguist-vendored", "linguist-generated")
 _DECLARATION = "format_selection_increment_invalid:custody-bound-sources"
@@ -204,9 +177,9 @@ def test_repository_immutable_carriers_keep_their_bytes_for_every_formatter(lane
     assert "content/notes.md" in json.dumps(linted["native"][1:]), linted
     assert (prose["verdict"], "content/notes.md" in json.dumps(prose)) == ("block", True), prose
     assert configuration_report(lane)["required_gaps"] == []
-    code, refused = _command(lane, "content/data.json", "--check")
+    code, refused = lane_format(lane, "content/data.json", "--check")
     assert (code, "source_format_other_owner" in json.dumps(refused)) == (1, True), refused
-    code, applied = _command(lane, "--apply", "--authorize", "--expect-head", head)
+    code, applied = lane_format(lane, "--apply", "--authorize", "--expect-head", head)
     assert (code, applied["data"]["changed_paths"]) == (0, ["docs/new.md"]), applied
     assert all((lane / path).read_text() == content for path, content in bound.items())
     assert (git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")) == (head, index)
@@ -233,14 +206,14 @@ def test_received_paths_leave_every_authored_selection(lane: Path) -> None:
     )
 
     assert [report(lane)["required_gaps"] for report in reports] == [drift, drift, [], []]
-    checked = _command(lane, "--check")[1]
+    checked = lane_format(lane, "--check")[1]
     assert checked["required_gaps"] == drift
     assert all(name in checked["next_action"] for name in ("--apply", *_RECEIVED)), checked
-    named = _command(lane, "vendor/font/LICENSE", "--check")[1]["required_gaps"]
+    named = lane_format(lane, "vendor/font/LICENSE", "--check")[1]["required_gaps"]
     assert named == ["source_format_other_owner:vendor/font/LICENSE"]
-    outside = _command(lane, "../outside.md", "--check")[1]["required_gaps"]
+    outside = lane_format(lane, "../outside.md", "--check")[1]["required_gaps"]
     assert outside == ["source_format_path_invalid:../outside.md"]
-    code, applied = _command(lane, "--apply", "--authorize", "--expect-head", head)
+    code, applied = lane_format(lane, "--apply", "--authorize", "--expect-head", head)
     assert (code, applied["data"]["changed_paths"]) == (0, ["docs/new.md"]), applied
     assert all((lane / path).read_text() == content for path, content in kept.items())
 
@@ -289,7 +262,7 @@ def test_authored_text_is_judged_by_git_content_classification(
         gate_tool.markdown_lint_report(lane),
         gate_tool.prose_report(lane),
     )
-    code, applied = _command(lane, "--apply", "--authorize", "--expect-head", head)
+    code, applied = lane_format(lane, "--apply", "--authorize", "--expect-head", head)
 
     for report in reports:
         judged = ("authored_text", "source_format_not_text")
@@ -310,7 +283,7 @@ def test_authored_text_is_judged_by_git_content_classification(
         (_CARRIER + "priority = 200\n", _DECLARATION),
         (_CARRIER.replace('["content/**", "assets/**"]', "[]"), _DECLARATION),
         (_CARRIER.replace("openspec-baseline", "unproven-verifier"), _DECLARATION),
-        (_CARRIER.replace("content/**", "openspec/changes/**"), "multiple primary quality owners"),
+        (_CARRIER.replace("content/**", "openspec/specs/**"), "multiple primary quality owners"),
         (_CARRIER + "[policy]\nline_width = 80\n", _INCREMENT),
         ("[[ownership]\n", _INCREMENT),
         (None, _INCREMENT),
@@ -320,13 +293,13 @@ def test_repository_carriers_cannot_take_or_weaken_product_ownership(
     lane: Path, policy: str | None, gap: str
 ) -> None:
     """An increment is one owned table that only forbids formatting under a proven verifier."""
-    sources = {"content/data.json": '{"value":true}\n', "openspec/changes/live/a.md": "# Live\n"}
+    sources = {"content/data.json": '{"value":true}\n', "openspec/specs/live/a.md": "# Live\n"}
     target = "carriers.toml" if policy is None else _CARRIERS
     write_tree(lane, {**sources, target: policy or _CARRIER})
     if policy is None:
         (lane / _CARRIERS).parent.mkdir(parents=True, exist_ok=True)
         (lane / _CARRIERS).symlink_to(lane / target)
-    code, refused = _command(lane, *sources, "--check")
+    code, refused = lane_format(lane, *sources, "--check")
     assert (code, gap in json.dumps(refused)) == (1, True), refused
     assert all((lane / path).read_text() == content for path, content in sources.items())
 
@@ -340,7 +313,7 @@ def test_public_fix_refuses_missing_or_stale_authority_without_writes(
     relative, original = "src/product.py", "value=1\n"
     write_tree(lane, {relative: original})
     (lane / relative).chmod(0o640)
-    code, result = _command(lane, relative, *arguments)
+    code, result = lane_format(lane, relative, *arguments)
     assert (code, result["verdict"]) == (1, "block"), result
     assert (lane / relative).read_text() == original
     assert (lane / relative).stat().st_mode & 0o777 == 0o640
@@ -349,7 +322,7 @@ def test_public_fix_refuses_missing_or_stale_authority_without_writes(
 def test_native_parse_refusal_preserves_every_selected_file(lane: Path) -> None:
     sources = {"src/product.py": "value=1\n", "source.json": "{ broken }\n"}
     write_tree(lane, sources)
-    code, result = _command(
+    code, result = lane_format(
         lane, *sources, "--apply", "--authorize", "--expect-head", git(lane, "rev-parse", "HEAD")
     )
     assert (code, result["verdict"]) == (1, "block"), result
@@ -361,7 +334,7 @@ def test_native_policy_warning_refuses_postimages_and_preserves_original_diagnos
 ) -> None:
     sources = {"src/product.py": "value=1\n", "source.json": '{"value":true}\n'}
     write_tree(lane, {**sources, ".config/checks/prettier/prettier.toml": "unknownFormat = true\n"})
-    code, result = _command(
+    code, result = lane_format(
         lane, *sources, "--apply", "--authorize", "--expect-head", git(lane, "rev-parse", "HEAD")
     )
     assert (code, result["verdict"]) == (1, "block"), result
@@ -379,7 +352,7 @@ def test_native_ignore_and_literal_pragma_preserve_original_bytes(lane: Path) ->
     write_tree(
         lane, {**sources, ".config/checks/prettier/prettierignore": "../../../docs/untouched.md\n"}
     )
-    code, result = _command(lane, *sources, "--check")
+    code, result = lane_format(lane, *sources, "--check")
     assert (code, result["verdict"]) == (0, "pass"), result
     assert result["data"]["ignored_paths"] == ["docs/untouched.md"]
     assert all((lane / path).read_text() == content for path, content in sources.items())
@@ -388,7 +361,7 @@ def test_native_ignore_and_literal_pragma_preserve_original_bytes(lane: Path) ->
 def test_ignore_file_outside_its_carrier_is_refused_without_writes(lane: Path) -> None:
     sources = {"docs/untouched.md": "# Ignored\n\ntext   \n"}
     write_tree(lane, {**sources, ".prettierignore": "docs/untouched.md\n"})
-    code, result = _command(lane, *sources, "--check")
+    code, result = lane_format(lane, *sources, "--check")
     assert (code, result["verdict"]) == (1, "block"), result
     assert "native_tool_configuration_location_invalid:prettier-ignore" in json.dumps(result)
     assert all((lane / path).read_text() == content for path, content in sources.items())
@@ -398,7 +371,7 @@ def test_protected_root_cannot_fix_authored_source(lane: Path) -> None:
     root = lane.parent / "repo"
     relative, original = "source.json", '{"value":true}\n'
     write_tree(root, {relative: original})
-    code, result = _command(
+    code, result = lane_format(
         root, relative, "--apply", "--authorize", "--expect-head", git(root, "rev-parse", "HEAD")
     )
     assert (code, result["verdict"]) == (1, "block"), result
@@ -409,16 +382,16 @@ def test_literal_input_without_final_newline_is_fixed_idempotently(lane: Path) -
     relative = 'src/native "quote" \\ path.py'
     write_tree(lane, {relative: "value=1"})
     head = git(lane, "rev-parse", "HEAD")
-    code, applied = _command(lane, relative, "--apply", "--authorize", "--expect-head", head)
+    code, applied = lane_format(lane, relative, "--apply", "--authorize", "--expect-head", head)
     assert (code, applied["verdict"]) == (0, "pass"), applied
     assert (lane / relative).read_bytes() == b"value = 1\n"
-    code, checked = _command(lane, relative, "--check")
+    code, checked = lane_format(lane, relative, "--check")
     assert (code, checked["verdict"]) == (0, "pass"), checked
 
 
 def test_missing_required_input_remains_unknown_without_mutation(lane: Path) -> None:
     write_tree(lane, {"src/valid.py": "value=1\n"})
-    code, result = _command(
+    code, result = lane_format(
         lane,
         "src/valid.py",
         "src/missing.py",
@@ -438,7 +411,7 @@ def test_escaping_or_linked_input_is_refused_before_any_write(lane: Path, relati
     outside.write_text("outside=1\n")
     if relative == "src/linked.py":
         (lane / relative).symlink_to(outside)
-    code, result = _command(lane, "src/valid.py", relative, "--check")
+    code, result = lane_format(lane, "src/valid.py", relative, "--check")
     assert (code, result["verdict"]) == (1, "block"), result
     assert (lane / "src/valid.py").read_text() == "value=1\n"
     assert outside.read_text() == "outside=1\n"
@@ -467,7 +440,7 @@ def _refused_without_writes(lane: Path, mode: str, files: dict[str, str], *selec
     write_tree(lane, files)
     index = git(lane, "write-tree")
     fix = ("--apply", "--authorize", "--expect-head", git(lane, "rev-parse", "HEAD"))
-    code, result = _command(lane, *selected, *(fix if mode == "fix" else ("--check",)))
+    code, result = lane_format(lane, *selected, *(fix if mode == "fix" else ("--check",)))
     assert (code, result["verdict"]) == (1, "block"), result
     assert "native_formatter_policy_conflict" in str(result["required_gaps"])
     assert all((lane / path).read_text() == content for path, content in files.items())
@@ -512,7 +485,7 @@ def test_source_or_index_drift_blocks_the_native_fix(
         return decision
 
     monkeypatch.setattr(mutation, "prewrite_guard", drift)
-    code, result = _command(
+    code, result = lane_format(
         lane, *sources, "--apply", "--authorize", "--expect-head", git(lane, "rev-parse", "HEAD")
     )
     assert (code, result["verdict"]) == (1, "block"), result
@@ -554,7 +527,7 @@ def test_source_format_judges_authored_bytes_before_formatter_selection(
     head, index = git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")
     report = formatting_gate.source_format_report(lane)
     assert (report["verdict"], report["required_gaps"]) == ("block", [gap]), report
-    code, applied = _command(lane, "--apply", "--authorize", "--expect-head", head)
+    code, applied = lane_format(lane, "--apply", "--authorize", "--expect-head", head)
     assert (code, applied["verdict"], applied["required_gaps"]) == (1, "block", [gap]), applied
     assert all(path.read_bytes() == original for path, original in before.items())
     assert (git(lane, "rev-parse", "HEAD"), git(lane, "write-tree")) == (head, index)

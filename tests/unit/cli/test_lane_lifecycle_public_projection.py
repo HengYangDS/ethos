@@ -16,8 +16,8 @@ import ethos.application.lane.admission as admission
 import ethos.application.lane.lifecycle as lifecycle
 import ethos.application.lane.repair as repair
 from ethos.application.catalog import invoke
-from ethos.application.land.closeout import closeout_continuation
 from ethos.application.land.closeout import land_next_action
+from ethos.application.land.continuation import closeout_continuation
 from ethos.application.lane.result import lane_result
 from ethos.contracts.operations.catalog import COMMANDS
 from tests.support.ethos_cli_runner import PYTHONPATH

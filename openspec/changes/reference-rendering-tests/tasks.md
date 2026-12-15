@@ -146,3 +146,12 @@
       that only `padded_to` reads moves into it. Verify: the test files that call `padded_to` pass
       under `.config/checks/pytest/pytest.toml`, and ruff check and format pass under
       `.config/checks/ruff/ruff.toml`.
+
+## 12. The exit table
+
+- [x] 12.1 Exit the writer's refusal through the exit table's `blocked` status instead of the
+      literal `1`, which `test_no_surface_module_exits_by_a_numeric_literal` refuses for every
+      module under `src/ethos/surface/`. The full precheck of the archived head found it (1 of
+      8,190 impacted tests). Verify: `tests/unit/surface/cli/test_exit_table.py` and
+      `tests/unit/cli/test_command_reference_rendering.py` pass under
+      `.config/checks/pytest/pytest.toml`.

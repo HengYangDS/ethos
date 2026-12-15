@@ -13,7 +13,7 @@ import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.schema import initialize_state_connection
 from tests.support.governed_repository import SOURCE_HOLDER
-from tests.support.lifecycle_cases import CASE_TARGET as TARGET
+from tests.support.lifecycle_cases import CASE_TARGET
 from tests.support.lifecycle_cases import case_takeover
 from tests.support.lifecycle_cases import operation_request
 from tests.support.lifecycle_cases import strict_lease
@@ -23,7 +23,7 @@ SOURCE = SOURCE_HOLDER
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("holder_ref", TARGET), ("generation", 2), ("expires_at", "2026-08-29T00:00:00+00:00")],
+    [("holder_ref", CASE_TARGET), ("generation", 2), ("expires_at", "2026-08-29T00:00:00+00:00")],
 )
 @pytest.mark.parametrize("effect", [lease_storage.apply_lease_operation, revoke_lease])
 def test_stale_coordinate_rejects_without_mutation(

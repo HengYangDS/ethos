@@ -393,13 +393,12 @@ git_effect_compensation_path_outside_root = { owner = "adapters.repo" }
 git_effect_compensation_path_tracked = { owner = "adapters.repo" }
 git_effect_compensation_path_unsafe = { owner = "adapters.repo" }
 git_effect_compensation_residue = { owner = "adapters.repo" }
-git_effect_index_unreadable = { owner = "adapters.repo" }
-git_effect_status_unreadable = { owner = "adapters.repo" }
 git_effect_expired_lease_not_admitted = { owner = "adapters.repo" }
 git_effect_head_stale = { owner = "adapters.repo" }
 git_effect_historical_identity_plan_required = { owner = "adapters.repo" }
 git_effect_identity_collision = { owner = "adapters.repo" }
 git_effect_index_restore_failed = { owner = "adapters.repo" }
+git_effect_index_unreadable = { owner = "adapters.repo" }
 git_effect_issuer_invalid = { owner = "adapters.repo" }
 git_effect_issuer_mismatch = { owner = "adapters.repo" }
 git_effect_lease_branch_mismatch = { owner = "adapters.repo" }
@@ -424,6 +423,7 @@ git_effect_signed_commit_missing = { owner = "adapters.repo" }
 git_effect_signing_key_invalid = { owner = "adapters.repo" }
 git_effect_signing_program_invalid = { owner = "adapters.repo" }
 git_effect_stage_failed = { owner = "adapters.repo" }
+git_effect_status_unreadable = { owner = "adapters.repo" }
 git_executable_unavailable = { owner = "adapters.repo" }
 git_ignore_observation_unavailable = { owner = "adapters.repo" }
 git_object_format_unavailable = { owner = "adapters.repo" }

@@ -2,33 +2,37 @@
 
 import shlex
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING
+from typing import Literal
+from typing import cast
 
-from ethos.adapters.actor import ACTOR_STEP, handoff_step, process_actor
-from ethos.adapters.holder_identity import identity_basis, identity_step
-from ethos.adapters.mutation.decision import admission_decision, mutation_envelope
-from ethos.adapters.mutation.lane_retirement import effects
+import ethos.adapters.mutation.lane_retirement.effects as effects
+from ethos.adapters.actor import ACTOR_STEP
+from ethos.adapters.actor import handoff_step
+from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import identity_step
+from ethos.adapters.mutation.decision import admission_decision
+from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_retirement.continuation import content_review_command
-from ethos.adapters.mutation.lane_retirement.linked_admission import (
-    landed_gaps,
-    lane_branch_at_root,
-    leased_successor,
-    retirement_target,
-    superseded_gaps,
-)
-from ethos.adapters.mutation.lane_retirement.linked_effect import (
-    compile_retirement_operation,
-)
-from ethos.adapters.mutation.lane_retirement.operation import (
-    apply_operation,
-    persist_operation,
-)
+from ethos.adapters.mutation.lane_retirement.linked_admission import landed_gaps
+from ethos.adapters.mutation.lane_retirement.linked_admission import lane_branch_at_root
+from ethos.adapters.mutation.lane_retirement.linked_admission import leased_successor
+from ethos.adapters.mutation.lane_retirement.linked_admission import retirement_target
+from ethos.adapters.mutation.lane_retirement.linked_admission import superseded_gaps
+from ethos.adapters.mutation.lane_retirement.linked_effect import compile_retirement_operation
+from ethos.adapters.mutation.lane_retirement.operation import apply_operation
+from ethos.adapters.mutation.lane_retirement.operation import persist_operation
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.status.workspace import workspace_status
-from ethos.contracts.admission import DecisionBasis, MutationSubject
-from ethos.contracts.branch.roles import BranchRolePolicy, load_branch_role_policy
-from ethos.contracts.outcome import OutcomeError, refuse, refused_gaps
+from ethos.contracts.admission import DecisionBasis
+from ethos.contracts.admission import MutationSubject
+from ethos.contracts.branch.roles import BranchRolePolicy
+from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import string_sequence
 
@@ -337,16 +341,16 @@ def _identity_step(
 
     A malformed authority is its caller's defect. It joins the refusal beside the gaps already
     found rather than replacing the report built from them, and the status step the caller can
-    still read stays its continuation.
+    still read stays its continuation. Its verdict is read from every gap it names.
     """
-    if "foreign_work_lane_retire_authority_required" in gaps:
-        return _foreign_actor_step(repo, gaps, authority)
     try:
+        if "foreign_work_lane_retire_authority_required" in gaps:
+            return _foreign_actor_step(repo, gaps, authority)
         return _lane_identity_step(gaps, authority)
     except OutcomeError as error:
         named = (*gaps, *refused_gaps(error))
         return {
-            "verdict": "block",
+            "verdict": lease_verdict(named),
             "required_gaps": list(named),
             "next_action": _missing_actor_or_status(repo, named),
             "user_decision_required": False,
@@ -403,21 +407,13 @@ def _foreign_actor_step(
 ) -> dict[str, object]:
     """Return the step of a foreign actor: the handoff, or the refusal's own step without one.
 
-    A Lease whose coordinates or holder cannot be read names no handoff, and neither does an
-    authority that found no lane, which is empty. The refusal never continues to the
-    retirement that refused it.
+    A Lease whose holder cannot be read names no handoff, and neither does an authority that
+    found no lane, which is empty; one whose coordinates cannot be read is refused to
+    `_identity_step`, which reports it. The refusal never continues to the retirement that
+    refused it.
     """
     handoff = ""
-    try:
-        coordinates = _authority_lane(authority)
-    except OutcomeError as error:
-        named = (*gaps, *refused_gaps(error))
-        return {
-            "verdict": "block",
-            "required_gaps": list(named),
-            "next_action": _missing_actor_or_status(repo, named),
-            "user_decision_required": False,
-        }
+    coordinates = _authority_lane(authority)
     if coordinates is not None:
         path, branch, lease = coordinates
         handoff = handoff_step(path, branch, lease, process_actor())

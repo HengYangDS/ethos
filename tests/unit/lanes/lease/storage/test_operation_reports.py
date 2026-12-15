@@ -12,7 +12,7 @@ from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.lifecycle_cases import BINDING
-from tests.support.lifecycle_cases import CASE_TARGET as TARGET
+from tests.support.lifecycle_cases import CASE_TARGET
 from tests.support.lifecycle_cases import assert_commit_uncertain_report
 from tests.support.lifecycle_cases import break_commit
 from tests.support.lifecycle_cases import case_takeover
@@ -43,7 +43,7 @@ def test_public_lease_storage_failure_preserves_generation(
     request = case_takeover(acquired) if takeover else operation_request(acquired)
     module = lease_takeover if takeover else lease_operation
     if isinstance(request, LeaseTakeoverRequest):
-        monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+        monkeypatch.setenv("ETHOS_ACTOR", CASE_TARGET)
         record_attestations(root, (request.authorization,))
     before = read_attestation_set(root)
 
@@ -99,7 +99,7 @@ def test_public_lease_operation_projects_and_applies_exact_four_coordinate_cas(
 ):
     root, _database, acquired = lease_context
     request = operation_request(
-        acquired, operation, target_holder_ref=TARGET if operation == "transfer" else ""
+        acquired, operation, target_holder_ref=CASE_TARGET if operation == "transfer" else ""
     )
     planned = lease_operation.execute_lease_operation(
         root=root, request=request.model_copy(update={"apply": False})
@@ -114,7 +114,7 @@ def test_public_lease_operation_projects_and_applies_exact_four_coordinate_cas(
         "transferred" if operation == "transfer" else "renewed",
     )
     assert lease["generation"] == 2
-    assert lease["holder_ref"] == (TARGET if operation == "transfer" else SOURCE)
+    assert lease["holder_ref"] == (CASE_TARGET if operation == "transfer" else SOURCE)
     coordinates = {"subject", "lease_state", "lane_ref", "holder_ref", "generation", "expires_at"}
     # A renew mints the running process's generation; a transfer mints the target's, whose
     # binding the source cannot observe, so that generation stays unbound until it re-anchors.
@@ -154,7 +154,7 @@ def test_the_lease_decision_reports_the_identity_basis(lease_context, monkeypatc
         ("renew", {"lease": "unknown"}, ["work_lane_lease_unknown:work/example"]),
         ("resume", {}, ["lease_not_expired:work/example"]),
         ("renew", {"request": {"generation": 2}}, ["lease_generation_stale:work/example"]),
-        ("renew", {"actor": TARGET}, ["lease_holder_mismatch:work/example"]),
+        ("renew", {"actor": CASE_TARGET}, ["lease_holder_mismatch:work/example"]),
         ("transfer", {}, ["target_holder_ref_required"]),
         (
             "resume",

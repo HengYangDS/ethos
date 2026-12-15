@@ -119,3 +119,15 @@
   and its mark can land in one commit. Verify: the seven touched test files pass under
   `.config/checks/pytest/pytest.toml`, and ruff check and format pass under
   `.config/checks/ruff/ruff.toml`.
+
+## 10. The reviews of rounds 17 and 18
+
+- [x] 10.1 Answer the findings of the model reviews `47a5bf175..b41aff6ad` (seven, two of them
+  duplicates) and `b41aff6ad..318b4d861` (four). The exact `pythonpath` assertion moves to its own
+  test in `test_pytest_configuration.py`; the product-audit test asserts the real report against
+  the hook runtime's own gaps as a positive control; the pair's negative controls gain a positive
+  control; `padded_to` refuses a carrier already over its count, and the docs-health case measures
+  the written page; the writer reads a refusal's gaps through `refused_gaps`; and
+  `bound_documents` states that a refused listing reads as `()`. Verify: the eight touched test
+  files pass under `.config/checks/pytest/pytest.toml`, and ruff check and format pass under
+  `.config/checks/ruff/ruff.toml`.

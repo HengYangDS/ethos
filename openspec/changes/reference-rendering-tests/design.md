@@ -63,19 +63,20 @@ earlier test declared other commands.
 - `runpy` registers the command catalog a second time in the same process → the catalog's
   registration is a dict-keyed registration, and the test suite passed with it in place; if a future
   change makes registration non-idempotent, this test fails loudly rather than silently.
-- The repo-wide audit test asserts what the product audit forwards, not that it withholds a key →
-  it keeps `tracked_documents` and the assertion that no `write_admission_gaps` key is passed, and
-  the raising guard for `hook_runtime_binding` is restored as the base tree had it: `status` does
-  not import that name, so the guard cannot fail, and the property it meant to pin — source
-  correctness is independent of local mutation-runtime activation — is held by the module's
-  imports. The marks `status` reads are measured where they decide something: the real audit test
-  compares the unmarked and marked gap lists, and a refusing mark read leaves the ceiling applied.
-- The pytest carrier's exact `pythonpath` list is pinned where it was pinned before: the
-  repository-hygiene test asserts the running session's effective ini value, so a missing,
-  reordered or overridden list fails. The second test added here checks the other half — a run
-  imports this tree's `src` copy whichever route put it on `sys.path` — so a later change that
-  drops the key under the ruling of 2026-11-14 keeps that property and has one assertion, not two,
-  to adjust.
+- The product-audit test asserts the public report, not a double's arguments → on a real, unarmed
+  repository the hook runtime reports `write_admission_not_armed:` gaps (the positive control),
+  and the product audit's report carries none of them and no `write_admission_gaps` key, so a
+  product audit that composed the local hook runtime fails it. The raising guard the base tree
+  installed for `hook_runtime_binding` is not kept: `status` neither defines nor imports that name,
+  so it could never fire. The marks `status` reads are measured where they decide something: the
+  real audit test compares the unmarked and marked gap lists, and a refusing mark read leaves the
+  ceiling applied.
+- The pytest carrier's exact `pythonpath` list is pinned by a test that owns it → a test in
+  `test_pytest_configuration.py` asserts the running session's effective value, so a missing,
+  reordered or overridden list fails and the failure names the carrier rather than the
+  repository-hygiene test that used to hold the line. The test beside it checks the other half —
+  a run imports this tree's `src` copy whichever route put it on `sys.path` — so the change that
+  drops the key under the ruling of 2026-11-14 replaces one assertion and keeps that property.
 - The page-commit assertion reads `git show HEAD:<page>` with `check=False` → an untracked
   page makes the read fail rather than answer, so the captured read is what lets both
   not-committed shapes report its message instead of a traceback.

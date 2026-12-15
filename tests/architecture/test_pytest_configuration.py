@@ -480,3 +480,16 @@ def test_the_suite_imports_this_checkout_whichever_route_put_it_on_the_path() ->
     `configuration-reference-gaps` plans, neither breaks this test nor needs it changed.
     """
     assert Path(ethos.__file__).resolve().is_relative_to(ROOT / "src")
+
+
+def test_the_running_session_puts_the_checkout_then_its_source_on_the_path(
+    pytestconfig: pytest.Config,
+) -> None:
+    """The carrier's `pythonpath` is exactly the checkout root, then its source tree.
+
+    This reads the running session's effective value, so a missing key, a reordered list and an
+    override through `-c` or `-o pythonpath=` all fail, and the failure names the carrier rather
+    than a test about something else. The change that drops the key under the ruling of 2026-11-14
+    (`configuration-reference-gaps`) replaces this one assertion; the test above keeps holding.
+    """
+    assert [path.resolve() for path in pytestconfig.getini("pythonpath")] == [ROOT, ROOT / "src"]

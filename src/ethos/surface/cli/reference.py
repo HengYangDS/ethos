@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ethos.application.console import resolve_root
 from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import refused_gaps
 from ethos.surface.cli.application import app
 from ethos.surface.cli.catalog import register
 
@@ -83,7 +84,7 @@ def main(argv: list[str]) -> None:
     try:
         root = resolve_root(Path(argv[1]) if len(argv) > 1 else None)
     except OutcomeError as refused:
-        sys.stderr.write(f"{WRITER}: refused: {', '.join(refused.outcome.gaps)}\n")
+        sys.stderr.write(f"{WRITER}: refused: {', '.join(refused_gaps(refused))}\n")
         raise SystemExit(1) from refused
     _write_page(root)
 

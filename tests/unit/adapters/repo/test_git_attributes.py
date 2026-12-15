@@ -185,6 +185,9 @@ def test_bound_documents_answers_the_page_set_and_its_marks_in_one_read(tmp_path
     commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
     commit_fixture_file(repo, "tools.bin", "binary\n", "a marked tracked file that is not Markdown")
     write_file(repo / "docs/untracked.md", "# Untracked\n")
+    # The controls are marked, read directly: an absence below is the judged set's, not a rule's.
+    controls = ("docs/page.md", "docs/untracked.md", "tools.bin")
+    assert worktree_received_paths(repo, controls) == set(controls)
 
     documents, marks = bound_documents(repo)
 

@@ -6,12 +6,14 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.domain.status as status
+from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
 from tests.support.documentation import padded_to
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_file
@@ -23,35 +25,24 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_product_source_audit_does_not_observe_local_hook_runtime(
-    monkeypatch, tmp_path: Path
-) -> None:
-    """Source correctness is independent of local mutation-runtime activation."""
-    root = tmp_path / "repo"
-    root.mkdir()
-    profile = root / ".ethos/profile.toml"
-    profile.parent.mkdir()
-    profile.write_text("", encoding="utf-8")
-    tracked = ["README.md", "docs/architecture/kernel-model.md"]
-    received: dict[str, object] = {}
+def test_product_source_audit_does_not_observe_local_hook_runtime(tmp_path: Path) -> None:
+    """Source correctness is independent of local mutation-runtime activation.
 
-    monkeypatch.setattr(
-        status,
-        "hook_runtime_binding",
-        lambda _root: (_ for _ in ()).throw(AssertionError("hook runtime must not be observed")),
-        raising=False,
-    )
-    monkeypatch.setattr(status, "git_files", lambda _root, _pattern: tracked)
+    The repository is real and its hooks are not armed, so the hook runtime itself reports
+    `write_admission_not_armed:` gaps here; a product audit that composed that observation would
+    carry them, and this one carries none.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, "docs/architecture/kernel-model.md", "# Kernel model\n", "page")
 
-    def repository_audit(_root: Path, **kwargs: object) -> dict[str, object]:
-        received.update(kwargs)
-        return {"verdict": "block"}
+    runtime_gaps = hook_runtime_binding(repo)["required_gaps"]
+    assert any(gap.startswith("write_admission_not_armed:") for gap in runtime_gaps)
 
-    monkeypatch.setattr(status.repository_audit_module, "repository_audit", repository_audit)
-
-    assert status.product_audit(root) == {"verdict": "block"}
-    assert "write_admission_gaps" not in received
-    assert received["tracked_documents"] == tuple(tracked)
+    report = status.product_audit(repo)
+    gaps = report["required_gaps"]
+    assert isinstance(gaps, list)
+    assert "write_admission_gaps" not in report
+    assert not [gap for gap in gaps if str(gap).startswith("write_admission")]
 
 
 def _adopter(root: Path, *, registry: bool) -> Path:

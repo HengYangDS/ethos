@@ -78,8 +78,32 @@ tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
 - [x] 5.3 The round-25 review ran on the second bound model (`dmxapi/gpt-6.3-astra`) and showed
       the traceback test did not discriminate the fix; `2aa659b5e` strengthens it and
       `proof/review-fd21762fa-90bc8b92a.triage.md` states the verdict.
-- [ ] 5.4 The files the round-23 review could not read are covered by an independent reader, one
-      `- ` line per file under that record's triage section (pending the reader's report).
+- [x] 5.4 The files the round-23 review could not read are covered by an independent reader: a
+      fresh read-only subagent read all five, reported eight findings, and each is answered in
+      `4f528c147` or in this Change's text, one `- ` line per file under that record's triage.
+- [x] 5.5 The round-26 review of `4f528c147` records one verdict per comment under
+      `proof/review-d7a8a64ab-4f528c147.triage.md`; all eleven are answered in the worktree.
+
+## 6. Answer the repository-wide audit
+
+- [x] 6.1 One `state_transaction` in `src/ethos/adapters/store/state/schema.py` opens every
+      state-database write transaction under the declared `timeout.lock_seconds` wait, and the
+      call sites that wrote the three-line preamble themselves now use it;
+      `test_state_transaction_waits_the_declared_lock_and_keeps_its_blocks_outcome` pins the wait
+      and both outcomes.
+- [x] 6.2 A handoff import's compensation removes its Git carriers outside the write lock and
+      takes the lock only for its Lease read and revoke;
+      `test_a_failed_import_removes_its_carriers_between_two_short_lease_transactions` pins the
+      order.
+- [x] 6.3 A lane start whose Lease or hook-runtime write meets an unavailable store reports
+      `lane_start_state_unavailable` with the store's condition as its diagnostic, instead of
+      reaching the command boundary as a traceback;
+      `test_a_store_refusal_of_the_lease_write_names_lane_start_state_unavailable` pins it.
+- [x] 6.4 The hook protocol turns a store or process failure into a coded refusal;
+      `test_a_store_or_process_failure_blocks_the_hook_with_its_own_message` pins both.
+- [x] 6.5 The pre-commit size and text checks read every staged blob through one
+      `git cat-file --batch` process instead of one `git show` per staged file;
+      `test_the_size_check_reads_every_staged_blob_in_one_git_process` pins the batch.
 
 ## Workflow follow-up
 

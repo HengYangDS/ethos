@@ -12,6 +12,7 @@ from threading import Timer
 from time import monotonic
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import NoReturn
 
 from ethos.adapters.process import CommandScope
 from ethos.adapters.process import ProcessExecutionError
@@ -27,6 +28,7 @@ from ethos.adapters.repo.native_effect_attestation import issue_native_effect
 from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.contracts.digest import HEX_DIGITS
+from ethos.contracts.outcome import refusal
 from ethos.contracts.outcome import refuse
 from ethos.repository.paradigm.parameters import seconds
 
@@ -148,6 +150,18 @@ def hold_worktree_refs(
             _release_ref_transaction(scope, process)
 
 
+def _refuse_git_effect(code: str, completed: subprocess.CompletedProcess[Any]) -> NoReturn:
+    """Refuse one git effect under its registered code, keeping the command's own message.
+
+    The message prints the paths git saw, so it rides as the error's note rather than as the gap.
+    """
+    error = refusal(code)
+    stderr = completed.stderr.strip()
+    if stderr:
+        error.add_note(stderr)
+    raise error
+
+
 def add_worktree(
     root: Path,
     path: Path,
@@ -177,7 +191,7 @@ def add_worktree(
     )
     completed = runner(root, *arguments, check=False, env=environment)
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "worktree_effect_add_failed")
+        _refuse_git_effect("worktree_effect_add_failed", completed)
     record = worktree_record(root, target, environment=environment, runner=runner)
     _require_binding(record, target=target, branch=branch, head=head)
     return _attestation(
@@ -236,7 +250,7 @@ def remove_worktree(
             )
     completed = runner(root, *arguments, check=False, env=environment)
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "worktree_effect_remove_failed")
+        _refuse_git_effect("worktree_effect_remove_failed", completed)
     if worktree_record(root, target, environment=environment, runner=runner) or os.path.lexists(
         target
     ):
@@ -271,7 +285,7 @@ def sync_worktree(
         refuse("worktree_effect_binding_stale")
     refreshed = runner(target, "update-index", "--refresh", check=False, env=environment)
     if refreshed.returncode:
-        raise ValueError(refreshed.stderr.strip() or "worktree_effect_preimage_dirty")
+        _refuse_git_effect("worktree_effect_preimage_dirty", refreshed)
     completed = runner(
         target,
         "read-tree",
@@ -283,7 +297,7 @@ def sync_worktree(
         env=environment,
     )
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "worktree_effect_sync_failed")
+        _refuse_git_effect("worktree_effect_sync_failed", completed)
     after = _sync_observation(root, target, branch, environment=environment, runner=runner)
     if after["head"] != head or after["tree"] != current_tree(root, head, environment=environment):
         refuse("worktree_effect_postcondition_failed")
@@ -374,7 +388,7 @@ def attach_worktree(
         refuse("worktree_effect_binding_stale")
     completed = runner(target, "switch", branch, check=False, env=environment)
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "worktree_effect_attach_failed")
+        _refuse_git_effect("worktree_effect_attach_failed", completed)
     after = worktree_record(root, target, environment=environment, runner=runner)
     _require_binding(after, target=target, branch=branch, head=head)
     return _attestation(

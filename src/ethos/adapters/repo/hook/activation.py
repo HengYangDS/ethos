@@ -4,7 +4,6 @@ import shutil
 import sqlite3
 import sys
 import uuid
-from contextlib import closing
 from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -46,6 +45,7 @@ from ethos.adapters.repo.runtime.selection import selected_runtime_path
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.adapters.store.state.schema import prepare_state_transition
 from ethos.adapters.store.state.schema import state_database
+from ethos.adapters.store.state.schema import state_transaction
 from ethos.contracts.outcome import refuse
 
 if TYPE_CHECKING:
@@ -176,8 +176,7 @@ def _activate_with_state(
         path: file_bytes(path) for path in (hooks_preimage_path(common), exit_receipt_path(common))
     }
     try:
-        with closing(sqlite3.connect(database)) as connection:
-            connection.execute("begin immediate")
+        with state_transaction(database) as connection:
             state_transition = prepare_state_transition(connection, reset=reset_state)
             selected = activate_runtime(common, runtime, expected_current=current_before)
             activated = True

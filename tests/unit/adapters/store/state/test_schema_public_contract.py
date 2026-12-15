@@ -9,6 +9,7 @@ import pytest
 
 import ethos.adapters.store.state.lease.projection as lease_projection
 import ethos.adapters.store.state.schema as schema
+from ethos.repository.paradigm.parameters import seconds
 from tests.support.governed_repository import SOURCE_HOLDER
 
 if TYPE_CHECKING:
@@ -439,3 +440,34 @@ def test_an_authorized_transition_rebuilds_a_binding_table_of_another_shape(
         assert schema.binding_table_state(connection) == "readable"
         assert connection.execute("select count(*) from leases").fetchone() == (1,)
     assert schema.state_schema_report(tmp_path)["binding_state"] == "readable"
+
+
+def test_state_transaction_waits_the_declared_lock_and_keeps_its_blocks_outcome(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every writer waits the declared lock; a returned block commits, a raised one rolls back."""
+    path = tmp_path / "state" / "state.db"
+    waits: list[float | None] = []
+    real_connect = sqlite3.connect
+
+    def connect(
+        database: str, timeout: float | None = None, **kwargs: object
+    ) -> sqlite3.Connection:
+        waits.append(timeout)
+        return real_connect(database, timeout=timeout, **kwargs)
+
+    monkeypatch.setattr(schema.sqlite3, "connect", connect)
+    with schema.state_transaction(path) as connection:
+        connection.execute("create table sample (value integer)")
+        connection.execute("insert into sample values (1)")
+
+    def insert_and_raise(connection: sqlite3.Connection) -> None:
+        connection.execute("insert into sample values (2)")
+        message = "stop"
+        raise RuntimeError(message)
+
+    with pytest.raises(RuntimeError), schema.state_transaction(path) as connection:
+        insert_and_raise(connection)
+    with closing(real_connect(path)) as connection:
+        assert connection.execute("select value from sample").fetchall() == [(1,)]
+    assert waits == [seconds("lock"), seconds("lock")]

@@ -2,6 +2,7 @@
 
 import json
 import platform
+import sqlite3
 import subprocess
 import sys
 from io import StringIO
@@ -59,6 +60,29 @@ def _protocol(root: Path, phase: str, body: str) -> subprocess.CompletedProcess[
         timeout=20,
         check=False,
     )
+
+
+@pytest.mark.parametrize(
+    ("kind", "message"),
+    [(sqlite3.OperationalError, "database is locked"), (subprocess.SubprocessError, "git failed")],
+    ids=["store", "process"],
+)
+def test_a_store_or_process_failure_blocks_the_hook_with_its_own_message(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kind: type[Exception],
+    message: str,
+) -> None:
+    """Admission whose store or subprocess fails refuses the commit instead of raising."""
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise kind(message)
+
+    monkeypatch.setattr(hook_admission, "admit_hook", fail)
+    assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
+    report = json.loads(capsys.readouterr().err)
+    assert (report["verdict"], report["required_gaps"]) == ("block", [message])
 
 
 @pytest.mark.parametrize(

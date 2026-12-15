@@ -15,11 +15,11 @@ from tests.support.governed_repository import git
 from tests.support.lane_start_case import BRANCH
 from tests.support.lane_start_case import HOLDER
 from tests.support.lane_start_case import observe_start_state
+from tests.support.lane_start_case import refuse_start
 from tests.support.lifecycle_cases import break_commit
 
-
-def _failure(*_args, message="lane_start_failed", **_kwargs):
-    raise ValueError(message)
+EFFECT_REFUSAL = "worktree_effect_add_failed"
+HOOK_REFUSAL = "hook_install_failed:launcher"
 
 
 @pytest.mark.parametrize("existing", [False, True])
@@ -46,7 +46,7 @@ def test_failed_start_only_compensates_resources_created_by_this_invocation(
     if failure_at == "holder":
         result = start(apply=True, holder_ref="agent:test:case:foreign" if existing else "invalid")
     else:
-        monkeypatch.setattr(lane_start, failure_at, _failure)
+        monkeypatch.setattr(lane_start, failure_at, refuse_start)
         result = start(apply=True)
     assert result["verdict"] == "block"
     gap = (
@@ -118,8 +118,7 @@ def test_unreceipted_worktree_creation_is_retained_for_recovery(start_case, monk
         native_add(*args, **kwargs)
         if failure == "missing_receipt_with_content":
             (target / "retained.txt").write_text("unowned residue\n")
-        message = "lane_start_failed"
-        raise ValueError(message)
+        refuse_start(message=EFFECT_REFUSAL)
 
     def failed_hook(_root):
         if failure == "dirty":
@@ -133,7 +132,7 @@ def test_unreceipted_worktree_creation_is_retained_for_recovery(start_case, monk
                     "update leases set expires_at = ? where lane_ref = ?",
                     ("2999-01-01T00:00:00+00:00", BRANCH),
                 )
-        _failure()
+        refuse_start(message=HOOK_REFUSAL)
 
     monkeypatch.setattr(lane_start, "install_hook_launchers", failed_hook)
     if failure.startswith("missing_receipt"):
@@ -146,7 +145,7 @@ def test_unreceipted_worktree_creation_is_retained_for_recovery(start_case, monk
                 "lease": "revoke_lease",
                 "ref": "_delete_started_ref",
             }[failure],
-            _failure,
+            refuse_start,
         )
     worktree_retained = failure in {
         "missing_receipt",
@@ -157,10 +156,8 @@ def test_unreceipted_worktree_creation_is_retained_for_recovery(start_case, monk
     lease_retained = failure != "ref"
     report = start(apply=True)
     resource = "worktree" if worktree_retained else "lease" if lease_retained else "ref"
-    assert report["required_gaps"] == [
-        "lane_start_failed",
-        f"lane_start_{resource}_cleanup_failed",
-    ]
+    leading = EFFECT_REFUSAL if failure.startswith("missing_receipt") else HOOK_REFUSAL
+    assert report["required_gaps"] == [leading, f"lane_start_{resource}_cleanup_failed"]
     assert observe_start_state(repo, target)[:2] == (
         ref_head(repo, "candidate/dev"),
         worktree_retained,

@@ -1,6 +1,5 @@
 """How a failed Work Lane start reports a refusal, an unconfirmed outcome, or a defect."""
 
-import sqlite3
 import traceback
 
 import pytest
@@ -10,7 +9,10 @@ import ethos.adapters.mutation.lane_lifecycle.start_compensate as lane_start_com
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.repo.git import GIT_PROCESS_TIMED_OUT
 from ethos.adapters.repo.git import GitExecutionError
+from tests.support.lane_start_case import REFUSAL
 from tests.support.lane_start_case import observe_start_state
+from tests.support.lane_start_case import refuse_start
+from tests.support.lifecycle_cases import refuse_store_write
 
 
 def test_an_unconfirmed_git_effect_reads_unknown_not_a_block(start_case, monkeypatch):
@@ -82,20 +84,12 @@ def test_a_compensation_store_failure_never_replaces_the_original_refusal(start_
     """A store error raised while compensating becomes a cleanup gap, not an escaping failure."""
     _repo, _candidate, _target, start = start_case
 
-    def refuse_hook(_root):
-        message = "lane_start_failed"
-        raise ValueError(message)
-
-    def unreadable(*_args, **_kwargs):
-        message = "disk I/O error"
-        raise sqlite3.OperationalError(message)
-
-    monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_hook)
-    monkeypatch.setattr(lane_start_compensate, "revoke_lease", unreadable)
+    monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_start)
+    monkeypatch.setattr(lane_start_compensate, "revoke_lease", refuse_store_write)
     report = start(apply=True)
     assert (report["verdict"], report["required_gaps"]) == (
         "block",
-        ["lane_start_failed", "lane_start_lease_cleanup_failed"],
+        [REFUSAL, "lane_start_lease_cleanup_failed"],
     )
 
 
@@ -103,19 +97,40 @@ def test_an_unreadable_store_reads_unknown_in_the_failure_report(start_case, mon
     """The failure report's own Lease read names an unreadable store unknown, not an exception."""
     _repo, _candidate, _target, start = start_case
 
-    def observe(_database, _branch):
-        message = "disk I/O error"
-        raise sqlite3.OperationalError(message)
-
-    def refuse_hook(_root):
-        message = "lane_start_failed"
-        raise ValueError(message)
-
-    monkeypatch.setattr(lease_projection, "observe_lease", observe)
-    monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_hook)
+    monkeypatch.setattr(lease_projection, "observe_lease", refuse_store_write)
+    monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_start)
     report = start(apply=True)
     assert (report["verdict"], report["lease_state"]) == ("block", "unknown")
-    assert report["required_gaps"] == ["lane_start_failed"]
+    assert report["required_gaps"] == [REFUSAL]
+
+
+def test_a_store_that_names_its_refusal_keeps_that_code(start_case, monkeypatch):
+    """A Lease read the store refuses under its own code hands that code to the report."""
+    _repo, _candidate, _target, start = start_case
+
+    def migration_required(_database, _branch):
+        message = "state_schema_migration_required"
+        raise RuntimeError(message)
+
+    monkeypatch.setattr(lease_projection, "observe_lease", migration_required)
+    monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_start)
+    report = start(apply=True)
+    assert (report["verdict"], report["lease_state"]) == ("block", "unknown")
+    assert report["required_gaps"] == [REFUSAL, "state_schema_migration_required"]
+
+
+def test_a_store_refusal_of_the_lease_write_names_lane_start_state_unavailable(
+    start_case, monkeypatch
+):
+    """A locked store at Lease acquisition is a refusal naming its condition, not a traceback."""
+    repo, _candidate, target, start = start_case
+
+    monkeypatch.setattr(lane_start, "acquire_lease", refuse_store_write)
+    report = start(apply=True)
+    assert (report["verdict"], report["state"]) == ("block", "blocked")
+    assert report["required_gaps"] == ["lane_start_state_unavailable"]
+    assert report["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
+    assert observe_start_state(repo, target) == ("", False, None)
 
 
 def test_a_defect_keeps_its_compensation_residue_as_a_note(start_case, monkeypatch):
@@ -126,12 +141,8 @@ def test_a_defect_keeps_its_compensation_residue_as_a_note(start_case, monkeypat
         message = "unexpected internal state"
         raise RuntimeError(message)
 
-    def unreadable(*_args, **_kwargs):
-        message = "disk I/O error"
-        raise sqlite3.OperationalError(message)
-
     monkeypatch.setattr(lane_start, "install_hook_launchers", defect)
-    monkeypatch.setattr(lane_start_compensate, "revoke_lease", unreadable)
+    monkeypatch.setattr(lane_start_compensate, "revoke_lease", refuse_store_write)
     with pytest.raises(RuntimeError, match="unexpected internal state") as caught:
         start(apply=True)
     assert caught.value.__notes__ == ["compensation left lane_start_lease_cleanup_failed"]

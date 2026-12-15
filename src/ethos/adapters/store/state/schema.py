@@ -3,12 +3,18 @@
 import json
 import sqlite3
 from contextlib import closing
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import Literal
 
 from ethos.adapters.repo.git import git_common_dir
 from ethos.contracts.coordination import LaneLease
+from ethos.repository.paradigm.parameters import seconds
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 # The Lease relation's own declaration: the created table and the shape a reader accepts come
 # from this one place, as the binding table's do. A column added, retyped, made nullable, or
@@ -140,6 +146,29 @@ def local_state_root(root: Path) -> Path:
 def state_database(root: Path) -> Path:
     """Return the one repository-local state database shared by all worktrees."""
     return local_state_root(root) / "state.sqlite"
+
+
+@contextmanager
+def state_transaction(db_path: Path, *, wal: bool = False) -> Generator[sqlite3.Connection]:
+    """Open the state database's write transaction under the one declared lock wait.
+
+    Every writer takes the same reserved lock with `timeout.lock_seconds`, so a busy store
+    refuses after one declared deadline rather than SQLite's five-second default at each call
+    site. A block that returns normally commits; one that raises rolls back, and a block that
+    committed for itself leaves nothing for the final commit to do.
+    """
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(db_path, timeout=seconds("lock"))) as connection:
+        connection.execute("pragma foreign_keys = on")
+        if wal:
+            connection.execute("pragma journal_mode = wal")
+        connection.execute("begin immediate")
+        try:
+            yield connection
+            connection.commit()
+        finally:
+            if connection.in_transaction:
+                connection.rollback()
 
 
 def initialize_state_connection(connection: sqlite3.Connection) -> None:

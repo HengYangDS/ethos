@@ -49,9 +49,17 @@ def test_remove_worktree_rejects_unowned_existing_path(tmp_path) -> None:
     assert target.is_dir()
 
 
-@pytest.mark.parametrize("operation", ["add", "remove", "sync", "attach"])
+@pytest.mark.parametrize(
+    ("operation", "code"),
+    [
+        ("add", "worktree_effect_add_failed"),
+        ("remove", "worktree_effect_remove_failed"),
+        ("sync", "worktree_effect_sync_failed"),
+        ("attach", "worktree_effect_attach_failed"),
+    ],
+)
 def test_worktree_effect_surfaces_git_failure_without_terminal_claim(
-    tmp_path, operation: str
+    tmp_path, operation: str, code: str
 ) -> None:
     stderr = f"{operation} denied"
     repo, head = adopted_repository(tmp_path)
@@ -82,8 +90,9 @@ def test_worktree_effect_surfaces_git_failure_without_terminal_claim(
         if operation == "sync"
         else {"add": add_worktree, "remove": remove_worktree, "attach": attach_worktree}[operation]
     )
-    with pytest.raises(ValueError, match=rf"^{stderr}$"):
+    with pytest.raises(ValueError, match=rf"^{code}\b") as raised:
         effect(repo, target, head=head, branch="linked", runner=runner)
+    assert raised.value.__notes__ == [stderr]
 
     assert target.exists() is (operation != "add")
 

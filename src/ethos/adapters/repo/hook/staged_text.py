@@ -6,18 +6,16 @@ docstring once that obligation is armed. A commit is refused for the bytes that 
 paradigm would refuse.
 """
 
-import subprocess
 from typing import TYPE_CHECKING
 
 from ethos.adapters.gates.native.inputs import paradigm_received_paths
-from ethos.adapters.repo.git import run_git
-from ethos.adapters.repo.hook.staged_size import staged_regular_files
+from ethos.adapters.repo.hook.staged_size import index_blob_contents
+from ethos.adapters.repo.hook.staged_size import staged_regular_entries
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.markdown_spacing import spacing_violations
 from ethos.repository.paradigm.packages import PACKAGE_DOCSTRING
 from ethos.repository.paradigm.packages import PACKAGE_MARKER
 from ethos.repository.paradigm.packages import opens_with_docstring
-from ethos.repository.paradigm.parameters import seconds
 from ethos.repository.paradigm.text_layout import text_layout_violation
 from ethos.repository.policy.quality.format_selection import canonical_text_paths
 from ethos.repository.policy.quality.format_selection import governing_policy
@@ -34,28 +32,29 @@ def check_staged_text(root: Path, *, index_env: Mapping[str, str] | None = None)
     record root that a profile declares is new or changed, so it is judged.
     """
     paradigm = load_repository_paradigm()
-    staged = tuple(
-        path
-        for path in staged_regular_files(root, index_env)
-        if not path.startswith(paradigm.captured_roots)
-    )
+    entries = dict(staged_regular_entries(root, index_env))
+    staged = tuple(path for path in entries if not path.startswith(paradigm.captured_roots))
     if not staged:
         return
     canonical = canonical_text_paths(staged, governing_policy(root))
     # A reporting obligation is the audit's to name; the hook refuses only an armed one.
     markers = paradigm.armed(PACKAGE_DOCSTRING)
+    judged = []
     for path in sorted(set(staged) - paradigm_received_paths(root, staged)):
         markdown = path.endswith(".md")
         marker = markers and path.rpartition("/")[2] == PACKAGE_MARKER
-        if not (markdown or marker or path in canonical):
-            continue
+        if markdown or marker or path in canonical:
+            judged.append((path, markdown, marker))
+    blobs = index_blob_contents(
+        root, [entries[path] for path, _markdown, _marker in judged], index_env
+    )
+    for (path, markdown, marker), blob in zip(judged, blobs, strict=True):
+        message = f"pre_commit_text_unreadable:{path}"
+        if blob is None:
+            raise RuntimeError(message)
         try:
-            blob = run_git(
-                root, "show", f":{path}", text=False, timeout=seconds("git"), env=index_env
-            )
-            text = blob.stdout.decode("utf-8")
-        except (subprocess.CalledProcessError, UnicodeError) as error:
-            message = f"pre_commit_text_unreadable:{path}"
+            text = blob.decode("utf-8")
+        except UnicodeError as error:
             raise RuntimeError(message) from error
         if gap := _layout_gap(path, text, markdown=markdown, marker=marker):
             raise RuntimeError(gap)

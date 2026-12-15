@@ -3,7 +3,6 @@
 import os
 import sqlite3
 import subprocess
-from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
@@ -23,6 +22,7 @@ from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease_from_connection
 from ethos.adapters.store.state.lease.lifecycle.transitions import expected_current_lease
 from ethos.adapters.store.state.schema import state_database
+from ethos.adapters.store.state.schema import state_transaction
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 
@@ -40,21 +40,23 @@ def compensate_failed_import(
     """Remove only verified import carriers, then revoke the local lease."""
     try:
         binding = lease_binding(str(manifest["source_lane_ref"]), lease)
-        with closing(sqlite3.connect(state_database(destination))) as connection:
-            connection.execute("pragma foreign_keys = on")
-            connection.execute("begin immediate")
+        database = state_database(destination)
+        # The Lease is checked before and after the git work, each under its own short
+        # transaction: the carriers are removed while no write lock is held.
+        with state_transaction(database) as connection:
             expected_current_lease(connection, request=binding, require_expired=False)
-            remove_import_carriers(
-                destination,
-                manifest,
-                worktree_path,
-                lease,
-                object_environment=object_environment,
-                run_git=run_git,
-                verify_destination_identity=verify_destination_identity,
-            )
+        remove_import_carriers(
+            destination,
+            manifest,
+            worktree_path,
+            lease,
+            object_environment=object_environment,
+            run_git=run_git,
+            verify_destination_identity=verify_destination_identity,
+        )
+        with state_transaction(database) as connection:
+            expected_current_lease(connection, request=binding, require_expired=False)
             revoke_lease_from_connection(connection, request=binding)
-            connection.commit()
     except OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError:
         msg = "handoff_import_compensation_failed"
         raise ValueError(msg) from None

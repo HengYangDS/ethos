@@ -1,7 +1,5 @@
 """Exact Lane Lease identity and retirement effects."""
 
-import sqlite3
-from contextlib import closing
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -10,8 +8,10 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import expected_curr
 from ethos.adapters.store.state.lease.lifecycle.transitions import record_binding
 from ethos.adapters.store.state.lease.projection import lease_record
 from ethos.adapters.store.state.lease.projection import observe_lease_from_connection
+from ethos.adapters.store.state.schema import state_transaction
 
 if TYPE_CHECKING:
+    import sqlite3
     from collections.abc import Callable
     from pathlib import Path
 
@@ -30,9 +30,7 @@ def migrate_lease(
     if request.operation != "rename" or not request.apply:
         message = "lease_apply_required:rename"
         raise ValueError(message)
-    with closing(sqlite3.connect(db_path)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("begin immediate")
+    with state_transaction(db_path) as connection:
         row, lease = expected_current_lease(connection, request=request, require_expired=False)
         if row.holder_binding_json and lease.holder_binding is None:
             # A binding row this release cannot read is refused at the rename: moving it would
@@ -83,9 +81,7 @@ def rebind_lease(
     if binding is None:
         message = f"lease_binding_unavailable:{request.branch}"
         raise ValueError(message)
-    with closing(sqlite3.connect(db_path)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("begin immediate")
+    with state_transaction(db_path) as connection:
         row, lease = expected_current_lease(connection, request=request, require_expired=None)
         if lease.holder_binding is not None:
             recorded = (lease.holder_binding.runtime, lease.holder_binding.session_id)
@@ -113,9 +109,7 @@ def revoke_lease(
     request: LeaseOperationRequest,
 ) -> dict[str, Any]:
     """Delete one exact local Lease generation."""
-    with closing(sqlite3.connect(db_path)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("begin immediate")
+    with state_transaction(db_path) as connection:
         revoked = revoke_lease_from_connection(connection, request=request)
         connection.commit()
     return revoked

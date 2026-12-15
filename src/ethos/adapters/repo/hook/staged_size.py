@@ -4,7 +4,6 @@ The measure and the resolved ceiling are the paradigm report's, so a commit is r
 bytes that readiness would refuse later.
 """
 
-import subprocess
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import run_git
@@ -16,6 +15,7 @@ from ethos.repository.paradigm.size import effective_lines
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from collections.abc import Sequence
     from pathlib import Path
 
 # A symlink or gitlink entry holds no source of its own.
@@ -25,28 +25,30 @@ _REGULAR_FILE_MODES = frozenset({b"100644", b"100755"})
 def check_staged_sizes(root: Path, *, index_env: Mapping[str, str] | None = None) -> None:
     """Refuse a staged authored file whose index blob exceeds the per-file code ceiling."""
     paradigm = load_repository_paradigm()
+    entries = dict(staged_regular_entries(root, index_env))
     languages = {
-        path: language
-        for path in staged_regular_files(root, index_env)
-        if (language := paradigm.language_of(path)) is not None
+        path: language for path in entries if (language := paradigm.language_of(path)) is not None
     }
     ceiling = parameter("size", "code_effective_lines")
-    for path in sorted(set(languages) - received_paths(root, tuple(languages))):
+    authored = sorted(set(languages) - received_paths(root, tuple(languages)))
+    blobs = index_blob_contents(root, [entries[path] for path in authored], index_env)
+    for path, blob in zip(authored, blobs, strict=True):
+        message = f"pre_commit_code_size_unmeasurable:{path}"
+        if blob is None:
+            raise RuntimeError(message)
         try:
-            blob = run_git(
-                root, "show", f":{path}", text=False, timeout=seconds("git"), env=index_env
-            )
-            lines = effective_lines(languages[path], blob.stdout.decode("utf-8"))
-        except (subprocess.CalledProcessError, UnicodeError, SyntaxError, ValueError) as error:
-            message = f"pre_commit_code_size_unmeasurable:{path}"
+            lines = effective_lines(languages[path], blob.decode("utf-8"))
+        except (UnicodeError, SyntaxError, ValueError) as error:
             raise RuntimeError(message) from error
         if lines > ceiling:
             message = f"pre_commit_code_size_exceeded:{path}:{lines}>{ceiling}"
             raise RuntimeError(message)
 
 
-def staged_regular_files(root: Path, index_env: Mapping[str, str] | None) -> tuple[str, ...]:
-    """Return the regular files that the index adds, copies, modifies, renames or retypes."""
+def staged_regular_entries(
+    root: Path, index_env: Mapping[str, str] | None
+) -> tuple[tuple[str, str], ...]:
+    """Return each regular file the index stages, with the blob its index entry holds."""
     completed = run_git(
         root,
         "diff",
@@ -62,7 +64,40 @@ def staged_regular_files(root: Path, index_env: Mapping[str, str] | None) -> tup
     # Each record is `:<old mode> <new mode> <old id> <new id> <status>` and then its path.
     fields = completed.stdout.split(b"\0")[:-1]
     return tuple(
-        path.decode("utf-8", errors="surrogateescape")
+        (
+            path.decode("utf-8", errors="surrogateescape"),
+            record.split()[3].decode("ascii"),
+        )
         for record, path in zip(fields[::2], fields[1::2], strict=True)
         if record.split()[1] in _REGULAR_FILE_MODES
     )
+
+
+def index_blob_contents(
+    root: Path, blobs: Sequence[str], index_env: Mapping[str, str] | None
+) -> tuple[bytes | None, ...]:
+    """Read every named index blob in one `git cat-file --batch` run, None where one is missing."""
+    if not blobs:
+        return ()
+    completed = run_git(
+        root,
+        "cat-file",
+        "--batch",
+        text=False,
+        stdin="".join(f"{blob}\n" for blob in blobs).encode("ascii"),
+        timeout=seconds("git"),
+        env=index_env,
+    )
+    contents: list[bytes | None] = []
+    offset = 0
+    for _blob in blobs:
+        end = completed.stdout.index(b"\n", offset)
+        header = completed.stdout[offset:end].split()
+        offset = end + 1
+        if len(header) != 3 or header[1] != b"blob":
+            contents.append(None)
+            continue
+        size = int(header[2])
+        contents.append(completed.stdout[offset : offset + size])
+        offset += size + 1
+    return tuple(contents)

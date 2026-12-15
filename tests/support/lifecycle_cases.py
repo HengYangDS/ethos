@@ -20,6 +20,7 @@ from ethos.adapters.store.state.lease.projection import observe_lease_from_conne
 from ethos.adapters.store.state.lease.projection import observe_lease_row
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import LaneLease
+from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
 from tests.support.semantic import attestation_fixture
 
@@ -203,6 +204,21 @@ def takeover_request(
 def case_takeover(lease: dict[str, object], **options: object) -> LeaseTakeoverRequest:
     """Request a takeover of `lease` to the test case's own target identity."""
     return takeover_request(lease, target=CASE_TARGET, **options)
+
+
+def operation_request(
+    lease: dict[str, object], operation: str = "renew", **updates: object
+) -> LeaseOperationRequest:
+    """Request one exact four-coordinate operation over a projected Lease, applying it."""
+    return LeaseOperationRequest.model_validate(
+        {
+            "operation": operation,
+            "branch": lease["lane_ref"],
+            **{key: lease[key] for key in ("holder_ref", "generation", "expires_at")},
+            "apply": True,
+            **updates,
+        }
+    )
 
 
 def refuse_store_write(*_args: object, **_kwargs: object) -> None:

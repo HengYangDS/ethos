@@ -10,6 +10,7 @@ from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import identity_unreadable_diagnostic
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.dirty.change_provenance import dirty_content_sha256
@@ -20,6 +21,7 @@ from ethos.adapters.repo.native_effect_attestation import NativeEffect
 from ethos.adapters.repo.native_effect_attestation import issue_native_effect
 from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.status.bindings import leases_by_branch
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import takeover_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.outcome import refused_gaps
@@ -130,6 +132,10 @@ def _applied_takeover(
             if recovered
             else takeover_lease(state_database(repo), request=request, binding=binding)
         )
+    except CommitUncertainError as error:
+        # A commit that failed may still have reached the file: the caller reads this as an
+        # outcome it does not know, never as a refusal the store made.
+        return {}, None, [str(error)], [store_unavailable_diagnostic(error.cause)]
     except sqlite3.Error as error:
         # A store that cannot take the write is named by its registered code.
         gaps, diagnostics = store_refusal(request.branch, error)

@@ -163,6 +163,12 @@ def test_state_schema_rejects_columns_hidden_behind_canonical_catalog_sql() -> N
             ),
         )
         connection.execute("pragma writable_schema = off")
+        # The catalog now advertises the canonical columns, so the validator must refuse the
+        # relation for the column the catalog hides, not because the rewrite never took effect.
+        rewritten = connection.execute(
+            "select sql from sqlite_master where type = 'table' and name = 'leases'"
+        ).fetchone()[0]
+        assert "extra" not in rewritten
 
         with pytest.raises(RuntimeError, match="state_schema_lease_table_definition_mismatch"):
             schema.validate_current_lease_schema(connection)
@@ -338,6 +344,7 @@ def test_a_current_relation_without_a_binding_table_is_completed(
             "after": "current",
             "state": "binding-created",
             "row_count": 1,
+            "bindings_dropped": 0,
         }
         connection.commit()
         assert schema.binding_table_state(connection) == "readable"

@@ -94,7 +94,12 @@ def require_closed_verdict(
 
 
 def lease_verdict(gaps: list[str] | tuple[str, ...]) -> Verdict:
-    """Pass without gaps; stay unknown when every gap is an unknown Lease; otherwise block."""
+    """Pass without gaps; stay unknown when every gap is an unknown outcome; otherwise block.
+
+    A write whose commit failed is one of those outcomes: nothing is known to have landed and
+    nothing is known to be missing, so it is not reported as a refusal the store made.
+    """
     if not gaps:
         return "pass"
-    return "unknown" if all(gap.startswith("work_lane_lease_unknown:") for gap in gaps) else "block"
+    unknown = ("work_lane_lease_unknown:", "lease_commit_uncertain:")
+    return "unknown" if all(gap.startswith(unknown) for gap in gaps) else "block"

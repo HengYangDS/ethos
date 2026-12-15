@@ -44,6 +44,7 @@ from ethos.contracts.branch.roles import strict_branch_role_policy_from_release_
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.outcome import refusal
+from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
 from ethos.contracts.paradigm.declaration import binding_path
@@ -51,8 +52,21 @@ from ethos.contracts.semantic import canonical_json_digest
 
 
 def _require_reacquire(*, condition: bool, gap: str) -> None:
-    if not condition:
-        raise ValueError(gap)
+    """Refuse one reacquire precondition under the registered gap that names it."""
+    require(condition, gap)
+
+
+def _reacquire_expiry(expires_at: str, now: datetime) -> datetime:
+    """Read the one expiry an apply may name, or refuse under its registered gap."""
+    if not expires_at:
+        return now + timedelta(days=1)
+    try:
+        expiry = datetime.fromisoformat(expires_at)
+    except ValueError as error:
+        refuse("lease_reacquire_expiry_invalid", cause=error)
+    if expiry.utcoffset() is None:
+        refuse("lease_reacquire_expiry_invalid")
+    return expiry
 
 
 def _reacquire_coordinates(root: Path, path: Path) -> dict[str, str]:
@@ -77,8 +91,11 @@ def _reacquire_coordinates(root: Path, path: Path) -> dict[str, str]:
                 if declared
                 else BranchRolePolicy()
             )
-        except ValueError:
-            continue
+        except ValueError as error:
+            # An unreadable release binding leaves this candidate's control status unknown: it may
+            # be the accepted control, so uniqueness cannot be established without it. A candidate
+            # silently dropped here would let another root pass as the only control.
+            refuse("lease_reacquire_control_root_unreadable", cause=error)
         if row["branch"] == policy.accepted_branch:
             controls.append((Path(row["path"]).resolve(), row["head"], policy))
     _require_reacquire(
@@ -163,9 +180,7 @@ def reacquire_lease(
             lane_ref=coordinates["branch"],
             holder_ref=holder,
             generation=1,
-            expires_at=datetime.fromisoformat(expires_at)
-            if expires_at
-            else now + timedelta(days=1),
+            expires_at=_reacquire_expiry(expires_at, now),
         )
         _require_reacquire(
             condition=(not apply or bool(expires_at))

@@ -38,6 +38,18 @@ class CommitUncertainError(RuntimeError):
         self.cause = cause
 
 
+def _commit_or_uncertain(connection: sqlite3.Connection, lane_ref: str) -> None:
+    """Commit one exact CAS; a failure leaves it open for `closing` to roll back unread.
+
+    Nothing is known to have reached the file, but nothing is known to be missing either, so
+    the caller learns an outcome it does not know rather than one the store refused.
+    """
+    try:
+        connection.commit()
+    except sqlite3.Error as error:
+        raise CommitUncertainError(lane_ref, error) from error
+
+
 def same_generation(left: LaneLease, right: LaneLease) -> bool:
     """Compare the four coordinates that name a Lease generation; the binding is not one."""
     return (
@@ -240,7 +252,7 @@ def apply_lease_operation(
             current=row,
             replacement=replacement,
         )
-        connection.commit()
+        _commit_or_uncertain(connection, replacement.lane_ref)
     return result
 
 
@@ -290,7 +302,7 @@ def takeover_lease(
             current=row,
             replacement=replacement,
         )
-        connection.commit()
+        _commit_or_uncertain(connection, replacement.lane_ref)
     return result
 
 

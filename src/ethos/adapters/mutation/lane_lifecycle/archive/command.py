@@ -30,6 +30,10 @@ from ethos.adapters.repo.git_effects import compensate_git_worktree
 from ethos.adapters.repo.git_effects import move_tracked_tree
 from ethos.adapters.repo.status.workspace import workspace_status_observation
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import os_error_gap
+from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.repository.openspec.identifiers import archived_change_root
 from ethos.repository.policy.commit import load_commit_policy
 
@@ -54,9 +58,22 @@ def archive_collision(root: Path, head: str, change: str) -> ArchiveCollision | 
         return None
     preserved = collision_preservation_path(path, tree, head)
     if git_stdout(root, "rev-parse", f"{head}:{preserved}") or os.path.lexists(root / preserved):
-        message = "openspec_archive_collision_preservation_conflict"
-        raise ValueError(message)
+        refuse("openspec_archive_collision_preservation_conflict")
     return ArchiveCollision(path, tree, preserved)
+
+
+def _archive_failure_gaps(error: OSError | ValueError) -> list[str]:
+    """Read a refusal's own gaps, and name an operating system failure by its errno.
+
+    A refusal keeps every gap it carries. The archive graph still reports a few of its refusals
+    as a plain `ValueError` whose message is the gap (relocation and the Git effect executor);
+    reading it through `refused_gaps` keeps that one gap, and an unexpected `TypeError` or any
+    other error class is not caught here at all, so a defect is never reported as recoverable
+    residue.
+    """
+    if isinstance(error, OSError):
+        return [os_error_gap("archive_operation_io_failed", error)]
+    return list(refused_gaps(error))
 
 
 def archive_change(
@@ -158,13 +175,13 @@ def archive_change(
                 apply=apply,
                 resolution=resolution,
             )
-    except (OSError, TypeError, ValueError) as error:
+    except (ValueError, OSError) as error:
         current = current_tracked_head(repo)
         return lifecycle_report(
             branch,
             current,
             "repair_required",
-            [str(error)],
+            _archive_failure_gaps(error),
             change=change,
             **lifecycle_effect_outcome(
                 kind="committed_residue" if current != expect_head else "zero_effect",
@@ -226,8 +243,8 @@ def _archive_active_change(
     if not gaps:
         try:
             collision = archive_collision(repo, head, change)
-        except ValueError as error:
-            gaps = [str(error)]
+        except OutcomeError as error:
+            gaps = list(refused_gaps(error))
     if not gaps and not apply and resolution.authority is not None:
         # A preview simulates the merge as the proof does; an apply keeps the native diagnostics.
         tree = resolution.authority.current_tree
@@ -260,13 +277,13 @@ def _archive_active_change(
             resolution=resolution,
             collision=collision,
         )
-    except (OSError, TypeError, ValueError) as error:
+    except (ValueError, OSError) as error:
         if current_tracked_head(repo) != head:
             return lifecycle_report(
                 branch,
                 current_tracked_head(repo),
                 "repair_required",
-                [str(error)],
+                _archive_failure_gaps(error),
                 change=change,
                 **lifecycle_effect_outcome(
                     kind="committed_residue",
@@ -286,7 +303,7 @@ def _archive_active_change(
             branch,
             head,
             change,
-            [str(error)],
+            _archive_failure_gaps(error),
             compensate=compensate,
             subject=subject,
             **({"archive_collision": collision._asdict()} if collision else {}),
@@ -397,12 +414,12 @@ def _apply_archive(
     try:
         normalize_projected_specs(repo, paths=changed_paths(repo))
         observed = archive_postimage(repo, head=head, change=change)
-    except (OSError, TypeError, ValueError) as error:
+    except (ValueError, OSError) as error:
         return archive_failure_report(
             branch,
             head,
             change,
-            [str(error)],
+            _archive_failure_gaps(error),
             compensate=compensate,
             subject=subject,
         )

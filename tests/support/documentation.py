@@ -9,11 +9,6 @@ def documentation_fixture(subject: str, role: str, state: str, title: str) -> st
     )
 
 
-def nonblank_lines(text: str) -> int:
-    """Count the nonblank lines of a carrier, the measure the length ceiling reads."""
-    return sum(bool(line.strip()) for line in text.splitlines())
-
-
 def padded_to(text: str, nonblank: int) -> str:
     """Pad a carrier with numbered lines until it holds exactly `nonblank` nonblank lines.
 
@@ -22,7 +17,7 @@ def padded_to(text: str, nonblank: int) -> str:
     gap cannot drift apart. A carrier already longer than the count cannot be padded down to it,
     so that request is refused rather than answered with a page of another length.
     """
-    held = nonblank_lines(text)
+    held = sum(bool(line.strip()) for line in text.splitlines())
     if held > nonblank:
         message = f"the carrier holds {held} nonblank lines, more than the {nonblank} requested"
         raise ValueError(message)

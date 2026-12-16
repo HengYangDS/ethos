@@ -76,3 +76,5 @@ def test_the_full_proof_runs_the_gate_in_its_readiness_tier() -> None:
     tier = readiness_tier(full.nodes, full.registry)
     assert "interpreter-source" in tier
     assert "local-install-smoke" not in tier
+    # The policy resolves every declared provider before any gate runs; an unresolved one is a gap.
+    assert not [gap for gap in full.gaps if "interpreter-source" in gap]

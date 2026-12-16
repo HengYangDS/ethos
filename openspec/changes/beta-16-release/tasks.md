@@ -39,9 +39,9 @@
       (`build/runtime/work/hardening/lane/proof/static-eb3c9c7593704fcd1ee918e0fdce993ee675cef9.json`
       and `precheck-eb3c9c7593704fcd1ee918e0fdce993ee675cef9.json`).
 - [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate it runs on the committed head. Passed at `899b4369d` on 2026-12-16 in one host
-      ticket: 28 gates ran, none failed, 6 left to the full proof, required gaps []
-      (`build/runtime/work/hardening/lane/readiness-b16-rd4.json`).
+      every gate it runs on the committed head. Passed at `899b4369d` on 2026-12-16 at nice 10, the tier
+      measured light under host rule 3: 28 gates ran, none failed, 6 left to the full proof,
+      required gaps [] (`build/runtime/work/hardening/lane/readiness-b16-rd4.json`).
 - [x] 2.4 Write the step list of the release after this one with each step this release taught.
       Done when `due/beta-17-release.md` carries them, dated the day this Change was prepared. The
       file sits in the ETHOS checkout at `build/runtime/work/hardening/lane/due/beta-17-release.md`,

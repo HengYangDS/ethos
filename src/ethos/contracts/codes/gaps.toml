@@ -543,6 +543,9 @@ hook_runtime_host_store_copy_invalid = { owner = "adapters.repo" }
 hook_runtime_host_store_invalid = { owner = "ethos" }
 hook_runtime_host_store_residue_unreviewed = { owner = "adapters.repo" }
 hook_runtime_installed_supply_invalid = { owner = "adapters.repo", detail = "the value that follows the colon" }
+hook_runtime_interpreter_framework_build = { owner = "adapters.repo", meaning = "the environment's interpreter is a macOS framework build, which cannot be copied as a relocatable image", repair = "rebuild the environment on a standalone interpreter, such as the version that mise pins, then retry" }
+hook_runtime_interpreter_identity_mismatch = { owner = "adapters.repo", meaning = "the installed interpreter differs in version, ABI, implementation or architecture from the one that runs", repair = "rebuild the environment on the interpreter version that the repository pins, then retry" }
+hook_runtime_interpreter_layout_not_copyable = { owner = "adapters.repo", meaning = "the interpreter is not the direct interpreter of its own prefix, or its library tree links outside itself", repair = "rebuild the environment on a standalone interpreter, such as the version that mise pins, then retry" }
 hook_runtime_interpreter_source_unavailable = { owner = "adapters.repo" }
 hook_runtime_locked_environment_invalid = { owner = "adapters.repo", detail = "the value that follows the colon" }
 hook_runtime_locked_requirements_missing = { owner = "adapters.repo" }

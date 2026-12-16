@@ -88,6 +88,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- A full proof in a checkout whose environment runs on a Python that cannot be copied as a
+  relocatable image, such as Homebrew's framework build, is refused by the new readiness gate
+  `interpreter-source` before it waits for its slot, instead of at `local-install-smoke` after
+  most of the proof. The refusal keeps `hook_runtime_interpreter_source_unavailable` first and
+  names its cause beside it: `hook_runtime_interpreter_framework_build`,
+  `hook_runtime_interpreter_identity_mismatch` or `hook_runtime_interpreter_layout_not_copyable`,
+  each with its repair.
 - `ethos lane repair-paradigm` names a gap that blocks before one that is only reported, in its
   next action and under `report_only`. It named the first such gap in report order, so the repair
   of a reporting obligation such as `package-docstring` could stand before the gap that a verdict

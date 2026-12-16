@@ -13,6 +13,7 @@ from ethos.adapters.repo.runtime.materialization.python_environment import obser
 from ethos.adapters.repo.runtime.materialization.python_environment import (
     require_python_image_source,
 )
+from ethos.contracts.outcome import refused_gaps
 
 _IDENTITY = {
     "python_abi": "cpython-314",
@@ -304,6 +305,35 @@ def test_installed_image_discovery_rejects_invalid_coordinates(
     )
     with pytest.raises(ValueError, match="hook_runtime_interpreter_source_unavailable"):
         require_python_image_source(invoked)
+
+
+@pytest.mark.parametrize(
+    ("defect", "reason"),
+    [
+        ("framework", "hook_runtime_interpreter_framework_build"),
+        ("identity", "hook_runtime_interpreter_identity_mismatch"),
+        ("layout", "hook_runtime_interpreter_layout_not_copyable"),
+    ],
+)
+def test_a_refused_image_source_names_the_reason_read_for_the_venvs_base(
+    tmp_path, monkeypatch, defect, reason
+):
+    """The refusal keeps its class code first and names why the venv's own base was refused."""
+    invoked, source, base, observations = _observed_pair(
+        tmp_path, framework="Python" if defect == "framework" else ""
+    )
+    if defect == "identity":
+        observations[source.resolve()] |= {"python_abi": "cpython-315"}
+    elif defect == "layout":
+        (base / "lib/python3.14/alias.py").symlink_to("../../../outside.py")
+    _observe(monkeypatch, observations)
+    # A refused fallback candidate does not displace the reason read for the base.
+    other = _image(tmp_path / "other")
+    observations[other.resolve()] = _facts(other, identity=_IDENTITY | {"architecture": "other"})
+    monkeypatch.setattr(python_environment, "_installed_python_candidates", lambda *_args: (other,))
+    with pytest.raises(ValueError, match="hook_runtime_interpreter_source_unavailable") as refused:
+        require_python_image_source(invoked)
+    assert refused_gaps(refused.value) == ("hook_runtime_interpreter_source_unavailable", reason)
 
 
 @pytest.mark.parametrize(

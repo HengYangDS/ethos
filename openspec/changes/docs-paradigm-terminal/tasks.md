@@ -13,10 +13,10 @@
 ## 2. The gaps
 
 - [x] 2.1 Report `document-metadata-keys` in `src/ethos/repository/paradigm/documents.py`: a key
-      outside the declared fields for the page's role, or declared keys out of order, on a page with
-      readable front matter. Done when convention cases cover an extra key, a capitalised key,
-      `date` on a non-decision page, a record in order, a record out of order and a page without
-      front matter.
+      outside the declared fields for the page's role or a numbered record's name, or declared keys
+      out of order, on a page with readable front matter. Done when convention cases cover an extra
+      key, a capitalised key, `date` on a page that is neither a decision role nor a record name, a
+      record in order, a record out of order and a page without front matter.
 - [x] 2.2 Report `decision-record-form` there: a missing or malformed `date`, a body status or date
       line, a path in the decisions directory that is neither a record nor its README, and a number
       without an index row. Done when convention cases cover each and a conforming directory reports

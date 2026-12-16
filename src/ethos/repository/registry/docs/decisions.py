@@ -72,7 +72,7 @@ def _status_gaps(entry: dict[str, Any], relative: str, status: DecisionStatus | 
 
 def _rationale_gaps(path: Path, relative: str, identity: str, *, in_force: bool) -> list[str]:
     """Check every record's title and carrier boundary, and the sections of one in force."""
-    source = path.read_text(encoding="utf-8")
+    source = path.read_text(encoding="utf-8-sig")
     body = source.split("\n---\n", 1)[1] if source.startswith("---\n") else source
     tokens = markdown_tokens(body)
     if tokens is None:

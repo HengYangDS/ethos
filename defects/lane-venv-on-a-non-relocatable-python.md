@@ -1,6 +1,6 @@
 ---
 title: "A lane venv on Homebrew's framework Python is refused only by the proof's install smoke"
-state: "open"
+state: "closed"
 since: "v0.2.0-alpha.5"
 workaround: >-
   Remove the refused `.venv` and build it on a relocatable interpreter before `uv sync` — the one
@@ -28,3 +28,9 @@ the whole proof with 34 gates and none blocked. The accepted root's own `.venv` 
 interpreter, which is why a lane that copies nothing diverges without a word.
 
 Found 2026-12-15 with the basetemp lane's first proof round.
+
+Closed on 2026-12-16 by Change `interpreter-source-refusal`: the refusal names its cause beside its
+code (`hook_runtime_interpreter_framework_build` for this case, or the identity or layout code),
+each with its repair, and the full proof's readiness gate `interpreter-source` runs the same check
+on the checkout's interpreter before the proof waits for its slot, so a lane built this way is
+refused in seconds instead of after most of the proof.

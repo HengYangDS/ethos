@@ -4,7 +4,7 @@ source_refs = ["system/repository-gates.toml"]
 
 [proof_sets]
 default = ["repository-audit", "skills", "generated-artifacts", "product-boundary", "unit-architecture", "ruff", "code-static", "python-types", "module-layout", "import-boundaries", "dependency-hygiene"]
-full = ["repository-audit", "repository-hygiene", "skills", "generated-artifacts", "product-boundary", "unit-architecture", "ruff", "code-static", "python-types", "module-layout", "import-boundaries", "dependency-hygiene", "build", "local-install-smoke", "github-workflow-syntax", "source-budget", "javascript-lint", "javascript-tests", "asset-validation", "ci-projection", "format-selection", "architecture-projection", "dependency-vulnerabilities", "release-sbom", "secrets", "commit-ranges"]
+full = ["repository-audit", "repository-hygiene", "skills", "generated-artifacts", "product-boundary", "unit-architecture", "ruff", "code-static", "python-types", "module-layout", "import-boundaries", "dependency-hygiene", "interpreter-source", "build", "local-install-smoke", "github-workflow-syntax", "source-budget", "javascript-lint", "javascript-tests", "asset-validation", "ci-projection", "format-selection", "architecture-projection", "dependency-vulnerabilities", "release-sbom", "secrets", "commit-ranges"]
 
 [[gates]]
 id = "repository-audit"
@@ -190,6 +190,24 @@ trust_bearing = true
 tool_adapter = "uv-build"
 writes_files = true
 resource_locks = { repository = "shared", supply = "shared", "artifacts/python" = "exclusive", "scratch/build" = "exclusive" }
+network_policy = "offline"
+version_source = "locked-toolchain"
+
+[[gates]]
+id = "interpreter-source"
+kind = "package-readiness"
+providers = ["ethos.adapters.gates.interpreter_source:interpreter_source_report"]
+policy = "required"
+profile = "product-toolchain"
+toolchain = "uv-python"
+asset_classes = ["release-artifacts"]
+dimensions = ["interpreter-admission"]
+execution_mode = "provider"
+evidence_class = "diagnostic"
+trust_bearing = true
+tool_adapter = "ethos-interpreter-source"
+writes_files = false
+timeout_seconds = 120
 network_policy = "offline"
 version_source = "locked-toolchain"
 

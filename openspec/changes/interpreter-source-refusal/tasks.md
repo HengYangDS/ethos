@@ -1,0 +1,40 @@
+# Tasks
+
+## 1. The refusal names its cause
+
+- [x] 1.1 Register `hook_runtime_interpreter_framework_build`,
+      `hook_runtime_interpreter_identity_mismatch` and
+      `hook_runtime_interpreter_layout_not_copyable` in `src/ethos/contracts/codes/gaps.toml`, each
+      with its repair. Done when the gap-registry architecture tests pass.
+- [x] 1.2 Make `_admitted_python_image_source` return its reason and `require_python_image_source`
+      refuse with the base's reason after `hook_runtime_interpreter_source_unavailable`. Done when a
+      unit test refuses a framework base with both codes in that order, a mismatched candidate with
+      the identity code, and a linked-out tree with the layout code, and the module's existing tests
+      pass.
+      The three cases are `test_a_refused_image_source_names_the_reason_read_for_the_venvs_base`;
+      the module's 43 tests pass.
+
+## 2. The readiness gate
+
+- [x] 2.1 Add the provider `interpreter_source_report` in `src/ethos/adapters/gates/`: it checks the
+      interpreter that `repository_python` resolves for the root, or `sys.executable` without one,
+      and reports the refusal's gaps. Done when unit tests show a pass for an admitted interpreter
+      and a block naming both codes for a refused one.
+      `tests/unit/adapters/gates/test_interpreter_source.py`, three cases.
+- [x] 2.2 Declare `interpreter-source` in `system/repository-gates.toml` and add it to the `full`
+      proof set. Done when the gate-registry tests pass and `readiness_tier` of the full plan
+      includes it.
+      Its dimension is `interpreter-admission`, so `local-install-smoke` stays the one
+      `installability` owner; 2,111 registry-related tests pass on two workers.
+- [x] 2.3 Move `defects/lane-venv-on-a-non-relocatable-python.md` to `state: "closed"` and add the
+      changelog line. Done when the documentation gates pass on the head.
+
+## 3. Integration
+
+- [ ] 3.1 Run `ethos prove --readiness --execute` in this lane and confirm `interpreter-source`
+      passes on the mise interpreter. Done when the result names the gate as passed.
+
+## Workflow follow-up
+
+- The commit guard's attribution of a path to an archived Change before the active one that
+  declares it is a defect of its own, outside this Change.

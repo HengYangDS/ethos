@@ -15,7 +15,7 @@
       figures match a reading at this head.
 - [x] 2.2 Pass the source-budget gate with the new ceiling. Done when the lane's report gives the
       verdict pass, with no gap.
-- [ ] 2.3 Pass the pre-check and readiness at the committed head. Done when each passes.
+- [x] 2.3 Pass the pre-check and readiness at the committed head. Done when each passes.
 
 ## Workflow follow-up
 

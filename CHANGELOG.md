@@ -117,10 +117,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
   line-equivalents. A governed repository observes neither number: the source budget judges a
   repository by the policy file of its own tree, so this one is ETHOS's own.
 - The product-boundary gate reads a narrower surface: `docs/concepts/` leaves the product surfaces,
-  and `docs/history/` leaves the releasable historical prefixes, which now name only
+  and `docs/history/` leaves `HISTORICAL_SURFACE_PREFIXES`, which now names only
   `openspec/changes/archive/`. A page under `docs/history/` is therefore in neither list.
-- A `source_format_other_owner` refusal names the formatter that owns the file and the command that
-  checks it, as `format_owner` and `format_check`, and gives that command as the next action.
+- A `source_format_other_owner` refusal for a path that has a declared carrier owner names that
+  formatter and its check, as `format_owner` and `format_check`, and puts the check in its next
+  action. A path the gate would format but a review excluded (vendored, generated, captured) keeps
+  the bare refusal, as decision 4 of the gate's Change asked.
+- 0.2.0-beta.16 upgrades from 0.2.0-beta.15 and 0.2.0-beta.14. `ethos lane upgrade-from` reads 14
+  subjects on the releasing host at `cbb7985dd`: 9 pin 0.2.0-beta.15, 4 pin 0.2.0-beta.14 and 1
+  pins 0.2.0-beta.12, whose record names an unsupported release; 7 consumer records could not be
+  read and name no release. The release binding records the two it upgrades from under
+  `[release.upgrade_from]` as `attested-main`.
 
 ### Fixed
 

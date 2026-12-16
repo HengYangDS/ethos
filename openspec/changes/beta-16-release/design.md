@@ -29,8 +29,9 @@ not publish or would add a gap.
    beta.15. The census covers the whole diff, and every observable change it finds gets its line.
 2. **D-168's two lines move from `[Unreleased]` into the entry unchanged.** They were written by the
    lane that ships them, so the census reads them as written text to check, not as missing rows.
-3. **A changeset that is not in any tag states its own release date.** The entry is dated the day of
-   the tag, as beta.15's was; the date is written when the tag's day is known.
+3. **A changeset that is not in any tag states its own release date.** The entry carries the day the
+   tag is intended for, as beta.15's did; if the tag falls on another day, the follow-up moves the
+   date to that day and records why here.
 4. **Defects that this release repairs are deleted, not closed.** The rule landed in beta.15
    (`resolved-defects-leave`): the release that ships a repair deletes the entry and names it. The
    census's row for `defects/` reads the state field of every entry rather than its filename.

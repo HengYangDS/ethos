@@ -19,8 +19,8 @@ waiver is spent.
 See also: [DR-0029: The Release Candidate Gate Gains the Law, and Its Dates Become Earliest
 Dates](dr-0029-release-candidate-gate-successor.md), whose copies-run rule and R14 this record
 waives one gap of, and whose final bullet allows a later waiver as a successor record that names
-it; and [DR-0040: The Gate Keeps the Rows That Have Work, and 0.2.0 Keeps Its Freeze](dr-0040-scope-cut-to-rows-with-work.md),
-a successor that names DR-0029.
+it; and [DR-0040: The Gate Keeps the Rows That Have Work, and 0.2.0 Keeps Its
+Freeze](dr-0040-scope-cut-to-rows-with-work.md), a successor that names DR-0029.
 
 ## Context
 
@@ -46,10 +46,10 @@ neither that release's changelog nor its `defects/` directory reports the rule.
 
 The gap is table padding in another repository's draft Change, not a defect of ETHOS. dmgr's
 maintainer has a repair (`572188b1c`, 2026-12-16 22:53:06) on its own branch
-`work/20261215-build-cost` that replaces spaces on 12 lines and nothing else; `prepare_source_format`
-under the candidate leaves the file unchanged (4024 bytes). dmgr's dev is still `fbd1cf355`;
-moving it needs the owner's word and dmgr's own lane closeout, and the maintainer could name no
-date.
+`work/20261215-build-cost` that replaces spaces on 12 lines and nothing else;
+`prepare_source_format` under the candidate leaves the file unchanged (4024 bytes). dmgr's dev is
+still `fbd1cf355`; moving it needs the owner's word and dmgr's own lane closeout, and the
+maintainer could name no date.
 
 ## Decision
 

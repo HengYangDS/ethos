@@ -73,7 +73,7 @@ class _UniqueSafeLoader(yaml.SafeLoader):
 
 def front_matter(path: Path) -> dict[str, Any]:
     """Read one leading YAML front matter payload; any other opening carries no metadata."""
-    return front_matter_text(path.read_text(encoding="utf-8"), path)
+    return front_matter_text(path.read_text(encoding="utf-8-sig"), path)
 
 
 def front_matter_text(text: str, path: str | Path) -> dict[str, Any]:

@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
+import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
+import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
+import ethos.adapters.repo.git_effects as git_effects
 import ethos.adapters.store.state.lease.projection as lease_projection
-from ethos.adapters.mutation.lane_lifecycle.handoff import destination_import
-from ethos.adapters.mutation.lane_lifecycle.handoff import transfer
-from ethos.adapters.repo import git_effects
 from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease

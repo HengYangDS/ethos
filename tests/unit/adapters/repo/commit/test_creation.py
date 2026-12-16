@@ -183,6 +183,7 @@ def test_a_release_tag_with_an_empty_tagger_address_is_refused_before_signing(
         creation.create_signed_tag(repo, name="v1.2.3", head=head, staging=staging)
     assert not (staging / "signing").exists()
     assert git(staging, "tag", "--list") == ""
+    assert git(repo, "tag", "--list") == ""
 
 
 def _signature_repository(tmp_path: Path, object_format: str) -> Path:

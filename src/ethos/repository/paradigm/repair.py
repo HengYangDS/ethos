@@ -150,16 +150,17 @@ def paradigm_next_action(root: Path, gaps: Sequence[ParadigmGap]) -> str:
 
 
 def carrier_text(root: Path, path: str) -> str | None:
-    """Read a carrier's working text as UTF-8; only a missing file reads as absent.
+    """Read a carrier's working text as UTF-8 with a leading byte-order mark dropped.
 
     Only a regular file that no link leads to is read: Git tracks a link, not the text it leads to,
-    and another kind of file may never end. Either raises, so its gap stays reported.
+    and another kind of file may never end. Either raises, so its gap stays reported. A missing
+    file reads as absent.
     """
     carrier = root / path
     if linked(root, path) or (carrier.exists() and not carrier.is_file()):
         raise OSError(path)
     try:
-        return carrier.read_text(encoding="utf-8")
+        return carrier.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return None
 

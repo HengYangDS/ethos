@@ -12,6 +12,20 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0-beta.16] - 2026-12-16
+
+### Removed
+
+- Known defects that a release has repaired no longer stay in `defects/`: the release that ships a
+  repair deletes its entry and names it in its changelog entry. This release deletes the six it
+  repairs: `retirement-index-rewrite-test-timing` (two retirement tests assumed that `git status`
+  always rewrites the index, and could fail when it does not),
+  `active-change-markdown-refused-as-another-owners`,
+  `closeout-two-next-actions-disagree-at-a-lane-root`,
+  `retirement-root-form-answers-a-pass-branch-form-refuses`,
+  `empty-git-directory-refuses-lane-retirement` and
+  `template-drift-prewrite-paths-uncovered`. 101 entries remain, and none is closed.
+
 ### Added
 
 - A plain push of an issue carrier's data passes: `refs/bugs/<64-hex>` and
@@ -54,14 +68,21 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `hook`, `lane` and `release` groups included. `python -m ethos.surface.cli.reference` writes it
   from the command catalog through Cyclopts, and an architecture test fails when the page differs.
   `.gitattributes` marks the page `linguist-generated`.
+- The Docs Registry report requires every installed page's navigation to resolve: an unresolved or
+  unlabelled link is reported per page and href (`installed_navigation_unresolved`,
+  `installed_navigation_unlabelled`) and an unknown target per path
+  (`installed_navigation_unknown`), read from the wheel's own `packages`/`force-include` table; the
+  full proof's navigation test is retired in their favour.
 
 ### Changed
 
-- The page-length ceiling of the docs registry and of the repository audit that `ethos prove` and
-  `ethos land` run no longer binds a page under the documentation root that a `.gitattributes` file
-  of the worktree marks `linguist-generated` or `linguist-vendored`; a mark in the Git directory's
-  own attributes lifts nothing. The registry still reads such a page's metadata, title, command
-  examples and links, and still reports it when it cannot be read.
+- The page-length ceiling of the docs registry and of the repository audit no longer binds a page
+  under the documentation root that a `.gitattributes` file of the worktree marks
+  `linguist-generated` or `linguist-vendored`; a mark in the Git directory's own attributes lifts
+  nothing. `ethos prove`, `ethos land`, `ethos status` and the `repository-audit` gate take the
+  same tracked list and marks from one read, so each judges one page the same. The registry still
+  reads such a page's metadata, title, command examples and links, and still reports it when it
+  cannot be read.
 - A known-defect entry is added: a lane venv built by `uv sync` on Homebrew's framework Python is
   refused by the full proof's `local-install-smoke` with
   `hook_runtime_interpreter_source_unavailable`, after most of the proof has run; a venv built on a
@@ -73,9 +94,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The release publication runs in a protected environment. Its model job declares the `release`
   environment, whose only reviewer is the repository owner and whose branch policy admits `main`
   alone, and the repository enables immutable releases: a published release's tag and assets no
-  longer change, and a publication waits for the owner's approval before it starts. The
-  `release-provenance` row's other parts are unchanged, and no governed repository's pipeline
-  changes.
+  longer change, and a publication waits for the owner's approval before it starts; the approval is
+  asked for only after the build legs have passed (`needs.release-platforms.result == 'success'`),
+  so a failed build is not put to the owner. The `release-provenance` row's other parts are
+  unchanged, and no governed repository's pipeline changes.
 - A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a
   fenced code block that follows a paragraph, and the list rule of `markdown-lint` and
   `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails
@@ -85,6 +107,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   candidate once per invocation, so it never sees the candidate move and runs to the end on a stale
   base. The entry names the shared read, the observed wait of about 30 minutes, the reproduction and
   the workaround.
+- `.config/checks/format-selection/policy.toml` gives the `official-openspec` row only
+  `openspec/changes/*/.openspec.yaml` instead of the whole Change directory, sends its
+  `format_check` to `ethos prove --gate openspec --json` instead of the gate that refused it, and
+  removes the `rebuild-record` row because the TOML row already owns `rebuild.toml`. A Change's
+  Markdown therefore leaves that owner for the repository's Markdown one.
 - The shipped format-selection policy moves the ceiling of Python tests from 120,000 to 130,000
   line-equivalents. A governed repository observes neither number: the source budget judges a
   repository by the policy file of its own tree, so this one is ETHOS's own.
@@ -104,6 +131,18 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `commit_committer_identity_unavailable`, whether or not the commit policy constrains that role,
   and a release tag refuses an empty tagger email before it signs, with
   `release_tag_tagger_identity_unavailable`.
+- Four refusals and continuations answer as they act: `ethos land --closeout` run from a lane root
+  names a continuation that runs with the accepted root's own coordinates, and its other next
+  action agrees; the root form of `ethos lane retire landed` projects the lane linked at that
+  root, so it and the `--branch` form give one verdict for one lane; a `.git` beneath an ignored
+  path no longer refuses a lane's retirement, because the content walk reads the ignored
+  directories and refuses only a `.git` that Git carries; and a prewrite inside a Change whose
+  artifact has template drift names that Change's missing template headings beside the coverage
+  gap, as `ethos status` already did.
+- When Git refuses `git ls-files`, the repository audit hands that answer on and falls back to the
+  pages on disk, instead of judging no page and passing while the Docs Registry blocks; the bound
+  path reader propagates a Git error rather than turning "not the top" and "could not tell" into
+  one answer.
 
 ## [0.2.0-beta.15] - 2026-12-13
 

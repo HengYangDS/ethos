@@ -80,12 +80,16 @@ def test_a_checkout_without_its_own_venv_checks_the_running_interpreter(tmp_path
     assert checked == [Path(sys.executable)]
 
 
-def test_the_full_proof_runs_the_gate_in_its_readiness_tier() -> None:
+def test_the_full_proof_skips_its_package_gates_when_the_interpreter_is_refused() -> None:
     """Neither a test nor a package gate and waiting on nothing, it runs before the slot wait."""
     root = Path(__file__).resolve().parents[4]
     full = resolve_gate_policy(root, full=True)
     tier = readiness_tier(full.nodes, full.registry)
     assert "interpreter-source" in tier
     assert "local-install-smoke" not in tier
+    # Its kind is what keeps it before the slot wait; a `package` kind would move it after.
+    assert full.registry["interpreter-source"].kind == "package-readiness"
+    # A refused interpreter settles the package gates, so their own dependency skips them.
+    assert "interpreter-source" in full.registry["build"].depends_on
     # The policy resolves every declared provider before any gate runs; an unresolved one is a gap.
     assert not [gap for gap in full.gaps if "interpreter-source" in gap]

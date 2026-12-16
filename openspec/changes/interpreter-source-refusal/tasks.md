@@ -39,8 +39,15 @@
       Done when each finding is answered in the triage record and the focused tests pass.
       `build/runtime/work/hardening/lane/proof/review-ee106876b-5a7909252.triage.md`; the gaps,
       the provider's `open` registration and the probe's failure path are the code.
+- [x] 3.3 Answer the independent reader's three findings. Done when a refused interpreter settles
+      both package gates and the tier test would fail on a `package` kind or a missing dependency.
+      `build` depends on `interpreter-source`; 313 tests over the registries, the runner and the
+      toolchain pass.
 
 ## Workflow follow-up
 
 - The commit guard's attribution of a path to an archived Change before the active one that
   declares it is a defect of its own, outside this Change.
+- A proof whose readiness tier fails still runs the remaining gates, and without host admission:
+  the runner skips a gate only when its own dependency failed, and `application/proof/operation.py`
+  skips the admission scope when readiness is not all-passed.

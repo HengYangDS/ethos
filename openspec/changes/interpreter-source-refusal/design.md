@@ -71,6 +71,15 @@ Alternative: move `local-install-smoke` itself into the readiness tier. Rejected
 The gate's kind keeps it out of the `test` and `package` kinds that `_tiers` sends after
 admission, and it depends on nothing, so it lands in the readiness tier by the existing rule.
 
+Being in the readiness tier is not enough to stop the package gates: the runner skips a gate only
+when its own `depends_on` failed, so a refused interpreter left `build` and `local-install-smoke`
+to run and fail at the same place. `build` therefore depends on `interpreter-source`, and
+`local-install-smoke` keeps its dependency on `build`: a refused interpreter settles both, and the
+requirement's "runs none of its package gates" holds by the rule the graph already has, without a
+new skip mechanism. A readiness tier that fails still runs the rest of the plan, and without host
+admission; that is the proof's behaviour for every readiness gate, and it is recorded as a defect
+of its own rather than changed here.
+
 ### Interpreter observed, not inherited
 
 The provider runs in the ETHOS process, whose `sys.executable` may be an installed runtime rather

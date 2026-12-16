@@ -67,6 +67,8 @@ def test_package_lifecycle_has_one_execution_owner() -> None:
     assert lifecycle_gates == {"local-install-smoke"}
     assert full.index("build") < full.index("local-install-smoke")
     assert gates["local-install-smoke"]["depends_on"] == ["build"]
+    # The package gates run on the interpreter the readiness gate admits; a refused one skips them.
+    assert "interpreter-source" in gates["build"]["depends_on"]
     assert gates["local-install-smoke"]["network_policy"] == "offline"
     assert gates["local-install-smoke"]["writes_files"] is True
     assert resolve_gate_policy(ROOT, full=True).gate_ids.count("local-install-smoke") == 1

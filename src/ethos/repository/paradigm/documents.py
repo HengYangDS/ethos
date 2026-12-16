@@ -51,8 +51,9 @@ def document_gaps(
             continue
         text = tracked_text(root, path, tracked) or ""
         if text.splitlines()[:1] == ["---"]:
+            record = is_decision_record(posixpath.basename(path))
             yield from _departure_gaps(paradigm, text, path)
-            yield from _metadata_key_gaps(paradigm, text, path)
+            yield from _metadata_key_gaps(paradigm, text, path, record=record)
             continue
         opening = text.splitlines()[:2]
         repair = (
@@ -129,7 +130,9 @@ def _decision_record_gaps(
             yield ParadigmGap("decision-record", path, f"rename {path} to {name}")
 
 
-def _metadata_key_gaps(paradigm: RepositoryParadigm, text: str, path: str) -> Iterator[ParadigmGap]:
+def _metadata_key_gaps(
+    paradigm: RepositoryParadigm, text: str, path: str, *, record: bool
+) -> Iterator[ParadigmGap]:
     """Report a key outside the declared fields for the page's role, or declared keys out of order.
 
     The order is the metadata fields', a decision record's fields before `relations`, which ends it.
@@ -140,7 +143,7 @@ def _metadata_key_gaps(paradigm: RepositoryParadigm, text: str, path: str) -> It
         return
     documents = paradigm.documents
     head = [field for field in documents.metadata_fields if field != "relations"]
-    decision = documents.decision_fields if metadata.get("role") == "decision" else ()
+    decision = documents.decision_fields if record else ()
     order = [*head, *decision, "relations"]
     fixes: list[str] = []
     if extra := [key for key in metadata if key not in order]:
@@ -162,14 +165,16 @@ def _decision_form_gaps(
     records: list[str] = []
     for path in sorted(entry for entry in tracked if entry.startswith(directory)):
         name = path.removeprefix(directory)
-        if grammar.fullmatch(name):
-            records.append(path)
-        elif path != readme and ("/" in name or not is_decision_record(posixpath.basename(path))):
+        if path == readme:
+            continue
+        if "/" in name or grammar.fullmatch(name) is None:
             yield ParadigmGap(
                 "decision-record-form",
                 path,
                 f"remove {path} or move it to {directory}; {directory} holds records and README.md",
             )
+        else:
+            records.append(path)
     for path in records:
         yield from _record_form_gaps(root, path, tracked)
     if records:
@@ -187,6 +192,8 @@ def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterato
         return
     body = _prose(_body(text))
     fixes = []
+    if metadata.get("role") != "decision":
+        fixes.append("write role: decision in its front matter")
     if not _is_day(metadata.get("date")):
         fixes.append("write the day of the decision as date: YYYY-MM-DD in its front matter")
     if labels := sorted({match.lower() for match in _BODY_LABEL.findall(body)}):
@@ -202,16 +209,15 @@ def _body(text: str) -> str:
 
 
 def _prose(text: str) -> str:
-    """Return the text without fenced blocks: an example quotes the vocabulary, not the claim."""
-    kept: list[str] = []
-    fence = ""
-    for line in text.splitlines():
-        marker = line.lstrip()[:3]
-        if marker in {"```", "~~~"}:
-            fence = "" if fence == marker else fence or marker
-        elif not fence:
-            kept.append(line)
-    return "\n".join(kept)
+    """Return the text without its code blocks: an example quotes the vocabulary, not the claim."""
+    blocks = markdown_tokens(text) or ()
+    skip = {
+        line
+        for block in blocks
+        if block.type in {"fence", "code_block"} and block.map
+        for line in range(block.map[0], block.map[1])
+    }
+    return "\n".join(line for index, line in enumerate(text.splitlines()) if index not in skip)
 
 
 def _is_day(value: object) -> bool:

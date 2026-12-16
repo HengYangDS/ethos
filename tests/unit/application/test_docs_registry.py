@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 import ethos.application.docs_registry as docs_registry
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.registry.docs.registry import front_matter
+from tests.support.documentation import documentation_fixture
 from tests.support.documentation import mark_generated
 from tests.support.documentation import over_ceiling_page
 from tests.support.governed_repository import commit_fixture
@@ -108,3 +110,16 @@ def test_an_uncommitted_worktree_mark_lifts_the_ceiling(tmp_path: Path) -> None:
     mark_generated(repo, _PAGE)
 
     assert docs_registry.docs_registry_report(repo)["required_gaps"] == []
+
+
+def test_docs_registry_reads_a_byte_order_mark_before_the_front_matter(tmp_path: Path) -> None:
+    """An editor's byte order mark is invisible to the reader, not a page without metadata."""
+    path = tmp_path / _PAGE
+    path.parent.mkdir(parents=True)
+    page = documentation_fixture("demo:page", "reference", "canonical", "Page")
+    path.write_bytes(b"\xef\xbb\xbf" + page.encode())
+
+    report = docs_registry.docs_registry_report(tmp_path)
+
+    assert report["missing_metadata"] == []
+    assert front_matter(path)["subject"] == "demo:page"

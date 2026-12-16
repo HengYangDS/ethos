@@ -283,6 +283,9 @@ def test_language_registry_fails_closed(mutation: str) -> None:
         ("metadata_fields", ["subject", "role", "relations"]),
         ("reserved_states", ["archived"]),
         ("decision_fields", ["decision_id", "date"]),
+        # The form reads the record's day, so a declaration without it would ask every record
+        # for a date its own key order calls a stray key.
+        ("decision_fields", ["decision_id", "decision_status"]),
         ("decision_fields", ["decision_id", "decision_status", "subject"]),
         # A repeat would name one field twice in the expected order that every record is read
         # against, so every record holding it reads as out of order and no page can satisfy it.

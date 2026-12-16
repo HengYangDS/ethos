@@ -886,6 +886,13 @@ valid signature.
 - **THEN** `commit-msg` admits a message whose text above that line names no such
   address.
 
+#### Scenario: Raw Git commit has an empty address
+
+- **WHEN** ordinary `git commit` runs in a governed repository whose effective author or committer
+  email is empty, whether or not the commit policy constrains that role
+- **THEN** the installed `commit-msg` transport rejects object creation with
+  `commit_author_identity_unavailable` or `commit_committer_identity_unavailable`.
+
 ### Requirement: Commit-policy enforcement capability is discoverable
 
 Repository status SHALL report whether the installed `commit-msg` and
@@ -1100,6 +1107,20 @@ objects and apply exact selected refs. Historical evidence SHALL NOT be relabele
 - **WHEN** `--key-stdin` is given with `--census`
 - **THEN** it refuses with `command_field_refused:key_stdin`
 
+#### Scenario: A correction names an empty recorded address
+
+- **WHEN** a correction's expected identity gives an empty email and a non-empty name
+- **THEN** it selects only a commit whose recorded identity for that role has the same name and an
+  empty email, and the repair writes the correction's replacement identity in its place
+- **AND** against a commit whose recorded email is not empty, it refuses with
+  `history_repair_expected_identity_mismatch` before creating a replacement object
+
+#### Scenario: A replacement never writes an empty address
+
+- **WHEN** a correction's replacement identity gives an empty name or an empty email
+- **THEN** readiness refuses the correction with `history_repair_correction_invalid` before it
+  reads any object
+
 ### Requirement: Exact ref update observation is host independent
 
 ETHOS SHALL expose read-only ref-update admission using target ref, proposed
@@ -1226,7 +1247,8 @@ before a ref, Lease, or worktree effect.
 
 - **GIVEN** a governed repository, with or without a tracked commit policy
 - **WHEN** a lifecycle operation creates a commit object
-- **THEN** the Git invocation requires an SSH signature even when ambient or local `commit.gpgsign` is absent or false
+- **THEN** the Git invocation requires an SSH signature even when ambient or local `commit.gpgsign`
+  is absent or false
 - **AND** external trust verification passes before any repository effect.
 
 #### Scenario: A repository declares no commit policy
@@ -1237,20 +1259,32 @@ before a ref, Lease, or worktree effect.
 
 #### Scenario: Tracked commit policy is malformed
 
-- **WHEN** a present commit-policy table has an unknown field, invalid type, or invalid subject expression
-- **THEN** the lifecycle operation reports the exact policy gap before invoking a mutating Git command
+- **WHEN** a present commit-policy table has an unknown field, invalid type, or invalid subject
+  expression
+- **THEN** the lifecycle operation reports the exact policy gap before invoking a mutating Git
+  command
 - **AND** it does not fall back to ambient Git policy.
 
 #### Scenario: Generated subject is not admitted
 
-- **WHEN** an ETHOS lifecycle operation proposes or receives a subject that the compiled grammar does not admit
-- **THEN** the operation blocks before object creation and exposes one explicit subject input as its continuation
+- **WHEN** an ETHOS lifecycle operation proposes or receives a subject that the compiled grammar
+  does not admit
+- **THEN** the operation blocks before object creation and exposes one explicit subject input as its
+  continuation
 - **AND** ETHOS does not emit a hard-coded universal replacement subject.
 
 #### Scenario: Required signature is not trusted
 
 - **WHEN** object creation, signing, or external trust verification fails
 - **THEN** the lifecycle operation reports the typed signing gap with the Git execution diagnostics
+- **AND** no ref, Lease, or worktree effect remains.
+
+#### Scenario: The effective address is empty
+
+- **WHEN** a lifecycle operation would create a commit object whose effective author or committer
+  email is empty, whether or not the commit policy constrains that role
+- **THEN** it refuses with `commit_author_identity_unavailable` or
+  `commit_committer_identity_unavailable` before Git creates the object
 - **AND** no ref, Lease, or worktree effect remains.
 
 ### Requirement: Formation is an explicit adoption request

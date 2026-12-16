@@ -4015,6 +4015,12 @@ carrier.
 - **AND** a repeat whose release ref and version tag already hold the release reports `unchanged`
   and applies nothing
 
+#### Scenario: The tagger address is empty
+
+- **WHEN** release would create a new version tag while the effective committer email is empty
+- **THEN** it refuses with `release_tag_tagger_identity_unavailable` before signing
+- **AND** neither release nor tag ref changes
+
 ### Requirement: Accepted delivery is not another contribution integration
 
 ETHOS SHALL distinguish shipping exact verified accepted content from introducing

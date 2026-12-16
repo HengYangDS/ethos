@@ -2,10 +2,10 @@
 
 ## 1. Release entry
 
-- [ ] 1.1 Move `VERSION` to `0.2.0-beta.16` and turn `[Unreleased]` into the `0.2.0-beta.16` entry,
+- [x] 1.1 Move `VERSION` to `0.2.0-beta.16` and turn `[Unreleased]` into the `0.2.0-beta.16` entry,
       dated the day of the tag. Done when `VERSION` reads `0.2.0-beta.16` and
       `changelog_errors(target="0.2.0-beta.16")` returns `()`.
-- [ ] 1.2 State every change the census found missing and answer every flagged line (census of
+- [x] 1.2 State every change the census found missing and answer every flagged line (census of
       2026-12-16, `build/runtime/work/beta-16/census-unreleased-20261216.md`, rows MISSING and
       flags). Done when each MISSING row has a line in the entry, each flag is answered by an edit
       or a stated removal, and `git diff 9eab17bf2..d4adff34a` shows no other landing that needs a
@@ -13,7 +13,7 @@
 - [ ] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed
       `[release.upgrade_from]`, and the entry names the release with its counts.
-- [ ] 1.4 Delete the known-defect entries whose repair ships here and name them (design decision 4).
+- [x] 1.4 Delete the known-defect entries whose repair ships here and name them (design decision 4).
       Done when no entry under `defects/` reads `state: "closed"`, every entry holds a non-empty
       `since`, and the entry names each deleted one with a count taken at the lane head.
 

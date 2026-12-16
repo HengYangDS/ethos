@@ -68,6 +68,8 @@ SHALL change no verdict.
 - **WHEN** a page's file opens with a UTF-8 byte-order mark before its front matter
 - **THEN** the docs registry, docs health and design integrity read the metadata its author wrote,
   and the report judges its keys like any page's
+- **AND** the paradigm repair edits such a page as it edits any other, and the written page still
+  opens with the mark
 
 ### Requirement: The decisions directory follows the decision-record form
 

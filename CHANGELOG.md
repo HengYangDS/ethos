@@ -145,8 +145,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The departing-state repair leaves an indented `Status:` example as written when it rewrites a
   page's visible claim, as it already left a fenced example.
 - A page that opens with a UTF-8 byte-order mark now declares the metadata its author wrote to the
-  docs registry, docs health and design integrity: the shared front-matter read drops the mark, as
-  the paradigm's page reader already did. Before, such a page read as missing its metadata.
+  docs registry, docs health and design integrity, and `ethos lane repair-paradigm` edits it as
+  any other page while keeping the mark. The shared front-matter read drops the mark, as the
+  paradigm's page reader already did; before, such a page read as missing its metadata.
 - `ethos lane repair-paradigm` names a gap that blocks before one that is only reported, in its
   next action and under `report_only`. It named the first such gap in report order, so the repair
   of a reporting obligation such as `package-docstring` could stand before the gap that a verdict

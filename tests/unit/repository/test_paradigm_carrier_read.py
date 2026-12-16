@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import carrier_text
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.repair import ON_REQUEST
-from ethos.repository.paradigm.repair import carrier_text
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from tests.support.governed_repository import write_tree
 from tests.support.paradigm import apply_plan
@@ -48,14 +48,14 @@ def test_the_fill_creates_no_file(tmp_path: Path) -> None:
 
 
 def test_a_byte_order_mark_on_a_carrier_keeps_its_repair(tmp_path: Path) -> None:
-    """The repair reads the marked carrier as the report does, so its departing state is edited."""
+    """The repair edits the marked carrier's content as the report reads it and keeps its mark."""
     text = (
         "---\nsubject: sample:page\nrole: reference\nstate: active\nrelations: {}\n---\n\n"
         "# Page\n\nStatus: active.\n"
     )
     plan, files = repair_plan(tmp_path, {_PAGE: "\ufeff" + text})
-    expected = text.replace("state: active\n", "state: canonical\n", 1).replace(
+    expected = "\ufeff" + text.replace("state: active\n", "state: canonical\n", 1).replace(
         "Status: active.", "Status: canonical.", 1
     )
-    assert [edit.after for edit in plan.edits] == [expected]
+    assert [(edit.before, edit.after) for edit in plan.edits] == [("\ufeff" + text, expected)]
     assert apply_plan(tmp_path, plan, files) == []

@@ -9,8 +9,10 @@ source-budget measure reads 121,710 of 125,000 at `d4adff34a`, the head of `dev`
 The lane `lane-write-lease-holder` reads 125,477 at `bb8909077`: its tests add 3,767, and the lane
 is 477 over the ceiling. It is ready to land otherwise: its full precheck passed on that tree
 (10,588 tests, one skipped, no finding), its model review chain covers it from `candidate/dev`, and
-its Changes are archived. Its proof stopped on the ceiling alone. The lane
-`release-age-readers`, set for 0.2.0-beta.16, comes after it with tests that are not measured yet.
+its Changes are archived except `repeated-test-helper-repair`, whose commit `de24f1845` already
+lies inside the measured tree. Its proof stopped on the ceiling alone. The lane
+`release-age-readers`, set for 0.2.0-beta.16, landed on 2026-12-14 (`727845e74`); its tests already
+lie inside the 121,710 reading at `dev`.
 
 DR-0010 allows one 5,000 step only after the growing owner retires proved duplication and
 superseded mechanics. The owner asked on 2026-11-26 for redundant code and parallel implementations

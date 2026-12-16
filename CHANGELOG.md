@@ -85,6 +85,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   candidate once per invocation, so it never sees the candidate move and runs to the end on a stale
   base. The entry names the shared read, the observed wait of about 30 minutes, the reproduction and
   the workaround.
+- The shipped format-selection policy moves the ceiling of Python tests from 120,000 to 130,000
+  line-equivalents. A governed repository observes neither number: the source budget judges a
+  repository by the policy file of its own tree, so this one is ETHOS's own.
 
 ### Fixed
 

@@ -13,7 +13,7 @@ from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.git import tracked_paths
-from ethos.adapters.repo.git_attributes import bound_received_paths
+from ethos.adapters.repo.git_attributes import bound_documents
 from ethos.adapters.repo.git_attributes import checkout_line_endings
 from ethos.repository.paradigm.report import repository_paradigm_report
 
@@ -80,12 +80,17 @@ def audit_for_root(
         )
     tracked = tracked_paths(root)
     inputs = paradigm_inputs(root, tracked)
-    documents = tuple(git_files(root, "*.md"))
-    received_documents = bound_received_paths(root, documents)
+    documents, received_documents = bound_documents(root)
     return repository_audit_module.governance_audit(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
+        # `None` says Git named no worktree for this root, or refused the question (dubious
+        # ownership, a corrupt repository). The docs-registry provider reads the pages on disk
+        # there, and this audit takes the same answer, so the two cannot disagree. A root with no
+        # worktree raises at the commit policy while its revision batch is unreadable, before the
+        # docs section is composed; where the policy declaration itself is broken, that report
+        # returns and the docs section is composed with this answer, which is the provider's own.
         tracked_documents=documents,
         received_documents=received_documents,
         tracked_paths=tracked,

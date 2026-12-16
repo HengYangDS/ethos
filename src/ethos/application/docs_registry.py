@@ -33,11 +33,11 @@ def _unknown_command(tokens: list[str]) -> str:
 def docs_registry_report(root: Path) -> dict[str, object]:
     """Validate docs metadata, and their command examples against the catalog's paths.
 
-    The tracked list and the marks come from one read, `bound_documents`, so the question "is
-    this the repository top" is asked once per report. Below the top both answers are the "no
-    tracked list" pair, and the ceiling is judged against what `docs_health_report` reads on disk.
-    `None` and `()` are two answers and stay two: `None` says the root is not a top, `()` says a
-    top with no tracked page.
+    The tracked list and the marks come from one read, `bound_documents`, so a reader asks for
+    both answers in one place instead of listing the pages itself. Outside any worktree, or when
+    Git refuses the listing, the page set is `None` and the report reads the pages on disk; inside
+    one it is what Git lists under the root, at the top or below it, and no mark is read below the
+    top, where the bound read would be wrong.
     """
     tracked, marks = bound_documents(root)
     return docs_health_report(

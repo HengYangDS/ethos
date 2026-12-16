@@ -31,8 +31,14 @@
 
 ## 3. Integration
 
-- [ ] 3.1 Run `ethos prove --readiness --execute` in this lane and confirm `interpreter-source`
+- [x] 3.1 Run `ethos prove --readiness --execute` in this lane and confirm `interpreter-source`
       passes on the mise interpreter. Done when the result names the gate as passed.
+      On `5a7909252` the readiness run passed and the gate's record shows `pass` in 3.0 s; a venv
+      made from Homebrew's framework Python was refused with the class and framework codes.
+- [x] 3.2 Answer the independent review's five findings in code and in this Change's design.
+      Done when each finding is answered in the triage record and the focused tests pass.
+      `build/runtime/work/hardening/lane/proof/review-ee106876b-5a7909252.triage.md`; the gaps,
+      the provider's `open` registration and the probe's failure path are the code.
 
 ## Workflow follow-up
 

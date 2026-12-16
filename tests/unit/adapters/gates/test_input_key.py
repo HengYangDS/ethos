@@ -81,6 +81,8 @@ def test_the_gitattributes_carriers_are_stated_where_the_marks_are_read() -> Non
         # Remote servers and a test run's environment are state outside the committed tree.
         (("provider", "provider.external-links"), "open"),
         (("provider", "provider.code-behavior"), "open"),
+        # The ignored `.venv` and the running interpreter are this host's, not the tree's.
+        (("provider", "provider.interpreter-source"), "open"),
     ],
 )
 def test_a_gate_is_stated_keyed_by_the_whole_tree_or_open(identity, kind) -> None:

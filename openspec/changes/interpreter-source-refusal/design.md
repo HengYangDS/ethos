@@ -35,6 +35,13 @@ the base's reason, refuses with `("hook_runtime_interpreter_source_unavailable",
 candidate is admitted, and keeps the existing code first so every current reader is unchanged.
 `refusal(*gaps)` already carries several gaps, so no new channel is needed.
 
+The leading code states its own repair too, because three consumers read only the first gap
+(`application/lane/repair.py`, `land/release_acceptance.py`, `publication/operation.py`): without
+one, an operator reaching the refusal through a lane repair saw a generic step instead of "rebuild
+on a standalone interpreter". The repair is the standalone-interpreter one, which covers every
+condition the three causes fold, and the cause's own row still names the narrower step for a
+reader that reads both.
+
 The rejections fold into three codes by what the reader must change:
 
 | Code                                           | Conditions                                                                   | Repair                              |
@@ -71,6 +78,13 @@ than the checkout's `.venv`. It checks `<root>/.venv/bin/python` when it exists,
 interpreter the command gates resolve, and otherwise `sys.executable`. The rule is the one
 `repository_python` states, made public by this Change so that the provider calls it rather than
 restating it.
+
+What the provider reads is not in the committed tree, so it is named under `open` in
+`src/ethos/contracts/gate-inputs.toml`: its result is recorded and never reused for another tree
+state, because the same tree on another host has another interpreter. A probe that cannot run the
+interpreter at all (it was removed, or lost its executable bit) is refused with the leading code
+and the operating system error's name, not reported as a gate-runner error: the operator's next
+step is the same rebuild.
 
 ## Risks / Trade-offs
 

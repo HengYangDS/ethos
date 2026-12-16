@@ -3,16 +3,16 @@
 ### Requirement: A non-copyable proof interpreter is refused before the slot wait
 
 The full proof SHALL check, in its readiness tier and before it waits for its proof slot or host
-load, that the interpreter its package gates will run under can serve as the install smoke's
-relocatable image source, and SHALL refuse with the same gaps the install smoke would raise. A plan
-whose gates need no such interpreter SHALL NOT be refused for it.
+load, that the interpreter the install smoke will run under can serve as its relocatable image
+source, and SHALL refuse with the same gaps the install smoke would raise. A plan whose gates need
+no such interpreter SHALL NOT be refused for it.
 
 #### Scenario: A proof under a framework build is refused in its readiness tier
 
 - **WHEN** a full proof runs in a checkout whose environment is based on a macOS framework build
 - **THEN** the readiness tier refuses with `hook_runtime_interpreter_source_unavailable` and
   `hook_runtime_interpreter_framework_build`
-- **AND** the proof does not wait for its slot or host load, and runs none of its package gates
+- **AND** the proof does not wait for its slot or host load, and does not run the install smoke
 
 #### Scenario: A copyable interpreter passes the check
 

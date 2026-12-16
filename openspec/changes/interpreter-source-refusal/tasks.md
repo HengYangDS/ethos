@@ -41,8 +41,10 @@
       the provider's `open` registration and the probe's failure path are the code.
 - [x] 3.3 Answer the independent reader's three findings. Done when a refused interpreter settles
       both package gates and the tier test would fail on a `package` kind or a missing dependency.
-      `build` depends on `interpreter-source`; 313 tests over the registries, the runner and the
-      toolchain pass.
+      `build` depended on `interpreter-source` at that head; 3.4 moved the dependency to the smoke.
+- [ ] 3.4 Answer the second model review's two findings. Done when `local-install-smoke` depends on
+      `interpreter-source` and `build` does not, each interpreter gap names the interpreter it is
+      about, and the toolchain and provider tests pass.
 
 ## Workflow follow-up
 

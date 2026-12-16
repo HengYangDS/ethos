@@ -89,7 +89,7 @@ def test_the_full_proof_skips_its_package_gates_when_the_interpreter_is_refused(
     assert "local-install-smoke" not in tier
     # Its kind is what keeps it before the slot wait; a `package` kind would move it after.
     assert full.registry["interpreter-source"].kind == "package-readiness"
-    # A refused interpreter settles the package gates, so their own dependency skips them.
-    assert "interpreter-source" in full.registry["build"].depends_on
+    # A refused interpreter skips the install smoke through its own dependency; `build` still runs.
+    assert "interpreter-source" in full.registry["local-install-smoke"].depends_on
     # The policy resolves every declared provider before any gate runs; an unresolved one is a gap.
     assert not [gap for gap in full.gaps if "interpreter-source" in gap]

@@ -210,10 +210,64 @@ def test_a_different_lease_on_the_branch_is_still_named_left_behind(
             run_git=lambda *_args, **_kwargs: None,
             verify_destination_identity=lambda *_args, **_kwargs: None,
         )
-    assert raised.value.outcome.gaps == (
-        "handoff_import_lease_left_behind",
-        "lease_generation_stale:work/example",
+    assert (raised.value.outcome.verdict, raised.value.outcome.gaps) == (
+        "block",
+        ("handoff_import_lease_left_behind", "lease_generation_stale:work/example"),
     )
+
+
+def _compensate(tmp_path: Path, lease: dict[str, Any]) -> None:
+    destination_cleanup.compensate_failed_import(
+        destination=tmp_path,
+        manifest={"source_lane_ref": "work/example"},
+        worktree_path=tmp_path / "worktree",
+        lease=lease,
+        object_environment={},
+        run_git=lambda *_args, **_kwargs: None,
+        verify_destination_identity=lambda *_args, **_kwargs: None,
+    )
+
+
+def test_an_unconfirmed_revoke_is_an_unknown_refusal_of_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The compensation itself says unknown; it does not lean on its caller's reduction."""
+    database = tmp_path / "state" / "state.db"
+    lease = _minted_lease(database)
+
+    def unconfirmed(_connection: object, lane: str) -> None:
+        raise CommitUncertainError(lane, sqlite3.OperationalError("disk I/O error"))
+
+    monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
+    monkeypatch.setattr(destination_cleanup, "remove_import_carriers", lambda *_a, **_k: None)
+    monkeypatch.setattr(destination_cleanup, "commit_or_uncertain", unconfirmed)
+    with pytest.raises(ValueError, match=r"^lease_commit_uncertain:work/example$") as raised:
+        _compensate(tmp_path, lease)
+    assert raised.value.outcome.verdict == "unknown"
+
+
+def test_a_registered_runtime_error_before_the_removal_stays_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A store fault raised as `RuntimeError` keeps its code and cannot escape the import."""
+    database = tmp_path / "state" / "state.db"
+    lease = _minted_lease(database)
+    removed: list[Path] = []
+
+    def schema_fault(*_args: object, **_kwargs: object) -> None:
+        message = "state_schema_lease_trigger_present"
+        raise RuntimeError(message)
+
+    monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
+    monkeypatch.setattr(destination_cleanup, "expected_current_lease", schema_fault)
+    monkeypatch.setattr(
+        destination_cleanup,
+        "remove_import_carriers",
+        lambda *_a, **_k: removed.append(tmp_path),
+    )
+    with pytest.raises(ValueError, match=r"^state_schema_lease_trigger_present$") as raised:
+        _compensate(tmp_path, lease)
+    assert (raised.value.outcome.verdict, removed) == ("block", [])
 
 
 def test_an_unconfirmed_revoke_follows_the_import_failure_and_reads_unknown(

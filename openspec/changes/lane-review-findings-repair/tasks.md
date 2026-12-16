@@ -119,6 +119,13 @@ tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
       `test_a_refusal_reaches_the_committer_with_every_gap_and_its_own_verdict` pin the other two,
       and the retirement boundaries pin a known refusal's verdict and retire the caller's own
       expired Lease through the full apply (`owned_expired`).
+- [x] 5.11 The independent reading of the round-29 group the review's budget left unread is
+      answered: a handoff compensation whose first Lease check raises a registered code as a
+      non-`ValueError` (a store fault such as `state_schema_lease_trigger_present`) refuses with
+      that code instead of escaping the import's handler, and the compensation states `unknown`
+      for an unconfirmed revoke itself rather than leaning on its caller's reduction.
+      `test_a_registered_runtime_error_before_the_removal_stays_a_refusal` and
+      `test_an_unconfirmed_revoke_is_an_unknown_refusal_of_its_own` pin them.
 
 ## 6. Answer the repository-wide audit
 

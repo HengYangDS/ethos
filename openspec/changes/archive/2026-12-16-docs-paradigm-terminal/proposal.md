@@ -2,7 +2,7 @@
 
 ## Why
 
-The [Docs Registry](../../../docs/governance/docs-registry.md) states one form for every page's
+The [Docs Registry](../../../../docs/governance/docs-registry.md) states one form for every page's
 front matter and for every decision record, and no gate reads most of it. Across the twelve governed
 repositories with documentation on this host, pages and records carry keys the form does not have
 (`owner`, `record_reviewed`, `decision_changed`, a capitalised `Status:`), records lack `date` or

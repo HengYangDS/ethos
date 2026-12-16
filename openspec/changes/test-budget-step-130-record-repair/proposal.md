@@ -7,7 +7,7 @@ behind the step partly inaccurate and its removal evidence out of date. The reco
 lane `release-age-readers` comes after `lane-write-lease-holder` with tests not measured yet, but
 that lane landed on 2026-12-14 (`727845e74`) and its tests are already inside the 121,710 reading
 at `dev`. It said the lane's Changes are archived while naming an open Change on the same lane,
-and did not say where the 125,477 reading sits relative to `repeated-test-helper-repair`. DR-0045
+and did not say whether the 125,477 reading includes `repeated-test-helper-repair`. DR-0045
 reused DR-0043's reading of the lane's tests at `2721e65c2`, when they added 1,547 line-equivalents,
 and the lane's head `bb8909077` adds 3,767. No changelog line has recorded the ceiling since
 0.2.0-beta.14, which last states 120,000.

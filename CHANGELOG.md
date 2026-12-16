@@ -156,6 +156,26 @@ historical bindings are governed by the [distribution specification](openspec/sp
   pages on disk, instead of judging no page and passing while the Docs Registry blocks; the bound
   path reader propagates a Git error rather than turning "not the top" and "could not tell" into
   one answer.
+- Before the tag, the candidate of this release was proved on disposable copies of the governed
+  trees that the releasing host reads, one clone per tree outside every repository and one host
+  ticket per proof. The host reads 14 governed trees, ETHOS itself and 13 others, and the 13
+  others were read. 10 pass with no gap. 2 block on gates of their own, architecture-publisher
+  with 12 gaps and filmkit with 5, and each reports the identical list under the runtime it
+  already accepts, 0.2.0-beta.14 for architecture-publisher and 0.2.0-beta.15 for filmkit, at the
+  same head. aigw-cli blocked on its first run because its own osv.dev query could not reach the
+  network, and passed on a second run at the same head; openai-responses-proxy's `python-quality`
+  gate needs an installed immutable ETHOS runtime, and the tree passed when proved from the
+  candidate's installed runtime form. dmgr passes under its accepted 0.2.0-beta.15 with 21 gates
+  and no gap and blocks under the candidate with 12: the new rule that checks an active Change's
+  Markdown with Prettier reports the table padding of
+  `openspec/changes/core-mutation-survivors/proposal.md` as `source_format_drift`, and 11 gate
+  gaps follow it. That is one new required gap of a tree that passed its predecessor, which R14
+  does not except; DR-0045 waives it for this release alone, and dmgr's maintainer has the
+  whitespace-only repair on its own branch. By gap code, across the 3 trees that block:
+  `gate_failed` 10, `gate_execution_not_proven` 10, `gate_dependency_not_proven` 4,
+  `quality_obligation_unproven` 4, `source_format_drift` 1. Prepared by the session that
+  prepared this release and read by another before the tag; the trees' own owners hold the gaps
+  as their lanes' business.
 
 ## [0.2.0-beta.15] - 2026-12-13
 

@@ -25,21 +25,37 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
+- [x] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
       has not seen the lane covers every changed path and each of its comments has a verdict.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
-- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate it runs on the committed head.
+      Done 2026-12-16 on `d4adff34a..d33d0e31a`: 13 of 13 paths read, no code path, 11 comments,
+      each with a verdict in
+      `build/runtime/work/hardening/lane/proof/review-d4adff34a-d33d0e31a.triage.md`. A second
+      reader re-read the repair `cbb7985dd` and its 4 findings were answered in `899b4369d`.
+      Later commits change `CHANGELOG.md`, `docs/decisions/` and this Change's own files.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done when none reports a finding on the committed head. Passed at
+      `899b4369d` on 2026-12-16 in one host ticket: static checks 0 findings, then 120 of 552
+      test files, 1852 passed and 1 skipped in 505.92 s, exit 0 at 21:13:36
+      (`build/runtime/work/hardening/lane/proof/static-eb3c9c7593704fcd1ee918e0fdce993ee675cef9.json`
+      and `precheck-eb3c9c7593704fcd1ee918e0fdce993ee675cef9.json`).
+- [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
+      every gate it runs on the committed head. Passed at `899b4369d` on 2026-12-16 in one host
+      ticket: 28 gates ran, none failed, 6 left to the full proof, required gaps []
+      (`build/runtime/work/hardening/lane/readiness-b16-rd4.json`).
 - [x] 2.4 Write the step list of the release after this one with each step this release taught.
       Done when `due/beta-17-release.md` carries them, dated the day this Change was prepared. The
       file sits in the ETHOS checkout at `build/runtime/work/hardening/lane/due/beta-17-release.md`,
       under the ignored `build/` tree, as every `due/` file does; it is on the host and not in a
       commit, and no reader can check this task from the repository.
-- [ ] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
+- [x] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,
-      and the entry prints the count of each gap code.
+      and the entry prints the count of each gap code. Done at `899b4369d` on 2026-12-16: the host
+      reads 14 governed trees, ETHOS itself and 13 others, and the 13 others were proved; 10 pass,
+      architecture-publisher (12 gaps) and filmkit (5) block with the same lists under their own
+      runtimes, and dmgr's 12 gaps (one source gap, `source_format_drift`) are the one new
+      required gap, waived for this release by DR-0045; 29 gaps by code, printed in the entry
+      (`build/runtime/work/beta-16/copies-20261216/README.md`).
 
 ## Workflow follow-up
 

@@ -34,10 +34,10 @@ def docs_registry_report(root: Path) -> dict[str, object]:
     """Validate docs metadata, and their command examples against the catalog's paths.
 
     The tracked list and the marks come from one read, `bound_documents`, so a reader asks for
-    both answers in one place instead of listing the pages itself. Outside any worktree, or when
-    Git refuses the listing, the page set is `None` and the report reads the pages on disk; inside
-    one it is what Git lists under the root, at the top or below it, and no mark is read below the
-    top, where the bound read would be wrong.
+    both answers in one place instead of listing the pages itself. When Git refuses the listing
+    the page set is `None` and the report reads the pages on disk; a bare repository, outside any
+    worktree, answers with no page; inside a worktree it is what Git lists under the root, at the
+    top or below it, and no mark is read below the top, where the bound read would be wrong.
     """
     tracked, marks = bound_documents(root)
     return docs_health_report(

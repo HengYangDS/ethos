@@ -107,10 +107,11 @@ def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]
 
     A reader that needs both answers asks here instead of listing the pages itself and reading
     the marks beside that list. The page set is `None` when Git refuses the listing -- a plain
-    directory, a bare repository, dubious ownership, a corrupt repository -- and that is the
-    answer for "no tracked list", which sends the docs report to the files it reads on disk.
-    Inside a worktree it is what native Git lists under `root`, at the top or below it; a listing
-    that succeeds with no page reads as `()`.
+    directory, dubious ownership, a corrupt repository -- and that is the answer for "no tracked
+    list", which sends the docs report to the files it reads on disk. Inside a worktree it is
+    what native Git lists under `root`, at the top or below it. A listing that succeeds with no
+    page reads as `()`, which is also the answer for a bare repository: Git names no worktree
+    there, and `ls-files` lists nothing.
 
     The marks come from `bound_received_paths`, which reads them only at the top: below it the
     bound read is wrong in both directions, as `is_repository_top` states, so no mark exempts a

@@ -26,13 +26,15 @@ earlier test declared other commands.
    would report the lines in the child only.
 4. **The docs-registry report keeps the two answers to its own question apart.** `None` says Git
    refused the listing, so there is no tracked list to judge and the report reads the pages on
-   disk; `()` says the listing answered with no page. Inside a worktree the listing counts at the
-   top or below it, while the marks are read only at the top: below it no mark exempts a page.
-   Measured by mutation: the gate itself is not observable through the report, since either guard
-   alone leaves a nested page unmarked. The merge with the advanced base settled this shape — the
-   page set is honoured anywhere and the provider's untracked-page control pins the no-mark-below-
-   the-top answer; one earlier test of this Change that expected no tracked list below the top was
-   deleted rather than kept beside that control.
+   disk; `()` says the listing answered with no page, a bare repository included, since Git lists
+   nothing there. Inside a worktree the listing counts at the top or below it, while the marks are
+   read only at the top: below it no mark exempts a page. Measured by mutation: the gate itself is
+   not observable through the report, since either guard alone leaves a nested page unmarked. The
+   merge with the advanced base settled this shape — the page set is honoured anywhere, and the
+   provider's test pins both halves: the untracked page shows the page set is the tracked one, and
+   the marked tracked page below the top that is still bounded shows that no mark exempts a page
+   there; one earlier test of this Change that expected no tracked list below the top was deleted
+   rather than kept beside that control.
 5. **One page gets one answer about the ceiling from every reader that judges the ceiling.** The
    docs report that decides the ceiling receives the same bound marks wherever it is composed for a
    verdict: `docs_registry_report` at `provider.docs-registry` and the docs section of

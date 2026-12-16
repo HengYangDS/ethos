@@ -33,10 +33,9 @@
       every gate it runs on the committed head.
 - [x] 2.4 Write the step list of the release after this one with each step this release taught.
       Done when `due/beta-17-release.md` carries them, dated the day this Change was prepared. The
-      file lives at
-      `/Users/yheng/projects/ethos/build/runtime/work/hardening/lane/due/beta-17-release.md`; that
-      path is under the ignored `build/` tree, so it is on the host and not in a commit, and no
-      reader can check this task from the repository.
+      file sits in the ETHOS checkout at `build/runtime/work/hardening/lane/due/beta-17-release.md`,
+      under the ignored `build/` tree, as every `due/` file does; it is on the host and not in a
+      commit, and no reader can check this task from the repository.
 - [ ] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,

@@ -152,6 +152,39 @@ def test_identity_refusal_carries_every_gap(
     assert refused.value.outcome.gaps == ("first", "second")
 
 
+@pytest.mark.parametrize("role", ["author", "committer"])
+def test_a_lifecycle_commit_with_an_empty_address_is_refused_before_git(
+    tmp_path: Path, role: str
+) -> None:
+    """The repository declares no commit policy, so no role is constrained; the address still is."""
+    repo = init_git_repo(tmp_path / "repo")
+    head = git(repo, "rev-parse", "HEAD")
+    with pytest.raises(OutcomeError) as refused:
+        creation.create_git_commit(
+            repo,
+            tree=git(repo, "rev-parse", "HEAD^{tree}"),
+            parent=head,
+            message="chore: paradigm grammar",
+            environment={f"GIT_{role.upper()}_EMAIL": ""},
+            runner=lambda *_a, **_k: pytest.fail("Git must not create the object"),
+        )
+    assert refused.value.outcome.gaps == (f"commit_{role}_identity_unavailable",)
+
+
+def test_a_release_tag_with_an_empty_tagger_address_is_refused_before_signing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = init_git_repo(tmp_path / "repo")
+    configure_fixture_signer(repo, own=tmp_path)
+    head = git(repo, "rev-parse", "HEAD")
+    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "")
+    staging = tmp_path / "tag"
+    with pytest.raises(ValueError, match=r"^release_tag_tagger_identity_unavailable$"):
+        creation.create_signed_tag(repo, name="v1.2.3", head=head, staging=staging)
+    assert not (staging / "signing").exists()
+    assert git(repo, "tag", "--list") == ""
+
+
 def _signature_repository(tmp_path: Path, object_format: str) -> Path:
     repo = init_git_repo(tmp_path / "repo", object_format=object_format)
     workspace = repo / ".ethos/workspace.toml"

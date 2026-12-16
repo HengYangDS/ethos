@@ -34,11 +34,13 @@ health gap would refuse at once. The paradigm already reports `document-state-de
 mechanism.
 
 **D2. The decision fields are declared once.** `[documents]` gains `decision_fields =
-["decision_id", "decision_status", "date"]`. The registry reads them in place of its literal pair,
-so the paradigm declaration is the one list of a record's keys. The model refuses to load when a
-decision field repeats a metadata field or drops `decision_id` or `decision_status`, which the
-validator reads by name. Alternative: keep the pair in the registry and add `date` beside it.
-Rejected: the key set would then live in two places, and the closed-set check needs the whole list.
+["decision_id", "decision_status", "date"]`, the one list of a record's keys. The registry and the
+validator keep reading `decision_id` and `decision_status` by name, as they read `subject`, `role`,
+`state` and `relations`: they interpret those values, and the registry requires each to be a string,
+which a YAML `date` is not. The model refuses to load when a decision field repeats a metadata field
+or drops one of the two read by name, as it already does for the four metadata fields.
+Alternative: route the registry through the list. Rejected: it would type-check `date` as a string
+and refuse every record that writes a YAML day.
 
 **D3. Two obligations, by carrier.** `document-metadata-keys` reads one page's front matter: it
 applies to every page and its repair is local to the page. `decision-record-form` reads what only a

@@ -339,6 +339,93 @@ def test_immutable_decision_records_keep_their_names(tmp_path: Path) -> None:
     assert report["verdict"] == "pass", report
 
 
+_RECORD = "docs/decisions/dr-0002-cache.md"
+_INDEX = "docs/decisions/README.md"
+_FIELDS = "subject: sample:cache\nrole: decision\nstate: canonical\ndecision_id: DR-0002\n"
+
+
+def _record(keys: str, body: str = "") -> dict[str, str]:
+    """Return CONFORMING with a second record, its index row, and the given keys and body."""
+    row = "| [DR-0002: Cache](dr-0002-cache.md) | 2026-01-02 |\n"
+    return {
+        **CONFORMING,
+        _INDEX: CONFORMING[_INDEX] + row,
+        _RECORD: f"---\n{keys}---\n\n# DR-0002: Cache\n{body}",
+    }
+
+
+@pytest.mark.parametrize(
+    ("files", "gaps"),
+    [
+        (
+            _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\nrelations: {{}}\n"),
+            [],
+        ),
+        (
+            _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\nowner: a\nStatus: x\n"),
+            [f"repository_paradigm_document_metadata_keys:{_RECORD}"],
+        ),
+        (
+            _record(f"{_FIELDS}relations: {{}}\ndecision_status: accepted\ndate: 2026-01-02\n"),
+            [f"repository_paradigm_document_metadata_keys:{_RECORD}"],
+        ),
+        (
+            {**CONFORMING, "docs/page.md": "---\nsubject: sample:page\ndate: 2026-01-02\n---\n"},
+            ["repository_paradigm_document_metadata_keys:docs/page.md"],
+        ),
+        (_record(f"{_FIELDS}decision_status: accepted\n", "\n- Date: 2026-01-02\n"), [_RECORD]),
+        (_record(f"{_FIELDS}date: '2026-13-02'\n"), [_RECORD]),
+        (_record(f"{_FIELDS}date: 2026-01-02T08:00:00\n"), [_RECORD]),
+        (_record(f"{_FIELDS}date: 2026-01-02\n", "\n**Status:** accepted\n"), [_RECORD]),
+        ({**_record(f"{_FIELDS}date: 2026-01-02\n"), _INDEX: CONFORMING[_INDEX]}, [_INDEX]),
+        (
+            {**CONFORMING, "docs/decisions/decision-index.md": "---\nsubject: sample:index\n---\n"},
+            ["docs/decisions/decision-index.md"],
+        ),
+        (
+            {**CONFORMING, "docs/decisions/templates/record.md": "---\n---\n"},
+            ["docs/decisions/templates/record.md"],
+        ),
+    ],
+    ids=[
+        "conforming",
+        "extra-keys",
+        "out-of-order",
+        "date-off-a-record",
+        "body-date-line",
+        "no-such-day",
+        "a-time",
+        "body-status-line",
+        "number-without-row",
+        "second-index",
+        "template",
+    ],
+)
+def test_document_forms_are_reported_without_blocking(
+    tmp_path: Path, files: dict[str, str], gaps: list[str]
+) -> None:
+    """Undeclared keys and the decision-record form are named apart from the required gaps."""
+    report = paradigm_report(tmp_path, files)
+    assert report["required_gaps"] == []
+    named = [
+        gap for gap in report["reported_gaps"] if "metadata_keys" in gap or "record_form" in gap
+    ]
+    expected = [
+        gap if gap.startswith("repository_") else f"repository_paradigm_decision_record_form:{gap}"
+        for gap in gaps
+    ]
+    assert named == expected
+
+
+def test_a_number_named_only_in_a_later_cell_has_no_row(tmp_path: Path) -> None:
+    """A row counts for the number its first cell begins with, linked or not."""
+    files = _record(f"{_FIELDS}date: 2026-01-02\n")
+    files[_INDEX] = CONFORMING[_INDEX] + "| DR-0003: a later record | replaces DR-0002 |\n"
+    report = paradigm_report(tmp_path, files)
+    (gap,) = [gap for gap in report["gaps"] if gap["carrier"] == _INDEX]
+    assert gap["repair"].startswith(f"add a row to {_INDEX}'s table for DR-0002;")
+
+
 def test_a_missing_version_names_the_manifest_version(tmp_path: Path) -> None:
     """Without VERSION a manifest version is the only source, and its repair names the value."""
     manifest = '{"version": "1.4.0", "scripts": {}}\n'

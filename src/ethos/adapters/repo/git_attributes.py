@@ -105,36 +105,40 @@ def is_repository_top(root: Path) -> bool:
 def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]:
     """Return this worktree's tracked Markdown pages and their bound marks, asked as one read.
 
-    A reader that needs both answers — the page set to judge and the marks that exempt a page —
-    asks `is_repository_top` once here instead of once per answer. Below the repository top the
-    page set is `None`, the report's own answer for "no tracked list", which sends it to what it
-    reads on disk, and no mark is read. At the top, `git_files` answers a refused listing with no
-    page, so a refusal there reads as `()`, a top with no tracked page, as it did when the caller
-    listed the pages itself; only a Git that never started or ran past its deadline raises. The
-    mark read falls back as `_marks` says.
+    A reader that needs both answers asks here instead of listing the pages itself and reading
+    the marks beside that list. The page set is `None` when Git refuses the listing -- a plain
+    directory, a bare repository, dubious ownership, a corrupt repository -- and that is the
+    answer for "no tracked list", which sends the docs report to the files it reads on disk.
+    Inside a worktree it is what native Git lists under `root`, at the top or below it; a listing
+    that succeeds with no page reads as `()`.
+
+    The marks come from `bound_received_paths`, which reads them only at the top: below it the
+    bound read is wrong in both directions, as `is_repository_top` states, so no mark exempts a
+    page there. Only a Git that never started or ran past its deadline raises: a Git that cannot
+    answer is not read as one that answered "not the top", because then "not the top" and "could
+    not tell" would give one answer. The mark read falls back as `_marks` says.
     """
-    if not is_repository_top(root):
+    try:
+        documents = tuple(git_files(root, "*.md", check=True))
+    except subprocess.CalledProcessError:
         return None, frozenset()
-    documents = tuple(git_files(root, "*.md"))
-    return documents, _marks(root, documents)
+    return documents, bound_received_paths(root, documents)
 
 
 def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     """Return the worktree-bound marks of `paths`, or nothing below the top or when Git refuses.
 
     The marks are read only under the condition `is_repository_top` states, and the check lives
-    here because this is where a caller with its own page list reads marks: below the repository
-    top it gets no mark, so no caller has to remember the condition and a mark earned at the top
-    never exempts a page in a subdirectory. The condition is a question with two honest answers,
-    so a Git that cannot answer keeps it raised, as `is_repository_top` documents and as
-    `audit_for_root` got when it asked bare: "not the top" and "could not tell" must not become one
-    answer. A reader that also needs the page set asks `bound_documents` instead.
+    here because this is where the list of names a mark can reach is judged: below the repository
+    top no mark is returned, so no caller has to remember the condition and a mark earned at the
+    top never exempts a page in a subdirectory. The condition is a question with two honest
+    answers, so a Git that cannot answer keeps it raised, as `is_repository_top` documents: "not
+    the top" and "could not tell" must not become one answer. A reader that also needs the page
+    set asks `bound_documents` instead.
     """
     if not is_repository_top(root):
         return frozenset()
     return _marks(root, paths)
-
-
 def _marks(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     """Read the worktree-bound marks of `paths` at a known top, falling back to none.
 

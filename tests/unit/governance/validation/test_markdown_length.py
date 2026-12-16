@@ -101,20 +101,27 @@ def test_current_markdown_uses_the_repository_ceiling(
 
 
 @pytest.mark.parametrize(
-    ("attribute", "registered", "expected"),
+    ("attribute", "with_metadata", "expected"),
     [
         ("linguist-generated", True, []),
         ("text", True, [f"docs_length_exceeded:docs/generated.md:{_CEILING + 1}>{_CEILING}"]),
         ("linguist-generated", False, ["docs/generated.md"]),
     ],
 )
-def test_a_page_marked_generated_is_registered_but_not_bounded(
-    tmp_path: Path, *, attribute: str, registered: bool, expected: list[str]
+def test_a_page_marked_generated_keeps_its_metadata_gap_and_loses_the_ceiling(
+    tmp_path: Path, *, attribute: str, with_metadata: bool, expected: list[str]
 ) -> None:
-    """A received page keeps its metadata; only the ceiling on authored pages leaves it."""
+    """A marked registered page loses only the ceiling; its other gaps stay.
+
+    Row one is the marked page: over the ceiling and reported with no gap. Row two is its control:
+    the same page under a non-marking attribute is reported over the ceiling, so row one's answer
+    is the mark's doing. Row three is marked and has no front matter: a page is registered by its
+    tracked path under the documentation root, not by its metadata, so the bare-path gap there is
+    the metadata check's, still reading the page, and the ceiling is the one check the mark lifts.
+    """
     root = init_git_repo(tmp_path / "repo")
     write_file(root / ".gitattributes", f"docs/generated.md {attribute}\n")
-    if registered:
+    if with_metadata:
         _write_topic(root, "docs/generated.md", "canonical", _CEILING + 1)
     else:
         write_file(root / "docs/generated.md", "# Generated\n\nlines\n" * (_CEILING + 1))

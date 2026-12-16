@@ -62,6 +62,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
   of the worktree marks `linguist-generated` or `linguist-vendored`; a mark in the Git directory's
   own attributes lifts nothing. The registry still reads such a page's metadata, title, command
   examples and links, and still reports it when it cannot be read.
+- A known-defect entry is added: a lane venv built by `uv sync` on Homebrew's framework Python is
+  refused by the full proof's `local-install-smoke` with
+  `hook_runtime_interpreter_source_unavailable`, after most of the proof has run; a venv built on a
+  relocatable interpreter avoids it.
+- A known-defect entry is added: a pytest session whose `--basetemp` lies inside the checkout ends
+  as an `INTERNALERROR` about a crashed worker with `no tests ran`, because the guard in
+  `tests/conftest.py` calls `pytest.exit` in every worker, so the refusal it wrote never reaches the
+  controller's summary. The gates are unaffected: they place their temporary root outside the lane.
 - The release publication runs in a protected environment. Its model job declares the `release`
   environment, whose only reviewer is the repository owner and whose branch policy admits `main`
   alone, and the repository enables immutable releases: a published release's tag and assets no

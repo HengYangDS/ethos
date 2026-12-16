@@ -145,6 +145,42 @@ def test_bound_received_paths_receive_nothing_when_the_observation_fails(
         worktree_received_paths(repo, ("docs/guide.md",))
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        subprocess.CalledProcessError(128, ("git",)),
+        GitExecutionError(GIT_EXECUTABLE_UNAVAILABLE, reason="not_found_on_effective_path"),
+        ValueError("git cannot start"),
+        OSError("git cannot be read"),
+    ],
+    ids=["refused", "read-raises-git-execution-error", "cannot-start", "unreadable"],
+)
+def test_bound_documents_receive_nothing_when_the_observation_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: BaseException
+) -> None:
+    """A failed mark read at a known top leaves the ceiling applied, and the page set intact.
+
+    The fault is injected at the mark read itself, so the listing stays the real one and only
+    `_marks` guard answers empty; the mark is visible before the read refuses, so an empty result
+    below is the fallback's, not an unmarked page's.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "docs/guide.md linguist-generated\n", "rule")
+    commit_fixture_file(repo, "docs/guide.md", "# Guide\n", "page")
+    assert worktree_received_paths(repo, ("docs/guide.md",)) == {"docs/guide.md"}
+
+    def refuse(*_args, **_options):
+        raise error
+
+    monkeypatch.setattr(git_attributes, "run_git", refuse)
+    with pytest.raises(type(error)):
+        worktree_received_paths(repo, ("docs/guide.md",))
+    documents, marks = bound_documents(repo)
+    assert documents is not None
+    assert "docs/guide.md" in documents
+    assert marks == frozenset()
+
+
 def test_bound_received_paths_read_nothing_below_the_repository_top(tmp_path: Path) -> None:
     """A mark earned at the top does not reach a subdirectory's names, and the raw read shows it.
 
@@ -162,10 +198,78 @@ def test_bound_received_paths_read_nothing_below_the_repository_top(tmp_path: Pa
     assert bound_received_paths(repo, ("docs/page.md",)) == {"docs/page.md"}
 
 
+def test_bound_documents_give_no_mark_below_the_repository_top(tmp_path: Path) -> None:
+    """A mark earned at the top does not reach a subdirectory's names, and the raw read shows it.
+
+    The bound read resolves names from the head's tree top, so read from `docs/` the top-level
+    rule marks a page outside that root (measured 2026-12-14). The read applies the top-level
+    condition itself, so the caller gets no mark and the ceiling stays applied, while the page
+    set stays the tracked pages of the root named.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
+    nested = repo / "docs"
+
+    assert worktree_received_paths(nested, ("docs/page.md",)) == {"docs/page.md"}
+    assert bound_documents(nested) == (("page.md",), frozenset())
+    assert bound_documents(repo)[1] == {"docs/page.md"}
+
+
 def test_bound_received_paths_judge_every_name_outside_a_repository(tmp_path: Path) -> None:
     """Outside a worktree there is no tree to bind, and the pre-change result is kept."""
     assert bound_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()
     assert worktree_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()
+
+
+def test_bound_documents_give_no_mark_to_an_untracked_page(tmp_path: Path) -> None:
+    """The bound read judges only tracked Markdown pages; an untracked marked name earns none.
+
+    The raw read marks both, so the absence is the judged set's doing, and the untracked page is
+    left out of the page set as well as out of the marks.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, ".gitattributes", "docs/*.md linguist-generated\n", "rule")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
+    write_file(repo / "docs/untracked.md", "# Untracked\n")
+
+    assert worktree_received_paths(repo, ("docs/untracked.md", "docs/page.md")) == {
+        "docs/untracked.md",
+        "docs/page.md",
+    }
+    documents, marks = bound_documents(repo)
+    assert "docs/untracked.md" not in documents
+    assert marks == {"docs/page.md"}
+
+
+def test_an_unbound_read_outside_a_repository_keeps_its_pre_change_answer(tmp_path: Path) -> None:
+    """Outside a worktree there is no tree to bind, and the raw read answers as it always did."""
+    assert worktree_received_paths(tmp_path, ("docs/guide.md",)) == frozenset()
+    assert bound_documents(tmp_path) == (None, frozenset())
+
+
+def test_bound_documents_answer_a_refused_listing_with_no_page_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A listing Git refuses is the "no tracked list" answer, not an empty one.
+
+    `git_files` answers a non-zero `ls-files` with no name by default; asked to raise, the refusal
+    reaches the guard that already answers a root with no worktree, so the docs report falls back
+    to the pages it reads on disk instead of judging none. The fake refuses only a caller that
+    asked it to raise, so dropping `check=True` leaves the listing empty and fails here.
+    """
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
+
+    def refuse(*_args, **_options):
+        assert _options.get("check") is True
+        raise subprocess.CalledProcessError(128, ("git", "ls-files"))
+
+    monkeypatch.setattr(git_attributes, "git_files", refuse)
+
+    assert bound_documents(repo) == (None, frozenset())
+
+
 
 
 def test_bound_documents_answers_the_page_set_and_its_marks_in_one_read(tmp_path: Path) -> None:
@@ -195,15 +299,6 @@ def test_bound_documents_answers_the_page_set_and_its_marks_in_one_read(tmp_path
     assert "docs/page.md" in documents
     assert "docs/untracked.md" not in documents
     assert marks == {"docs/page.md"}
-
-
-def test_bound_documents_answers_no_tracked_list_below_the_top(tmp_path: Path) -> None:
-    """Below the top both answers are the "no tracked list" pair, so the reader reads disk."""
-    repo = init_git_repo(tmp_path / "repo")
-    commit_fixture_file(repo, ".gitattributes", "docs/page.md linguist-generated\n", "rule")
-    commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")
-
-    assert bound_documents(repo / "docs") == (None, frozenset())
 
 
 def test_is_repository_top_names_only_the_worktree_root(tmp_path: Path) -> None:
@@ -240,16 +335,28 @@ def test_is_repository_top_surfaces_a_git_that_cannot_run(
 def test_bound_received_paths_keeps_an_unanswerable_git_raised(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The top-level question is asked, not assumed: a Git that cannot answer leaves it raised.
-
-    The fallback covers reading the marks, whose failure leaves every name judged. It does not
-    cover deciding whether the root is the top, because then "not the top" and "could not tell"
-    would give one answer, and `audit_for_root` asked that question bare before this function
-    took it over.
-    """
+    """A Git that cannot answer the top-level question keeps it raised, not answered `False`."""
     empty = tmp_path / "empty"
     empty.mkdir()
     monkeypatch.setenv("PATH", str(empty))
     with pytest.raises(GitExecutionError) as failure:
         bound_received_paths(tmp_path, ("docs/page.md",))
+    assert failure.value.code == GIT_EXECUTABLE_UNAVAILABLE
+
+
+def test_bound_documents_keeps_an_unanswerable_git_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Git that cannot answer the top-level question keeps it raised, not answered `False`.
+
+    The fallback covers reading the marks, whose failure leaves every name judged. It does not
+    cover deciding whether the root is the top, because then "not the top" and "could not tell"
+    would give one answer.
+    """
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+    with pytest.raises(GitExecutionError) as failure:
+        bound_documents(tmp_path)
+    assert failure.value.code == GIT_EXECUTABLE_UNAVAILABLE
     assert failure.value.code == GIT_EXECUTABLE_UNAVAILABLE

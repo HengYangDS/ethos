@@ -6,11 +6,13 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.domain.status as status
+from ethos.adapters.repo.git import git_files
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.documentation import decision_fixture
 from tests.support.documentation import documentation_fixture
-from tests.support.documentation import padded_to
+from tests.support.documentation import mark_generated
+from tests.support.documentation import over_ceiling_page
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import commit_fixture_file
@@ -25,12 +27,15 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_product_source_audit_does_not_observe_local_hook_runtime(tmp_path: Path) -> None:
+def test_product_source_audit_does_not_observe_local_hook_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Source correctness is independent of local mutation-runtime activation.
 
-    The repository is real and its hooks are not armed, so the hook runtime itself reports
-    `write_admission_not_armed:` gaps here; a product audit that composed that observation would
-    carry them, and this one carries none.
+    Two independent guards: the real repository's hooks are not armed, so the hook runtime
+    itself reports `write_admission_not_armed:` gaps and any composition that reaches the output
+    fails the prefix check; and the hook runtime's binding raises when called, so a product audit
+    that observes it fails at the call, not only at the output it keeps.
     """
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(repo, "docs/architecture/kernel-model.md", "# Kernel model\n", "page")
@@ -38,10 +43,48 @@ def test_product_source_audit_does_not_observe_local_hook_runtime(tmp_path: Path
     runtime_gaps = hook_runtime_binding(repo)["required_gaps"]
     assert any(gap.startswith("write_admission_not_armed:") for gap in runtime_gaps)
 
+    def refuse(_root: Path, **_options: object) -> dict[str, object]:
+        message = "the product audit must not observe the hook runtime"
+        raise AssertionError(message)
+
+    # `product_audit` may reach the name through the defining module or its own import, so both
+    # are replaced; the second patch is tolerant because `status` lacks the name today.
+    monkeypatch.setattr("ethos.adapters.repo.hook.observation.hook_runtime_binding", refuse)
+    monkeypatch.setattr(status, "hook_runtime_binding", refuse, raising=False)
+
     report = status.product_audit(repo)
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
     assert not [gap for gap in gaps if str(gap).startswith("write_admission")]
+
+
+def test_product_audit_forwards_the_tracked_markdown_listing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit hands on the Markdown pages Git lists and exactly the answers it computes."""
+    repo = init_git_repo(tmp_path / "repo")
+    commit_fixture_file(repo, "docs/architecture/kernel-model.md", "# Kernel model\n", "page")
+    received: dict[str, object] = {}
+
+    def record(_root: Path, **options: object) -> dict[str, object]:
+        received.update(options)
+        return {"verdict": "pass", "required_gaps": []}
+
+    monkeypatch.setattr(status.repository_audit_module, "repository_audit", record)
+    report = status.product_audit(repo)
+
+    assert report == {"verdict": "pass", "required_gaps": []}
+    assert received["tracked_documents"] == tuple(git_files(repo, "*.md"))
+    # The forwarded set is the seam: an answer gained or lost here changes what the audit sees.
+    assert set(received) == {
+        "openspec_mode",
+        "openspec_reporter",
+        "tracked_documents",
+        "openspec_shape",
+        "commit_policy_observer",
+        "retained_origins",
+        "openspec_skills",
+    }
 
 
 def _adopter(root: Path, *, registry: bool) -> Path:
@@ -219,9 +262,7 @@ def test_common_audit_cannot_omit_documentation_identity(tmp_path: Path) -> None
 
 def _over_length_page(repo: Path) -> str:
     """Write one registered page over the paradigm's ceiling, commit it, and name its path."""
-    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
-    text = documentation_fixture("sample:page", "reference", "canonical", "Page")
-    write_file(repo / "docs/reference/page.md", padded_to(text, ceiling + 1))
+    over_ceiling_page(repo, "docs/reference/page.md")
     commit_fixture(repo, "docs: add a long reference page")
     return "docs/reference/page.md"
 
@@ -229,9 +270,20 @@ def _over_length_page(repo: Path) -> str:
 def test_common_audit_keeps_the_ceiling_applied_when_the_mark_read_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A refusing mark read leaves the ceiling applied, not the whole report lost."""
+    """A refusing mark read leaves the ceiling applied, not the whole report lost.
+
+    The page is marked before the read refuses, so the gap below is the fallback's: a read that
+    succeeded would lift it, and this test would fail.
+    """
     repo = _adopter(tmp_path / "bounded-docs", registry=False)
     relative = _over_length_page(repo)
+    mark_generated(repo, relative)
+    commit_fixture(repo, "docs: mark the reference page generated")
+    assert not [
+        gap
+        for gap in status.audit_for_root(repo)["docs"]["required_gaps"]
+        if str(gap).startswith("docs_length_exceeded:")
+    ]
 
     monkeypatch.setattr("ethos.adapters.repo.git_attributes.worktree_received_paths", refusing_git)
     report = status.audit_for_root(repo)
@@ -259,11 +311,7 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     )
     assert length_gap in unmarked_top
 
-    attributes = repo / ".gitattributes"
-    attributes.write_text(
-        attributes.read_text(encoding="utf-8") + f"{relative} linguist-generated\n",
-        encoding="utf-8",
-    )
+    mark_generated(repo, relative)
     commit_fixture(repo, "docs: mark the reference page generated")
 
     marked_report = status.audit_for_root(repo)
@@ -276,3 +324,38 @@ def test_common_audit_exempts_a_received_page_from_the_length_ceiling(tmp_path: 
     assert {gap for gap in unmarked if gap not in marked} == {length_gap}
     assert {gap for gap in marked if gap not in unmarked} == set()
     assert length_gap not in marked_top
+
+
+def test_a_refused_read_sends_the_audit_to_the_pages_on_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one read's "no tracked list" answer reaches the docs report as disk discovery.
+
+    `bound_documents` answers `None` when Git names no worktree for the root or refuses the
+    question, and the docs-registry provider judges the pages on disk then. This audit takes the
+    same answer, so an over-length page on disk is reported here too and the two readers cannot
+    disagree.
+
+    The read is replaced on purpose: a plain directory cannot carry this composition, because the
+    commit-policy observer runs first and refuses there (`git_revision_batch_invalid`, measured
+    2026-12-16). The fake records its call, so a read that stops going through this name fails here
+    instead of passing on the real listing, which carries the same page.
+    """
+    repo = _adopter(tmp_path / "unbound", registry=False)
+    _over_length_page(repo)
+    seen: list[Path] = []
+
+    def answer(root: Path) -> tuple[None, frozenset[str]]:
+        seen.append(root)
+        return None, frozenset()
+
+    monkeypatch.setattr(status, "bound_documents", answer)
+    ceiling = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
+
+    docs = status.audit_for_root(repo)["docs"]
+    assert isinstance(docs, dict)
+    assert docs["required_gaps"] == [
+        f"docs_length_exceeded:docs/reference/page.md:{ceiling + 1}>{ceiling}"
+    ]
+    assert docs["verdict"] == "block"
+    assert seen == [repo]

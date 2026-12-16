@@ -284,6 +284,9 @@ def test_language_registry_fails_closed(mutation: str) -> None:
         ("reserved_states", ["archived"]),
         ("decision_fields", ["decision_id", "date"]),
         ("decision_fields", ["decision_id", "decision_status", "subject"]),
+        # A repeat would name one field twice in the expected order that every record is read
+        # against, so every record holding it reads as out of order and no page can satisfy it.
+        ("decision_fields", ["decision_id", "decision_status", "date", "date"]),
     ],
 )
 def test_documents_declaration_keeps_its_interpreted_vocabulary(key: str, value: list[str]) -> None:

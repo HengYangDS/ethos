@@ -21,4 +21,4 @@
 
 - The lane's full proof runs on the archived head, alone in its host ticket, and the landing admits
   it. It is no task box: a box that only the proof can tick would keep the Change from its archive.
-- `lane-write-lease-holder` and `release-age-readers` refresh onto the landed step.
+- `lane-write-lease-holder` refreshes onto the landed step.

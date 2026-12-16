@@ -5,7 +5,7 @@
 The paradigm's `[documents]` table SHALL declare the fields a decision record carries beside the
 metadata fields, in the order its front matter writes them. The declaration SHALL keep
 `decision_id` and `decision_status`, which the docs registry and the decision validator read by
-name, and SHALL NOT repeat a metadata field.
+name, and `date`, which the record form reads, and SHALL NOT repeat a metadata field.
 
 #### Scenario: The decision fields are declared
 
@@ -15,8 +15,8 @@ name, and SHALL NOT repeat a metadata field.
 
 #### Scenario: A declaration that drops a read decision field does not load
 
-- **WHEN** the declared decision fields omit `decision_id` or `decision_status`, or repeat a
-  metadata field
+- **WHEN** the declared decision fields omit `decision_id`, `decision_status` or `date`, repeat a
+  field, or name a metadata field
 - **THEN** the paradigm refuses to load
 
 ### Requirement: A page's front matter holds only the declared keys
@@ -40,6 +40,14 @@ SHALL change no verdict.
 - **WHEN** a decision record holds `decision_id`, `decision_status` and `date` in the declared order
 - **THEN** no `document-metadata-keys` gap names it
 - **AND** a page whose role is not `decision` that holds `date` is named
+
+#### Scenario: A record is the role's page or the grammar's page
+
+- **WHEN** a page declares `role: decision` under a name the grammar does not give it
+- **THEN** no `document-metadata-keys` gap names it, and its name is `decision-record`'s to repair
+- **AND** a page the grammar names keeps its decision fields whatever its role says
+- **AND** a page that neither declares `role: decision` nor carries a record's name, holding
+  `date`, is named by `document-metadata-keys`
 
 #### Scenario: The keys are out of order
 

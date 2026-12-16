@@ -1,15 +1,20 @@
 """A conforming repository tree and a report helper for repository paradigm tests."""
 
 from typing import TYPE_CHECKING
+from typing import Any
 
 import yaml
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.report import repository_paradigm_report
 from ethos.repository.release.changelog import new_changelog
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from ethos.repository.paradigm.repair import RepairPlan
 
 _OPENSPEC = load_repository_paradigm().openspec
 PARADIGM_OPENSPEC_CONFIG = yaml.safe_dump(
@@ -104,7 +109,7 @@ def paradigm_report(
     received: tuple[str, ...] = (),
     missing: tuple[str, ...] = (),
     line_endings: dict[str, tuple[str, str]] | None = None,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Write the files under root and evaluate the paradigm over the tracked ones.
 
     Every tracked file checks out with LF unless `line_endings` gives its Git attributes; a path in
@@ -133,3 +138,24 @@ def conforming_checkout(tracked: tuple[str, ...]) -> dict[str, tuple[str, str]]:
 def python_lines(count: int) -> str:
     """Return `count` one-line assignments: Python source of exactly `count` effective lines."""
     return "".join(f"value_{index} = {index}\n" for index in range(count))
+
+
+def repair_plan(root: Path, changes: dict[str, str | None]) -> tuple[RepairPlan, dict[str, str]]:
+    """Write the conforming tree with changes, None removing a carrier, then plan its repairs."""
+    merged = {**CONFORMING, **changes}
+    files = {path: text for path, text in merged.items() if text is not None}
+    gaps = [ParadigmGap(**gap) for gap in paradigm_report(root, files)["gaps"]]
+    return paradigm_repair_plan(root, gaps), files
+
+
+def apply_plan(root: Path, plan: RepairPlan, files: dict[str, str], prefix: str = "") -> list[str]:
+    """Write the planned edits, deleting removed carriers, and return the gaps left by prefix."""
+    repaired = dict(files)
+    for edit in plan.edits:
+        if edit.after is None:
+            repaired.pop(edit.path)
+            (root / edit.path).unlink()
+        else:
+            repaired[edit.path] = edit.after
+    gaps = paradigm_report(root, repaired)["required_gaps"]
+    return [gap for gap in gaps if gap.startswith(prefix)]

@@ -37,8 +37,10 @@ mechanism.
 ["decision_id", "decision_status", "date"]`, the one list of a record's keys. The registry and the
 validator keep reading `decision_id` and `decision_status` by name, as they read `subject`, `role`,
 `state` and `relations`: they interpret those values, and the registry requires each to be a string,
-which a YAML `date` is not. The model refuses to load when a decision field repeats a metadata field
-or drops one of the two read by name, as it already does for the four metadata fields.
+which a YAML `date` is not. The model refuses to load when a decision field repeats another field
+or drops one of the three read by name — `decision_id` and `decision_status` by the registry,
+`date` by the form — as it already does for the four metadata fields. A declaration without it
+would ask every record for a day its own key order calls a stray key.
 Alternative: route the registry through the list. Rejected: it would type-check `date` as a string
 and refuse every record that writes a YAML day.
 
@@ -51,19 +53,24 @@ rule still waits for its repair.
 
 **D4. The key order is the declared order.** `subject`, `role`, `state`, then for a record
 `decision_id`, `decision_status`, `date`, then `relations`, which the Docs Registry already names as
-"these keys, in this order". A page whose keys are all declared but out of order is one gap with the
-order in its repair. Alternative: ignore order. Rejected: the form states it, and every governed
-page already follows it except the decision records of three repositories.
+"these keys, in this order". A page is a record when its role declares `decision` or the record
+grammar names its file: the registry reads the first, the form repairs the second, and the key order
+allows the decision fields under either, so no repair asks for a key another obligation requires. A
+page whose keys are all declared but out of order is one gap with the order in its repair.
+Alternative: ignore order. Rejected: the form states it, and every governed page already follows it
+except the decision records of three repositories.
 
 **D5. What the form check reads.** A `date` is a YAML date or a `YYYY-MM-DD` string. A body line
 that begins, after an optional list marker and emphasis, with `Status:` or `Date:` is a status or
-date line, and only inside a record (`role: decision`), since other pages may carry a visible
-`Status:` paragraph. A tracked path directly in `<docs>/decisions/` other than a record or
-`README.md`, and any path below it, is outside the directory's content. An index row is a table row
-whose first cell begins with `DR-NNNN` after an optional link bracket; the numbers 1 to the highest
-record number each need one. The parse reads the README's Markdown table with the parser the
-documentation readers already use, so a row that names another number in a later cell is not counted
-twice.
+date line, and only inside a record — one its role declares or its name makes — since other
+pages may carry a visible `Status:` paragraph. A fenced or indented block is an example that
+quotes the vocabulary, not a claim; the report and the departing-state repair read the same parse,
+so the two never disagree about one page. A tracked path directly in `<docs>/decisions/` other
+than a record or `README.md`, and any path below it, is outside the directory's content. An index
+row is a table row whose first cell begins with `DR-NNNN` after an optional link bracket; the
+numbers 1 to the highest record number each need one. The parse reads the README's Markdown table
+with the parser the documentation readers already use, so a row that names another number in a
+later cell is not counted twice.
 
 **D6. A page that the registry refuses is left to it.** A page whose front matter does not parse, or
 that has none, raises no new gap: `front-matter` and docs health already name it.
@@ -72,8 +79,8 @@ that has none, raises no new gap: `front-matter` and docs health already name it
 
 - [A repository reads the new reported gaps as noise] → the CHANGELOG line and the Docs Registry
   name both obligations and their repairs; each gap names its page and the edit.
-- [The index parse is stricter than a reader] → a row the parse misses is reported, not refused, and
-  the gap names the number, so a false report shows in the repository's own report and is fixed
+- [The index parse is stricter than a reader] → a row the parse misses is reported, not refused,
+  and the gap names the number, so a false report shows in the repository's own report and is fixed
   here.
 - [Another lane changes `paradigm.toml`] → the new key and the two reporting entries are separate
   lines; the lane that lands second merges.

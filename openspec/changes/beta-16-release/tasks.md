@@ -50,7 +50,8 @@
 - [x] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,
-      and the entry prints the count of each gap code. Done at `899b4369d` on 2026-12-16: the host
+      and the entry prints the count of each gap code. Done on 2026-12-16, from `cbb7985dd` to
+      `899b4369d` (the two heads differ only in `CHANGELOG.md` and `design.md`): the host
       reads 14 governed trees, ETHOS itself and 13 others, and the 13 others were proved; 10 pass,
       architecture-publisher (12 gaps) and filmkit (5) block with the same lists under their own
       runtimes, and dmgr's 12 gaps (one source gap, `source_format_drift`) are the one new

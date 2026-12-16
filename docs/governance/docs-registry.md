@@ -27,7 +27,9 @@ the declared keys out of order, as `document-metadata-keys`, which changes no ve
 OpenSpec, system contracts, and distribution files retain their own consumers; registry metadata
 outside the selected root grants no authority.
 
-Plain front matter is the only metadata carrier. A selected page whose YAML
+Plain front matter is the only metadata carrier. A UTF-8 byte-order mark before
+it is a file signature, not content: the reader drops it, so a marked page
+declares its metadata like any other. A selected page whose YAML
 payload sits inside a leading HTML comment declares no metadata; the repository
 paradigm reports the wrapper, and `ethos lane repair-paradigm --apply` removes it.
 This does not change OpenSpec, Skills, or system-axiom syntax.

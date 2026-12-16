@@ -96,6 +96,7 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "docs/plans/terminal-governance-product-design.md",
     )
     assert docs.metadata_fields == ("subject", "role", "state", "relations")
+    assert docs.decision_fields == ("decision_id", "decision_status", "date")
     assert docs.states == ("canonical", "archived")
     assert docs.departing_states == ("active", "planned", "experimental", "superseded")
     assert [(row.state, row.becomes) for row in docs.departing] == [

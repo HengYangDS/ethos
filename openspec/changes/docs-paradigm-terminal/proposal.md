@@ -23,6 +23,10 @@ by memory.
 - Both are reporting obligations: each gap is named with its repair and no verdict changes. Each is
   armed only in a later release that ships its repair, as the paradigm's rule for a new obligation
   states. ETHOS's own tree has no such gap.
+- The shared front-matter read decodes a page as UTF-8 with a leading byte-order mark dropped, as
+  the paradigm's own page reader already does. A marked page now declares the metadata its author
+  wrote in the docs registry, docs health and design integrity instead of reading as missing it;
+  that is the one reader change outside the two reporting obligations.
 
 Not in this Change: role homes (DR-0042 and DR-0044 place that check after 0.2.0), the content of a
 record's sections, a README naming every page of its directory, a banner or a reverse relation, the

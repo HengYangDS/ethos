@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from ethos.contracts.codes.gaps import names_registered_code
+from ethos.contracts.outcome import error_verdict
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
@@ -66,10 +67,14 @@ def compensate_failed_import(
             verify_destination_identity=verify_destination_identity,
         )
     except (OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError) as error:
-        if names_registered_code(str(error)):
+        if not names_registered_code(str(error)):
+            msg = "handoff_import_compensation_failed"
+            raise ValueError(msg) from error
+        if isinstance(error, ValueError):
             raise
-        msg = "handoff_import_compensation_failed"
-        raise ValueError(msg) from error
+        # A registered code raised as another type would pass the import's `except ValueError`
+        # and replace its own failure; as a refusal it follows that failure with its verdict.
+        refuse(*refused_gaps(error), cause=error, verdict=error_verdict(error))
     try:
         with state_transaction(database) as connection:
             try:

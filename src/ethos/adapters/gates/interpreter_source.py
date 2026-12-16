@@ -7,6 +7,7 @@ from ethos.adapters.repo.gate_policy import repository_python
 from ethos.adapters.repo.runtime.materialization.python_environment import (
     require_python_image_source,
 )
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
 
 
@@ -15,15 +16,16 @@ def interpreter_source_report(root: Path) -> dict[str, object]:
     python = Path(repository_python(root) or sys.executable)
     try:
         source = require_python_image_source(python)
+    except OSError as error:
+        # An interpreter that cannot be run is refused like one that cannot be copied.
+        gaps = [os_error_gap("hook_runtime_interpreter_source_unavailable", error)]
     except ValueError as error:
+        gaps = list(refused_gaps(error))
+    else:
         return {
-            "verdict": "block",
+            "verdict": "pass",
             "interpreter": python.as_posix(),
-            "required_gaps": list(refused_gaps(error)),
+            "image_source": source["executable"],
+            "required_gaps": [],
         }
-    return {
-        "verdict": "pass",
-        "interpreter": python.as_posix(),
-        "image_source": source["executable"],
-        "required_gaps": [],
-    }
+    return {"verdict": "block", "interpreter": python.as_posix(), "required_gaps": gaps}

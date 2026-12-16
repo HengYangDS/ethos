@@ -58,6 +58,17 @@ def test_a_refused_interpreter_blocks_with_every_gap_of_the_refusal(tmp_path, mo
     }
 
 
+def test_a_venv_interpreter_that_cannot_run_blocks_with_the_errno(tmp_path) -> None:
+    """The probe's own failure is a refusal of the gate, not an error of the runner."""
+    python = _venv(tmp_path)
+    report = interpreter_source_report(tmp_path)
+    assert report == {
+        "verdict": "block",
+        "interpreter": python.as_posix(),
+        "required_gaps": ["hook_runtime_interpreter_source_unavailable:EACCES"],
+    }
+
+
 def test_a_checkout_without_its_own_venv_checks_the_running_interpreter(tmp_path, monkeypatch):
     checked: list[Path] = []
     monkeypatch.setattr(

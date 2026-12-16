@@ -14,6 +14,7 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import commit_or_unc
 from ethos.contracts.outcome import error_verdict
 from ethos.repository.paradigm.parameters import seconds
 from tests.support.governed_repository import SOURCE_HOLDER
+from tests.support.lifecycle_cases import FailedCommitConnection
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -540,21 +541,13 @@ def test_only_a_creating_writer_mints_the_store(tmp_path: Path) -> None:
         assert reader.execute("select value from sample").fetchall() == [(1,)]
 
 
-class _FailingCommit(sqlite3.Connection):
-    """A connection whose own commit fails after the write it holds was made."""
-
-    def commit(self) -> None:
-        message = "disk I/O error"
-        raise sqlite3.OperationalError(message)
-
-
 def test_a_failed_commit_reads_uncertain_with_the_store_error_as_its_cause(tmp_path: Path) -> None:
     """The store's commit itself fails: the caller learns an unconfirmed write, not a refusal."""
     path = tmp_path / "state.db"
     with closing(sqlite3.connect(path)) as seeder:
         seeder.execute("create table sample (value integer)")
         seeder.commit()
-    with closing(sqlite3.connect(path, factory=_FailingCommit)) as connection:
+    with closing(sqlite3.connect(path, factory=FailedCommitConnection)) as connection:
         connection.execute("begin immediate")
         connection.execute("insert into sample values (1)")
         with pytest.raises(CommitUncertainError) as raised:

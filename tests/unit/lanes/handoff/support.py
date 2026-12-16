@@ -12,6 +12,7 @@ from typing import Any
 if TYPE_CHECKING:
     import pytest
 
+import ethos.adapters.repo.git_effects as git_effects
 from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import export_cross_host_handoff
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
@@ -107,3 +108,18 @@ def export_handoff_fixture(
     assert repeated_export["package_id"] == exported["package_id"]
     assert repeated_export["attestation"]["payload"]["body"]["result"]["state"] == "recognized"
     return source, destination, package, head, lease
+
+
+def refuse_import_ref_update(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let Git run, and refuse only the import's own ref transaction as the effect would."""
+    real_run_git = git_effects.run_git
+
+    def refuse_ref_update(
+        root: Path, *args: str, **kwargs: Any
+    ) -> subprocess.CompletedProcess[Any]:
+        if args[:2] == ("update-ref", "--stdin"):
+            message = "import_ref_failed"
+            raise ValueError(message)
+        return real_run_git(root, *args, **kwargs)
+
+    monkeypatch.setattr(git_effects, "run_git", refuse_ref_update)

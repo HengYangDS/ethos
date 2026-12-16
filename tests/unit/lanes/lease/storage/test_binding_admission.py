@@ -9,6 +9,7 @@ import ethos.adapters.holder_identity as holder_identity
 import ethos.adapters.mutation.lane_lifecycle.lease.operation as lease_operation
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters.store.state.lease.lifecycle.effects import migrate_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import record_binding
 from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import CASE_TARGET
@@ -191,3 +192,25 @@ def test_a_transfer_refuses_to_replace_an_unreadable_binding_with_none(lease_con
             binding=None,
         )
     assert lease_projection.observe_lease(database, "work/example").record() == before
+
+
+def test_a_rename_refuses_to_move_an_unreadable_binding(lease_context) -> None:
+    """Moving the row would leave the renamed lane plainly unbound and lose the refusal it earns."""
+    _root, database, acquired = lease_context
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute(
+            "update lease_bindings set binding_json = ? where lane_ref = ?",
+            ('{"runtime": ""}', acquired["lane_ref"]),
+        )
+        connection.commit()
+    before = lease_projection.observe_lease(database, "work/example").record()
+
+    with pytest.raises(ValueError, match=r"^lease_binding_unreadable:work/example$"):
+        migrate_lease(
+            database,
+            request=operation_request(acquired, "rename"),
+            target="work/renamed",
+            recheck=lambda: None,
+        )
+    assert lease_projection.observe_lease(database, "work/example").record() == before
+    assert lease_projection.observe_lease(database, "work/renamed").state == "missing"

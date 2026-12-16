@@ -4,13 +4,11 @@ import sqlite3
 import subprocess
 from contextlib import nullcontext
 from typing import TYPE_CHECKING
-from typing import Any
 
 import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
-import ethos.adapters.repo.git_effects as git_effects
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.projection import LeaseObservation
@@ -23,11 +21,12 @@ from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import start_adopted_candidate
 from tests.support.lifecycle_cases import bound_observation
+from tests.support.lifecycle_cases import migration_required
 from tests.support.lifecycle_cases import observe_session
+from tests.unit.lanes.handoff.support import refuse_import_ref_update
 
 if TYPE_CHECKING:
     from pathlib import Path
-    from subprocess import CompletedProcess
 
 # The session the identity tests here observe as their own, and its holder ref.
 SESSION = "mine"
@@ -189,12 +188,6 @@ def _foreign_bound_lease(_database: Path, branch: str) -> LeaseObservation:
     return bound_observation(branch=branch, holder=MINE, session_id="other")
 
 
-def _migration_required_lease(_database: Path, _branch: str) -> LeaseObservation:
-    """Raise what the store raises when its schema needs a migration this import cannot do."""
-    message = "state_schema_migration_required"
-    raise RuntimeError(message)
-
-
 def _unnamed_store_error(_database: Path, _branch: str) -> LeaseObservation:
     """Raise a runtime failure the store does not name, which maps to no registered code."""
     message = "something the store did not name"
@@ -208,7 +201,7 @@ def _unnamed_store_error(_database: Path, _branch: str) -> LeaseObservation:
         (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
         (_unknown_lease, "handoff_import_lease_unknown"),
         (_unnamed_store_error, "handoff_import_lease_unknown"),
-        (_migration_required_lease, "state_schema_migration_required"),
+        (migration_required, "state_schema_migration_required"),
         (None, "handoff_import_lease_unknown"),
     ],
 )
@@ -337,13 +330,6 @@ def test_a_failed_compensation_follows_the_import_failure(
     holder = MINE
     observe_session(monkeypatch, SESSION)
     monkeypatch.setenv("ETHOS_ACTOR", holder)
-    real_run_git = git_effects.run_git
-
-    def refuse_ref_update(root: Path, *args: str, **kwargs: Any) -> CompletedProcess[Any]:
-        if args[:2] == ("update-ref", "--stdin"):
-            message = "import_ref_failed"
-            raise ValueError(message)
-        return real_run_git(root, *args, **kwargs)
 
     def fail_compensation(**kwargs: object) -> None:
         lease = kwargs["lease"]
@@ -353,7 +339,7 @@ def test_a_failed_compensation_follows_the_import_failure(
         raise ValueError(message)
 
     monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext(({}, [])))
-    monkeypatch.setattr(git_effects, "run_git", refuse_ref_update)
+    refuse_import_ref_update(monkeypatch)
     monkeypatch.setattr(destination_import, "compensate_failed_import", fail_compensation)
     with pytest.raises(ValueError, match=r"^import_ref_failed$") as failure:
         _apply_import(destination, tmp_path / "package", git(destination, "rev-parse", "HEAD"))

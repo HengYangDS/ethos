@@ -11,7 +11,6 @@ import ethos.adapters.store.state.lease.lifecycle.effects as lease_effects
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.store.state.lease.lifecycle.effects import rebind_lease
-from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
 from tests.support.governed_repository import init_repo_with_candidate
@@ -19,6 +18,7 @@ from tests.support.lifecycle_cases import BINDING
 from tests.support.lifecycle_cases import observe_session
 from tests.support.lifecycle_cases import refuse_store_write
 from tests.support.lifecycle_cases import strict_lease
+from tests.support.lifecycle_cases import uncertain_commit
 
 # The holder names the session its binding carries, as a session's own ref does.
 HOLDER = "agent:claude:session:local_test"
@@ -238,10 +238,7 @@ def test_a_rebind_that_cannot_confirm_its_commit_is_unknown(
     before = _observe(repo)
     _patch_identity(monkeypatch)
 
-    def unconfirmed(_connection, lane_ref: str) -> None:
-        raise CommitUncertainError(lane_ref, sqlite3.OperationalError("disk I/O error"))
-
-    monkeypatch.setattr(lease_effects, "commit_or_uncertain", unconfirmed)
+    monkeypatch.setattr(lease_effects, "commit_or_uncertain", uncertain_commit)
     refused = lease_rebind.execute_lease_rebind(
         root=repo, request=_request(lease, apply=True), authorize=True
     )

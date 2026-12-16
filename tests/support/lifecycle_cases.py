@@ -12,6 +12,7 @@ from typing import override
 from ethos.adapters.holder_identity import SESSION_MARKERS
 from ethos.adapters.holder_identity import ProcessEntry
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import (
     replace_exact_lease_from_connection,
 )
@@ -237,6 +238,17 @@ class FailedCommitConnection(sqlite3.Connection):
     def commit(self) -> None:
         message = "disk I/O error"
         raise sqlite3.OperationalError(message)
+
+
+def uncertain_commit(_connection: object, lane_ref: str) -> None:
+    """Stand in for `commit_or_uncertain` when the store cannot confirm the write it was given."""
+    raise CommitUncertainError(lane_ref, sqlite3.OperationalError("disk I/O error"))
+
+
+def migration_required(_database: object, _branch: str) -> LeaseObservation:
+    """Raise what the store raises when its schema needs a migration the caller cannot do."""
+    message = "state_schema_migration_required"
+    raise RuntimeError(message)
 
 
 def break_commit(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -233,35 +233,26 @@ def test_a_store_that_cannot_take_the_binding_is_refused_with_its_bounded_cause(
 def test_a_rebind_that_cannot_confirm_its_commit_is_unknown(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The binding write goes through the uncertain boundary, never a bare commit."""
+    """The binding write goes through the uncertain boundary, and its report claims neither side."""
     repo, lease = _lease(tmp_path)
+    before = _observe(repo)
     _patch_identity(monkeypatch)
 
     def unconfirmed(_connection, lane_ref: str) -> None:
         raise CommitUncertainError(lane_ref, sqlite3.OperationalError("disk I/O error"))
 
     monkeypatch.setattr(lease_effects, "commit_or_uncertain", unconfirmed)
-    message = "lease_commit_uncertain:work/example"
-    with pytest.raises(CommitUncertainError, match=message):
-        rebind_lease(state_database(repo), request=_request(lease, apply=True), binding=BINDING)
-
-
-def test_a_rebind_the_store_cannot_confirm_reads_unknown(
-    tmp_path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """An unconfirmable commit is unknown, not a refusal the store made."""
-    repo, lease = _lease(tmp_path)
-    _patch_identity(monkeypatch)
-
-    def unconfirmed(_database, **_kwargs):
-        branch = "work/example"
-        raise CommitUncertainError(branch, sqlite3.OperationalError("disk I/O error"))
-
-    monkeypatch.setattr(lease_rebind, "rebind_lease", unconfirmed)
     refused = lease_rebind.execute_lease_rebind(
         root=repo, request=_request(lease, apply=True), authorize=True
     )
-    assert (refused["verdict"], refused["required_gaps"]) == (
+    assert (refused["verdict"], refused["state"], refused["required_gaps"]) == (
+        "unknown",
         "unknown",
         ["lease_commit_uncertain:work/example"],
     )
+    # No lease is stated that the report cannot confirm, and the store error keeps its diagnostic.
+    assert (refused["lease"], refused["diagnostics"]) == (
+        {},
+        [{"kind": "store_unavailable", "message": "OperationalError"}],
+    )
+    assert _observe(repo) == before

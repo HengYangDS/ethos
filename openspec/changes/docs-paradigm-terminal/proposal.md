@@ -17,9 +17,12 @@ by memory.
   fields and no other key, scalar keys first in the declared order and `relations` last. A decision
   record also holds the declared decision fields, which the paradigm now declares: `decision_id`,
   `decision_status` and `date`.
-- The paradigm reports `decision-record-form`: in the decisions directory, a record's `date` is a
-  day, its body writes no status or date line, the directory holds only records and its README, and
-  the README's table has a row for each number from 1 to the highest.
+- The paradigm reports `decision-record-form`: in the decisions directory, a record's `role` is
+  `decision` — with the `decision_id` of its number and `decision_status` the docs registry then
+  reads — its `date` is a day, its body writes no status or date line, the directory holds only
+  records and its README, and the README's table has a row for each number from 1 to the highest.
+- The departing-state repair leaves an indented `Status:` example as written, as it already left a
+  fenced one: the repair reads the body's code blocks with the parser the report reads.
 - Both are reporting obligations: each gap is named with its repair and no verdict changes. Each is
   armed only in a later release that ships its repair, as the paradigm's rule for a new obligation
   states. ETHOS's own tree has no such gap.
@@ -47,7 +50,8 @@ None.
 
 - `src/ethos/contracts/paradigm/paradigm.toml` and its declaration model: `decision_fields`, and the
   two obligations in the reporting list.
-- `src/ethos/repository/paradigm/documents.py` raises the gaps.
+- `src/ethos/repository/paradigm/documents.py` raises the gaps, and `page_repair.py` reads the
+  body's code blocks with the same parser.
 - The shared conforming test tree drops its second index and gives its record a date and an index
   row; the paradigm convention tests gain the cases.
 - `docs/governance/docs-registry.md` and `CHANGELOG.md` name what is reported.

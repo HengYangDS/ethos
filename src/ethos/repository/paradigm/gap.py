@@ -8,6 +8,8 @@ from typing import NamedTuple
 
 from markdown_it import MarkdownIt
 
+from ethos.repository.policy.references.markdown import markdown_tokens
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
@@ -74,6 +76,19 @@ def _opening_end(tokens: list[Token]) -> int | None:
     if block is None or block.map is None:
         return None
     return block.map[1] if block.type == "paragraph_open" else block.map[0]
+
+
+def code_block_lines(text: str) -> set[int]:
+    """Return the line indexes a text's fenced and indented code blocks hold.
+
+    Such a block is an example that quotes the vocabulary; it is the page's text, not its claim.
+    """
+    return {
+        line
+        for block in markdown_tokens(text) or ()
+        if block.type in {"fence", "code_block"} and block.map
+        for line in range(*block.map)
+    }
 
 
 def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:

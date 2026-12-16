@@ -69,9 +69,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   changes no verdict. `document-metadata-keys` names a page whose front matter holds a key outside
   the declared fields, or the declared keys out of order with `relations` last; a decision record's
   fields, now declared as `decision_fields` (`decision_id`, `decision_status`, `date`), count for a
-  record only. `decision-record-form` names a record without its day in `date`, a body status or
-  date line, a path in the decisions directory that is neither a record nor its README, and a
-  number without its index row.
+  record only. `decision-record-form` names a record whose role is not `decision` (with the
+  decision fields the docs registry then requires), a record without its day in `date`, a body
+  status or date line, a path in the decisions directory that is neither a record nor its README,
+  and a number without its index row.
 - `docs/reference/commands.md` lists every command with its arguments and options, the hidden
   `hook`, `lane` and `release` groups included. `python -m ethos.surface.cli.reference` writes it
   from the command catalog through Cyclopts, and an architecture test fails when the page differs.
@@ -141,6 +142,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- The departing-state repair leaves an indented `Status:` example as written when it rewrites a
+  page's visible claim, as it already left a fenced example.
 - A page that opens with a UTF-8 byte-order mark now declares the metadata its author wrote to the
   docs registry, docs health and design integrity: the shared front-matter read drops the mark, as
   the paradigm's page reader already did. Before, such a page read as missing its metadata.

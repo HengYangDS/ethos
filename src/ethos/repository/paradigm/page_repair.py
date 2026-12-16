@@ -7,7 +7,7 @@ claim, and the retired `canonical_for` relation. Everything below the block stay
 import re
 from typing import TYPE_CHECKING
 
-from ethos.repository.policy.references.markdown import markdown_tokens
+from ethos.repository.paradigm.gap import code_block_lines
 
 if TYPE_CHECKING:
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
@@ -58,12 +58,7 @@ def _visible_status(paradigm: RepositoryParadigm, lines: list[str], end: int) ->
     An example, fenced or indented, quotes the vocabulary; it is the page's text, not its claim,
     which is why the report and the repair read the same parse.
     """
-    skip = {
-        line
-        for block in markdown_tokens("\n".join(lines)) or ()
-        if block.type in {"fence", "code_block"} and block.map
-        for line in range(*block.map)
-    }
+    skip = code_block_lines("\n".join(lines))
     for index in range(end + 1, len(lines)):
         line = lines[index]
         stripped = line.lstrip()

@@ -9,8 +9,10 @@ import re
 from datetime import date
 from datetime import datetime
 from typing import TYPE_CHECKING
+from typing import Any
 
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import code_block_lines
 from ethos.repository.paradigm.gap import document_opening
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.gap import words
@@ -32,7 +34,7 @@ _BODY_LABEL = re.compile(
     r"(?im)^[ \t]*(?:[-*+][ \t]+)?(?:\*\*?|__?)?(status|date)(?:\*\*?|__?)?[ \t]*:"
 )
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-_INDEX_ROW = re.compile(r"(?i)\[?dr-(\d{4})\b")
+_INDEX_ROW = re.compile(r"(?i)\[?dr-(\d{4})(?![0-9])")
 
 
 def document_gaps(
@@ -209,13 +211,26 @@ def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterato
     body = _prose(_body(text))
     fixes = []
     if metadata.get("role") != "decision":
-        fixes.append("write role: decision in its front matter")
+        fixes.append(_role_fix(metadata, path))
     if not _is_day(metadata.get("date")):
         fixes.append("write the day of the decision as date: YYYY-MM-DD in its front matter")
     if labels := sorted({match.lower() for match in _BODY_LABEL.findall(body)}):
         fixes.append(f"remove the {' and '.join(labels)} lines from its body")
     if fixes:
         yield ParadigmGap("decision-record-form", path, f"in {path}, {'; '.join(fixes)}")
+
+
+def _role_fix(metadata: dict[str, Any], path: str) -> str:
+    """Name the fields the docs registry reads once a record's role says decision, where absent."""
+    fix = "write role: decision in its front matter"
+    missing = []
+    if not metadata.get("decision_id"):
+        match = _RECORD.fullmatch(posixpath.basename(path))
+        number = f"DR-{int(match.group(1)):04d}" if match else "DR-NNNN"
+        missing.append(f"decision_id: {number}")
+    if not metadata.get("decision_status"):
+        missing.append("decision_status")
+    return f"{fix}; write {' and '.join(missing)} in its front matter" if missing else fix
 
 
 def _body(text: str) -> str:
@@ -225,13 +240,7 @@ def _body(text: str) -> str:
 
 def _prose(text: str) -> str:
     """Return the text without its code blocks: an example quotes the vocabulary, not the claim."""
-    blocks = markdown_tokens(text) or ()
-    skip = {
-        line
-        for block in blocks
-        if block.type in {"fence", "code_block"} and block.map
-        for line in range(block.map[0], block.map[1])
-    }
+    skip = code_block_lines(text)
     return "\n".join(line for index, line in enumerate(text.split("\n")) if index not in skip)
 
 

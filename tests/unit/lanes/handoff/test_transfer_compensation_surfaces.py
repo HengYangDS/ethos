@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-from ethos.adapters.mutation.lane_lifecycle.handoff import destination_cleanup
-from ethos.adapters.mutation.lane_lifecycle.handoff import destination_import
-from ethos.adapters.repo import git_effects
+import ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup as destination_cleanup
+import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
+import ethos.adapters.repo.git_effects as git_effects
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease

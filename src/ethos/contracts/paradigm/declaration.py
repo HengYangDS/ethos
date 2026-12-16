@@ -312,11 +312,14 @@ class DocumentConventions(BaseModel):
         if _INTERPRETED_METADATA.difference(self.metadata_fields):
             message = "the metadata fields must keep subject, role, state and relations"
             raise ValueError(message)
-        if _INTERPRETED_DECISION.difference(self.decision_fields) or set(
-            self.decision_fields
-        ) & set(self.metadata_fields):
+        if (
+            _INTERPRETED_DECISION.difference(self.decision_fields)
+            or len(set(self.decision_fields)) != len(self.decision_fields)
+            or set(self.decision_fields) & set(self.metadata_fields)
+        ):
             message = (
-                "the decision fields keep decision_id and decision_status, apart from metadata"
+                "the decision fields name decision_id and decision_status once each, "
+                "apart from metadata"
             )
             raise ValueError(message)
         if set(self.reserved_states) & set(self.states):

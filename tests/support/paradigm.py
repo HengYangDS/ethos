@@ -102,13 +102,17 @@ def paradigm_report(
     *,
     untracked: tuple[str, ...] = (),
     received: tuple[str, ...] = (),
+    missing: tuple[str, ...] = (),
     line_endings: dict[str, tuple[str, str]] | None = None,
 ) -> dict[str, object]:
     """Write the files under root and evaluate the paradigm over the tracked ones.
 
-    Every tracked file checks out with LF unless `line_endings` gives its Git attributes.
+    Every tracked file checks out with LF unless `line_endings` gives its Git attributes; a path in
+    `missing` is tracked but not written, as an unstaged deletion leaves it.
     """
     for relative, content in files.items():
+        if relative in missing:
+            continue
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")

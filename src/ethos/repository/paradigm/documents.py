@@ -18,6 +18,7 @@ from ethos.repository.policy.references.markdown import markdown_tokens
 from ethos.repository.profile import RepositoryRoots
 from ethos.repository.profile import load_repository_profile
 from ethos.repository.registry.docs.registry import front_matter
+from ethos.repository.registry.docs.registry import front_matter_text
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -143,18 +144,15 @@ def _metadata_key_gaps(
     head = [field for field in documents.metadata_fields if field != "relations"]
     decision = documents.decision_fields if metadata.get("role") == "decision" else ()
     order = [*head, *decision, "relations"]
+    fixes: list[str] = []
     if extra := [key for key in metadata if key not in order]:
-        yield ParadigmGap(
-            "document-metadata-keys",
-            path,
-            f"remove {', '.join(extra)} from {path}'s front matter, which holds {', '.join(order)}",
+        fixes.append(
+            f"remove {', '.join(extra)} from {path}'s front matter, which holds {', '.join(order)}"
         )
     if [key for key in metadata if key in order] != [key for key in order if key in metadata]:
-        yield ParadigmGap(
-            "document-metadata-keys",
-            path,
-            f"write {path}'s front matter in the order {', '.join(order)}",
-        )
+        fixes.append(f"write {path}'s front matter in the order {', '.join(order)}")
+    if fixes:
+        yield ParadigmGap("document-metadata-keys", path, "; ".join(fixes))
 
 
 def _decision_form_gaps(
@@ -168,7 +166,7 @@ def _decision_form_gaps(
         name = path.removeprefix(directory)
         if grammar.fullmatch(name):
             records.append(path)
-        elif path != readme and not is_decision_record(posixpath.basename(path)):
+        elif path != readme and ("/" in name or not is_decision_record(posixpath.basename(path))):
             yield ParadigmGap(
                 "decision-record-form",
                 path,
@@ -182,12 +180,14 @@ def _decision_form_gaps(
 
 def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterator[ParadigmGap]:
     """Name a record whose front matter lacks its day or whose body writes a status or date line."""
+    text = tracked_text(root, path, tracked)
+    if text is None or not text.startswith("---"):
+        return
     try:
-        metadata = front_matter(root / path)
+        metadata = front_matter_text(text, path)
     except ValueError:
         return
-    text = tracked_text(root, path, tracked) or ""
-    body = text.split("\n---\n", 1)[1] if text.startswith("---\n") else text
+    body = _body(text)
     fixes = []
     if not _is_day(metadata.get("date")):
         fixes.append("write the day of the decision as date: YYYY-MM-DD in its front matter")
@@ -195,6 +195,12 @@ def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterato
         fixes.append(f"remove the {' and '.join(labels)} lines from its body")
     if fixes:
         yield ParadigmGap("decision-record-form", path, f"in {path}, {'; '.join(fixes)}")
+
+
+def _body(text: str) -> str:
+    """Return the text after the front matter's closing line; the whole text when it has none."""
+    lines = text.replace("\r\n", "\n")
+    return lines.partition("\n---\n")[2] if lines.startswith("---\n") else lines
 
 
 def _is_day(value: object) -> bool:
@@ -218,21 +224,28 @@ def _index_gaps(
 
     A row is a body row whose first cell begins with the number's identity, linked or not.
     """
-    text = tracked_text(root, readme, tracked) or ""
-    body = text.split("\n---\n", 1)[1] if text.startswith("---\n") else text
+    text = tracked_text(root, readme, tracked)
+    body = _body(text) if text is not None else ""
     tokens = markdown_tokens(body) or ()
     rows = {
         int(match[1])
         for index, token in enumerate(tokens)
         if token.type == "tr_open"
         and tokens[index + 1].type == "td_open"
-        and (match := _INDEX_ROW.match(tokens[index + 2].content))
+        and (match := _INDEX_ROW.match(tokens[index + 2].content.lstrip("*`_ ")))
     }
     highest = max(int(posixpath.basename(path)[3:7]) for path in records)
     if missing := [number for number in range(1, highest + 1) if number not in rows]:
-        yield ParadigmGap(
-            "decision-record-form",
-            readme,
-            f"add a row to {readme}'s table for {', '.join(f'DR-{n:04d}' for n in missing)}; "
-            "a number without a record says why",
-        )
+        numbers = ", ".join(f"DR-{n:04d}" for n in missing)
+        if text is None:
+            yield ParadigmGap(
+                "decision-record-form",
+                readme,
+                f"create {readme} with a table and a row for {numbers}",
+            )
+        else:
+            yield ParadigmGap(
+                "decision-record-form",
+                readme,
+                f"add a row to {readme}'s table for {numbers}; a number without a record says why",
+            )

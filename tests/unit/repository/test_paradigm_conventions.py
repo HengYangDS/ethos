@@ -342,6 +342,7 @@ def test_immutable_decision_records_keep_their_names(tmp_path: Path) -> None:
 _RECORD = "docs/decisions/dr-0002-cache.md"
 _INDEX = "docs/decisions/README.md"
 _FIELDS = "subject: sample:cache\nrole: decision\nstate: canonical\ndecision_id: DR-0002\n"
+_RECORD_FORM = f"---\n{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n---\n"
 
 
 def _record(keys: str, body: str = "") -> dict[str, str]:
@@ -386,6 +387,42 @@ def _record(keys: str, body: str = "") -> dict[str, str]:
             {**CONFORMING, "docs/decisions/templates/record.md": "---\n---\n"},
             ["docs/decisions/templates/record.md"],
         ),
+        (
+            {
+                **CONFORMING,
+                _INDEX: CONFORMING[_INDEX]
+                + "| [DR-0002: Cache](dr-0002-cache.md) | 2026-01-02 |\n",
+                _RECORD: f"---\n{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n---",
+            },
+            [],
+        ),
+        (
+            {**CONFORMING, "docs/decisions/sub/dr-0009-x.md": _RECORD_FORM},
+            ["docs/decisions/sub/dr-0009-x.md"],
+        ),
+        (
+            _record(
+                f"{_FIELDS}relations: {{}}\nowner: a\ndecision_status: accepted\ndate: 2026-01-02\n"
+            ),
+            [f"repository_paradigm_document_metadata_keys:{_RECORD}"],
+        ),
+        (
+            {
+                **_record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n"),
+                _INDEX: CONFORMING[_INDEX] + "| **DR-0002** | 2026-01-02 |\n",
+            },
+            [],
+        ),
+        (
+            {
+                path: text
+                for path, text in _record(
+                    f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n"
+                ).items()
+                if path != _INDEX
+            },
+            [_INDEX],
+        ),
     ],
     ids=[
         "conforming",
@@ -399,6 +436,11 @@ def _record(keys: str, body: str = "") -> dict[str, str]:
         "number-without-row",
         "second-index",
         "template",
+        "record-at-closing-line",
+        "record-in-a-subdirectory",
+        "two-causes-one-gap",
+        "bold-number-cell",
+        "no-readme",
     ],
 )
 def test_document_forms_are_reported_without_blocking(
@@ -415,6 +457,29 @@ def test_document_forms_are_reported_without_blocking(
         for gap in gaps
     ]
     assert named == expected
+
+
+def test_a_record_without_front_matter_gets_no_record_form_gap(tmp_path: Path) -> None:
+    """A page with no front matter is the front-matter gap's to report, not the record form's."""
+    files = _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n")
+    files[_RECORD] = "# Cache\n"
+    report = paradigm_report(tmp_path, files)
+    assert not [gap for gap in report["reported_gaps"] if gap.endswith(_RECORD)]
+
+
+def test_a_tracked_record_that_is_not_on_disk_raises_nothing(tmp_path: Path) -> None:
+    """An unstaged deletion of a record reads as absent, not as a crash in the report."""
+    files = _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n")
+    report = paradigm_report(tmp_path, files, missing=(_RECORD,))
+    assert not [gap for gap in report["reported_gaps"] if "record_form" in gap]
+
+
+def test_a_crlf_record_does_not_name_its_own_front_matter_date(tmp_path: Path) -> None:
+    """A record saved with CRLF keeps its date in the front matter; its body writes no date line."""
+    files = _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n")
+    files[_RECORD] = _RECORD_FORM.replace("\n", "\r\n")
+    report = paradigm_report(tmp_path, files, line_endings={_RECORD: ("auto", "crlf")})
+    assert not [gap for gap in report["reported_gaps"] if "record_form" in gap]
 
 
 def test_a_number_named_only_in_a_later_cell_has_no_row(tmp_path: Path) -> None:

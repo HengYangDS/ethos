@@ -34,9 +34,15 @@ def _failure_report(hook: str, error: BaseException) -> dict[str, object]:
     if isinstance(error, subprocess.SubprocessError):
         return blocked_report(hook, "hook_process_failed")
     gaps = refused_gaps(error)
-    report = blocked_report(hook, gaps[0])
     verdict = error_verdict(error)
-    return {**report, "verdict": verdict, "required_gaps": list(gaps)}
+    return {
+        **blocked_report(hook, gaps[0]),
+        "verdict": verdict,
+        # The hook does refuse either way, as Git Admission's own unknown report says; `state`
+        # is what is known, so an unconfirmed Lease write never reads as a known block.
+        "state": "unknown" if verdict == "unknown" else "blocked",
+        "required_gaps": list(gaps),
+    }
 
 
 def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]) -> int:

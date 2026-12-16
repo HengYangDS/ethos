@@ -103,10 +103,13 @@ def test_a_refusal_reaches_the_committer_with_every_gap_and_its_own_verdict(
     monkeypatch.setattr(hook_admission, "admit_hook", fail)
     assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
     report = json.loads(capsys.readouterr().err)
-    assert (report["verdict"], report["required_gaps"]) == (
+    assert (report["verdict"], report["state"], report["required_gaps"]) == (
+        "unknown",
         "unknown",
         ["hook_install_failed", "lease_commit_uncertain:work/example"],
     )
+    # The hook still refuses the commit: the action is a block, its knowledge is unknown.
+    assert report["decision"] == {"action": "block", "reason": "hook_install_failed"}
 
 
 @pytest.mark.parametrize(

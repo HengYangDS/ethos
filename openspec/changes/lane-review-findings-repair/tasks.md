@@ -104,11 +104,21 @@ tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
       compensation treats a Lease row the removal already dropped as the goal state, while a
       different generation on the branch is still named left behind.
       `test_a_rebind_that_cannot_confirm_its_commit_is_unknown`,
-      `test_a_rebind_the_store_cannot_confirm_reads_unknown`,
       `test_a_retained_topic_rename_that_cannot_confirm_its_commit_reads_unknown`,
       `test_a_compensation_that_timed_out_reads_unknown_not_the_step_code`,
       `test_a_lease_already_gone_leaves_nothing_behind` and
       `test_a_different_lease_on_the_branch_is_still_named_left_behind` pin them.
+- [x] 5.10 The round-30 review's findings are answered: a rebind whose commit cannot be
+      confirmed reports `unknown` in both verdict and state, states no Lease and keeps the store
+      error as its diagnostic; a retained-topic rename takes every error's verdict from
+      `error_verdict`, so a refusal naming an unconfirmed write reads `unknown` whatever type
+      carries it; and a hook refusal whose verdict is `unknown` says so in its state while its
+      decision still blocks the commit. `test_a_rebind_that_cannot_confirm_its_commit_is_unknown`
+      runs the real command through the store seam,
+      `test_a_retained_topic_refusal_carrying_an_unconfirmed_write_reads_unknown` and
+      `test_a_refusal_reaches_the_committer_with_every_gap_and_its_own_verdict` pin the other two,
+      and the retirement boundaries pin a known refusal's verdict and retire the caller's own
+      expired Lease through the full apply (`owned_expired`).
 
 ## 6. Answer the repository-wide audit
 

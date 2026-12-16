@@ -17,6 +17,7 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_o
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import refuse
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.semantic import canonical_json_digest
 from tests.support.ethos_cli_runner import run_ethos
@@ -529,3 +530,18 @@ def test_a_retained_topic_rename_that_cannot_confirm_its_commit_reads_unknown(
     report = run_ethos_blocked("lane", "repair-paradigm", "--apply", "--json", cwd=lane)
     assert report["verdict"] == "unknown", report
     assert "lease_commit_uncertain:work/retained" in report["required_gaps"], report
+
+
+def test_a_retained_topic_refusal_carrying_an_unconfirmed_write_reads_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One reduction owns the verdict: a refusal naming an unconfirmed write is not a block."""
+    _repo, lane, _head = _retained_topic(tmp_path)
+
+    def unconfirmed(*_args, **_kwargs):
+        refuse("work_lane_lease_unknown:work/retained")
+
+    monkeypatch.setattr(branch_roles, "migrate_lease", unconfirmed)
+    report = run_ethos_blocked("lane", "repair-paradigm", "--apply", "--json", cwd=lane)
+    assert (report["verdict"], report["state"]) == ("unknown", "partial_transition"), report
+    assert report["required_gaps"] == ["work_lane_lease_unknown:work/retained"], report

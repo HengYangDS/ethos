@@ -43,6 +43,7 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import declared_role_names
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import error_verdict
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import GitEffect
@@ -206,13 +207,23 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
         )
     except CommitUncertainError as error:
         # The migration may have landed; the report keeps the half-done state and says so.
-        return {**report, "verdict": "unknown", "required_gaps": list(refused_gaps(error))}
+        return {
+            **report,
+            "verdict": error_verdict(error),
+            "required_gaps": list(refused_gaps(error)),
+        }
     except (OSError, TypeError, ValueError) as error:
         if apply and selected is not None:
             source, target, head, _plan = selected
             if not ref_head(root, source) and ref_head(root, target) == head:
                 report.update(state="partial_transition", applied=True)
-        return {**report, "required_gaps": list(refused_gaps(error))}
+        # One reduction owns the error's verdict: a refusal that carries an unconfirmed write
+        # reads `unknown` here too, whatever type carried it.
+        return {
+            **report,
+            "verdict": error_verdict(error),
+            "required_gaps": list(refused_gaps(error)),
+        }
     return {
         **report,
         "verdict": "pass",

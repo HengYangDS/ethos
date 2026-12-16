@@ -19,6 +19,7 @@ from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.holder_identity import names_own_session
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import identity_unreadable_diagnostic
 from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -64,8 +65,10 @@ def execute_lease_rebind(
         try:
             lease = rebind_lease(state_database(repo), request=request, binding=minted)
         except CommitUncertainError as error:
-            # The write may have landed: the caller learns an outcome it does not know.
-            verdict, gaps = "unknown", list(refused_gaps(error))
+            # The write may have landed: the caller learns an outcome it does not know, so the
+            # report states no lease it cannot confirm, and the store error keeps its diagnostic.
+            verdict, gaps, lease = "unknown", list(refused_gaps(error)), {}
+            diagnostics = [store_unavailable_diagnostic(error.cause)]
         except sqlite3.Error as error:
             # A store that cannot take the write is named by its registered code.
             verdict = "block"
@@ -84,6 +87,9 @@ def execute_lease_rebind(
 
 def _rebind_state(verdict: str, *, already: bool, applied: bool) -> str:
     """Name what the command did: nothing to do, the binding written, a plan, or a refusal."""
+    if verdict == "unknown":
+        # The write may have landed; saying `blocked` would claim a refusal the store never made.
+        return "unknown"
     if verdict != "pass":
         return "blocked"
     if already:

@@ -10,7 +10,7 @@
       flags). Done when each MISSING row has a line in the entry, each flag is answered by an edit
       or a stated removal, and `git diff 9eab17bf2..d4adff34a` shows no other landing that needs a
       line.
-- [ ] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
+- [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed
       `[release.upgrade_from]`, and the entry names the release with its counts.
 - [x] 1.4 Delete the known-defect entries whose repair ships here and name them (design decision 4).

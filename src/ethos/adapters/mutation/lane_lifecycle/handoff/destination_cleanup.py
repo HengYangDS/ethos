@@ -72,9 +72,17 @@ def compensate_failed_import(
         raise ValueError(msg) from error
     try:
         with state_transaction(database) as connection:
-            expected_current_lease(connection, request=binding, require_expired=False)
-            revoke_lease_from_connection(connection, request=binding)
-            commit_or_uncertain(connection, binding.branch)
+            try:
+                expected_current_lease(connection, request=binding, require_expired=False)
+            except ValueError as error:
+                # A row the removal already dropped leaves nothing behind: the compensation's
+                # contract is that none of the import's Lease remains, and one gone is met. A
+                # row that is there is still held to the exact four coordinates.
+                if not str(error).startswith("work_lane_missing_lease:"):
+                    raise
+            else:
+                revoke_lease_from_connection(connection, request=binding)
+                commit_or_uncertain(connection, binding.branch)
     except CommitUncertainError as error:
         # A `RuntimeError` would pass the import's `except ValueError` and replace its own failure;
         # as an `unknown` refusal it follows that failure and keeps the merged verdict unknown.

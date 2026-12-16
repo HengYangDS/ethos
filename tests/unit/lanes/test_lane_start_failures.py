@@ -146,3 +146,17 @@ def test_a_defect_keeps_its_compensation_residue_as_a_note(start_case, monkeypat
     with pytest.raises(RuntimeError, match="unexpected internal state") as caught:
         start(apply=True)
     assert caught.value.__notes__ == ["compensation left lane_start_lease_cleanup_failed"]
+
+
+def test_a_compensation_that_timed_out_reads_unknown_not_the_step_code(start_case, monkeypatch):
+    """A cleanup step whose Git effect timed out leaves the rollback unconfirmed."""
+    _repo, _candidate, _target, start = start_case
+
+    def timed_out(*_args, **_kwargs):
+        raise GitExecutionError(GIT_PROCESS_TIMED_OUT, reason="timeout")
+
+    monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_start)
+    monkeypatch.setattr(lane_start_compensate, "_delete_started_ref", timed_out)
+    report = start(apply=True)
+    assert (report["verdict"], report["state"]) == ("unknown", "blocked")
+    assert report["required_gaps"] == [REFUSAL, "lane_start_ref_cleanup_failed"]

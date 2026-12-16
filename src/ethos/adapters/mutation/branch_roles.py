@@ -37,6 +37,7 @@ from ethos.adapters.repo.profile import historical_repository_identity
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.worktree_list import listed_worktrees
 from ethos.adapters.store.state.lease.lifecycle.effects import migrate_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
@@ -203,6 +204,9 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
             target=target,
             recheck=lambda: _require_topic_binding(root, source, target, head),
         )
+    except CommitUncertainError as error:
+        # The migration may have landed; the report keeps the half-done state and says so.
+        return {**report, "verdict": "unknown", "required_gaps": list(refused_gaps(error))}
     except (OSError, TypeError, ValueError) as error:
         if apply and selected is not None:
             source, target, head, _plan = selected

@@ -97,6 +97,18 @@ tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
       `foreign_work_lane_retire_authority_required` for another session's expired Lease; the
       nine-directory regression's one failure is answered and
       `tests/unit/cli/test_lane_retirement.py` passes (31).
+- [x] 5.9 The round-29 review's four findings are answered: a Lease rename or rebind commits
+      through `commit_or_uncertain`, and both commands report an unconfirmable commit as
+      `unknown`; a start compensation carries each cleanup step's own verdict, so a step whose
+      Git effect timed out reads `unknown` instead of the step's block code; and a handoff
+      compensation treats a Lease row the removal already dropped as the goal state, while a
+      different generation on the branch is still named left behind.
+      `test_a_rebind_that_cannot_confirm_its_commit_is_unknown`,
+      `test_a_rebind_the_store_cannot_confirm_reads_unknown`,
+      `test_a_retained_topic_rename_that_cannot_confirm_its_commit_reads_unknown`,
+      `test_a_compensation_that_timed_out_reads_unknown_not_the_step_code`,
+      `test_a_lease_already_gone_leaves_nothing_behind` and
+      `test_a_different_lease_on_the_branch_is_still_named_left_behind` pin them.
 
 ## 6. Answer the repository-wide audit
 

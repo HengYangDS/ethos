@@ -2,12 +2,13 @@
 
 ## Why
 
-The owner chose on 2026-12-16 that D-168's empty-address repair ships alone, early, once proved
-(owner-words D-169 「2 提前单独发」, relayed by `local_1fe0882b`); the frozen beta of 2026-12-26
-takes the next name, `0.2.0-beta.17`, on its unchanged day and freeze rule. `dev` still carries the
-version of 0.2.0-beta.15, and an accepted requirement binds a release tag to the `VERSION` of its
-tree, so the release needs its own Change before it can be tagged. The release is cut from accepted
-dev `d4adff34a`, where D-168's repair landed on 2026-12-16, and holds whatever else dev holds then.
+The owner chose on 2026-12-16 to send D-168's empty-address repair early, in a release of its own
+rather than in the frozen beta (owner-words D-169 「2 提前单独发」, relayed by `local_1fe0882b`);
+the frozen beta of 2026-12-26 takes the next name, `0.2.0-beta.17`, on its unchanged day and freeze
+rule. `dev` still carries the version of 0.2.0-beta.15, and an accepted requirement binds a release
+tag to the `VERSION` of its tree, so the release needs its own Change before it can be tagged. The
+release is cut from accepted dev `d4adff34a`, where D-168's repair landed on 2026-12-16, and states
+every other change dev holds since the tag, as design decision 1 says.
 
 ## What Changes
 

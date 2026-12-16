@@ -44,11 +44,11 @@ reader that reads both.
 
 The rejections fold into three codes by what the reader must change:
 
-| Code                                           | Conditions                                                                   | Repair                              |
-| ---------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------- |
-| `hook_runtime_interpreter_framework_build`     | `python_framework` is set                                                    | rebuild on a standalone interpreter |
-| `hook_runtime_interpreter_identity_mismatch`   | version, ABI, implementation or architecture differ                          | rebuild on the pinned version       |
-| `hook_runtime_interpreter_layout_not_copyable` | not a direct interpreter of its own prefix, or its tree links outside itself | rebuild on a standalone interpreter |
+| Code                                           | Conditions                                                                                                 | Repair                              |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `hook_runtime_interpreter_framework_build`     | `python_framework` is set                                                                                  | rebuild on a standalone interpreter |
+| `hook_runtime_interpreter_identity_mismatch`   | version, ABI, implementation or architecture differ                                                        | rebuild on the pinned version       |
+| `hook_runtime_interpreter_layout_not_copyable` | the source is missing, unreadable or relative, not its own prefix's interpreter, or links outside its tree | rebuild on a standalone interpreter |
 
 Alternative: one code per condition (seven). Rejected: four of them call for the same repair, and a
 reader who must tell them apart has the facts in the refusal's evidence anyway.
@@ -71,14 +71,16 @@ Alternative: move `local-install-smoke` itself into the readiness tier. Rejected
 The gate's kind keeps it out of the `test` and `package` kinds that `_tiers` sends after
 admission, and it depends on nothing, so it lands in the readiness tier by the existing rule.
 
-Being in the readiness tier is not enough to stop the package gates: the runner skips a gate only
-when its own `depends_on` failed, so a refused interpreter left `build` and `local-install-smoke`
-to run and fail at the same place. `build` therefore depends on `interpreter-source`, and
-`local-install-smoke` keeps its dependency on `build`: a refused interpreter settles both, and the
-requirement's "runs none of its package gates" holds by the rule the graph already has, without a
-new skip mechanism. A readiness tier that fails still runs the rest of the plan, and without host
-admission; that is the proof's behaviour for every readiness gate, and it is recorded as a defect
-of its own rather than changed here.
+Being in the readiness tier is not enough to stop the install smoke: the runner skips a gate only
+when its own `depends_on` failed, so a refused interpreter left `local-install-smoke` to run and
+fail after the wait. `local-install-smoke` therefore depends on `interpreter-source` as well as
+`build`: a refused interpreter settles the smoke by the rule the graph already has, without a new
+skip mechanism. The dependency sits on the smoke rather than on `build`, because packaging does not
+read whether the interpreter can be copied, and a plan that selects `build` alone must not be
+refused for a check it never runs; in a refused full proof `build` therefore still runs. A
+readiness tier that fails still runs the rest of the plan, and without host admission; that is the
+proof's behaviour for every readiness gate, and it is recorded as a defect of its own rather than
+changed here.
 
 ### Interpreter observed, not inherited
 

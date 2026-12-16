@@ -55,7 +55,7 @@
       reads 14 governed trees, ETHOS itself and 13 others, and the 13 others were proved; 10 pass,
       architecture-publisher (12 gaps) and filmkit (5) block with the same lists under their own
       runtimes, and dmgr's 12 gaps (one source gap, `source_format_drift`) are the one new
-      required gap, waived for this release by DR-0045; 29 gaps by code, printed in the entry
+      required gap, waived for this release by DR-0046; 29 gaps by code, printed in the entry
       (`build/runtime/work/beta-16/copies-20261216/README.md`).
 
 ## Workflow follow-up

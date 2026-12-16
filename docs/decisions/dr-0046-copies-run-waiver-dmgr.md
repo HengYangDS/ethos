@@ -2,7 +2,7 @@
 subject: ethos:decision:copies-run-waiver-dmgr
 role: decision
 state: canonical
-decision_id: DR-0045
+decision_id: DR-0046
 decision_status: accepted
 date: 2026-12-16
 relations:
@@ -10,7 +10,7 @@ relations:
   updates: DR-0029
 ---
 
-# DR-0045: One New Required Gap of dmgr Is Waived for 0.2.0-beta.16
+# DR-0046: One New Required Gap of dmgr Is Waived for 0.2.0-beta.16
 
 Purpose: preserve the owner's waiver of the one new required gap that the copies run found before
 the tag of 0.2.0-beta.16, the ground it stands on, what the release then carries, and when the

@@ -31,7 +31,8 @@ not publish or would add a gap.
    lane that ships them, so the census reads them as written text to check, not as missing rows.
 3. **A changeset that is not in any tag states its own release date.** The entry carries the day the
    tag is intended for, as beta.15's did; if the tag falls on another day, the follow-up moves the
-   date to that day and records why here.
+   date to that day and records why here. The intended day was 2026-12-16; the release steps
+   passed midnight, so the entry is dated 2026-12-17, the day the tag is made.
 4. **Defects that this release repairs are deleted, not closed.** The rule landed in beta.15
    (`resolved-defects-leave`): the release that ships a repair deletes the entry and names it. The
    census's row for `defects/` reads the state field of every entry rather than its filename.

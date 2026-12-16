@@ -51,9 +51,9 @@ def document_gaps(
             continue
         text = tracked_text(root, path, tracked) or ""
         if text.splitlines()[:1] == ["---"]:
-            record = is_decision_record(posixpath.basename(path))
+            named = is_decision_record(posixpath.basename(path))
             yield from _departure_gaps(paradigm, text, path)
-            yield from _metadata_key_gaps(paradigm, text, path, record=record)
+            yield from _metadata_key_gaps(paradigm, text, path, named=named)
             continue
         opening = text.splitlines()[:2]
         repair = (
@@ -131,11 +131,13 @@ def _decision_record_gaps(
 
 
 def _metadata_key_gaps(
-    paradigm: RepositoryParadigm, text: str, path: str, *, record: bool
+    paradigm: RepositoryParadigm, text: str, path: str, *, named: bool
 ) -> Iterator[ParadigmGap]:
-    """Report a key outside the declared fields for the page's role, or declared keys out of order.
+    """Report a key outside a decision record's declared fields, or declared keys out of order.
 
-    The order is the metadata fields', a decision record's fields before `relations`, which ends it.
+    A page is a record when its role declares it or the record grammar names its file, the two
+    things the docs registry and the form each read; either way its decision fields are its own.
+    The order is the metadata fields', the record's fields before `relations`, which ends it.
     """
     try:
         metadata = front_matter_text(text, path)
@@ -143,6 +145,7 @@ def _metadata_key_gaps(
         return
     documents = paradigm.documents
     head = [field for field in documents.metadata_fields if field != "relations"]
+    record = named or metadata.get("role") == "decision"
     decision = documents.decision_fields if record else ()
     order = [*head, *decision, "relations"]
     fixes: list[str] = []
@@ -162,20 +165,23 @@ def _decision_form_gaps(
     """Report how the decisions directory departs from the docs registry's decision-record form."""
     grammar = re.compile(paradigm.documents.decision_record_name)
     readme = f"{directory}README.md"
+    forms: list[str] = []
     records: list[str] = []
     for path in sorted(entry for entry in tracked if entry.startswith(directory)):
         name = path.removeprefix(directory)
         if path == readme:
             continue
-        if "/" in name or grammar.fullmatch(name) is None:
+        if "/" in name or not is_decision_record(name):
             yield ParadigmGap(
                 "decision-record-form",
                 path,
                 f"remove {path} or move it to {directory}; {directory} holds records and README.md",
             )
         else:
-            records.append(path)
-    for path in records:
+            forms.append(path)
+            if grammar.fullmatch(name) is not None:
+                records.append(path)
+    for path in forms:
         yield from _record_form_gaps(root, path, tracked)
     if records:
         yield from _index_gaps(root, readme, tracked, records)
@@ -203,8 +209,8 @@ def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterato
 
 
 def _body(text: str) -> str:
-    """Return the text after the front matter's closing line; the whole text when it has none."""
-    lines = text.replace("\r\n", "\n")
+    """Return the text after the front matter's closing line, its line model the parser's."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n")
     return lines.partition("\n---\n")[2] if lines.startswith("---\n") else lines
 
 
@@ -217,7 +223,7 @@ def _prose(text: str) -> str:
         if block.type in {"fence", "code_block"} and block.map
         for line in range(block.map[0], block.map[1])
     }
-    return "\n".join(line for index, line in enumerate(text.splitlines()) if index not in skip)
+    return "\n".join(line for index, line in enumerate(text.split("\n")) if index not in skip)
 
 
 def _is_day(value: object) -> bool:

@@ -49,6 +49,12 @@ def test_document_conventions_name_the_carrier_and_repair(
     report = paradigm_report(tmp_path, {**CONFORMING, **changes})
     assert report["required_gaps"] == [gap]
     assert repair in report["gaps"][0]["repair"]
+    # A loosely named record is a record: the rename is its repair, not a move or a removal.
+    assert not [
+        gap
+        for gap in report["gaps"]
+        if gap["obligation"] == "decision-record-form" and "move it to" in gap["repair"]
+    ]
 
 
 def test_front_matter_follows_the_declared_docs_root(tmp_path: Path) -> None:
@@ -188,6 +194,23 @@ def _record(keys: str, body: str = "") -> dict[str, str]:
             _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n", "\n    Status: x\n"),
             [],
         ),
+        (
+            {
+                **CONFORMING,
+                "docs/architecture/decision-log.md": (
+                    "---\nsubject: sample:decision-log\nrole: decision\nstate: canonical\n"
+                    "decision_id: DR-0002\ndecision_status: accepted\ndate: 2026-01-02\n---\n"
+                ),
+            },
+            [],
+        ),
+        (
+            _record(
+                f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n",
+                "\nprose\x0cmore\n\nStatus: x\n```\nStatus: y\n```\n",
+            ),
+            [_RECORD],
+        ),
     ],
     ids=[
         "conforming",
@@ -212,6 +235,8 @@ def _record(keys: str, body: str = "") -> dict[str, str]:
         "byte-order-mark",
         "role-not-decision",
         "indented-example",
+        "declared-record-wrong-name",
+        "form-feed-before-fence",
     ],
 )
 def test_document_forms_are_reported_without_blocking(
@@ -274,6 +299,21 @@ def test_a_record_named_by_the_grammar_keeps_its_fields_whatever_its_role(
     named = [gap for gap in report["gaps"] if gap["carrier"] == _RECORD]
     assert [gap["obligation"] for gap in named] == ["decision-record-form"]
     assert named[0]["repair"] == f"in {_RECORD}, write role: decision in its front matter"
+
+
+def test_a_declared_record_keeps_its_fields_though_its_name_is_the_rename_s_work(
+    tmp_path: Path,
+) -> None:
+    """The registry reads the role and requires the record's name; the key order allows both."""
+    files = {
+        **CONFORMING,
+        "docs/architecture/decision-log.md": (
+            "---\nsubject: sample:decision-log\nrole: decision\nstate: canonical\n"
+            "decision_id: DR-0002\ndecision_status: accepted\ndate: 2026-01-02\n---\n"
+        ),
+    }
+    report = paradigm_report(tmp_path, files)
+    assert not [gap for gap in report["gaps"] if "metadata_keys" in gap["obligation"]]
 
 
 def test_a_missing_index_names_the_table_to_create(tmp_path: Path) -> None:

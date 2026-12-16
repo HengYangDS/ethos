@@ -11,7 +11,9 @@ from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.repair import set_toml_value
 from ethos.repository.release.changelog import new_changelog
 from tests.support.paradigm import CONFORMING
+from tests.support.paradigm import apply_plan
 from tests.support.paradigm import paradigm_report
+from tests.support.paradigm import repair_plan
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -34,48 +36,27 @@ _MULTI_LINE_WIDTH = 'printWidth = [\n  80,\n]\nproseWrap = "preserve"\n'
 _INLINE_PACKAGE = f'package = {{ name = "root" }}\n\n{_SCOPES}'
 
 
-def _plan(root: Path, changes: dict[str, str | None]) -> tuple[RepairPlan, dict]:
-    """Write the conforming tree with changes, None removing a carrier, then plan its repairs."""
-    merged = {**CONFORMING, **changes}
-    files = {path: text for path, text in merged.items() if text is not None}
-    gaps = [ParadigmGap(**gap) for gap in paradigm_report(root, files)["gaps"]]
-    return paradigm_repair_plan(root, gaps), files
-
-
-def _apply(root: Path, plan: RepairPlan, files: dict[str, str], prefix: str = "") -> list[str]:
-    """Write the planned edits, deleting removed carriers, and return the gaps left by prefix."""
-    repaired = dict(files)
-    for edit in plan.edits:
-        if edit.after is None:
-            repaired.pop(edit.path)
-            (root / edit.path).unlink()
-        else:
-            repaired[edit.path] = edit.after
-    gaps = paradigm_report(root, repaired)["required_gaps"]
-    return [gap for gap in gaps if gap.startswith(prefix)]
-
-
 def test_conforming_tree_plans_nothing(tmp_path: Path) -> None:
     """A conforming repository has neither an edit nor a report-only gap."""
-    plan, _ = _plan(tmp_path, {})
+    plan, _ = repair_plan(tmp_path, {})
     assert plan.edits == plan.repaired == plan.actions == plan.report_only == ()
 
 
 def test_missing_normalization_carriers_are_created(tmp_path: Path) -> None:
     """Both normalization carriers are created with the shared rule and defaults."""
-    plan, files = _plan(tmp_path, {".gitattributes": None, ".editorconfig": None})
+    plan, files = repair_plan(tmp_path, {".gitattributes": None, ".editorconfig": None})
     edits = {edit.path: edit for edit in plan.edits}
     assert edits[".gitattributes"].before is None
     assert edits[".gitattributes"].after == "* text=auto eol=lf\n"
     assert edits[".editorconfig"].after.startswith("root = true\n\n[*]\n")
-    assert _apply(tmp_path, plan, files) == []
+    assert apply_plan(tmp_path, plan, files) == []
 
 
 def test_missing_formatter_carriers_stay_absent(tmp_path: Path) -> None:
     """The shipped settings are the formatters' baseline, so repair writes no formatter carrier."""
-    plan, files = _plan(tmp_path, {_TAPLO: None, _PRETTIER: None})
+    plan, files = repair_plan(tmp_path, {_TAPLO: None, _PRETTIER: None})
     assert {_TAPLO, _PRETTIER}.isdisjoint(edit.path for edit in plan.edits)
-    assert _apply(tmp_path, plan, files) == []
+    assert apply_plan(tmp_path, plan, files) == []
 
 
 # Each repair edits or removes one carrier and leaves the repaired tree conforming.
@@ -284,9 +265,9 @@ def test_a_deterministic_repair_edits_only_its_carrier(
     tmp_path: Path, path: str, before: str, after: str | None
 ) -> None:
     """The plan edits or removes the one carrier, and the repaired tree reports no gap."""
-    plan, files = _plan(tmp_path, {path: before})
+    plan, files = repair_plan(tmp_path, {path: before})
     assert [(edit.path, edit.after) for edit in plan.edits] == [(path, after)]
-    assert _apply(tmp_path, plan, files) == []
+    assert apply_plan(tmp_path, plan, files) == []
 
 
 def test_a_fenced_status_example_keeps_its_wording(tmp_path: Path) -> None:
@@ -298,9 +279,9 @@ def test_a_fenced_status_example_keeps_its_wording(tmp_path: Path) -> None:
             f"# Page\n\nStatus: {state}.\n\n```yaml\nstate: active\nStatus: active\n```\n"
         )
 
-    plan, files = _plan(tmp_path, {_PAGE: page("active")})
+    plan, files = repair_plan(tmp_path, {_PAGE: page("active")})
     assert [edit.after for edit in plan.edits] == [page("canonical")]
-    assert _apply(tmp_path, plan, files) == []
+    assert apply_plan(tmp_path, plan, files) == []
 
 
 def test_departures_report_without_blocking(tmp_path: Path) -> None:
@@ -356,19 +337,19 @@ def test_a_carrier_that_needs_judgment_stays_report_only(
     tmp_path: Path, path: str, text: str, field: str, expected: str
 ) -> None:
     """A carrier the plan cannot rewrite without guessing keeps its gap and canonical repair."""
-    plan, _ = _plan(tmp_path, {path: text})
+    plan, _ = repair_plan(tmp_path, {path: text})
     assert plan.edits == ()
     assert [getattr(gap, field) for gap in plan.report_only] == [expected]
 
 
 def test_a_peer_remote_is_named_after_its_peer(tmp_path: Path) -> None:
     """The peer's git_remote changes and the local rename is the next action, not an effect."""
-    plan, files = _plan(tmp_path, {".ethos/release.toml": _RELEASE, "VERSION": "1.0.0\n"})
+    plan, files = repair_plan(tmp_path, {".ethos/release.toml": _RELEASE, "VERSION": "1.0.0\n"})
     release = next(edit for edit in plan.edits if edit.path == ".ethos/release.toml")
     assert 'id = "gitlab"\nprovider = "gitlab"\ngit_remote = "gitlab"\n' in release.after
     assert 'id = "github"\ngit_remote = "github"\nprovider = "github"\n' in release.after
     assert plan.actions == ("git remote rename origin gitlab",)
-    assert not _apply(tmp_path, plan, files, "repository_paradigm_peer_remote")
+    assert not apply_plan(tmp_path, plan, files, "repository_paradigm_peer_remote")
 
 
 def test_gaps_without_a_deterministic_repair_stay_report_only(tmp_path: Path) -> None:
@@ -414,9 +395,9 @@ def test_a_restated_shared_commit_grammar_is_deleted(tmp_path: Path) -> None:
     """A subject pattern equal to the shared grammar goes, and the report no longer names it."""
     grammar = load_repository_paradigm().commit.subject_pattern()
     policy = {"commit_policy": {"subject_pattern": grammar}}
-    plan, files = _plan(tmp_path, {_WORKSPACE: tomli_w.dumps(policy)})
+    plan, files = repair_plan(tmp_path, {_WORKSPACE: tomli_w.dumps(policy)})
     assert [(edit.path, edit.after) for edit in plan.edits] == [(_WORKSPACE, None)]
-    assert not _apply(tmp_path, plan, files, "repository_paradigm_commit_grammar")
+    assert not apply_plan(tmp_path, plan, files, "repository_paradigm_commit_grammar")
 
 
 _NOTE = 'note = """\nrelease_branch = "x"\n"""\n'
@@ -484,10 +465,10 @@ def test_an_accepted_mirror_moves_to_the_release_binding(
         "# The native train keeps main release-facing.\n"
         f'[branch_roles]\nrelease_branch = "main"\nrelease_mirror = "accepted_ff"\n\n{_SCOPES}'
     )
-    plan, files = _plan(tmp_path, {_WORKSPACE: workspace, _RELEASE_BINDING: release})
+    plan, files = repair_plan(tmp_path, {_WORKSPACE: workspace, _RELEASE_BINDING: release})
     edits = {edit.path: edit.after for edit in plan.edits}
     assert edits == {_WORKSPACE: _SCOPES, _RELEASE_BINDING: repaired}
-    assert _apply(tmp_path, plan, files) == []
+    assert apply_plan(tmp_path, plan, files) == []
 
 
 @pytest.mark.parametrize("value", ["true", "false"])
@@ -497,9 +478,9 @@ def test_the_retired_sibling_worktree_setting_is_deleted(tmp_path: Path, value: 
         f"{_SCOPES}\n# Lanes live beside the repository.\n"
         f"[branch_roles]\ncanonical_sibling_worktrees = {value}\n"
     )
-    plan, files = _plan(tmp_path, {_WORKSPACE: workspace})
+    plan, files = repair_plan(tmp_path, {_WORKSPACE: workspace})
     assert [(edit.path, edit.after) for edit in plan.edits] == [(_WORKSPACE, _SCOPES)]
-    assert not _apply(tmp_path, plan, files, "repository_paradigm_branch_roles")
+    assert not apply_plan(tmp_path, plan, files, "repository_paradigm_branch_roles")
 
 
 _RULES = ".ethos/rules.toml"
@@ -516,9 +497,9 @@ _PROFILES = '[profiles]\nactive = ["python"]\n'
 )
 def test_an_unread_rules_table_is_deleted(tmp_path: Path, rules: str, repaired: str | None) -> None:
     """A rules table no reader consults goes, and a binding left with no table goes with it."""
-    plan, files = _plan(tmp_path, {_RULES: rules})
+    plan, files = repair_plan(tmp_path, {_RULES: rules})
     assert [(edit.path, edit.after) for edit in plan.edits] == [(_RULES, repaired)]
-    assert not _apply(tmp_path, plan, files, "repository_paradigm_rules")
+    assert not apply_plan(tmp_path, plan, files, "repository_paradigm_rules")
 
 
 @pytest.mark.parametrize(
@@ -535,7 +516,7 @@ def test_a_rules_key_that_is_read_moves_or_is_bare_is_never_deleted(
     tmp_path: Path, rules: str, unread: list[str]
 ) -> None:
     """Read tables and tables with their own move keep them; a bare value is reported only."""
-    plan, _ = _plan(tmp_path, {_RULES: rules})
+    plan, _ = repair_plan(tmp_path, {_RULES: rules})
     gaps = [*plan.repaired, *plan.report_only]
     named = [gap.carrier.rpartition(":")[2] for gap in gaps if gap.obligation == "rules-binding"]
     assert named == unread
@@ -559,9 +540,9 @@ def test_an_unread_release_key_is_deleted(
     tmp_path: Path, release: str, repaired: str | None
 ) -> None:
     """Every `[release]` key that no reader consults goes, and a table left empty goes too."""
-    plan, files = _plan(tmp_path, {_RELEASE_BINDING: release})
+    plan, files = repair_plan(tmp_path, {_RELEASE_BINDING: release})
     assert [(edit.path, edit.after) for edit in plan.edits] == [(_RELEASE_BINDING, repaired)]
-    assert not _apply(tmp_path, plan, files, "repository_paradigm_release")
+    assert not apply_plan(tmp_path, plan, files, "repository_paradigm_release")
 
 
 @pytest.mark.parametrize(
@@ -578,7 +559,7 @@ def test_a_record_of_predecessors_that_its_reader_refuses_is_reported_and_left(
 ) -> None:
     """The paradigm reads the record through its owner; only its author can correct a value."""
     release = f'[release]\nmirror = "accepted_ff"\n{record}'
-    plan, _ = _plan(tmp_path, {_RELEASE_BINDING: release})
+    plan, _ = repair_plan(tmp_path, {_RELEASE_BINDING: release})
     assert plan.edits == ()
     assert [gap.carrier for gap in plan.report_only] == [f"{_RELEASE_BINDING}:release.upgrade_from"]
 
@@ -588,7 +569,7 @@ def test_an_unread_release_key_on_several_lines_beside_the_mirror_stays_reported
 ) -> None:
     """A value that spans lines beside the mirror is reported and left; alone it is its table."""
     release = '[release]\ntag_pattern = """\nv*"""\nmirror = "accepted_ff"\n'
-    plan, _ = _plan(tmp_path, {_RELEASE_BINDING: release})
+    plan, _ = repair_plan(tmp_path, {_RELEASE_BINDING: release})
     assert plan.edits == ()
     assert [gap.carrier for gap in plan.report_only] == [f"{_RELEASE_BINDING}:release.tag_pattern"]
 
@@ -602,7 +583,7 @@ def test_only_an_absent_changelog_is_created(
     tmp_path: Path, changelog: str | None, repaired: str | None
 ) -> None:
     """The repair seeds a missing changelog and leaves a malformed one to its owner."""
-    plan, _ = _plan(tmp_path, {"CHANGELOG.md": changelog})
+    plan, _ = repair_plan(tmp_path, {"CHANGELOG.md": changelog})
     edits = [(edit.path, edit.after) for edit in plan.edits if edit.path == "CHANGELOG.md"]
     assert edits == ([("CHANGELOG.md", repaired)] if repaired else [])
 

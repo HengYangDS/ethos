@@ -141,3 +141,20 @@ def test_a_byte_order_mark_on_a_decision_record_keeps_its_sections(tmp_path: Pat
 
     assert report["required_gaps"] == []
     assert report["verdict"] == "pass"
+
+
+def test_a_byte_order_mark_leaves_no_front_matter_paragraph_for_the_visible_reader(
+    tmp_path: Path,
+) -> None:
+    """The visible-section reader drops the mark, so marked front matter is no body guidance."""
+    path = tmp_path / _PAGE
+    path.parent.mkdir(parents=True)
+    page = (
+        "---\nsubject: demo:page\nrole: reference\nstate: canonical\n\nrelations: {}\n"
+        "---\n\n# Page\n"
+    )
+    path.write_bytes(b"\xef\xbb\xbf" + page.encode())
+
+    report = docs_registry.docs_registry_report(tmp_path)
+
+    assert report["missing_visible_sections"] == [f"docs_visible_guidance_missing:{_PAGE}"]

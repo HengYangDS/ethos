@@ -11,11 +11,14 @@ from ethos.repository.paradigm.repair import ON_REQUEST
 from ethos.repository.paradigm.repair import carrier_text
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from tests.support.governed_repository import write_tree
+from tests.support.paradigm import apply_plan
+from tests.support.paradigm import repair_plan
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 _PATH = "conf/settings.toml"
+_PAGE = "docs/page.md"
 
 
 @pytest.mark.parametrize("kind", ["link-on-the-way", "pipe", "directory"])
@@ -42,3 +45,17 @@ def test_the_fill_creates_no_file(tmp_path: Path) -> None:
     gap = ParadigmGap("release-age", "pyproject.toml:tool.uv.exclude-newer=24 hours", "fill")
     fill = ("release-age", ON_REQUEST["release-age"](tmp_path))
     assert paradigm_repair_plan(tmp_path, [gap], [fill]).edits == ()
+
+
+def test_a_byte_order_mark_on_a_carrier_keeps_its_repair(tmp_path: Path) -> None:
+    """The repair reads the marked carrier as the report does, so its departing state is edited."""
+    text = (
+        "---\nsubject: sample:page\nrole: reference\nstate: active\nrelations: {}\n---\n\n"
+        "# Page\n\nStatus: active.\n"
+    )
+    plan, files = repair_plan(tmp_path, {_PAGE: "\ufeff" + text})
+    expected = text.replace("state: active\n", "state: canonical\n", 1).replace(
+        "Status: active.", "Status: canonical.", 1
+    )
+    assert [edit.after for edit in plan.edits] == [expected]
+    assert apply_plan(tmp_path, plan, files) == []

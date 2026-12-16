@@ -60,12 +60,15 @@ page whose keys are all declared but out of order is one gap with the order in i
 Alternative: ignore order. Rejected: the form states it, and every governed page already follows it
 except the decision records of three repositories.
 
-**D5. What the form check reads.** A `date` is a YAML date or a `YYYY-MM-DD` string. A body line
+**D5. What the form check reads.** A record's front matter writes `role: decision`; a record-named
+page whose role says otherwise is named with a repair that also writes the `decision_id` of its
+number and `decision_status` where they are absent, the fields the docs registry reads once the
+role is written. A `date` is a YAML date or a `YYYY-MM-DD` string. A body line
 that begins, after an optional list marker and emphasis, with `Status:` or `Date:` is a status or
 date line, and only inside a record — one its role declares or its name makes — since other
 pages may carry a visible `Status:` paragraph. A fenced or indented block is an example that
 quotes the vocabulary, not a claim. The report and the departing-state repair read the body's
-fenced and indented blocks with one parse, so neither edits a quoted example. A tracked path
+fenced and indented blocks through one helper, so neither edits a quoted example. A tracked path
 directly in `<docs>/decisions/` other than a record or `README.md`, and any path below it,
 is outside the directory's content. An index
 row is a table row whose first cell begins with `DR-NNNN` after an optional link bracket; the

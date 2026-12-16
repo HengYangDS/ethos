@@ -494,10 +494,11 @@ an active Change binds it: the Change cites the record, by its `DR-NNNN` identit
 name, in one of its artifacts before it archives, and archive readiness otherwise refuses it
 with `openspec_decision_uncited`. A mention in prose names nothing.
 
-The paradigm reports, as `decision-record-form`, a record without its day in `date`, a body that
-writes a status or date line, a path in the directory that is neither a record nor its README, and a
-number from 1 to the highest without a row whose first cell begins with its `DR-NNNN`. The report
-changes no verdict until a release ships its repair.
+The paradigm reports, as `decision-record-form`, a record whose role is not `decision` (with the
+`decision_id` and `decision_status` the docs registry then requires), a record without its day in
+`date`, a body that writes a status or date line, a path in the directory that is neither a record
+nor its README, and a number from 1 to the highest without a row whose first cell begins with its
+`DR-NNNN`. The report changes no verdict until a release ships its repair.
 
 ### Until an engine reads the four statuses
 

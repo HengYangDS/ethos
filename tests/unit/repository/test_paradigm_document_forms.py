@@ -180,6 +180,13 @@ def _record(keys: str, body: str = "") -> dict[str, str]:
             [],
         ),
         (
+            {
+                **_record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n"),
+                _INDEX: CONFORMING[_INDEX] + "| _DR-0002_ | 2026-01-02 |\n",
+            },
+            [],
+        ),
+        (
             {**CONFORMING, "docs/page.md": "﻿---\nsubject: sample:page\nowner: a\n---\n"},
             ["repository_paradigm_document_metadata_keys:docs/page.md"],
         ),
@@ -232,6 +239,7 @@ def _record(keys: str, body: str = "") -> dict[str, str]:
         "fenced-example",
         "italic-status-line",
         "lowercase-row",
+        "underscore-row",
         "byte-order-mark",
         "role-not-decision",
         "indented-example",
@@ -334,6 +342,19 @@ def test_a_record_named_by_the_grammar_keeps_its_fields_whatever_its_role(
     named = [gap for gap in report["gaps"] if gap["carrier"] == _RECORD]
     assert [gap["obligation"] for gap in named] == ["decision-record-form"]
     assert named[0]["repair"] == f"in {_RECORD}, write role: decision in its front matter"
+
+
+def test_a_wrong_role_names_the_decision_fields_the_registry_then_requires(
+    tmp_path: Path,
+) -> None:
+    """Writing role: decision brings the registry's identity check, so the repair names them."""
+    files = _record("subject: sample:cache\nrole: index\nstate: canonical\ndate: 2026-01-02\n")
+    report = paradigm_report(tmp_path, files)
+    (gap,) = [gap for gap in report["gaps"] if gap["carrier"] == _RECORD]
+    assert gap["repair"] == (
+        f"in {_RECORD}, write role: decision in its front matter;"
+        " write decision_id: DR-0002 and decision_status in its front matter"
+    )
 
 
 def test_a_declared_record_keeps_its_fields_though_its_name_is_the_rename_s_work(

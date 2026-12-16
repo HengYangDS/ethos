@@ -69,6 +69,12 @@ of a repository's decisions directory from the Docs Registry's form that its fro
 name do not already show. Each gap SHALL name its record or path with a repair, and SHALL change no
 verdict.
 
+#### Scenario: A record's role is not decision
+
+- **WHEN** a record-named page in the decisions directory does not declare `role: decision`
+- **THEN** the report names it under `decision-record-form` with a repair that writes the role and,
+  where they are absent, the `decision_id` of its number and `decision_status`
+
 #### Scenario: A record lacks its date or writes it in the body
 
 - **WHEN** a record has no `date`, a `date` that is not a `YYYY-MM-DD` day, or a body line that

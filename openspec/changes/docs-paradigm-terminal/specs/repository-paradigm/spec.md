@@ -92,8 +92,9 @@ verdict.
 #### Scenario: A body line in a code block is an example
 
 - **WHEN** a record's body holds a `Status:` or `Date:` line inside a fenced or indented code block
-- **THEN** no `decision-record-form` gap names it, and the departing-state repair leaves the
-  example as written
+- **THEN** no `decision-record-form` gap names it
+- **AND** a page with a departing state whose body holds a `Status:` line inside such a block keeps
+  the example as written under the departing-state repair
 
 #### Scenario: The directory holds something other than its records and README
 

@@ -112,7 +112,7 @@ def _agents_entry_gaps(
 
 
 def is_decision_record(basename: str) -> bool:
-    """Return whether a basename names a numbered decision record, which its grammar judges."""
+    """Return whether a basename matches the record-name pattern the rename obligation reads."""
     return _RECORD.fullmatch(basename) is not None
 
 

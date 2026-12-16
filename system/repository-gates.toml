@@ -196,7 +196,7 @@ version_source = "locked-toolchain"
 [[gates]]
 id = "interpreter-source"
 kind = "package-readiness"
-providers = ["ethos.adapters.gates.interpreter_source:interpreter_source_report"]
+providers = ["provider.interpreter-source"]
 policy = "required"
 profile = "product-toolchain"
 toolchain = "uv-python"

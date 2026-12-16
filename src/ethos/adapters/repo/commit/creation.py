@@ -16,6 +16,7 @@ from ethos.adapters.repo.commit.admission import commit_message_gaps
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.commit.admission import commit_subject_gap
+from ethos.adapters.repo.commit.admission import effective_identity
 from ethos.adapters.repo.commit.admission import prospective_identity_gaps
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
@@ -336,11 +337,11 @@ def _sign_payload(root: Path, payload: bytes) -> bytes:
 
 def _new_tagger(root: Path) -> str:
     """Read the tagger line of a new tag, refusing the `Name <>` Git writes for an empty email."""
-    tagger = run_git(root, "var", "GIT_COMMITTER_IDENT").stdout.strip()
-    if " <> " in tagger:
+    if (identity := effective_identity(root, "committer")) is None:
         message = "release_tag_tagger_identity_unavailable"
         raise ValueError(message)
-    return tagger
+    name, email, time = identity
+    return f"{name} <{email}> {time}"
 
 
 def create_signed_tag(

@@ -95,14 +95,26 @@ def prospective_identity_gaps(
     """
     identities: dict[str, object] = {}
     for role in ("author", "committer"):
-        observed = run_git(root, "var", f"GIT_{role.upper()}_IDENT", check=False, env=environment)
-        identity, separator, _time = observed.stdout.strip().rpartition("> ")
-        name, opening, email = identity.rpartition(" <")
-        if observed.returncode or not separator or not opening or not email:
+        if (identity := effective_identity(root, role, environment)) is None:
             return [f"commit_{role}_identity_unavailable"]
         if getattr(policy, role) is not None:
-            identities[role] = {"name": name, "email": email}
+            identities[role] = {"name": identity[0], "email": identity[1]}
     return policy.identity_gaps(identities)
+
+
+def effective_identity(
+    root: Path, role: str, environment: dict[str, str] | None = None
+) -> tuple[str, str, str] | None:
+    """Read `git var GIT_<ROLE>_IDENT` as name, email and `<time> <zone>`, or None.
+
+    None when Git refuses or the line has no email: Git writes `Name <>` for an empty one.
+    """
+    observed = run_git(root, "var", f"GIT_{role.upper()}_IDENT", check=False, env=environment)
+    identity, separator, time = observed.stdout.strip().rpartition("> ")
+    name, opening, email = identity.rpartition(" <")
+    if observed.returncode or not separator or not opening or not email:
+        return None
+    return name, email, time
 
 
 def commit_message_gaps(

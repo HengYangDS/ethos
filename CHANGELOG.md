@@ -162,8 +162,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   others were read. 10 pass with no gap. 2 block on gates of their own, architecture-publisher
   with 12 gaps and filmkit with 5, and each reports the identical list under the runtime it
   already accepts, 0.2.0-beta.14 for architecture-publisher and 0.2.0-beta.15 for filmkit, at the
-  same head. aigw-cli blocked on its first run because its own osv.dev query could not reach the
-  network, and passed on a second run at the same head; openai-responses-proxy's `python-quality`
+  same head. aigw-cli blocked on its first run at `cbb7985dd` because its own osv-scanner query to
+  `api.osv.dev` failed after its retries (`connection reset by peer`), and passed on a second run
+  at `899b4369d` with the governed tree unchanged; openai-responses-proxy's `python-quality`
   gate needs an installed immutable ETHOS runtime, and the tree passed when proved from the
   candidate's installed runtime form. dmgr passes under its accepted 0.2.0-beta.15 with 21 gates
   and no gap and blocks under the candidate with 12: the new rule that checks an active Change's

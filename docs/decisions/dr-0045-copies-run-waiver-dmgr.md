@@ -29,11 +29,14 @@ required gap or refusal that the tree's predecessor runtime did not show, outsid
 exception: an earlier release reported the rule, and this release ships its repair.
 
 The copies run of 0.2.0-beta.16 proved the 13 governed trees other than ETHOS itself that the
-host reads, each on a disposable clone of its `dev` at the candidate `899b4369d`, one host ticket
-each. 10 pass with no gap. Two that block, architecture-publisher (12 gaps) and filmkit (5),
-report the identical gap list under the runtime each already accepts at the same head. dmgr
-passes under its accepted 0.2.0-beta.15 with 21 gates and no gap, and blocks under the candidate
-with 12. The one source gap is
+host reads, each on a disposable clone of its `dev`, one host ticket each: nine at the candidate
+`899b4369d` and four (architecture-publications, architecture-publisher,
+data-department-work-guidelines and ddwg-film) at the earlier candidate `cbb7985dd`. The two
+heads differ only in `CHANGELOG.md` and the Change's `design.md`, so `src/`, `tools/`, `uv.lock`
+and `.config/ci/` are identical at both. 10 pass with no gap. Two that block,
+architecture-publisher (12 gaps) and filmkit (5), report the identical gap list under the runtime
+each already accepts at the same head. dmgr passes under its accepted 0.2.0-beta.15 with 21 gates
+and no gap, and blocks under the candidate with 12. The one source gap is
 `source_format_drift:openspec/changes/core-mutation-survivors/proposal.md`; the other eleven
 (`gate_failed` 4, `gate_execution_not_proven` 4, `gate_dependency_not_proven` 2,
 `quality_obligation_unproven` 1) belong to gates that depend on the two that report it.

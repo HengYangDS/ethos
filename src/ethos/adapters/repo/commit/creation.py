@@ -334,6 +334,15 @@ def _sign_payload(root: Path, payload: bytes) -> bytes:
         return material.with_suffix(".sig").read_bytes().replace(b"\r\n", b"\n").rstrip(b"\n")
 
 
+def _new_tagger(root: Path) -> str:
+    """Read the tagger line of a new tag, refusing the `Name <>` Git writes for an empty email."""
+    tagger = run_git(root, "var", "GIT_COMMITTER_IDENT").stdout.strip()
+    if " <> " in tagger:
+        message = "release_tag_tagger_identity_unavailable"
+        raise ValueError(message)
+    return tagger
+
+
 def create_signed_tag(
     root: Path,
     *,
@@ -370,7 +379,8 @@ def create_signed_tag(
         if attempt.exists():
             message = "release_tag_signing_outcome_unknown"
             raise ValueError(message)
-        tagger = tagger or run_git(root, "var", "GIT_COMMITTER_IDENT").stdout.strip()
+        if not tagger:  # a re-tag keeps its original line
+            tagger = _new_tagger(root)
         identity, timestamp, timezone = tagger.rsplit(" ", 2)
         user_name, user_email = identity.rsplit(" <", 1)
         for key, value in (("user.name", user_name), ("user.email", user_email.removesuffix(">"))):

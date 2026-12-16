@@ -92,6 +92,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
   next action and under `report_only`. It named the first such gap in report order, so the repair
   of a reporting obligation such as `package-docstring` could stand before the gap that a verdict
   waits on.
+- `ethos lane repair-signature --corrections` can repair a commit recorded as `Name <>`: a
+  correction's `expected.email` may be empty, and it then selects only an identity whose recorded
+  email is empty. A `replacement` keeps every rule it had, so a repair never writes an empty
+  identity.
+- ETHOS no longer writes `Name <>` itself. A lifecycle commit and the `commit-msg` hook refuse an
+  empty effective author or committer email with `commit_author_identity_unavailable` or
+  `commit_committer_identity_unavailable`, whether or not the commit policy constrains that role,
+  and a release tag refuses an empty tagger email before it signs, with
+  `release_tag_tagger_identity_unavailable`.
 
 ## [0.2.0-beta.15] - 2026-12-13
 

@@ -330,10 +330,9 @@ def test_a_refused_read_sends_the_audit_to_the_pages_on_disk(
 ) -> None:
     """The one read's "no tracked list" answer reaches the docs report as disk discovery.
 
-    `bound_documents` answers `None` when Git names no worktree for the root or refuses the
-    question, and the docs-registry provider judges the pages on disk then. This audit takes the
-    same answer, so an over-length page on disk is reported here too and the two readers cannot
-    disagree.
+    `bound_documents` answers `None` when Git refuses the question, and the docs-registry
+    provider judges the pages on disk then. This audit takes the same answer, so an over-length
+    page on disk is reported here too and the two readers cannot disagree.
 
     The read is replaced on purpose: a plain directory cannot carry this composition, because the
     commit-policy observer runs first and refuses there (`git_revision_batch_invalid`, measured

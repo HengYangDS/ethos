@@ -85,12 +85,13 @@ def audit_for_root(
         root,
         openspec=openspec,
         commit_policy_observer=commit_policy_report,
-        # `None` says Git named no worktree for this root, or refused the question (dubious
-        # ownership, a corrupt repository). The docs-registry provider reads the pages on disk
-        # there, and this audit takes the same answer, so the two cannot disagree. A root with no
-        # worktree raises at the commit policy while its revision batch is unreadable, before the
-        # docs section is composed; where the policy declaration itself is broken, that report
-        # returns and the docs section is composed with this answer, which is the provider's own.
+        # `None` says Git refused the question (dubious ownership, a corrupt repository). The
+        # docs-registry provider reads the pages on disk there, and this audit takes the same
+        # answer, so the two cannot disagree. A root with no worktree, a bare repository, answers
+        # with no page instead and raises at the commit policy while its revision batch is
+        # unreadable, before the docs section is composed; where the policy declaration itself is
+        # broken, that report returns and the docs section is composed with this answer, which is
+        # the provider's own.
         tracked_documents=documents,
         received_documents=received_documents,
         tracked_paths=tracked,

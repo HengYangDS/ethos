@@ -254,9 +254,9 @@ def test_bound_documents_answer_a_refused_listing_with_no_page_set(
     """A listing Git refuses is the "no tracked list" answer, not an empty one.
 
     `git_files` answers a non-zero `ls-files` with no name by default; asked to raise, the refusal
-    reaches the guard that already answers a root with no worktree, so the docs report falls back
-    to the pages it reads on disk instead of judging none. The fake refuses only a caller that
-    asked it to raise, so dropping `check=True` leaves the listing empty and fails here.
+    reaches the guard that answers a refused listing, so the docs report falls back to the pages
+    it reads on disk instead of judging none. The fake refuses only a caller that asked it to
+    raise, so dropping `check=True` leaves the listing empty and fails here.
     """
     repo = init_git_repo(tmp_path / "repo")
     commit_fixture_file(repo, "docs/page.md", "# Page\n", "page")

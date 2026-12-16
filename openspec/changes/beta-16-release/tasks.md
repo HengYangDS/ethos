@@ -25,7 +25,7 @@
       reads a changed path. Done when none reports a finding on the committed head.
 - [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
       every gate it runs on the committed head.
-- [ ] 2.4 Write the step list of the release after this one with each step this release taught.
+- [x] 2.4 Write the step list of the release after this one with each step this release taught.
       Done when `due/beta-17-release.md` carries them, dated the day this Change was prepared.
 - [ ] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again

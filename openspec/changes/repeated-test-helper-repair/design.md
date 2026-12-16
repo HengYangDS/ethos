@@ -7,6 +7,11 @@ every function under `src`, `tools` and `tests` by the shape of its body, after 
 it binds, and refuses a group with more than one place. Two helpers of the lane copy a body that
 already has a home, so the check needs those two bodies to have one place each.
 
+DR-0045 (`docs/decisions/dr-0045-test-budget-step-130.md`) names this Change: "its Changes are
+archived except `repeated-test-helper-repair`, whose commit `de24f1845` is already inside the
+measured tree." That decision moves the test ceiling from 125,000 to 130,000 line-equivalents on
+that tree; it changes no decision here.
+
 `tests/support/lifecycle_cases.py` is the module the lease tests already share: it holds
 `takeover_request`, `strict_lease`, `observe_session` and `BINDING`, and both copying files already
 import from it. The fix adds to that module rather than creating a new one.

@@ -344,6 +344,21 @@ def test_a_record_named_by_the_grammar_keeps_its_fields_whatever_its_role(
     assert named[0]["repair"] == f"in {_RECORD}, write role: decision in its front matter"
 
 
+def test_a_numbered_record_name_keeps_the_decision_fields_whatever_its_role(
+    tmp_path: Path,
+) -> None:
+    """A name the rename obligation reads is a record's, so its date is no stray key there."""
+    name = "docs/decisions/DR-0004-storage.md"
+    text = "---\nsubject: sample:storage\nrole: index\nstate: canonical\ndate: 2026-01-02\n---\n"
+    files = {**CONFORMING, name: text}
+    report = paradigm_report(tmp_path, files)
+    assert not [
+        gap
+        for gap in report["gaps"]
+        if gap["obligation"] == "document-metadata-keys" and gap["carrier"] == name
+    ]
+
+
 def test_a_wrong_role_names_the_decision_fields_the_registry_then_requires(
     tmp_path: Path,
 ) -> None:

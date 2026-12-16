@@ -137,8 +137,8 @@ def _metadata_key_gaps(
 ) -> Iterator[ParadigmGap]:
     """Report a key outside a decision record's declared fields, or declared keys out of order.
 
-    A page is a record when its role declares it or the record grammar names its file, the two
-    things the docs registry and the form each read; either way its decision fields are its own.
+    A page is a record when its role declares it or the record-name pattern matches its file, the
+    two things the docs registry and the rename read; either way its decision fields are its own.
     The order is the metadata fields', the record's fields before `relations`, which ends it.
     """
     try:

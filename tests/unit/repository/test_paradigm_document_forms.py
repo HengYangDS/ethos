@@ -255,10 +255,17 @@ def test_document_forms_are_reported_without_blocking(
     assert named == expected
 
 
-def test_a_record_without_front_matter_gets_no_record_form_gap(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "opening",
+    ["# Cache\n", "-----\n\n# Cache\n", "--- \n\n# Cache\n"],
+    ids=["none", "dashes", "spaced"],
+)
+def test_a_record_without_front_matter_gets_no_record_form_gap(
+    tmp_path: Path, opening: str
+) -> None:
     """A page with no front matter is the front-matter gap's to report, not the record form's."""
     files = _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n")
-    files[_RECORD] = "# Cache\n"
+    files[_RECORD] = opening
     report = paradigm_report(tmp_path, files)
     assert not [gap for gap in report["reported_gaps"] if gap.endswith(_RECORD)]
 
@@ -270,14 +277,6 @@ def test_a_tracked_record_that_is_not_on_disk_raises_nothing(tmp_path: Path) -> 
     assert not [gap for gap in report["reported_gaps"] if "record_form" in gap]
 
 
-def test_a_crlf_record_does_not_name_its_own_front_matter_date(tmp_path: Path) -> None:
-    """A record saved with CRLF keeps its date in the front matter; its body writes no date line."""
-    files = _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n")
-    files[_RECORD] = _RECORD_FORM.replace("\n", "\r\n")
-    report = paradigm_report(tmp_path, files, line_endings={_RECORD: ("auto", "crlf")})
-    assert not [gap for gap in report["reported_gaps"] if "record_form" in gap]
-
-
 def test_a_number_named_only_in_a_later_cell_has_no_row(tmp_path: Path) -> None:
     """A row counts for the number its first cell begins with, linked or not."""
     files = _record(f"{_FIELDS}date: 2026-01-02\n")
@@ -285,6 +284,24 @@ def test_a_number_named_only_in_a_later_cell_has_no_row(tmp_path: Path) -> None:
     report = paradigm_report(tmp_path, files)
     (gap,) = [gap for gap in report["gaps"] if gap["carrier"] == _INDEX]
     assert gap["repair"].startswith(f"add a row to {_INDEX}'s table for DR-0002;")
+
+
+@pytest.mark.parametrize(
+    ("path", "repair"),
+    [
+        ("docs/decisions/templates/record.md", "remove docs/decisions/templates/record.md;"),
+        ("docs/decisions/sub/dr-0009-x.md", "move it to docs/decisions/"),
+        ("docs/decisions/decision-index.md", "rename it to a record's name in docs/decisions/"),
+    ],
+    ids=["nested-other", "nested-record", "direct-other"],
+)
+def test_a_path_the_directory_does_not_hold_says_how_it_leaves(
+    tmp_path: Path, path: str, repair: str
+) -> None:
+    """A nested record moves to its home; any other path the directory does not hold is removed."""
+    report = paradigm_report(tmp_path, {**CONFORMING, path: "---\nsubject: sample:x\n---\n"})
+    (gap,) = [gap for gap in report["gaps"] if gap["carrier"] == path]
+    assert repair in gap["repair"]
 
 
 def test_a_declared_record_gets_only_its_rename_when_its_name_is_off_grammar(

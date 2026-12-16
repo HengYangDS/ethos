@@ -79,8 +79,9 @@ verdict.
 #### Scenario: The directory holds something other than its records and README
 
 - **WHEN** the decisions directory holds a second index page, a template or a subdirectory
-- **THEN** the report names that path with a repair that removes it, renames it into a
-  record's name, or moves it to the directory's top
+- **THEN** the report names each path with a repair: a record-named file below the directory moves
+  to it, a direct child that is not a record is removed or renamed to a record's name, and any
+  other path below the directory is removed
 
 #### Scenario: A number has no index row
 

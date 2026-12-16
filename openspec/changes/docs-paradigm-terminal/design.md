@@ -76,6 +76,13 @@ later cell is not counted twice.
 **D6. A page that the registry refuses is left to it.** A page whose front matter does not parse, or
 that has none, raises no new gap: `front-matter` and docs health already name it.
 
+**D7. A byte-order mark is a file signature, not content.** The shared `front_matter(path)` read
+decodes as `utf-8-sig`, as `tracked_text` already does, so a page that opens with a UTF-8
+byte-order mark reads the metadata its author wrote in the docs registry, docs health and design
+integrity; before, it read as missing metadata. No unmarked page changes. Alternative: revert and
+let the two readers disagree about one page. Rejected: the paradigm report reads such a page's keys
+under the new obligation while docs health blocked it as missing them.
+
 ## Risks / Trade-offs
 
 - [A repository reads the new reported gaps as noise] → the CHANGELOG line and the Docs Registry

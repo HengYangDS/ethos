@@ -166,38 +166,41 @@ def _decision_form_gaps(
     grammar = re.compile(paradigm.documents.decision_record_name)
     readme = f"{directory}README.md"
     forms: list[str] = []
-    records: list[str] = []
+    records: list[tuple[str, int]] = []
     for path in sorted(entry for entry in tracked if entry.startswith(directory)):
         name = path.removeprefix(directory)
         if path == readme:
             continue
-        if "/" in name:
+        record = _RECORD.fullmatch(posixpath.basename(name))
+        if "/" in name or record is None:
             yield ParadigmGap(
-                "decision-record-form",
-                path,
-                f"remove {path} or move it to {directory}; {directory} holds records and README.md",
-            )
-        elif not is_decision_record(name):
-            yield ParadigmGap(
-                "decision-record-form",
-                path,
-                f"remove {path} or rename it to a record's name in {directory};"
-                f" {directory} holds records and README.md",
+                "decision-record-form", path, _outside_repair(path, directory, record)
             )
         else:
             forms.append(path)
             if grammar.fullmatch(name) is not None:
-                records.append(path)
+                records.append((path, int(record.group(1))))
     for path in forms:
         yield from _record_form_gaps(root, path, tracked)
     if records:
         yield from _index_gaps(root, readme, tracked, records)
 
 
+def _outside_repair(path: str, directory: str, record: re.Match[str] | None) -> str:
+    """Return the repair for a path the directory does not hold: a record moves, else it leaves."""
+    if "/" not in path.removeprefix(directory):
+        return (
+            f"remove {path} or rename it to a record's name in {directory};"
+            f" {directory} holds records and README.md"
+        )
+    move = f" or move it to {directory}" if record is not None else ""
+    return f"remove {path}{move}; {directory} holds records and README.md"
+
+
 def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterator[ParadigmGap]:
     """Name a record whose front matter lacks its day or whose body writes a status or date line."""
     text = tracked_text(root, path, tracked)
-    if text is None or not text.startswith("---"):
+    if text is None or text.splitlines()[:1] != ["---"]:
         return
     try:
         metadata = front_matter_text(text, path)
@@ -216,9 +219,8 @@ def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterato
 
 
 def _body(text: str) -> str:
-    """Return the text after the front matter's closing line, its line model the parser's."""
-    lines = text.replace("\r\n", "\n").replace("\r", "\n")
-    return lines.partition("\n---\n")[2] if lines.startswith("---\n") else lines
+    """Return the text after the front matter's closing line; the reader hands it with LF."""
+    return text.partition("\n---\n")[2] if text.startswith("---\n") else text
 
 
 def _prose(text: str) -> str:
@@ -248,7 +250,7 @@ def _is_day(value: object) -> bool:
 
 
 def _index_gaps(
-    root: Path, readme: str, tracked: frozenset[str], records: list[str]
+    root: Path, readme: str, tracked: frozenset[str], records: list[tuple[str, int]]
 ) -> Iterator[ParadigmGap]:
     """Name each number from 1 to the highest record that has no row in the README's table.
 
@@ -264,7 +266,7 @@ def _index_gaps(
         and tokens[index + 1].type == "td_open"
         and (match := _INDEX_ROW.match(tokens[index + 2].content.lstrip("*`_ ")))
     }
-    highest = max(int(posixpath.basename(path)[3:7]) for path in records)
+    highest = max(number for _, number in records)
     if missing := [number for number in range(1, highest + 1) if number not in rows]:
         numbers = ", ".join(f"DR-{n:04d}" for n in missing)
         if text is None:

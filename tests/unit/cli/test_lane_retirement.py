@@ -254,6 +254,10 @@ def test_retained_topic_retirement_binds_the_surviving_ref(
     planned = (run_ethos_blocked if boundary == "direct_apply" else run_ethos)(*args, cwd=repo)
     expected = {
         "dirty": "work_lane_dirty",
+        # An expiry takes nothing from the holder: a Lease in state valid or expired is decided
+        # by the same comparison, so another session's expired Lease stays that session's to
+        # hand off.
+        "expired": "foreign_work_lane_retire_authority_required",
         "foreign_lease": "foreign_work_lane_retire_authority_required",
         "missing": "retained_ref_missing",
         "unrelated": "retained_ref_does_not_contain_target",

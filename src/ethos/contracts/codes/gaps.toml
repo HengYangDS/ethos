@@ -477,7 +477,7 @@ handoff_artifact_unsafe = { owner = "adapters.mutation", detail = "the value tha
 handoff_destination_carrier_state_unknown = { owner = "adapters.mutation" }
 handoff_export_lease_drift = { owner = "adapters.mutation" }
 handoff_import_compensation_failed = { owner = "adapters.mutation" }
-handoff_import_lease_left_behind = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+handoff_import_lease_left_behind = { owner = "adapters.mutation" }
 handoff_import_object_cleanup_failed = { owner = "adapters.mutation" }
 handoff_repository_identity_invalid = { owner = "adapters.mutation" }
 handoff_target_holder_mismatch = { owner = "adapters.mutation" }

@@ -75,8 +75,10 @@ def compensate_failed_import(
             expected_current_lease(connection, request=binding, require_expired=False)
             revoke_lease_from_connection(connection, request=binding)
             commit_or_uncertain(connection, binding.branch)
-    except CommitUncertainError:
-        raise
+    except CommitUncertainError as error:
+        # A `RuntimeError` would pass the import's `except ValueError` and replace its own failure;
+        # as an `unknown` refusal it follows that failure and keeps the merged verdict unknown.
+        refuse(str(error), cause=error, verdict="unknown")
     except (OSError, RuntimeError, sqlite3.Error, ValueError) as error:
         if not names_registered_code(str(error)):
             msg = "handoff_import_compensation_failed"

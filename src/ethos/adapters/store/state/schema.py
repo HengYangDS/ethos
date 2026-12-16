@@ -160,14 +160,16 @@ def state_transaction(
     committed for itself leaves nothing for the final commit to do. A rollback that itself
     fails is kept as a note, so the block's own outcome still leads its caller.
 
-    `create` makes the state directory, and only a writer that mints a Lease passes it: every
-    other writer leaves an absent store to `sqlite3.connect`, which refuses it as the store
-    error its callers already name, rather than creating a directory and an empty database
-    behind a refusal.
+    `create` makes the state directory and the database, and only a writer that mints the store
+    passes it (a Lease's acquisition, a hook runtime's activation). Every other writer reads an
+    absent store as an empty one held in memory: each of them first requires an existing Lease,
+    so it refuses with its own code (a missing Lease) and mints no empty database behind it.
     """
+    absent = not create and not db_path.exists()
     if create:
         db_path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(db_path, timeout=seconds("lock"))) as connection:
+    target = ":memory:" if absent else db_path
+    with closing(sqlite3.connect(target, timeout=seconds("lock"))) as connection:
         connection.execute("pragma foreign_keys = on")
         if wal:
             connection.execute("pragma journal_mode = wal")

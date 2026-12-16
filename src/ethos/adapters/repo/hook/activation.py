@@ -168,7 +168,6 @@ def _activate_with_state(
     dict[Path, dict[str, tuple[str, ...]]],
 ]:
     database = state_database(repo)
-    database.parent.mkdir(parents=True, exist_ok=True)
     database_existed = database.exists()
     worktrees_before: dict[Path, dict[str, tuple[str, ...]]] = {}
     activated = False
@@ -176,7 +175,7 @@ def _activate_with_state(
         path: file_bytes(path) for path in (hooks_preimage_path(common), exit_receipt_path(common))
     }
     try:
-        with state_transaction(database) as connection:
+        with state_transaction(database, create=True) as connection:
             state_transition = prepare_state_transition(connection, reset=reset_state)
             selected = activate_runtime(common, runtime, expected_current=current_before)
             activated = True

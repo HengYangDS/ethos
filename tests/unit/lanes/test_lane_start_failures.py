@@ -12,17 +12,20 @@ from ethos.adapters.repo.git import GitExecutionError
 from tests.support.lane_start_case import REFUSAL
 from tests.support.lane_start_case import observe_start_state
 from tests.support.lane_start_case import refuse_start
+from tests.support.lifecycle_cases import migration_required
 from tests.support.lifecycle_cases import refuse_store_write
+
+
+def _timed_out(*_args: object, **_kwargs: object) -> None:
+    """Raise what a Git effect raises when its process ran out of time: it may have landed."""
+    raise GitExecutionError(GIT_PROCESS_TIMED_OUT, reason="timeout")
 
 
 def test_an_unconfirmed_git_effect_reads_unknown_not_a_block(start_case, monkeypatch):
     """A Git effect that timed out may have landed, so its report is unknown with no store note."""
     _repo, _candidate, _target, start = start_case
 
-    def timed_out(*_args, **_kwargs):
-        raise GitExecutionError(GIT_PROCESS_TIMED_OUT, reason="timeout")
-
-    monkeypatch.setattr(lane_start, "create_started_ref", timed_out)
+    monkeypatch.setattr(lane_start, "create_started_ref", _timed_out)
     report = start(apply=True)
     assert (report["verdict"], report["state"]) == ("unknown", "blocked")
     assert report["required_gaps"] == [GIT_PROCESS_TIMED_OUT]
@@ -108,10 +111,6 @@ def test_a_store_that_names_its_refusal_keeps_that_code(start_case, monkeypatch)
     """A Lease read the store refuses under its own code hands that code to the report."""
     _repo, _candidate, _target, start = start_case
 
-    def migration_required(_database, _branch):
-        message = "state_schema_migration_required"
-        raise RuntimeError(message)
-
     monkeypatch.setattr(lease_projection, "observe_lease", migration_required)
     monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_start)
     report = start(apply=True)
@@ -152,11 +151,8 @@ def test_a_compensation_that_timed_out_reads_unknown_not_the_step_code(start_cas
     """A cleanup step whose Git effect timed out leaves the rollback unconfirmed."""
     _repo, _candidate, _target, start = start_case
 
-    def timed_out(*_args, **_kwargs):
-        raise GitExecutionError(GIT_PROCESS_TIMED_OUT, reason="timeout")
-
     monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_start)
-    monkeypatch.setattr(lane_start_compensate, "_delete_started_ref", timed_out)
+    monkeypatch.setattr(lane_start_compensate, "_delete_started_ref", _timed_out)
     report = start(apply=True)
     assert (report["verdict"], report["state"]) == ("unknown", "blocked")
     assert report["required_gaps"] == [REFUSAL, "lane_start_ref_cleanup_failed"]

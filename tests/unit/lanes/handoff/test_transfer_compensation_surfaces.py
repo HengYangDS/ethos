@@ -1,6 +1,5 @@
 """Keep a failed handoff import's compensation honest about what it confirmed."""
 
-import sqlite3
 from contextlib import contextmanager
 from contextlib import nullcontext
 from datetime import UTC
@@ -14,9 +13,7 @@ import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup as destination_cleanup
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
-import ethos.adapters.repo.git_effects as git_effects
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
-from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.contracts.coordination import HolderRef
@@ -26,10 +23,11 @@ from ethos.contracts.outcome import refused_gaps
 from tests.support.governed_repository import git
 from tests.support.governed_repository import start_adopted_candidate
 from tests.support.lifecycle_cases import observe_session
+from tests.support.lifecycle_cases import uncertain_commit
+from tests.unit.lanes.handoff.support import refuse_import_ref_update
 
 if TYPE_CHECKING:
     from pathlib import Path
-    from subprocess import CompletedProcess
 
 # The same session the import surfaces beside this module declare, named here so a compensation
 # test reads the holder it mints without importing another test module.
@@ -235,12 +233,9 @@ def test_an_unconfirmed_revoke_is_an_unknown_refusal_of_its_own(
     database = tmp_path / "state" / "state.db"
     lease = _minted_lease(database)
 
-    def unconfirmed(_connection: object, lane: str) -> None:
-        raise CommitUncertainError(lane, sqlite3.OperationalError("disk I/O error"))
-
     monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
     monkeypatch.setattr(destination_cleanup, "remove_import_carriers", lambda *_a, **_k: None)
-    monkeypatch.setattr(destination_cleanup, "commit_or_uncertain", unconfirmed)
+    monkeypatch.setattr(destination_cleanup, "commit_or_uncertain", uncertain_commit)
     with pytest.raises(ValueError, match=r"^lease_commit_uncertain:work/example$") as raised:
         _compensate(tmp_path, lease)
     assert raised.value.outcome.verdict == "unknown"
@@ -281,21 +276,10 @@ def test_an_unconfirmed_revoke_follows_the_import_failure_and_reads_unknown(
     destination, _candidate = start_adopted_candidate(tmp_path / "repo")
     observe_session(monkeypatch, SESSION)
     monkeypatch.setenv("ETHOS_ACTOR", MINE)
-    real_run_git = git_effects.run_git
-
-    def refuse_ref_update(root: Path, *args: str, **kwargs: Any) -> CompletedProcess[Any]:
-        if args[:2] == ("update-ref", "--stdin"):
-            message = "import_ref_failed"
-            raise ValueError(message)
-        return real_run_git(root, *args, **kwargs)
-
-    def unconfirmed(_connection: object, lane: str) -> None:
-        raise CommitUncertainError(lane, sqlite3.OperationalError("disk I/O error"))
-
     monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext(({}, [])))
-    monkeypatch.setattr(git_effects, "run_git", refuse_ref_update)
+    refuse_import_ref_update(monkeypatch)
     monkeypatch.setattr(destination_cleanup, "remove_import_carriers", lambda *_a, **_k: None)
-    monkeypatch.setattr(destination_cleanup, "commit_or_uncertain", unconfirmed)
+    monkeypatch.setattr(destination_cleanup, "commit_or_uncertain", uncertain_commit)
     with pytest.raises(ValueError, match=r"^import_ref_failed$") as failure:
         destination_import.apply_handoff_import(
             destination=destination,

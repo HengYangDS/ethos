@@ -73,6 +73,7 @@ ETHOS command plane.
         - [`resume`](#ethos-lane-lease-resume)
         - [`reacquire`](#ethos-lane-lease-reacquire)
         - [`takeover`](#ethos-lane-lease-takeover)
+        - [`rebind`](#ethos-lane-lease-rebind)
     - [`handoff`](#ethos-lane-handoff)
         - [`transfer`](#ethos-lane-handoff-transfer)
         - [`export`](#ethos-lane-handoff-export)
@@ -1096,6 +1097,7 @@ Generation-bound local Lane Lease lifecycle.
 **Commands**:
 
 * [`reacquire`](#ethos-lane-lease-reacquire): Derive or acquire missing coordination without changing retained content.
+* [`rebind`](#ethos-lane-lease-rebind): Record the caller's identity on one unbound Lease generation of its own lane.
 * [`renew`](#ethos-lane-lease-renew): Renew one exact unexpired local Lease generation; a preview reads the current one.
 * [`resume`](#ethos-lane-lease-resume): Resume an expired Lease for the same holder and generation; a preview reads it.
 * [`takeover`](#ethos-lane-lease-takeover): Apply one accepted exact-CAS Lease takeover.
@@ -1200,6 +1202,31 @@ Each operation runs when exactly its flags are given:
 * `--source-state CHOICE`: The source's end state. **[required]** *[choices: quiesced, source_lost]*
 * `--authorization PATH`: The accepted Attestation that authorizes the takeover. **[required]**
 * `--ttl-seconds INT`: How long the next generation lasts, in seconds. *[default: 86400]*
+* `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
+##### ethos lane lease rebind
+
+```console
+ethos lane lease rebind [OPTIONS]
+```
+
+Record the caller's identity on one unbound Lease generation of its own lane.
+
+Each operation runs when exactly its flags are given:
+
+- `lane.lease.rebind.preview`: Report the unbound generation and the exact authorized request that rebinds it.
+- `lane.lease.rebind.apply` (`--apply`): Record the minting process's binding on the unbound generation by exact compare.
+
+**Parameters**:
+
+* `--generation INT`: The Lease generation that the holder saw.
+* `--expires-at STR`: The expiry of that generation.
+* `--branch STR`: The Work Lane's branch.
+* `--holder-ref STR`: The holder of that generation, such as `agent:<id>`.
+* `--authorize`: Authorize the selected operation. *[default: False]*
 * `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
 * `--root PATH`:
 * `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.

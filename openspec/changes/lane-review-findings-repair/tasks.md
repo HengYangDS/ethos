@@ -126,6 +126,14 @@ tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
       for an unconfirmed revoke itself rather than leaning on its caller's reduction.
       `test_a_registered_runtime_error_before_the_removal_stays_a_refusal` and
       `test_an_unconfirmed_revoke_is_an_unknown_refusal_of_its_own` pin them.
+- [x] 5.12 The full precheck's findings on the reviewed head are answered: the test doubles that
+      the later rounds repeated (an unconfirmed commit, a failing commit, a schema that needs a
+      migration, a timed-out Git effect, a refused import ref update) each have one owner in the
+      test support modules; the command reference lists `ethos lane lease rebind`; and the rename's
+      refusal of an unreadable binding and the staged-size index reads are tested directly.
+      `test_no_behavior_is_implemented_twice`, `test_command_reference_is_the_rendering_of_the_command_tree`,
+      `test_a_rename_refuses_to_move_an_unreadable_binding` and
+      `test_a_batch_reply_frames_only_the_blobs_it_carries_whole` pin them.
 
 ## 6. Answer the repository-wide audit
 

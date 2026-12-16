@@ -17,14 +17,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
 ### Removed
 
 - Known defects that a release has repaired no longer stay in `defects/`: the release that ships a
-  repair deletes its entry and names it in its changelog entry. This release deletes the six it
-  repairs: `retirement-index-rewrite-test-timing` (two retirement tests assumed that `git status`
-  always rewrites the index, and could fail when it does not),
+  repair deletes its entry and names it in its changelog entry. This release deletes the six whose
+  repairs it ships: `retirement-index-rewrite-test-timing` (two retirement tests assumed that
+  `git status` always rewrites the index, and could fail when it does not; the Change
+  `retirement-index-rewrite-fixture` closed it in this window),
   `active-change-markdown-refused-as-another-owners`,
   `closeout-two-next-actions-disagree-at-a-lane-root`,
   `retirement-root-form-answers-a-pass-branch-form-refuses`,
   `empty-git-directory-refuses-lane-retirement` and
-  `template-drift-prewrite-paths-uncovered`. 101 entries remain, and none is closed.
+  `template-drift-prewrite-paths-uncovered`. 102 entries remain, and none is closed.
 
 ### Added
 
@@ -115,6 +116,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The shipped format-selection policy moves the ceiling of Python tests from 120,000 to 130,000
   line-equivalents. A governed repository observes neither number: the source budget judges a
   repository by the policy file of its own tree, so this one is ETHOS's own.
+- The product-boundary gate reads a narrower surface: `docs/concepts/` leaves the product surfaces,
+  and `docs/history/` leaves the releasable historical prefixes, which now name only
+  `openspec/changes/archive/`. A page under `docs/history/` is therefore in neither list.
+- A `source_format_other_owner` refusal names the formatter that owns the file and the command that
+  checks it, as `format_owner` and `format_check`, and gives that command as the next action.
 
 ### Fixed
 

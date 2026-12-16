@@ -9,7 +9,7 @@ See proposal.md, Why. The census is `build/runtime/work/beta-16/census-unrelease
 
 `d4adff34a` is 183 commits after the previous tag. The lane that lands just before this release,
 `empty-address-repair`, is the reason the release is cut at all (D-169), and its two `CHANGELOG.md`
-lines were written under `[Unreleased]` in the lane (`8c2e19107`); the census decides whether any
+lines were written under `[Unreleased]` in the lane (`748abd36b`); the census decides whether any
 other change since the tag has no line.
 
 ## Goals / Non-Goals

@@ -5,7 +5,8 @@
 The paradigm's `[documents]` table SHALL declare the fields a decision record carries beside the
 metadata fields, in the order its front matter writes them. The declaration SHALL keep
 `decision_id` and `decision_status`, which the docs registry and the decision validator read by
-name, and `date`, which the record form reads, and SHALL NOT repeat a metadata field.
+name, and `date`, which the record form reads, and SHALL NOT repeat a field or name a
+metadata field.
 
 #### Scenario: The decision fields are declared
 
@@ -44,7 +45,8 @@ SHALL change no verdict.
 #### Scenario: A record is the role's page or the grammar's page
 
 - **WHEN** a page declares `role: decision` under a name the grammar does not give it
-- **THEN** no `document-metadata-keys` gap names it, and its name is `decision-record`'s to repair
+- **THEN** no `document-metadata-keys` gap names it, and the docs registry requires the
+  record's name
 - **AND** a page the grammar names keeps its decision fields whatever its role says
 - **AND** a page that neither declares `role: decision` nor carries a record's name, holding
   `date`, is named by `document-metadata-keys`
@@ -77,7 +79,8 @@ verdict.
 #### Scenario: The directory holds something other than its records and README
 
 - **WHEN** the decisions directory holds a second index page, a template or a subdirectory
-- **THEN** the report names that path with a repair that removes it or moves it to its home
+- **THEN** the report names that path with a repair that removes it, renames it into a
+  record's name, or moves it to the directory's top
 
 #### Scenario: A number has no index row
 

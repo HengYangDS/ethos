@@ -171,11 +171,18 @@ def _decision_form_gaps(
         name = path.removeprefix(directory)
         if path == readme:
             continue
-        if "/" in name or not is_decision_record(name):
+        if "/" in name:
             yield ParadigmGap(
                 "decision-record-form",
                 path,
                 f"remove {path} or move it to {directory}; {directory} holds records and README.md",
+            )
+        elif not is_decision_record(name):
+            yield ParadigmGap(
+                "decision-record-form",
+                path,
+                f"remove {path} or rename it to a record's name in {directory};"
+                f" {directory} holds records and README.md",
             )
         else:
             forms.append(path)

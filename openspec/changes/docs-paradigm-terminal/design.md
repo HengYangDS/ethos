@@ -64,9 +64,10 @@ except the decision records of three repositories.
 that begins, after an optional list marker and emphasis, with `Status:` or `Date:` is a status or
 date line, and only inside a record — one its role declares or its name makes — since other
 pages may carry a visible `Status:` paragraph. A fenced or indented block is an example that
-quotes the vocabulary, not a claim; the report and the departing-state repair read the same parse,
-so the two never disagree about one page. A tracked path directly in `<docs>/decisions/` other
-than a record or `README.md`, and any path below it, is outside the directory's content. An index
+quotes the vocabulary, not a claim. The report and the departing-state repair read the body's
+fenced and indented blocks with one parse, so neither edits a quoted example. A tracked path
+directly in `<docs>/decisions/` other than a record or `README.md`, and any path below it,
+is outside the directory's content. An index
 row is a table row whose first cell begins with `DR-NNNN` after an optional link bracket; the
 numbers 1 to the highest record number each need one. The parse reads the README's Markdown table
 with the parser the documentation readers already use, so a row that names another number in a

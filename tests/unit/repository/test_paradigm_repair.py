@@ -270,17 +270,25 @@ def test_a_deterministic_repair_edits_only_its_carrier(
     assert apply_plan(tmp_path, plan, files) == []
 
 
-def test_a_fenced_status_example_keeps_its_wording(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "example",
+    [
+        "```yaml\nstate: active\nStatus: active\n```\n",
+        "    state: active\n    Status: active\n",
+    ],
+    ids=["fenced", "indented"],
+)
+def test_a_status_example_keeps_its_wording(tmp_path: Path, example: str) -> None:
     """An example that quotes the old vocabulary is the page's text, not its claim."""
-
-    def page(state: str) -> str:
-        return (
-            f"---\nsubject: sample:page\nrole: reference\nstate: {state}\nrelations: {{}}\n---\n\n"
-            f"# Page\n\nStatus: {state}.\n\n```yaml\nstate: active\nStatus: active\n```\n"
-        )
-
-    plan, files = repair_plan(tmp_path, {_PAGE: page("active")})
-    assert [edit.after for edit in plan.edits] == [page("canonical")]
+    text = (
+        "---\nsubject: sample:page\nrole: reference\nstate: active\nrelations: {}\n---\n\n"
+        f"# Page\n\nStatus: active.\n\n{example}"
+    )
+    plan, files = repair_plan(tmp_path, {_PAGE: text})
+    expected = text.replace("state: active\n", "state: canonical\n", 1).replace(
+        "Status: active.", "Status: canonical.", 1
+    )
+    assert [edit.after for edit in plan.edits] == [expected]
     assert apply_plan(tmp_path, plan, files) == []
 
 

@@ -287,6 +287,24 @@ def test_a_number_named_only_in_a_later_cell_has_no_row(tmp_path: Path) -> None:
     assert gap["repair"].startswith(f"add a row to {_INDEX}'s table for DR-0002;")
 
 
+def test_a_declared_record_gets_only_its_rename_when_its_name_is_off_grammar(
+    tmp_path: Path,
+) -> None:
+    """A record the role declares keeps its fields and meets the form; only its name is the work."""
+    files = {
+        **CONFORMING,
+        "docs/decisions/DR-12.md": (
+            "---\nsubject: sample:twelve\nrole: decision\nstate: canonical\ndecision_id: DR-0012\n"
+            "decision_status: accepted\ndate: 2026-01-02\n---\n\n# DR-0012: Twelve\n"
+        ),
+    }
+    report = paradigm_report(tmp_path, files)
+    assert report["required_gaps"] == [
+        "repository_paradigm_decision_record:docs/decisions/DR-12.md"
+    ]
+    assert not [gap for gap in report["gaps"] if gap["obligation"] == "decision-record-form"]
+
+
 def test_a_record_named_by_the_grammar_keeps_its_fields_whatever_its_role(
     tmp_path: Path,
 ) -> None:

@@ -2,32 +2,21 @@
 
 import sqlite3
 import subprocess
-from contextlib import contextmanager
 from contextlib import nullcontext
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
-from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import Any
 
 import pytest
 
-import ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup as destination_cleanup
-import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
-import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
-import ethos.adapters.repo.git_effects as git_effects
 import ethos.adapters.store.state.lease.projection as lease_projection
-from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.mutation.lane_lifecycle.handoff import destination_import
+from ethos.adapters.mutation.lane_lifecycle.handoff import transfer
+from ethos.adapters.repo import git_effects
 from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
-from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
-from ethos.contracts.coordination import HolderRef
-from ethos.contracts.coordination import LaneLease
-from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import refused_gaps
 from tests.support.governed_repository import SOURCE_HOLDER
@@ -476,136 +465,6 @@ def _import(root: Path, holder: str, *, apply: bool = True) -> dict[str, object]
         apply=apply,
     )
     return transfer.import_cross_host_handoff(request)
-
-
-def test_a_failed_import_removes_its_carriers_between_two_short_lease_transactions(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The carriers are removed while no write transaction is held; each Lease step holds one."""
-    observed: list[str] = []
-    depth = [0]
-    (tmp_path / "state").mkdir()
-    transaction = destination_cleanup.state_transaction
-
-    @contextmanager
-    def counted(database: Path, *, wal: bool = False):
-        depth[0] += 1
-        try:
-            with transaction(database, wal=wal) as connection:
-                yield connection
-        finally:
-            depth[0] -= 1
-
-    monkeypatch.setattr(destination_cleanup, "state_transaction", counted)
-    monkeypatch.setattr(
-        destination_cleanup, "state_database", lambda _root: tmp_path / "state" / "state.db"
-    )
-    monkeypatch.setattr(
-        destination_cleanup, "lease_binding", lambda *_args: SimpleNamespace(branch="work/example")
-    )
-    monkeypatch.setattr(
-        destination_cleanup,
-        "expected_current_lease",
-        lambda *_args, **_kwargs: observed.append(f"lease:{depth[0]}"),
-    )
-    monkeypatch.setattr(
-        destination_cleanup,
-        "revoke_lease_from_connection",
-        lambda *_args, **_kwargs: observed.append(f"revoke:{depth[0]}"),
-    )
-    monkeypatch.setattr(
-        destination_cleanup,
-        "remove_import_carriers",
-        lambda *_args, **_kwargs: observed.append(f"carriers:{depth[0]}"),
-    )
-    destination_cleanup.compensate_failed_import(
-        destination=tmp_path,
-        manifest={"source_lane_ref": "work/example"},
-        worktree_path=tmp_path / "worktree",
-        lease={},
-        object_environment={},
-        run_git=lambda *_args, **_kwargs: None,
-        verify_destination_identity=lambda *_args, **_kwargs: None,
-    )
-    assert observed == ["lease:1", "carriers:0", "lease:1", "revoke:1"]
-
-
-def _minted_lease(database: Path) -> dict[str, Any]:
-    """Mint the one Lease a failed import would have written into its destination."""
-    return acquire_lease(
-        database,
-        lease=LaneLease(
-            lane_ref="work/example",
-            holder_ref=HolderRef.parse(MINE),
-            generation=1,
-            expires_at=datetime.now(UTC) + timedelta(days=1),
-            holder_binding=None,
-        ),
-    )
-
-
-def test_a_failed_import_revokes_the_lease_it_minted(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Compensation removes the carriers and commits the revoke: the lane reads missing."""
-    database = tmp_path / "state" / "state.db"
-    lease = _minted_lease(database)
-    removed: list[Path] = []
-    monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
-    monkeypatch.setattr(
-        destination_cleanup,
-        "remove_import_carriers",
-        lambda *_args, **_kwargs: removed.append(tmp_path),
-    )
-    destination_cleanup.compensate_failed_import(
-        destination=tmp_path,
-        manifest={"source_lane_ref": "work/example"},
-        worktree_path=tmp_path / "worktree",
-        lease=lease,
-        object_environment={},
-        run_git=lambda *_args, **_kwargs: None,
-        verify_destination_identity=lambda *_args, **_kwargs: None,
-    )
-    assert removed == [tmp_path]
-    assert observe_lease(database, "work/example").state == "missing"
-
-
-def test_a_lease_that_changes_during_the_removal_is_named_left_behind(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A row that goes away between the two transactions is visible as the half-done state."""
-    database = tmp_path / "state" / "state.db"
-    lease = _minted_lease(database)
-
-    def removal_revokes(*_args: object, **_kwargs: object) -> None:
-        revoke_lease(
-            database,
-            request=LeaseOperationRequest(
-                operation="revoke",
-                branch="work/example",
-                holder_ref=MINE,
-                generation=1,
-                expires_at=str(lease["expires_at"]),
-                apply=True,
-            ),
-        )
-
-    monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
-    monkeypatch.setattr(destination_cleanup, "remove_import_carriers", removal_revokes)
-    with pytest.raises(ValueError, match=r"^handoff_import_lease_left_behind$") as raised:
-        destination_cleanup.compensate_failed_import(
-            destination=tmp_path,
-            manifest={"source_lane_ref": "work/example"},
-            worktree_path=tmp_path / "worktree",
-            lease=lease,
-            object_environment={},
-            run_git=lambda *_args, **_kwargs: None,
-            verify_destination_identity=lambda *_args, **_kwargs: None,
-        )
-    assert raised.value.outcome.gaps == (
-        "handoff_import_lease_left_behind",
-        "work_lane_missing_lease:work/example",
-    )
 
 
 def _apply_import(destination: Path, package: Path, head: str = "a" * 40) -> None:

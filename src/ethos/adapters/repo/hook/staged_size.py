@@ -85,6 +85,8 @@ def index_blob_contents(
     root: Path, blobs: Sequence[str], index_env: Mapping[str, str] | None
 ) -> tuple[bytes | None, ...]:
     """Read every named index blob in one `git cat-file --batch` run; None where unreadable."""
+    # shortcut: holds every judged blob at once (about twice their total); stream the batch if a
+    # governed repository stages hundreds of MB of text in one commit.
     if not blobs:
         return ()
     try:

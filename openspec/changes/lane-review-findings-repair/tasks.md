@@ -88,6 +88,15 @@ tests/unit/lanes/retirement/test_abandonment_admission.py` passes.
       they exposed (two test stubs pinned to a moved reader, three functions over the
       decision-density allowance) is fixed, with 1706 tests passing across the six directories
       those fixes touch.
+- [x] 5.7 The round-28 review of `1ac7de537..660d747bc` states one verdict per comment under
+      `proof/review-1ac7de537-660d747bc.triage.md`; all seven are answered, and a writer that
+      does not mint the state store reads an absent one as empty in memory, so a Lease writer
+      still refuses with `work_lane_missing_lease` and leaves no file behind.
+- [x] 5.8 This Change decides a Lease in state valid or expired by the same holder comparison,
+      so the retirement test's `[expired]` boundary pins
+      `foreign_work_lane_retire_authority_required` for another session's expired Lease; the
+      nine-directory regression's one failure is answered and
+      `tests/unit/cli/test_lane_retirement.py` passes (31).
 
 ## 6. Answer the repository-wide audit
 

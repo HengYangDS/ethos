@@ -14,6 +14,7 @@ import pytest
 import ethos.adapters.repo.hook.admission as hook_admission
 import ethos.adapters.repo.hook.protocol as protocol
 from ethos.adapters.repo.hook.protocol import execute_hook
+from ethos.contracts.outcome import refuse
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import prepared_work_lane
@@ -87,6 +88,25 @@ def test_a_store_or_process_failure_blocks_the_hook_under_its_own_code(
     assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
     report = json.loads(capsys.readouterr().err)
     assert (report["verdict"], report["required_gaps"]) == ("block", [gap])
+
+
+def test_a_refusal_reaches_the_committer_with_every_gap_and_its_own_verdict(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Every gap of a refusal reaches the committer; an unconfirmed one keeps it unknown."""
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        refuse("hook_install_failed", "lease_commit_uncertain:work/example")
+
+    monkeypatch.setattr(hook_admission, "admit_hook", fail)
+    assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
+    report = json.loads(capsys.readouterr().err)
+    assert (report["verdict"], report["required_gaps"]) == (
+        "unknown",
+        ["hook_install_failed", "lease_commit_uncertain:work/example"],
+    )
 
 
 @pytest.mark.parametrize(

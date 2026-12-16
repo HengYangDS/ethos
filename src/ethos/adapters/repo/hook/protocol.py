@@ -15,22 +15,28 @@ from ethos.adapters.host import require_supported_host
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.hook.binding import HOOK_NAMES
+from ethos.contracts.outcome import error_verdict
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.verdict import report_verdict
 
 _ZERO_OIDS = {"0" * 40, "0" * 64}
 
 
-def _failure_gap(error: BaseException) -> str:
-    """The registered code a hook failure keeps, or its own message when it already carries one.
+def _failure_report(hook: str, error: BaseException) -> dict[str, object]:
+    """Block one hook on its failure, keeping every gap and the verdict the error gives itself.
 
     The store and a failed command keep a code: their own messages carry paths and driver text,
-    and a committer reads the code, not the prose.
+    and a committer reads the code, not the prose. A refusal keeps all its gaps, and one whose
+    write is unconfirmed stays `unknown` rather than reading as a known block.
     """
     if isinstance(error, sqlite3.Error):
-        return "hook_store_unavailable"
+        return blocked_report(hook, "hook_store_unavailable")
     if isinstance(error, subprocess.SubprocessError):
-        return "hook_process_failed"
-    return str(error) or error.__class__.__name__
+        return blocked_report(hook, "hook_process_failed")
+    gaps = refused_gaps(error)
+    report = blocked_report(hook, gaps[0])
+    verdict = error_verdict(error)
+    return {**report, "verdict": verdict, "required_gaps": list(gaps)}
 
 
 def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]) -> int:
@@ -54,7 +60,7 @@ def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]
         sqlite3.Error,
         subprocess.SubprocessError,
     ) as error:
-        reports = (blocked_report(name, _failure_gap(error)),)
+        reports = (_failure_report(name, error),)
     failed = next((report for report in reports if report_verdict(report) != "pass"), None)
     if failed is not None:
         try:

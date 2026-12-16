@@ -10,6 +10,8 @@ import pytest
 import ethos.adapters.store.state.lease.projection as lease_projection
 import ethos.adapters.store.state.schema as schema
 from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
+from ethos.adapters.store.state.lease.lifecycle.transitions import commit_or_uncertain
+from ethos.contracts.outcome import error_verdict
 from ethos.repository.paradigm.parameters import seconds
 from tests.support.governed_repository import SOURCE_HOLDER
 
@@ -448,7 +450,6 @@ def test_state_transaction_waits_the_declared_lock_and_keeps_its_blocks_outcome(
 ) -> None:
     """Every writer waits the declared lock; a returned block commits, a raised one rolls back."""
     path = tmp_path / "state" / "state.db"
-    path.parent.mkdir()
     waits: list[float | None] = []
     real_connect = sqlite3.connect
 
@@ -459,7 +460,7 @@ def test_state_transaction_waits_the_declared_lock_and_keeps_its_blocks_outcome(
         return real_connect(database, timeout=timeout, **kwargs)
 
     monkeypatch.setattr(schema.sqlite3, "connect", connect)
-    with schema.state_transaction(path) as connection:
+    with schema.state_transaction(path, create=True) as connection:
         connection.execute("create table sample (value integer)")
         connection.execute("insert into sample values (1)")
 
@@ -504,7 +505,7 @@ def test_state_transaction_refuses_a_busy_store_after_its_declared_wait(
 def test_a_block_that_commits_for_itself_leaves_nothing_for_the_helper(tmp_path: Path) -> None:
     """A committed block's rows survive the helper's own commit on exit."""
     path = tmp_path / "state.db"
-    with schema.state_transaction(path) as connection:
+    with schema.state_transaction(path, create=True) as connection:
         connection.execute("create table sample (value integer)")
         connection.execute("insert into sample values (1)")
         connection.commit()
@@ -514,16 +515,61 @@ def test_a_block_that_commits_for_itself_leaves_nothing_for_the_helper(tmp_path:
 
 def test_state_transaction_sets_wal_only_when_asked(tmp_path: Path) -> None:
     """The journal mode changes on request and stays the store's default otherwise."""
-    with schema.state_transaction(tmp_path / "wal.db", wal=True) as connection:
+    with schema.state_transaction(tmp_path / "wal.db", wal=True, create=True) as connection:
         assert connection.execute("pragma journal_mode").fetchone() == ("wal",)
-    with schema.state_transaction(tmp_path / "plain.db") as connection:
+    with schema.state_transaction(tmp_path / "plain.db", create=True) as connection:
         assert connection.execute("pragma journal_mode").fetchone() == ("delete",)
+
+
+def test_only_a_creating_writer_mints_the_store(tmp_path: Path) -> None:
+    """An absent store reads as empty to every writer that does not mint it, and leaves no file."""
+    path = tmp_path / "state" / "state.db"
+    with schema.state_transaction(path) as connection:
+        schema.initialize_state_connection(connection)
+        assert connection.execute("select count(*) from leases").fetchone() == (0,)
+    assert not path.parent.exists()
+    path.parent.mkdir()
+    with schema.state_transaction(path):
+        pass
+    assert not path.exists()
+    with schema.state_transaction(path, create=True) as connection:
+        connection.execute("create table sample (value integer)")
+    with schema.state_transaction(path) as connection:
+        connection.execute("insert into sample values (1)")
+    with closing(sqlite3.connect(path)) as reader:
+        assert reader.execute("select value from sample").fetchall() == [(1,)]
+
+
+class _FailingCommit(sqlite3.Connection):
+    """A connection whose own commit fails after the write it holds was made."""
+
+    def commit(self) -> None:
+        message = "disk I/O error"
+        raise sqlite3.OperationalError(message)
+
+
+def test_a_failed_commit_reads_uncertain_with_the_store_error_as_its_cause(tmp_path: Path) -> None:
+    """The store's commit itself fails: the caller learns an unconfirmed write, not a refusal."""
+    path = tmp_path / "state.db"
+    with closing(sqlite3.connect(path)) as seeder:
+        seeder.execute("create table sample (value integer)")
+        seeder.commit()
+    with closing(sqlite3.connect(path, factory=_FailingCommit)) as connection:
+        connection.execute("begin immediate")
+        connection.execute("insert into sample values (1)")
+        with pytest.raises(CommitUncertainError) as raised:
+            commit_or_uncertain(connection, "work/example")
+    assert str(raised.value) == "lease_commit_uncertain:work/example"
+    assert isinstance(raised.value.__cause__, sqlite3.OperationalError)
+    assert error_verdict(raised.value) == "unknown"
+    with closing(sqlite3.connect(path)) as reader:
+        assert reader.execute("select value from sample").fetchall() == []
 
 
 def test_an_uncertain_commit_error_survives_the_helpers_cleanup(tmp_path: Path) -> None:
     """The block's own error leads: rollback happens behind it and its rows are gone."""
     path = tmp_path / "state.db"
-    with schema.state_transaction(path) as connection:
+    with schema.state_transaction(path, create=True) as connection:
         connection.execute("create table sample (value integer)")
     uncertain = CommitUncertainError("work/example", sqlite3.OperationalError("disk I/O error"))
 

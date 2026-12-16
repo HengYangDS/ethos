@@ -53,12 +53,13 @@ rule still waits for its repair.
 
 **D4. The key order is the declared order.** `subject`, `role`, `state`, then for a record
 `decision_id`, `decision_status`, `date`, then `relations`, which the Docs Registry already names as
-"these keys, in this order". A page is a record when its role declares `decision` or the record
-grammar names its file: the registry reads the first, the form repairs the second, and the key order
-allows the decision fields under either, so no repair asks for a key another obligation requires. A
-page whose keys are all declared but out of order is one gap with the order in its repair.
-Alternative: ignore order. Rejected: the form states it, and every governed page already follows it
-except the decision records of three repositories.
+"these keys, in this order". A page is a record when its role declares `decision` or its file name
+matches the record-name pattern the rename obligation reads (`adr-3-x.md` and `DR-0004-storage.md`
+as well as a grammar name): the registry reads the first, the rename repairs the second, and the
+key order allows the decision fields under either, so no repair asks for a key another obligation
+requires. A page whose keys are all declared but out of order is one gap with the order in its
+repair. Alternative: ignore order. Rejected: the form states it, and every governed page already
+follows it except the decision records of three repositories.
 
 **D5. What the form check reads.** A record's front matter writes `role: decision`; a record-named
 page whose role says otherwise is named with a repair that also writes the `decision_id` of its
@@ -68,7 +69,9 @@ that begins, after an optional list marker and emphasis, with `Status:` or `Date
 date line, and only inside a record — one its role declares or its name makes — since other
 pages may carry a visible `Status:` paragraph. A fenced or indented block is an example that
 quotes the vocabulary, not a claim. The report and the departing-state repair read the body's
-fenced and indented blocks through one helper, so neither edits a quoted example. A tracked path
+fenced and indented blocks through one helper, so neither edits a quoted example; the accepted
+requirement's visible `Status:` paragraph is the one outside both blocks, so an indented example
+stays as written. A tracked path
 directly in `<docs>/decisions/` other than a record or `README.md`, and any path below it,
 is outside the directory's content. An index
 row is a table row whose first cell begins with `DR-NNNN` after an optional link bracket; the
@@ -82,7 +85,8 @@ that has none, raises no new gap: `front-matter` and docs health already name it
 **D7. A byte-order mark is a file signature, not content.** The shared `front_matter(path)` read
 decodes as `utf-8-sig`, as `tracked_text` already does, so a page that opens with a UTF-8
 byte-order mark reads the metadata its author wrote in the docs registry, docs health and design
-integrity; before, it read as missing metadata. No unmarked page changes. Alternative: revert and
+integrity; before, it read as missing metadata. No unmarked page changes. The Docs Registry page's
+front-matter paragraph states the same rule for its readers. Alternative: revert and
 let the two readers disagree about one page. Rejected: the paradigm report reads such a page's keys
 under the new obligation while docs health blocked it as missing them.
 

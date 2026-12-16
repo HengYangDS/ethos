@@ -42,14 +42,15 @@ SHALL change no verdict.
 - **THEN** no `document-metadata-keys` gap names it
 - **AND** a page whose role is not `decision` that holds `date` is named
 
-#### Scenario: A record is the role's page or the grammar's page
+#### Scenario: A record is the role's page or a numbered record's name
 
-- **WHEN** a page declares `role: decision` under a name the grammar does not give it
+- **WHEN** a page declares `role: decision` under a name that is not `dr-NNNN-<topic>.md`
 - **THEN** no `document-metadata-keys` gap names it, and the docs registry requires the
   record's name
-- **AND** a page the grammar names keeps its decision fields whatever its role says
-- **AND** a page that neither declares `role: decision` nor carries a record's name, holding
-  `date`, is named by `document-metadata-keys`
+- **AND** a page whose name is a numbered record's — `adr-3-x.md` or `DR-0004-storage.md` as well
+  as a grammar name — keeps its decision fields whatever its role says
+- **AND** a page that neither declares `role: decision` nor bears a numbered record's name,
+  holding `date`, is named by `document-metadata-keys`
 
 #### Scenario: The keys are out of order
 
@@ -61,6 +62,12 @@ SHALL change no verdict.
 - **WHEN** a page has no front matter, or front matter that does not parse
 - **THEN** no `document-metadata-keys` gap names it, and the obligations that already read it name
   it
+
+#### Scenario: A page opens with a byte-order mark
+
+- **WHEN** a page's file opens with a UTF-8 byte-order mark before its front matter
+- **THEN** the docs registry, docs health and design integrity read the metadata its author wrote,
+  and the report judges its keys like any page's
 
 ### Requirement: The decisions directory follows the decision-record form
 
@@ -81,6 +88,12 @@ verdict.
   begins with `Status:` or `Date:`
 - **THEN** the report names the record under `decision-record-form` with the edit that moves the
   value into the front matter or writes the day
+
+#### Scenario: A body line in a code block is an example
+
+- **WHEN** a record's body holds a `Status:` or `Date:` line inside a fenced or indented code block
+- **THEN** no `decision-record-form` gap names it, and the departing-state repair leaves the
+  example as written
 
 #### Scenario: The directory holds something other than its records and README
 

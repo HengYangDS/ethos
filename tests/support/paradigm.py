@@ -66,9 +66,13 @@ CONFORMING = {
     "CHANGELOG.md": new_changelog(),
     "cmd/sample/main.go": "package main\n",
     "content/intro.md": "# Intro\n",
-    "docs/decisions/README.md": "---\nsubject: sample:decisions\n---\n\n# Decisions\n",
-    "docs/decisions/decision-index.md": "---\nsubject: sample:index\n---\n\n# Index\n",
-    "docs/decisions/dr-0001-layout.md": "---\nsubject: sample:layout\n---\n\n# Layout\n",
+    "docs/decisions/README.md": (
+        "---\nsubject: sample:decisions\n---\n\n# Decisions\n\n| Record | Date |\n| --- | --- |\n"
+        "| [DR-0001: Layout](dr-0001-layout.md) | 2026-01-01 |\n"
+    ),
+    "docs/decisions/dr-0001-layout.md": (
+        "---\nsubject: sample:layout\nrole: decision\ndate: 2026-01-01\n---\n\n# Layout\n"
+    ),
     ".config/miserc.toml": "",
     ".config/mise/config.toml": (
         '[settings]\nlocked = true\n\n[tasks]\nbootstrap = "uv sync --locked"\n'

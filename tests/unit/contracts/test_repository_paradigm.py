@@ -279,7 +279,12 @@ def test_language_registry_fails_closed(mutation: str) -> None:
 
 @pytest.mark.parametrize(
     ("key", "value"),
-    [("metadata_fields", ["subject", "role", "relations"]), ("reserved_states", ["archived"])],
+    [
+        ("metadata_fields", ["subject", "role", "relations"]),
+        ("reserved_states", ["archived"]),
+        ("decision_fields", ["decision_id", "date"]),
+        ("decision_fields", ["decision_id", "decision_status", "subject"]),
+    ],
 )
 def test_documents_declaration_keeps_its_interpreted_vocabulary(key: str, value: list[str]) -> None:
     """Dropping a field the readers read by name, or reserving a declared state, never loads."""

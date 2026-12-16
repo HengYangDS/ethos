@@ -6,12 +6,15 @@ repository that keeps decision records names each with the shared grammar.
 
 import posixpath
 import re
+from datetime import date
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import document_opening
 from ethos.repository.paradigm.gap import tracked_text
 from ethos.repository.paradigm.gap import words
+from ethos.repository.policy.references.markdown import markdown_tokens
 from ethos.repository.profile import RepositoryRoots
 from ethos.repository.profile import load_repository_profile
 from ethos.repository.registry.docs.registry import front_matter
@@ -24,6 +27,12 @@ if TYPE_CHECKING:
 
 _RECORD = re.compile(r"(?i)a?dr[-_ ]?(\d+)[-_ ]*(.*)\.md")
 _WORD = re.compile(r"[a-z0-9]+")
+# A status or date line: the label at a line's start, after a list marker or emphasis.
+_BODY_LABEL = re.compile(
+    r"(?im)^[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?(status|date)(?:\*\*|__)?[ \t]*:"
+)
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+_INDEX_ROW = re.compile(r"\[?DR-(\d{4})\b")
 
 
 def document_gaps(
@@ -43,6 +52,7 @@ def document_gaps(
         opening = (tracked_text(root, path, tracked) or "").splitlines()[:2]
         if opening[:1] == ["---"]:
             yield from _departure_gaps(paradigm, root, path)
+            yield from _metadata_key_gaps(paradigm, root, path)
             continue
         repair = (
             f"remove the <!-- and --> lines so YAML front matter starts {path}"
@@ -51,6 +61,7 @@ def document_gaps(
         )
         yield ParadigmGap("front-matter", path, repair)
     yield from _decision_record_gaps(paradigm, tracked)
+    yield from _decision_form_gaps(paradigm, root, tracked, f"{prefix}decisions/")
     yield from _agents_entry_gaps(paradigm, root, tracked)
 
 
@@ -115,3 +126,113 @@ def _decision_record_gaps(
             topic = "-".join(_WORD.findall(record.group(2).lower())) or "<topic>"
             name = posixpath.join(directory, f"dr-{int(record.group(1)):04d}-{topic}.md")
             yield ParadigmGap("decision-record", path, f"rename {path} to {name}")
+
+
+def _metadata_key_gaps(
+    paradigm: RepositoryParadigm, root: Path, path: str
+) -> Iterator[ParadigmGap]:
+    """Report a key outside the declared fields for the page's role, or declared keys out of order.
+
+    The order is the metadata fields', a decision record's fields before `relations`, which ends it.
+    """
+    try:
+        metadata = front_matter(root / path)
+    except ValueError:
+        return
+    documents = paradigm.documents
+    head = [field for field in documents.metadata_fields if field != "relations"]
+    decision = documents.decision_fields if metadata.get("role") == "decision" else ()
+    order = [*head, *decision, "relations"]
+    if extra := [key for key in metadata if key not in order]:
+        yield ParadigmGap(
+            "document-metadata-keys",
+            path,
+            f"remove {', '.join(extra)} from {path}'s front matter, which holds {', '.join(order)}",
+        )
+    if [key for key in metadata if key in order] != [key for key in order if key in metadata]:
+        yield ParadigmGap(
+            "document-metadata-keys",
+            path,
+            f"write {path}'s front matter in the order {', '.join(order)}",
+        )
+
+
+def _decision_form_gaps(
+    paradigm: RepositoryParadigm, root: Path, tracked: frozenset[str], directory: str
+) -> Iterator[ParadigmGap]:
+    """Report how the decisions directory departs from the docs registry's decision-record form."""
+    grammar = re.compile(paradigm.documents.decision_record_name)
+    readme = f"{directory}README.md"
+    records: list[str] = []
+    for path in sorted(entry for entry in tracked if entry.startswith(directory)):
+        name = path.removeprefix(directory)
+        if grammar.fullmatch(name):
+            records.append(path)
+        elif path != readme and not is_decision_record(posixpath.basename(path)):
+            yield ParadigmGap(
+                "decision-record-form",
+                path,
+                f"remove {path} or move it to its home; {directory} holds records and README.md",
+            )
+    for path in records:
+        yield from _record_form_gaps(root, path, tracked)
+    if records:
+        yield from _index_gaps(root, readme, tracked, records)
+
+
+def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterator[ParadigmGap]:
+    """Name a record whose front matter lacks its day or whose body writes a status or date line."""
+    try:
+        metadata = front_matter(root / path)
+    except ValueError:
+        return
+    text = tracked_text(root, path, tracked) or ""
+    body = text.split("\n---\n", 1)[1] if text.startswith("---\n") else text
+    fixes = []
+    if not _is_day(metadata.get("date")):
+        fixes.append("write the day of the decision as date: YYYY-MM-DD in its front matter")
+    if labels := sorted({match.lower() for match in _BODY_LABEL.findall(body)}):
+        fixes.append(f"remove the {' and '.join(labels)} lines from its body")
+    if fixes:
+        yield ParadigmGap("decision-record-form", path, f"in {path}, {'; '.join(fixes)}")
+
+
+def _is_day(value: object) -> bool:
+    if isinstance(value, datetime):
+        return False
+    if isinstance(value, date):
+        return True
+    if not isinstance(value, str) or not _DAY.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _index_gaps(
+    root: Path, readme: str, tracked: frozenset[str], records: list[str]
+) -> Iterator[ParadigmGap]:
+    """Name each number from 1 to the highest record that has no row in the README's table.
+
+    A row is a body row whose first cell begins with the number's identity, linked or not.
+    """
+    text = tracked_text(root, readme, tracked) or ""
+    body = text.split("\n---\n", 1)[1] if text.startswith("---\n") else text
+    tokens = markdown_tokens(body) or ()
+    rows = {
+        int(match[1])
+        for index, token in enumerate(tokens)
+        if token.type == "tr_open"
+        and tokens[index + 1].type == "td_open"
+        and (match := _INDEX_ROW.match(tokens[index + 2].content))
+    }
+    highest = max(int(posixpath.basename(path)[3:7]) for path in records)
+    if missing := [number for number in range(1, highest + 1) if number not in rows]:
+        yield ParadigmGap(
+            "decision-record-form",
+            readme,
+            f"add a row to {readme}'s table for {', '.join(f'DR-{n:04d}' for n in missing)}; "
+            "a number without a record says why",
+        )

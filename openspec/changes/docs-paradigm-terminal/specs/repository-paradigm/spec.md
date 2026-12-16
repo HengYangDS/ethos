@@ -3,15 +3,15 @@
 ### Requirement: The paradigm declares the decision fields
 
 The paradigm's `[documents]` table SHALL declare the fields a decision record carries beside the
-metadata fields, and the docs registry SHALL read a record's fields from that declaration. The
-declaration SHALL keep `decision_id` and `decision_status`, which the decision validator reads by
+metadata fields, in the order its front matter writes them. The declaration SHALL keep
+`decision_id` and `decision_status`, which the docs registry and the decision validator read by
 name, and SHALL NOT repeat a metadata field.
 
 #### Scenario: The decision fields are declared
 
 - **WHEN** the paradigm is loaded
 - **THEN** its decision fields are `decision_id`, `decision_status` and `date`, in that order
-- **AND** the docs registry reads a decision record's fields from that declaration
+- **AND** the docs registry and the decision validator judge a record as before
 
 #### Scenario: A declaration that drops a read decision field does not load
 

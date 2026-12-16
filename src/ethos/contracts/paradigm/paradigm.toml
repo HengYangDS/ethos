@@ -16,6 +16,8 @@ retained_roots = ["docs/archive/", "evidence/"]
 reporting = [
   "agents-entry",
   "changelog-preamble",
+  "decision-record-form",
+  "document-metadata-keys",
   "document-relation-departed",
   "document-state-departed",
   "identifier-source",
@@ -413,6 +415,9 @@ required = [
   "docs/plans/terminal-governance-product-design.md",
 ]
 metadata_fields = ["subject", "role", "state", "relations"]
+# The fields a decision record carries beside them, in the order its front matter writes them
+# before `relations` (docs-registry, "Decision records").
+decision_fields = ["decision_id", "decision_status", "date"]
 states = ["canonical", "archived"]
 roles = [
   "index",

@@ -171,7 +171,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   Markdown with Prettier reports the table padding of
   `openspec/changes/core-mutation-survivors/proposal.md` as `source_format_drift`, and 11 gate
   gaps follow it. That is one new required gap of a tree that passed its predecessor, which R14
-  does not except; DR-0045 waives it for this release alone, and dmgr's maintainer has the
+  does not except; DR-0046 waives it for this release alone, and dmgr's maintainer has the
   whitespace-only repair on its own branch. By gap code, across the 3 trees that block:
   `gate_failed` 10, `gate_execution_not_proven` 10, `gate_dependency_not_proven` 4,
   `quality_obligation_unproven` 4, `source_format_drift` 1. Prepared by the session that

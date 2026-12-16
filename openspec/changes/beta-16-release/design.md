@@ -42,12 +42,12 @@ not publish or would add a gap.
 6. **The release keeps the beta.15 copies-run rule.** DR-0029's copies run is read by a session
    other than this one before the tag, and its gaps are compared with what the accepted runtime
    reports on the same heads.
-7. **One new gap of dmgr is waived for this release by DR-0045.** The copies run found dmgr
+7. **One new gap of dmgr is waived for this release by DR-0046.** The copies run found dmgr
    passing under 0.2.0-beta.15 with 0 gaps and blocking under the candidate with 12, all from
    `source_format_drift` on an active Change's Markdown; R14 does not except it because no
    earlier release reported the rule. The owner chose a recorded waiver (2026-12-16 23:55,
    「按照建议」) over waiting for dmgr's dev, which needs dmgr's own lane closeout and the
-   owner's word. `docs/decisions/dr-0045-copies-run-waiver-dmgr.md` records it and waives
+   owner's word. `docs/decisions/dr-0046-copies-run-waiver-dmgr.md` records it and waives
    0.2.0-beta.16 alone.
 
 ## Risks / Trade-offs

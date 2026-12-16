@@ -17,7 +17,6 @@ from ethos.repository.paradigm.gap import words
 from ethos.repository.policy.references.markdown import markdown_tokens
 from ethos.repository.profile import RepositoryRoots
 from ethos.repository.profile import load_repository_profile
-from ethos.repository.registry.docs.registry import front_matter
 from ethos.repository.registry.docs.registry import front_matter_text
 
 if TYPE_CHECKING:
@@ -30,10 +29,10 @@ _RECORD = re.compile(r"(?i)a?dr[-_ ]?(\d+)[-_ ]*(.*)\.md")
 _WORD = re.compile(r"[a-z0-9]+")
 # A status or date line: the label at a line's start, after a list marker or emphasis.
 _BODY_LABEL = re.compile(
-    r"(?im)^[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?(status|date)(?:\*\*|__)?[ \t]*:"
+    r"(?im)^[ \t]*(?:[-*+][ \t]+)?(?:\*\*?|__?)?(status|date)(?:\*\*?|__?)?[ \t]*:"
 )
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-_INDEX_ROW = re.compile(r"\[?DR-(\d{4})\b")
+_INDEX_ROW = re.compile(r"(?i)\[?dr-(\d{4})\b")
 
 
 def document_gaps(
@@ -50,11 +49,12 @@ def document_gaps(
     for path in sorted(entry for entry in tracked if entry.startswith(prefix)):
         if not path.endswith(".md"):
             continue
-        opening = (tracked_text(root, path, tracked) or "").splitlines()[:2]
-        if opening[:1] == ["---"]:
-            yield from _departure_gaps(paradigm, root, path)
-            yield from _metadata_key_gaps(paradigm, root, path)
+        text = tracked_text(root, path, tracked) or ""
+        if text.splitlines()[:1] == ["---"]:
+            yield from _departure_gaps(paradigm, text, path)
+            yield from _metadata_key_gaps(paradigm, text, path)
             continue
+        opening = text.splitlines()[:2]
         repair = (
             f"remove the <!-- and --> lines so YAML front matter starts {path}"
             if opening == ["<!--", "---"]
@@ -66,10 +66,10 @@ def document_gaps(
     yield from _agents_entry_gaps(paradigm, root, tracked)
 
 
-def _departure_gaps(paradigm: RepositoryParadigm, root: Path, path: str) -> Iterator[ParadigmGap]:
+def _departure_gaps(paradigm: RepositoryParadigm, text: str, path: str) -> Iterator[ParadigmGap]:
     """Report a page's departing state or the retired relation, leaving malformed metadata alone."""
     try:
-        metadata = front_matter(root / path)
+        metadata = front_matter_text(text, path)
     except ValueError:
         return
     state = metadata.get("state")
@@ -129,15 +129,13 @@ def _decision_record_gaps(
             yield ParadigmGap("decision-record", path, f"rename {path} to {name}")
 
 
-def _metadata_key_gaps(
-    paradigm: RepositoryParadigm, root: Path, path: str
-) -> Iterator[ParadigmGap]:
+def _metadata_key_gaps(paradigm: RepositoryParadigm, text: str, path: str) -> Iterator[ParadigmGap]:
     """Report a key outside the declared fields for the page's role, or declared keys out of order.
 
     The order is the metadata fields', a decision record's fields before `relations`, which ends it.
     """
     try:
-        metadata = front_matter(root / path)
+        metadata = front_matter_text(text, path)
     except ValueError:
         return
     documents = paradigm.documents
@@ -170,7 +168,7 @@ def _decision_form_gaps(
             yield ParadigmGap(
                 "decision-record-form",
                 path,
-                f"remove {path} or move it to its home; {directory} holds records and README.md",
+                f"remove {path} or move it to {directory}; {directory} holds records and README.md",
             )
     for path in records:
         yield from _record_form_gaps(root, path, tracked)
@@ -187,7 +185,7 @@ def _record_form_gaps(root: Path, path: str, tracked: frozenset[str]) -> Iterato
         metadata = front_matter_text(text, path)
     except ValueError:
         return
-    body = _body(text)
+    body = _prose(_body(text))
     fixes = []
     if not _is_day(metadata.get("date")):
         fixes.append("write the day of the decision as date: YYYY-MM-DD in its front matter")
@@ -201,6 +199,19 @@ def _body(text: str) -> str:
     """Return the text after the front matter's closing line; the whole text when it has none."""
     lines = text.replace("\r\n", "\n")
     return lines.partition("\n---\n")[2] if lines.startswith("---\n") else lines
+
+
+def _prose(text: str) -> str:
+    """Return the text without fenced blocks: an example quotes the vocabulary, not the claim."""
+    kept: list[str] = []
+    fence = ""
+    for line in text.splitlines():
+        marker = line.lstrip()[:3]
+        if marker in {"```", "~~~"}:
+            fence = "" if fence == marker else fence or marker
+        elif not fence:
+            kept.append(line)
+    return "\n".join(kept)
 
 
 def _is_day(value: object) -> bool:

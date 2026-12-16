@@ -423,6 +423,29 @@ def _record(keys: str, body: str = "") -> dict[str, str]:
             },
             [_INDEX],
         ),
+        (
+            _record(
+                f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n",
+                "\n```yaml\nstatus: accepted\n```\n",
+            ),
+            [],
+        ),
+        (
+            _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n", "\n*Status*: x\n"),
+            [_RECORD],
+        ),
+        (
+            {
+                **_record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n"),
+                _INDEX: CONFORMING[_INDEX]
+                + "| [dr-0002: Cache](dr-0002-cache.md) | 2026-01-02 |\n",
+            },
+            [],
+        ),
+        (
+            {**CONFORMING, "docs/page.md": "﻿---\nsubject: sample:page\nowner: a\n---\n"},
+            ["repository_paradigm_document_metadata_keys:docs/page.md"],
+        ),
     ],
     ids=[
         "conforming",
@@ -441,6 +464,10 @@ def _record(keys: str, body: str = "") -> dict[str, str]:
         "two-causes-one-gap",
         "bold-number-cell",
         "no-readme",
+        "fenced-example",
+        "italic-status-line",
+        "lowercase-row",
+        "byte-order-mark",
     ],
 )
 def test_document_forms_are_reported_without_blocking(
@@ -489,6 +516,44 @@ def test_a_number_named_only_in_a_later_cell_has_no_row(tmp_path: Path) -> None:
     report = paradigm_report(tmp_path, files)
     (gap,) = [gap for gap in report["gaps"] if gap["carrier"] == _INDEX]
     assert gap["repair"].startswith(f"add a row to {_INDEX}'s table for DR-0002;")
+
+
+def test_a_missing_index_names_the_table_to_create(tmp_path: Path) -> None:
+    """A decisions directory with no README is asked for one, naming the rows its table needs."""
+    files = {
+        path: text
+        for path, text in _record(f"{_FIELDS}date: 2026-01-02\n").items()
+        if path != _INDEX
+    }
+    report = paradigm_report(tmp_path, files)
+    [gap] = [gap for gap in report["gaps"] if gap["carrier"] == _INDEX]
+    assert gap["repair"] == f"create {_INDEX} with a table and a row for DR-0001, DR-0002"
+
+
+def test_two_causes_in_one_page_keep_both_repairs(tmp_path: Path) -> None:
+    """A stray key and a wrong order in one page are joined, and neither repair is lost."""
+    files = _record(
+        f"{_FIELDS}relations: {{}}\nowner: a\ndecision_status: accepted\ndate: 2026-01-02\n"
+    )
+    report = paradigm_report(tmp_path, files)
+    [gap] = [
+        gap
+        for gap in report["gaps"]
+        if gap["carrier"] == _RECORD and gap["obligation"] == "document-metadata-keys"
+    ]
+    assert "remove owner" in gap["repair"]
+    assert f"write {_RECORD}'s front matter in the order" in gap["repair"]
+
+
+def test_a_record_in_a_subdirectory_is_told_where_its_home_is(tmp_path: Path) -> None:
+    """A record filed below the decisions directory is told the directory it belongs in."""
+    nested = "docs/decisions/sub/dr-0009-x.md"
+    report = paradigm_report(tmp_path, {**CONFORMING, nested: _RECORD_FORM})
+    [gap] = [gap for gap in report["gaps"] if gap["carrier"] == nested]
+    assert gap["repair"] == (
+        f"remove {nested} or move it to docs/decisions/;"
+        " docs/decisions/ holds records and README.md"
+    )
 
 
 def test_a_missing_version_names_the_manifest_version(tmp_path: Path) -> None:

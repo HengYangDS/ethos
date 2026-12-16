@@ -25,6 +25,8 @@ every other change dev holds since the tag, as design decision 1 says.
   after the commit that moves `VERSION`.
 - Under `defects/`, every entry whose repair ships in this release is deleted and named in the
   entry; the entries still open keep their `since`.
+- `docs/decisions/dr-0045-copies-run-waiver-dmgr.md` records the owner's waiver of the one new
+  required gap the copies run found before the tag, under DR-0029.
 
 ## Capabilities
 
@@ -38,7 +40,8 @@ None. A release entry changes no requirement, so `.openspec.yaml` sets `skip_spe
 
 ## Impact
 
-`VERSION`, `CHANGELOG.md`, `.ethos/release.toml` and `defects/`. No gate row and no requirement.
+`VERSION`, `CHANGELOG.md`, `.ethos/release.toml`, `defects/` and `docs/decisions/`. No gate row
+and no requirement.
 
 Out of scope: the lanes still open when the release is cut. `20261216-docs-paradigm-terminal`
 touches `CHANGELOG.md`; if it lands after the release head and before the tag, the entry is read

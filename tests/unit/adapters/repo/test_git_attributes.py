@@ -270,8 +270,6 @@ def test_bound_documents_answer_a_refused_listing_with_no_page_set(
     assert bound_documents(repo) == (None, frozenset())
 
 
-
-
 def test_bound_documents_answers_the_page_set_and_its_marks_in_one_read(tmp_path: Path) -> None:
     """The pair holds the tracked Markdown pages and the marks of exactly those pages.
 

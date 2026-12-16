@@ -139,6 +139,8 @@ def bound_received_paths(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     if not is_repository_top(root):
         return frozenset()
     return _marks(root, paths)
+
+
 def _marks(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
     """Read the worktree-bound marks of `paths` at a known top, falling back to none.
 

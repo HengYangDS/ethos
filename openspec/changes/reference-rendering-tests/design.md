@@ -24,21 +24,24 @@ earlier test declared other commands.
 3. **The `__main__` entry runs through `runpy`, not a subprocess.** `runpy.run_module` with
    `run_name="__main__"` executes the guard in this process, so coverage sees line 55; a subprocess
    would report the lines in the child only.
-4. **The docs-registry report keeps the two answers to its own question apart.** `None` says the
-   root is not a repository top and now never reaches the marks seam; `()` says a top with no
-   tracked Markdown and reaches it unchanged, so a top with no page still reads the marks it has.
-   Below the top the seam is not called at all, which saves its Git read; the seam keeps its own
-   guard anyway, because other callers always ask it and a caller that forgot the condition would
-   otherwise mark a page in a subdirectory. Measured by mutation: the gate itself is not
-   observable through the report, since either guard alone leaves a nested page unmarked.
+4. **The docs-registry report keeps the two answers to its own question apart.** `None` says Git
+   refused the listing, so there is no tracked list to judge and the report reads the pages on
+   disk; `()` says the listing answered with no page. Inside a worktree the listing counts at the
+   top or below it, while the marks are read only at the top: below it no mark exempts a page.
+   Measured by mutation: the gate itself is not observable through the report, since either guard
+   alone leaves a nested page unmarked. The merge with the advanced base settled this shape — the
+   page set is honoured anywhere and the provider's untracked-page control pins the no-mark-below-
+   the-top answer; one earlier test of this Change that expected no tracked list below the top was
+   deleted rather than kept beside that control.
 5. **One page gets one answer about the ceiling from every reader that judges the ceiling.** The
    docs report that decides the ceiling receives the same bound marks wherever it is composed for a
    verdict: `docs_registry_report` at `provider.docs-registry` and the docs section of
-   `governance_audit`, which `status` feeds from one `bound_received_paths` call. The marks are
+   `governance_audit`, which `status` feeds from one `bound_documents` call. The marks are
    passed in, never derived inside the report: `health.py` sits in `repository` and the marks are
    read in `adapters`, and a `repository → adapters` import would close a cycle.
-   `bound_received_paths` defaults to the tracked Markdown pages, so "which pages a mark can
-   exempt" is answered once. `provider.schemas` is not one of those readers: it validates each
+   `bound_documents` answers the page set and its marks as one read, so "which pages a mark can
+   exempt" is answered once; `bound_received_paths` takes the list and adds only the top-level
+   marks. `provider.schemas` is not one of those readers: it validates each
    instance's shape against its schema, and the docs-registry schema accepts any gap strings and
    any verdict, so the ceiling cannot reach its answer. It therefore takes neither the page set nor
    the marks; an earlier round of this Change bound them there, and the fourth review measured that

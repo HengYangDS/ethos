@@ -23,6 +23,7 @@ from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.effects import rebind_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.verdict import lease_verdict
@@ -62,6 +63,9 @@ def execute_lease_rebind(
     if request.apply and verdict == "pass" and not already:
         try:
             lease = rebind_lease(state_database(repo), request=request, binding=minted)
+        except CommitUncertainError as error:
+            # The write may have landed: the caller learns an outcome it does not know.
+            verdict, gaps = "unknown", list(refused_gaps(error))
         except sqlite3.Error as error:
             # A store that cannot take the write is named by its registered code.
             verdict = "block"

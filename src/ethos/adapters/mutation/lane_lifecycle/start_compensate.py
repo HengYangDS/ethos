@@ -14,6 +14,7 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import error_verdict
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.plan import GitEffect
@@ -104,30 +105,31 @@ def _revoke_lease(repo: Path, branch: str, holder_ref: str, lease: dict[str, obj
     )
 
 
-def _cleanup_step(code: str, step: Callable[[], object]) -> list[str]:
-    """Run one compensation step and name its failure, or return no gap.
+def _cleanup_step(code: str, step: Callable[[], object]) -> tuple[list[str], bool]:
+    """Run one compensation step and name its failure and whether its outcome is unconfirmed.
 
     An unconfirmed write keeps its own code, so the report takes `unknown` rather than naming a
-    failure the store never made. Every other failure is named by the step's code alone, never by
-    its prose: the original failure leads the refusal, and these gaps only say which step failed.
-    A `RuntimeError` or `ValueError` whose message is not a registered code is a defect, and it is
-    re-raised.
+    failure the store never made; any outcome the step's error declares `unknown` is carried out
+    too, since the step may have landed whatever it did. Every other failure is named by the
+    step's code alone, never by its prose: the original failure leads the refusal, and these
+    gaps only say which step failed. A `RuntimeError` or `ValueError` whose message is not a
+    registered code is a defect, and it is re-raised.
     """
     try:
         step()
     except CommitUncertainError as error:
-        return [str(error)]
+        return [str(error)], True
     except OutcomeError as error:
         unknown = [gap for gap in outcome_of(error).gaps if unconfirmed_gap(gap)]
-        return unknown or [code]
+        return unknown or [code], error_verdict(error) == "unknown"
     except (OSError, sqlite3.Error) as error:
         gaps = [gap for gap in refused_gaps(error) if unconfirmed_gap(gap)]
-        return gaps or [code]
+        return gaps or [code], error_verdict(error) == "unknown"
     except (RuntimeError, ValueError) as error:
         if not names_registered_code(str(error)):
             raise
-        return [code]
-    return []
+        return [code], error_verdict(error) == "unknown"
+    return [], False
 
 
 def rollback_start(
@@ -142,31 +144,33 @@ def rollback_start(
     lease: dict[str, object] | None,
     ref_created: bool,
     worktree_created: bool | None,
-) -> list[str]:
+) -> tuple[list[str], bool]:
     """Compensate proved creations; retain unknown projections and their dependencies.
 
     A step that fails stops the rollback and names itself: a retained worktree keeps the Lease
     and the ref that name it. The report's own read of the Lease states whether the row is
     still there after a revoke, so an unconfirmed commit is reported rather than assumed gone.
+    The second value says whether the failed step's own outcome is unconfirmed, so the failure
+    report reads `unknown` for a step that may have landed whatever it did.
     """
     if worktree_created is None and os.path.lexists(target):
-        return ["lane_start_worktree_cleanup_failed"]
+        return ["lane_start_worktree_cleanup_failed"], False
     if worktree_created:
-        gaps = _cleanup_step(
+        gaps, uncertain = _cleanup_step(
             "lane_start_worktree_cleanup_failed",
             lambda: remove_worktree(repo, target, branch=branch, head=head, force=False),
         )
         if gaps:
-            return gaps
+            return gaps, uncertain
     if lease is not None:
-        gaps = _cleanup_step(
+        gaps, uncertain = _cleanup_step(
             "lane_start_lease_cleanup_failed",
             lambda: _revoke_lease(repo, branch, holder_ref, lease),
         )
         if gaps:
-            return gaps
+            return gaps, uncertain
     if ref_created:
-        gaps = _cleanup_step(
+        gaps, uncertain = _cleanup_step(
             "lane_start_ref_cleanup_failed",
             lambda: _delete_started_ref(
                 repo,
@@ -178,5 +182,5 @@ def rollback_start(
             ),
         )
         if gaps:
-            return gaps
-    return []
+            return gaps, uncertain
+    return [], False

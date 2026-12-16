@@ -7,9 +7,11 @@ from typing import Any
 import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.lease.rebind as lease_rebind
+import ethos.adapters.store.state.lease.lifecycle.effects as lease_effects
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.store.state.lease.lifecycle.effects import rebind_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
 from tests.support.governed_repository import init_repo_with_candidate
@@ -226,3 +228,40 @@ def test_a_store_that_cannot_take_the_binding_is_refused_with_its_bounded_cause(
     )
     assert refused["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
     assert _observe(repo) == before
+
+
+def test_a_rebind_that_cannot_confirm_its_commit_is_unknown(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The binding write goes through the uncertain boundary, never a bare commit."""
+    repo, lease = _lease(tmp_path)
+    _patch_identity(monkeypatch)
+
+    def unconfirmed(_connection, lane_ref: str) -> None:
+        raise CommitUncertainError(lane_ref, sqlite3.OperationalError("disk I/O error"))
+
+    monkeypatch.setattr(lease_effects, "commit_or_uncertain", unconfirmed)
+    message = "lease_commit_uncertain:work/example"
+    with pytest.raises(CommitUncertainError, match=message):
+        rebind_lease(state_database(repo), request=_request(lease, apply=True), binding=BINDING)
+
+
+def test_a_rebind_the_store_cannot_confirm_reads_unknown(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unconfirmable commit is unknown, not a refusal the store made."""
+    repo, lease = _lease(tmp_path)
+    _patch_identity(monkeypatch)
+
+    def unconfirmed(_database, **_kwargs):
+        branch = "work/example"
+        raise CommitUncertainError(branch, sqlite3.OperationalError("disk I/O error"))
+
+    monkeypatch.setattr(lease_rebind, "rebind_lease", unconfirmed)
+    refused = lease_rebind.execute_lease_rebind(
+        root=repo, request=_request(lease, apply=True), authorize=True
+    )
+    assert (refused["verdict"], refused["required_gaps"]) == (
+        "unknown",
+        ["lease_commit_uncertain:work/example"],
+    )

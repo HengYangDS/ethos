@@ -52,7 +52,6 @@ from ethos.contracts.outcome import error_verdict
 from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
-from ethos.contracts.verdict import unconfirmed_gap
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -468,7 +467,7 @@ def _failed_start(
         if store_refused
         else outcome_of(error, fallback="lane_start_failed").gaps
     )
-    cleanup_gaps = rollback_start(
+    cleanup_gaps, unconfirmed_cleanup = rollback_start(
         repo,
         policy=policy,
         branch=branch,
@@ -504,7 +503,6 @@ def _failed_start(
     )
     if store_refused:
         report = report | {"diagnostics": [store_unavailable_diagnostic(error)]}
-    unconfirmed_cleanup = any(unconfirmed_gap(gap) for gap in cleanup_gaps)
     if error_verdict(error) != "unknown" and not unconfirmed_cleanup:
         return report
     unknown = report | {"verdict": "unknown"}

@@ -134,10 +134,10 @@ def test_a_failed_import_revokes_the_lease_it_minted(
     assert observe_lease(database, "work/example").state == "missing"
 
 
-def test_a_lease_that_changes_during_the_removal_is_named_left_behind(
+def test_a_lease_already_gone_leaves_nothing_behind(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A row that goes away between the two transactions is visible as the half-done state."""
+    """A row the removal already dropped is the compensation's goal state, not a leftover."""
     database = tmp_path / "state" / "state.db"
     lease = _minted_lease(database)
 
@@ -156,6 +156,50 @@ def test_a_lease_that_changes_during_the_removal_is_named_left_behind(
 
     monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
     monkeypatch.setattr(destination_cleanup, "remove_import_carriers", removal_revokes)
+    destination_cleanup.compensate_failed_import(
+        destination=tmp_path,
+        manifest={"source_lane_ref": "work/example"},
+        worktree_path=tmp_path / "worktree",
+        lease=lease,
+        object_environment={},
+        run_git=lambda *_args, **_kwargs: None,
+        verify_destination_identity=lambda *_args, **_kwargs: None,
+    )
+    assert observe_lease(database, "work/example").state == "missing"
+
+
+def test_a_different_lease_on_the_branch_is_still_named_left_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Lease the compensation did not mint stays visible: gone is the goal, replaced is not."""
+    database = tmp_path / "state" / "state.db"
+    lease = _minted_lease(database)
+
+    def removal_replaces(*_args: object, **_kwargs: object) -> None:
+        revoke_lease(
+            database,
+            request=LeaseOperationRequest(
+                operation="revoke",
+                branch="work/example",
+                holder_ref=MINE,
+                generation=1,
+                expires_at=str(lease["expires_at"]),
+                apply=True,
+            ),
+        )
+        acquire_lease(
+            database,
+            lease=LaneLease(
+                lane_ref="work/example",
+                holder_ref=HolderRef.parse(MINE),
+                generation=1,
+                expires_at=datetime.now(UTC) + timedelta(days=2),
+                holder_binding=None,
+            ),
+        )
+
+    monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
+    monkeypatch.setattr(destination_cleanup, "remove_import_carriers", removal_replaces)
     with pytest.raises(ValueError, match=r"^handoff_import_lease_left_behind$") as raised:
         destination_cleanup.compensate_failed_import(
             destination=tmp_path,
@@ -168,7 +212,7 @@ def test_a_lease_that_changes_during_the_removal_is_named_left_behind(
         )
     assert raised.value.outcome.gaps == (
         "handoff_import_lease_left_behind",
-        "work_lane_missing_lease:work/example",
+        "lease_generation_stale:work/example",
     )
 
 

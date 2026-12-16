@@ -61,7 +61,7 @@ def migrate_lease(
         moved = lease.model_copy(update={"lane_ref": target, "generation": row.generation + 1})
         binding = record_binding(connection, moved, lease.holder_binding)
         recheck()
-        connection.commit()
+        commit_or_uncertain(connection, target)
     return lease_record((target, row.holder_ref, row.generation + 1, row.expires_at, binding))
 
 
@@ -100,7 +100,7 @@ def rebind_lease(
                 )
             )
         text = record_binding(connection, lease, binding)
-        connection.commit()
+        commit_or_uncertain(connection, row.lane_ref)
     return lease_record((row.lane_ref, row.holder_ref, row.generation, row.expires_at, text))
 
 

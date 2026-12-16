@@ -1,15 +1,18 @@
 """Accepted closeout renames legacy role refs to the names the paradigm fixes."""
 
+import sqlite3
 from pathlib import Path
 
 import pytest
 
 import ethos.adapters.admission.git_admission as git_admission
 import ethos.adapters.mutation.branch_roles as branch_roles
+import ethos.adapters.store.state.lease.lifecycle.effects as lease_effects
 from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.admission.role_rename import ROLE_RENAME_OPERATION
 from ethos.adapters.admission.role_rename import role_rename_ref_report
 from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
@@ -511,3 +514,18 @@ def test_retained_topic_recovery_requires_the_same_fresh_lease_generation(
     assert git(lane, "branch", "--show-current") == "task/retained"
     assert git(repo, "rev-parse", "work/retained") == head
     assert (lane / "retained.txt").read_bytes() == b"unstaged intent\n"
+
+
+def test_a_retained_topic_rename_that_cannot_confirm_its_commit_reads_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A migration whose commit may have landed reads unknown, not a refusal and not a pass."""
+    _repo, lane, _head = _retained_topic(tmp_path)
+
+    def unconfirmed(_connection, lane_ref: str) -> None:
+        raise CommitUncertainError(lane_ref, sqlite3.OperationalError("disk I/O error"))
+
+    monkeypatch.setattr(lease_effects, "commit_or_uncertain", unconfirmed)
+    report = run_ethos_blocked("lane", "repair-paradigm", "--apply", "--json", cwd=lane)
+    assert report["verdict"] == "unknown", report
+    assert "lease_commit_uncertain:work/retained" in report["required_gaps"], report

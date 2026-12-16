@@ -86,13 +86,13 @@ that has none, raises no new gap: `front-matter` and docs health already name it
 decodes as `utf-8-sig`, as `tracked_text` already does, so a page that opens with a UTF-8
 byte-order mark reads the metadata its author wrote in the docs registry, docs health and design
 integrity; before, it read as missing metadata. No unmarked page changes. The Docs Registry page's
-front-matter paragraph states the same rule for its readers. A repair reads its carrier's exact
-text, mark included, so the planned edit's preimage is the file's bytes: a handler is given the
-text with the mark dropped, and the plan writes the edited text back with the mark the file
-opened with. A repaired marked page therefore keeps its mark, and its preview is not blocked as a
-changed preimage. Alternative: revert and let the two readers disagree about one page. Rejected:
-the paradigm report reads such a page's keys under the new obligation while docs health blocked it
-as missing them.
+front-matter paragraph states the same rule for its readers. A repair reads its carrier's text
+with the leading mark kept, so a planned edit's preimage matches the working file as checked out
+under the shared rule's LF line endings: a handler is given the text with the mark dropped, and
+the plan writes the edited text back with the mark the file opened with. A repaired marked page
+therefore keeps its mark, and its preview is not blocked as a changed preimage. Alternative:
+revert and let the two readers disagree about one page. Rejected: the paradigm report reads such
+a page's keys under the new obligation while docs health blocked it as missing them.
 
 ## Risks / Trade-offs
 

@@ -100,7 +100,7 @@ def without_mark(text: str | None) -> str | None:
 
 
 def with_mark(text: str | None, original: str | None) -> str | None:
-    """Return edited text as its carrier writes it, with the mark that opens the original text."""
+    """Return a handler's mark-free edit as its carrier writes it, with the original text's mark."""
     if text is not None and original is not None and original.startswith(BYTE_ORDER_MARK):
         return BYTE_ORDER_MARK + text
     return text

@@ -20,14 +20,17 @@ ambiguous official surface with an archived transition.
   the ambiguity gap naming four active Changes. A blocking official report keeps that gap on
   every run with the archived transition stubbed; a passing official report with the four
   Changes listed resolves to the stubbed archived `commitment` and `scope.archive_authority`,
-  asserted by an unmarked case; an unmarked companion case calls the governance report over the
-  real fixture directly and asserts a pass with `change` `keep-github-alone`, the
-  `post_archive_closeout` scope binding and the four peers listed; and that real governed
-  repository, run through the real governance report and resolution with
-  `attested_archive_transition` stubbed, must resolve to block with the ambiguity gap named,
-  no commitment attributed and `user_decision_required` true, its scope report agreeing with its
-  verdict. The last is `xfail(strict=True, raises=AssertionError)` while the defect is open; the
-  repair Change makes it pass and removes the marker.
+  asserted by an unmarked case; an unmarked companion case runs the resolution over the real
+  fixture with `attested_archive_transition` stubbed, captures the governance report the
+  resolution consumes and characterizes the open defect at both layers: that report is a pass
+  with `change` `keep-github-alone`, the `post_archive_closeout` scope binding and the four
+  peers listed, and it drives the resolution to consult the stub and return a pass; and that
+  real governed repository, run through the real governance report and resolution with
+  `attested_archive_transition` stubbed, must resolve to block with the ambiguity gap named, no
+  commitment attributed and `user_decision_required` true, its scope report agreeing with its
+  verdict. The last is `xfail(strict=True, raises=AssertionError)` while the defect is open;
+  the repair Change makes it pass, removes the marker and replaces the companion
+  characterization case.
 - Its `since` is `v0.2.0-alpha.5`: the lines that open the archived branch, force its verdict and
   drop the selection gap came by `f3cbb8aff`, `8fddc8fe6`, `b77aa413f`, `c465a6a9b`, `818bbded0`,
   `33dfbcf33` and `238a44fe8`, and `git tag --contains` on each begins at that tag.

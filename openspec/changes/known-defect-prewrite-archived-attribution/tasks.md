@@ -11,8 +11,10 @@
       blocking official report keeps the ambiguity gap on every run, with the archived transition
       stubbed and never consulted; a passing report lists the four active Changes and resolves
       to the stubbed archived pair on its `commitment` and `scope.archive_authority`, enforced
-      unmarked; an unmarked companion case asserts the real fixture's governance report directly
-      (`pass`, `change`, `post_archive_closeout` binding, four listed peers);
+      unmarked; an unmarked companion case runs the resolution over the real fixture, captures
+      the governance report it consumes and characterizes the open defect at both layers
+      (`pass`, `change`, `post_archive_closeout` binding, four listed peers; then the archived
+      stub consulted and a `pass` resolution), replaced with the marker by the repair Change;
       and a real repository whose HEAD archives `keep-github-alone` beside the four active
       Changes must resolve to block with the ambiguity gap named, `user_decision_required` true
       and a scope report that agrees with the verdict, a strict expected failure on the lane

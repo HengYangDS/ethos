@@ -17,6 +17,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - A known-defect entry is added: a commit on a tree with several active Changes is attributed to
   an archived Change and reported as `archive_attested` with uncovered paths instead of refusing
   `openspec_active_change_ambiguous`; naming the intended Change in `ETHOS_CHANGE` avoids it.
+- A known-defect entry is added: a Work Lane's diff that touches a path with a non-ASCII name is
+  refused as `changed_paths_invalid`, because `committed_change_paths` reads `git diff --name-only`
+  without `-z` and Git C-quotes the name; running the proof with `core.quotePath` set to false
+  avoids it.
 
 ## [0.2.0-beta.16] - 2026-12-17
 

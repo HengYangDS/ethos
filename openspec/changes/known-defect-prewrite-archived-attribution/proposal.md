@@ -20,8 +20,8 @@ ambiguous official surface with an archived transition.
   the ambiguity gap naming four active Changes. A blocking official report keeps that gap on
   every run with the archived transition stubbed; a passing official report with the four
   Changes listed resolves to the stubbed archived `commitment` and `scope.archive_authority`,
-  asserted by an unmarked case; an unmarked companion case over the real fixture keeps the stub
-  and asserts that governance passes with `change` `keep-github-alone`, the
+  asserted by an unmarked case; an unmarked companion case calls the governance report over the
+  real fixture directly and asserts a pass with `change` `keep-github-alone`, the
   `post_archive_closeout` scope binding and the four peers listed; and that real governed
   repository, run through the real governance report and resolution with
   `attested_archive_transition` stubbed, must resolve to block with the ambiguity gap named,

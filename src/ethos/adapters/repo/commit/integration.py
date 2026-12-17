@@ -135,26 +135,6 @@ def _admitted_range(
     report = partial(report, release_exclusion=release_exclusion)
     integration_baseline = str(repair["new"]) if repair is not None else baseline
     excluded = (baseline,) if repair is not None else ()
-    accepted = tuple(
-        item
-        for item in (integration_baseline, *excluded, release_exclusion, *accepted_history)
-        if item
-    )
-    superseded = superseded_history_gaps(repo, proposed_commit, accepted=accepted)
-    if superseded:
-        return report(state="blocked", required_gaps=superseded)
-    if repair is not None and repair["new"] == proposed_commit and not creation:
-        revisions = tuple(cast("Mapping[str, str]", repair["mapping"]).values())
-        return {
-            **report(state="repaired_history", update_kind="repair", revisions=revisions),
-            "repair_attestation": repair["attestation_id"],
-            **(
-                {"repair_attestations": repair["attestation_ids"]}
-                if "attestation_ids" in repair
-                else {}
-            ),
-            "signature_verification": "verified_native",
-        }
     revisions = _introduced_commit_revisions(
         repo,
         proposed_commit=proposed_commit,
@@ -166,16 +146,36 @@ def _admitted_range(
         ),
     )
     gap = "" if revisions is not None else f"commit_range_unreadable:{baseline}:{proposed_commit}"
+    superseded = (
+        superseded_history_gaps(repo, proposed_commit, introduced=revisions)
+        if revisions is not None
+        else []
+    )
+    if repair is not None and repair["new"] == proposed_commit and not creation:
+        if revisions is None:
+            return report(state="blocked", required_gaps=[gap])
+        revisions = tuple(cast("Mapping[str, str]", repair["mapping"]).values())
+        return {
+            **report(state="repaired_history", update_kind="repair", revisions=revisions),
+            "repair_attestation": repair["attestation_id"],
+            **(
+                {"repair_attestations": repair["attestation_ids"]}
+                if "attestation_ids" in repair
+                else {}
+            ),
+            "signature_verification": "verified_native",
+        }
     incumbent_revision = policy_ref or integration_baseline
     policies, policy_gap = _range_policies(
         repo, proposed_commit=proposed_commit, baseline_commit=incumbent_revision
     )
     if revisions is None or policies is None:
-        return report(state="blocked", required_gaps=[policy_gap or gap])
+        return report(state="blocked", required_gaps=[policy_gap or gap, *superseded])
     candidate, incumbent = policies
     violations, gaps = _validate_commit_revisions(
         repo, revisions, policies=tuple(dict.fromkeys(policies)), verify_trust=True
     )
+    gaps.extend(item for item in superseded if item not in gaps)
     result = report(
         state="blocked" if gaps else "admitted",
         policy=candidate.projection(),

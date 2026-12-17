@@ -325,15 +325,44 @@ def test_a_refused_image_source_names_the_reason_read_for_the_venvs_base(
     if defect == "identity":
         observations[source.resolve()] |= {"python_abi": "cpython-315"}
     elif defect == "layout":
+        _python(tmp_path / "outside.py")
         (base / "lib/python3.14/alias.py").symlink_to("../../../outside.py")
     _observe(monkeypatch, observations)
     # A refused fallback candidate does not displace the reason read for the base.
     other = _image(tmp_path / "other")
     observations[other.resolve()] = _facts(other, identity=_IDENTITY | {"architecture": "other"})
-    monkeypatch.setattr(python_environment, "_installed_python_candidates", lambda *_args: (other,))
+    monkeypatch.setattr(
+        python_environment.subprocess,
+        "run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess(
+            [], 0, json.dumps([{"path": str(other)}]), ""
+        ),
+    )
     with pytest.raises(ValueError, match="hook_runtime_interpreter_source_unavailable") as refused:
         require_python_image_source(invoked)
     assert refused_gaps(refused.value) == ("hook_runtime_interpreter_source_unavailable", reason)
+
+
+@pytest.mark.parametrize("invalid", ["relative", "outside_prefix"])
+def test_an_invalid_invocation_names_the_layout_cause(tmp_path, monkeypatch, invalid):
+    """An invocation that is relative or outside its prefix is a layout that cannot be copied."""
+    invoked, _source, _base, observations = _observed_pair(tmp_path)
+    if invalid == "relative":
+        observations[invoked.resolve()]["base_executable"] = "relative/python"
+    else:
+        observations[invoked.resolve()]["executable"] = str(tmp_path / "outside/python")
+    _observe(monkeypatch, observations)
+    monkeypatch.setattr(
+        python_environment.subprocess,
+        "run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 0, "[]", ""),
+    )
+    with pytest.raises(ValueError, match="hook_runtime_interpreter_source_unavailable") as refused:
+        require_python_image_source(invoked)
+    assert refused_gaps(refused.value) == (
+        "hook_runtime_interpreter_source_unavailable",
+        "hook_runtime_interpreter_layout_not_copyable",
+    )
 
 
 @pytest.mark.parametrize(

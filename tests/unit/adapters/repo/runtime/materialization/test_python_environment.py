@@ -327,6 +327,8 @@ def test_a_refused_image_source_names_the_reason_read_for_the_venvs_base(
     if defect.startswith("identity"):
         observations[source.resolve()] |= {"python_abi": "cpython-315"}
     if defect.endswith("_incomplete"):
+        # Synthetic observation: the real observer refuses a missing base_prefix; this pins the
+        # statement order in _admitted_python_image_source for the mapping it is given.
         del observations[source.resolve()]["base_prefix"]
     elif defect == "layout":
         _python(tmp_path / "outside.py")
@@ -356,7 +358,10 @@ def test_an_invalid_invocation_names_the_layout_cause(tmp_path, monkeypatch, inv
     elif invalid == "outside_prefix":
         observations[invoked.resolve()]["prefix"] = str(tmp_path / "outside")
     else:
-        observations[invoked.resolve()]["executable"] = str(tmp_path / "outside/python")
+        # Inside the prefix, so only the identity comparison fails.
+        observations[invoked.resolve()]["executable"] = str(
+            _python(invoked.with_name("other-python"))
+        )
     _observe(monkeypatch, observations)
     # The early refusals happen before candidate discovery; reaching it means they did not fire.
     monkeypatch.setattr(

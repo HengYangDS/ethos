@@ -35,20 +35,24 @@ to how accepted-content publication is admitted.
   only the exact expected payload is accepted; a missing object still fails when it is read.
   This removes the gap only where the object exists and matches; no full-history `rev-list` is
   added.
-- **One rule at the range owner.** `superseded_history_gaps(root, proposed_commit, accepted=...)`
+- **One rule at the range owner.** `superseded_history_gaps(root, proposed_commit, introduced=...)`
   lives in `signature.py` beside the completed repair evidence it reads, and
   `_admitted_range` calls it in `integration.py`. It selects the
   `effect:commit-signature` attestations, takes each repair's corrected commits (the
   `coordinates.history.corrections` keys, or `coordinates.old` for an identity repair without
-  history), and asks whether any is an ancestor of the proposed commit. Only when one is does it
-  validate the repair through `completed_signature_repair`, then intersect every mapping key with
-  the range's own `_introduced_commit_revisions` walk (`integration_baseline`, the repaired old
-  baseline, `release_exclusion`, `accepted_history`), which `_admitted_range` computes once and
-  passes as `introduced`. Called without `introduced`, it runs the `rev-list` walk itself over
-  `accepted`. The gap is `commit_range_superseded_history:<commit>`; it joins the range's policy
-  and trust gaps rather than replacing them. It runs at the start of `_admitted_range`, before
-  the repaired-history shortcut, so it covers the merge continue, the push hook, publication and
-  the commit-ranges gate alike.
+  history), and asks whether any is an ancestor of the proposed commit. That probe is `ancestry`
+  in `git.py`, which tells a reachable commit (exit 0), a non-ancestor (exit 1) and an unanswered
+  probe (any other exit) apart; `is_ancestor` is the boolean view of it for existing callers. An
+  unanswered probe keeps the repair suspected. Only when one is does it validate the repair
+  through `completed_signature_repair`, then intersect every mapping key with the range's own
+  `_introduced_commit_revisions` walk (`integration_baseline`, the repaired old baseline,
+  `release_exclusion`, `accepted_history`), which `_admitted_range` computes once and passes as
+  `introduced`; the helper has no walk of its own, so a failed walk cannot read as an empty
+  answer. The gap is `commit_range_superseded_history:<commit>`; it joins the range's policy and
+  trust gaps rather than replacing them, and when the range walk and the policy compile both fail
+  the block names both diagnostics. It runs at the start of `_admitted_range`, before the
+  repaired-history shortcut, so it covers the merge continue, the push hook, publication and the
+  commit-ranges gate alike.
 - **Only newly introduced superseded objects are refused.** A peer that still advertises a
   mapped old object as its baseline already holds that object: the accepted spec lets the
   verified replacement tip own forward validation while the peer's old OID stays the CAS
@@ -63,14 +67,14 @@ to how accepted-content publication is admitted.
   key, including superseded descendants whose corrected ancestor sits in an accepted prefix.
 - **Cost stays where repairs are, and one walk answers every key.** A repository without a
   signature-repair attestation reads the attestation set and returns; a repository with one
-  pays `is_ancestor` per corrected commit per check, the range's one
+  pays `ancestry` per corrected commit per check, the range's one
   `_introduced_commit_revisions` walk (shared with the superseded check, not repeated), and
-  `completed_signature_repair` only when a corrected commit is in the proposed ancestry. The
-  mapping keys meet the walk's set by membership, so the per-key, per-prefix `merge-base`
-  launches of the first draft are gone. A failed walk blocks the range with
-  `commit_range_unreadable` before either the superseded check or the repaired-history shortcut
-  can pass; a standalone `superseded_history_gaps` call without `introduced` names no gaps on a
-  failed walk.
+  `completed_signature_repair` only when a corrected commit is in the proposed ancestry or the
+  probe cannot answer. The mapping keys meet the walk's set by membership, so the per-key,
+  per-prefix `merge-base` launches of the first draft are gone. A failed walk blocks the range
+  with `commit_range_unreadable` before either the superseded check or the repaired-history
+  shortcut can pass, and it is reported beside a policy compile failure when both occur;
+  `superseded_history_gaps` takes the range's `introduced` set and runs no walk of its own.
 - **No spec delta.** The rule restores the existing repair and commit-range contracts; the
   Change sets `skip_specs`.
 

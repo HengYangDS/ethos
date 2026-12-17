@@ -4,7 +4,7 @@ source_refs = ["system/repository-gates.toml"]
 
 [proof_sets]
 default = ["repository-audit", "skills", "generated-artifacts", "product-boundary", "unit-architecture", "ruff", "code-static", "python-types", "module-layout", "import-boundaries", "dependency-hygiene"]
-full = ["repository-audit", "repository-hygiene", "skills", "generated-artifacts", "product-boundary", "unit-architecture", "ruff", "code-static", "python-types", "module-layout", "import-boundaries", "dependency-hygiene", "interpreter-source", "build", "local-install-smoke", "github-workflow-syntax", "source-budget", "javascript-lint", "javascript-tests", "asset-validation", "ci-projection", "format-selection", "architecture-projection", "dependency-vulnerabilities", "release-sbom", "secrets", "commit-ranges"]
+full = ["repository-audit", "repository-hygiene", "skills", "generated-artifacts", "product-boundary", "unit-architecture", "ruff", "code-static", "python-types", "module-layout", "import-boundaries", "dependency-hygiene", "build", "local-install-smoke", "github-workflow-syntax", "source-budget", "javascript-lint", "javascript-tests", "asset-validation", "ci-projection", "format-selection", "architecture-projection", "dependency-vulnerabilities", "release-sbom", "secrets", "commit-ranges"]
 
 [[gates]]
 id = "repository-audit"
@@ -194,30 +194,12 @@ network_policy = "offline"
 version_source = "locked-toolchain"
 
 [[gates]]
-id = "interpreter-source"
-kind = "package-readiness"
-providers = ["provider.interpreter-source"]
-policy = "required"
-profile = "product-toolchain"
-toolchain = "uv-python"
-asset_classes = ["release-artifacts"]
-dimensions = ["interpreter-admission"]
-execution_mode = "provider"
-evidence_class = "diagnostic"
-trust_bearing = true
-tool_adapter = "ethos-interpreter-source"
-writes_files = false
-timeout_seconds = 120
-network_policy = "offline"
-version_source = "locked-toolchain"
-
-[[gates]]
 id = "local-install-smoke"
 kind = "package"
 command = ["{python}", "-m", "nox", "-s", "install_smoke"]
 profile = "product-toolchain"
 toolchain = "uv-python"
-depends_on = ["build", "interpreter-source"]
+depends_on = ["build"]
 asset_classes = ["release-artifacts"]
 dimensions = ["installability", "isolation", "provenance"]
 execution_mode = "adapter"

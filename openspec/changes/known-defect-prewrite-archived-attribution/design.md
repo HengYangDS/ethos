@@ -34,21 +34,25 @@ the entry), and any gate, test or shipped file reading `defects/`.
 - **The entry reports the peer's run as theirs.** Neither filmkit reproduction was repeated here;
   what this session read is the source on head `4f99bfbfb`, including the gap suppression in
   `governance.py:283-296`, which the report did not name.
-- **The regression test takes the defect's real shape and is a strict expected failure.** It
-  gives the resolution a passing official report with no gaps, the four active Changes in the
-  official list, and `attested_archive_transition` stubbed to return the archived
-  `keep-github-alone` Change with its `authorized_paths`. The test asserts that the stub is
-  consulted, the ambiguity gap naming the four peers is in `required_gaps`, the resolution is
-  `block` with no commitment attributed, the user decision is required, `openspec list --json` is
-  the next action, and `scope_report(paths)["verdict"]` equals the resolution's verdict. On the
-  current head it fails with `verdict="pass"` and commitment `change:keep-github-alone` beside a
-  scope report of `block` / `archive_attested`, so it is marked `xfail(strict=True)`; the repair
-  Change makes it pass and removes the marker.
+- **The regression cases take the defect's real shape and the boundary shape alike.** Three cases
+  share the four active Changes, the ambiguity gap naming them and two changed paths. A blocking
+  official report that already carries the gap resolves to `block` with exactly that gap, no
+  commitment, `openspec list --json` as the next action, the user decision required and a
+  `not_available` scope report carrying the same gap; that case is enforced on every run. A
+  passing official report with the four Changes in the official list and
+  `attested_archive_transition` stubbed to the archived `keep-github-alone` Change reaches the
+  archived branch, and an unmarked case asserts the stub is consulted, so the precondition is
+  enforced apart from the defect's outcome. The same passing-report shape must resolve to
+  `block` with exactly the ambiguity gap named, no commitment, the user decision required and a
+  `not_available` scope report carrying the same gap and the resolution's verdict; that case is
+  marked `xfail(strict=True, raises=AssertionError)`, because on the current head it gets
+  `verdict="pass"` with commitment `change:keep-github-alone` beside a scope report of `block` /
+  `archive_attested`. The repair Change makes it pass and removes the marker.
 - **No spec delta.** No requirement or shipped behavior changes, and the Change sets `skip_specs`.
 
 ## Risks / Trade-offs
 
-- The test fails by design while the defect is open, and the suite counts it as skipped. If the
-  repair stops consulting `attested_archive_transition` for this shape (for example by raising
-  the ambiguity in `governance.py` before resolution sees a passing report), the case still
-  fails and its assertion list is revisited with the repair's own test.
+- The outcome case fails by design while the defect is open, and the suite counts it as skipped;
+  `raises=AssertionError` keeps setup and product errors as failures. If the repair stops
+  consulting `attested_archive_transition` for the passing-report shape, the unmarked precondition
+  case fails with it, and the outcome assertions are revisited with the repair's own test.

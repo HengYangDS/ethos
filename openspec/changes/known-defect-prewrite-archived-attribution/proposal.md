@@ -16,17 +16,19 @@ ambiguous official surface with an archived transition.
   `prewrite-archived-attribution-shadows-ambiguous-intent`. It carries the peer's report and raw
   fields, the mechanism read in the source on the lane head, the two layers of the defect
   (attribution, and the verdict disagreeing with its own material scope), and what is unproved.
-- One regression test is added to `tests/unit/admission/current/test_resolution.py`: an official
-  report that passes with four active Changes listed, with an archived transition stubbed at
-  HEAD, must resolve to block with the ambiguity gap named and no commitment attributed, and its
-  scope report must agree with its verdict. It is marked `xfail(strict=True)` while the defect is
-  open; the repair Change makes it pass and removes the marker.
+- Three regression cases are added to `tests/unit/admission/current/test_resolution.py` around
+  the ambiguity gap naming four active Changes. A blocking official report keeps that gap on
+  every run; a passing official report with the four Changes listed consults the stubbed
+  archived transition, asserted by an unmarked case; and the same passing-report shape must
+  resolve to block with the ambiguity gap named and no commitment attributed, its scope report
+  agreeing with its verdict. The last is `xfail(strict=True, raises=AssertionError)` while the
+  defect is open; the repair Change makes it pass and removes the marker.
 - Its `since` is `v0.2.0-alpha.5`: the lines that open the archived branch, force its verdict and
   drop the selection gap came by `f3cbb8aff`, `8fddc8fe6`, `b77aa413f`, `c465a6a9b`, `818bbded0`,
   `33dfbcf33` and `238a44fe8`, and `git tag --contains` on each begins at that tag.
 - One line is added to `CHANGELOG.md` under Unreleased, Changed.
 
-Not breaking: no command, gate or shipped behavior changes; the suite counts the new expected
+Not breaking: no command, gate or shipped behavior changes; the suite counts the one expected
 failure as skipped until the repair Change lands.
 
 Out of scope: the repair. Whether the trigger order at `resolution.py:360-365`, the ambiguity

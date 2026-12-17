@@ -449,23 +449,24 @@ def test_current_resolution_keeps_incomplete_or_invalid_artifact_authority_bound
         assert resolution.next_action == f"openspec {expected} --change example --json"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="open defect prewrite-archived-attribution-shadows-ambiguous-intent: an archived "
-    "transition replaces live ambiguity; the repair Change removes this marker",
+AMBIGUOUS_PEERS = (
+    "decide-before-heavy-work",
+    "ethos-github-pin",
+    "faster-films-less-by-hand",
+    "let-narration-converge",
 )
-def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
-    monkeypatch, tmp_path
-) -> None:
-    """A passing report over an archived transition still names live ambiguity and agrees."""
-    peers = (
-        "decide-before-heavy-work",
-        "ethos-github-pin",
-        "faster-films-less-by-hand",
-        "let-narration-converge",
-    )
-    gap = f"openspec_active_change_ambiguous:{','.join(peers)}"
-    paths = ("src/example.py", "CHANGELOG.md")
+AMBIGUITY_GAP = f"openspec_active_change_ambiguous:{','.join(AMBIGUOUS_PEERS)}"
+AMBIGUITY_PATHS = ("src/example.py", "CHANGELOG.md")
+
+
+def _ambiguity_report(*, verdict: str) -> dict[str, object]:
+    gaps = (AMBIGUITY_GAP,) if verdict == "block" else ()
+    report = official_report(gaps=gaps) | {"verdict": verdict}
+    report["commands"]["list"]["json"] = {"changes": [{"name": name} for name in AMBIGUOUS_PEERS]}
+    return report
+
+
+def _archived_transition(monkeypatch) -> Mock:
     archive = Mock(
         return_value=(
             commitment_fixture(id="change:keep-github-alone"),
@@ -477,16 +478,61 @@ def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
         )
     )
     monkeypatch.setattr(resolution_adapter, "attested_archive_transition", archive)
-    report = official_report() | {"verdict": "pass"}
-    report["commands"]["list"]["json"] = {"changes": [{"name": name} for name in peers]}
+    return archive
 
-    resolution = resolve_report(monkeypatch, report, root=tmp_path, paths=paths)
 
-    assert archive.called
+def test_ambiguity_gap_blocks_and_names_the_ambiguity(monkeypatch, tmp_path) -> None:
+    """A blocking official report that names the ambiguity keeps that gap and its scope."""
+    resolution = resolve_report(
+        monkeypatch, _ambiguity_report(verdict="block"), root=tmp_path, paths=AMBIGUITY_PATHS
+    )
+
     assert resolution.verdict == "block"
     assert resolution.commitment is None
-    assert gap in resolution.required_gaps
+    assert resolution.required_gaps == (AMBIGUITY_GAP,)
     assert resolution.next_action == "openspec list --json"
     assert resolution.user_decision_required is True
-    scope = resolution.scope_report(paths)
+    scope = resolution.scope_report(AMBIGUITY_PATHS)
+    assert scope["verdict"] == "block"
+    assert scope["state"] == "not_available"
+    assert scope["required_gaps"] == [AMBIGUITY_GAP]
+
+
+def test_passing_report_with_listed_ambiguity_consults_the_archived_transition(
+    monkeypatch, tmp_path
+) -> None:
+    """The passing-report shape reaches the archived branch the expected failure relies on."""
+    archive = _archived_transition(monkeypatch)
+
+    resolve_report(
+        monkeypatch, _ambiguity_report(verdict="pass"), root=tmp_path, paths=AMBIGUITY_PATHS
+    )
+
+    assert archive.called
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="open defect prewrite-archived-attribution-shadows-ambiguous-intent: an archived "
+    "transition replaces live ambiguity; the repair Change removes this marker",
+)
+def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
+    monkeypatch, tmp_path
+) -> None:
+    """Live ambiguity outranks the archived transition and the verdict matches its scope."""
+    _archived_transition(monkeypatch)
+
+    resolution = resolve_report(
+        monkeypatch, _ambiguity_report(verdict="pass"), root=tmp_path, paths=AMBIGUITY_PATHS
+    )
+
+    assert resolution.verdict == "block"
+    assert resolution.commitment is None
+    assert resolution.required_gaps == (AMBIGUITY_GAP,)
+    assert resolution.next_action == "openspec list --json"
+    assert resolution.user_decision_required is True
+    scope = resolution.scope_report(AMBIGUITY_PATHS)
     assert scope["verdict"] == resolution.verdict
+    assert scope["state"] == "not_available"
+    assert scope["required_gaps"] == [AMBIGUITY_GAP]

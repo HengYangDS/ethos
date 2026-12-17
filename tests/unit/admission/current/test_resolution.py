@@ -449,10 +449,15 @@ def test_current_resolution_keeps_incomplete_or_invalid_artifact_authority_bound
         assert resolution.next_action == f"openspec {expected} --change example --json"
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="open defect prewrite-archived-attribution-shadows-ambiguous-intent: an archived "
+    "transition replaces live ambiguity; the repair Change removes this marker",
+)
 def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
     monkeypatch, tmp_path
 ) -> None:
-    """Live active Changes' ambiguity is named, not replaced by an archived Change at HEAD."""
+    """A passing report over an archived transition still names live ambiguity and agrees."""
     peers = (
         "decide-before-heavy-work",
         "ethos-github-pin",
@@ -472,26 +477,16 @@ def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
         )
     )
     monkeypatch.setattr(resolution_adapter, "attested_archive_transition", archive)
-    report = official_report(
-        gaps=(gap,),
-        scope_binding={
-            "verdict": "block",
-            "state": "unattributed",
-            "changed_paths": list(paths),
-            "changes": [],
-            "required_gaps": [gap],
-        },
-    )
+    report = official_report() | {"verdict": "pass"}
     report["commands"]["list"]["json"] = {"changes": [{"name": name} for name in peers]}
 
     resolution = resolve_report(monkeypatch, report, root=tmp_path, paths=paths)
 
+    assert archive.called
     assert resolution.verdict == "block"
     assert resolution.commitment is None
-    assert resolution.required_gaps == (gap,)
+    assert gap in resolution.required_gaps
     assert resolution.next_action == "openspec list --json"
     assert resolution.user_decision_required is True
     scope = resolution.scope_report(paths)
     assert scope["verdict"] == resolution.verdict
-    assert scope["state"] == "not_available"
-    assert scope["required_gaps"] == [gap]

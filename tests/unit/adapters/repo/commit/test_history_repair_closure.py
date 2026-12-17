@@ -1,9 +1,11 @@
 """History repair closure: shared corrected objects validate and superseded history is refused."""
 
+import subprocess
+
 import pytest
 
 import ethos.adapters.mutation.accepted.signature as repair
-import ethos.adapters.repo.commit.signature as commit_signature
+import ethos.adapters.repo.git as git_adapter
 from ethos.adapters.repo.commit.history import observe_history_repair_mapping
 from ethos.adapters.repo.commit.history import prepare_history_repair
 from ethos.adapters.repo.commit.history import replacement_payload
@@ -182,7 +184,7 @@ def test_superseded_history_blocks_a_descendant_of_a_corrected_object(tmp_path):
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
     assert f"commit_range_superseded_history:{original}" in gaps
-    assert superseded_history_gaps(repo, repaired, introduced=()) == []
+    assert superseded_history_gaps(repo, repaired, introduced=_introduced(repo, repaired)) == []
     clean = git(
         repo,
         "commit-tree",
@@ -193,7 +195,7 @@ def test_superseded_history_blocks_a_descendant_of_a_corrected_object(tmp_path):
         "-m",
         "fix: forward",
     )
-    assert superseded_history_gaps(repo, clean, introduced=_introduced(repo, clean, repaired)) == []
+    assert superseded_history_gaps(repo, clean, introduced=_introduced(repo, clean)) == []
     admitted = commit_range_admission_report(
         repo,
         target_ref="refs/heads/dev",
@@ -334,8 +336,15 @@ def test_inconclusive_ancestry_probe_keeps_the_repair_suspected(tmp_path, monkey
         "-m",
         "chore: merge old lane into repaired dev",
     )
-    monkeypatch.setattr(commit_signature, "ancestry", lambda *_, **__: None)
     introduced = _introduced(repo, merge, repaired)
+    original_run_git = git_adapter.run_git
+
+    def probe_failed(root, *args, **kwargs):
+        if args[:2] == ("merge-base", "--is-ancestor"):
+            return subprocess.CompletedProcess(args, 2, "", "probe failed")
+        return original_run_git(root, *args, **kwargs)
+
+    monkeypatch.setattr(git_adapter, "run_git", probe_failed)
     assert superseded_history_gaps(repo, merge, introduced=introduced) == [
         f"commit_range_superseded_history:{original}"
     ]

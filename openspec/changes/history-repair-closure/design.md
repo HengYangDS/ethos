@@ -42,8 +42,8 @@ to how accepted-content publication is admitted.
   `coordinates.history.corrections` keys, or `coordinates.old` for an identity repair without
   history), and asks whether any is an ancestor of the proposed commit. Only when one is does it
   validate the repair through `completed_signature_repair`, then report every mapping key that
-  is an ancestor of the proposed commit and not already an ancestor of an accepted prefix
-  (`integration_baseline`, the repaired old baseline, `release_exclusion`, `accepted_history`).
+  one `rev-list proposed ^<accepted prefix>...` walk lists (`integration_baseline`, the repaired
+  old baseline, `release_exclusion`, `accepted_history`).
   The gap is `commit_range_superseded_history:<commit>`. It runs at the start of
   `_admitted_range`, so it covers the merge continue, the push hook, publication and the
   commit-ranges gate alike.
@@ -59,10 +59,13 @@ to how accepted-content publication is admitted.
   any affected object therefore reaches the corrected commit itself. Testing those keys avoids
   scanning the whole history before validating a repair; the report then covers every mapping
   key, including superseded descendants whose corrected ancestor sits in an accepted prefix.
-- **Cost stays where repairs are.** A repository without a signature-repair attestation reads
-  the attestation set and returns; a repository with one pays `is_ancestor` per corrected commit
+- **Cost stays where repairs are, and one walk answers every key.** A repository without a
+  signature-repair attestation reads the attestation set and returns; a repository with one
+  pays `is_ancestor` per corrected commit per check, one `rev-list proposed ^accepted...` walk
   per check, and `completed_signature_repair` only when a corrected commit is in the proposed
-  ancestry.
+  ancestry. The mapping keys meet the walk's set by membership, so the per-key, per-prefix
+  `merge-base` launches of the first draft are gone. A failed walk returns no gaps here; the
+  range's own `_introduced_commit_revisions` walk reports `commit_range_unreadable` instead.
 - **No spec delta.** The rule restores the existing repair and commit-range contracts; the
   Change sets `skip_specs`.
 

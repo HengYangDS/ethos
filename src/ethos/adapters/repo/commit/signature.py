@@ -498,7 +498,7 @@ def superseded_history_gaps(
 ) -> list[str]:
     """Name superseded repair objects the proposed history introduces beyond accepted prefixes."""
     _, attestations = read_attestation_set(root)
-    gaps: set[str] = set()
+    superseded: set[str] = set()
     for record in attestations:
         if record.predicate != RESULT:
             continue
@@ -520,11 +520,19 @@ def superseded_history_gaps(
         completed = completed_signature_repair(root, new=replacement, attestations=attestations)
         mapping = completed.get("mapping") if completed is not None else None
         if isinstance(mapping, Mapping):
-            gaps.update(
-                f"commit_range_superseded_history:{commit}"
-                for commit in mapping
-                if isinstance(commit, str)
-                and is_ancestor(root, commit, proposed_commit)
-                and not any(is_ancestor(root, commit, base) for base in accepted)
-            )
-    return sorted(gaps)
+            superseded.update(commit for commit in mapping if isinstance(commit, str))
+    if not superseded:
+        return []
+    # One walk answers every mapping key at once: reachable from proposed, from no accepted prefix.
+    introduced = run_git(
+        root,
+        "rev-list",
+        proposed_commit,
+        *(f"^{base}" for base in accepted if base),
+        check=False,
+        observation=True,
+    )
+    if introduced.returncode:
+        return []
+    reachable = set(introduced.stdout.splitlines())
+    return sorted(f"commit_range_superseded_history:{commit}" for commit in superseded & reachable)

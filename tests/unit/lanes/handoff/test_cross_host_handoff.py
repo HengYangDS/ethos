@@ -6,9 +6,6 @@ import sqlite3
 import subprocess
 from contextlib import closing
 from contextlib import contextmanager
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +15,7 @@ from pydantic import BaseModel
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.destination_objects as destination_objects
 import ethos.adapters.repo.git_effects as git_effects
+import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import import_cross_host_handoff
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import revoke_cross_host_source
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -26,7 +24,14 @@ from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
+from ethos.contracts.coordination import HolderRef
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
+from tests.support.lifecycle_cases import BINDING
+from tests.support.lifecycle_cases import advance_generation
+from tests.support.lifecycle_cases import expire_lease
+from tests.support.lifecycle_cases import observe_session
+from tests.support.lifecycle_cases import replace_lease
 from tests.support.runtime_scenarios import git_process
 from tests.unit.lanes.handoff.support import export_handoff_fixture
 
@@ -231,15 +236,19 @@ def _assert_source_revoked(
     lease: dict[str, object],
     destination: Path,
 ) -> None:
-    source_holder = "agent:test:case:source"
+    source_holder = SOURCE_HOLDER
     branch = "work/handoff"
     request = _import_request(destination, package, "agent:test:case:target")
+    # The calling test pins the process lineage to BINDING's session, so the import mints from
+    # that lineage and the repeated import re-reads the Lease as the session that minted it.
     imported = import_cross_host_handoff(request)
     assert (imported["verdict"], imported.get("ok")) == ("pass", None)
     assert imported["object_attestation"]["payload"]["body"]["result"]["state"] == "applied"
     assert imported["mutation"]["decision"]["verdict"] == imported["verdict"]
     assert imported["lease"]["lane_ref"] == branch
     assert imported["lease"]["holder_ref"] == "agent:test:case:target"
+    # The destination mints its own generation, so its lease carries the destination's identity.
+    assert imported["lease"]["holder_binding"]["session_id"] == "local_test"
     first_generation = imported["lease"]["generation"]
     assert imported["acknowledgement"]["destination_lease_generation"] == first_generation
     repeated_import = import_cross_host_handoff(request)
@@ -249,11 +258,9 @@ def _assert_source_revoked(
     )
     assert repeated_import["lease"] == imported["lease"]
     database = state_database(destination)
-    expired_at = datetime.now(UTC) - timedelta(seconds=1)
+    # The store's own swap moves the Lease's expiry and its binding row together.
     with closing(sqlite3.connect(database)) as connection, connection:
-        connection.execute(
-            "update leases set expires_at = ? where lane_ref = ?", (expired_at.isoformat(), branch)
-        )
+        expire_lease(connection, branch)
     resumed_import = import_cross_host_handoff(request)
     assert resumed_import["verdict"] == "pass"
     assert resumed_import["lease"]["generation"] == first_generation + 1
@@ -285,10 +292,21 @@ def _assert_source_revoked(
     assert "handoff_source_lease_mismatch" in mismatched["required_gaps"]
 
 
-def test_handoff_source_revoke_rejects_live_generation_drift(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("drift", "actor", "gap"),
+    [
+        ("generation", SOURCE_HOLDER, "lease_generation_stale"),
+        ("holder", "agent:test:case:other", "lease_holder_mismatch:work/handoff"),
+    ],
+)
+def test_handoff_source_revoke_rejects_live_lease_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, drift: str, actor: str, gap: str
 ) -> None:
-    source_holder = "agent:test:case:source"
+    """The preview refuses a live Lease that is not the revoked one, as the apply's swap would.
+
+    A later generation, or the same generation and expiry under another holder, refuses alike.
+    """
+    source_holder = SOURCE_HOLDER
     source, destination, package, _head, lease = export_handoff_fixture(
         tmp_path, monkeypatch, source_holder, "agent:test:case:target", "work/handoff"
     )
@@ -302,16 +320,22 @@ def test_handoff_source_revoke_rejects_live_generation_drift(
     )
     database = state_database(source.worktree)
     with closing(sqlite3.connect(database)) as connection, connection:
-        connection.execute(
-            "update leases set generation = generation + 1 where lane_ref = ?", ("work/handoff",)
-        )
-    monkeypatch.setenv("ETHOS_ACTOR", source_holder)
+        if drift == "generation":
+            advance_generation(connection, "work/handoff")
+        else:
+            replace_lease(
+                connection,
+                "work/handoff",
+                lambda _lease: {"holder_ref": HolderRef.parse(actor), "holder_binding": None},
+            )
+    observe_session(monkeypatch, None)
+    monkeypatch.setenv("ETHOS_ACTOR", actor)
     report = revoke_cross_host_source(
         _revoke_request(source.worktree, package, acknowledgement, source_holder, lease)
     )
 
     assert report["verdict"] == "block"
-    assert report["required_gaps"] == ["lease_generation_stale"]
+    assert report["required_gaps"] == [gap]
     assert observe_lease(database, "work/handoff").state == "valid"
     absent = tmp_path / "absent"
     request = _revoke_request(source.worktree, absent, acknowledgement, source_holder, lease)
@@ -321,7 +345,7 @@ def test_handoff_source_revoke_rejects_live_generation_drift(
 def test_handoff_import_rejects_tampered_source_tree(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source_holder = "agent:test:case:source"
+    source_holder = SOURCE_HOLDER
     target_holder = "agent:test:case:target"
     _source, destination, package, _head, _lease = export_handoff_fixture(
         tmp_path, monkeypatch, source_holder, target_holder, "work/handoff"
@@ -377,7 +401,7 @@ def test_handoff_import_rejects_object_format_mismatch_before_effects(
     monkeypatch.setattr(destination_objects, "run_git", observed_git)
     monkeypatch.setattr(destination_objects, "verified_package_snapshot", package_snapshot)
     monkeypatch.setattr(
-        destination_import,
+        lease_projection,
         "observe_lease",
         lambda _database, subject: LeaseObservation(state="missing", subject=subject),
     )
@@ -398,9 +422,11 @@ def test_handoff_import_rejects_object_format_mismatch_before_effects(
 def test_cross_host_handoff_enforces_authority_compensates_and_revokes_exact_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source_holder = "agent:test:case:source"
+    source_holder = SOURCE_HOLDER
     target_holder = "agent:test:case:target"
     branch = "work/handoff"
+    # The process that exports, imports and revokes is the session this test mints for.
+    observe_session(monkeypatch, BINDING.session_id)
     source, destination, package, head, lease = export_handoff_fixture(
         tmp_path, monkeypatch, source_holder, target_holder, branch
     )
@@ -410,7 +436,7 @@ def test_cross_host_handoff_enforces_authority_compensates_and_revokes_exact_sou
     assert denied["verdict"] == "block"
     assert "ok" not in denied
     assert denied["mutation"]["decision"]["verdict"] == denied["verdict"]
-    assert "handoff_target_actor_mismatch" in denied["required_gaps"]
+    assert f"lease_holder_mismatch:{branch}" in denied["required_gaps"]
 
     expected_worktree = destination.with_name(f"{destination.name}-{branch.replace('/', '-')}")
     object_probe = ["git", "cat-file", "-e", f"{head}^{{commit}}"]

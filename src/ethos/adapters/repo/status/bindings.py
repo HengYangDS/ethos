@@ -333,6 +333,25 @@ def lease_generation(lease: dict[str, object]) -> dict[str, object]:
     }
 
 
+# The states an observation can name while it binds no generation: the projection's unreadable
+# states, whose own admission gap refuses the effect first, and the empty state a caller that has
+# no observation passes. Every other value carries the pair, so a mistyped or future state is
+# refused by `require_lease_generation` instead of losing its compare-and-swap guard quietly.
+_UNOBSERVED_LEASE_STATES = frozenset({"", "unknown", "missing"})
+
+
+def lease_generation_facts(lease: dict[str, object], state: str) -> dict[str, object]:
+    """Return the generation pair the admission compares, or none for a state that names no Lease.
+
+    The pair is the observation a plan carries to its compare-and-swap: `valid` and `expired` are
+    the states an effect is admitted on, and any other state is emitted as it stands so that the
+    admission refuses it with `git_effect_lease_state_invalid` rather than comparing nothing.
+    """
+    if state in _UNOBSERVED_LEASE_STATES:
+        return {}
+    return {"lease_generation": lease_generation(lease), "lease_generation_state": state}
+
+
 def accepted_worktree_root(worktrees: object, default: Path) -> Path:
     """Return the linked accepted checkout required for destructive closeout."""
     return next(

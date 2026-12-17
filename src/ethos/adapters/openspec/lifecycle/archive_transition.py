@@ -19,6 +19,7 @@ from ethos.adapters.repo.git_effect_attestation import declares_transition
 from ethos.adapters.repo.git_effect_attestation import plan_from_attestation
 from ethos.adapters.repo.git_effect_attestation import validate_git_effect_attestation
 from ethos.adapters.repo.worktree_postimage import observe_worktree_postimage
+from ethos.contracts.outcome import refuse
 from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.semantic import Commitment
 from ethos.repository.openspec.identifiers import active_change_root
@@ -82,7 +83,7 @@ def attested_archive_transition(
     selected = [match for match in matches if match.distance == nearest]
     if len(selected) > 1:
         msg = "openspec_archive_attestation_ambiguous"
-        raise ValueError(msg)
+        refuse(msg)
     match = selected[0]
     return match.commitment, match.authority
 
@@ -351,7 +352,7 @@ def _archive_scope(
         or profile.declaration is None
         or profile.declaration.openspec is None
     ):
-        raise ValueError(INVALID_PROFILE_ERROR)
+        refuse(INVALID_PROFILE_ERROR)
     return archive_material_scope(
         paths,
         profile.declaration.openspec.material_paths,

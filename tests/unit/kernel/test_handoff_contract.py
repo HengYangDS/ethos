@@ -11,6 +11,7 @@ import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as dest
 import ethos.adapters.mutation.lane_lifecycle.handoff.package as handoff_package
 import ethos.adapters.repo.content.observation as content_observation
 import ethos.adapters.repo.dirty.change_provenance as change_provenance
+import ethos.adapters.store.state.lease.projection as lease_projection
 from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.contracts.coordination import CrossHostHandoff
 from ethos.contracts.coordination import HolderRef
@@ -149,10 +150,9 @@ def test_handoff_import_rejects_destination_lease_before_git_effects(
     git_calls: list[tuple[str, ...]] = []
 
     monkeypatch.setattr(
-        destination_import,
+        lease_projection,
         "observe_lease",
         lambda _database, subject: LeaseObservation(state=state, subject=subject),
-        raising=False,
     )
     monkeypatch.setattr(
         destination_import, "state_database", lambda _root: tmp_path / "state.sqlite"

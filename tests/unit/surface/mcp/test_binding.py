@@ -9,12 +9,21 @@ import pytest
 from fastmcp import Client
 
 import ethos.adapters.mutation.lane_lifecycle.candidate_projection as candidate_projection
+from ethos.adapters.holder_identity import PROCESS_ABSENT
+from ethos.adapters.holder_identity import PROCESS_READ
+from ethos.adapters.holder_identity import PROCESS_UNREADABLE
+from ethos.adapters.holder_identity import HolderIdentity
+from ethos.adapters.holder_identity import ProcessEntry
+from ethos.adapters.holder_identity import ProcessRead
 from ethos.application.adoption import adopt_repository
+from ethos.application.caller import IDENTITY_UNREADABLE
+from ethos.application.caller import BoundCaller
 from ethos.application.result_projection import with_runtime
 from ethos.surface.mcp.server import create_server
 from tests.support.fixture_signer import fixture_signer_inputs
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import prepared_work_lane
+from tests.support.lifecycle_cases import OBSERVED_STARTED
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
 
 
@@ -52,11 +61,15 @@ def test_bound_tools_reject_spoofing_and_preserve_results(tmp_path, monkeypatch)
                 assert tool.input_schema["additionalProperties"] is False
                 assert not {"root", "actor"} & tool.input_schema.get("properties", {}).keys()
                 assert tool.output_schema["type"] == "object"
+            # A rejected call leaves every file as it was, checked after each call so a write
+            # that a later step removes cannot hide inside the batch.
             for arguments in ({"root": str(tmp_path)}, {"actor": "other"}, {"apply": "true"}):
                 for name in ("adopt", "land", "publish"):
+                    before = sorted(path.relative_to(root).as_posix() for path in root.rglob("*"))
                     result = await client.call_tool(name, arguments, raise_on_error=False)
                     assert result.is_error
-                    assert not (root / ".ethos").exists()
+                    after = sorted(path.relative_to(root).as_posix() for path in root.rglob("*"))
+                    assert after == before
             observed = await client.call_tool("adopt")
             assert observed.structured_content == with_runtime(adopt_repository(root)).to_dict()
             evolution = await client.call_tool(
@@ -75,6 +88,105 @@ def test_bound_tools_reject_spoofing_and_preserve_results(tmp_path, monkeypatch)
                 assert not (root / ".ethos").exists()
 
     asyncio.run(exercise())
+
+
+_ANCHOR_STARTED = OBSERVED_STARTED
+
+
+def _anchor_entry(pid: int, started: str) -> ProcessEntry:
+    """Return the process-table entry the guard reads for a bound session anchor."""
+    return ProcessEntry(pid=pid, parent=1, started=started, name="claude")
+
+
+def _anchor_read(monkeypatch: pytest.MonkeyPatch, read: ProcessRead) -> None:
+    """Answer every anchor read with one result of the platform reader."""
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity._read_process", lambda _pid, **_options: read
+    )
+
+
+def test_bound_tools_reject_a_changed_lineage(tmp_path, monkeypatch):
+    """A server whose session anchor no longer holds its identity refuses to act."""
+    root = init_git_repo(tmp_path / "bound")
+    monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
+    anchor = HolderIdentity("claude", "local_bound", 4242, _ANCHOR_STARTED)
+    monkeypatch.setattr("ethos.application.caller.holder_identity", lambda: anchor)
+    _anchor_read(monkeypatch, ProcessRead(PROCESS_READ, _anchor_entry(4242, _ANCHOR_STARTED)))
+    server = create_server(root)
+    entered: list[str] = []
+
+    @server.tool
+    def probe() -> dict[str, bool]:
+        entered.append("probe")
+        return {"entered": True}
+
+    async def exercise():
+        async with Client(server) as client:
+            assert not (await client.call_tool("status")).is_error
+            _anchor_read(
+                monkeypatch,
+                ProcessRead(PROCESS_READ, _anchor_entry(4242, "Fri Dec 11 21:00:00 2026")),
+            )
+            rejected = await client.call_tool("adopt", raise_on_error=False)
+            assert rejected.is_error
+            assert "identity changed" in str(rejected.content)
+            # A changed anchor is repaired by a restart, so the refusal says so.
+            assert "restart" in str(rejected.content)
+            refused_probe = await client.call_tool("probe", raise_on_error=False)
+            assert refused_probe.is_error
+            assert entered == []
+
+    asyncio.run(exercise())
+
+
+def test_bound_tools_name_an_unreadable_anchor_without_prescribing_a_restart(tmp_path, monkeypatch):
+    """A read that failed refuses the call and says a restart does not change the read."""
+    root = init_git_repo(tmp_path / "bound")
+    monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
+    anchor = HolderIdentity("claude", "local_bound", 4242, _ANCHOR_STARTED)
+    monkeypatch.setattr("ethos.application.caller.holder_identity", lambda: anchor)
+    _anchor_read(monkeypatch, ProcessRead(PROCESS_UNREADABLE))
+    server = create_server(root)
+
+    async def exercise():
+        async with Client(server) as client:
+            rejected = await client.call_tool("adopt", raise_on_error=False)
+            assert rejected.is_error
+            assert "identity unreadable" in str(rejected.content)
+            assert "restart does not change" in str(rejected.content)
+            # A refusal is answered before dispatch, so it creates nothing either.
+            assert not (root / ".ethos").exists()
+
+    asyncio.run(exercise())
+
+
+def test_bound_tools_name_a_dead_anchor_with_the_restart_that_repairs_it(tmp_path, monkeypatch):
+    """A session whose anchor process exited is a changed anchor, which a restart repairs."""
+    root = init_git_repo(tmp_path / "bound")
+    monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
+    anchor = HolderIdentity("claude", "local_bound", 4242, _ANCHOR_STARTED)
+    monkeypatch.setattr("ethos.application.caller.holder_identity", lambda: anchor)
+    _anchor_read(monkeypatch, ProcessRead(PROCESS_ABSENT))
+    server = create_server(root)
+
+    async def exercise():
+        async with Client(server) as client:
+            rejected = await client.call_tool("adopt", raise_on_error=False)
+            assert rejected.is_error
+            assert "identity changed" in str(rejected.content)
+            assert "restart" in str(rejected.content)
+            assert "does not change" not in str(rejected.content)
+
+    asyncio.run(exercise())
+
+
+def test_a_bound_caller_admits_a_declared_identity_and_refuses_a_failed_read(monkeypatch):
+    """The declared basis passes on its label; a bind whose own read failed never does."""
+    monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
+    assert BoundCaller("bound-actor", HolderIdentity()).mismatch() == ""
+    assert BoundCaller("bound-actor", HolderIdentity(unavailable=True)).mismatch() == (
+        IDENTITY_UNREADABLE
+    )
 
 
 def test_selection_tools_bind_an_explicit_change_for_one_call(tmp_path, monkeypatch):

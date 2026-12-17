@@ -11,6 +11,7 @@ import ethos.adapters.mutation.lane_lifecycle.archive.command as archive
 import ethos.adapters.mutation.lane_lifecycle.archive.compensation as compensation
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.git_effect_attestation import recover_plan
+from ethos.contracts.outcome import refusal
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.governed_repository import git
 from tests.support.openspec_lifecycle import completed_lifecycle
@@ -86,7 +87,7 @@ def test_compensation_refuses_an_inexact_archive(
         "landed": "openspec_archive_landed:fixture-change",
         "head": "expect_head_mismatch",
         "dirty": "work_lane_dirty",
-        "actor": "lease_actor_mismatch",
+        "actor": f"lease_holder_mismatch:{lifecycle.branch}",
     }[fault]
     if fault == "landed":
         candidate = git(lifecycle.candidate, "branch", "--show-current")
@@ -130,6 +131,85 @@ def test_a_published_archive_waits_for_its_proposal_retirement(
     assert (_compensate(lifecycle, archived)["state"], lifecycle.head) == ("compensated", source)
 
 
+def test_a_registered_refusal_raised_as_type_error_is_reported_not_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`commit_policy_invalid:must_be_table` arrives as `TypeError`; it is still a refusal."""
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    head = lifecycle.head
+    monkeypatch.setattr(
+        archive,
+        "load_commit_policy",
+        Mock(side_effect=TypeError("commit_policy_invalid:must_be_table")),
+    )
+
+    report = archive.archive_change(
+        root=lifecycle.worktree, change="fixture-change", expect_head=head
+    )
+
+    assert report["required_gaps"] == ["commit_policy_invalid:must_be_table"]
+    assert (report["state"], report["effect_state"]) == ("repair_required", "zero_effect")
+    assert lifecycle.head == head
+
+
+def test_an_unregistered_type_error_escapes_as_the_defect_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    monkeypatch.setattr(archive, "load_commit_policy", Mock(side_effect=TypeError("boom")))
+
+    with pytest.raises(TypeError, match="boom"):
+        archive.archive_change(
+            root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
+        )
+
+
+def test_a_type_error_whose_prose_starts_with_a_family_prefix_is_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signature error names a registered prefix but is not a code; it must escape."""
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    message = "openspec_base_command() takes 0 positional arguments but 1 was given"
+    monkeypatch.setattr(archive, "load_commit_policy", Mock(side_effect=TypeError(message)))
+
+    with pytest.raises(TypeError, match="positional arguments"):
+        archive.archive_change(
+            root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
+        )
+
+
+def test_an_unregistered_value_error_escapes_as_the_defect_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A `ValueError("<prose>")` is a defect, not a refusal; it must not become a report."""
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    message = "fatal: Unable to create '.git/index.lock': File exists."
+    monkeypatch.setattr(archive, "load_commit_policy", Mock(side_effect=ValueError(message)))
+
+    with pytest.raises(ValueError, match=r"index\.lock"):
+        archive.archive_change(
+            root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
+        )
+
+
+def test_a_git_effect_refusal_still_reports_its_registered_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`git_effects` raises a registered refusal; the archive reports its code, never raises it."""
+    lifecycle = completed_lifecycle(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        archive,
+        "load_commit_policy",
+        Mock(side_effect=refusal("git_effect_compensation_failed")),
+    )
+
+    report = archive.archive_change(
+        root=lifecycle.worktree, change="fixture-change", expect_head=lifecycle.head
+    )
+
+    assert report["required_gaps"] == ["git_effect_compensation_failed"]
+
+
 def test_an_interrupted_compensation_finishes_its_restore(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -142,6 +222,8 @@ def test_an_interrupted_compensation_finishes_its_restore(
         )
         stopped = _compensate(lifecycle, archived)
     assert (stopped["state"], stopped["effect_state"]) == ("repair_required", "committed")
+    # An operating-system failure is named under its registered code, not by its message.
+    assert stopped["required_gaps"] == ["archive_operation_io_failed"]
     assert stopped["next_action"] == (
         f"ethos lane archive-change --change fixture-change --expect-head {archived} "
         "--compensate --apply --json"

@@ -13,6 +13,7 @@ from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import import_cross
 from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import revoke_cross_host_source
 from ethos.adapters.mutation.lane_lifecycle.lease.acquisition import reacquire_lease
 from ethos.adapters.mutation.lane_lifecycle.lease.operation import execute_lease_operation
+from ethos.adapters.mutation.lane_lifecycle.lease.rebind import execute_lease_rebind
 from ethos.adapters.mutation.lane_lifecycle.lease.takeover import execute_lease_takeover
 from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import repository_root
@@ -29,10 +30,13 @@ from ethos.contracts.operations.handoff import ImportRequest
 from ethos.contracts.operations.handoff import RevokeSourceRequest
 from ethos.contracts.operations.handoff import TransferRequest
 from ethos.contracts.operations.lease import ReacquireRequest
+from ethos.contracts.operations.lease import RebindRequest
 from ethos.contracts.operations.lease import RenewRequest
 from ethos.contracts.operations.lease import ResumeRequest
 from ethos.contracts.operations.lease import TakeoverRequest
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.semantic import Attestation
+from ethos.contracts.semantic import parse_refusals
 from ethos.normalization.coercion import integer
 from ethos.normalization.coercion import object_sequence
 from ethos.result import EthosResult
@@ -52,15 +56,20 @@ def lease_result(
     lease = held if isinstance(held, dict) else {}
     summary = {"branch": report["branch"], "generation": integer(lease.get("generation"))}
     summary |= {name: str(lease.get(name) or "") for name in ("holder_ref", "expires_at")}
-    diagnostics = object_sequence(report.get("diagnostics"))
     passed = "ethos lane status --json" if report["verdict"] == "pass" else ""
     return lane_result(
         command,
         report | {"next_action": passed if next_action is None else next_action},
         summary=summary,
-        diagnostics=tuple(item for item in diagnostics if isinstance(item, dict)),
+        diagnostics=_diagnostics(report),
         data=report,
     )
+
+
+def _diagnostics(report: dict[str, object]) -> tuple[dict[str, object], ...]:
+    """The report's diagnostics a result carries: each one that is a mapping."""
+    items = object_sequence(report.get("diagnostics"))
+    return tuple(item for item in items if isinstance(item, dict))
 
 
 def current_lease_coordinates(root: Path) -> dict[str, object]:
@@ -71,7 +80,9 @@ def current_lease_coordinates(root: Path) -> dict[str, object]:
     return {"branch": branch, **{name: lease[name] for name in _COORDINATES if name != "branch"}}
 
 
-def _coordinates(root: Path, request: RenewRequest | ResumeRequest) -> dict[str, object]:
+def _coordinates(
+    root: Path, request: RenewRequest | ResumeRequest | RebindRequest
+) -> dict[str, object]:
     """Return the request's coordinates; a preview reads those it omits from the current Lease."""
     given = request.model_dump(include=set(_COORDINATES))
     read = None in given.values() and not request.apply
@@ -79,11 +90,14 @@ def _coordinates(root: Path, request: RenewRequest | ResumeRequest) -> dict[str,
     return {name: current[name] if value is None else value for name, value in given.items()}
 
 
-def _current_lease(command: str, root: Path, request: RenewRequest | ResumeRequest) -> EthosResult:
+def _current_lease(
+    command: str, root: Path, request: RenewRequest | ResumeRequest | RebindRequest
+) -> EthosResult:
     """Run one Lease operation on all four coordinates, refusing an apply that omits any.
 
     A preview without a Lease generation refuses as missing, and a passing preview names the
-    exact request that applies it.
+    exact request that applies it. A rebind runs through its own owner, which records the
+    caller's binding only under the holder's authorization, so its apply names `--authorize`.
     """
     given = _coordinates(root, request)
     branch, unset = given["branch"] or "", None in given.values()
@@ -91,15 +105,28 @@ def _current_lease(command: str, root: Path, request: RenewRequest | ResumeReque
         gap = "lease_coordinates_required" if unset else f"work_lane_lease_missing:{branch}"
         refusal = {"verdict": "block", "state": "blocked", "branch": branch, "lease": {}}
         return lease_result(command, refusal | {"required_gaps": [gap]})
-    fields = request.model_dump(exclude=set(_COORDINATES))
+    fields = request.model_dump(exclude={*_COORDINATES, "authorize"})
     operation = LeaseOperationRequest(operation=command.rpartition(" ")[2], **fields, **given)
-    report = execute_lease_operation(root=root, request=operation)
+    if isinstance(request, RebindRequest):
+        report = execute_lease_rebind(root=root, request=operation, authorize=request.authorize)
+        authorization = ["--authorize"]
+    else:
+        report = execute_lease_operation(root=root, request=operation)
+        authorization = []
     if request.apply or report["verdict"] != "pass":
         return lease_result(command, report)
+    if report.get("state") == "already_bound":
+        # The generation already names this caller's session, so an authorized apply would write
+        # nothing: the next action is the lane's status, as it is for every passing transition.
+        return lease_result(command, report)
+    if isinstance(request, RebindRequest):
+        # Recording the caller's binding is the holder's decision, so a passing preview asks for
+        # it before the exact authorized apply it names is run.
+        report = report | {"user_decision_required": True}
     flags = [
         part for name in _COORDINATES for part in (f"--{name.replace('_', '-')}", str(given[name]))
     ]
-    argv = ["ethos", *command.split(), *flags, "--root", root.as_posix(), "--apply"]
+    argv = ["ethos", *command.split(), *flags, *authorization, "--root", root.as_posix(), "--apply"]
     return lease_result(command, report, next_action=shlex.join(argv))
 
 
@@ -122,15 +149,80 @@ def reacquire_lane_lease(root: Path, request: ReacquireRequest) -> EthosResult:
     report = reacquire_lease(root=root, expect_head=request.expect_head or "", **fields)
     decision = not request.apply and report["verdict"] == "pass"
     return lane_result(
-        "lane lease reacquire", report | {"user_decision_required": decision}, data=report
+        "lane lease reacquire",
+        report | {"user_decision_required": decision},
+        diagnostics=_diagnostics(report),
+        data=report,
     )
+
+
+def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
+    """Record the caller's binding on one unbound generation; an already-bound one is a no-op."""
+    return _current_lease("lane lease rebind", root, request)
+
+
+def parse_cause(error: ValueError) -> str:
+    """Name a parse refusal by its registered code, by its first shape error, or by its class.
+
+    A semantic refusal states its code as its whole message, and that code is what the reader
+    acts on; the set of those codes is `contracts.semantic`'s, so this reader keeps no copy. A
+    validator's own code reaches a pydantic error wrapped as `Value error, <code>` and is read
+    back out of the message. A shape error names its position; an extra key is the one position
+    that holds an input key, so it is reported without one.
+    """
+    read = getattr(error, "errors", None)
+    found = read() if callable(read) else []
+    if not found:
+        message = str(error).strip()
+        return message if message in parse_refusals() else type(error).__name__
+    first = found[0]
+    kind = _semantic_code(str(first.get("msg") or "")) or str(
+        first.get("type") or type(error).__name__
+    )
+    location = ".".join(str(part) for part in (first.get("loc") or ()))
+    return kind + (f" at {location}" if location and kind != "extra_forbidden" else "")
+
+
+def _semantic_code(message: str) -> str:
+    """Return the registered code a validator's refusal carries, or none."""
+    named = message.removeprefix("Value error, ").strip()
+    return named if named in parse_refusals() else ""
 
 
 def take_over_lease(root: Path, request: TakeoverRequest) -> EthosResult:
     """Apply one accepted exact-CAS Lease takeover under the Attestation that authorizes it."""
-    authorization = Attestation.model_validate_json(
-        request.authorization.read_text(encoding="utf-8")
-    )
+    try:
+        authorization = Attestation.model_validate_json(
+            request.authorization.read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError) as error:
+        # A path this caller cannot read or parse is a refusal, not an exception at the command
+        # boundary: the gap names the authorization, and the diagnostic says which kind it is. An
+        # OS error's own message holds the path, which no result prints; its errno names it, and a
+        # validation error is named by its first type and location, never by the input it echoes.
+        # The exception's own class is kept beside that, so the caller sees which failure it was.
+        unreadable = isinstance(error, OSError)
+        if unreadable:
+            cause = os_error_gap("lease_takeover_authorization_unaccepted", error)
+        else:
+            cause = parse_cause(error)
+        refusal = {
+            "verdict": "block",
+            "state": "blocked",
+            "branch": str(request.branch or ""),
+            "lease": {},
+            "required_gaps": ["lease_takeover_authorization_unaccepted"],
+            "diagnostics": [
+                {
+                    "kind": "authorization_unreadable"
+                    if unreadable
+                    else "authorization_unparsable",
+                    "message": cause,
+                    "error": type(error).__name__,
+                }
+            ],
+        }
+        return lease_result("lane lease takeover", refusal)
     fields = request.model_dump(exclude={"authorization"})
     takeover = LeaseTakeoverRequest(authorization=authorization, **fields)
     return lease_result("lane lease takeover", execute_lease_takeover(root=root, request=takeover))

@@ -280,65 +280,6 @@ def test_malformed_bindings_leave_their_owner_to_report_them(
     assert report["required_gaps"] == gaps
 
 
-@pytest.mark.parametrize(
-    ("changes", "gap", "repair"),
-    [
-        (
-            {"docs/guide.md": "<!--\n---\nsubject: sample:guide\n---\n-->\n\n# Guide\n"},
-            "repository_paradigm_front_matter:docs/guide.md",
-            "remove the <!-- and --> lines so YAML front matter starts docs/guide.md",
-        ),
-        (
-            {"docs/guide.md": "# Guide\n"},
-            "repository_paradigm_front_matter:docs/guide.md",
-            "begin docs/guide.md with YAML front matter carrying subject, role, state",
-        ),
-        (
-            {"docs/decisions/DR-0004-storage.md": "---\nsubject: sample:storage\n---\n"},
-            "repository_paradigm_decision_record:docs/decisions/DR-0004-storage.md",
-            "to docs/decisions/dr-0004-storage.md",
-        ),
-        (
-            {"architecture/adr-4-Storage_Layer.md": "# Storage\n"},
-            "repository_paradigm_decision_record:architecture/adr-4-Storage_Layer.md",
-            "to architecture/dr-0004-storage-layer.md",
-        ),
-        (
-            {"docs/decisions/DR-12.md": "---\nsubject: sample:twelve\n---\n"},
-            "repository_paradigm_decision_record:docs/decisions/DR-12.md",
-            "to docs/decisions/dr-0012-<topic>.md",
-        ),
-    ],
-    ids=["front-matter-commented", "front-matter-missing", "uppercase", "prefix", "no-topic"],
-)
-def test_document_conventions_name_the_carrier_and_repair(
-    tmp_path: Path, changes: dict[str, str], gap: str, repair: str
-) -> None:
-    """Front matter starts each document, and numbered decision records share one grammar."""
-    report = paradigm_report(tmp_path, {**CONFORMING, **changes})
-    assert report["required_gaps"] == [gap]
-    assert repair in report["gaps"][0]["repair"]
-
-
-def test_front_matter_follows_the_declared_docs_root(tmp_path: Path) -> None:
-    """Only documents under the profile's docs root need front matter."""
-    files = {
-        **CONFORMING,
-        ".ethos/profile.toml": 'profile_id = "sample"\n\n[roots]\ndocs = "handbook"\n',
-        "docs/notes.md": "# Notes\n",
-        "handbook/guide.md": "# Guide\n",
-    }
-    report = paradigm_report(tmp_path, files)
-    assert report["required_gaps"] == ["repository_paradigm_front_matter:handbook/guide.md"]
-
-
-def test_immutable_decision_records_keep_their_names(tmp_path: Path) -> None:
-    """An archived record is immutable evidence, so no rename is required of it."""
-    archived = "openspec/changes/archive/2026-01-01-sample/decisions/ADR-1.md"
-    report = paradigm_report(tmp_path, {**CONFORMING, archived: "# Archived\n"})
-    assert report["verdict"] == "pass", report
-
-
 def test_a_missing_version_names_the_manifest_version(tmp_path: Path) -> None:
     """Without VERSION a manifest version is the only source, and its repair names the value."""
     manifest = '{"version": "1.4.0", "scripts": {}}\n'

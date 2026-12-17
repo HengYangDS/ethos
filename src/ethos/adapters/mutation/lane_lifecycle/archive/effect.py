@@ -31,8 +31,10 @@ from ethos.adapters.repo.git_effects import compensate_git_worktree
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_effects import restore_git_index
 from ethos.adapters.repo.git_effects import stage_git_worktree
+from ethos.adapters.repo.status.bindings import lease_generation_facts
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import refuse
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.plan import TransitionPlan
@@ -81,7 +83,7 @@ def compile_archive_plan(
 ) -> TransitionPlan:
     if git_stdout(root, "rev-parse", f"{head}^") != previous_head:
         message = "openspec_archive_target_parent_mismatch"
-        raise ValueError(message)
+        refuse(message)
     changed = tuple(
         git_stdout(
             root,
@@ -102,7 +104,13 @@ def compile_archive_plan(
     archive_path = str(scope.get("archive_path") or "") if scope is not None else ""
     if scope is None or scope.get("verdict") != "pass" or not archive_path:
         message = "openspec_archive_target_invalid"
-        raise ValueError(message)
+        refuse(message)
+    # The generation fact is an observation, as lane_retirement/linked_effect.py keeps it. An
+    # archive is a non-deleting update, which the admission admits only on a valid Lease: the
+    # observed state is emitted as it stands, so a state this release does not admit is refused by
+    # the admission instead of losing its compare-and-swap guard quietly.
+    lease_state = str(lease.get("lease_state") or "unknown")
+    generation_facts = lease_generation_facts(lease, lease_state)
     return compile_observed_git_effect(
         root,
         commitment,
@@ -124,6 +132,7 @@ def compile_archive_plan(
         },
         values={
             "archive_path": archive_path,
+            **generation_facts,
             "changed_paths": list(changed),
             "preserved_archive_path": str(scope.get("preserved_archive_path") or ""),
             "command": list(
@@ -163,7 +172,7 @@ def commit_archive_postimage(
     """Commit one observed post-image and execute its exact Git effect."""
     if commitment is None:
         message = f"commitment_invalid:{change}"
-        raise ValueError(message)
+        refuse(message)
     changed = tuple(str(path) for path in scope["changed_paths"])
     original_index_tree = git_stdout(root, "write-tree")
     projection_restore: dict[str, tuple[bytes, bytes]] = {}
@@ -338,12 +347,12 @@ def _complete_projection_postimage(root: Path, head: str, change: str) -> str:
         or completed.scope.get("pending_projection_paths")
     ):
         message = "archive_projection_completion_invalid"
-        raise ValueError(message)
+        refuse(message)
     stage_git_worktree(root, previous=head)
     tree = git_stdout(root, "write-tree")
     if tree != completed.scope["tree"]:
         message = "openspec_archive_delta_changed"
-        raise ValueError(message)
+        refuse(message)
     return tree
 
 
@@ -357,7 +366,7 @@ def _restore_projection_postimage(
         current = path.read_bytes()
         if current not in {before, after}:
             message = f"archive_projection_compensation_conflict:{relative}"
-            raise ValueError(message)
+            refuse(message)
         if current != before:
             path.write_bytes(before)
 
@@ -380,12 +389,12 @@ def complete_archive(
         or plan.policy.get("change") != change
     ):
         message = "openspec_archive_plan_mismatch"
-        raise ValueError(message)
+        refuse(message)
     archive_path = str(facts.get("archive_path") or "")
     changed = tuple(str(path) for path in facts.get("changed_paths", ()))
     if not archive_path or not changed:
         message = "openspec_archive_plan_facts_invalid"
-        raise ValueError(message)
+        refuse(message)
     current_lease = leases_by_branch(root).get(branch, {})
     recovering = current_tracked_head(root) == head
     validated = (

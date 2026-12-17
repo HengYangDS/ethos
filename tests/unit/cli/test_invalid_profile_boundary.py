@@ -2,8 +2,10 @@
 
 import json
 import platform
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,7 @@ from typing import cast
 import pytest
 
 import ethos.adapters.repo.runtime.authority as runtime_authority
+import ethos.adapters.store.state.schema as state_schema
 import ethos.application.result_projection as result_projection
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.git import GIT_PROCESS_TIMED_OUT
@@ -283,6 +286,7 @@ def test_version_source_movement_is_reported_with_its_actual_root(
 def test_public_boundary_normalizes_contract_failures_without_traceback(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
     phase: str,
     error: Exception,
 ) -> None:
@@ -291,7 +295,10 @@ def test_public_boundary_normalizes_contract_failures_without_traceback(
 
     target = {"registration": "catalog.register", "dispatch": "application.dispatch_arguments"}
     monkeypatch.setattr(f"ethos.surface.cli.{target[phase]}", fail)
-    payload = _invoke(monkeypatch, capsys, "status", "--json")
+    # The root names one store wherever the case runs, not the caller's directory; state is read
+    # from the repository's git directory, so the root is a repository.
+    root, _candidate = init_repo_with_candidate(tmp_path)
+    payload = _invoke(monkeypatch, capsys, "status", "--root", str(root), "--json")
     assert (payload["verdict"], payload["state"], payload["continuation"]) == (
         "block",
         "gapped",
@@ -303,6 +310,56 @@ def test_public_boundary_normalizes_contract_failures_without_traceback(
         assert schema["expected_state"] == "current"
         assert schema["observed_state"] in {"absent", "current", "legacy", "incompatible"}
         assert payload["next_action"].startswith("ethos hook install --root ")
+
+
+def _state_store(root: Path, *, binding: str) -> None:
+    """Write a canonical Lease relation, then leave its binding table in the shape named."""
+    database = state_schema.state_database(root)
+    database.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("begin immediate")
+        state_schema.initialize_state_connection(connection)
+        connection.execute("drop table lease_bindings")
+        if binding != "absent":
+            connection.execute("create table lease_bindings (lane_ref text primary key)")
+        connection.commit()
+
+
+def test_a_binding_table_of_another_shape_names_the_reset_that_rebuilds_it(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A current Lease relation beside a foreign binding table is refused, and the reset is named.
+
+    The refusal comes from the store this test shaped, through `hook install`, so both the gap
+    code and the advice are asserted against the transition that produces them, not against a
+    failure injected at an internal seam.
+    """
+    root, _candidate = init_repo_with_candidate(tmp_path)
+    _state_store(root, binding="foreign")
+    payload = _invoke(monkeypatch, capsys, "hook", "install", "--root", str(root), "--json")
+    assert payload["required_gaps"] == ["state_schema_binding_table_incompatible"]
+    assert payload["data"]["state_schema"]["binding_state"] == "unreadable"
+    assert payload["next_action"].startswith("ethos hook install --root ")
+    assert payload["next_action"].endswith("--reset-state --authorize --json")
+
+
+def test_a_missing_binding_table_is_not_sent_to_the_destructive_reset(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A relation this release can complete itself installs without the destructive reset."""
+    root, _candidate = init_repo_with_candidate(tmp_path)
+    _state_store(root, binding="absent")
+    payload = _invoke(
+        monkeypatch, capsys, "hook", "install", "--root", str(root), "--json", exit_code=0
+    )
+    assert payload["verdict"] == "pass"
+    assert "--reset-state" not in payload.get("next_action", "")
+    with closing(sqlite3.connect(state_schema.state_database(root))) as connection:
+        assert state_schema.binding_table_state(connection) == "readable"
 
 
 @pytest.mark.parametrize("entrypoint", [main, console_main])

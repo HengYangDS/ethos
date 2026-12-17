@@ -34,13 +34,17 @@ from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_object import zero_oid
 from ethos.adapters.repo.profile import adoption_classification
 from ethos.adapters.repo.profile import historical_repository_identity
+from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.worktree_list import listed_worktrees
 from ethos.adapters.store.state.lease.lifecycle.effects import migrate_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import declared_role_names
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import error_verdict
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -201,12 +205,25 @@ def rename_retained_topic(root: Path, *, apply: bool) -> dict[str, object] | Non
             target=target,
             recheck=lambda: _require_topic_binding(root, source, target, head),
         )
+    except CommitUncertainError as error:
+        # The migration may have landed; the report keeps the half-done state and says so.
+        return {
+            **report,
+            "verdict": error_verdict(error),
+            "required_gaps": list(refused_gaps(error)),
+        }
     except (OSError, TypeError, ValueError) as error:
         if apply and selected is not None:
             source, target, head, _plan = selected
             if not ref_head(root, source) and ref_head(root, target) == head:
                 report.update(state="partial_transition", applied=True)
-        return {**report, "required_gaps": [str(error)]}
+        # One reduction owns the error's verdict: a refusal that carries an unconfirmed write
+        # reads `unknown` here too, whatever type carried it.
+        return {
+            **report,
+            "verdict": error_verdict(error),
+            "required_gaps": list(refused_gaps(error)),
+        }
     return {
         **report,
         "verdict": "pass",
@@ -226,7 +243,8 @@ def _topic_plan(
     recovered: TransitionPlan | None,
 ) -> TransitionPlan:
     """Bind a new rename to fresh coordination, or recheck the exact recovered binding."""
-    generation = asdict(row)
+    # The generation binds the four coordinates only; the holder binding is not one of them.
+    generation = lease_generation(asdict(row))
     if recovered is not None:
         if (
             recovered.policy.get("worktree") != root.resolve().as_posix()

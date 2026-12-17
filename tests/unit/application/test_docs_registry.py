@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING
 
 import ethos.application.docs_registry as docs_registry
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.registry.docs.registry import front_matter
+from tests.support.documentation import decision_fixture
+from tests.support.documentation import documentation_fixture
 from tests.support.documentation import mark_generated
 from tests.support.documentation import over_ceiling_page
 from tests.support.governed_repository import commit_fixture
@@ -108,3 +111,50 @@ def test_an_uncommitted_worktree_mark_lifts_the_ceiling(tmp_path: Path) -> None:
     mark_generated(repo, _PAGE)
 
     assert docs_registry.docs_registry_report(repo)["required_gaps"] == []
+
+
+def test_docs_registry_reads_a_byte_order_mark_before_the_front_matter(tmp_path: Path) -> None:
+    """An editor's byte order mark is invisible to the reader, not a page without metadata."""
+    path = tmp_path / _PAGE
+    path.parent.mkdir(parents=True)
+    page = documentation_fixture("demo:page", "reference", "canonical", "Page")
+    path.write_bytes(b"\xef\xbb\xbf" + page.encode())
+
+    report = docs_registry.docs_registry_report(tmp_path)
+
+    assert report["missing_metadata"] == []
+    assert front_matter(path)["subject"] == "demo:page"
+
+
+def test_a_byte_order_mark_on_a_decision_record_keeps_its_sections(tmp_path: Path) -> None:
+    """The decision validator drops the mark too, so the record keeps the metadata and body."""
+    repo = init_git_repo(tmp_path / "repo")
+    decisions = repo / "docs/decisions"
+    decisions.mkdir(parents=True)
+    record = decisions / "dr-0001-shared-rationale.md"
+    record.write_bytes(b"\xef\xbb\xbf" + decision_fixture().encode())
+    entrance = documentation_fixture("sample:decisions", "index", "canonical", "Decisions")
+    (decisions / "README.md").write_text(entrance + "\n- [DR-0001](dr-0001-shared-rationale.md)\n")
+    commit_fixture(repo, "a decision record with a byte order mark")
+
+    report = docs_registry.docs_registry_report(repo)
+
+    assert report["required_gaps"] == []
+    assert report["verdict"] == "pass"
+
+
+def test_a_byte_order_mark_leaves_no_front_matter_paragraph_for_the_visible_reader(
+    tmp_path: Path,
+) -> None:
+    """The visible-section reader drops the mark, so marked front matter is no body guidance."""
+    path = tmp_path / _PAGE
+    path.parent.mkdir(parents=True)
+    page = (
+        "---\nsubject: demo:page\nrole: reference\nstate: canonical\n\nrelations: {}\n"
+        "---\n\n# Page\n"
+    )
+    path.write_bytes(b"\xef\xbb\xbf" + page.encode())
+
+    report = docs_registry.docs_registry_report(tmp_path)
+
+    assert report["missing_visible_sections"] == [f"docs_visible_guidance_missing:{_PAGE}"]

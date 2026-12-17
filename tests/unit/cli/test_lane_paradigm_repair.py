@@ -255,6 +255,26 @@ def test_apply_preserves_a_preimage_changed_during_admission(
     assert guide.read_bytes() == intervening
 
 
+def test_a_byte_order_mark_on_a_page_keeps_the_repair_and_the_mark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A marked page passes the edit's byte preimage check and is written back with its mark."""
+    repo = _repository(tmp_path, {"docs/guide.md": "\ufeff" + _WRAPPED})
+    calls: list[list[str]] = []
+    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", calls))
+    preview = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
+    assert preview["verdict"] == "pass", preview
+    assert preview["state"] == "planned"
+    assert [edit["path"] for edit in preview["edits"]] == ["docs/guide.md"]
+    data = run_ethos("lane", "repair-paradigm", "--apply", "--root", repo.as_posix(), "--json")[
+        "data"
+    ]
+    assert calls == [["docs/guide.md"]]
+    assert data["state"] == "repaired"
+    expected = b"\xef\xbb\xbf" + b"---\nsubject: sample:guide\n---\n\n# Guide\n"
+    assert (repo / "docs/guide.md").read_bytes() == expected
+
+
 def test_a_retired_forge_repository_goes_without_echoing_its_value(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

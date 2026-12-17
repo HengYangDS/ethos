@@ -93,6 +93,7 @@ def test_hook_install_migrates_state_before_returning_current_runtime(
         "after": "current",
         "state": "migrated",
         "row_count": 1,
+        "bindings_dropped": 0,
     }
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute(
@@ -130,7 +131,11 @@ def test_hook_install_restores_state_and_activation_after_failure(
         if failure == "activation":
             patch.setattr(hook_activation, "_require_common_activation", fail_activation)
         else:
-            patch.setattr(sqlite3, "connect", lambda path: connect(path, factory=CommitFailure))
+            patch.setattr(
+                sqlite3,
+                "connect",
+                lambda path, **options: connect(path, factory=CommitFailure, **options),
+            )
         reason = (
             "activation failed"
             if failure == "activation"

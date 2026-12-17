@@ -1,0 +1,34 @@
+"""A store refusal reports its sqlite condition, never its own message."""
+
+import sqlite3
+from contextlib import closing
+from typing import TYPE_CHECKING
+
+import pytest
+
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def test_a_store_condition_is_reported_without_the_store_message(tmp_path: Path) -> None:
+    database = tmp_path / "state.sqlite"
+    with closing(sqlite3.connect(database)) as holder:
+        holder.execute("BEGIN IMMEDIATE")
+        with (
+            closing(sqlite3.connect(database, timeout=0)) as contender,
+            pytest.raises(sqlite3.OperationalError) as refused,
+        ):
+            contender.execute("BEGIN IMMEDIATE")
+    assert store_unavailable_diagnostic(refused.value) == {
+        "kind": "store_unavailable",
+        "message": "SQLITE_BUSY",
+    }
+
+
+def test_an_error_without_a_condition_is_named_by_its_class() -> None:
+    assert store_unavailable_diagnostic(sqlite3.OperationalError("no such table")) == {
+        "kind": "store_unavailable",
+        "message": "OperationalError",
+    }

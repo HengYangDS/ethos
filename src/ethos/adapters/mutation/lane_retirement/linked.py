@@ -10,6 +10,8 @@ import ethos.adapters.mutation.lane_retirement.effects as effects
 from ethos.adapters.actor import ACTOR_STEP
 from ethos.adapters.actor import handoff_step
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import identity_basis
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
 from ethos.adapters.mutation.lane_retirement.continuation import content_review_command
@@ -28,6 +30,9 @@ from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import string_sequence
 
@@ -106,7 +111,11 @@ def retire_linked_work_lane(
 
     verdict = lease_verdict(required_gaps)
     if lane:
-        lane = {**lane, "retire_ready": not required_gaps, "required_gaps": required_gaps}
+        lane = {
+            **lane,
+            "retire_ready": not required_gaps,
+            "required_gaps": required_gaps,
+        }
 
     state = _state(mode, verdict)
 
@@ -140,7 +149,9 @@ def retire_linked_work_lane(
                     if required_holder
                     else "git_ref_and_worktree_transition"
                 ),
-                identity_basis="exact_lease_generation" if required_holder else "not_evaluated",
+                # The retirement decides identity whenever it names a lane, even when no holder
+                # ref is recorded, so the basis states how that identity was known.
+                identity_basis=identity_basis() if (required_holder or branch) else "not_evaluated",
                 state_bindings=tuple(expected_state),
                 evidence_boundary="current_git_lane_and_lease_observation",
                 verifier_provenance="current_runner",
@@ -278,8 +289,9 @@ def _continuation(
 ) -> dict[str, object]:
     """Return the sole public continuation owned by linked retirement."""
     gaps = tuple(string_sequence(report.get("required_gaps")))
-    if "foreign_work_lane_retire_authority_required" in gaps:
-        return _foreign_actor_step(repo, gaps, authority)
+    step = _identity_step(repo, gaps, authority)
+    if step:
+        return step
     if "lane_retirement_receipt_required" in gaps:
         return _continuation(
             repo,
@@ -322,23 +334,89 @@ def _continuation(
     return {"next_action": " ".join(parts), "user_decision_required": True}
 
 
+def _identity_step(
+    repo: Path, gaps: tuple[str, ...], authority: dict[str, object]
+) -> dict[str, object] | None:
+    """Return the step of a refusal about who holds the lane, or none for any other refusal.
+
+    A malformed authority is its caller's defect. It joins the refusal beside the gaps already
+    found rather than replacing the report built from them, and the status step the caller can
+    still read stays its continuation. Its verdict is read from every gap it names.
+    """
+    try:
+        if "foreign_work_lane_retire_authority_required" in gaps:
+            return _foreign_actor_step(repo, gaps, authority)
+        return _lane_identity_step(gaps, authority)
+    except OutcomeError as error:
+        named = (*gaps, *refused_gaps(error))
+        return {
+            "verdict": lease_verdict(named),
+            "required_gaps": list(named),
+            "next_action": _missing_actor_or_status(repo, named),
+            "user_decision_required": False,
+        }
+
+
+def _lane_identity_step(
+    gaps: tuple[str, ...], authority: dict[str, object]
+) -> dict[str, object] | None:
+    """Return the step for a refusal about the lane's binding, or none for any other refusal."""
+    coordinates = _authority_lane(authority)
+    if coordinates is None:
+        return None
+    path, branch, lease = coordinates
+    step = identity_step(
+        gaps,
+        root=path,
+        branch=branch,
+        lease=lease,
+        actor=process_actor(),
+    )
+    return {"next_action": step, "user_decision_required": True} if step else None
+
+
+def _authority_lane(
+    authority: dict[str, object],
+) -> tuple[Path, str, dict[str, object]] | None:
+    """Return an authority's lane coordinates, or none when it found no lane.
+
+    An authority is either empty, because the retirement found no lane, or carries the lane's
+    exact coordinates. A partly built one is its caller's defect, not a lane this surface found
+    nothing for: refusing it keeps the surface from naming a step that cannot be run.
+    """
+    if not authority:
+        return None
+    path, branch, lease = (
+        authority.get("path"),
+        authority.get("branch"),
+        authority.get("lease"),
+    )
+    if (
+        not isinstance(path, str)
+        or not path
+        or not isinstance(branch, str)
+        or not branch
+        or not isinstance(lease, dict)
+    ):
+        refuse("work_lane_authority_malformed")
+    return Path(path), branch, lease
+
+
 def _foreign_actor_step(
     repo: Path, gaps: tuple[str, ...], authority: dict[str, object]
 ) -> dict[str, object]:
     """Return the step of a foreign actor: the handoff, or the refusal's own step without one.
 
-    A Lease whose coordinates or holder cannot be read names no handoff, and neither does an
-    authority that found no lane, which is empty. The refusal never continues to the
-    retirement that refused it.
+    A Lease whose holder cannot be read names no handoff, and neither does an authority that
+    found no lane, which is empty; one whose coordinates cannot be read is refused to
+    `_identity_step`, which reports it. The refusal never continues to the retirement that
+    refused it.
     """
     handoff = ""
-    if authority:
-        handoff = handoff_step(
-            Path(str(authority["path"])),
-            str(authority["branch"]),
-            cast("dict[str, object]", authority["lease"]),
-            process_actor(),
-        )
+    coordinates = _authority_lane(authority)
+    if coordinates is not None:
+        path, branch, lease = coordinates
+        handoff = handoff_step(path, branch, lease, process_actor())
     return {
         "next_action": handoff or _missing_actor_or_status(repo, gaps),
         "user_decision_required": bool(handoff) or "authorization_required" in gaps,

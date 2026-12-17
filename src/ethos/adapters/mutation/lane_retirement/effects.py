@@ -8,6 +8,8 @@ from typing import cast
 
 from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_move_policy import prepared_deletion_gaps
+from ethos.adapters.holder_identity import holder_gaps as lease_holder_gaps
+from ethos.adapters.holder_identity import self_identity_gaps
 from ethos.adapters.mutation.lane_retirement.content import unreviewed_content
 from ethos.adapters.mutation.lane_retirement.content import verify_reviewed_content
 from ethos.adapters.mutation.lane_retirement.linked_effect import linked_retirement_plan
@@ -191,12 +193,18 @@ def lane(
         "branch": branch,
         "path": path.as_posix(),
         "head": head,
-        "lease": {key: value for key, value in lease_generation(lease).items() if key != "lane_ref"}
-        | {"mints_authority": False},
+        "lease": retirement_lease(lease),
         "lease_state": lease_state,
         "retire_ready": not gaps,
         "required_gaps": gaps,
     }
+
+
+def retirement_lease(lease: dict[str, object]) -> dict[str, object]:
+    """Project a Lease for a retirement record: its generation and, where recorded, its binding."""
+    generation = {key: value for key, value in lease_generation(lease).items() if key != "lane_ref"}
+    binding = {"holder_binding": lease["holder_binding"]} if lease.get("holder_binding") else {}
+    return generation | binding | {"mints_authority": False}
 
 
 def holder_ref(lane: dict[str, object]) -> str:
@@ -205,15 +213,41 @@ def holder_ref(lane: dict[str, object]) -> str:
 
 def holder_gaps(lane: dict[str, object]) -> list[str]:
     branch = str(lane.get("branch") or "")
-    if lane.get("lease_state") == "unknown":
+    if not lane:
+        # No lane was observed to retire, so there is no authority here to retire it.
+        return ["foreign_work_lane_retire_authority_required"]
+    if lane.get("lease_state") not in {"valid", "expired", "missing"}:
+        # Only a Lease the store reports missing may skip the holder comparison. Any other state
+        # this release does not recognise, an unknown observation included, is refused outright
+        # rather than admitted on a comparison that never ran.
         return [f"work_lane_lease_unknown:{branch}"]
     actor = process_actor()
     if not actor:
         return [f"invocation_actor_missing:{branch}"]
-    if lane.get("lease_state") in {"expired", "missing"}:
-        return []
-    required = holder_ref(lane)
-    return [] if required and actor == required else ["foreign_work_lane_retire_authority_required"]
+    lease = cast("dict[str, object]", lane.get("lease") or {})
+    if lane.get("lease_state") == "missing":
+        # A missing Lease records no generation whose binding could be compared, so the caller
+        # is held to the ref it declares and that ref to its own session (design D3). A record
+        # that still names another holder stays that holder's: not this caller's retirement.
+        holder = str(lease.get("holder_ref") or "")
+        if holder and holder != actor:
+            return ["foreign_work_lane_retire_authority_required"]
+        return _missing_identity_gaps(actor, branch)
+    identity_gaps = lease_holder_gaps(lease, branch=branch, actor=actor)
+    # A label that names another holder is a foreign lane, its holder's to hand off; every other
+    # identity gap keeps its own code, whose step is the rebind or the takeover.
+    foreign = any(gap.startswith("lease_holder_mismatch:") for gap in identity_gaps)
+    return ["foreign_work_lane_retire_authority_required"] if foreign else list(identity_gaps)
+
+
+def _missing_identity_gaps(actor: str, branch: str) -> list[str]:
+    # An identity this process cannot read is a refusal with its registered code, never an
+    # exception at the boundary: the element it reads (the process table, a `/proc` entry) can
+    # fail as an `OSError`, a runtime error, or a value the reader cannot parse.
+    try:
+        return list(self_identity_gaps(actor, branch))
+    except OSError, RuntimeError, ValueError:
+        return [f"lease_identity_unavailable:{branch}"]
 
 
 def effect_gaps(

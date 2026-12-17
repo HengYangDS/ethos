@@ -1,15 +1,36 @@
 """Expose handoff context, lease and holder failures without losing their causes."""
 
+import sqlite3
+import subprocess
+from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.mutation.lane_lifecycle.handoff.destination_import as destination_import
 import ethos.adapters.mutation.lane_lifecycle.handoff.transfer as transfer
+import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
+from ethos.adapters.store.state.lease.projection import LeaseObservation
+from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
+from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
+from tests.support.governed_repository import SOURCE_HOLDER
+from tests.support.governed_repository import git
+from tests.support.governed_repository import start_adopted_candidate
+from tests.support.lifecycle_cases import bound_observation
+from tests.support.lifecycle_cases import migration_required
+from tests.support.lifecycle_cases import observe_session
+from tests.unit.lanes.handoff.support import refuse_import_ref_update
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+# The session the identity tests here observe as their own, and its holder ref.
+SESSION = "mine"
+MINE = f"agent:claude:session:{SESSION}"
 
 
 @pytest.mark.parametrize(
@@ -21,14 +42,21 @@ if TYPE_CHECKING:
     ],
 )
 def test_handoff_context_fails_closed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str, file_content: str | None, gap: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+    file_content: str | None,
+    gap: str,
 ) -> None:
     context_file = tmp_path / "context.md"
     if file_content is not None:
         context_file.write_text(file_content, encoding="utf-8")
 
     request = _export_request(
-        tmp_path, root=tmp_path.as_posix(), context_text=text, context_file=context_file.as_posix()
+        tmp_path,
+        root=tmp_path.as_posix(),
+        context_text=text,
+        context_file=context_file.as_posix(),
     )
     _mock_export_observations(monkeypatch, tmp_path)
 
@@ -62,29 +90,41 @@ def test_import_reports_invalid_holder_before_effects(
     package.mkdir()
     _verified_package(monkeypatch, tmp_path)
     monkeypatch.setattr(
-        transfer, "apply_handoff_import", lambda **_kwargs: pytest.fail("effect must not run")
+        transfer,
+        "apply_handoff_import",
+        lambda **_kwargs: pytest.fail("effect must not run"),
     )
 
-    report = transfer.import_cross_host_handoff(
-        CrossHostHandoffImportRequest(
-            root=tmp_path.as_posix(),
-            package=package.as_posix(),
-            target_holder_ref="invalid",
-            apply=True,
-        )
-    )
+    report = _import(tmp_path, "invalid", apply=True)
 
     assert report["verdict"] == "block"
     assert report["required_gaps"] == [
         "target_holder_ref_invalid",
         "handoff_target_holder_mismatch",
-        "handoff_target_actor_mismatch",
+        "lease_holder_mismatch:work/example",
     ]
 
 
+@pytest.mark.parametrize(
+    ("gaps", "expected"),
+    [
+        (("destination_cas_stale",), ["handoff_import_failed:destination_cas_stale"]),
+        (
+            ("import_ref_failed", "handoff_import_compensation_failed"),
+            [
+                "handoff_import_failed:import_ref_failed",
+                "handoff_import_compensation_failed",
+            ],
+        ),
+    ],
+)
 def test_import_wraps_effect_failure_in_public_gap(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    gaps: tuple[str, ...],
+    expected: list[str],
 ) -> None:
+    """The effect's leading failure is named as the import's; what its refusal adds follows."""
     holder = "agent:test:case:target"
     package = tmp_path / "package"
     package.mkdir()
@@ -92,24 +132,221 @@ def test_import_wraps_effect_failure_in_public_gap(
     _verified_package(monkeypatch, tmp_path, holder)
 
     def fail_import(**_kwargs):
-        message = "destination_cas_stale"
-        raise ValueError(message)
+        refuse(*gaps)
 
     monkeypatch.setattr(transfer, "apply_handoff_import", fail_import)
 
-    report = transfer.import_cross_host_handoff(
-        CrossHostHandoffImportRequest(
-            root=tmp_path.as_posix(),
-            package=package.as_posix(),
-            target_holder_ref=holder,
-            apply=True,
-        )
-    )
+    report = _import(tmp_path, holder, apply=True)
 
     assert report["verdict"] == "block"
     assert report["state"] == "blocked"
-    assert report["required_gaps"] == ["handoff_import_failed:destination_cas_stale"]
+    assert report["required_gaps"] == expected
     assert report["mutation"]["decision"]["verdict"] == "block"
+
+
+def test_an_unconfirmed_import_commit_reads_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """An import whose Lease commit cannot be confirmed is unknown, not a known refusal.
+
+    The destination transaction itself runs; only its store commit is replaced, so the verdict
+    is the one the import's own failure carries and the public report keeps it.
+    """
+    holder = "agent:test:case:target"
+    package = tmp_path / "package"
+    package.mkdir()
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+    _verified_package(monkeypatch, tmp_path, holder)
+
+    def unconfirmed(*_args: object, **_kwargs: object) -> dict[str, object]:
+        lane = "work/example"
+        message = "disk I/O error"
+        raise CommitUncertainError(lane, sqlite3.OperationalError(message))
+
+    monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext((None, None)))
+    monkeypatch.setattr(
+        destination_import,
+        "run_git",
+        lambda *_a, **_k: subprocess.CompletedProcess(args=(), returncode=1, stdout=b""),
+    )
+    monkeypatch.setattr(destination_import, "import_worktree_record", lambda *_a, **_k: None)
+    monkeypatch.setattr(destination_import, "acquire_lease", unconfirmed)
+
+    report = _import(tmp_path, holder, apply=True)
+
+    assert (report["verdict"], report["state"]) == ("unknown", "blocked")
+    assert report["required_gaps"] == ["handoff_import_failed:lease_commit_uncertain:work/example"]
+    assert report["mutation"]["decision"]["verdict"] == "unknown"
+
+
+def _unknown_lease(_database: Path, branch: str) -> LeaseObservation:
+    return LeaseObservation("unknown", branch)
+
+
+def _foreign_bound_lease(_database: Path, branch: str) -> LeaseObservation:
+    """Return the target's Lease bound to another session, as the store projects it."""
+    return bound_observation(branch=branch, holder=MINE, session_id="other")
+
+
+def _unnamed_store_error(_database: Path, _branch: str) -> LeaseObservation:
+    """Raise a runtime failure the store does not name, which maps to no registered code."""
+    message = "something the store did not name"
+    raise RuntimeError(message)
+
+
+@pytest.mark.parametrize("apply", [False, True])
+@pytest.mark.parametrize(
+    ("observe", "gap"),
+    [
+        (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
+        (_unknown_lease, "handoff_import_lease_unknown"),
+        (_unnamed_store_error, "handoff_import_lease_unknown"),
+        (migration_required, "state_schema_migration_required"),
+        (None, "handoff_import_lease_unknown"),
+    ],
+)
+def test_an_import_names_the_destination_lease_it_cannot_resume(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    observe: object,
+    gap: str,
+    *,
+    apply: bool,
+) -> None:
+    """A preview, and an apply request before its effect, refuse a Lease the import cannot use."""
+    holder = MINE
+    package = tmp_path / "package"
+    package.mkdir()
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+    observe_session(monkeypatch, SESSION)
+    _verified_package(monkeypatch, tmp_path, holder)
+    if observe is None:
+        # The store's real reader meets a state file that is not a database.
+        (tmp_path / "state.sqlite").write_bytes(b"not a database")
+        observe = observe_lease
+    monkeypatch.setattr(lease_projection, "observe_lease", observe)
+    monkeypatch.setattr(
+        transfer,
+        "apply_handoff_import",
+        lambda **_kwargs: pytest.fail("effect must not run"),
+    )
+
+    report = _import(tmp_path, holder, apply=apply)
+
+    assert report["verdict"] == "block"
+    assert report["required_gaps"] == [gap]
+
+
+@pytest.mark.parametrize(
+    ("observe", "gap"),
+    [
+        (None, "handoff_import_lease_unknown"),
+        (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
+    ],
+)
+def test_the_apply_refuses_a_destination_lease_with_the_preview_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, observe: object, gap: str
+) -> None:
+    """The apply's own read refuses what the preview refuses, with its code, before any effect.
+
+    The public report frames that refusal as the import's failure, since it came from the effect.
+    """
+    store = tmp_path / "s.sqlite"
+    store.write_bytes(b"not a database")
+    monkeypatch.setenv("ETHOS_ACTOR", MINE)
+    observe_session(monkeypatch, SESSION)
+    monkeypatch.setattr(destination_import, "state_database", lambda _root: store)
+    if observe is not None:
+        monkeypatch.setattr(lease_projection, "observe_lease", observe)
+    monkeypatch.setattr(
+        destination_import,
+        "import_objects",
+        lambda *_a: pytest.fail("effect must not run"),
+    )
+    with pytest.raises(ValueError, match=rf"^{gap}$"):
+        _apply_import(tmp_path, tmp_path / "package")
+
+
+def test_a_failed_import_whose_lease_cannot_be_read_keeps_its_own_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Compensation reads the Lease as the apply does; one it cannot read is left and named.
+
+    The import's own failure leads the refusal, and the unread Lease follows it. Every step of
+    the import is replaced here, so the surface's own merge of the two failures and the
+    compensation guard it keeps are what this test proves; its sibling runs the real mint and
+    the real ref step against an adopted repository.
+    """
+    reads = iter([LeaseObservation("missing", "work/example")] * 2 + [None])
+
+    # The mint runs for real, so the caller is the target's own session and not a stranger.
+    observe_session(monkeypatch, SESSION)
+    monkeypatch.setenv("ETHOS_ACTOR", MINE)
+
+    def observe(_database: Path, _branch: str) -> LeaseObservation:
+        observed = next(reads)
+        if observed is None:
+            message = "file is not a database"
+            raise sqlite3.DatabaseError(message)
+        return observed
+
+    def fail_acquire(*_args: object, **_kwargs: object) -> dict[str, object]:
+        message = "import_acquire_failed"
+        raise ValueError(message)
+
+    monkeypatch.setattr(destination_import, "state_database", lambda _root: tmp_path / "s.sqlite")
+    monkeypatch.setattr(lease_projection, "observe_lease", observe)
+    monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext((None, None)))
+    monkeypatch.setattr(
+        destination_import,
+        "run_git",
+        lambda *_a, **_k: subprocess.CompletedProcess(args=(), returncode=1, stdout=b""),
+    )
+    monkeypatch.setattr(destination_import, "import_worktree_record", lambda *_a, **_k: None)
+    monkeypatch.setattr(destination_import, "acquire_lease", fail_acquire)
+    monkeypatch.setattr(
+        destination_import,
+        "compensate_failed_import",
+        lambda **_kwargs: pytest.fail("an unread Lease is not compensated"),
+    )
+    with pytest.raises(ValueError, match=r"^import_acquire_failed$") as raised:
+        _apply_import(tmp_path, tmp_path / "package")
+    assert refused_gaps(raised.value) == (
+        "import_acquire_failed",
+        "handoff_import_lease_unknown",
+    )
+
+
+def test_a_failed_compensation_follows_the_import_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The import's own failure leads its refusal; the compensation that failed follows it.
+
+    The mint and the ref step run on an adopted repository; Git refuses the ref update where the
+    effect runs it, and only the compensation is replaced. The compensation reports its own
+    failure as one code, so that code is named beside the import's own gap.
+    """
+    destination, _candidate = start_adopted_candidate(tmp_path / "repo")
+    holder = MINE
+    observe_session(monkeypatch, SESSION)
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+
+    def fail_compensation(**kwargs: object) -> None:
+        lease = kwargs["lease"]
+        assert isinstance(lease, dict)
+        assert lease["generation"] == 1
+        message = "handoff_import_compensation_failed"
+        raise ValueError(message)
+
+    monkeypatch.setattr(destination_import, "import_objects", lambda *_a: nullcontext(({}, [])))
+    refuse_import_ref_update(monkeypatch)
+    monkeypatch.setattr(destination_import, "compensate_failed_import", fail_compensation)
+    with pytest.raises(ValueError, match=r"^import_ref_failed$") as failure:
+        _apply_import(destination, tmp_path / "package", git(destination, "rev-parse", "HEAD"))
+    assert refused_gaps(failure.value) == (
+        "import_ref_failed",
+        "handoff_import_compensation_failed",
+    )
 
 
 def test_export_reports_each_invalid_holder_identity(
@@ -129,7 +366,7 @@ def _export_request(tmp_path: Path, **overrides: object) -> CrossHostHandoffExpo
     values: dict[str, object] = {
         "root": tmp_path.as_posix(),
         "branch": "work/example",
-        "holder_ref": "agent:test:case:source",
+        "holder_ref": SOURCE_HOLDER,
         "target_holder_ref": "agent:test:case:target",
         "generation": 1,
         "expires_at": "2026-08-29T12:00:00+00:00",
@@ -142,20 +379,25 @@ def _export_request(tmp_path: Path, **overrides: object) -> CrossHostHandoffExpo
 
 
 def _mock_export_observations(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, lease: dict[str, object] | None = None
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *,
+    lease: dict[str, object] | None = None,
 ) -> None:
     observed_lease = {
         "lease_state": "valid",
-        "holder_ref": "agent:test:case:source",
+        "holder_ref": SOURCE_HOLDER,
         "generation": 1,
         "expires_at": "2026-08-29T12:00:00+00:00",
     }
     if lease is not None:
         observed_lease = lease
-    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:source")
+    monkeypatch.setenv("ETHOS_ACTOR", SOURCE_HOLDER)
     monkeypatch.setattr(transfer, "repository_root", lambda _root: tmp_path)
     monkeypatch.setattr(
-        transfer, "workspace_status", lambda _root: {"role": "work_lane", "branch": "work/example"}
+        transfer,
+        "workspace_status",
+        lambda _root: {"role": "work_lane", "branch": "work/example"},
     )
     monkeypatch.setattr(
         transfer,
@@ -182,8 +424,41 @@ def _verified_package(
     }
     monkeypatch.setattr(transfer, "repository_root", lambda _root: root)
     monkeypatch.setattr(
-        transfer, "workspace_status", lambda _root: {"role": "accepted_root", "dirty": False}
+        transfer,
+        "workspace_status",
+        lambda _root: {"role": "accepted_root", "dirty": False},
     )
     monkeypatch.setattr(
-        transfer.handoff_package, "verified_handoff_manifest", lambda **_kwargs: (manifest, [])
+        transfer.handoff_package,
+        "verified_handoff_manifest",
+        lambda **_kwargs: (manifest, []),
+    )
+    # The destination holds no Lease for the lane yet, as a first import finds it.
+    monkeypatch.setattr(destination_import, "state_database", lambda _root: root / "state.sqlite")
+    monkeypatch.setattr(
+        lease_projection,
+        "observe_lease",
+        lambda _database, branch: LeaseObservation("missing", branch),
+    )
+
+
+def _import(root: Path, holder: str, *, apply: bool = True) -> dict[str, object]:
+    """Import the package beside `root` for `holder` through the public command."""
+    request = CrossHostHandoffImportRequest(
+        root=root.as_posix(),
+        package=(root / "package").as_posix(),
+        target_holder_ref=holder,
+        apply=apply,
+    )
+    return transfer.import_cross_host_handoff(request)
+
+
+def _apply_import(destination: Path, package: Path, head: str = "a" * 40) -> None:
+    """Apply the import of lane `work/example` at `head` for the holder ref `MINE`."""
+    manifest = {"source_lane_ref": "work/example", "source_head": head}
+    destination_import.apply_handoff_import(
+        destination=destination,
+        package=package,
+        manifest=manifest,
+        target_holder_ref=MINE,
     )

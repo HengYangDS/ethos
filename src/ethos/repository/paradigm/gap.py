@@ -8,6 +8,8 @@ from typing import NamedTuple
 
 from markdown_it import MarkdownIt
 
+from ethos.repository.policy.references.markdown import markdown_tokens
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
@@ -76,6 +78,34 @@ def _opening_end(tokens: list[Token]) -> int | None:
     return block.map[1] if block.type == "paragraph_open" else block.map[0]
 
 
+def code_block_lines(text: str) -> set[int]:
+    """Return the line indexes a text's fenced and indented code blocks hold.
+
+    Such a block is an example that quotes the vocabulary; it is the page's text, not its claim.
+    """
+    return {
+        line
+        for block in markdown_tokens(text) or ()
+        if block.type in {"fence", "code_block"} and block.map
+        for line in range(*block.map)
+    }
+
+
+BYTE_ORDER_MARK = "\ufeff"
+
+
+def without_mark(text: str | None) -> str | None:
+    """Return the text a handler edits: with a leading byte-order mark dropped."""
+    return None if text is None else text.removeprefix(BYTE_ORDER_MARK)
+
+
+def with_mark(text: str | None, original: str | None) -> str | None:
+    """Return a handler's mark-free edit as its carrier writes it, with the original text's mark."""
+    if text is not None and original is not None and original.startswith(BYTE_ORDER_MARK):
+        return BYTE_ORDER_MARK + text
+    return text
+
+
 def tracked_text(root: Path, path: str, tracked: frozenset[str]) -> str | None:
     """Read one tracked carrier as UTF-8 text, or return None when it is absent or unreadable.
 
@@ -95,6 +125,21 @@ def linked(root: Path, path: str) -> bool:
     """Whether a link leads to a repository path; Git tracks a link, not the text it leads to."""
     parts = PurePosixPath(path).parts
     return any(root.joinpath(*parts[:depth]).is_symlink() for depth in range(1, len(parts) + 1))
+
+
+def carrier_text(root: Path, path: str) -> str | None:
+    """Read a carrier's working text as UTF-8, a byte-order mark kept, or None when it is absent.
+
+    Only a regular file that no link leads to is read: Git tracks a link, not the text it leads to,
+    and another kind of file may never end. Either raises, so its gap stays reported.
+    """
+    carrier = root / path
+    if linked(root, path) or (carrier.exists() and not carrier.is_file()):
+        raise OSError(path)
+    try:
+        return carrier.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
 
 
 def toml_document(text: str | None) -> dict[str, Any] | None:

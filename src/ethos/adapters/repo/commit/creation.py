@@ -16,6 +16,7 @@ from ethos.adapters.repo.commit.admission import commit_message_gaps
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.commit.admission import commit_subject_gap
+from ethos.adapters.repo.commit.admission import effective_identity
 from ethos.adapters.repo.commit.admission import prospective_identity_gaps
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
@@ -334,6 +335,15 @@ def _sign_payload(root: Path, payload: bytes) -> bytes:
         return material.with_suffix(".sig").read_bytes().replace(b"\r\n", b"\n").rstrip(b"\n")
 
 
+def _new_tagger(root: Path) -> str:
+    """Read the tagger line of a new tag, refusing the `Name <>` Git writes for an empty email."""
+    if (identity := effective_identity(root, "committer")) is None:
+        message = "release_tag_tagger_identity_unavailable"
+        raise ValueError(message)
+    name, email, time = identity
+    return f"{name} <{email}> {time}"
+
+
 def create_signed_tag(
     root: Path,
     *,
@@ -370,7 +380,8 @@ def create_signed_tag(
         if attempt.exists():
             message = "release_tag_signing_outcome_unknown"
             raise ValueError(message)
-        tagger = tagger or run_git(root, "var", "GIT_COMMITTER_IDENT").stdout.strip()
+        if not tagger:  # a re-tag keeps its original line
+            tagger = _new_tagger(root)
         identity, timestamp, timezone = tagger.rsplit(" ", 2)
         user_name, user_email = identity.rsplit(" <", 1)
         for key, value in (("user.name", user_name), ("user.email", user_email.removesuffix(">"))):

@@ -11,6 +11,7 @@ import pytest
 import ethos.adapters.mutation.lane_lifecycle.handoff.package as handoff_package
 from ethos.contracts.coordination import CrossHostHandoff
 from ethos.contracts.coordination import HolderRef
+from tests.support.governed_repository import SOURCE_HOLDER
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -82,7 +83,7 @@ def test_export_snapshot_collapses_lease_cas_failure(
         source_lane_ref="work/example",
         source_head="a" * 40,
         source_tree="e" * 40,
-        source_holder_ref=HolderRef.parse("agent:test:case:source"),
+        source_holder_ref=HolderRef.parse(SOURCE_HOLDER),
         target_holder_ref=HolderRef.parse("agent:test:case:target"),
         dirty_content_sha256="c" * 64,
         source_lease_generation=1,

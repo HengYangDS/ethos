@@ -7,6 +7,7 @@ from typing import cast
 
 import ethos.adapters.mutation.remediation.guidance as remediation
 from ethos.adapters.actor import process_issuer
+from ethos.adapters.holder_identity import identity_refusal
 from ethos.adapters.mutation.decision import evaluate_mutation
 from ethos.adapters.mutation.proof_admission import predecessor_policy_gaps
 from ethos.adapters.mutation.proof_admission import proof_attestation
@@ -21,6 +22,7 @@ from ethos.adapters.repo.git_effect_observation import compile_observed_git_effe
 from ethos.adapters.repo.git_effects import admit_git_effect
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_ref_worktrees import worktree_sync_gap
+from ethos.adapters.repo.git_refusal import git_effect_diagnostic
 from ethos.adapters.repo.status.bindings import has_changed_paths
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -29,6 +31,7 @@ from ethos.adapters.repo.worktree_effects import sync_worktree
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.plan import TransitionPlan
 from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.proof.plan import proof_acceptance_purpose
@@ -85,17 +88,17 @@ def apply_land_to_candidate(
             admitted_decision=decision,
         )
     except (TypeError, ValueError) as error:
-        gap = _candidate_admission_gap(error)
+        gaps = _candidate_admission_gaps(error)
         return _blocked(
             load_branch_role_policy(root),
             current_head,
-            [gap],
-            **({"stderr": str(error)} if gap != str(error) else {}),
+            gaps,
+            **({"stderr": str(error)} if gaps[0] != str(error) else {}),
         )
     if isinstance(transition, dict):
         return transition
     policy, _base_report, candidate_path, candidate_head, plan, attestation = transition
-    failure: tuple[str, str] | None = None
+    failure: tuple[tuple[str, ...], str] | None = None
     observed_candidate_head = ""
     cas_attempts = 0
     extra: dict[str, object] = {}
@@ -108,7 +111,7 @@ def apply_land_to_candidate(
                 candidate_head=candidate_head,
             )
         except ProcessExecutionError as error:
-            failure = (str(error), str(error))
+            failure = ((str(error),), str(error))
             unknown = error.observation.get("outcome") != "unchanged"
             extra.update(
                 process_failure=error.evidence(),
@@ -116,19 +119,19 @@ def apply_land_to_candidate(
                 state="partial_transition" if unknown else "blocked",
             )
         except (TypeError, ValueError) as error:
-            failure = (_candidate_admission_gap(error), str(error))
+            failure = (tuple(_candidate_admission_gaps(error)), str(error))
     if failure is not None or (cas_attempts and attestation is None):
-        gap, stderr = failure or ("candidate_update_failed", "candidate attestation missing")
+        gaps, stderr = failure or (("candidate_update_failed",), "candidate attestation missing")
         extra["stderr"] = stderr
-        if gap.startswith("candidate_cas_"):
+        if gaps[0].startswith("candidate_cas_"):
             extra["candidate_head"] = observed_candidate_head
             extra["cas_attempts"] = cas_attempts
         return _blocked(
             policy,
             current_head,
-            [gap],
+            list(gaps),
             path=candidate_path.as_posix(),
-            remediation=remediation.remediation_for_gaps([gap]),
+            remediation=remediation.remediation_for_gaps(list(gaps)),
             **extra,
         )
     try:
@@ -145,7 +148,7 @@ def apply_land_to_candidate(
             current_head,
             ["candidate_worktree_sync_failed"],
             path=candidate_path.as_posix(),
-            stderr=str(error),
+            stderr=git_effect_diagnostic(error),
             attestation=attestation.model_dump(mode="json") if attestation is not None else {},
         )
     return {
@@ -181,12 +184,12 @@ def candidate_transition_readiness(
     except (TypeError, ValueError) as error:
         policy = load_branch_role_policy(root)
         current_head = run_git(root, "rev-parse", "HEAD").stdout.strip()
-        gap = _candidate_admission_gap(error)
+        gaps = _candidate_admission_gaps(error)
         return _blocked(
             policy,
             current_head,
-            [gap],
-            **({"stderr": str(error)} if gap != str(error) else {}),
+            gaps,
+            **({"stderr": str(error)} if gaps[0] != str(error) else {}),
         )
     if isinstance(transition, dict):
         return transition
@@ -202,13 +205,13 @@ def candidate_transition_readiness(
     try:
         admit_git_effect(root, plan)
     except (TypeError, ValueError) as error:
-        gap = _candidate_admission_gap(error)
+        gaps = _candidate_admission_gaps(error)
         return _blocked(
             policy,
             str(base_report["head"]),
-            [gap],
+            gaps,
             path=candidate_path.as_posix(),
-            **({"stderr": str(error)} if gap != str(error) else {}),
+            **({"stderr": str(error)} if gaps[0] != str(error) else {}),
         )
     return {
         **base_report,
@@ -393,7 +396,7 @@ def _candidate_cas(
     policy: BranchRolePolicy,
     plan: TransitionPlan,
     candidate_head: str,
-) -> tuple[Attestation | None, tuple[str, str] | None, str, int]:
+) -> tuple[Attestation | None, tuple[tuple[str, ...], str] | None, str, int]:
     issuer = process_issuer()
     try:
         return execute_git_effect(root, plan, issuer=issuer), None, "", 1
@@ -404,7 +407,7 @@ def _candidate_cas(
             raise
         observed = run_git(root, "rev-parse", policy.candidate_branch, check=False).stdout.strip()
         if observed != candidate_head:
-            return None, ("candidate_cas_stale", str(error)), observed, 1
+            return None, (("candidate_cas_stale",), str(error)), observed, 1
         try:
             return execute_git_effect(root, plan, issuer=issuer), None, observed, 2
         except ProcessExecutionError:
@@ -414,13 +417,14 @@ def _candidate_cas(
                 current = run_git(
                     root, "rev-parse", policy.candidate_branch, check=False
                 ).stdout.strip()
-                return None, ("candidate_cas_retry_exhausted", str(retry_error)), current, 2
+                return None, (("candidate_cas_retry_exhausted",), str(retry_error)), current, 2
             raise
 
 
-def _candidate_admission_gap(error: Exception) -> str:
-    gap = str(error)
-    return (
+def _candidate_admission_gaps(error: Exception) -> list[str]:
+    """Name a refused candidate admission: every identity gap it carries, else its one gap."""
+    gap = refused_gaps(error)[0]
+    known = (
         gap
         if gap
         in {
@@ -429,11 +433,11 @@ def _candidate_admission_gap(error: Exception) -> str:
             "git_effect_plan_prestate_mismatch",
             "git_effect_plan_prestate_stale",
             "git_effect_repository_identity_mismatch",
-            "lease_actor_mismatch",
             "proof_attestation_authority_binding_mismatch",
         }
         else "candidate_update_failed"
     )
+    return identity_refusal(error, otherwise=known)
 
 
 def _blocked(

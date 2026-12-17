@@ -96,6 +96,7 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "docs/plans/terminal-governance-product-design.md",
     )
     assert docs.metadata_fields == ("subject", "role", "state", "relations")
+    assert docs.decision_fields == ("decision_id", "decision_status", "date")
     assert docs.states == ("canonical", "archived")
     assert docs.departing_states == ("active", "planned", "experimental", "superseded")
     assert [(row.state, row.becomes) for row in docs.departing] == [
@@ -279,7 +280,18 @@ def test_language_registry_fails_closed(mutation: str) -> None:
 
 @pytest.mark.parametrize(
     ("key", "value"),
-    [("metadata_fields", ["subject", "role", "relations"]), ("reserved_states", ["archived"])],
+    [
+        ("metadata_fields", ["subject", "role", "relations"]),
+        ("reserved_states", ["archived"]),
+        ("decision_fields", ["decision_id", "date"]),
+        # The form reads the record's day, so a declaration without it would ask every record
+        # for a date its own key order calls a stray key.
+        ("decision_fields", ["decision_id", "decision_status"]),
+        ("decision_fields", ["decision_id", "decision_status", "subject"]),
+        # A repeat would name one field twice in the expected order that every record is read
+        # against, so every record holding it reads as out of order and no page can satisfy it.
+        ("decision_fields", ["decision_id", "decision_status", "date", "date"]),
+    ],
 )
 def test_documents_declaration_keeps_its_interpreted_vocabulary(key: str, value: list[str]) -> None:
     """Dropping a field the readers read by name, or reserving a declared state, never loads."""

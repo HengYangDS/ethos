@@ -26,6 +26,7 @@ from ethos.adapters.repo.git_effect_admission import require_effect_permission
 from ethos.adapters.repo.git_effect_admission import require_effect_proof
 from ethos.adapters.repo.git_effect_admission import require_lease_generation
 from ethos.adapters.repo.git_effect_observation import observe_git_effect
+from ethos.adapters.repo.git_refusal import refuse_git
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.contracts.outcome import Outcome
 from ethos.contracts.outcome import OutcomeError
@@ -48,14 +49,14 @@ def stage_git_worktree(root: Path, *, previous: str) -> None:
         raise ValueError(message)
     completed = run_git(root, "add", "--all", check=False)
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "git_effect_stage_failed")
+        refuse_git("git_effect_stage_failed", completed)
 
 
 def restore_git_index(root: Path, *, tree: str) -> None:
     """Restore only the real index to one previously observed tree."""
     completed = run_git(root, "read-tree", tree, check=False)
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "git_effect_index_restore_failed")
+        refuse_git("git_effect_index_restore_failed", completed)
 
 
 def move_tracked_tree(root: Path, source: str, target: str) -> None:
@@ -93,12 +94,14 @@ def compensate_git_worktree(root: Path, *, head: str, untracked_path: str = "") 
         check=False,
     )
     if completed.returncode:
-        raise ValueError(completed.stderr.strip() or "git_effect_compensation_failed")
+        refuse_git("git_effect_compensation_failed", completed)
     if untracked_path:
         remove_untracked_tree(root, untracked_path)
     observed = run_git(root, "status", "--porcelain", "--untracked-files=all", check=False)
-    if observed.returncode or observed.stdout.strip():
-        raise ValueError(observed.stderr.strip() or "git_effect_compensation_residue")
+    if observed.returncode:
+        refuse_git("git_effect_status_unreadable", observed)
+    if observed.stdout.strip():
+        refuse_git("git_effect_compensation_residue", observed)
 
 
 def remove_untracked_tree(root: Path, path: str) -> None:
@@ -133,8 +136,10 @@ def remove_untracked_tree(root: Path, path: str) -> None:
             relative.as_posix(),
             check=False,
         )
-        if tracked.returncode or tracked.stdout:
-            raise ValueError(tracked.stderr.strip() or "git_effect_compensation_path_tracked")
+        if tracked.returncode:
+            refuse_git("git_effect_index_unreadable", tracked)
+        if tracked.stdout:
+            refuse_git("git_effect_compensation_path_tracked", tracked)
         shutil.rmtree(target, ignore_errors=False)
 
 
@@ -189,6 +194,9 @@ def execute_git_effect(
             intents = _claim_effect_intents(root, plan, effect, phase="recover")
         else:
             intents = _claim_effect_intents(root, plan, effect, phase="prepared")
+            # The admission read the generation before this run prepared its intents; read it
+            # again here so a takeover claimed meanwhile refuses before the ref move, not after.
+            require_lease_generation(root, plan, detached_branch=detached_branch)
             _apply_git_ref_transaction(root, plan, effect, environment=environment)
             applied = True
             _claim_effect_intents(root, plan, effect, phase="committed")

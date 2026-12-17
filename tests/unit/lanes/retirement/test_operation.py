@@ -5,12 +5,17 @@ import multiprocessing
 import shlex
 import subprocess
 import sys
+from datetime import datetime
+from datetime import timedelta
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
 from filelock import FileLock
 
 import ethos.adapters.mutation.lane_retirement.operation as operation
+from ethos.adapters.actor import TAKEOVER_STEP
+from ethos.adapters.mutation.lane_retirement.continuation import retirement_continuation
 from ethos.adapters.process import ProcessExecutionError
 from ethos.contracts.retirement import RetirementObservation
 from tests.support.governed_repository import commit_fixture
@@ -18,6 +23,8 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_test_profile
 from tests.support.lane_scenarios import retirement_request
+from tests.support.lifecycle_cases import bound_observation
+from tests.support.lifecycle_cases import observe_session
 
 if TYPE_CHECKING:
     from multiprocessing.synchronize import Event
@@ -329,6 +336,46 @@ def test_preflight_rejects_stale_authority_before_destructive_admission(
         operation.preflight_operation(repo, request)
     assert git(repo, "rev-parse", "HEAD") == head
     assert git(repo, "status", "--porcelain") == ""
+
+
+def test_a_session_the_binding_does_not_name_is_refused_and_learns_its_step(tmp_path, monkeypatch):
+    """Another session recovering under the holder's label is refused and told to take over."""
+    repo = init_git_repo(tmp_path / "repo")
+    write_test_profile(repo)
+    head = commit_fixture(repo, "declare identity")
+    request = retirement_request(repo).model_copy(update={"accepted_head": head})
+    actor = request.authority["actor"]
+    monkeypatch.setenv("ETHOS_ACTOR", actor)
+    observe_session(monkeypatch, "local_other")
+    # The request's fixture records a fixed expiry; the preflight reads the Lease before it.
+    expires_at = datetime.fromisoformat(str(request.lease["expires_at"]))
+    observed = bound_observation(
+        branch=request.branch,
+        holder=actor,
+        session_id="local_real",
+        generation=request.lease["generation"],
+        expires_at=expires_at,
+        observed_at=expires_at - timedelta(hours=1),
+    )
+    progress = SimpleNamespace(remaining_effects=("revoke_lease",))
+    monkeypatch.setattr(operation, "observe_operation", lambda *_a: None)
+    monkeypatch.setattr(operation, "reduce_progress", lambda *_a: progress)
+    monkeypatch.setattr(operation, "_require_accepted_coordinate", lambda _progress: None)
+    monkeypatch.setattr(operation, "state_database", lambda _root: tmp_path / "state.sqlite")
+    monkeypatch.setattr(operation, "observe_lease", lambda *_a: observed)
+    gap = f"lease_binding_mismatch:{request.branch}"
+    with pytest.raises(ValueError, match=gap):
+        operation.preflight_operation(repo, request)
+    # Rerunning the refused recovery cannot change who holds the lane; the step is a takeover.
+    failure = {"required_gaps": [gap]}
+    assert retirement_continuation(repo, request, {}, progress, failure) == TAKEOVER_STEP
+    # An identity that cannot be read names the session its caller has to run from.
+    failure = {"required_gaps": [f"lease_identity_unavailable:{request.branch}"]}
+    unreadable = (
+        "the caller's own identity cannot be read from this process: run the command "
+        "from the session whose marker this install reads, then retry"
+    )
+    assert retirement_continuation(repo, request, {}, progress, failure) == unreadable
 
 
 @pytest.mark.parametrize("role", ["control", "execution"])

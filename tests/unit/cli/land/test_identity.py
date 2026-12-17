@@ -433,7 +433,7 @@ def _assert_identity_operation_scope(root: Path, payload: dict[str, Any]) -> Non
         )
     with pytest.MonkeyPatch.context() as context:
         context.setenv("ETHOS_ACTOR", "agent:test:case:other")
-        with pytest.raises(ValueError, match="lease_actor_mismatch"):
+        with pytest.raises(ValueError, match="lease_holder_mismatch:"):
             admit_git_effect(root, plan)
     expiry = datetime.fromisoformat(payload["facts"]["values"]["lease_generation"]["expires_at"])
     native = bindings.lease_observations

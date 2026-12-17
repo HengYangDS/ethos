@@ -3,13 +3,15 @@
 import os
 import sqlite3
 import subprocess
-from contextlib import closing
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import TYPE_CHECKING
 from typing import Any
 
+from ethos.adapters.holder_identity import declared_identity_gap
+from ethos.adapters.holder_identity import holder_gaps
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.mutation.lane_lifecycle.handoff.destination_cleanup import (
     compensate_failed_import,
 )
@@ -30,11 +32,16 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
 from ethos.adapters.store.state.lease.lifecycle.transitions import expected_current_lease
 from ethos.adapters.store.state.lease.projection import LeaseObservation
-from ethos.adapters.store.state.lease.projection import observe_lease
+from ethos.adapters.store.state.lease.projection import observe_lease_unknown
 from ethos.adapters.store.state.schema import state_database
+from ethos.adapters.store.state.schema import state_transaction
+from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import error_verdict
+from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
@@ -53,10 +60,13 @@ def apply_handoff_import(
     """Apply one destination-local import with exact compensation before commit."""
     branch, head = str(manifest["source_lane_ref"]), str(manifest["source_head"])
     worktree_path = destination.with_name(f"{destination.name}-{branch.replace('/', '-')}")
-    observed = observe_lease(state_database(destination), branch)
+    observed = observe_destination_lease(destination, branch)
     lease = _recover_import_lease(observed, target_holder_ref)
     compensate_on_failure = observed.state == "missing"
-    with import_objects(destination, package, manifest) as (object_environment, prepared_pack):
+    with import_objects(destination, package, manifest) as (
+        object_environment,
+        prepared_pack,
+    ):
         try:
             lease, compensate_on_failure = _acquire_or_recover_lease(
                 destination,
@@ -93,21 +103,46 @@ def apply_handoff_import(
                 head=head,
                 repository_id=repository_identity(destination),
             )
-        except OSError, RuntimeError, sqlite3.Error, subprocess.SubprocessError, ValueError:
-            if compensate_on_failure:
-                lease = lease or _recover_import_lease(
-                    observe_lease(state_database(destination), branch), target_holder_ref
-                )
+        except (
+            OSError,
+            RuntimeError,
+            sqlite3.Error,
+            subprocess.SubprocessError,
+            ValueError,
+        ) as error:
+            leading = error_verdict(error)
+            unresumable: tuple[str, ...] = ()
+            if compensate_on_failure and not lease:
+                lease, unresumable = _compensable_lease(destination, branch, target_holder_ref)
+            if unresumable:
+                # The import's own failure leads, with the verdict its own facts give it; why its
+                # Lease was left uncompensated follows.
+                refuse(*refused_gaps(error), *unresumable, cause=error, verdict=leading)
             if lease and compensate_on_failure:
-                compensate_failed_import(
-                    destination=destination,
-                    manifest=manifest,
-                    worktree_path=worktree_path,
-                    lease=lease,
-                    object_environment=object_environment,
-                    run_git=run_git,
-                    verify_destination_identity=_verify_destination_identity,
-                )
+                try:
+                    compensate_failed_import(
+                        destination=destination,
+                        manifest=manifest,
+                        worktree_path=worktree_path,
+                        lease=lease,
+                        object_environment=object_environment,
+                        run_git=run_git,
+                        verify_destination_identity=_verify_destination_identity,
+                    )
+                except ValueError as compensation:
+                    # The import's own failure leads; the compensation that failed follows it,
+                    # and never replaces it by escaping. An unconfirmed write on either side
+                    # keeps the merged verdict unknown, where no known refusal describes it.
+                    refuse(
+                        *refused_gaps(error),
+                        *_compensation_gaps(compensation),
+                        cause=error,
+                        verdict=(
+                            "unknown"
+                            if "unknown" in {leading, error_verdict(compensation)}
+                            else "block"
+                        ),
+                    )
             raise
     return {
         "state": "imported",
@@ -125,14 +160,66 @@ def _recover_import_lease(
 ) -> dict[str, Any]:
     if observed.state == "missing":
         return {}
+    gaps = import_lease_gaps(observed, target_holder_ref)
+    require(not gaps, *gaps)
+    return observed.record()
+
+
+def _compensable_lease(
+    destination: Path, branch: str, target_holder_ref: str
+) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Return the Lease a failed import minted, read as the apply reads it, or why it cannot.
+
+    A Lease the import cannot read or resume is not compensated: it may be another holder's. Its
+    gaps go back to the handler, which raises them after the import's own failure.
+    """
+    observed = observe_destination_lease(destination, branch)
+    if observed.state == "missing":
+        return {}, ()
+    gaps = import_lease_gaps(observed, target_holder_ref)
+    return ({}, gaps) if gaps else (observed.record(), ())
+
+
+def _compensation_gaps(error: BaseException) -> tuple[str, ...]:
+    """Name a compensation's own failure: its registered gaps, or the compensation code alone.
+
+    `compensate_failed_import` re-raises the store's or a check's own refusal, so those codes
+    reach here for the caller to act on; a message that is not a registered code is a defect,
+    and one gap naming the compensation keeps prose out of the refusal.
+    """
+    gaps = refused_gaps(error)
+    if all(names_registered_code(gap) for gap in gaps):
+        return gaps
+    return ("handoff_import_compensation_failed",)
+
+
+def observe_destination_lease(destination: Path, branch: str) -> LeaseObservation:
+    """Read the destination's Lease for the import; a store that cannot be read reads as unknown.
+
+    The preview and the apply read it here, so an unreadable store names one code in both: the
+    preview's own gap, and the apply's effect failure. A refusal to locate the store keeps its own.
+    """
+    return observe_lease_unknown(state_database(destination), branch)
+
+
+def import_lease_gaps(observed: LeaseObservation, target_holder_ref: str) -> tuple[str, ...]:
+    """Return why the destination's existing Lease cannot be resumed by this import.
+
+    A recovered import resumes the Lease an earlier attempt minted, so it must be readable, held
+    by the target and admit this caller as its holder; an absent Lease is minted afresh. The
+    preview reads the same gaps the apply refuses on.
+    """
+    if observed.state == "missing":
+        return ()
+    if observed.state == "unknown":
+        # The store's own registered refusal keeps its code, so the caller learns whether the
+        # store needs a migration or could not be read at all; anything else is the import's gap.
+        named = observed.error if names_registered_code(observed.error) else ""
+        return (named or "handoff_import_lease_unknown",)
     record = observed.record()
-    require(
-        observed.state in {"valid", "expired"} and record.get("holder_ref") == target_holder_ref,
-        "handoff_import_lease_unknown"
-        if observed.state == "unknown"
-        else "handoff_import_lease_conflict",
-    )
-    return record
+    if record.get("holder_ref") != target_holder_ref:
+        return ("handoff_import_lease_conflict",)
+    return holder_gaps(record, actor=target_holder_ref)
 
 
 def _acquire_or_recover_lease(
@@ -142,7 +229,9 @@ def _acquire_or_recover_lease(
     worktree_path: Path,
 ) -> tuple[dict[str, Any], bool]:
     branch = str(manifest["source_lane_ref"])
-    observed = observe_lease(state_database(destination), branch)
+    contradiction = declared_identity_gap(target_holder_ref)
+    require(not contradiction, contradiction)
+    observed = observe_destination_lease(destination, branch)
     if observed.state != "missing":
         recovered = _recover_import_lease(observed, target_holder_ref)
         if observed.state == "expired":
@@ -175,6 +264,7 @@ def _acquire_or_recover_lease(
                 holder_ref=HolderRef.parse(target_holder_ref),
                 generation=1,
                 expires_at=now + timedelta(days=1),
+                holder_binding=minted_binding(),
             ),
         ),
         True,
@@ -198,6 +288,7 @@ def _resume_import_lease(
             apply=True,
             ttl_seconds=86_400,
         ),
+        binding=minted_binding(),
     )
 
 
@@ -300,8 +391,7 @@ def _validate_import(
     *,
     object_environment: dict[str, str],
 ) -> dict[str, object]:
-    with closing(sqlite3.connect(state_database(destination))) as connection:
-        connection.execute("begin immediate")
+    with state_transaction(state_database(destination)) as connection:
         expected_current_lease(
             connection,
             request=lease_binding(str(manifest["source_lane_ref"]), lease),

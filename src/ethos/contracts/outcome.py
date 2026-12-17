@@ -10,6 +10,7 @@ from typing import cast
 from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import close_verdict
 from ethos.contracts.verdict import reduce_verdicts
+from ethos.contracts.verdict import unconfirmed_gap
 from ethos.normalization.coercion import string_sequence
 
 if TYPE_CHECKING:
@@ -55,7 +56,12 @@ class Outcome:
         codes = tuple(dict.fromkeys(code for code in causes if code and code != class_gap))
         gaps = (class_gap, *codes[:CAUSE_LIMIT])
         omitted = len(codes) - CAUSE_LIMIT
-        record = {"subject": subject, "verdict": verdict, "gaps": list(gaps), **dict(facts or {})}
+        record = {
+            "subject": subject,
+            "verdict": verdict,
+            "gaps": list(gaps),
+            **dict(facts or {}),
+        }
         record |= {"omitted_gap_count": omitted} if omitted > 0 else {}
         return cls(close_verdict(verdict, gaps), gaps, (record,), next_action)
 
@@ -95,14 +101,16 @@ def refusal(*gaps: str, verdict: Verdict = "block") -> OutcomeError:
     return OutcomeError(Outcome.of(verdict, *gaps))
 
 
-def refuse(*gaps: str, cause: BaseException | None = None) -> NoReturn:
+def refuse(*gaps: str, cause: BaseException | None = None, verdict: Verdict = "block") -> NoReturn:
     """Raise the refusal that names every gap; a given cause is chained explicitly.
 
     Without one, the error being handled stays the refusal's context, as a plain raise keeps it.
+    The verdict defaults to a block; a caller that wraps an effect whose outcome is unconfirmed
+    passes `unknown`, so the wrapper never turns it into a known refusal.
     """
     if cause is None:
-        raise refusal(*gaps)
-    raise refusal(*gaps) from cause
+        raise refusal(*gaps, verdict=verdict)
+    raise refusal(*gaps, verdict=verdict) from cause
 
 
 def require(condition: object, *gaps: str) -> None:
@@ -132,6 +140,20 @@ def outcome_of(error: BaseException, *, fallback: str = "") -> Outcome:
     return Outcome.of("block", str(error).strip() or fallback or type(error).__name__)
 
 
+def error_verdict(error: BaseException) -> Verdict:
+    """Read the verdict an error gives its own effect: an unconfirmed write or a block.
+
+    A declared `unknown` leads, and so does any gap naming a Lease write whose commit failed:
+    one unconfirmed write makes the effect's fate unread, whatever else the error names, so an
+    uncertain commit is never reported as a known refusal. The result is never a pass: an error
+    that carries no gap still reports a block.
+    """
+    outcome = outcome_of(error)
+    if outcome.verdict == "unknown" or any(unconfirmed_gap(gap) for gap in outcome.gaps):
+        return "unknown"
+    return "block"
+
+
 def refused_gaps(error: BaseException) -> tuple[str, ...]:
     """Return the gaps a refusal carries, and never none: one without a gap is named by its class.
 
@@ -159,7 +181,10 @@ def check_message(leading: Mapping[str, object], own: Mapping[str, object]) -> s
 
 
 def _first_line(stderr: object) -> str:
-    return next((text for text in (" ".join(line.split()) for line in _lines(stderr)) if text), "")
+    return next(
+        (text for text in (" ".join(line.split()) for line in _lines(stderr)) if text),
+        "",
+    )
 
 
 def _lines(stderr: object) -> tuple[str, ...]:

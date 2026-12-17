@@ -166,7 +166,11 @@ def _install_recovery(repo: Path, gap: str, request: InstallRequest) -> str:
             "ethos hook install --runtime <runtime-root> "
             f"--root {shlex.quote(location)} --json"
         )
-    resets = gap in {"state_schema_migration_requires_reset", "state_reset_authorization_required"}
+    resets = gap in {
+        "state_schema_migration_requires_reset",
+        "state_schema_binding_table_incompatible",
+        "state_reset_authorization_required",
+    }
     if resets and not (request.reset_state and request.authorize):
         reset = ("--root", location, "--reset-state", "--authorize", "--json")
         return shlex.join(("ethos", "hook", "install", *reset))

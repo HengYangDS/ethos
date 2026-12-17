@@ -8,15 +8,21 @@ import pytest
 import ethos.adapters.mutation.lane_retirement.effects as effects
 import ethos.adapters.mutation.lane_retirement.linked as linked
 import ethos.adapters.mutation.lane_retirement.linked_admission as linked_admission
+from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.retirement import LinkedRetirementRequest
+from tests.support.lifecycle_cases import observe_session
 
 SOURCE = "work/source"
 SUCCESSOR = "work/successor"
 SOURCE_HEAD = "a" * 40
 ACCEPTED = "b" * 40
 SUCCESSOR_HEAD = "c" * 40
+
+
+# These projections are read on the declared basis; the derived one has its own tests.
+pytestmark = pytest.mark.usefixtures("declared_identity")
 
 
 def _worktree(branch: str = SOURCE, head: str = SOURCE_HEAD) -> dict[str, object]:
@@ -139,7 +145,14 @@ def test_landed_public_pre_effect_matrix_is_fail_closed(
             "agent:test:other",
             {"foreign_work_lane_retire_authority_required"},
         ),
-        ("expired", "agent:test:former", "agent:test:cleanup", set()),
+        (
+            "expired",
+            "agent:test:former",
+            "agent:test:cleanup",
+            {"foreign_work_lane_retire_authority_required"},
+        ),
+        # An expired Lease stays its own holder's to retire; only another caller is refused.
+        ("expired", "agent:test:former", "agent:test:former", set()),
         ("expired", "agent:test:former", "", {f"invocation_actor_missing:{SOURCE}"}),
         ("missing", "", "agent:test:cleanup", set()),
         ("missing", "", "", {f"invocation_actor_missing:{SOURCE}"}),
@@ -210,7 +223,7 @@ def test_a_foreign_actor_is_offered_the_handoff_or_keeps_the_lane_status_step(
 ) -> None:
     """A readable Lease names its handoff; no other continues to the retirement that refused."""
     lane = _lane(holder=holder)
-    lane["lease"] = {"holder_ref": holder} | coordinates
+    lane["lease"] = effects.retirement_lease({"holder_ref": holder} | coordinates)
     _stub_retirement(
         monkeypatch,
         worktrees=[_worktree()] if linked else [],
@@ -235,6 +248,41 @@ def test_a_foreign_actor_is_offered_the_handoff_or_keeps_the_lane_status_step(
     status = f"ethos lane status --root {tmp_path.as_posix()} --json"
     assert report["next_action"] == (handoff if offered else status)
     assert report["user_decision_required"] is offered
+
+
+_OWN = "agent:claude:session:local_real"
+_BOUND_ELSEWHERE = {"runtime": "claude", "session_id": "local_other"}
+
+
+@pytest.mark.parametrize(
+    ("holder", "binding", "gap", "step"),
+    [
+        (_OWN, None, "lease_binding_missing", "ethos lane lease rebind --generation 3 "),
+        ("agent:test:holder", None, "lease_binding_missing", TAKEOVER_STEP),
+        (_OWN, _BOUND_ELSEWHERE, "lease_binding_mismatch", TAKEOVER_STEP),
+    ],
+    ids=["own-unbound", "label-unbound", "bound-elsewhere"],
+)
+def test_an_identity_refusal_names_its_one_recovery(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, holder, binding, gap, step
+) -> None:
+    """Only the session a Lease names rebinds it; every other identity refusal is a takeover."""
+    lane = _lane()
+    lane["lease"] = effects.retirement_lease(
+        {"holder_ref": holder, "holder_binding": binding} | _READABLE
+    )
+    _stub_retirement(
+        monkeypatch, worktrees=[_worktree()], lanes={SOURCE: lane}, stub_holder_gaps=False
+    )
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+    observe_session(monkeypatch, "local_real")
+    request = LinkedRetirementRequest(branch=SOURCE, expect_head=SOURCE_HEAD)
+
+    report = retire_linked_work_lane(root=tmp_path, mode="landed", request=request)
+
+    assert f"{gap}:{SOURCE}" in report["required_gaps"]
+    assert str(report["next_action"]).startswith(step)
+    assert report["user_decision_required"] is True
 
 
 @pytest.mark.parametrize(

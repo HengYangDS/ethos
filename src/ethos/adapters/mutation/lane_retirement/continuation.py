@@ -3,6 +3,8 @@
 import shlex
 from typing import TYPE_CHECKING
 
+from ethos.adapters.holder_identity import identity_gaps_of
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import ref_head
@@ -17,8 +19,10 @@ if TYPE_CHECKING:
 
 RECEIPT_INVALIDATING_GAPS = frozenset(
     {
+        "git_effect_lease_generation_stale",
         "lane_retirement_manifest_missing",
         "lane_retirement_manifest_mismatch",
+        "lease_generation_stale",
         "retirement_accepted_coordinate_drift",
         "retirement_content_drift",
     }
@@ -141,5 +145,26 @@ def retirement_continuation(
     if "retirement_operation_state_drift" in gaps:
         return lane_status_command(root)
     if progress is None or progress.remaining_effects:
-        return recovery_command(root, receipt)
+        return _identity_continuation(root, request, gaps) or recovery_command(root, receipt)
     return shlex.join(["ethos", "status", "--root", root.as_posix(), "--json"])
+
+
+def _identity_continuation(root: Path, request: RetirementOperation, gaps: set[str]) -> str:
+    """Name the step that resolves a refusal of who may revoke the Lease, as every write does.
+
+    Rerunning the refused recovery cannot change who holds the lane, so a holder, binding or
+    identity refusal names its own step instead: the holder's handoff, a takeover or a rebind,
+    and the lane's status where none of those applies, such as a holder refusal with no Lease
+    to hand off.
+    """
+    identity = identity_gaps_of(sorted(gaps))
+    if not identity:
+        return ""
+    step = identity_step(
+        identity,
+        root=root,
+        branch=request.branch,
+        lease=request.lease,
+        actor=str(request.authority.get("actor") or ""),
+    )
+    return step or lane_status_command(root)

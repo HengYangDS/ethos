@@ -61,16 +61,20 @@ def test_indexed_policy_projection_matrix(
     monkeypatch.setattr(admission, "peel_commit", lambda *_args: "")
     message = tmp_path / "COMMIT_EDITMSG"
     message.write_text("fix: indexed policy\n", encoding="utf-8")
-    monkeypatch.setattr(
-        admission,
-        "run_git",
-        lambda _root, *args, **_kwargs: subprocess.CompletedProcess(
+
+    def run_git(_root: Path, *args: str, **_kwargs: object) -> subprocess.CompletedProcess:
+        if args[0] == "var":  # every role's identity is read; this matrix is about the index
+            return subprocess.CompletedProcess(
+                args, 0, "ETHOS Test <test@example.invalid> 0 +0000\n", ""
+            )
+        return subprocess.CompletedProcess(
             args,
             0 if args[0] == "cat-file" else returncode,
             policy_text().encode() if args[0] == "cat-file" else records,
             b"",
-        ),
-    )
+        )
+
+    monkeypatch.setattr(admission, "run_git", run_git)
     if isinstance(expected, str) and expected != "valid":
         with pytest.raises(ValueError, match=f"^{expected}$"):
             admission.commit_message_report(tmp_path, message)
@@ -104,6 +108,21 @@ def test_commit_message_report_matrix(
 
     assert report["state"] == state
     assert report["required_gaps"] == ([gap] if gap else [])
+
+
+@pytest.mark.parametrize("role", ["author", "committer"])
+def test_an_empty_address_is_refused_without_a_commit_policy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, role: str
+) -> None:
+    """Git writes `Name <>` for an empty email; no governed commit may carry one."""
+    repo = init_git_repo(tmp_path / "repo")
+    message = repo / "COMMIT_EDITMSG"
+    message.write_text("chore: paradigm grammar\n", encoding="utf-8")
+    monkeypatch.setenv(f"GIT_{role.upper()}_EMAIL", "")
+    report = admission.commit_message_report(repo, message)
+    assert report["required_gaps"] == [f"commit_{role}_identity_unavailable"]
+    monkeypatch.delenv(f"GIT_{role.upper()}_EMAIL")
+    assert admission.commit_message_report(repo, message)["state"] == "subject_admitted"
 
 
 @pytest.mark.parametrize(

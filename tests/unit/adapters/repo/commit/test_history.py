@@ -25,7 +25,7 @@ from tests.support.governed_repository import init_git_repo
 from tests.support.signature import signature_repository
 
 
-def _history(tmp_path):
+def _history(tmp_path, *, email="wrong@example.invalid"):
     repo = init_git_repo(tmp_path / "repo")
     configure_fixture_signer(repo, own=tmp_path)
     before = git(repo, "rev-parse", "HEAD")
@@ -40,13 +40,13 @@ def _history(tmp_path):
         before,
         "-m",
         "fix: wrong attribution",
-        env={"GIT_AUTHOR_NAME": "Wrong", "GIT_AUTHOR_EMAIL": "wrong@example.invalid"},
+        env={"GIT_AUTHOR_NAME": "Wrong", "GIT_AUTHOR_EMAIL": email},
     ).stdout.strip()
     old = git(repo, "commit-tree", tree, "-p", selected, "-m", "fix: descendant")
     corrections = {
         selected: {
             "author": {
-                "expected": {"name": "Wrong", "email": "wrong@example.invalid"},
+                "expected": {"name": "Wrong", "email": email},
                 "replacement": {"name": "ETHOS Test", "email": "test@example.invalid"},
             }
         }
@@ -322,6 +322,33 @@ def test_history_repair_preserves_every_unchanged_field_and_parent(tmp_path):
     )
     for replacement in result["mapping"].values():
         git(repo, "verify-commit", replacement)
+
+
+def test_history_repair_replaces_an_empty_recorded_address(tmp_path):
+    repo, old, selected, _before, corrections = _history(tmp_path, email="")
+    assert git(repo, "log", "-1", "--format=%an <%ae>", selected) == "Wrong <>"
+    result = prepare_history_repair(repo, old, corrections=corrections)
+    validate_history_repair(repo, old, result["replacement"], corrections=corrections)
+    repaired = result["mapping"][selected]
+    assert (
+        git(repo, "log", "-1", "--format=%an <%ae>", repaired)
+        == "ETHOS Test <test@example.invalid>"
+    )
+
+
+def test_an_empty_expected_address_selects_only_an_empty_recorded_one(tmp_path):
+    repo, old, selected, _before, corrections = _history(tmp_path)
+    corrections[selected]["author"]["expected"]["email"] = ""
+    with pytest.raises(ValueError, match="history_repair_expected_identity_mismatch"):
+        prepare_history_repair(repo, old, corrections=corrections)
+
+
+@pytest.mark.parametrize("field", ["name", "email"])
+def test_a_replacement_never_writes_an_empty_identity(tmp_path, field):
+    repo, old, selected, _before, corrections = _history(tmp_path, email="")
+    corrections[selected]["author"]["replacement"][field] = ""
+    with pytest.raises(ValueError, match="history_repair_correction_invalid"):
+        history_repair_scope(repo, old, corrections=corrections)
 
 
 @pytest.mark.parametrize(

@@ -116,6 +116,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The shipped format-selection policy moves the ceiling of Python tests from 120,000 to 130,000
   line-equivalents. A governed repository observes neither number: the source budget judges a
   repository by the policy file of its own tree, so this one is ETHOS's own.
+- The shipped format-selection policy moves the ceiling of Python product source from 90,000 to
+  95,000 line-equivalents. A governed repository observes neither number: the source budget judges
+  a repository by the policy file of its own tree, so this one is ETHOS's own.
 - The product-boundary gate reads a narrower surface: `docs/concepts/` leaves the product surfaces,
   and `docs/history/` leaves `HISTORICAL_SURFACE_PREFIXES`, which now names only
   `openspec/changes/archive/`. A page under `docs/history/` is therefore in neither list.

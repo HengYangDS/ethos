@@ -12,6 +12,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- A history repair validates a replacement object that is already an ancestor of `old`, such as a
+  corrected object shared with an earlier repair's lineage: validation reads that object on demand
+  instead of refusing it as `history_repair_unselected_object_changed`.
+- Commit range admission refuses a proposed history that introduces, beyond its accepted prefixes,
+  an object a completed repair superseded (`commit_range_superseded_history:<commit>`), so a merge
+  that re-imports a pre-repair lane history blocks before publication.
+
 ### Changed
 
 - A known-defect entry is added: a Work Lane's diff that touches a path with a non-ASCII name is

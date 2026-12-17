@@ -285,7 +285,12 @@ def observe_history_repair_mapping(
             current not in inverse or inverse[current] == previous,
             "history_repair_mapping_not_bijective",
         )
-        require(current in payloads, "history_repair_unselected_object_changed")
+        if current not in payloads:
+            # A corrected object shared with earlier repair lineage can already be an ancestor of
+            # old, outside `rev-list new ^old`; read only that object on demand.
+            payloads[current] = unsigned_commit_payload(
+                read_objects(root, (current,), kind="commit")[0]
+            )
         payload, actual = payloads[previous], payloads[current]
         parents, replacements = _parents(payload), _parents(actual)
         require(len(parents) == len(replacements), "history_repair_parent_count_changed")

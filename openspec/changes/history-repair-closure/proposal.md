@@ -20,10 +20,10 @@ Two refusal gaps were met on 2026-12-17 by the Data Department Work Guidelines r
 
 - `observe_history_repair_mapping` loads the payload of a mapped object on demand when it is
   not among the affected set or `rev-list new ^old`, and keeps the same payload equality check.
-- `commit_range_admission_report` refuses a proposed history that still contains an object a
-  completed signature repair superseded. One gap names the superseded commit and the repair's
-  replacement. Refreshing such a lane onto the accepted history therefore requires a history
-  rewrite (rebase), not a merge.
+- `commit_range_admission_report` refuses a proposed history that introduces an object a
+  completed signature repair superseded beyond its accepted prefixes. One gap names the
+  superseded commit. Refreshing such a lane onto the accepted history therefore requires a
+  history rewrite (rebase), not a merge.
 - Regression tests cover both; the changelog gains one line per fix under Unreleased, Fixed.
 
 Not breaking: the refusals replace wrong acceptance and wrong refusal; the valid repair and
@@ -45,7 +45,7 @@ None: the behavior restores the existing commit-range and repair contracts, so t
 
 ## Impact
 
-- `src/ethos/adapters/repo/commit/history.py`, `src/ethos/adapters/repo/commit/integration.py`
-  (and its repair provenance helper), `src/ethos/contracts/codes/gaps.toml`.
+- `src/ethos/adapters/repo/commit/history.py`, `src/ethos/adapters/repo/commit/signature.py`,
+  `src/ethos/adapters/repo/commit/integration.py`, `src/ethos/contracts/codes/gaps.toml`.
 - Tests under `tests/unit/adapters/repo/commit/` and `tests/unit/mutation/`.
 - `CHANGELOG.md`.

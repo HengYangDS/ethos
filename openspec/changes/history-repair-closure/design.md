@@ -35,18 +35,30 @@ to how accepted-content publication is admitted.
   only the exact expected payload is accepted; a missing object still fails when it is read.
   This removes the gap only where the object exists and matches; no full-history `rev-list` is
   added.
-- **One rule at the range owner.** `superseded_history_gaps(root, proposed_commit)` lives beside
-  commit range admission in `integration.py`. It selects the `effect:commit-signature`
-  attestations, takes each repair's corrected commits (the `coordinates.history.corrections`
-  keys, or `coordinates.old` for an identity repair without history), and asks whether any is an
-  ancestor of the proposed commit. Only when one is does it validate the repair through
-  `completed_signature_repair` and confirm the commit is a key of its mapping. The gap is
-  `commit_range_superseded_history:<commit>`. It runs at the start of `_admitted_range`, so it
-  covers the merge continue, the push hook, publication and the commit-ranges gate alike.
-- **Why the correction keys suffice.** Every affected old object is either a corrected commit or
-  a descendant of one along the old history; a proposed head that reaches any affected object
-  therefore reaches the corrected commit itself, which is itself a mapping key. Testing the
-  corrected commits avoids scanning the whole history.
+- **One rule at the range owner.** `superseded_history_gaps(root, proposed_commit, accepted=...)`
+  lives in `signature.py` beside the completed repair evidence it reads, and
+  `_admitted_range` calls it in `integration.py`. It selects the
+  `effect:commit-signature` attestations, takes each repair's corrected commits (the
+  `coordinates.history.corrections` keys, or `coordinates.old` for an identity repair without
+  history), and asks whether any is an ancestor of the proposed commit. Only when one is does it
+  validate the repair through `completed_signature_repair`, then report every mapping key that
+  is an ancestor of the proposed commit and not already an ancestor of an accepted prefix
+  (`integration_baseline`, the repaired old baseline, `release_exclusion`, `accepted_history`).
+  The gap is `commit_range_superseded_history:<commit>`. It runs at the start of
+  `_admitted_range`, so it covers the merge continue, the push hook, publication and the
+  commit-ranges gate alike.
+- **Only newly introduced superseded objects are refused.** A peer that still advertises a
+  mapped old object as its baseline already holds that object: the accepted spec lets the
+  verified replacement tip own forward validation while the peer's old OID stays the CAS
+  precondition, and the old object sits in an accepted prefix, so it is not introduced. The
+  defect is the opposite case: the accepted baseline already carries the repair and the proposal
+  re-imports the superseded object (DDWG: repaired `dev`, the lane still on `aa62305a`), which
+  GitHub refuses as a new unverifiable commit.
+- **Why the correction keys suffice for suspicion.** Every affected old object is either a
+  corrected commit or a descendant of one along the old history; a proposed head that reaches
+  any affected object therefore reaches the corrected commit itself. Testing those keys avoids
+  scanning the whole history before validating a repair; the report then covers every mapping
+  key, including superseded descendants whose corrected ancestor sits in an accepted prefix.
 - **Cost stays where repairs are.** A repository without a signature-repair attestation reads
   the attestation set and returns; a repository with one pays `is_ancestor` per corrected commit
   per check, and `completed_signature_repair` only when a corrected commit is in the proposed

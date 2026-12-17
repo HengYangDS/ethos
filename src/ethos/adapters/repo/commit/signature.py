@@ -491,3 +491,40 @@ def repaired_peer_ref_provenance(
         return None
     refs = repair["refs"]
     return repair if isinstance(refs, Mapping) and ref in refs else None
+
+
+def superseded_history_gaps(
+    root: Path, proposed_commit: str, *, accepted: tuple[str, ...] = ()
+) -> list[str]:
+    """Name superseded repair objects the proposed history introduces beyond accepted prefixes."""
+    _, attestations = read_attestation_set(root)
+    gaps: set[str] = set()
+    for record in attestations:
+        if record.predicate != RESULT:
+            continue
+        body = record.payload.body
+        coordinates = body.get("coordinates")
+        replacement = body.get("replacement")
+        if not isinstance(coordinates, Mapping) or not isinstance(replacement, str):
+            continue
+        history = coordinates.get("history")
+        corrections = history.get("corrections") if isinstance(history, Mapping) else None
+        candidates = (
+            tuple(corrections) if isinstance(corrections, Mapping) else (coordinates.get("old"),)
+        )
+        if not any(
+            isinstance(commit, str) and is_ancestor(root, commit, proposed_commit)
+            for commit in candidates
+        ):
+            continue
+        completed = completed_signature_repair(root, new=replacement, attestations=attestations)
+        mapping = completed.get("mapping") if completed is not None else None
+        if isinstance(mapping, Mapping):
+            gaps.update(
+                f"commit_range_superseded_history:{commit}"
+                for commit in mapping
+                if isinstance(commit, str)
+                and is_ancestor(root, commit, proposed_commit)
+                and not any(is_ancestor(root, commit, base) for base in accepted)
+            )
+    return sorted(gaps)

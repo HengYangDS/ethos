@@ -210,3 +210,22 @@ def test_pre_commit_observes_both_rename_identities_without_changing_the_index(
     assert set(paths) == {source, target}
     assert request["index_env"] == index_env
     assert hook_runtime.run_git(repo, "write-tree", env=index_env).stdout == before
+
+
+def test_pre_commit_reads_a_staged_dependency_of_a_committed_policy_from_the_index(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The HEAD-or-index choice asks about each dependency path, not the policy file."""
+    (repo / "change.py").write_text("VALUE = 1\n")
+    (repo / ".config/checks/ruff").mkdir(parents=True)
+    (repo / ".config/checks/ruff/ruff.toml").write_text(
+        'extend = "../../../config/base.toml"\nline-length = 100\n'
+    )
+    assert git_process(repo, "add", "change.py", ".config/checks/ruff/ruff.toml").returncode == 0
+    _commit_fixture(repo, "record formatter")
+    (repo / "config").mkdir()
+    (repo / "config/base.toml").write_text("indent-width = 4\n")
+    (repo / "change.py").write_text("VALUE = 2\n")
+    assert git_process(repo, "add", "config/base.toml", "change.py").returncode == 0
+    assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 0
+    assert not capsys.readouterr().err

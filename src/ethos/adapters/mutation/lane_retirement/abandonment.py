@@ -39,7 +39,7 @@ def _blocked(root: Path, branch: str, error: Exception) -> dict[str, object]:
         "verdict": "block",
         "state": "blocked",
         "branch": branch,
-        **retirement_failure(error),
+        **retirement_failure(error, branch=branch),
         "next_action": content_review_command(root, branch) if review_required else "",
         "user_decision_required": review_required,
     }

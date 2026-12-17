@@ -313,6 +313,8 @@ def test_installed_image_discovery_rejects_invalid_coordinates(
         ("framework", "hook_runtime_interpreter_framework_build"),
         ("identity", "hook_runtime_interpreter_identity_mismatch"),
         ("layout", "hook_runtime_interpreter_layout_not_copyable"),
+        ("framework_incomplete", "hook_runtime_interpreter_framework_build"),
+        ("identity_incomplete", "hook_runtime_interpreter_identity_mismatch"),
     ],
 )
 def test_a_refused_image_source_names_the_reason_read_for_the_venvs_base(
@@ -320,10 +322,12 @@ def test_a_refused_image_source_names_the_reason_read_for_the_venvs_base(
 ):
     """The refusal keeps its class code first and names why the venv's own base was refused."""
     invoked, source, base, observations = _observed_pair(
-        tmp_path, framework="Python" if defect == "framework" else ""
+        tmp_path, framework="Python" if defect.startswith("framework") else ""
     )
-    if defect == "identity":
+    if defect.startswith("identity"):
         observations[source.resolve()] |= {"python_abi": "cpython-315"}
+    if defect.endswith("_incomplete"):
+        del observations[source.resolve()]["base_prefix"]
     elif defect == "layout":
         _python(tmp_path / "outside.py")
         (base / "lib/python3.14/alias.py").symlink_to("../../../outside.py")
@@ -343,19 +347,22 @@ def test_a_refused_image_source_names_the_reason_read_for_the_venvs_base(
     assert refused_gaps(refused.value) == ("hook_runtime_interpreter_source_unavailable", reason)
 
 
-@pytest.mark.parametrize("invalid", ["relative", "outside_prefix"])
+@pytest.mark.parametrize("invalid", ["relative", "outside_prefix", "other_executable"])
 def test_an_invalid_invocation_names_the_layout_cause(tmp_path, monkeypatch, invalid):
     """An invocation that is relative or outside its prefix is a layout that cannot be copied."""
     invoked, _source, _base, observations = _observed_pair(tmp_path)
     if invalid == "relative":
         observations[invoked.resolve()]["base_executable"] = "relative/python"
+    elif invalid == "outside_prefix":
+        observations[invoked.resolve()]["prefix"] = str(tmp_path / "outside")
     else:
         observations[invoked.resolve()]["executable"] = str(tmp_path / "outside/python")
     _observe(monkeypatch, observations)
+    # The early refusals happen before candidate discovery; reaching it means they did not fire.
     monkeypatch.setattr(
         python_environment.subprocess,
         "run",
-        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 0, "[]", ""),
+        lambda *_args, **_kwargs: pytest.fail("an invalid invocation reached candidate discovery"),
     )
     with pytest.raises(ValueError, match="hook_runtime_interpreter_source_unavailable") as refused:
         require_python_image_source(invoked)

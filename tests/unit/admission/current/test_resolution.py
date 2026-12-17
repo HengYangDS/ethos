@@ -13,7 +13,6 @@ from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
 from ethos.contracts.branch.roles import ROLE_CANDIDATE
 from ethos.contracts.semantic import Commitment
 from tests.support.governed_repository import commit_fixture
-from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_active_commitment
 from tests.support.semantic import commitment_fixture
@@ -497,11 +496,19 @@ def _archived_closeout_repository(tmp_path: Path) -> tuple[Path, str]:
     archived = root / "openspec/changes/archive/2026-12-10-keep-github-alone"
     archived.parent.mkdir(parents=True, exist_ok=True)
     active.rename(archived)
-    (archived / "tasks.md").write_text(
-        "## 1. Fixture\n\n- [x] 1.1 Exercise fixture lifecycle\n", encoding="utf-8"
+    tasks = archived / "tasks.md"
+    tasks.write_text(tasks.read_text(encoding="utf-8").replace("- [ ]", "- [x]"), encoding="utf-8")
+    return root, commit_fixture(root, "archive keep-github-alone")
+
+
+def _resolve_closeout(root: Path, head: str) -> CurrentResolution:
+    return resolve_current_resolution(
+        root,
+        status={"role": "work_lane", "head": head, "changed_paths": []},
+        authority=authority(),
+        changed=False,
+        prewrite_paths=AMBIGUITY_PATHS,
     )
-    commit_fixture(root, "archive keep-github-alone")
-    return root, git(root, "rev-parse", "HEAD")
 
 
 def test_ambiguity_gap_blocks_and_names_the_ambiguity(monkeypatch, tmp_path) -> None:
@@ -552,19 +559,29 @@ def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
     root, head = _archived_closeout_repository(tmp_path)
     _archived_transition(monkeypatch)
 
-    resolution = resolve_current_resolution(
-        root,
-        status={"role": "work_lane", "head": head, "changed_paths": []},
-        authority=authority(),
-        changed=False,
-        prewrite_paths=AMBIGUITY_PATHS,
-    )
+    resolution = _resolve_closeout(root, head)
 
     assert resolution.verdict == "block"
     assert resolution.commitment is None
     assert resolution.required_gaps == (AMBIGUITY_GAP,)
     assert resolution.next_action == "openspec list --json"
+    assert resolution.user_decision_required is True
     scope = resolution.scope_report(AMBIGUITY_PATHS)
     assert scope["verdict"] == resolution.verdict
     assert scope["state"] == "not_available"
     assert scope["required_gaps"] == [AMBIGUITY_GAP]
+
+
+def test_archived_closeout_repository_reaches_the_archived_branch(monkeypatch, tmp_path) -> None:
+    """The real fixture reaches post_archive_closeout with the four peers still listed."""
+    root, head = _archived_closeout_repository(tmp_path)
+    archive = _archived_transition(monkeypatch)
+
+    resolution = _resolve_closeout(root, head)
+    names = resolution.openspec["commands"]["list"]["json"]["changes"]
+
+    assert archive.called
+    assert resolution.verdict == "pass"
+    assert resolution.openspec["change"] == "keep-github-alone"
+    assert resolution.openspec["lifecycle"]["scope_binding"]["state"] == "post_archive_closeout"
+    assert sorted(row["name"] for row in names) == sorted(AMBIGUOUS_PEERS)

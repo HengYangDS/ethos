@@ -16,16 +16,18 @@ ambiguous official surface with an archived transition.
   `prewrite-archived-attribution-shadows-ambiguous-intent`. It carries the peer's report and raw
   fields, the mechanism read in the source on the lane head, the two layers of the defect
   (attribution, and the verdict disagreeing with its own material scope), and what is unproved.
-- Three regression cases are added to `tests/unit/admission/current/test_resolution.py` around
+- Four regression cases are added to `tests/unit/admission/current/test_resolution.py` around
   the ambiguity gap naming four active Changes. A blocking official report keeps that gap on
   every run with the archived transition stubbed; a passing official report with the four
   Changes listed resolves to the stubbed archived `commitment` and `scope.archive_authority`,
-  asserted by an unmarked case; and a real governed repository whose HEAD commit archives
-  `keep-github-alone` beside the four active Changes, run through the real governance report and
-  resolution with `attested_archive_transition` stubbed, must resolve to block with the
-  ambiguity gap named and no commitment attributed, its scope report agreeing with its verdict.
-  The last is `xfail(strict=True, raises=AssertionError)` while the defect is open; the repair
-  Change makes it pass and removes the marker.
+  asserted by an unmarked case; an unmarked companion case over the real fixture keeps the stub
+  and asserts that governance passes with `change` `keep-github-alone`, the
+  `post_archive_closeout` scope binding and the four peers listed; and that real governed
+  repository, run through the real governance report and resolution with
+  `attested_archive_transition` stubbed, must resolve to block with the ambiguity gap named,
+  no commitment attributed and `user_decision_required` true, its scope report agreeing with its
+  verdict. The last is `xfail(strict=True, raises=AssertionError)` while the defect is open; the
+  repair Change makes it pass and removes the marker.
 - Its `since` is `v0.2.0-alpha.5`: the lines that open the archived branch, force its verdict and
   drop the selection gap came by `f3cbb8aff`, `8fddc8fe6`, `b77aa413f`, `c465a6a9b`, `818bbded0`,
   `33dfbcf33` and `238a44fe8`, and `git tag --contains` on each begins at that tag.
@@ -51,5 +53,5 @@ None: no requirement changes, so the Change sets `skip_specs`.
 ## Impact
 
 - `defects/`: one entry added.
-- `tests/unit/admission/current/test_resolution.py`: the three regression cases added.
+- `tests/unit/admission/current/test_resolution.py`: the four regression cases added.
 - `CHANGELOG.md`: one line under Unreleased, Changed.

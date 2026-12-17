@@ -11,10 +11,12 @@
       blocking official report keeps the ambiguity gap on every run, with the archived transition
       stubbed and never consulted; a passing report lists the four active Changes and resolves
       to the stubbed archived pair on its `commitment` and `scope.archive_authority`, enforced
-      unmarked; and a real repository whose HEAD archives `keep-github-alone` beside the four
-      active Changes must resolve to block with the ambiguity gap named and a scope report that
-      agrees with the verdict, a strict expected failure on the lane head. See design.md for the
-      three review answers (2026-12-17).
+      unmarked; an unmarked companion case over the real fixture asserts the archived branch's
+      precondition (stub called, `change`, `post_archive_closeout` binding, four listed peers);
+      and a real repository whose HEAD archives `keep-github-alone` beside the four active
+      Changes must resolve to block with the ambiguity gap named, `user_decision_required` true
+      and a scope report that agrees with the verdict, a strict expected failure on the lane
+      head. See design.md for the review answers (2026-12-17).
 - [x] 1.3 Add the changelog line (`CHANGELOG.md`, Unreleased, Changed). Done when the
       documentation gates pass on the head.
 

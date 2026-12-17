@@ -5,8 +5,7 @@
 The full proof's `local-install-smoke` gate refuses a checkout whose environment runs on a Python
 that cannot be copied as a relocatable image, such as Homebrew's framework build. It refuses with
 the one code `hook_runtime_interpreter_source_unavailable`, which names neither the interpreter it
-read nor what is wrong with it, and it refuses only after the readiness tier, the slot wait and
-most of the proof have run. On 2026-12-15 a lane lost its first proof round this way;
+read nor what is wrong with it. On 2026-12-15 a lane lost its first proof round this way;
 `defects/lane-venv-on-a-non-relocatable-python.md` records it as open.
 
 ## What Changes
@@ -15,17 +14,19 @@ most of the proof have run. On 2026-12-15 a lane lost its first proof round this
   from the interpreter that runs the proof, or a layout that cannot be copied. Each of the three is
   a registered code with its repair; the existing code stays first, so a reader keyed on it is
   unchanged.
-- A new readiness gate, `interpreter-source`, runs the same check on the interpreter the proof's
-  package gates will run under, before the proof waits for its slot or host load. A checkout whose
-  interpreter the install smoke would refuse is refused in seconds, with the same codes.
-- The defect entry moves to `state: "closed"`.
+- The provider that will run the same check in a proof's readiness tier is written and registered
+  in the gate-provider catalog; no repository gate declares it yet.
 
-Not breaking: a checkout whose interpreter the install smoke admits passes the new gate, and every
-refusal keeps the code it carries today.
+Not breaking: every refusal keeps the code it carries today, and a checkout whose interpreter the
+install smoke admits passes as before.
 
-Out of scope: choosing an admitted interpreter when a lane's environment is built (the lane's own
-bootstrap does that), and the commit guard's attribution of a path to an archived Change; each is a
-Change of its own.
+Out of scope: the readiness gate itself. Declaring `interpreter-source` in
+`system/repository-gates.toml`, adding it to the `full` proof set, making `local-install-smoke`
+depend on it, closing the defect entry and the spec requirement that goes with it belong to a
+follow-up Change: a checkout whose installed ETHOS runtime predates the gate cannot plan a
+repository policy that declares it. Out of scope too: choosing an admitted interpreter when a
+lane's environment is built (the lane's own bootstrap does that), and the commit guard's
+attribution of a path to an archived Change; each is a Change of its own.
 
 ## Capabilities
 
@@ -35,14 +36,13 @@ None.
 
 ### Modified Capabilities
 
-- `quality`: the full proof refuses a non-copyable interpreter in its readiness tier, and the
-  refusal names its cause.
+- `quality`: an interpreter-source refusal names its cause.
 
 ## Impact
 
 - `src/ethos/adapters/repo/runtime/materialization/python_environment.py`: the admission returns
   its reason; the refusal carries it.
-- A provider for the new gate in `src/ethos/adapters/gates/`, and its row in
-  `system/repository-gates.toml`.
 - `src/ethos/contracts/codes/gaps.toml`: three codes with their repairs.
-- Tests beside each; `defects/lane-venv-on-a-non-relocatable-python.md`; `CHANGELOG.md`.
+- `src/ethos/adapters/gates/interpreter_source.py`: the provider, with its entries in
+  `src/ethos/contracts/gate-providers.toml` and `src/ethos/contracts/gate-inputs.toml`.
+- Tests beside each; `CHANGELOG.md`.

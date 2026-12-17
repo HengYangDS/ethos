@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for the problem. Three facts shape the approach.
+See proposal.md for the problem. Two facts shape the approach.
 
 - The install smoke checks the interpreter that runs it: `tools/ci/delivery/acceptance/effect.py`
   takes `ProjectRuntime.discover(ROOT).python`, which is `sys.executable`, and a command gate runs
@@ -12,18 +12,14 @@ See proposal.md for the problem. Three facts shape the approach.
   tries the venv's base, then every installed candidate of the same version, and refuses with one
   code when none is admitted. `_admitted_python_image_source` rejects a candidate for any of several
   conditions and returns `None` for each, so the cause is discarded where it is known.
-- The full proof runs its readiness tier (every gate that is neither `test` nor `package` and
-  depends on none) before it waits for its slot (`application/proof/operation.py`,
-  `run_plan_checks`), and stops there when a readiness gate fails. `ethos prove --readiness` runs
-  that tier alone.
 
 ## Goals / Non-Goals
 
-**Goals:** the requirements in `specs/quality/spec.md`, with one function deciding admission for
-both the readiness gate and the install smoke.
+**Goals:** the requirement in `specs/quality/spec.md`, with one function deciding admission.
 
-**Non-Goals:** building lane environments on an admitted interpreter; reordering or splitting the
-install smoke; a check outside the full proof (status, prewrite).
+**Non-Goals:** the readiness gate that would run this check before the proof waits for its slot
+(see "Where the readiness gate joins"); building lane environments on an admitted interpreter;
+reordering or splitting the install smoke; a check outside the full proof (status, prewrite).
 
 ## Decisions
 
@@ -53,33 +49,32 @@ The rejections fold into three codes by what the reader must change:
 Alternative: one code per condition (seven). Rejected: four of them call for the same repair, and a
 reader who must tell them apart has the facts in the refusal's evidence anyway.
 
-### A readiness gate, not a preflight inside `ethos prove`
+### The provider is registered, not yet declared
 
-The check is declared as a provider gate, `interpreter-source` (`kind = "package-readiness"`,
-`execution_mode = "provider"`), required in the full proof set. Its provider observes the
-checkout's interpreter and calls `require_python_image_source` on it.
+The check that a proof's readiness tier will run is the provider `interpreter_source_report`
+(`src/ethos/adapters/gates/interpreter_source.py`), registered as `provider.interpreter-source` in
+`src/ethos/contracts/gate-providers.toml`. No `system/repository-gates.toml` row declares it yet:
+`predecessor_policy_gaps` (`adapters/mutation/proof_admission.py`) compares the plan of the
+checkout's installed runtime with the lane's plan, and an installed runtime that predates the gate
+cannot resolve its provider. The gate and its spec requirement therefore land in a follow-up Change
+once the installed runtime knows it.
 
-Alternative: a branch in `_proof_preflight`. Rejected: the preflight is product code that knows no
-repository's gates, so it would have to infer from the plan that an install smoke is present, and a
-repository without one would carry a check it never needs. A declared gate is chosen by the
-repository's own proof set, runs in `ethos prove --readiness` without new code, and its evidence is
-recorded like any other gate's.
+Alternative: declare the gate now anyway. Rejected: a lane that declares the gate while the
+checkout's installed runtime predates it fails `proof_attestation_repository_policy_mismatch`.
 
-Alternative: move `local-install-smoke` itself into the readiness tier. Rejected: it depends on
-`build` and runs for minutes; the point is a check of seconds before the wait.
+### Where the readiness gate joins
 
-The gate's kind keeps it out of the `test` and `package` kinds that `_tiers` sends after
-admission, and it depends on nothing, so it lands in the readiness tier by the existing rule.
-
-Being in the readiness tier is not enough to stop the install smoke: the runner skips a gate only
-when its own `depends_on` failed, so a refused interpreter left `local-install-smoke` to run and
-fail after the wait. `local-install-smoke` therefore depends on `interpreter-source` as well as
-`build`: a refused interpreter settles the smoke by the rule the graph already has, without a new
-skip mechanism. The dependency sits on the smoke rather than on `build`, because packaging does not
-read whether the interpreter can be copied, and a plan that selects `build` alone must not be
-refused for a check it never runs; in a refused full proof `build` therefore still runs. A
-readiness tier that fails still runs the rest of the plan, and without host admission; that is the
-proof's behaviour for every readiness gate, and it is recorded as a defect of its own rather than
+The follow-up Change adds a `[[gates]]` row `interpreter-source` with
+`kind = "package-readiness"`, `execution_mode = "provider"` and
+`providers = ["provider.interpreter-source"]`, added to the `full` proof set. The existing tier rule
+sends a gate that is neither `test` nor `package` and depends on nothing to the readiness tier,
+which runs before the proof's slot wait and under `ethos prove --readiness`. `local-install-smoke`
+then depends on it as well as `build`, so a refused interpreter settles the smoke through the
+dependency rule the runner already has; the dependency sits on the smoke rather than on `build`,
+because packaging never reads whether the interpreter can be copied. The gate keeps the
+`interpreter-admission` dimension so that `local-install-smoke` stays the one `installability`
+owner. A failed readiness tier still runs the rest of the plan, and without host admission; that is
+the proof's behaviour for every readiness gate and is recorded as a workflow follow-up rather than
 changed here.
 
 ### Interpreter observed, not inherited
@@ -99,13 +94,12 @@ step is the same rebuild.
 
 ## Risks / Trade-offs
 
-- [The gate adds one interpreter probe per full proof] → One `observe_python_facts` subprocess, and
-  `uv python list` only when the base is refused; seconds against the round it saves.
-- [A host where the smoke's interpreter differs from `.venv/bin/python`] → None today: both resolve
-  to the checkout's venv. If a later Change runs gates under another interpreter, the provider
-  follows `repository_python`, which that Change would move.
-- [A repository whose proof set omits the install smoke] → It omits this gate too: both are rows of
-  the repository's own `repository-gates.toml`.
+- [The provider is registered but no gate runs it yet] → No user-visible effect: a provider is
+  resolved only by a gate that names it, and the provider's tests call it directly. The follow-up
+  Change declares the gate.
+- [A host where the smoke's interpreter differs from `.venv/bin/python`] → None today: both
+  resolve to the checkout's venv. If a later Change runs gates under another interpreter, the
+  provider follows `repository_python`, which that Change would move.
 
 ## Survey
 

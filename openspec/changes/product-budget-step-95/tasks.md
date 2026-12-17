@@ -2,9 +2,9 @@
 
 ## 1. Step and record
 
-- [ ] 1.1 Set the product ceiling to 95,000 in `.config/checks/format-selection/policy.toml`. Done
+- [x] 1.1 Set the product ceiling to 95,000 in `.config/checks/format-selection/policy.toml`. Done
       when the source-budget measure reads the `python_product` ceiling back as 95000 at this head.
-- [ ] 1.2 Record the review in DR-0047 in the decision-record form of the Docs Registry, mark
+- [x] 1.2 Record the review in DR-0047 in the decision-record form of the Docs Registry, mark
       DR-0036 in its front matter and at its step and its revisit point, index the record in
       `docs/decisions/README.md`, mark DR-0036's row, and add the `[Unreleased]` CHANGELOG line.
       Done when the decision registry reports no gap and Prettier and Vale accept the records, the
@@ -12,11 +12,11 @@
 
 ## 2. Lane only
 
-- [ ] 2.1 Measure the three ceilings at the lane head. Done when the design's table and DR-0047's
+- [x] 2.1 Measure the three ceilings at the lane head. Done when the design's table and DR-0047's
       figures match a reading at this head.
-- [ ] 2.2 Pass the source-budget gate with the new ceiling. Done when the lane's report gives the
+- [x] 2.2 Pass the source-budget gate with the new ceiling. Done when the lane's report gives the
       verdict pass, with no gap.
-- [ ] 2.3 Pass the pre-check and readiness at the committed head. Done when each passes.
+- [x] 2.3 Pass the pre-check and readiness at the committed head. Done when each passes.
 
 ## Workflow follow-up
 

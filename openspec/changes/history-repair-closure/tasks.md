@@ -26,4 +26,15 @@
 ## 3. Changelog and closeout
 
 - [x] 3.1 Add two lines to `CHANGELOG.md` under Unreleased, Fixed.
-- [ ] 3.2 Independent review of the whole change before landing; proof and landing per ETHOS.
+- [x] 3.2 Independent review of the whole change before landing; each model review finding is
+      answered in code or in its triage. The lane's code was read by model reviews, each
+      triaged: `f60902482..11e7f355e` (1 comment), `11e7f355e..622206c06` (0), the patch of
+      `2f38d7943..39592d5b0` read on `f60902482` (1 comment), `39592d5b0..9df2eecc1` (4),
+      `9df2eecc1..4ee7801d4` (3), `4ee7801d4..c775104dd` (2) and `c775104dd..4c7c483e0` (0);
+      `review-chain.py` exits 0 covering through `4c7c483e0`, and each triage sits in
+      `proof/review-*.triage.md`.
+
+## Workflow follow-up
+
+- The Change is archived and the full proof passes on the archived head. It is no task box: a box
+  that only the proof can tick would keep the Change from its archive.

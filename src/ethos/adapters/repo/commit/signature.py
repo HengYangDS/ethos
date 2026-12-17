@@ -493,46 +493,50 @@ def repaired_peer_ref_provenance(
     return repair if isinstance(refs, Mapping) and ref in refs else None
 
 
-def superseded_history_gaps(
-    root: Path, proposed_commit: str, *, accepted: tuple[str, ...] = ()
+def _suspected_repair_replacements(
+    root: Path, proposed_commit: str, attestations: tuple[Attestation, ...]
 ) -> list[str]:
-    """Name superseded repair objects the proposed history introduces beyond accepted prefixes."""
-    _, attestations = read_attestation_set(root)
-    superseded: set[str] = set()
+    """Replacements of completed repairs whose corrected commits the proposed ancestry reaches."""
+    replacements: list[str] = []
     for record in attestations:
-        if record.predicate != RESULT:
-            continue
-        body = record.payload.body
-        coordinates = body.get("coordinates")
-        replacement = body.get("replacement")
+        body = record.payload.body if record.predicate == RESULT else {}
+        coordinates, replacement = body.get("coordinates"), body.get("replacement")
         if not isinstance(coordinates, Mapping) or not isinstance(replacement, str):
             continue
         history = coordinates.get("history")
         corrections = history.get("corrections") if isinstance(history, Mapping) else None
-        candidates = (
-            tuple(corrections) if isinstance(corrections, Mapping) else (coordinates.get("old"),)
-        )
-        if not any(
-            isinstance(commit, str) and is_ancestor(root, commit, proposed_commit)
-            for commit in candidates
-        ):
-            continue
+        candidates = corrections if isinstance(corrections, Mapping) else (coordinates.get("old"),)
+        if any(isinstance(c, str) and is_ancestor(root, c, proposed_commit) for c in candidates):
+            replacements.append(replacement)
+    return replacements
+
+
+def superseded_history_gaps(
+    root: Path,
+    proposed_commit: str,
+    *,
+    accepted: tuple[str, ...] = (),
+    introduced: tuple[str, ...] | None = None,
+) -> list[str]:
+    """Name superseded repair objects the proposed history introduces beyond accepted prefixes.
+
+    `introduced` is the range owner's own walk of that exact set; without it the same walk runs
+    here over the `accepted` prefixes and a failed walk names no gaps.
+    """
+    _, attestations = read_attestation_set(root)
+    superseded: set[str] = set()
+    for replacement in _suspected_repair_replacements(root, proposed_commit, attestations):
         completed = completed_signature_repair(root, new=replacement, attestations=attestations)
         mapping = completed.get("mapping") if completed is not None else None
         if isinstance(mapping, Mapping):
             superseded.update(commit for commit in mapping if isinstance(commit, str))
     if not superseded:
         return []
-    # One walk answers every mapping key at once: reachable from proposed, from no accepted prefix.
-    introduced = run_git(
-        root,
-        "rev-list",
-        proposed_commit,
-        *(f"^{base}" for base in accepted if base),
-        check=False,
-        observation=True,
-    )
-    if introduced.returncode:
-        return []
-    reachable = set(introduced.stdout.splitlines())
+    if introduced is None:
+        excludes = [f"^{base}" for base in accepted if base]
+        walk = run_git(root, "rev-list", proposed_commit, *excludes, check=False, observation=True)
+        if walk.returncode:
+            return []
+        introduced = tuple(walk.stdout.splitlines())
+    reachable = set(introduced)
     return sorted(f"commit_range_superseded_history:{commit}" for commit in superseded & reachable)

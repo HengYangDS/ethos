@@ -47,5 +47,5 @@ None: the behavior restores the existing commit-range and repair contracts, so t
 
 - `src/ethos/adapters/repo/commit/history.py`, `src/ethos/adapters/repo/commit/signature.py`,
   `src/ethos/adapters/repo/commit/integration.py`, `src/ethos/contracts/codes/gaps.toml`.
-- Tests under `tests/unit/adapters/repo/commit/` and `tests/unit/mutation/`.
+- Tests in `tests/unit/adapters/repo/commit/test_history_repair_closure.py`.
 - `CHANGELOG.md`.

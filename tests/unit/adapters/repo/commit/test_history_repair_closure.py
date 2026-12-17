@@ -76,7 +76,7 @@ def test_repair_accepts_a_replacement_already_on_old_ancestry(tmp_path):
 
 def test_repair_rejects_changed_payload_on_old_ancestry_replacement(tmp_path):
     """Reading an ancestor replacement on demand still requires its exact expected payload."""
-    repo, old, selected, descendant, corrected, corrections = _pre_and_post_repair_merge(tmp_path)
+    repo, old, selected, descendant, _, corrections = _pre_and_post_repair_merge(tmp_path)
     payloads = {
         oid: unsigned_commit_payload(run_git(repo, "cat-file", "commit", oid, text=False).stdout)
         for oid in (selected, descendant, old)
@@ -88,6 +88,12 @@ def test_repair_rejects_changed_payload_on_old_ancestry_replacement(tmp_path):
     tampered = _own_payload_commit(
         repo, expected.replace(b"fix: wrong attribution", b"fix: changed message", 1)
     )
+    # Both heads descend from the tampered object, so the range walk never loads it and only the
+    # on-demand read under the mapping walk can reject its changed payload.
+    shared_old = _own_payload_commit(
+        repo,
+        replacement_payload(repo, payloads[old], parents=(descendant, tampered), correction=None),
+    )
     replaced_descendant = _own_payload_commit(
         repo,
         replacement_payload(repo, payloads[descendant], parents=(tampered,), correction=None),
@@ -97,12 +103,12 @@ def test_repair_rejects_changed_payload_on_old_ancestry_replacement(tmp_path):
         replacement_payload(
             repo,
             payloads[old],
-            parents=(replaced_descendant, corrected),
+            parents=(replaced_descendant, tampered),
             correction=None,
         ),
     )
     with pytest.raises(ValueError, match="history_repair_payload_changed"):
-        observe_history_repair_mapping(repo, old, replaced_merge, corrections=corrections)
+        observe_history_repair_mapping(repo, shared_old, replaced_merge, corrections=corrections)
 
 
 def _history_repair(tmp_path):
@@ -209,3 +215,58 @@ def test_superseded_history_blocks_a_descendant_of_a_plain_replaced_object(tmp_p
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
     assert f"commit_range_superseded_history:{old}" in gaps
+
+
+def test_superseded_history_keeps_the_other_range_gaps(tmp_path):
+    """A superseded-history refusal still names the range's signature gap."""
+    repo, original, repaired = _history_repair(tmp_path)
+    tree = git(repo, "rev-parse", f"{original}^{{tree}}")
+    lane = git(repo, "commit-tree", "-S", tree, "-p", original, "-m", "fix: lane on old history")
+    merge = git(
+        repo,
+        "commit-tree",
+        "-S",
+        tree,
+        "-p",
+        lane,
+        "-p",
+        repaired,
+        "-m",
+        "chore: merge old lane into repaired dev",
+    )
+    unsigned = git(repo, "commit-tree", tree, "-p", merge, "-m", "fix: unsigned after merge")
+    report = commit_range_admission_report(
+        repo,
+        target_ref="refs/heads/dev",
+        proposed_head=unsigned,
+        remote_head=repaired,
+        remote_name="origin",
+    )
+    assert report["verdict"] == "block", report
+    gaps = report["required_gaps"]
+    assert isinstance(gaps, list)
+    assert f"commit_range_superseded_history:{original}" in gaps
+    assert f"commit_signature_missing:{unsigned}" in gaps
+
+
+def test_unreadable_range_blocks_the_repaired_history_shortcut(tmp_path):
+    """A failed range walk refuses the repaired-history shortcut instead of admitting it."""
+    repo, original, repaired = _history_repair(tmp_path)
+    admitted = commit_range_admission_report(
+        repo,
+        target_ref="refs/heads/dev",
+        proposed_head=repaired,
+        remote_head=original,
+        remote_name="origin",
+    )
+    assert admitted["state"] == "repaired_history", admitted
+    report = commit_range_admission_report(
+        repo,
+        target_ref="refs/heads/dev",
+        proposed_head=repaired,
+        remote_head=original,
+        remote_name="origin",
+        accepted_history=("missing-accepted-revision",),
+    )
+    assert report["verdict"] == "block", report
+    assert report["required_gaps"] == [f"commit_range_unreadable:{original}:{repaired}"]

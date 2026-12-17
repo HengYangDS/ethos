@@ -41,12 +41,14 @@ to how accepted-content publication is admitted.
   `effect:commit-signature` attestations, takes each repair's corrected commits (the
   `coordinates.history.corrections` keys, or `coordinates.old` for an identity repair without
   history), and asks whether any is an ancestor of the proposed commit. Only when one is does it
-  validate the repair through `completed_signature_repair`, then report every mapping key that
-  one `rev-list proposed ^<accepted prefix>...` walk lists (`integration_baseline`, the repaired
-  old baseline, `release_exclusion`, `accepted_history`).
-  The gap is `commit_range_superseded_history:<commit>`. It runs at the start of
-  `_admitted_range`, so it covers the merge continue, the push hook, publication and the
-  commit-ranges gate alike.
+  validate the repair through `completed_signature_repair`, then intersect every mapping key with
+  the range's own `_introduced_commit_revisions` walk (`integration_baseline`, the repaired old
+  baseline, `release_exclusion`, `accepted_history`), which `_admitted_range` computes once and
+  passes as `introduced`. Called without `introduced`, it runs the `rev-list` walk itself over
+  `accepted`. The gap is `commit_range_superseded_history:<commit>`; it joins the range's policy
+  and trust gaps rather than replacing them. It runs at the start of `_admitted_range`, before
+  the repaired-history shortcut, so it covers the merge continue, the push hook, publication and
+  the commit-ranges gate alike.
 - **Only newly introduced superseded objects are refused.** A peer that still advertises a
   mapped old object as its baseline already holds that object: the accepted spec lets the
   verified replacement tip own forward validation while the peer's old OID stays the CAS
@@ -61,11 +63,14 @@ to how accepted-content publication is admitted.
   key, including superseded descendants whose corrected ancestor sits in an accepted prefix.
 - **Cost stays where repairs are, and one walk answers every key.** A repository without a
   signature-repair attestation reads the attestation set and returns; a repository with one
-  pays `is_ancestor` per corrected commit per check, one `rev-list proposed ^accepted...` walk
-  per check, and `completed_signature_repair` only when a corrected commit is in the proposed
-  ancestry. The mapping keys meet the walk's set by membership, so the per-key, per-prefix
-  `merge-base` launches of the first draft are gone. A failed walk returns no gaps here; the
-  range's own `_introduced_commit_revisions` walk reports `commit_range_unreadable` instead.
+  pays `is_ancestor` per corrected commit per check, the range's one
+  `_introduced_commit_revisions` walk (shared with the superseded check, not repeated), and
+  `completed_signature_repair` only when a corrected commit is in the proposed ancestry. The
+  mapping keys meet the walk's set by membership, so the per-key, per-prefix `merge-base`
+  launches of the first draft are gone. A failed walk blocks the range with
+  `commit_range_unreadable` before either the superseded check or the repaired-history shortcut
+  can pass; a standalone `superseded_history_gaps` call without `introduced` names no gaps on a
+  failed walk.
 - **No spec delta.** The rule restores the existing repair and commit-range contracts; the
   Change sets `skip_specs`.
 
@@ -76,5 +81,6 @@ to how accepted-content publication is admitted.
 - The refusal fires at merge continue rather than at merge start; the staged merge state is
   left for the operator to abort or continue after rebasing. Tightening the preview step is
   left to a later change if it proves needed.
-- `completed_signature_repair` validates the whole repair when a suspicion holds; on the
-  DDWG-sized repository this is one validation per refused operation, not per accepted one.
+- `completed_signature_repair` validates the whole repair when a corrected commit is in the
+  proposed ancestry; on the DDWG-sized repository that is one validation per refused operation
+  and per accepted ancestry-bridge operation, never per check outside those ancestries.

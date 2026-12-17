@@ -13,15 +13,15 @@
 
 ## 2. Commit range admission refuses superseded history
 
-- [x] 2.1 Add `superseded_history_gaps(root, proposed_commit, *, accepted=...)` in
+- [x] 2.1 Add `superseded_history_gaps(root, proposed_commit, *, introduced=...)` in
       `src/ethos/adapters/repo/commit/signature.py` and register
       `commit_range_superseded_history` in `src/ethos/contracts/codes/gaps.toml`. Done when a
       proposed commit that introduces a superseded mapping key beyond the accepted prefixes
       blocks with the gap, and a commit on the repaired history passes.
-- [x] 2.2 Call it at the start of `_admitted_range` with the accepted prefixes. Regression tests
-      in the same file: a merge re-importing pre-repair lane history into the repaired head
-      blocks with the superseded-history gap (history repair and plain identity repair), and a
-      commit on the repaired head passes.
+- [x] 2.2 Call it at the start of `_admitted_range` with the range's own introduced set.
+      Regression tests in the same file: a merge re-importing pre-repair lane history into the
+      repaired head blocks with the superseded-history gap (history repair and plain identity
+      repair), and a commit on the repaired head passes.
 
 ## 3. Changelog and closeout
 

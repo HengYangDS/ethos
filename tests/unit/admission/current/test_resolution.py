@@ -501,16 +501,6 @@ def _archived_closeout_repository(tmp_path: Path) -> tuple[Path, str]:
     return root, commit_fixture(root, "archive keep-github-alone")
 
 
-def _resolve_closeout(root: Path, head: str) -> CurrentResolution:
-    return resolve_current_resolution(
-        root,
-        status={"role": "work_lane", "head": head, "changed_paths": []},
-        authority=authority(),
-        changed=False,
-        prewrite_paths=AMBIGUITY_PATHS,
-    )
-
-
 def test_ambiguity_gap_blocks_and_names_the_ambiguity(monkeypatch, tmp_path) -> None:
     """A blocking official report that names the ambiguity keeps that gap and its scope."""
     archive = _archived_transition(monkeypatch)
@@ -559,7 +549,13 @@ def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
     root, head = _archived_closeout_repository(tmp_path)
     _archived_transition(monkeypatch)
 
-    resolution = _resolve_closeout(root, head)
+    resolution = resolve_current_resolution(
+        root,
+        status={"role": "work_lane", "head": head, "changed_paths": []},
+        authority=authority(),
+        changed=False,
+        prewrite_paths=AMBIGUITY_PATHS,
+    )
 
     assert resolution.verdict == "block"
     assert resolution.commitment is None
@@ -572,16 +568,19 @@ def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
     assert scope["required_gaps"] == [AMBIGUITY_GAP]
 
 
-def test_archived_closeout_repository_reaches_the_archived_branch(monkeypatch, tmp_path) -> None:
-    """The real fixture reaches post_archive_closeout with the four peers still listed."""
-    root, head = _archived_closeout_repository(tmp_path)
-    archive = _archived_transition(monkeypatch)
+def test_archived_closeout_repository_reaches_the_archived_branch(tmp_path) -> None:
+    """The real fixture's governance report passes with the archived binding and four peers."""
+    root, _head = _archived_closeout_repository(tmp_path)
+    report = resolution_adapter.openspec_governance_report(
+        root,
+        lifecycle=True,
+        changed_paths=AMBIGUITY_PATHS,
+        require_workspace=False,
+        repository=root,
+    )
+    names = report["commands"]["list"]["json"]["changes"]
 
-    resolution = _resolve_closeout(root, head)
-    names = resolution.openspec["commands"]["list"]["json"]["changes"]
-
-    assert archive.called
-    assert resolution.verdict == "pass"
-    assert resolution.openspec["change"] == "keep-github-alone"
-    assert resolution.openspec["lifecycle"]["scope_binding"]["state"] == "post_archive_closeout"
+    assert report["verdict"] == "pass"
+    assert report["change"] == "keep-github-alone"
+    assert report["lifecycle"]["scope_binding"]["state"] == "post_archive_closeout"
     assert sorted(row["name"] for row in names) == sorted(AMBIGUOUS_PEERS)

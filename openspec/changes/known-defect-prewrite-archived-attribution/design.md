@@ -45,12 +45,13 @@ the entry), and any gate, test or shipped file reading `defects/`.
   passing-report shape and asserts the resolution itself: `commitment` and
   `scope.archive_authority` equal the stubbed pair, so the archived branch at `:472-476` and
   `:499-515` is pinned apart from the defect's outcome and the case stays unmarked.
-  `test_archived_closeout_repository_reaches_the_archived_branch` runs the real fixture with the
-  stub kept and asserts the enforced precondition of the marked case: the stub is called, the
-  verdict is `pass`, `openspec["change"]` is `keep-github-alone`, the lifecycle scope binding is
-  `post_archive_closeout` and the listed Changes are exactly the four peers. It stays unmarked,
-  so a report that blocks for another reason fails there instead of passing for the wrong
-  reason.
+  `test_archived_closeout_repository_reaches_the_archived_branch` calls
+  `openspec_governance_report` directly over the real fixture and asserts the enforced
+  precondition of the marked case on the governance report: the verdict is `pass`, `change` is
+  `keep-github-alone`, the lifecycle scope binding is `post_archive_closeout` and the listed
+  Changes are exactly the four peers. It stays unmarked, so a report that blocks for another
+  reason fails there instead of passing for the wrong reason, and because it does not go
+  through the resolution a repair confined to `resolution.py` leaves it intact.
   `test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition` is the end-to-end
   case: it builds a real governed repository whose HEAD commit archives `keep-github-alone`
   beside the four active Changes, lets the real governance report run over it, stubs

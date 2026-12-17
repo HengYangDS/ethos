@@ -2,6 +2,7 @@
 
 import json
 import platform
+import sqlite3
 import subprocess
 import sys
 from io import StringIO
@@ -13,6 +14,7 @@ import pytest
 import ethos.adapters.repo.hook.admission as hook_admission
 import ethos.adapters.repo.hook.protocol as protocol
 from ethos.adapters.repo.hook.protocol import execute_hook
+from ethos.contracts.outcome import refuse
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import prepared_work_lane
@@ -59,6 +61,55 @@ def _protocol(root: Path, phase: str, body: str) -> subprocess.CompletedProcess[
         timeout=20,
         check=False,
     )
+
+
+@pytest.mark.parametrize(
+    ("kind", "message", "gap"),
+    [
+        (sqlite3.OperationalError, "database is locked", "hook_store_unavailable"),
+        (subprocess.SubprocessError, "git failed", "hook_process_failed"),
+    ],
+    ids=["store", "process"],
+)
+def test_a_store_or_process_failure_blocks_the_hook_under_its_own_code(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kind: type[Exception],
+    message: str,
+    gap: str,
+) -> None:
+    """Admission whose store or subprocess fails refuses with a registered code, not its prose."""
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise kind(message)
+
+    monkeypatch.setattr(hook_admission, "admit_hook", fail)
+    assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
+    report = json.loads(capsys.readouterr().err)
+    assert (report["verdict"], report["required_gaps"]) == ("block", [gap])
+
+
+def test_a_refusal_reaches_the_committer_with_every_gap_and_its_own_verdict(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Every gap of a refusal reaches the committer; an unconfirmed one keeps it unknown."""
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        refuse("hook_install_failed", "lease_commit_uncertain:work/example")
+
+    monkeypatch.setattr(hook_admission, "admit_hook", fail)
+    assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == 1
+    report = json.loads(capsys.readouterr().err)
+    assert (report["verdict"], report["state"], report["required_gaps"]) == (
+        "unknown",
+        "unknown",
+        ["hook_install_failed", "lease_commit_uncertain:work/example"],
+    )
+    # The hook still refuses the commit: the action is a block, its knowledge is unknown.
+    assert report["decision"] == {"action": "block", "reason": "hook_install_failed"}
 
 
 @pytest.mark.parametrize(

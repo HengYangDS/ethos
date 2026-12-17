@@ -19,8 +19,10 @@ from fastmcp.tools import ToolResult
 from mcp.types import CallToolRequestParams
 from mcp.types import ToolAnnotations
 
-from ethos.adapters.actor import process_actor
 from ethos.application.adoption import adopt_repository
+from ethos.application.caller import IDENTITY_CHANGED
+from ethos.application.caller import IDENTITY_UNREADABLE
+from ethos.application.caller import BoundCaller
 from ethos.application.inspection import inspect_repository
 from ethos.application.land.operation import land_repository
 from ethos.application.plan import plan_repository
@@ -28,6 +30,16 @@ from ethos.application.publication.operation import publish_repository
 from ethos.application.result_projection import with_runtime
 from ethos.repository.paradigm.parameters import seconds
 from ethos.result import EthosResult
+
+# What this transport says for each cause a bound caller can stop presenting. Only a changed
+# identity is repaired by a restart; an anchor the process table cannot be read for is not.
+_IDENTITY_REFUSALS = {
+    IDENTITY_CHANGED: "MCP process identity changed; restart with the intended actor.",
+    IDENTITY_UNREADABLE: (
+        "MCP process identity unreadable: the process table cannot be read, so this server "
+        "cannot verify its session anchor, and a restart does not change that."
+    ),
+}
 
 
 class _BoundCalls(Middleware):
@@ -37,7 +49,7 @@ class _BoundCalls(Middleware):
         self, timeout_seconds: float, *, target_binding: tuple[Path, Path] | None = None
     ) -> None:
         self.timeout_seconds = timeout_seconds
-        self.actor = process_actor()
+        self.caller = BoundCaller.observe()
         self.target_binding = target_binding
         self.lock = anyio.Lock()
 
@@ -50,9 +62,13 @@ class _BoundCalls(Middleware):
         try:
             with anyio.fail_after(self.timeout_seconds):
                 async with self.lock:
-                    if process_actor() != self.actor:
-                        message = "MCP process identity changed; restart with the intended actor."
-                        raise ToolError(message)
+                    # One process-table entry is read off the event loop, so the call's own
+                    # deadline still ends a read that does not return.
+                    mismatch = await anyio.to_thread.run_sync(
+                        self.caller.mismatch, abandon_on_cancel=True
+                    )
+                    if mismatch:
+                        raise ToolError(_IDENTITY_REFUSALS[mismatch])
                     if self.target_binding is not None:
                         requested, physical = self.target_binding
                         try:

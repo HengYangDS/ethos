@@ -15,6 +15,7 @@ from ethos.adapters.repo.git_effect_observation import compile_observed_git_effe
 from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.status.bindings import has_changed_paths
 from ethos.adapters.repo.status.bindings import lease_generation
+from ethos.adapters.repo.status.bindings import lease_generation_facts
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.retirement import RetirementOperation
@@ -103,14 +104,7 @@ def linked_retirement_plan(
             },
             **({"retained_history": retained} if retained else {}),
             "target_lease_state": str(lane.get("lease_state") or "unknown"),
-            **(
-                {
-                    "lease_generation": lease_generation(authority_lease),
-                    "lease_generation_state": authority_lease_state,
-                }
-                if authority_lease_state in {"valid", "expired"}
-                else {}
-            ),
+            **lease_generation_facts(authority_lease, authority_lease_state),
             **(
                 {"archive_absorption": lane["archive_absorption"]}
                 if lane.get("archive_absorption")

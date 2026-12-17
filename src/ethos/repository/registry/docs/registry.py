@@ -73,7 +73,15 @@ class _UniqueSafeLoader(yaml.SafeLoader):
 
 def front_matter(path: Path) -> dict[str, Any]:
     """Read one leading YAML front matter payload; any other opening carries no metadata."""
-    text = path.read_text(encoding="utf-8")
+    return front_matter_text(path.read_text(encoding="utf-8-sig"), path)
+
+
+def front_matter_text(text: str, path: str | Path) -> dict[str, Any]:
+    """The same read over text already decoded, so a caller that dropped a BOM reads its payload.
+
+    `tracked_text` decodes as utf-8-sig, which drops a byte-order mark; read through here, such a
+    page carries the metadata its author wrote instead of none.
+    """
     lines = text.splitlines()
     if not lines or lines[0] != "---":
         return {}

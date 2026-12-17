@@ -612,6 +612,19 @@ prior decisions SHALL NOT become reusable authorization by themselves.
   Principal, Agent, Session, Team, Party, or account registry remain outside
   repository truth.
 
+#### Scenario: a supplied holder label is not the holder
+
+- **GIVEN** a valid current Lease names one holder and generation
+- **WHEN** a different process presents that holder's label and attempts a lane
+  write
+- **THEN** ETHOS blocks the write and names the mismatch and the exact transfer
+  or takeover that would make the caller the holder
+- **AND** a lane write requires the calling process itself to hold the Lease,
+  not a label it presents
+- **AND** the Lease generation, worktree and index remain unchanged
+- **AND** the label that was presented is reported as unverified, not as
+  authentication.
+
 #### Scenario: governance controls cannot approve themselves
 
 - **GIVEN** a Change modifies authorization policy, identity trust, proof floors,
@@ -693,13 +706,17 @@ selection, or inbox digest as lifecycle or progress authority.
 ETHOS SHALL report enforcement boundary, identity basis, mutable-state bindings,
 evidence boundary, verifier provenance, and time basis as orthogonal decision
 facts rather than a scalar trust score. Strong claims SHALL be limited to the
-truth horizon and enforcement coverage actually proved.
+truth horizon and enforcement coverage actually proved. The identity basis SHALL
+state whether the caller's identity was derived from the calling process or
+declared by it.
 
 #### Scenario: local guards do not masquerade as hosted enforcement
 
 - **WHEN** prewrite, local hooks, and current lease checks admit local work
 - **THEN** the decision reports local-process enforcement and its exact state,
   identity, evidence, verifier, and time bases
+- **AND** it reports a derived identity basis where the calling process was
+  observed, and a declared basis where only a caller-supplied label exists
 - **AND** it does not claim hosted verification, adversarial isolation, or that a
   same-user bypass was impossible.
 
@@ -1886,18 +1903,51 @@ recovered worktree or report exact compensation failure.
 ### Requirement: Lease generation identity is complete across boundaries
 
 Every status, handoff, retirement, receipt and effect SHALL bind a Lease by
-exactly lane ref, holder ref, positive generation and expiry. Incomplete or stale
-bindings SHALL fail. Lease SHALL NOT store another ID/fingerprint, Git coordinate,
-Commitment, workflow field or outcome. Git HEAD/tree, package identity and effect
-evidence SHALL remain independently bound by native facts, content identities
-and Attestations.
+exactly lane ref, holder identity, positive generation and expiry; the holder
+identity is one the holding process itself can present, recorded at mint.
+Incomplete or stale bindings SHALL fail. Lease SHALL NOT store any further ID,
+fingerprint, Git coordinate, Commitment or workflow field. Git HEAD/tree,
+package identity and effect evidence SHALL remain bound by native facts, content
+identities and Attestations.
 
 #### Scenario: A boundary omits or changes a Lease fact
 
 - **WHEN** an otherwise matching Lease binding omits or changes lane ref, holder
-  ref, generation, or expiry
+  identity, generation, or expiry
 - **THEN** ETHOS rejects the handoff, retirement, or mutation effect
 - **AND** the current Lease and Git carriers remain unchanged.
+
+#### Scenario: A caller declares another generation's holder label
+
+- **WHEN** a process under another session of a declared agent runtime presents
+  a holder label equal to the current Lease's holder
+- **THEN** ETHOS reports the holder mismatch, admits nothing, and names the
+  transfer or takeover that would make the caller the holder
+- **AND** a Lease minted before the holder identity was recorded reports the
+  missing identity and admits nothing until its holder rebinds or a takeover
+  mints a new generation
+- **AND** a rebind is admitted only to the session that the Lease's holder label
+  names exactly
+- **AND** a recorded holder identity that cannot be read names no session, so
+  the Lease stays readable and its holder rebinds it.
+
+#### Scenario: A caller without a derived identity presents the holder label
+
+- **WHEN** a process whose lineage carries no declared agent runtime, or whose
+  nearest agent runtime declares no session marker, presents the current
+  Lease's holder label
+- **THEN** ETHOS decides on that label alone and reports a declared or
+  unavailable identity basis for the decision
+- **AND** it does not claim that the caller was observed as the holder.
+
+#### Scenario: The process table cannot be read
+
+- **WHEN** a caller presents the holder label of a Lease that records a holder
+  identity, and the platform's process table, an entry on the way to the
+  caller's nearest agent runtime, or that runtime's environment cannot be read
+- **THEN** ETHOS refuses the write and reports that the caller's identity is
+  unavailable
+- **AND** a Lease that records no holder identity is still decided on its label.
 
 #### Scenario: Unavailable-holder recovery is admitted
 
@@ -4014,6 +4064,12 @@ carrier.
 - **AND** a stored request whose effect has no Attestation yet applies again, so recovery records it
 - **AND** a repeat whose release ref and version tag already hold the release reports `unchanged`
   and applies nothing
+
+#### Scenario: The tagger address is empty
+
+- **WHEN** release would create a new version tag while the effective committer email is empty
+- **THEN** it refuses with `release_tag_tagger_identity_unavailable` before signing
+- **AND** neither release nor tag ref changes
 
 ### Requirement: Accepted delivery is not another contribution integration
 

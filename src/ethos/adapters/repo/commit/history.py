@@ -88,16 +88,17 @@ def _correction(value: object) -> Mapping[str, object]:
             continue
         pair = instance(correction[role], Mapping, "history_repair_correction_invalid")
         require(set(pair) == {"expected", "replacement"}, "history_repair_correction_invalid")
-        for item in pair.values():
+        # An expected email may be empty, to match a recorded `Name <>`; a replacement never is.
+        for side, item in pair.items():
             require(
                 isinstance(item, Mapping)
                 and set(item) == {"name", "email"}
                 and all(
                     isinstance(text, str)
                     and text.strip() == text
-                    and text
+                    and (text or (side == "expected" and key == "email"))
                     and not any(char in text for char in "\r\n\x00<>")
-                    for text in item.values()
+                    for key, text in item.items()
                 ),
                 "history_repair_correction_invalid",
             )

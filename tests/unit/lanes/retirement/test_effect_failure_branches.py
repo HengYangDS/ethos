@@ -19,6 +19,10 @@ openspec/changes/archive/2026-08-29-other
 """
 
 
+# These projections are read on the declared basis; the derived one has its own tests.
+pytestmark = pytest.mark.usefixtures("declared_identity")
+
+
 def test_archive_absorption_selects_exact_official_change_identity(tmp_path: Path) -> None:
     """A suffix-sharing archived Change is not the selected Change's archive."""
     repo = init_git_repo(tmp_path / "repo")
@@ -92,6 +96,7 @@ def _lane(branch: str = "work/source") -> dict[str, object]:
         "branch": branch,
         "path": f"/{branch}",
         "head": "a" * 40,
+        "lease_state": "valid",
         "lease": {
             "holder_ref": "agent:test:case:holder",
             "generation": 1,

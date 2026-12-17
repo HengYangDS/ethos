@@ -88,18 +88,33 @@ def commit_message_report(
 def prospective_identity_gaps(
     root: Path, policy: CommitPolicy, *, environment: dict[str, str] | None = None
 ) -> list[str]:
-    """Read effective Git identities at the same environment as commit creation."""
+    """Read effective Git identities at the same environment as commit creation.
+
+    Every role is read: Git writes `Name <>` for an empty email, which no governed commit carries,
+    whether or not the policy constrains the role. Only a constrained role is compared.
+    """
     identities: dict[str, object] = {}
     for role in ("author", "committer"):
-        if getattr(policy, role) is None:
-            continue
-        observed = run_git(root, "var", f"GIT_{role.upper()}_IDENT", check=False, env=environment)
-        identity, separator, _time = observed.stdout.strip().rpartition("> ")
-        name, opening, email = identity.rpartition(" <")
-        if observed.returncode or not separator or not opening:
+        if (identity := effective_identity(root, role, environment)) is None:
             return [f"commit_{role}_identity_unavailable"]
-        identities[role] = {"name": name, "email": email}
+        if getattr(policy, role) is not None:
+            identities[role] = {"name": identity[0], "email": identity[1]}
     return policy.identity_gaps(identities)
+
+
+def effective_identity(
+    root: Path, role: str, environment: dict[str, str] | None = None
+) -> tuple[str, str, str] | None:
+    """Read `git var GIT_<ROLE>_IDENT` as name, email and `<time> <zone>`, or None.
+
+    None when Git refuses or the line has no email: Git writes `Name <>` for an empty one.
+    """
+    observed = run_git(root, "var", f"GIT_{role.upper()}_IDENT", check=False, env=environment)
+    identity, separator, time = observed.stdout.strip().rpartition("> ")
+    name, opening, email = identity.rpartition(" <")
+    if observed.returncode or not separator or not opening or not email:
+        return None
+    return name, email, time
 
 
 def commit_message_gaps(

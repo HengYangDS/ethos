@@ -20,6 +20,7 @@ from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.value import mutable_json
+from tests.support.git_effect import binding_payload
 from tests.support.git_effect import effect
 from tests.support.git_effect import fixture
 from tests.support.git_effect import generation
@@ -250,6 +251,8 @@ def test_stale_lease_recovery_and_detached_matrix(
         "generation": current_generation,
         "lane_ref": branch,
         "lease_state": state,
+        # The stored record carries the minting process's binding; the plan fact does not.
+        "holder_binding": binding_payload(),
     }
     carried = plan(case.repo, case.effect, values={"lease_generation": recorded})
     monkeypatch.setenv("ETHOS_ACTOR", ISSUER)

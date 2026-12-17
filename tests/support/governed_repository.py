@@ -12,6 +12,7 @@ from typing import Literal
 from typing import NamedTuple
 
 from ethos.adapters.gates.formatting import prepare_source_format
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.process import run_command
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.schema import state_database
@@ -290,13 +291,18 @@ def init_repo_with_candidate(tmp_path: Path) -> tuple[Path, Path]:
     return build(RepositorySpec(adoption="carriers", candidate=True), tmp_path / "repo")[:2]
 
 
+# The holder every lease fixture names as the source session; the tests that read a binding
+# compare the recorded holder with it, so it has one owner here.
+SOURCE_HOLDER = "agent:test:case:source"
+
+
 def create_change_source_lane(
     repo: Path,
     path: Path,
     *,
     branch: str = "work/change-source",
     change_id: str = "fixture-change",
-    holder_ref: str = "agent:test:case:source",
+    holder_ref: str = SOURCE_HOLDER,
     base_ref: str | None = None,
 ) -> Path:
     """Create isolated native lane state from the selected base and active Change."""
@@ -660,4 +666,5 @@ def exact_lease(*, branch: str, holder_ref: str, ttl_seconds: int = 86_400) -> L
         holder_ref=holder_ref,
         generation=1,
         expires_at=now + timedelta(seconds=ttl_seconds),
+        holder_binding=minted_binding(),
     )

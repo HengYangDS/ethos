@@ -9,9 +9,12 @@ from typing import NamedTuple
 
 import ethos.adapters.mutation.lane_lifecycle.archive.effect as archive_effect
 import ethos.adapters.openspec.cli as openspec_cli
+from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
+from ethos.adapters.holder_identity import identity_step
 from ethos.adapters.mutation.lane_lifecycle.archive.compensation import compensate_archive
+from ethos.adapters.mutation.lane_lifecycle.archive.refusal import refusal_gaps
 from ethos.adapters.mutation.lane_lifecycle.change_overlay import lifecycle_effect_outcome
 from ethos.adapters.mutation.lane_lifecycle.change_overlay import lifecycle_report
 from ethos.adapters.mutation.remediation.guidance import archive_recovery_command
@@ -28,6 +31,7 @@ from ethos.adapters.repo.git_effects import compensate_git_worktree
 from ethos.adapters.repo.git_effects import move_tracked_tree
 from ethos.adapters.repo.status.workspace import workspace_status_observation
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
+from ethos.contracts.outcome import refuse
 from ethos.repository.openspec.identifiers import archived_change_root
 from ethos.repository.policy.commit import load_commit_policy
 
@@ -52,8 +56,7 @@ def archive_collision(root: Path, head: str, change: str) -> ArchiveCollision | 
         return None
     preserved = collision_preservation_path(path, tree, head)
     if git_stdout(root, "rev-parse", f"{head}:{preserved}") or os.path.lexists(root / preserved):
-        message = "openspec_archive_collision_preservation_conflict"
-        raise ValueError(message)
+        refuse("openspec_archive_collision_preservation_conflict")
     return ArchiveCollision(path, tree, preserved)
 
 
@@ -109,10 +112,14 @@ def archive_change(
                 lease=resolution.lease,
                 next_action=resolution.next_action or None,
                 user_decision_required=resolution.user_decision_required,
+                root=repo,
+                actor=process_actor(),
             )
         gaps = _archive_coordinate_gaps(str(status.get("role") or ""), head, expect_head)
         if gaps:
-            return archive_preflight_report(branch, head, change, gaps, lease=resolution.lease)
+            return archive_preflight_report(
+                branch, head, change, gaps, lease=resolution.lease, root=repo, actor=process_actor()
+            )
         commit_subject, subject_gap = _archive_commit_subject(repo, change, subject)
         if subject_gap:
             return archive_preflight_report(
@@ -127,6 +134,8 @@ def archive_change(
                     subject="<repository-policy-compliant-subject>",
                 ),
                 user_decision_required=True,
+                root=repo,
+                actor=process_actor(),
             )
         if staged:
             result = _finalize_existing_archive(
@@ -150,13 +159,13 @@ def archive_change(
                 apply=apply,
                 resolution=resolution,
             )
-    except (OSError, TypeError, ValueError) as error:
+    except (ValueError, OSError, TypeError) as error:
         current = current_tracked_head(repo)
         return lifecycle_report(
             branch,
             current,
             "repair_required",
-            [str(error)],
+            refusal_gaps(error),
             change=change,
             **lifecycle_effect_outcome(
                 kind="committed_residue" if current != expect_head else "zero_effect",
@@ -219,7 +228,7 @@ def _archive_active_change(
         try:
             collision = archive_collision(repo, head, change)
         except ValueError as error:
-            gaps = [str(error)]
+            gaps = refusal_gaps(error)
     if not gaps and not apply and resolution.authority is not None:
         # A preview simulates the merge as the proof does; an apply keeps the native diagnostics.
         tree = resolution.authority.current_tree
@@ -252,13 +261,13 @@ def _archive_active_change(
             resolution=resolution,
             collision=collision,
         )
-    except (OSError, TypeError, ValueError) as error:
+    except (ValueError, OSError, TypeError) as error:
         if current_tracked_head(repo) != head:
             return lifecycle_report(
                 branch,
                 current_tracked_head(repo),
                 "repair_required",
-                [str(error)],
+                refusal_gaps(error),
                 change=change,
                 **lifecycle_effect_outcome(
                     kind="committed_residue",
@@ -278,7 +287,7 @@ def _archive_active_change(
             branch,
             head,
             change,
-            [str(error)],
+            refusal_gaps(error),
             compensate=compensate,
             subject=subject,
             **({"archive_collision": collision._asdict()} if collision else {}),
@@ -389,12 +398,12 @@ def _apply_archive(
     try:
         normalize_projected_specs(repo, paths=changed_paths(repo))
         observed = archive_postimage(repo, head=head, change=change)
-    except (OSError, TypeError, ValueError) as error:
+    except (ValueError, OSError, TypeError) as error:
         return archive_failure_report(
             branch,
             head,
             change,
-            [str(error)],
+            refusal_gaps(error),
             compensate=compensate,
             subject=subject,
         )
@@ -422,6 +431,15 @@ def _apply_archive(
     )
 
 
+# The holder gaps every lane write shares, by the archive state each projects.
+_IDENTITY_STATES = {
+    "lease_holder_mismatch": "different_holder",
+    "lease_binding_mismatch": "different_holder",
+    "lease_binding_missing": "lease_unbound",
+    "lease_binding_unreadable": "binding_unreadable",
+}
+
+
 def archive_preflight_report(
     branch: str,
     head: str,
@@ -431,25 +449,37 @@ def archive_preflight_report(
     lease: dict[str, object] | None = None,
     next_action: str | None = None,
     user_decision_required: bool | None = None,
+    root: Path,
+    actor: str,
 ) -> dict[str, object]:
-    """Project the first exact coordinate failure before any archive effect."""
+    """Project the first exact coordinate failure before any archive effect.
+
+    The root and the actor are required: an identity state names its own step only when the
+    caller is known, and a caller that omits them would publish a step nobody can run.
+    """
     first = gaps[0]
     state = {
         f"work_lane_missing_lease:{branch}": "lease_missing",
         f"work_lane_lease_expired:{branch}": "lease_expired",
-        "lease_actor_mismatch": "different_holder",
-    }.get(first, "blocked")
+    }.get(first) or _IDENTITY_STATES.get(first.partition(":")[0], "blocked")
     generation = lease or {}
     resolved_action = next_action or "ethos lane status --json"
     decision_required = (
-        state in {"lease_missing", "different_holder"}
+        state in {"lease_missing", "different_holder", "lease_unbound", "binding_unreadable"}
         if user_decision_required is None
         else user_decision_required
     )
-    if next_action is None and state == "different_holder":
+    if next_action is None and state in {
+        "lease_unbound",
+        "different_holder",
+        "binding_unreadable",
+    }:
+        # Every different-holder case, a crossed label and another session's binding alike, is
+        # the one step `identity_step` owns: this surface hand-writes neither a handoff nor a
+        # takeover, so the same gap reads the same way wherever it is refused.
         resolved_action = (
-            "ethos attestation query --predicate lane-resolution:takeover "
-            f"--subject git:branch:{branch} --json"
+            identity_step((first,), root=root, branch=branch, lease=generation, actor=actor)
+            or resolved_action
         )
     elif next_action is None and state == "lease_expired":
         resolved_action = (

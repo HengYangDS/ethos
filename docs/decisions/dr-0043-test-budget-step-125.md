@@ -3,14 +3,19 @@ subject: ethos:decision:test-budget-step-125
 role: decision
 state: canonical
 decision_id: DR-0043
-decision_status: accepted
+decision_status: superseded
 date: 2026-12-13
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0039
+  updated_by: DR-0045
+  superseded_by: DR-0045
 ---
 
 # DR-0043: The Test Ceiling Moves to 125,000 Because Removal Cannot Make the Room
+
+> Superseded by [DR-0045](dr-0045-test-budget-step-130.md) on 2026-12-16. This record no longer
+> governs.
 
 Purpose: preserve the review that DR-0039's revisit point required, what was removed or read for
 removal first, why the test ceiling moved one more 5,000 step, and when to look again.
@@ -60,6 +65,7 @@ coming back to the owner.
   `dev`, and `stat-cache-fixture` adds 12; the sweep's 342 lines and the scan's 20 added to the 775
   free give 1,137. The lane would still not fit, and `release-age-readers` comes on top.
 - **The step.** The test ceiling moves one step, from 120,000 to 125,000 line-equivalents.
+  (Replaced by [DR-0045](dr-0045-test-budget-step-130.md).)
 
 ## Alternatives Rejected
 
@@ -91,4 +97,4 @@ The session that builds the product decided the step on 2026-12-13 under the own
 the suite at `2721e65c2`. The design of the `test-budget-step-125` Change states each figure.
 Revisit when the tests reach 123,000, when 0.2.0 is tagged, or when the 0.3.0 reduction lands,
 whichever comes first. That review starts from the readings above and from the cleanup's own
-results.
+results. (Replaced by [DR-0045](dr-0045-test-budget-step-130.md).)

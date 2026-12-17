@@ -15,6 +15,9 @@ from ethos.adapters.admission.patch_admission import profile_repair_scope
 from ethos.adapters.admission.patch_admission import revalidate_staged_admission
 from ethos.adapters.admission.patch_admission import staged_artifact_admission
 from ethos.adapters.admission.paths import check_write_paths
+from ethos.adapters.admission.prewrite_decision import editor_root_check
+from ethos.adapters.admission.prewrite_decision import prewrite_decision
+from ethos.adapters.admission.prewrite_decision import prewrite_gaps
 from ethos.adapters.admission.staged_tree import staged_tree_scope
 from ethos.adapters.openspec.commitment import openspec_profile_enabled
 from ethos.adapters.openspec.lifecycle.root_repair import supporting_relocation_scope
@@ -23,16 +26,11 @@ from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.runtime.binding import runtime_binding
 from ethos.adapters.repo.runtime.binding import runtime_binding_check
-from ethos.contracts.admission import AdmissionDecision
-from ethos.contracts.admission import DecisionBasis
-from ethos.contracts.admission import MutationSubject
 from ethos.contracts.branch.roles import ROLE_DETACHED
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
 from ethos.contracts.branch.roles import load_branch_role_policy
-from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import reduce_verdicts
 from ethos.contracts.verdict import report_verdict
-from ethos.normalization.coercion import integer_value
 from ethos.normalization.coercion import string_mapping
 from ethos.repository.profile import INVALID_PROFILE_ERROR
 
@@ -42,8 +40,6 @@ if TYPE_CHECKING:
     from ethos.adapters.admission.current.authority import CurrentAuthority
     from ethos.adapters.repo.runtime.selection import SelectedRuntime
     from ethos.contracts.value import JsonObject
-
-_STATE_BINDINGS = ("root", "role", "branch", "paths", "holder_ref", "generation", "head")
 
 
 def non_openspec_prewrite_scope(requested: tuple[str, ...]) -> JsonObject:
@@ -141,7 +137,7 @@ def _prewrite_guard(
         else "head",
     )
     authority = current_authority.projection()
-    editor = _editor_root_check(
+    editor = editor_root_check(
         root=root,
         editor_root=editor_root,
         require_editor_root=require_editor_root or tracked,
@@ -191,7 +187,7 @@ def _prewrite_guard(
     patch_report = revalidate_staged_admission(root, patch_report, index_env=index_env)
     _apply_path_effects(checked, patch_report, patch_supplied=bool(patch) or staged)
     blocked = [path for path in checked if path["allowed"] is False]
-    gaps = _gaps(
+    gaps = prewrite_gaps(
         runtime_check=runtime_check,
         lease_check=authority,
         editor_check=editor,
@@ -210,7 +206,7 @@ def _prewrite_guard(
         report_verdict(scope),
         required_gaps=tuple(gaps),
     )
-    decision = _prewrite_decision(
+    decision = prewrite_decision(
         root,
         effective=effective,
         checked_paths=checked,
@@ -218,6 +214,7 @@ def _prewrite_guard(
         verdict=verdict,
         gaps=tuple(gaps),
         index_tree=str(patch_report.get("index_tree") or ""),
+        identity=current_authority.identity_basis,
     )
     next_action = str(scope.get("next_action") or "")
     user_decision_required = bool(scope.get("user_decision_required", False))
@@ -420,120 +417,3 @@ def _rebase_head_branch(root: Path) -> str:
         None,
     )
     return head.read_text(encoding="utf-8").strip().removeprefix("refs/heads/") if head else ""
-
-
-def _prewrite_decision(
-    root: Path,
-    *,
-    effective: dict[str, str],
-    checked_paths: list[dict[str, object]],
-    lease_check: dict[str, object],
-    verdict: Verdict,
-    gaps: tuple[str, ...],
-    index_tree: str = "",
-) -> AdmissionDecision:
-    branch, role = effective["branch"], effective["role"]
-    paths = tuple(
-        str(item.get("relative_path") or item.get("path") or "") for item in checked_paths
-    )
-    return AdmissionDecision(
-        verdict=verdict,
-        subject=MutationSubject(
-            action="lane.prewrite",
-            resource=f"{branch}:{','.join(paths)}",
-            expected_state={
-                "root": root.resolve().as_posix(),
-                "role": role,
-                "branch": branch,
-                "paths": list(paths),
-                "holder_ref": str(lease_check.get("holder_ref") or ""),
-                "generation": integer_value(lease_check.get("generation")),
-                "head": str(lease_check.get("current_head") or ""),
-                **({"index_tree": index_tree} if index_tree else {}),
-            },
-        ),
-        policy_refs=("commitment:tracked-write-admission",),
-        evidence_refs=("evidence:current-worktree-and-lease-observation",),
-        basis=DecisionBasis(
-            enforcement_boundary="local_process_guard",
-            identity_basis="holder_ref_equality" if lease_check.get("required") else "not_required",
-            state_bindings=(*_STATE_BINDINGS, "index_tree") if index_tree else _STATE_BINDINGS,
-            evidence_boundary="current_local_observation",
-            verifier_provenance="current_worktree_runner",
-            time_basis="evaluation_time",
-        ),
-        why=(
-            gaps[0]
-            if gaps
-            else "request_matches_current_local_state"
-            if verdict == "pass"
-            else "required_fact_unverified",
-        ),
-        next_action="repair_required_gap" if verdict != "pass" else "",
-        required_gaps=gaps,
-    )
-
-
-def _editor_root_check(
-    *, root: Path, editor_root: Path | None, require_editor_root: bool
-) -> dict[str, object]:
-    expected = root.resolve()
-    actual = editor_root.resolve() if editor_root else None
-    matched = actual == expected or (actual is None and not require_editor_root)
-    reason = (
-        "matched"
-        if actual == expected
-        else "editor_root_mismatch"
-        if actual
-        else "editor_root_missing"
-        if require_editor_root
-        else "not_checked"
-    )
-    return {
-        "verdict": "pass" if matched else "block",
-        "required": require_editor_root,
-        "expected": expected.as_posix(),
-        "actual": actual.as_posix() if actual else "",
-        "reason": reason,
-    }
-
-
-def _gaps(
-    *,
-    runtime_check: dict[str, object],
-    lease_check: dict[str, object],
-    editor_check: dict[str, object],
-    patch_admission: dict[str, object],
-    material_scope: dict[str, object],
-    blocked_paths: list[dict[str, object]],
-) -> list[str]:
-    scope_gaps = material_scope.get("required_gaps")
-    checks = (
-        str(lease_check["reason"]) if report_verdict(lease_check) != "pass" else "",
-        str(runtime_check["reason"]) if report_verdict(runtime_check) != "pass" else "",
-        _blocked_path_error(blocked_paths),
-        str(editor_check["reason"]) if report_verdict(editor_check) != "pass" else "",
-        str(patch_admission["reason"]) if report_verdict(patch_admission) != "pass" else "",
-        str(scope_gaps[0]) if isinstance(scope_gaps, list) and scope_gaps else "",
-    )
-    repair_gaps = (
-        scope_gaps[1:]
-        if material_scope.get("state") == "profile_repair" and isinstance(scope_gaps, list)
-        else []
-    )
-    refusals = patch_admission.get("required_gaps")
-    refused = (
-        refusals if report_verdict(patch_admission) != "pass" and isinstance(refusals, list) else []
-    )
-    return list(dict.fromkeys(error for error in (*checks, *refused, *repair_gaps) if error))
-
-
-def _blocked_path_error(blocked_paths: list[dict[str, object]]) -> str:
-    reasons = {str(path["reason"]) for path in blocked_paths}
-    priority = (
-        ("path_invalid_control_character", "prewrite_path_invalid_control_character"),
-        ("path_outside_worktree", "prewrite_path_outside_worktree"),
-    )
-    explicit = next((gap for reason, gap in priority if reason in reasons), "")
-    residual = next((reason for reason in reasons if reason != "protected_lane_tracked_write"), "")
-    return explicit or residual or ("protected_lane_prewrite_blocked" if blocked_paths else "")

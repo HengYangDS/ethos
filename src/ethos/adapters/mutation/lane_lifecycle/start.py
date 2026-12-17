@@ -3,6 +3,7 @@
 import os
 import re
 import shlex
+import sqlite3
 from datetime import UTC
 from datetime import date
 from datetime import datetime
@@ -11,6 +12,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import cast
 
+from ethos.adapters.holder_identity import holder_gaps
+from ethos.adapters.holder_identity import identity_step
+from ethos.adapters.holder_identity import minted_binding
+from ethos.adapters.holder_identity import self_identity_gaps
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
+from ethos.adapters.mutation.lane_lifecycle.start_compensate import create_started_ref
+from ethos.adapters.mutation.lane_lifecycle.start_compensate import rollback_start
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.dirty.change_provenance import changed_paths
@@ -19,8 +27,6 @@ from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.git import run_git
-from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
-from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.hook.activation import install_hook_launchers
 from ethos.adapters.repo.runtime.materialization.input_resolution import (
     require_runtime_wheel_provenance,
@@ -29,21 +35,23 @@ from ethos.adapters.repo.runtime.selection import runtime_command
 from ethos.adapters.repo.status.workspace import workspace_status
 from ethos.adapters.repo.trust_anchor.verification import verify_commit_trust
 from ethos.adapters.repo.worktree_effects import add_worktree
-from ethos.adapters.repo.worktree_effects import remove_worktree
 from ethos.adapters.repo.worktree_list import listed_worktrees
-from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
+from ethos.adapters.store.state.lease.projection import LeaseObservation
 from ethos.adapters.store.state.lease.projection import observe_lease
+from ethos.adapters.store.state.lease.projection import observe_lease_unknown
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LaneLease
-from ethos.contracts.coordination import LeaseOperationRequest
-from ethos.contracts.plan import GitEffect
-from ethos.contracts.plan import GitRefUpdate
-from ethos.normalization.coercion import integer_value
+from ethos.contracts.outcome import error_verdict
+from ethos.contracts.outcome import os_error_gap
+from ethos.contracts.outcome import outcome_of
+from ethos.contracts.outcome import refusal
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -163,7 +171,11 @@ def _admit(
     if current_ref and current_ref != head:
         return {}, _blocked(branch, target, "lane_start_target_ref_exists")
     if os.path.lexists(target):
-        expected = {"worktree": str(target), "HEAD": head, "branch": f"refs/heads/{branch}"}
+        expected = {
+            "worktree": str(target),
+            "HEAD": head,
+            "branch": f"refs/heads/{branch}",
+        }
         if not any(expected.items() <= item.items() for item in listed_worktrees(repo) or ()):
             return {}, _blocked(branch, target, "lane_start_target_path_exists")
     return candidate, None
@@ -182,24 +194,64 @@ def _require_base(repo: Path, base: str | None) -> None:
         raise ValueError(message)
     policy = commit_policy_for_revision(repo, current_tracked_head(repo))
     admission = commit_policy_report(repo, policy, base, verify_trust=False)
-    if admission["required_gaps"]:
-        message = ";".join(cast("list[str]", admission["required_gaps"]))
-        raise ValueError(message)
+    if admission_gaps := cast("list[str]", admission["required_gaps"]):
+        # A refusal, not a joined message: `names_registered_code` reads one code, and every gap
+        # of a multi-gap base refusal would otherwise be lost behind the first one.
+        raise refusal(*admission_gaps)
     trust = verify_commit_trust(repo, base)
     if trust["verdict"] != "pass":
-        message = ";".join(cast("list[str]", trust["required_gaps"]))
-        raise ValueError(message or "lane_start_base_commit_untrusted")
+        raise refusal(
+            *(cast("list[str]", trust["required_gaps"]) or ["lane_start_base_commit_untrusted"])
+        )
+
+
+def _started_ref(
+    repo: Path,
+    *,
+    policy: BranchRolePolicy,
+    branch: str,
+    head: str,
+    candidate_head: str,
+    holder_ref: str,
+) -> Attestation | None:
+    """Create the started ref, unless the branch already stands where the lane starts."""
+    if ref_head(repo, branch) == head:
+        return None
+    return create_started_ref(
+        repo,
+        policy=policy,
+        branch=branch,
+        head=head,
+        candidate_head=candidate_head,
+        holder_ref=holder_ref,
+    )
+
+
+def _identity_gaps(branch: str, holder_ref: str, observation: LeaseObservation) -> tuple[str, ...]:
+    """Return the gaps that keep the caller from starting or re-entering the lane as the ref.
+
+    The ref must name this process whatever the Lease's state. A Lease in state valid or expired
+    is then decided by its holder (design D3), and a missing one records no binding to compare,
+    so the caller is held to the ref it declares; an expired Lease also names its own state, so
+    the caller reads why the lane cannot be entered rather than only who it belongs to.
+    """
+    gaps = list(self_identity_gaps(holder_ref, branch))
+    if observation.state in {"valid", "expired"}:
+        gaps.extend(holder_gaps(observation.record(), branch=branch, actor=holder_ref))
+    if observation.state == "expired":
+        gaps.append(f"work_lane_lease_expired:{branch}")
+    return tuple(dict.fromkeys(gaps))
 
 
 def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object], bool]:
+    # One observation decides both who may enter and whether a Lease is minted.
     observation = observe_lease(state_database(repo), branch)
+    if identity_gaps := _identity_gaps(branch, holder_ref, observation):
+        raise refusal(*identity_gaps)
     if observation.state != "missing":
         record = observation.record()
         if observation.state != "valid":
             msg = f"work_lane_lease_{observation.state}:{branch}"
-            raise ValueError(msg)
-        if record.get("holder_ref") != holder_ref:
-            msg = f"lease_holder_mismatch:{branch}"
             raise ValueError(msg)
         return record, False
     now = datetime.now(UTC)
@@ -211,123 +263,11 @@ def _lease(repo: Path, branch: str, holder_ref: str) -> tuple[dict[str, object],
                 holder_ref=HolderRef.parse(holder_ref),
                 generation=1,
                 expires_at=now + timedelta(days=1),
+                holder_binding=minted_binding(),
             ),
         ),
         True,
     )
-
-
-def _rollback_start(
-    repo: Path,
-    *,
-    policy: BranchRolePolicy,
-    branch: str,
-    target: Path,
-    head: str,
-    candidate_head: str,
-    holder_ref: str,
-    lease: dict[str, object] | None,
-    ref_created: bool,
-    worktree_created: bool | None,
-) -> list[str]:
-    """Compensate proved creations; retain unknown projections and their dependencies."""
-    gaps: list[str] = []
-    if worktree_created is None and os.path.lexists(target):
-        return ["lane_start_worktree_cleanup_failed"]
-    if worktree_created:
-        try:
-            remove_worktree(repo, target, branch=branch, head=head, force=False)
-        except OSError, ValueError:
-            return ["lane_start_worktree_cleanup_failed"]
-    if lease is not None:
-        try:
-            revoke_lease(
-                state_database(repo),
-                request=LeaseOperationRequest(
-                    operation="revoke",
-                    branch=branch,
-                    holder_ref=holder_ref,
-                    generation=integer_value(lease["generation"]),
-                    expires_at=str(lease["expires_at"]),
-                    apply=True,
-                ),
-            )
-        except OSError, ValueError:
-            return ["lane_start_lease_cleanup_failed"]
-    if ref_created:
-        try:
-            _delete_started_ref(
-                repo,
-                policy=policy,
-                branch=branch,
-                head=head,
-                candidate_head=candidate_head,
-                holder_ref=holder_ref,
-            )
-        except OSError, ValueError:
-            gaps.append("lane_start_ref_cleanup_failed")
-    return gaps
-
-
-def _start_effect(
-    policy: BranchRolePolicy, branch: str, head: str, candidate_head: str
-) -> GitEffect:
-    return GitEffect(
-        updates={f"refs/heads/{branch}": GitRefUpdate(expected="0" * len(head), desired=head)},
-        assertions={f"refs/heads/{policy.candidate_branch}": candidate_head},
-    )
-
-
-def _create_ref(
-    repo: Path,
-    *,
-    policy: BranchRolePolicy,
-    branch: str,
-    head: str,
-    candidate_head: str,
-    holder_ref: str,
-) -> Attestation:
-    effect = _start_effect(policy, branch, head, candidate_head)
-    plan = compile_observed_git_effect(
-        repo,
-        None,
-        effect,
-        head=current_tracked_head(repo),
-        prior_attestations={},
-        policy={
-            "operation": "lane.start",
-            "subject": branch,
-            "holder_ref": holder_ref,
-            "candidate_branch": policy.candidate_branch,
-        },
-    )
-    return execute_git_effect(repo, plan, issuer=holder_ref)
-
-
-def _delete_started_ref(
-    repo: Path,
-    *,
-    policy: BranchRolePolicy,
-    branch: str,
-    head: str,
-    candidate_head: str,
-    holder_ref: str,
-) -> None:
-    effect = _start_effect(policy, branch, head, candidate_head).inverse()
-    plan = compile_observed_git_effect(
-        repo,
-        None,
-        effect,
-        head=head,
-        prior_attestations={},
-        policy={
-            "operation": "lane.start.compensate",
-            "subject": branch,
-            "holder_ref": holder_ref,
-            "candidate_branch": policy.candidate_branch,
-        },
-    )
-    execute_git_effect(repo, plan, issuer=holder_ref)
 
 
 def _runner_bootstrap(repo: Path, target: Path) -> dict[str, str]:
@@ -381,11 +321,27 @@ def start_work_lane(
             admission_block = _blocked(
                 branch,
                 target,
-                str(error) or "hook_runtime_current_invalid",
+                *outcome_of(error, fallback="hook_runtime_current_invalid").gaps,
             )
+    # Who may start or re-enter the lane is decided before the preview and before any effect.
+    status_action = f"ethos status --root {shlex.quote(repo.as_posix())} --json"
+    if admission_block is None:
+        observed = observe_lease(state_database(repo), branch)
+        if identity_gaps := _identity_gaps(branch, holder_ref, observed):
+            # An identity refusal names its own recovery, as merge and archive do; the status
+            # command below only stands for a refusal that names none.
+            admission_block = _blocked(branch, target, *identity_gaps) | {
+                "next_action": identity_step(
+                    identity_gaps,
+                    root=repo,
+                    branch=branch,
+                    lease=observed.record(),
+                    actor=holder_ref,
+                )
+            }
     if admission_block is not None:
         return admission_block | {
-            "next_action": f"ethos status --root {shlex.quote(repo.as_posix())} --json"
+            "next_action": admission_block.get("next_action") or status_action
         }
     base_option = f"--base {head} " if base is not None else ""
     apply_action = (
@@ -413,18 +369,15 @@ def start_work_lane(
     try:
         require_runtime_wheel_provenance()
         _require_base(repo, base)
-        if ref_head(repo, branch) == head:
-            ref_attestation = None
-        else:
-            ref_attestation = _create_ref(
-                repo,
-                policy=policy,
-                branch=branch,
-                head=head,
-                candidate_head=candidate_head,
-                holder_ref=holder_ref,
-            )
-            ref_created = True
+        ref_attestation = _started_ref(
+            repo,
+            policy=policy,
+            branch=branch,
+            head=head,
+            candidate_head=candidate_head,
+            holder_ref=holder_ref,
+        )
+        ref_created = ref_attestation is not None
         lease, lease_created = _lease(repo, branch, holder_ref)
         worktree_attestation = add_worktree(repo, target, branch=branch, head=head)
         worktree_created = (
@@ -432,9 +385,10 @@ def start_work_lane(
             == "applied"
         )
         hook_runtime = install_hook_launchers(target)
-    except (OSError, ValueError) as error:
-        cleanup_gaps = _rollback_start(
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as error:
+        failed = _failed_start(
             repo,
+            error,
             policy=policy,
             branch=branch,
             target=target,
@@ -444,17 +398,13 @@ def start_work_lane(
             lease=lease if lease_created else None,
             ref_created=ref_created,
             worktree_created=worktree_created,
+            apply_action=apply_action,
         )
-        return _blocked(
-            branch,
-            target,
-            str(error) or "lane_start_failed",
-            *cleanup_gaps,
-            head=head,
-            ref_state="present" if ref_head(repo, branch) == head else "absent",
-            lease_state=observe_lease(state_database(repo), branch).state,
-            next_action=apply_action,
-        )
+        if failed is None:
+            # A programming defect keeps its original traceback: only a bare raise inside this
+            # clause preserves the frames from the raise site here.
+            raise
+        return failed
     return {
         "verdict": "pass",
         "state": "started",
@@ -472,6 +422,93 @@ def start_work_lane(
         "required_gaps": [],
         "next_action": bootstrap["next_action"],
     }
+
+
+def _failed_start(
+    repo: Path,
+    error: OSError | RuntimeError | ValueError | sqlite3.Error,
+    *,
+    policy: BranchRolePolicy,
+    branch: str,
+    target: Path,
+    head: str,
+    candidate_head: str,
+    holder_ref: str,
+    lease: dict[str, object] | None,
+    ref_created: bool,
+    worktree_created: bool | None,
+    apply_action: str,
+) -> dict[str, object] | None:
+    """Compensate a failed apply and report the refusal it names, or None for a defect.
+
+    A refusal is an `OSError`, whose errno names it under `lane_start_failed` without printing
+    the path it carries, a `sqlite3.Error` the state store raises, named
+    `lane_start_state_unavailable` with the store's own condition as its diagnostic, or an error
+    whose message opens with a registered code — the contract's own `OutcomeError` and every
+    `require` gap do. Anything else is a defect: its effects are compensated, any residue is
+    noted on the error, and it returns None so the caller re-raises it from its own `except`
+    clause, where a bare raise keeps the frames from the original raise.
+
+    The report takes the verdict the error's own facts give it (`error_verdict`): an effect whose
+    outcome cannot be confirmed reads `unknown`, and so does a cleanup gap that names an
+    unconfirmed write, since the compensation may have landed. A Lease commit that failed keeps
+    the store's own code and a diagnostic, and the started ref is retained with it, since the
+    Lease it may have written names that ref for a rerun to recognize. The Lease is observed
+    through a read that reports an unreadable store as unknown instead of replacing this failure
+    with its own.
+    """
+    uncertain = isinstance(error, CommitUncertainError)
+    store_refused = isinstance(error, sqlite3.Error)
+    refusal_named = isinstance(error, OSError) or store_refused or names_registered_code(str(error))
+    gaps = (
+        (os_error_gap("lane_start_failed", error),)
+        if isinstance(error, OSError)
+        else ("lane_start_state_unavailable",)
+        if store_refused
+        else outcome_of(error, fallback="lane_start_failed").gaps
+    )
+    cleanup_gaps, unconfirmed_cleanup = rollback_start(
+        repo,
+        policy=policy,
+        branch=branch,
+        target=target,
+        head=head,
+        candidate_head=candidate_head,
+        holder_ref=holder_ref,
+        lease=lease,
+        ref_created=ref_created and not uncertain,
+        worktree_created=worktree_created,
+    )
+    if not refusal_named:
+        if cleanup_gaps:
+            error.add_note(f"compensation left {', '.join(cleanup_gaps)}")
+        return None
+    observed = observe_lease_unknown(state_database(repo), branch)
+    # The observation can be unknown because the store named its own refusal; that code is the
+    # actionable fact, so it rides beside the failure rather than inside the unread state.
+    store_gaps = (observed.error,) if names_registered_code(observed.error or "") else ()
+    # A refused apply must not name itself as its own recovery: an identity refusal names the
+    # step that can succeed, and only a failure with no such step replays the apply.
+    step = identity_step(gaps, root=repo, branch=branch, lease=observed.record(), actor=holder_ref)
+    report = _blocked(
+        branch,
+        target,
+        *gaps,
+        *cleanup_gaps,
+        *store_gaps,
+        head=head,
+        ref_state="present" if ref_head(repo, branch) == head else "absent",
+        lease_state=observed.state,
+        next_action=step or apply_action,
+    )
+    if store_refused:
+        report = report | {"diagnostics": [store_unavailable_diagnostic(error)]}
+    if error_verdict(error) != "unknown" and not unconfirmed_cleanup:
+        return report
+    unknown = report | {"verdict": "unknown"}
+    if not uncertain:
+        return unknown
+    return unknown | {"diagnostics": [store_unavailable_diagnostic(error.cause)]}
 
 
 def _blocked(branch: str, target: Path, *gaps: str, **details: object) -> dict[str, object]:

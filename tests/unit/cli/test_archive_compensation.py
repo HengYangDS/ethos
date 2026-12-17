@@ -52,7 +52,7 @@ def test_archive_public_exception_compensates_only_before_ref_advancement(
     monkeypatch.setattr(
         archive.openspec_cli,
         "run_json",
-        lambda *_args: (_ for _ in ()).throw(ValueError("archive_failed")),
+        lambda *_args: (_ for _ in ()).throw(refusal("openspec_archive_delta_invalid")),
     )
     compensated: list[dict[str, object]] = []
     monkeypatch.setattr(
@@ -64,7 +64,7 @@ def test_archive_public_exception_compensates_only_before_ref_advancement(
     report = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=HEAD, apply=True)
 
     assert report["state"] == ("repair_required" if committed else "blocked")
-    assert report["required_gaps"] == ["archive_failed"]
+    assert report["required_gaps"] == ["openspec_archive_delta_invalid"]
     assert_lifecycle_outcome(
         report,
         "committed" if committed else "mutated",
@@ -200,8 +200,8 @@ def test_archive_public_reports_failed_compensation_and_retained_residue(
 
     def compensate(root, **kwargs):
         if failure == "restore":
-            message = "restore_failed"
-            raise ValueError(message)
+            message = "git_effect_compensation_failed"
+            raise refusal(message)
         git_effects.compensate_git_worktree(
             root, head=head, untracked_path=kwargs["untracked_path"]
         )
@@ -223,7 +223,9 @@ def test_archive_public_reports_failed_compensation_and_retained_residue(
         user_decision_required=True,
     )
     assert report["compensation_error"] == (
-        "restore_failed" if failure == "restore" else "git_effect_compensation_residue"
+        "git_effect_compensation_failed"
+        if failure == "restore"
+        else "git_effect_compensation_residue"
     )
     assert marker.read_text() == "preserve unrelated bytes\n"
     assert git(repo, "rev-parse", "HEAD") == head

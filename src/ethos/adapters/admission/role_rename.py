@@ -8,9 +8,10 @@ role declarations, current refs and, for a topic, fresh linked-worktree coordina
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.ref_intent import plan_ref_intents
+from ethos.adapters.holder_identity import holder_gaps
+from ethos.adapters.holder_identity import identity_refusal
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import git_stdout
@@ -22,6 +23,7 @@ from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.branch.roles import declared_role_names
+from ethos.contracts.outcome import refusal
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import GitRefUpdate
 
@@ -117,9 +119,8 @@ def require_owned_topic(
     if lease.state != "valid" or lease.row is None:
         msg = f"retained_topic_lease_{lease.state}:{source}"
         raise ValueError(msg)
-    if lease.row.holder_ref != process_actor():
-        msg = "lease_actor_mismatch"
-        raise ValueError(msg)
+    if identity_gaps := holder_gaps(lease.record(), branch=source):
+        raise refusal(*identity_gaps)
     if observe_lease(db, target).state != "missing":
         msg = f"retained_topic_target_lease_present:{target}"
         raise ValueError(msg)
@@ -206,8 +207,8 @@ def _rename_shape_gaps(repo: Path, intents: tuple[tuple[str, str, str], ...]) ->
                 target.removeprefix("refs/heads/"),
             )
             expected = topics
-    except TypeError, ValueError:
-        return ["legacy_role_rename_policy_unavailable"]
+    except (TypeError, ValueError) as error:
+        return identity_refusal(error, otherwise="legacy_role_rename_policy_unavailable")
     if (
         not expected
         or len(intents) != len(deleted) + len(created)

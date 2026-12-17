@@ -7,8 +7,10 @@ import pytest
 
 import ethos.adapters.repo.git_effect_admission as admission
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
+from ethos.adapters.repo.status.bindings import lease_generation_facts
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
+from tests.support.git_effect import binding_payload
 from tests.support.git_effect import fixture
 from tests.support.git_effect import plan
 from tests.support.governed_repository import git
@@ -71,6 +73,41 @@ def test_lease_generation_uses_the_canonical_four_field_vocabulary() -> None:
     assert admission.lease_generation(observed) == _generation("work/example")
 
 
+def test_only_a_state_that_names_no_lease_carries_no_generation() -> None:
+    """A projection's unobserved states bind nothing; any other state keeps its guard."""
+    observed = _generation("work/example")
+
+    for state in ("", "unknown", "missing"):
+        assert lease_generation_facts(observed, state) == {}
+    assert lease_generation_facts(observed, "resuming") == {
+        "lease_generation": observed,
+        "lease_generation_state": "resuming",
+    }
+
+
+def test_a_generation_state_the_admission_does_not_admit_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A state outside valid and expired blocks the effect instead of losing its compare."""
+    root = init_git_repo(tmp_path / "repo")
+    old = git(root, "rev-parse", "HEAD")
+    new = git(root, "commit-tree", "HEAD^{tree}", "-p", old, "-m", "target")
+    branch = "work/example"
+    current = _generation(branch) | {"lease_state": "resuming"}
+    effect = GitEffect(updates={f"refs/heads/{branch}": GitRefUpdate(expected=old, desired=new)})
+    # The facts come from the emitter, so its omission rule is what this refusal covers.
+    carried = plan(
+        root,
+        effect,
+        values=lease_generation_facts(current, "resuming"),
+        policy={"operation": "openspec.change.start", "execution_branch": branch},
+    )
+    monkeypatch.setattr(admission, "leases_by_branch", lambda *_args, **_kwargs: {branch: current})
+
+    with pytest.raises(ValueError, match="git_effect_lease_state_invalid"):
+        admission.require_lease_generation(root, carried)
+
+
 def test_raw_semantic_operation_never_authorizes_an_effect(tmp_path: Path) -> None:
     root = init_git_repo(tmp_path / "repo")
     old = git(root, "rev-parse", "HEAD")
@@ -96,7 +133,8 @@ def test_recovery_accepts_the_same_minimal_lease_generation(
     old = git(root, "rev-parse", "HEAD")
     new = git(root, "commit-tree", "HEAD^{tree}", "-p", old, "-m", "target")
     branch = "work/example"
-    current = _generation(branch) | {"lane_ref": branch, "lease_state": "valid"}
+    registered = {"lane_ref": branch, "lease_state": "valid", "holder_binding": binding_payload()}
+    current = _generation(branch) | registered
     generation = admission.lease_generation(current)
     effect = GitEffect(updates={f"refs/heads/{branch}": GitRefUpdate(expected=old, desired=new)})
     carried = plan(
@@ -200,7 +238,11 @@ def test_lease_generation_binds_actor_branch_and_detached_execution(
     head = git(root, "rev-parse", "HEAD")
     branch = "work/example"
     generation = _generation(branch)
-    observed = generation | {"lane_ref": branch, "lease_state": "valid"}
+    observed = generation | {
+        "lane_ref": branch,
+        "lease_state": "valid",
+        "holder_binding": binding_payload(),
+    }
     effect = GitEffect(updates={"refs/heads/dev": GitRefUpdate(expected=head, desired=head)})
     carried = plan(
         root,
@@ -308,10 +350,45 @@ def test_expired_retirement_admits_only_exact_owned_ref_deletion(
     monkeypatch.setattr(
         admission,
         "leases_by_branch",
-        lambda _root: {branch: generation | {"lease_state": "expired"}},
+        lambda _root: {
+            branch: generation | {"lease_state": "expired", "holder_binding": binding_payload()}
+        },
     )
     if fault:
         with pytest.raises(ValueError, match="git_effect_expired_lease_not_admitted"):
             admission.require_lease_generation(root, carried)
     else:
+        admission.require_lease_generation(root, carried)
+
+
+def test_expired_retirement_refuses_a_caller_the_store_does_not_record_as_holder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stored holder decides, not an actor the caller wrote into its own plan."""
+    root = init_git_repo(tmp_path / "repo")
+    head = git(root, "rev-parse", "HEAD")
+    branch = "work/example"
+    generation = _generation(branch)
+    carried = plan(
+        root,
+        GitEffect(updates={f"refs/heads/{branch}": GitRefUpdate(expected=head, desired=ZERO)}),
+        values={"lease_generation": generation, "lease_generation_state": "expired"},
+        policy={
+            "operation": "lane.retire",
+            "retirement_kind": "linked-lane",
+            "retirement_mode": "landed",
+            "execution_branch": "dev",
+            "actor": "agent:test:case:other",
+        },
+    )
+    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:other")
+    monkeypatch.setattr(
+        admission,
+        "leases_by_branch",
+        lambda _root: {
+            branch: generation | {"lease_state": "expired", "holder_binding": binding_payload()}
+        },
+    )
+
+    with pytest.raises(ValueError, match="lease_holder_mismatch:work/example"):
         admission.require_lease_generation(root, carried)

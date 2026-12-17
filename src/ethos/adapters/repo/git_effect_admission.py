@@ -6,6 +6,7 @@ from typing import cast
 
 from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_move_policy import resolve_ref_move_policy
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.mutation.proof_admission import proof_attestation
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import current_tree
@@ -17,6 +18,7 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
 from ethos.contracts.outcome import refusal
+from ethos.contracts.outcome import require
 from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.proof.plan import proof_acceptance_purpose
 from ethos.contracts.semantic import Attestation
@@ -197,7 +199,7 @@ def require_lease_generation(
     ):
         message = "git_effect_lease_generation_stale"
         raise ValueError(message)
-    _require_lease_actor(plan, generation, operation=operation, state=expected_state)
+    _require_lease_actor(plan, generation, lease=current, operation=operation, state=expected_state)
     _require_lease_execution_branch(
         root,
         plan,
@@ -211,6 +213,7 @@ def _require_lease_actor(
     plan: TransitionPlan,
     generation: Mapping[str, object],
     *,
+    lease: Mapping[str, object],
     operation: str,
     state: str,
 ) -> None:
@@ -238,15 +241,19 @@ def _require_lease_actor(
         ):
             message = "git_effect_expired_lease_not_admitted"
             raise ValueError(message)
-    else:
-        actor = (
-            str(plan.policy.get("holder_ref") or "")
-            if operation.startswith("lane.start")
-            else process_actor()
+        if identity_gaps := holder_gaps(lease):
+            # An expired Lease stays its own holder's to retire: the deletion of its
+            # coordination ref is admitted only for the holder the store records, never for a
+            # caller whose label matches a plan it compiled itself.
+            raise refusal(*identity_gaps)
+    elif operation.startswith("lane.start"):
+        declared = str(plan.policy.get("holder_ref") or "")
+        require(
+            declared == str(generation.get("holder_ref") or ""),
+            f"lease_holder_mismatch:{generation.get('lane_ref') or ''}",
         )
-        if actor != str(generation.get("holder_ref") or ""):
-            message = "lease_actor_mismatch"
-            raise ValueError(message)
+    elif identity_gaps := holder_gaps(lease):
+        raise refusal(*identity_gaps)
 
 
 def _require_lease_execution_branch(

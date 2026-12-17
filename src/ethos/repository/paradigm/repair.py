@@ -21,8 +21,10 @@ from ethos.contracts.branch.roles import ROLE_NAME_FIELDS
 from ethos.contracts.branch.roles import SIBLING_WORKTREE_FIELD
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
-from ethos.repository.paradigm.gap import linked
+from ethos.repository.paradigm.gap import carrier_text
 from ethos.repository.paradigm.gap import toml_document
+from ethos.repository.paradigm.gap import with_mark
+from ethos.repository.paradigm.gap import without_mark
 from ethos.repository.paradigm.openspec import common_rules_repair
 from ethos.repository.paradigm.openspec import schema_repair
 from ethos.repository.paradigm.page_repair import departing_relation
@@ -112,7 +114,7 @@ def paradigm_repair_plan(
             except OSError, UnicodeError:
                 unreadable.add(path)
         repair = (
-            handler(paradigm, gap, working[path])
+            handler(paradigm, gap, without_mark(working[path]))
             if handler is not None and path not in unreadable
             else None
         )
@@ -124,9 +126,9 @@ def paradigm_repair_plan(
         if action:
             actions.append(action)
     edits = tuple(
-        CarrierEdit(path, original[path], text)
+        CarrierEdit(path, original[path], with_mark(text, original[path]))
         for path, text in working.items()
-        if text != original[path]
+        if without_mark(text) != without_mark(original[path])
     )
     # A gap that blocks comes before one that is only reported, each kind in the report's order, so
     # the next action is what a verdict waits on.
@@ -147,21 +149,6 @@ def paradigm_next_action(root: Path, gaps: Sequence[ParadigmGap]) -> str:
         return ""
     plan = paradigm_repair_plan(root, gaps)
     return REPAIR_PREVIEW if plan.edits else repair_next_action(plan) or gaps[0].repair
-
-
-def carrier_text(root: Path, path: str) -> str | None:
-    """Read a carrier's working text as UTF-8; only a missing file reads as absent.
-
-    Only a regular file that no link leads to is read: Git tracks a link, not the text it leads to,
-    and another kind of file may never end. Either raises, so its gap stays reported.
-    """
-    carrier = root / path
-    if linked(root, path) or (carrier.exists() and not carrier.is_file()):
-        raise OSError(path)
-    try:
-        return carrier.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return None
 
 
 def _normalization(paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None) -> Repair:

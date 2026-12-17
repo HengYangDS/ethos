@@ -7,13 +7,14 @@ claim, and the retired `canonical_for` relation. Everything below the block stay
 import re
 from typing import TYPE_CHECKING
 
+from ethos.repository.paradigm.gap import code_block_lines
+
 if TYPE_CHECKING:
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
     from ethos.repository.paradigm.gap import ParadigmGap
     from ethos.repository.paradigm.gap import Repair
 
 _BLOCK_SCALAR = frozenset({"|", ">", "|-", ">-", "|+", ">+"})
-_FENCE = frozenset({"```", "~~~"})
 
 
 def front_matter(
@@ -54,16 +55,14 @@ def departing_state(
 def _visible_status(paradigm: RepositoryParadigm, lines: list[str], end: int) -> list[str]:
     """Return the body with its visible Status claim on the lifecycle target it now holds.
 
-    An example inside a fenced block quotes the vocabulary; it is the page's text, not its claim.
+    An example, fenced or indented, quotes the vocabulary; it is the page's text, not its claim,
+    which is why the report and the repair read the same parse.
     """
-    fence = ""
+    skip = code_block_lines("\n".join(lines))
     for index in range(end + 1, len(lines)):
         line = lines[index]
         stripped = line.lstrip()
-        if stripped[:3] in _FENCE:
-            fence = "" if fence == stripped[:3] else fence or stripped[:3]
-            continue
-        if fence or not stripped.startswith("Status:"):
+        if index in skip or not stripped.startswith("Status:"):
             continue
         indent = line[: len(line) - len(stripped)]
         word, _, tail = stripped.removeprefix("Status:").strip().partition(" ")

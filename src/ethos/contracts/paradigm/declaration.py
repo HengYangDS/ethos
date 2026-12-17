@@ -34,6 +34,7 @@ _INVOKED = rf"-?[{_PLAIN_CHARACTER}][{_PLAIN_CHARACTER}-]*"
 _WORDS = rf"^{_INVOKED}(?: {_INVOKED})*$"
 # The docs readers read these metadata fields by name; a declaration may add fields, not drop them.
 _INTERPRETED_METADATA = frozenset({"subject", "role", "state", "relations"})
+_INTERPRETED_DECISION = frozenset({"decision_id", "decision_status", "date"})
 type BindingRole = Literal["profile", "release", "rules", "workspace"]
 
 
@@ -282,6 +283,8 @@ class DocumentConventions(BaseModel):
     attached_roles: FrozenTuple[str] = ()
     required: FrozenTuple[str]
     metadata_fields: FrozenTuple[str] = Field(min_length=1)
+    # A decision record's fields beside the metadata fields, written before `relations`.
+    decision_fields: FrozenTuple[str] = Field(min_length=1)
     states: FrozenTuple[str] = Field(min_length=1)
     # States that still enter a page while they are reported; each names the lifecycle state its
     # page takes on, so a repair carries the page to the right one. Empty once they are removed.
@@ -308,6 +311,16 @@ class DocumentConventions(BaseModel):
         """Keep the fields the docs readers interpret by name, and reserved states out of states."""
         if _INTERPRETED_METADATA.difference(self.metadata_fields):
             message = "the metadata fields must keep subject, role, state and relations"
+            raise ValueError(message)
+        if (
+            _INTERPRETED_DECISION.difference(self.decision_fields)
+            or len(set(self.decision_fields)) != len(self.decision_fields)
+            or set(self.decision_fields) & set(self.metadata_fields)
+        ):
+            message = (
+                "the decision fields name decision_id, decision_status and date once each, "
+                "apart from metadata"
+            )
             raise ValueError(message)
         if set(self.reserved_states) & set(self.states):
             message = "a reserved state cannot be a declared state"

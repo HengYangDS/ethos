@@ -1,4 +1,4 @@
-"""Shared owned divergent-lane setup for retirement observation and recovery cases."""
+"""Shared retirement setup: an owned divergent lane, and cases read on the declared basis."""
 
 import pytest
 
@@ -8,6 +8,7 @@ from tests.support.governed_repository import adopted_repository
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import exact_lease
 from tests.support.governed_repository import git
+from tests.support.lifecycle_cases import observe_session
 
 
 @pytest.fixture
@@ -22,3 +23,13 @@ def divergent_lane(tmp_path, monkeypatch):
     acquire_lease(state_database(repo), lease=exact_lease(branch="work/abandon", holder_ref=actor))
     monkeypatch.setenv("ETHOS_ACTOR", actor)
     return repo, lane
+
+
+@pytest.fixture
+def declared_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read a case on the declared basis: the lineage is pinned to one without a runtime.
+
+    Pinning the lineage, not the identity, keeps every reader of it on the declared basis,
+    whichever host runs the suite.
+    """
+    observe_session(monkeypatch, None)

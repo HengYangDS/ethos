@@ -17,8 +17,9 @@ from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import object_sequence
 from ethos.normalization.coercion import string_mapping
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.gap import carrier_text
+from ethos.repository.paradigm.gap import without_mark
 from ethos.repository.paradigm.repair import ON_REQUEST
-from ethos.repository.paradigm.repair import carrier_text
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.repair import pin_move
 from ethos.repository.paradigm.repair import repair_next_action
@@ -151,7 +152,7 @@ def _upgrade(
     # The plan edits the working file whether or not the index tracks it yet, so read that file
     # as the plan does. A file that cannot be read is no absent selection: its move stays reported.
     try:
-        selection = carrier_text(repo, MISE_CONFIG)
+        selection = without_mark(carrier_text(repo, MISE_CONFIG))
     except OSError, UnicodeError:
         return _Upgrade(gaps=(pin_unread(MISE_CONFIG),), command=_PIN_APPLY)
     if ahead := pin_ahead(selection, release):

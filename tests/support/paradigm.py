@@ -1,15 +1,20 @@
 """A conforming repository tree and a report helper for repository paradigm tests."""
 
 from typing import TYPE_CHECKING
+from typing import Any
 
 import yaml
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.report import repository_paradigm_report
 from ethos.repository.release.changelog import new_changelog
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from ethos.repository.paradigm.repair import RepairPlan
 
 _OPENSPEC = load_repository_paradigm().openspec
 PARADIGM_OPENSPEC_CONFIG = yaml.safe_dump(
@@ -66,9 +71,13 @@ CONFORMING = {
     "CHANGELOG.md": new_changelog(),
     "cmd/sample/main.go": "package main\n",
     "content/intro.md": "# Intro\n",
-    "docs/decisions/README.md": "---\nsubject: sample:decisions\n---\n\n# Decisions\n",
-    "docs/decisions/decision-index.md": "---\nsubject: sample:index\n---\n\n# Index\n",
-    "docs/decisions/dr-0001-layout.md": "---\nsubject: sample:layout\n---\n\n# Layout\n",
+    "docs/decisions/README.md": (
+        "---\nsubject: sample:decisions\n---\n\n# Decisions\n\n| Record | Date |\n| --- | --- |\n"
+        "| [DR-0001: Layout](dr-0001-layout.md) | 2026-01-01 |\n"
+    ),
+    "docs/decisions/dr-0001-layout.md": (
+        "---\nsubject: sample:layout\nrole: decision\ndate: 2026-01-01\n---\n\n# Layout\n"
+    ),
     ".config/miserc.toml": "",
     ".config/mise/config.toml": (
         '[settings]\nlocked = true\n\n[tasks]\nbootstrap = "uv sync --locked"\n'
@@ -98,13 +107,17 @@ def paradigm_report(
     *,
     untracked: tuple[str, ...] = (),
     received: tuple[str, ...] = (),
+    missing: tuple[str, ...] = (),
     line_endings: dict[str, tuple[str, str]] | None = None,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Write the files under root and evaluate the paradigm over the tracked ones.
 
-    Every tracked file checks out with LF unless `line_endings` gives its Git attributes.
+    Every tracked file checks out with LF unless `line_endings` gives its Git attributes; a path in
+    `missing` is tracked but not written, as an unstaged deletion leaves it.
     """
     for relative, content in files.items():
+        if relative in missing:
+            continue
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
@@ -125,3 +138,24 @@ def conforming_checkout(tracked: tuple[str, ...]) -> dict[str, tuple[str, str]]:
 def python_lines(count: int) -> str:
     """Return `count` one-line assignments: Python source of exactly `count` effective lines."""
     return "".join(f"value_{index} = {index}\n" for index in range(count))
+
+
+def repair_plan(root: Path, changes: dict[str, str | None]) -> tuple[RepairPlan, dict[str, str]]:
+    """Write the conforming tree with changes, None removing a carrier, then plan its repairs."""
+    merged = {**CONFORMING, **changes}
+    files = {path: text for path, text in merged.items() if text is not None}
+    gaps = [ParadigmGap(**gap) for gap in paradigm_report(root, files)["gaps"]]
+    return paradigm_repair_plan(root, gaps), files
+
+
+def apply_plan(root: Path, plan: RepairPlan, files: dict[str, str], prefix: str = "") -> list[str]:
+    """Write the planned edits, deleting removed carriers, and return the gaps left by prefix."""
+    repaired = dict(files)
+    for edit in plan.edits:
+        if edit.after is None:
+            repaired.pop(edit.path)
+            (root / edit.path).unlink()
+        else:
+            repaired[edit.path] = edit.after
+    gaps = paradigm_report(root, repaired)["required_gaps"]
+    return [gap for gap in gaps if gap.startswith(prefix)]

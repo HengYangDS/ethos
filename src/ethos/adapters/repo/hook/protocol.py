@@ -3,6 +3,7 @@
 import contextlib
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from functools import partial
@@ -14,9 +15,34 @@ from ethos.adapters.host import require_supported_host
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.hook.binding import HOOK_NAMES
+from ethos.contracts.outcome import error_verdict
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.verdict import report_verdict
 
 _ZERO_OIDS = {"0" * 40, "0" * 64}
+
+
+def _failure_report(hook: str, error: BaseException) -> dict[str, object]:
+    """Block one hook on its failure, keeping every gap and the verdict the error gives itself.
+
+    The store and a failed command keep a code: their own messages carry paths and driver text,
+    and a committer reads the code, not the prose. A refusal keeps all its gaps, and one whose
+    write is unconfirmed stays `unknown` rather than reading as a known block.
+    """
+    if isinstance(error, sqlite3.Error):
+        return blocked_report(hook, "hook_store_unavailable")
+    if isinstance(error, subprocess.SubprocessError):
+        return blocked_report(hook, "hook_process_failed")
+    gaps = refused_gaps(error)
+    verdict = error_verdict(error)
+    return {
+        **blocked_report(hook, gaps[0]),
+        "verdict": verdict,
+        # The hook does refuse either way, as Git Admission's own unknown report says; `state`
+        # is what is known, so an unconfirmed Lease write never reads as a known block.
+        "state": "unknown" if verdict == "unknown" else "blocked",
+        "required_gaps": list(gaps),
+    }
 
 
 def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]) -> int:
@@ -31,8 +57,16 @@ def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]
             else:
                 admission = import_module("ethos.adapters.repo.hook.admission")
                 reports = admission.admit_hook(repo, name, args, stdin=stdin)
-    except (OSError, RuntimeError, TypeError, ValueError, ImportError) as error:
-        reports = (blocked_report(name, str(error) or error.__class__.__name__),)
+    except (
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        ImportError,
+        sqlite3.Error,
+        subprocess.SubprocessError,
+    ) as error:
+        reports = (_failure_report(name, error),)
     failed = next((report for report in reports if report_verdict(report) != "pass"), None)
     if failed is not None:
         try:

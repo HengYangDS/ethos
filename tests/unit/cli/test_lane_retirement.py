@@ -209,6 +209,7 @@ def test_a_landed_root_form_retires_the_topic_checked_out_there(tmp_path: Path) 
         "moved",
         "cas_race",
         "owned",
+        "owned_expired",
         "expired",
         "dirty",
         "foreign_lease",
@@ -254,6 +255,10 @@ def test_retained_topic_retirement_binds_the_surviving_ref(
     planned = (run_ethos_blocked if boundary == "direct_apply" else run_ethos)(*args, cwd=repo)
     expected = {
         "dirty": "work_lane_dirty",
+        # An expiry takes nothing from the holder: a Lease in state valid or expired is decided
+        # by the same comparison, so another session's expired Lease stays that session's to
+        # hand off.
+        "expired": "foreign_work_lane_retire_authority_required",
         "foreign_lease": "foreign_work_lane_retire_authority_required",
         "missing": "retained_ref_missing",
         "unrelated": "retained_ref_does_not_contain_target",
@@ -268,6 +273,8 @@ def test_retained_topic_retirement_binds_the_surviving_ref(
         "foreign_identity": "git_effect_repository_identity_mismatch",
     }
     if boundary in expected:
+        # A known refusal: a gap that leaves the outcome unconfirmed would read `unknown`.
+        assert planned["verdict"] == "block"
         assert expected[boundary] in planned["required_gaps"]
         asked = [item["flag"] for item in planned["next"].get("inputs", ())]
         assert asked == (["--actor"] if boundary == "missing_actor" else [])
@@ -337,14 +344,14 @@ def _retained_topic_case(tmp_path, monkeypatch, boundary):
     adopt_and_commit(repo)
     accepted = git(repo, "rev-parse", "HEAD")
     install_fixture_hook_runtime(repo)
-    if boundary in {"owned", "expired", "foreign_lease"}:
+    if boundary in {"owned", "owned_expired", "expired", "foreign_lease"}:
+        own = boundary in {"owned", "owned_expired"}
         lease = exact_lease(
             branch=branch,
-            holder_ref=(
-                "agent:test:case:agent-test" if boundary == "owned" else "agent:test:case:other"
-            ),
+            holder_ref="agent:test:case:agent-test" if own else "agent:test:case:other",
         )
-        if boundary == "expired":
+        # The caller's own expired Lease is still its own to retire, through the full apply.
+        if boundary in {"expired", "owned_expired"}:
             lease = lease.model_copy(update={"expires_at": datetime.now(UTC) - timedelta(days=1)})
         acquire_lease(state_database(repo), lease=lease)
     if boundary == "dirty":

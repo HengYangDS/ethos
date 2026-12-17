@@ -19,16 +19,21 @@ and [Command Plane](../reference/command-plane.md).
 
 ETHOS documentation is governed as sedimented knowledge, not as a loose page pile. The registry
 governs Markdown under the repository profile's declared documentation root (`docs/` for ETHOS).
-Each selected document declares Subject, Role, State, and Relation metadata in front matter. The
-repository paradigm's `[documents]` table declares the metadata fields and the values of the
-state, role and role-home vocabularies; this page owns what they mean. Skills, OpenSpec, system
-contracts, and distribution files retain their own consumers; registry metadata outside the
-selected root grants no authority.
+Each selected document declares Subject, Role, State, and Relation metadata in front matter, and
+no other key, with `relations` last. The repository paradigm's `[documents]` table declares the
+metadata fields, the decision fields a decision record adds, and the values of the state, role and
+role-home vocabularies; this page owns what they mean. The paradigm reports a key outside them, or
+the declared keys out of order, as `document-metadata-keys`, which changes no verdict. Skills,
+OpenSpec, system contracts, and distribution files retain their own consumers; registry metadata
+outside the selected root grants no authority.
 
-Plain front matter is the only metadata carrier. A selected page whose YAML
-payload sits inside a leading HTML comment declares no metadata; the repository
-paradigm reports the wrapper, and `ethos lane repair-paradigm --apply` removes it.
-This does not change OpenSpec, Skills, or system-axiom syntax.
+Plain front matter is the only metadata carrier. A UTF-8 byte-order mark before
+it is a file signature, not content: the reader drops it, so a marked page
+declares its metadata like any other, and a repair edits it and keeps the mark.
+A selected page whose YAML payload sits inside a leading HTML comment declares
+no metadata; the repository paradigm reports the wrapper, and `ethos lane
+repair-paradigm --apply` removes it. This does not change OpenSpec, Skills, or
+system-axiom syntax.
 
 For non-observational pages whose state is `canonical` or the departing `active`, the portable
 reader floor is a visible H1 and non-empty text outside headings and code fences, not fixed English
@@ -365,8 +370,8 @@ departs from it where the table says so.
   number is reserved. When two lanes take the same number, the one that lands second takes the
   next. A number is never used twice and no record is ever removed.
 - **Front matter.** These keys, in this order, and no other: the paradigm's metadata fields with
-  the values a record gives them, and the decision keys. A field the paradigm adds gets its row
-  here in the same Change.
+  the values a record gives them, and its decision fields before `relations`. A field the paradigm
+  adds gets its row here in the same Change.
 
   | Key               | Value                                                                                                                                                                                                                                                                                 |
   | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -489,6 +494,12 @@ A record names a Change by writing the Change's identifier in inline code. A rec
 an active Change binds it: the Change cites the record, by its `DR-NNNN` identity or its file
 name, in one of its artifacts before it archives, and archive readiness otherwise refuses it
 with `openspec_decision_uncited`. A mention in prose names nothing.
+
+The paradigm reports, as `decision-record-form`, a record whose role is not `decision` (with the
+`decision_id` and `decision_status` the docs registry then requires), a record without its day in
+`date`, a body that writes a status or date line, a path in the directory that is neither a record
+nor its README, and a number from 1 to the highest without a row whose first cell begins with its
+`DR-NNNN`. The report changes no verdict until a release ships its repair.
 
 ### Until an engine reads the four statuses
 

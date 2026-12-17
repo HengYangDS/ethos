@@ -22,6 +22,7 @@ from pydantic import model_validator
 from ethos.contracts.value import FrozenTuple
 from ethos.contracts.value import JsonObject
 from ethos.contracts.verdict import Verdict
+from ethos.contracts.verdict import closed_verdict_gaps
 from ethos.contracts.verdict import require_closed_verdict
 
 if TYPE_CHECKING:
@@ -43,6 +44,34 @@ _ATTESTATION_BINDING_MISSING = "attestation_binding_missing"
 _ATTESTATION_IDENTITY_MISMATCH = "attestation_identity_mismatch"
 _ATTESTATION_RELATION_IDENTITY_DUPLICATE = "attestation_relation_identity_duplicate"
 _ATTESTATION_VALIDITY_INVALID = "attestation_validity_invalid"
+
+
+def parse_refusals() -> frozenset[str]:
+    """Return every code a semantic parse raises as its own whole message.
+
+    A reader of a parse refusal reports the code it was given, so the set is kept here beside the
+    constants that raise it rather than copied next to each reader. A code raised inside a
+    validator reaches a reader wrapped by pydantic, whose message still carries it verbatim.
+    """
+    return frozenset(
+        {
+            _SEMANTIC_COLLECTION_DUPLICATE,
+            _SEMANTIC_INTEGER_OUT_OF_RANGE,
+            _SEMANTIC_JSON_VALUE_INVALID,
+            _SEMANTIC_JSON_NONCANONICAL,
+            _SEMANTIC_OBJECT_KEY_INVALID,
+            _SEMANTIC_OBJECT_KEY_DUPLICATE,
+            _SEMANTIC_STRING_SURROGATE_INVALID,
+            _COMMITMENT_STRING_VALUE_INVALID,
+            _ATTESTATION_BINDING_MISSING,
+            _ATTESTATION_IDENTITY_MISMATCH,
+            _ATTESTATION_RELATION_IDENTITY_DUPLICATE,
+            _ATTESTATION_VALIDITY_INVALID,
+            # Raised by `verdict.require_closed_verdict`, which `Attestation.validate_identity`
+            # calls: a parse of an Attestation that claims a pass it cannot close raises these.
+            *closed_verdict_gaps(),
+        }
+    )
 
 
 def _utf16_key(value: str) -> bytes:

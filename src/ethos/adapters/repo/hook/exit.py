@@ -16,7 +16,6 @@ import json
 import shlex
 import sqlite3
 from contextlib import ExitStack
-from contextlib import closing
 from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime
@@ -41,7 +40,7 @@ from ethos.adapters.repo.hook.preimage import write_json_atomically
 from ethos.adapters.repo.runtime.retirement import retire_generations
 from ethos.adapters.repo.runtime.selection import runtime_selection_lock
 from ethos.adapters.store.state.schema import state_database
-from ethos.repository.paradigm.parameters import seconds
+from ethos.adapters.store.state.schema import state_transaction
 from ethos.result import EthosResult
 
 if TYPE_CHECKING:
@@ -179,12 +178,8 @@ def _state_fence(repo: Path) -> Generator[None]:
     if not database.exists():
         yield
         return
-    with closing(sqlite3.connect(database, timeout=seconds("lock"))) as connection:
-        connection.execute("begin immediate")
-        try:
-            yield
-        finally:
-            connection.rollback()
+    with state_transaction(database):
+        yield
 
 
 def _apply(repo: Path, common: Path, expect_plan_digest: str) -> EthosResult:

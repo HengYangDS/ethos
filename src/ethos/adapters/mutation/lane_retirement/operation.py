@@ -2,8 +2,6 @@
 
 import hashlib
 import os
-import sqlite3
-from contextlib import closing
 from functools import partial
 from importlib import import_module
 from pathlib import Path
@@ -16,6 +14,7 @@ from filelock import Timeout
 
 import ethos.adapters.mutation.lane_retirement.effects as effects
 from ethos.adapters.actor import process_actor
+from ethos.adapters.holder_identity import holder_gaps
 from ethos.adapters.mutation.lane_retirement.content import remove_reviewed_content
 from ethos.adapters.mutation.lane_retirement.continuation import retirement_continuation
 from ethos.adapters.mutation.lane_retirement.manifest import expanded_content
@@ -35,6 +34,7 @@ from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.lease.projection import observe_lease_from_connection
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.adapters.store.state.schema import state_database
+from ethos.adapters.store.state.schema import state_transaction
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.digest import is_sha256_hex
 from ethos.contracts.outcome import Outcome
@@ -303,6 +303,29 @@ def _current_actor(request: RetirementOperation) -> bool:
     return bool(authority.get("actor")) and process_actor() == str(authority.get("actor"))
 
 
+def _require_current_holder(
+    control: Path, request: RetirementOperation, progress: RetirementProgress
+) -> None:
+    """Refuse while the Lease remains and its binding names another session than this caller's.
+
+    Once the Lease is revoked nothing is left to bind the caller to; while it remains, it decides
+    as it does for every lane write, after the receipt's roots and state were read as current.
+    """
+    if "revoke_lease" not in progress.remaining_effects:
+        return
+    observed = observe_lease(state_database(control), request.branch)
+    # Design D3 decides a Lease in state valid or expired by the same holder comparison; only a
+    # Lease the store reports missing may pass without one, because it records no generation whose
+    # binding could be compared. Any other state, an unknown observation included, is refused.
+    if observed.state not in {"valid", "expired", "missing"}:
+        refuse(f"work_lane_lease_unknown:{request.branch}")
+    if observed.state == "missing":
+        return
+    actor = str(cast("Mapping[str, object]", request.authority).get("actor") or "")
+    if gaps := holder_gaps(observed.record(), branch=request.branch, actor=actor):
+        refuse(*gaps)
+
+
 def _git_plan(request: RetirementOperation) -> TransitionPlan:
     return TransitionPlan.model_validate(mutable_json(request.git_plan))
 
@@ -342,6 +365,7 @@ def preflight_operation(root: Path, request: RetirementOperation) -> RetirementP
         refuse("lane_retirement_receipt_repository_mismatch")
     progress = reduce_progress(request, observe_operation(root, request))
     _require_accepted_coordinate(progress)
+    _require_current_holder(control, request, progress)
     if "delete_ref" in progress.remaining_effects:
         effects.admit_deletion(execution_root, request.branch, request.head)
         admit_git_effect(execution_root, _git_plan(request))
@@ -395,9 +419,7 @@ def revoke_operation_lease(root: Path, request: RetirementOperation) -> None:
         apply=True,
     )
     database = state_database(root)
-    with closing(sqlite3.connect(database)) as connection:
-        connection.execute("pragma foreign_keys = on")
-        connection.execute("begin immediate")
+    with state_transaction(database) as connection:
         current = observe_lease_from_connection(connection, request.branch)
         if current.state == "missing":
             connection.rollback()

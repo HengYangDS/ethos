@@ -13,6 +13,7 @@ import ethos.adapters.mutation.lane_lifecycle.archive.effect as archive_effect
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import CurrentScope
 from ethos.adapters.openspec.lifecycle.archive_transition import ArchivePostimage
+from ethos.contracts.outcome import OutcomeError
 from ethos.repository.policy.commit import CommitPolicy
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
@@ -154,8 +155,11 @@ def test_archive_collision_observes_exact_git_and_preserves_existing_bytes(
     marker.write_text("keep\n")
     if collision == "tracked":
         commit_fixture(repo, "retain prior collision")
-    with pytest.raises(ValueError, match="openspec_archive_collision_preservation_conflict"):
+    # The refusal is structured: the collision's gap is readable from the error itself, so the
+    # report that catches it can carry every gap instead of one flattened message.
+    with pytest.raises(OutcomeError) as refused:
         archive.archive_collision(repo, head, CHANGE)
+    assert refused.value.outcome.gaps == ("openspec_archive_collision_preservation_conflict",)
     observe_collision = archive.archive_collision
     observe_git = archive.git_stdout
     stub_archive_public(monkeypatch, repo)
@@ -250,11 +254,11 @@ def test_archive_public_rejects_invalid_coordinates_before_any_effect(
     else:
 
         def refuse(*_args, **_kwargs):
-            message = "postimage_unavailable"
+            message = "openspec_archive_delta_invalid"
             raise ValueError(message)
 
         monkeypatch.setattr(archive, "archive_postimage", refuse)
-        gap = "postimage_unavailable"
+        gap = "openspec_archive_delta_invalid"
     result = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=expected, apply=True)
     if boundary == "recovery":
         assert result == {"state": "recognized"}

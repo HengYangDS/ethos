@@ -12,6 +12,21 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0-beta.16] - 2026-12-17
+
+### Removed
+
+- Known defects that a release has repaired no longer stay in `defects/`: the release that ships a
+  repair deletes its entry and names it in its changelog entry. This release deletes the six whose
+  repairs it ships: `retirement-index-rewrite-test-timing` (two retirement tests assumed that
+  `git status` always rewrites the index, and could fail when it does not; the Change
+  `retirement-index-rewrite-fixture` closed it in this window),
+  `active-change-markdown-refused-as-another-owners`,
+  `closeout-two-next-actions-disagree-at-a-lane-root`,
+  `retirement-root-form-answers-a-pass-branch-form-refuses`,
+  `empty-git-directory-refuses-lane-retirement` and
+  `template-drift-prewrite-paths-uncovered`. 102 entries remain, and none is closed.
+
 ### Added
 
 - A plain push of an issue carrier's data passes: `refs/bugs/<64-hex>` and
@@ -50,18 +65,33 @@ historical bindings are governed by the [distribution specification](openspec/sp
   were written in; a `superseded` record names its successor in `superseded_by`, or blocks with
   `docs_decision_relation_missing`. The statuses are declared in the documentation paradigm, and a
   record that passed before passes unchanged.
+- The paradigm reports two documentation forms that no gate read, each a reporting obligation that
+  changes no verdict. `document-metadata-keys` names a page whose front matter holds a key outside
+  the declared fields, or the declared keys out of order with `relations` last; a decision record's
+  fields, now declared as `decision_fields` (`decision_id`, `decision_status`, `date`), count for a
+  record only. `decision-record-form` names a record whose role is not `decision` (with the
+  decision fields the docs registry then requires), a record without its day in `date`, a body
+  status or date line, a path in the decisions directory that is neither a record nor its README,
+  and a number without its index row.
 - `docs/reference/commands.md` lists every command with its arguments and options, the hidden
   `hook`, `lane` and `release` groups included. `python -m ethos.surface.cli.reference` writes it
   from the command catalog through Cyclopts, and an architecture test fails when the page differs.
   `.gitattributes` marks the page `linguist-generated`.
+- The Docs Registry report requires every installed page's navigation to resolve: an unresolved or
+  unlabelled link is reported per page and href (`installed_navigation_unresolved`,
+  `installed_navigation_unlabelled`) and an unknown target per path
+  (`installed_navigation_unknown`), read from the wheel's own `packages`/`force-include` table; the
+  full proof's navigation test is retired in their favour.
 
 ### Changed
 
-- The page-length ceiling of the docs registry and of the repository audit that `ethos prove` and
-  `ethos land` run no longer binds a page under the documentation root that a `.gitattributes` file
-  of the worktree marks `linguist-generated` or `linguist-vendored`; a mark in the Git directory's
-  own attributes lifts nothing. The registry still reads such a page's metadata, title, command
-  examples and links, and still reports it when it cannot be read.
+- The page-length ceiling of the docs registry and of the repository audit no longer binds a page
+  under the documentation root that a `.gitattributes` file of the worktree marks
+  `linguist-generated` or `linguist-vendored`; a mark in the Git directory's own attributes lifts
+  nothing. `ethos prove`, `ethos land`, `ethos status` and the `repository-audit` gate take the
+  same tracked list and marks from one read, so each judges one page the same. The registry still
+  reads such a page's metadata, title, command examples and links, and still reports it when it
+  cannot be read.
 - A known-defect entry is added: a lane venv built by `uv sync` on Homebrew's framework Python is
   refused by the full proof's `local-install-smoke` with
   `hook_runtime_interpreter_source_unavailable`, after most of the proof has run; a venv built on a
@@ -73,9 +103,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The release publication runs in a protected environment. Its model job declares the `release`
   environment, whose only reviewer is the repository owner and whose branch policy admits `main`
   alone, and the repository enables immutable releases: a published release's tag and assets no
-  longer change, and a publication waits for the owner's approval before it starts. The
-  `release-provenance` row's other parts are unchanged, and no governed repository's pipeline
-  changes.
+  longer change, and a publication waits for the owner's approval before it starts; the approval is
+  asked for only after the build legs have passed (`needs.release-platforms.result == 'success'`),
+  so a failed build is not put to the owner. The `release-provenance` row's other parts are
+  unchanged, and no governed repository's pipeline changes.
 - A known-defect entry is added: in a loose Markdown list, Prettier writes a blank line before a
   fenced code block that follows a paragraph, and the list rule of `markdown-lint` and
   `source-format` removes it, so a repository whose own formatting gate runs plain Prettier fails
@@ -85,6 +116,29 @@ historical bindings are governed by the [distribution specification](openspec/sp
   candidate once per invocation, so it never sees the candidate move and runs to the end on a stale
   base. The entry names the shared read, the observed wait of about 30 minutes, the reproduction and
   the workaround.
+- `.config/checks/format-selection/policy.toml` gives the `official-openspec` row only
+  `openspec/changes/*/.openspec.yaml` instead of the whole Change directory, sends its
+  `format_check` to `ethos prove --gate openspec --json` instead of the gate that refused it, and
+  removes the `rebuild-record` row because the TOML row already owns `rebuild.toml`. A Change's
+  Markdown therefore leaves that owner for the repository's Markdown one.
+- The shipped format-selection policy moves the ceiling of Python tests from 120,000 to 130,000
+  line-equivalents. A governed repository observes neither number: the source budget judges a
+  repository by the policy file of its own tree, so this one is ETHOS's own.
+- The shipped format-selection policy moves the ceiling of Python product source from 90,000 to
+  95,000 line-equivalents. A governed repository observes neither number: the source budget judges
+  a repository by the policy file of its own tree, so this one is ETHOS's own.
+- The product-boundary gate reads a narrower surface: `docs/concepts/` leaves the product surfaces,
+  and `docs/history/` leaves `HISTORICAL_SURFACE_PREFIXES`, which now names only
+  `openspec/changes/archive/`. A page under `docs/history/` is therefore in neither list.
+- A `source_format_other_owner` refusal for a path that has a declared carrier owner names that
+  formatter and its check, as `format_owner` and `format_check`, and puts the check in its next
+  action. A path the gate would format but a review excluded (vendored, generated, captured) keeps
+  the bare refusal, as decision 4 of the gate's Change asked.
+- 0.2.0-beta.16 upgrades from 0.2.0-beta.15 and 0.2.0-beta.14. `ethos lane upgrade-from` reads 14
+  subjects on the releasing host at `cbb7985dd`: 9 pin 0.2.0-beta.15, 4 pin 0.2.0-beta.14 and 1
+  pins 0.2.0-beta.12, whose record names an unsupported release; 7 consumer records could not be
+  read and name no release. The release binding records the two it upgrades from under
+  `[release.upgrade_from]` as `attested-main`.
 
 ### Fixed
 
@@ -94,10 +148,58 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `hook_runtime_interpreter_layout_not_copyable`, each with its repair. A checkout whose
   environment runs on a Python that cannot be copied, such as Homebrew's framework build, now says
   which interpreter was read and what to rebuild it on.
+- The departing-state repair leaves an indented `Status:` example as written when it rewrites a
+  page's visible claim, as it already left a fenced example.
+- A page that opens with a UTF-8 byte-order mark now declares the metadata its author wrote to the
+  docs registry, docs health and design integrity, and `ethos lane repair-paradigm` edits it as
+  any other page while keeping the mark. The shared front-matter read drops the mark, as the
+  paradigm's page reader already did; before, such a page read as missing its metadata.
 - `ethos lane repair-paradigm` names a gap that blocks before one that is only reported, in its
   next action and under `report_only`. It named the first such gap in report order, so the repair
   of a reporting obligation such as `package-docstring` could stand before the gap that a verdict
   waits on.
+- `ethos lane repair-signature --corrections` can repair a commit recorded as `Name <>`: a
+  correction's `expected.email` may be empty, and it then selects only an identity whose recorded
+  email is empty. A `replacement` keeps every rule it had, so a repair never writes an empty
+  identity.
+- ETHOS no longer writes `Name <>` itself. A lifecycle commit and the `commit-msg` hook refuse an
+  empty effective author or committer email with `commit_author_identity_unavailable` or
+  `commit_committer_identity_unavailable`, whether or not the commit policy constrains that role,
+  and a release tag refuses an empty tagger email before it signs, with
+  `release_tag_tagger_identity_unavailable`.
+- Four refusals and continuations answer as they act: `ethos land --closeout` run from a lane root
+  names a continuation that runs with the accepted root's own coordinates, and its other next
+  action agrees; the root form of `ethos lane retire landed` projects the lane linked at that
+  root, so it and the `--branch` form give one verdict for one lane; a `.git` beneath an ignored
+  path no longer refuses a lane's retirement, because the content walk reads the ignored
+  directories and refuses only a `.git` that Git carries; and a prewrite inside a Change whose
+  artifact has template drift names that Change's missing template headings beside the coverage
+  gap, as `ethos status` already did.
+- When Git refuses `git ls-files`, the repository audit hands that answer on and falls back to the
+  pages on disk, instead of judging no page and passing while the Docs Registry blocks; the bound
+  path reader propagates a Git error rather than turning "not the top" and "could not tell" into
+  one answer.
+- Before the tag, the candidate of this release was proved on disposable copies of the governed
+  trees that the releasing host reads, one clone per tree outside every repository and one host
+  ticket per proof. The host reads 14 governed trees, ETHOS itself and 13 others, and the 13
+  others were read. 10 pass with no gap. 2 block on gates of their own, architecture-publisher
+  with 12 gaps and filmkit with 5, and each reports the identical list under the runtime it
+  already accepts, 0.2.0-beta.14 for architecture-publisher and 0.2.0-beta.15 for filmkit, at the
+  same head. aigw-cli blocked on its first run at `cbb7985dd` because its own osv-scanner query to
+  `api.osv.dev` failed after its retries (`connection reset by peer`), and passed on a second run
+  at `899b4369d` with the governed tree unchanged; openai-responses-proxy's `python-quality`
+  gate needs an installed immutable ETHOS runtime, and the tree passed when proved from the
+  candidate's installed runtime form. dmgr passes under its accepted 0.2.0-beta.15 with 21 gates
+  and no gap and blocks under the candidate with 12: the new rule that checks an active Change's
+  Markdown with Prettier reports the table padding of
+  `openspec/changes/core-mutation-survivors/proposal.md` as `source_format_drift`, and 11 gate
+  gaps follow it. That is one new required gap of a tree that passed its predecessor, which R14
+  does not except; DR-0046 waives it for this release alone, and dmgr's maintainer has the
+  whitespace-only repair on its own branch. By gap code, across the 3 trees that block:
+  `gate_failed` 10, `gate_execution_not_proven` 10, `gate_dependency_not_proven` 4,
+  `quality_obligation_unproven` 4, `source_format_drift` 1. Prepared by the session that
+  prepared this release and read by another before the tag; the trees' own owners hold the gaps
+  as their lanes' business.
 
 ## [0.2.0-beta.15] - 2026-12-13
 

@@ -6,13 +6,16 @@ import pytest
 
 import ethos.adapters.admission.git_admission as git_admission
 import ethos.adapters.mutation.branch_roles as branch_roles
+import ethos.adapters.store.state.lease.lifecycle.effects as lease_effects
 from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.admission.role_rename import ROLE_RENAME_OPERATION
 from ethos.adapters.admission.role_rename import role_rename_ref_report
+from ethos.adapters.holder_identity import minted_binding
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import refuse
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.semantic import canonical_json_digest
 from tests.support.ethos_cli_runner import run_ethos
@@ -20,6 +23,7 @@ from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import create_change_source_lane
 from tests.support.governed_repository import git
 from tests.support.governed_repository import start_adopted_candidate
+from tests.support.lifecycle_cases import uncertain_commit
 
 _LEGACY = (
     'accepted_branch = "accepted/train"\n'
@@ -499,6 +503,7 @@ def test_retained_topic_recovery_requires_the_same_fresh_lease_generation(
             expires_at=row["expires_at"],
             apply=True,
         ),
+        binding=minted_binding(),
     )
 
     refused = run_ethos_blocked("lane", "repair-paradigm", "--apply", "--json", cwd=lane)
@@ -509,3 +514,30 @@ def test_retained_topic_recovery_requires_the_same_fresh_lease_generation(
     assert git(lane, "branch", "--show-current") == "task/retained"
     assert git(repo, "rev-parse", "work/retained") == head
     assert (lane / "retained.txt").read_bytes() == b"unstaged intent\n"
+
+
+def test_a_retained_topic_rename_that_cannot_confirm_its_commit_reads_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A migration whose commit may have landed reads unknown, not a refusal and not a pass."""
+    _repo, lane, _head = _retained_topic(tmp_path)
+
+    monkeypatch.setattr(lease_effects, "commit_or_uncertain", uncertain_commit)
+    report = run_ethos_blocked("lane", "repair-paradigm", "--apply", "--json", cwd=lane)
+    assert report["verdict"] == "unknown", report
+    assert "lease_commit_uncertain:work/retained" in report["required_gaps"], report
+
+
+def test_a_retained_topic_refusal_carrying_an_unconfirmed_write_reads_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One reduction owns the verdict: a refusal naming an unconfirmed write is not a block."""
+    _repo, lane, _head = _retained_topic(tmp_path)
+
+    def unconfirmed(*_args, **_kwargs):
+        refuse("work_lane_lease_unknown:work/retained")
+
+    monkeypatch.setattr(branch_roles, "migrate_lease", unconfirmed)
+    report = run_ethos_blocked("lane", "repair-paradigm", "--apply", "--json", cwd=lane)
+    assert (report["verdict"], report["state"]) == ("unknown", "partial_transition"), report
+    assert report["required_gaps"] == ["work_lane_lease_unknown:work/retained"], report

@@ -76,6 +76,49 @@ class HolderRef(BaseModel):
         return f"{self.kind}:{self.namespace}:{self.instance_kind}:{self.opaque_id}"
 
 
+# The ref segment a runtime that names sessions uses for its own session instance.
+SESSION_INSTANCE_KIND = "session"
+
+
+class HolderBinding(BaseModel):
+    """The process identity one minting process presented, as observed at mint."""
+
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+
+    runtime: str = Field(min_length=1)
+    session_id: str = Field(min_length=1)
+    control_pid: int = Field(ge=1)
+    control_started_at: str = Field(min_length=1)
+    recorded_at: AwareDatetime
+
+
+def session_ref(holder_ref: str, *, runtime: str) -> HolderRef | None:
+    """Return the parsed ref when it names a session of `runtime`, and none otherwise.
+
+    Both ref shapes in use name their runtime, as the kind (`claude:desktop:session:<id>`) or as
+    the namespace (`agent:claude:session:<id>`); any other shape names no session of that runtime,
+    and a malformed ref names none. This is the one owner of that rule.
+    """
+    try:
+        ref = HolderRef.parse(holder_ref)
+    except ValueError:
+        return None
+    # Both shapes in use name the runtime in a fixed position: the kind when it is not "agent"
+    # (e.g. `claude:desktop:session:<id>`), and the namespace when the kind is "agent"
+    # (e.g. `agent:claude:session:<id>`). Matching either field without fixing the position would
+    # accept the wrong runtime: `claude:desktop:session:<id>` matches runtime `desktop` on the
+    # namespace, and `agent:claude:session:<id>` matches runtime `agent` on the kind.
+    runtime_in_ref = ref.namespace if ref.kind == "agent" else ref.kind
+    named = runtime_in_ref == runtime and ref.instance_kind == SESSION_INSTANCE_KIND
+    return ref if named else None
+
+
+def ref_names_session(holder_ref: str, *, runtime: str, session_id: str) -> bool:
+    """Return whether a holder ref names one runtime's session `session_id`."""
+    ref = session_ref(holder_ref, runtime=runtime)
+    return ref is not None and ref.opaque_id == session_id
+
+
 class LaneLease(BaseModel):
     """One expiring lane-to-holder coordination relation."""
 
@@ -85,6 +128,7 @@ class LaneLease(BaseModel):
     holder_ref: HolderRef
     generation: int = Field(ge=1)
     expires_at: AwareDatetime
+    holder_binding: HolderBinding | None = None
 
     @field_validator("holder_ref", mode="before")
     @classmethod
@@ -92,18 +136,22 @@ class LaneLease(BaseModel):
         return HolderRef.parse(value) if isinstance(value, str) else value
 
     def to_payload(self) -> dict[str, Any]:
-        """Return the minimal canonical persisted Lease payload."""
-        return {
+        """Return the minimal canonical persisted Lease payload; the binding only when recorded."""
+        payload: dict[str, Any] = {
             "lane_ref": self.lane_ref,
             "holder_ref": self.holder_ref.serialize(),
             "generation": self.generation,
             "expires_at": self.expires_at.isoformat(),
         }
+        if self.holder_binding is not None:
+            payload["holder_binding"] = self.holder_binding.model_dump(mode="json")
+        return payload
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> Self:
-        """Parse only the strict terminal persisted Lease wire."""
-        if set(payload) != set(cls.model_fields):
+        """Parse only the strict terminal persisted Lease wire; only the binding may be absent."""
+        fields = set(cls.model_fields)
+        if not fields - {"holder_binding"} <= set(payload) <= fields:
             raise ValueError(_LANE_LEASE_PAYLOAD_FIELDS_INVALID)
         try:
             _JSON_OBJECT.validate_python(payload, strict=True)

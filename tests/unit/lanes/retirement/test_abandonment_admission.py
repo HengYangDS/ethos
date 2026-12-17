@@ -70,7 +70,9 @@ def test_reviewed_retirement_uses_current_coordination_not_historical_ownership(
                 ttl_seconds=-1 if lease_state == "expired" else 86_400,
             ),
         )
-    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:cleanup")
+    # An expired Lease is still its former holder's to retire; any other caller is refused.
+    actor = "agent:test:case:former" if lease_state == "expired" else "agent:test:case:cleanup"
+    monkeypatch.setenv("ETHOS_ACTOR", actor)
     if historical:
         git(lane, "reset", "--hard", git(repo, "rev-list", "--max-parents=0", "HEAD"))
     else:
@@ -138,6 +140,107 @@ def test_reviewed_retirement_uses_current_coordination_not_historical_ownership(
         assert observe_lease(state_database(repo), "work/abandon").state == "valid"
     assert report["verdict"] == "block"
     assert before == (git(repo, "show-ref"), (admin / "index").read_bytes(), target.read_bytes())
+
+
+def test_an_expired_lease_is_decided_by_its_holder(divergent_lane, monkeypatch):
+    """An expired Lease admits only the label it names, as the Change decides every lane write."""
+    repo, _lane = divergent_lane
+    initial = derive_abandonment(repo)["receipt"]
+    operation.revoke_operation_lease(
+        repo, operation.load_operation(repo, initial["path"], initial["sha256"])
+    )
+    acquire_lease(
+        state_database(repo),
+        lease=exact_lease(
+            branch="work/abandon", holder_ref="agent:test:case:former", ttl_seconds=-1
+        ),
+    )
+    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:cleanup")
+    before = git(repo, "show-ref")
+
+    result = run_ethos_raw(
+        "lane",
+        "retire",
+        "abandon",
+        "--branch",
+        "work/abandon",
+        "--reason-code",
+        "absorbed-content",
+        "--reason",
+        "current owner covers these bytes",
+        "--review-content",
+        "--json",
+        cwd=repo,
+    )
+
+    assert json.loads(result.stdout)["required_gaps"] == [
+        "foreign_work_lane_retire_authority_required"
+    ]
+    assert git(repo, "show-ref") == before
+    assert observe_lease(state_database(repo), "work/abandon").state == "expired"
+
+
+def test_an_expired_receipt_is_refused_once_a_new_generation_acquires(divergent_lane, monkeypatch):
+    """A receipt derived under an expired Lease cannot delete the lane a newer generation owns."""
+    repo, _lane = divergent_lane
+    initial = derive_abandonment(repo)["receipt"]
+    operation.revoke_operation_lease(
+        repo, operation.load_operation(repo, initial["path"], initial["sha256"])
+    )
+    acquire_lease(
+        state_database(repo),
+        lease=exact_lease(
+            branch="work/abandon", holder_ref="agent:test:case:former", ttl_seconds=-1
+        ),
+    )
+    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:former")
+    derived = json.loads(
+        run_ethos_raw(
+            "lane",
+            "retire",
+            "abandon",
+            "--branch",
+            "work/abandon",
+            "--reason-code",
+            "absorbed-content",
+            "--reason",
+            "former holder reviews these bytes",
+            "--review-content",
+            "--json",
+            cwd=repo,
+        ).stdout
+    )
+    assert derived["verdict"] == "pass", derived["required_gaps"]
+    receipt = derived["data"]["receipt"]
+    operation.revoke_operation_lease(
+        repo, operation.load_operation(repo, receipt["path"], receipt["sha256"])
+    )
+    acquire_lease(
+        state_database(repo),
+        lease=exact_lease(branch="work/abandon", holder_ref="agent:test:case:new-owner"),
+    )
+    before = git(repo, "show-ref")
+
+    applied = json.loads(
+        run_ethos_raw(
+            "lane",
+            "retire",
+            "abandon",
+            "--receipt",
+            receipt["path"],
+            "--receipt-sha256",
+            receipt["sha256"],
+            "--authorize",
+            "--apply",
+            "--json",
+            cwd=repo,
+        ).stdout
+    )
+
+    assert applied["verdict"] == "block"
+    assert applied["required_gaps"] == ["retirement_operation_state_drift"]
+    assert git(repo, "show-ref") == before
+    assert observe_lease(state_database(repo), "work/abandon").state == "valid"
 
 
 @pytest.mark.parametrize("fault", ["symlink", "locked", "reattached", "head"])

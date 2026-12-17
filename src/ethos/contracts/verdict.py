@@ -4,7 +4,11 @@ from collections.abc import Mapping
 from typing import Literal
 
 Verdict = Literal["pass", "block", "unknown"]
-_VERDICTS: dict[object, Verdict] = {"pass": "pass", "block": "block", "unknown": "unknown"}
+_VERDICTS: dict[object, Verdict] = {
+    "pass": "pass",
+    "block": "block",
+    "unknown": "unknown",
+}
 
 
 def _items(value: object) -> tuple[object, ...]:
@@ -78,6 +82,11 @@ def reduce_verdicts(
     return close_verdict(candidate, required_gaps, warnings)
 
 
+def closed_verdict_gaps() -> frozenset[str]:
+    """Return every code a verdict that cannot close raises, the parse readers' one source."""
+    return frozenset({"pass_with_warnings", "pass_with_required_gaps"})
+
+
 def require_closed_verdict(
     verdict: Verdict,
     required_gaps: tuple[str, ...] = (),
@@ -88,8 +97,23 @@ def require_closed_verdict(
         raise ValueError("pass_with_warnings" if warnings else "pass_with_required_gaps")
 
 
+def unconfirmed_gap(gap: str) -> bool:
+    """Say whether one gap names a Lease write whose commit cannot be confirmed.
+
+    Both forms of the code mean the same outcome: with the lane as its detail
+    (`lease_commit_uncertain:<lane>`) and bare, as a caller that kept only the code.
+    """
+    return gap.startswith(("work_lane_lease_unknown:", "lease_commit_uncertain:")) or (
+        gap == "lease_commit_uncertain"
+    )
+
+
 def lease_verdict(gaps: list[str] | tuple[str, ...]) -> Verdict:
-    """Pass without gaps; stay unknown when every gap is an unknown Lease; otherwise block."""
+    """Pass without gaps; stay unknown when every gap is an unknown outcome; otherwise block.
+
+    A write whose commit failed is one of those outcomes: nothing is known to have landed and
+    nothing is known to be missing, so it is not reported as a refusal the store made.
+    """
     if not gaps:
         return "pass"
-    return "unknown" if all(gap.startswith("work_lane_lease_unknown:") for gap in gaps) else "block"
+    return "unknown" if all(unconfirmed_gap(gap) for gap in gaps) else "block"

@@ -349,7 +349,7 @@ def visible_section_gaps_for_registry(root: Path, registry: list[dict[str, Any]]
         path = root / entry["path"]
         if not requires_reader_guidance(entry):
             continue
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
         body = text.split("\n---", 1)[1] if text.startswith("---\n") else text
         tokens = MarkdownIt("commonmark").parse(body)
         if not any(token.type == "heading_open" and token.tag == "h1" for token in tokens):

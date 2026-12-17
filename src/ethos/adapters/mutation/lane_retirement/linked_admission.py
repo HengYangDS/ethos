@@ -8,7 +8,6 @@ from typing import cast
 import ethos.adapters.mutation.lane_retirement.effects as effects
 from ethos.adapters.mutation.lane_retirement.content import unreviewed_content
 from ethos.adapters.repo.git import is_ancestor
-from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
 from ethos.normalization.coercion import string_sequence
 
@@ -144,8 +143,7 @@ def _unbound_retirement_target(
         "branch": branch,
         "path": target.as_posix(),
         "head": head,
-        "lease": {key: value for key, value in lease_generation(lease).items() if key != "lane_ref"}
-        | {"mints_authority": False},
+        "lease": effects.retirement_lease(lease),
         "lease_state": lease_state,
         "recovery_required": True,
         "retire_ready": not gaps,

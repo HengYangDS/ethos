@@ -3,14 +3,19 @@ subject: ethos:decision:product-budget-step-90
 role: decision
 state: canonical
 decision_id: DR-0036
-decision_status: accepted
+decision_status: superseded
 date: 2026-11-24
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0025
+  updated_by: DR-0047
+  superseded_by: DR-0047
 ---
 
 # DR-0036: The Product Ceiling Moves to 90,000, Decided Before Its Review
+
+> Superseded by [DR-0047](dr-0047-product-budget-step-95.md) on 2026-12-17. This record no longer
+> governs.
 
 Purpose: preserve why the product ceiling moved one more 5,000 step, that the owner decided the
 step before the necessity review was made, what that review found afterwards, and when to look
@@ -40,6 +45,7 @@ days later with the review in hand. The owner decided the step that day.
 
 - **The step.** The product ceiling moves one step, from 85,000 to 90,000 line-equivalents. The
   owner decided it on 2026-11-24, for this step only.
+  (Replaced by [DR-0047](dr-0047-product-budget-step-95.md).)
 - **The order was reversed, once.** The decision came before the review. This record does not
   change DR-0010 or the rule of 2026-11-01: the next step needs its review first.
 - **The review, made the same day after the decision.** A search of the whole product for
@@ -72,3 +78,4 @@ The repository's owner decided the step on 2026-11-24. Measurements: the source-
 of that day at accepted `dev` and at the lane head, the two product searches named above, and the
 measured size of the first accepted branch's patch, as the `product-budget-step-90` tasks record
 them. Revisit when the product reaches 88,000 before the 0.3.0 reductions, or when they land.
+(Replaced by [DR-0047](dr-0047-product-budget-step-95.md).)

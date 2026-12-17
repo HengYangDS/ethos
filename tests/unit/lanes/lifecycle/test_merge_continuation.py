@@ -1,6 +1,7 @@
 """Public merge effects bind native state and preserve work under real hooks."""
 
 import base64
+import errno
 import json
 import shlex
 import sqlite3
@@ -23,6 +24,7 @@ from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
+from tests.support.lifecycle_cases import advance_generation
 from tests.support.openspec_lifecycle import apply_merge
 from tests.support.openspec_lifecycle import killed_merge_effect
 from tests.support.openspec_lifecycle import native_merge_fixture
@@ -407,12 +409,10 @@ def test_merge_apply_requires_fresh_lease_runtime_and_exclusive_effect(tmp_path,
     lock = FileLock(str(merge_effect.git_path(work, "ethos-merge.lock")), timeout=0)
     if fault in {"expired", "generation"}:
         with closing(sqlite3.connect(state_database(work))) as db, db:
-            statement = (
-                "update leases set expires_at = '2000-01-01T00:00:00+00:00'"
-                if fault == "expired"
-                else "update leases set generation = generation + 1"
-            )
-            db.execute(statement)
+            if fault == "expired":
+                db.execute("update leases set expires_at = '2000-01-01T00:00:00+00:00'")
+            else:
+                advance_generation(db)
     elif fault == "runtime":
         common = Path(git(work, "rev-parse", "--path-format=absolute", "--git-common-dir"))
         (common / "ethos/runtime/CURRENT").write_text("0" * 64 + "\n")
@@ -423,7 +423,16 @@ def test_merge_apply_requires_fresh_lease_runtime_and_exclusive_effect(tmp_path,
     finally:
         if lock.is_locked:
             lock.release()
-    assert report["required_gaps"], report
+    # The exact refusal per fault: a merge refused by another check would not prove this one.
+    assert (
+        report["required_gaps"]
+        == {
+            "expired": ["work_lane_lease_expired:work/change-source"],
+            "generation": ["merge_state_stale"],
+            "busy": ["merge_operation_busy"],
+            "runtime": ["write_admission_not_armed:runtime_manifest"],
+        }[fault]
+    ), report
     assert git(work, "rev-parse", "HEAD") == before
     assert git(work, "rev-parse", "MERGE_HEAD")
 
@@ -492,7 +501,7 @@ def test_authority_changed_after_ref_cas_prevents_metadata_cleanup(tmp_path, mon
     def changed_authority(*args, **kwargs):
         result = execute(*args, **kwargs)
         with closing(sqlite3.connect(state_database(work))) as db, db:
-            db.execute("update leases set generation = generation + 1")
+            advance_generation(db)
         return result
 
     monkeypatch.setattr(merge_effect, "execute_git_effect", changed_authority)
@@ -500,3 +509,17 @@ def test_authority_changed_after_ref_cas_prevents_metadata_cleanup(tmp_path, mon
     assert "merge_state_stale" in report["required_gaps"]
     assert git(work, "rev-parse", "HEAD") != before
     assert git(work, "rev-parse", "MERGE_HEAD")
+
+
+def test_a_merge_read_of_the_native_state_names_its_errno_not_its_path(tmp_path, monkeypatch):
+    """An OS error inside the merge is a registered refusal; its own message reaches no result."""
+    private = "/private/owner-only"
+
+    def denied(_root: object) -> object:
+        raise OSError(errno.EACCES, "denied", private)
+
+    monkeypatch.setattr(merge_admission, "observe_merge", denied)
+    report = merge_admission.merge_work_lane(root=tmp_path, mode="inspect")
+    assert report["required_gaps"] == ["merge_operation_unavailable:EACCES"]
+    assert (report["verdict"], report["state"]) == ("unknown", "unknown")
+    assert private not in str(report)

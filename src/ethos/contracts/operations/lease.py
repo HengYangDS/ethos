@@ -79,6 +79,17 @@ class TakeoverRequest(CommandRequest):
     apply: Apply = False
 
 
+class RebindRequest(CommandRequest):
+    """Record the caller's derived identity on one unbound Lease generation of its own lane."""
+
+    generation: int | None = described(None, GENERATION)
+    expires_at: str | None = described(None, EXPIRES_AT)
+    branch: str | None = described(None, BRANCH)
+    holder_ref: str | None = described(None, HOLDER)
+    authorize: Authorize = False
+    apply: Apply = False
+
+
 RENEW = Command(
     name="lane lease renew",
     summary="Renew one exact unexpired local Lease generation; a preview reads the current one.",
@@ -135,4 +146,17 @@ TAKEOVER = Command(
         )
     ),
 )
-LEASE = (RENEW, RESUME, REACQUIRE, TAKEOVER)
+REBIND = Command(
+    name="lane lease rebind",
+    summary="Record the caller's identity on one unbound Lease generation of its own lane.",
+    request=RebindRequest,
+    operations=modes(
+        "lane.lease.rebind",
+        "Report the unbound generation and the exact authorized request that rebinds it.",
+        "Record the minting process's binding on the unbound generation by exact compare.",
+        request="generation expires_at branch holder_ref",
+        authorization="authorize",
+        preview_exit="verdict",
+    ),
+)
+LEASE = (RENEW, RESUME, REACQUIRE, TAKEOVER, REBIND)

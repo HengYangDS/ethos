@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING
 import pytest
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.gap import carrier_text
 from ethos.repository.paradigm.release_age import release_age_exemptions
 from ethos.repository.paradigm.release_age import release_age_gaps
 from ethos.repository.paradigm.repair import ON_REQUEST
-from ethos.repository.paradigm.repair import carrier_text
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from tests.support.governed_repository import write_tree
 from tests.support.paradigm import CONFORMING

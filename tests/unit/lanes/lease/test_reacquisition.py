@@ -13,15 +13,25 @@ import pytest
 import ethos.adapters.mutation.lane_lifecycle.lease.acquisition as lease_acquisition
 import ethos.adapters.store.state.lease.lifecycle.transitions as lease_storage
 import ethos.adapters.store.state.lease.projection as lease_projection
+from ethos.adapters.actor import ACTOR_STEP
+from ethos.adapters.actor import TAKEOVER_STEP
 from ethos.adapters.store.state.schema import state_database
+from ethos.application.lane.lease import reacquire_lane_lease
+from ethos.contracts.operations.lease import ReacquireRequest
 from ethos.repository.profile import load_repository_profile
 from tests.support.ethos_cli_runner import run_ethos
+from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
+from tests.support.lifecycle_cases import BINDING
+from tests.support.lifecycle_cases import CASE_TARGET
+from tests.support.lifecycle_cases import break_commit
+from tests.support.lifecycle_cases import observe_session
+from tests.support.lifecycle_cases import refuse_store_write
 from tests.support.lifecycle_cases import strict_lease
 
-SOURCE = "agent:test:case:source"
-TARGET = "agent:test:case:target"
+SOURCE = SOURCE_HOLDER
+TARGET = CASE_TARGET
 
 
 def _unleased_dirty_lane(tmp_path):
@@ -47,6 +57,101 @@ def _reacquire_arguments(planned):
         "authorize": True,
         "apply": True,
     }
+
+
+def test_reacquire_records_the_minted_binding(tmp_path, monkeypatch):
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda **_options: BINDING)
+    planned = _reacquire(repo, target)
+    applied = _reacquire(repo, target, **_reacquire_arguments(planned))
+    observed = lease_projection.observe_lease(state_database(repo), "work/retained")
+    assert applied["state"] == "acquired"
+    assert observed.lease is not None
+    assert observed.lease.holder_binding == BINDING
+    # Another session presenting the same coordinates is refused and told to take the lane over.
+    other = BINDING.model_copy(update={"session_id": "local_other"})
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda **_options: other)
+    refused = _reacquire(repo, target, **_reacquire_arguments(planned))
+    assert refused["required_gaps"] == ["lease_binding_mismatch:work/retained"]
+    assert refused["next_action"] == TAKEOVER_STEP
+
+
+def test_reacquire_recognizes_the_same_session_under_a_new_process(tmp_path, monkeypatch):
+    """A restarted session reacquires its own generation: the pid and start are not identity."""
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda **_options: BINDING)
+    planned = _reacquire(repo, target)
+    _reacquire(repo, target, **_reacquire_arguments(planned))
+    restarted = BINDING.model_copy(
+        update={"control_pid": 5252, "control_started_at": "Fri Dec 12 01:02:03 2026"}
+    )
+    monkeypatch.setattr(lease_acquisition, "minted_binding", lambda **_options: restarted)
+    recognized = _reacquire(repo, target, **_reacquire_arguments(planned))
+    assert recognized["state"] == "recognized"
+    assert recognized["lease"]["holder_ref"] == TARGET
+
+
+def test_reacquire_recognizes_the_holders_own_run_without_a_lineage(tmp_path, monkeypatch):
+    """A run the holder started outside its process tree reacquires its own bound generation.
+
+    It mints no binding, because the lineage carries no marker, so the stored binding is compared
+    with the ref the run declares; the takeover it was once sent to needs a binding such a run can
+    never mint. Both steps run the real `minted_binding` over the lineage the test fixes.
+    """
+    repo, target = _unleased_dirty_lane(tmp_path)
+    session = "agent:claude:session:local_test"
+    observe_session(monkeypatch, "local_test")
+    monkeypatch.setenv("ETHOS_ACTOR", session)
+    planned = lease_acquisition.reacquire_lease(root=repo, path=target, holder_ref=session)
+    lease_acquisition.reacquire_lease(
+        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
+    )
+    observe_session(monkeypatch, None)
+    recognized = lease_acquisition.reacquire_lease(
+        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
+    )
+    assert recognized["state"] == "recognized"
+    assert recognized["required_gaps"] == []
+    assert recognized["lease"]["holder_binding"]["session_id"] == "local_test"
+
+
+def test_reacquire_refuses_a_failed_identity_read_a_declared_run_would_recognize(
+    tmp_path, monkeypatch
+):
+    """A read that failed mints nothing, exactly like a declared run, and must not pass as one.
+
+    The label the run declares is all a failed read shares with the declared basis; the binding
+    it cannot read again is what tells them apart, so the refusal is the takeover's.
+    """
+    repo, target = _unleased_dirty_lane(tmp_path)
+    session = "agent:claude:session:local_test"
+    observe_session(monkeypatch, "local_test")
+    monkeypatch.setenv("ETHOS_ACTOR", session)
+    planned = lease_acquisition.reacquire_lease(root=repo, path=target, holder_ref=session)
+    lease_acquisition.reacquire_lease(
+        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
+    )
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.native_lineage", lambda _start=None, **_options: {}
+    )
+    refused = lease_acquisition.reacquire_lease(
+        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
+    )
+    assert refused["verdict"] == "block"
+    assert refused["required_gaps"] == ["lease_binding_mismatch:work/retained"]
+
+
+def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path, monkeypatch):
+    repo, target = _unleased_dirty_lane(tmp_path)
+    other = "agent:claude:session:local_other"
+    observe_session(monkeypatch, "local_real")
+    monkeypatch.setenv("ETHOS_ACTOR", other)
+    refused = lease_acquisition.reacquire_lease(root=repo, path=target, holder_ref=other)
+    assert refused["verdict"] == "block"
+    assert refused["required_gaps"] == [f"lease_holder_ref_contradicts_derived_identity:{other}"]
+    assert lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
 
 
 @pytest.mark.parametrize("stale_policy", [False, True])
@@ -176,6 +281,28 @@ def test_reacquire_rejects_exact_snapshot_or_ownership_drift(tmp_path, monkeypat
         target, _candidate = init_repo_with_candidate(tmp_path / "foreign")
     result = _reacquire(repo, target, **arguments)
     assert result["verdict"] == "block", result
+    # The exact refusal per drift, so a different check answering first cannot pass this matrix.
+    assert (
+        result["required_gaps"]
+        == {
+            "actor": ["lease_holder_mismatch:work/retained"],
+            "expired": ["lease_reacquire_existing_lease:expired"],
+            "foreign": ["lease_reacquire_worktree_not_linked"],
+            "head": ["lease_reacquire_snapshot_drift"],
+            "index": ["lease_reacquire_snapshot_drift"],
+            "lease": ["lease_reacquire_existing_lease:valid"],
+            "lock": ["lease_reacquire_worktree_locked"],
+            "protected": ["lease_reacquire_work_lane_required"],
+            "renewed": ["lease_reacquire_existing_lease:valid"],
+            "same-holder": ["lease_reacquire_existing_lease:valid"],
+            "untracked": ["lease_reacquire_snapshot_drift"],
+            "working": ["lease_reacquire_snapshot_drift"],
+        }[drift]
+    ), result
+    if drift == "actor":
+        # No Lease records a holder, so the mismatch is between the process and the label it runs
+        # under; that label is the repair, and no handoff can be named without a holder.
+        assert result["next_action"] == ACTOR_STEP
     observed = lease_projection.observe_lease(state_database(repo), "work/retained")
     assert observed.state == {
         "lease": "valid",
@@ -191,12 +318,17 @@ def test_reacquire_rejects_invalid_request_and_unreadable_state(tmp_path, monkey
     repo, target = _unleased_dirty_lane(tmp_path)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
     arguments = _reacquire_arguments(_reacquire(repo, target))
-    for invalid in (
-        {"authorize": False},
-        {"expires_at": ""},
-        {"expires_at": "2020-01-01T00:00:00Z"},
+    # A malformed or timezone-less expiry is refused under the one registered gap, never by the
+    # parser's own message: `--expires-at` is an input to the CAS, not a second refusal language.
+    for invalid, gap in (
+        ({"authorize": False}, "authorization_required"),
+        ({"expires_at": ""}, "lease_reacquire_expiry_invalid"),
+        ({"expires_at": "2020-01-01T00:00:00Z"}, "lease_reacquire_expiry_invalid"),
+        ({"expires_at": "not-a-date"}, "lease_reacquire_expiry_invalid"),
+        ({"expires_at": "2030-01-01T00:00:00"}, "lease_reacquire_expiry_invalid"),
     ):
-        assert _reacquire(repo, target, **(arguments | invalid))["verdict"] == "block"
+        refused = _reacquire(repo, target, **(arguments | invalid))
+        assert (refused["verdict"], refused["required_gaps"]) == ("block", [gap])
         assert (
             lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
         )
@@ -206,6 +338,69 @@ def test_reacquire_rejects_invalid_request_and_unreadable_state(tmp_path, monkey
     result = _reacquire(repo, target, **arguments)
     assert result["verdict"] == "unknown"
     assert result["required_gaps"] == ["state_schema_lease_table_definition_mismatch"]
+
+
+def test_reacquire_names_a_store_that_refuses_by_its_code(tmp_path, monkeypatch):
+    """The store's message may carry its path; the refusal keeps only the store's condition."""
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    planned = _reacquire(repo, target)
+
+    monkeypatch.setattr(lease_acquisition, "acquire_or_recognize_lease", refuse_store_write)
+    request = ReacquireRequest(path=target, holder_ref=TARGET, **_reacquire_arguments(planned))
+    refused = reacquire_lane_lease(repo, request)
+    # The store rolled the transaction back, so the refusal is a block, as every Lease command's.
+    assert (refused.verdict, refused.required_gaps) == (
+        "block",
+        ("lease_store_unavailable:work/retained",),
+    )
+    assert [dict(item) for item in refused.diagnostics] == [
+        {"kind": "store_unavailable", "message": "OperationalError"}
+    ]
+    assert lease_projection.observe_lease(state_database(repo), "work/retained").state == "missing"
+
+
+def test_reacquire_reports_a_commit_it_cannot_know_as_unknown(tmp_path, monkeypatch):
+    """A commit that failed may have landed, so its outcome is unknown, never a store refusal."""
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    planned = _reacquire(repo, target)
+
+    def uncertain(*_args: object, **_kwargs: object) -> None:
+        msg = "work/retained"
+        raise lease_storage.CommitUncertainError(msg, sqlite3.OperationalError("disk I/O error"))
+
+    monkeypatch.setattr(lease_acquisition, "acquire_or_recognize_lease", uncertain)
+    request = ReacquireRequest(path=target, holder_ref=TARGET, **_reacquire_arguments(planned))
+    unknown = reacquire_lane_lease(repo, request)
+    # The report does not read the store back to guess, so its verdict says the outcome is
+    # unknown; the store's condition is carried beside the code for the reader.
+    assert (unknown.verdict, unknown.state) == ("unknown", "unknown")
+    assert unknown.required_gaps == ("lease_commit_uncertain:work/retained",)
+    assert [dict(item) for item in unknown.diagnostics] == [
+        {"kind": "store_unavailable", "message": "OperationalError"}
+    ]
+    # The same reacquire is the next step: run again, it recognizes a generation that landed.
+    assert unknown.next_action == planned["next_action"]
+
+
+def test_a_failed_store_commit_reaches_the_unknown_outcome_from_its_own_connection(
+    tmp_path, monkeypatch
+):
+    """The connection the write runs on raises the failure; the report still says unknown.
+
+    The stub above proves the mapping from `CommitUncertainError`; this drives the origin of that
+    error, so the code from `connection.commit()` to the reported outcome is the real one.
+    """
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    planned = _reacquire(repo, target)
+    break_commit(monkeypatch)
+    unknown = _reacquire(repo, target, **_reacquire_arguments(planned))
+    # The adapter reports the outcome it cannot know; the application layer names the state.
+    assert (unknown["verdict"], unknown["state"]) == ("unknown", "blocked")
+    assert unknown["required_gaps"] == ["lease_commit_uncertain:work/retained"]
+    assert unknown["next_action"] == planned["next_action"]
 
 
 def test_reacquire_rolls_back_lease_when_content_changes_during_insertion(tmp_path, monkeypatch):
@@ -242,7 +437,8 @@ def test_reacquire_recovers_evidence_failure_without_replacing_committed_lease(
 
     monkeypatch.setattr(lease_acquisition, "record_attestations", unavailable)
     partial = _reacquire(repo, target, **_reacquire_arguments(planned))
-    assert partial["state"] == "partial_transition"
+    # The generation landed and the attestation did not, so the report names both facts.
+    assert (partial["verdict"], partial["state"]) == ("block", "partial_transition")
     lease = lease_projection.observe_lease(state_database(repo), "work/retained").record()
     assert lease["holder_ref"] == TARGET
     monkeypatch.setattr(lease_acquisition, "record_attestations", record)
@@ -313,7 +509,7 @@ def test_reacquire_rejects_unproved_control_roles_or_historical_identity(
         (
             ".ethos/release.toml",
             '[release]\nmirror = "invalid"\n',
-            "lease_reacquire_control_root_unavailable",
+            "lease_reacquire_control_root_unreadable",
         )
         if invalid_owner == "release"
         else (

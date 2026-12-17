@@ -1,0 +1,65 @@
+# Design
+
+## Context
+
+See proposal.md - Why. Both defects sit on the same semantic seam: what a completed signature
+repair says about the old objects it superseded.
+
+- `observe_history_repair_mapping` derives the exact old-to-new mapping by walking both heads
+  from the affected set backwards. It preloads payloads only for the affected set and the
+  commits `rev-list new ^old` reports. A replacement object that is already reachable from
+  `old` (a previous repair reused by the new one) is in neither set, so the walk stops on its
+  own missing payload.
+- Commit range admission (`commit_range_admission_report`) checks the introduced commits of a
+  proposed ref update against the base and candidate policies. A merge of the repaired accepted
+  head into a lane built on the pre-repair history introduces only the merge commit: the lane
+  head is the range baseline and hides the superseded commits behind it. The merge is admitted,
+  and the superseded objects return to accepted history at closeout.
+
+## Goals / Non-Goals
+
+**Goals:** the history-repair walk accepts a mapped replacement that already exists and equals
+its expected payload, keeping every other equality, completeness and trust check; commit range
+admission refuses a proposed history that contains an object a completed repair superseded,
+naming the superseded commit; regression tests fail on the current head and pass after.
+
+**Non-Goals:** automatic re-mapping of a lane onto a repaired history; a new `defects/` entry
+for plain in-lane merges; changes to the repair transaction, plan or attestation shape; changes
+to how accepted-content publication is admitted.
+
+## Decisions
+
+- **Payload on demand, one map.** In `observe_history_repair_mapping`, when a walk needs the
+  payload of a commit not yet loaded, read that one commit object and store it in the same
+  `payloads` map. The following payload equality check (`actual == expected`) is unchanged, so
+  only the exact expected payload is accepted; a missing object still fails when it is read.
+  This removes the gap only where the object exists and matches; no full-history `rev-list` is
+  added.
+- **One rule at the range owner.** `superseded_history_gaps(root, proposed_commit)` lives beside
+  commit range admission in `integration.py`. It selects the `effect:commit-signature`
+  attestations, takes each repair's corrected commits (the `coordinates.history.corrections`
+  keys, or `coordinates.old` for an identity repair without history), and asks whether any is an
+  ancestor of the proposed commit. Only when one is does it validate the repair through
+  `completed_signature_repair` and confirm the commit is a key of its mapping. The gap is
+  `commit_range_superseded_history:<commit>`. It runs at the start of `_admitted_range`, so it
+  covers the merge continue, the push hook, publication and the commit-ranges gate alike.
+- **Why the correction keys suffice.** Every affected old object is either a corrected commit or
+  a descendant of one along the old history; a proposed head that reaches any affected object
+  therefore reaches the corrected commit itself, which is itself a mapping key. Testing the
+  corrected commits avoids scanning the whole history.
+- **Cost stays where repairs are.** A repository without a signature-repair attestation reads
+  the attestation set and returns; a repository with one pays `is_ancestor` per corrected commit
+  per check, and `completed_signature_repair` only when a corrected commit is in the proposed
+  ancestry.
+- **No spec delta.** The rule restores the existing repair and commit-range contracts; the
+  Change sets `skip_specs`.
+
+## Risks / Trade-offs
+
+- A repository that keeps an old pre-repair branch and proposes it again is refused; the
+  recovery is to rebase onto the repaired accepted history, which is what the repair intended.
+- The refusal fires at merge continue rather than at merge start; the staged merge state is
+  left for the operator to abort or continue after rebasing. Tightening the preview step is
+  left to a later change if it proves needed.
+- `completed_signature_repair` validates the whole repair when a suspicion holds; on the
+  DDWG-sized repository this is one validation per refused operation, not per accepted one.

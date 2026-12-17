@@ -12,6 +12,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Changed
+
+- A known-defect entry is added: a commit on a tree with several active Changes is attributed to
+  an archived Change and reported as `archive_attested` with uncovered paths instead of refusing
+  `openspec_active_change_ambiguous`; naming the intended Change in `ETHOS_CHANGE` avoids it.
+
 ## [0.2.0-beta.16] - 2026-12-17
 
 ### Removed

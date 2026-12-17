@@ -447,3 +447,51 @@ def test_current_resolution_keeps_incomplete_or_invalid_artifact_authority_bound
     if fault in {"not-prewrite", "not-ready"}:
         expected = "instructions proposal" if fault == "not-prewrite" else "status"
         assert resolution.next_action == f"openspec {expected} --change example --json"
+
+
+def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
+    monkeypatch, tmp_path
+) -> None:
+    """Live active Changes' ambiguity is named, not replaced by an archived Change at HEAD."""
+    peers = (
+        "decide-before-heavy-work",
+        "ethos-github-pin",
+        "faster-films-less-by-hand",
+        "let-narration-converge",
+    )
+    gap = f"openspec_active_change_ambiguous:{','.join(peers)}"
+    paths = ("src/example.py", "CHANGELOG.md")
+    archive = Mock(
+        return_value=(
+            commitment_fixture(id="change:keep-github-alone"),
+            {
+                "authorized_paths": [
+                    "openspec/changes/archive/2026-12-10-keep-github-alone/proposal.md"
+                ]
+            },
+        )
+    )
+    monkeypatch.setattr(resolution_adapter, "attested_archive_transition", archive)
+    report = official_report(
+        gaps=(gap,),
+        scope_binding={
+            "verdict": "block",
+            "state": "unattributed",
+            "changed_paths": list(paths),
+            "changes": [],
+            "required_gaps": [gap],
+        },
+    )
+    report["commands"]["list"]["json"] = {"changes": [{"name": name} for name in peers]}
+
+    resolution = resolve_report(monkeypatch, report, root=tmp_path, paths=paths)
+
+    assert resolution.verdict == "block"
+    assert resolution.commitment is None
+    assert resolution.required_gaps == (gap,)
+    assert resolution.next_action == "openspec list --json"
+    assert resolution.user_decision_required is True
+    scope = resolution.scope_report(paths)
+    assert scope["verdict"] == resolution.verdict
+    assert scope["state"] == "not_available"
+    assert scope["required_gaps"] == [gap]

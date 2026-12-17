@@ -56,3 +56,21 @@ else str`). Windows environment names are case-insensitive; POSIX ones are not, 
    table reads. A failed read stays `ANCHOR_UNREADABLE`, which two existing tests pin as the
    declared-basis rule (`HolderIdentity(unavailable=True)` is not a declared identity). No code
    changes.
+
+## Risks / Trade-offs
+
+- A busy state store during retirement now reports `lease_store_unavailable:<branch>` instead of a
+  traceback. The report's `stderr` key is absent for a store error, so a consumer that printed
+  `stderr` must read `diagnostics` for the sqlite condition. Mitigation: the diagnostic carries
+  the sqlite condition name, and the existing lease reports already use the same shape.
+- Refusing two tag targets is a new refusal on a path that previously succeeded silently; any
+  caller that published two tags in one invocation now gets `publication_target_ref_multiple` and
+  must publish one tag per invocation. Mitigation: no registered flow publishes two tags at once,
+  and two branch refs stay admitted.
+- Folding environment names only on Windows changes the POSIX behaviour for a `remove_env` or
+  `remove_env_prefixes` entry whose case differs from the actual variable. Mitigation: callers
+  pass the exact names of the variables they name (`PYTHONPATH`, `NODE_OPTIONS`, `GIT_`, `MISE_`);
+  a POSIX caller relying on the old fold must correct its name.
+- Dropping the `combine` fallback means a combined blocked outcome with no matching next action
+  now carries an empty action. Mitigation: no production caller passes `next_action` into
+  `combine`, and the report consumers treat an empty action as none.

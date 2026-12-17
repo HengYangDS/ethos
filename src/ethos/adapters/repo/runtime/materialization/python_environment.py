@@ -132,15 +132,16 @@ def _copyable_python_file(source: Path) -> bool:
 def require_python_image_source(invoked_python: Path) -> dict[str, str]:
     """Return one installed, congruent source for a relocatable Python image."""
     invoked = observe_python_facts(invoked_python)
+    layout = "hook_runtime_interpreter_layout_not_copyable"
     if not invoked_python.is_absolute() or not all(
         Path(invoked[key]).is_absolute() for key in _COORDINATES
     ):
-        refuse("hook_runtime_interpreter_source_unavailable")
+        refuse("hook_runtime_interpreter_source_unavailable", layout)
     if not same_python_path(
         Path(invoked["executable"]).resolve(),
         invoked_python.resolve(),
     ) or not python_path_within(invoked["executable"], invoked["prefix"]):
-        refuse("hook_runtime_interpreter_source_unavailable")
+        refuse("hook_runtime_interpreter_source_unavailable", layout)
     base = Path(invoked["base_executable"]).resolve()
     # The venv's own base is the interpreter a person rebuilds on, so its reason is the one named.
     admitted = _admitted_python_image_source(base, invoked)
@@ -167,28 +168,25 @@ def _admitted_python_image_source(
         return layout
     try:
         facts = observe_python_facts(source)
-        base_prefix = Path(facts["base_prefix"]).resolve()
         # The first refusal that holds is the reason: the framework and identity checks name what a
         # person changes, and every other condition is the layout's.
-        refusals = (
-            (bool(facts.get("python_framework", "")), "hook_runtime_interpreter_framework_build"),
-            (
-                not same_python_identity(facts, invoked),
-                "hook_runtime_interpreter_identity_mismatch",
-            ),
-            (
-                not all(Path(facts[key]).is_absolute() for key in _COORDINATES)
-                or not same_python_path(Path(facts["executable"]).resolve(), source)
-                or not same_python_path(Path(facts["base_executable"]).resolve(), source)
-                or not same_python_path(facts["prefix"], facts["base_prefix"])
-                or not python_path_within(source, base_prefix)
-                or not python_image_source_capable(source, facts),
-                layout,
-            ),
-        )
+        if facts.get("python_framework", ""):
+            return "hook_runtime_interpreter_framework_build"
+        if not same_python_identity(facts, invoked):
+            return "hook_runtime_interpreter_identity_mismatch"
+        base_prefix = Path(facts["base_prefix"]).resolve()
+        if (
+            not all(Path(facts[key]).is_absolute() for key in _COORDINATES)
+            or not same_python_path(Path(facts["executable"]).resolve(), source)
+            or not same_python_path(Path(facts["base_executable"]).resolve(), source)
+            or not same_python_path(facts["prefix"], facts["base_prefix"])
+            or not python_path_within(source, base_prefix)
+            or not python_image_source_capable(source, facts)
+        ):
+            return layout
     except KeyError, OSError, ValueError:
         return layout
-    return next((reason for refused, reason in refusals if refused), facts)
+    return facts
 
 
 def _installed_python_candidates(

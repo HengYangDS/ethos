@@ -38,13 +38,19 @@ on a standalone interpreter". The repair is the standalone-interpreter one, whic
 condition the three causes fold, and the cause's own row still names the narrower step for a
 reader that reads both.
 
-The rejections fold into three codes by what the reader must change:
+The rejections fold into three codes by what the reader must change. An `OutcomeError`'s message is
+its leading gap, so a reader that prints only `str(error)` — the install smoke's traceback today —
+shows `hook_runtime_interpreter_source_unavailable` and relies on its repair row; the named cause is
+read from the outcome's gaps, as the provider does, and the follow-up gate reports it in the proof.
+The two early refusals of `require_python_image_source` (a relative coordinate, or a coordinate that
+is not the invoked interpreter inside its own prefix) also carry the layout code as their cause: the
+layout row's meaning covers both conditions.
 
-| Code                                           | Conditions                                                                                                 | Repair                              |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `hook_runtime_interpreter_framework_build`     | `python_framework` is set                                                                                  | rebuild on a standalone interpreter |
-| `hook_runtime_interpreter_identity_mismatch`   | version, ABI, implementation or architecture differ                                                        | rebuild on the pinned version       |
-| `hook_runtime_interpreter_layout_not_copyable` | the source is missing, unreadable or relative, not its own prefix's interpreter, or links outside its tree | rebuild on a standalone interpreter |
+| Code                                           | Conditions                                                                                                               | Repair                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| `hook_runtime_interpreter_framework_build`     | `python_framework` is set                                                                                                | rebuild on a standalone interpreter |
+| `hook_runtime_interpreter_identity_mismatch`   | version, ABI, implementation or architecture differ                                                                      | rebuild on the pinned version       |
+| `hook_runtime_interpreter_layout_not_copyable` | the source is missing, could not be examined or is relative, not its own prefix's interpreter, or links outside its tree | rebuild on a standalone interpreter |
 
 Alternative: one code per condition (seven). Rejected: four of them call for the same repair, and a
 reader who must tell them apart has the facts in the refusal's evidence anyway.

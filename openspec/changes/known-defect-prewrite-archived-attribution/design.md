@@ -34,8 +34,8 @@ the entry), and any gate, test or shipped file reading `defects/`.
 - **The entry reports the peer's run as theirs.** Neither filmkit reproduction was repeated here;
   what this session read is the source on head `4f99bfbfb`, including the gap suppression in
   `governance.py:283-296`, which the report did not name.
-- **The regression cases take the defect's real shape and the boundary shape alike.** Three cases
-  share the four active Changes, the ambiguity gap naming them and two changed paths.
+- **The regression cases take the defect's real shape and the boundary shape alike.** Four
+  cases share the four active Changes, the ambiguity gap naming them and two changed paths.
   `test_ambiguity_gap_blocks_and_names_the_ambiguity` feeds a blocking official report that
   already carries the gap with `attested_archive_transition` stubbed, so a later widening of the
   `archived` trigger cannot replace the gap silently: it resolves to `block` with exactly that
@@ -45,19 +45,26 @@ the entry), and any gate, test or shipped file reading `defects/`.
   passing-report shape and asserts the resolution itself: `commitment` and
   `scope.archive_authority` equal the stubbed pair, so the archived branch at `:472-476` and
   `:499-515` is pinned apart from the defect's outcome and the case stays unmarked.
+  `test_archived_closeout_repository_reaches_the_archived_branch` runs the real fixture with the
+  stub kept and asserts the enforced precondition of the marked case: the stub is called, the
+  verdict is `pass`, `openspec["change"]` is `keep-github-alone`, the lifecycle scope binding is
+  `post_archive_closeout` and the listed Changes are exactly the four peers. It stays unmarked,
+  so a report that blocks for another reason fails there instead of passing for the wrong
+  reason.
   `test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition` is the end-to-end
   case: it builds a real governed repository whose HEAD commit archives `keep-github-alone`
-  beside the four active Changes, lets the real governance report run over it (pass,
-  `post_archive_closeout` scope binding, four `in-progress` rows), stubs
+  beside the four active Changes, lets the real governance report run over it, stubs
   `attested_archive_transition`, and calls `resolve_current_resolution`. It must resolve to
   `block` with exactly the ambiguity gap named, no commitment, `openspec list --json` as the
-  next action and a `not_available` scope report carrying the same gap and the resolution's
-  verdict. Because the fixture is the real report, a repair that changes the governance seam
-  (`governance.py:283-296` keeps the selection gap) flips it as well as a repair in
-  `resolution.py`, which is why it is `xfail(strict=True, raises=AssertionError)`: on the
-  current head it gets `verdict="pass"` with commitment `change:keep-github-alone` beside a
-  scope report of `block` / `archive_attested`. The repair Change makes it pass and removes the
-  marker.
+  next action, `user_decision_required` true, and a `not_available` scope report carrying the
+  same gap and the resolution's verdict. Because the fixture is the real report, a repair that
+  changes the governance seam (`governance.py:283-296` keeps the selection gap) flips it as well
+  as a repair in `resolution.py`, which is why it is `xfail(strict=True, raises=AssertionError)`:
+  on the current head it gets `verdict="pass"` with commitment `change:keep-github-alone` beside
+  a scope report of `block` / `archive_attested`. The repair Change makes it pass and removes
+  the marker. The `user_decision_required` assertion matches the honest answer recorded in
+  `defects/prewrite-archived-attribution-shadows-ambiguous-intent.md:50`; a repair that names
+  the ambiguity without flagging a user decision does not satisfy the case.
 - **No spec delta.** No requirement or shipped behavior changes, and the Change sets `skip_specs`.
 
 ## Risks / Trade-offs
@@ -67,4 +74,6 @@ the entry), and any gate, test or shipped file reading `defects/`.
   spends about 1.5 s on the real governance report; the case stays in the unit file because it
   is the only place the resolution and the archived transition meet. If a repair changes
   `attested_archive_transition`'s signature, the precondition case fails with it and the outcome
-  assertions are revisited with the repair's own test.
+  assertions are revisited with the repair's own test. The fixture's tasks text is derived from
+  the builder's file (`- [ ]` replaced by `- [x]`), so a wording change in
+  `_write_active_change_carrier` does not desynchronise the archive.

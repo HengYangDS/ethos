@@ -14,7 +14,7 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Run the repository's light checks on the committed head. Done when formatting, lint, the
+- [x] 2.1 Run the repository's light checks on the committed head. Done when formatting, lint, the
       structure and specification gates and `openspec validate release-gate-cut-1218` pass.
 
 ## Workflow follow-up

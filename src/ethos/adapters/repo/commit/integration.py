@@ -170,13 +170,14 @@ def _admitted_range(
         repo, proposed_commit=proposed_commit, baseline_commit=incumbent_revision
     )
     if revisions is None or policies is None:
-        gaps = [item for item in (policy_gap, gap, *superseded) if item]
-        return report(state="blocked", required_gaps=gaps)
+        return report(
+            state="blocked", required_gaps=list(filter(None, (policy_gap, gap, *superseded)))
+        )
     candidate, incumbent = policies
     violations, gaps = _validate_commit_revisions(
         repo, revisions, policies=tuple(dict.fromkeys(policies)), verify_trust=True
     )
-    gaps.extend(item for item in superseded if item not in gaps)
+    gaps = list(dict.fromkeys((*gaps, *superseded)))
     result = report(
         state="blocked" if gaps else "admitted",
         policy=candidate.projection(),

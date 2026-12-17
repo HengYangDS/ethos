@@ -39,9 +39,13 @@
       `arch-tests.zsh rdf3` passed all four parts on content `ca2b59e0` (45 files, all passed,
       2026-12-17 22:11), the tree `abbfa9a20` committed.
 
+## 3. Review
+
+- [x] 3.1 The lane's model review and triage answer each finding.
+      Review `f60902482..abbfa9a20` completed with 0 comments (2026-12-17 22:19); the triage is
+      `proof/review-f60902482-abbfa9a20.triage.md`.
+
 ## Workflow follow-up
 
-- [ ] 3.1 The lane's model review and triage answer each finding; the Change is archived and the
-      full proof passes on the archived head.
-      Review `f60902482..abbfa9a20` completed with 0 comments; triage written. Archive and full
-      proof remain.
+- The Change is archived and the full proof passes on the archived head. It is no task box: a box
+  that only the proof can tick would keep the Change from its archive.

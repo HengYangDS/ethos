@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import sqlite3
 from functools import partial
 from importlib import import_module
 from pathlib import Path
@@ -15,6 +16,7 @@ from filelock import Timeout
 import ethos.adapters.mutation.lane_retirement.effects as effects
 from ethos.adapters.actor import process_actor
 from ethos.adapters.holder_identity import holder_gaps
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
 from ethos.adapters.mutation.lane_retirement.content import remove_reviewed_content
 from ethos.adapters.mutation.lane_retirement.continuation import retirement_continuation
 from ethos.adapters.mutation.lane_retirement.manifest import expanded_content
@@ -59,10 +61,15 @@ if TYPE_CHECKING:
 
 # The failure keys that the report's own verdict and gaps replace.
 _OUTCOME_KEYS = frozenset(("verdict", "required_gaps"))
+# What a retirement's own steps can raise; a busy or unreadable state store is a refusal too.
+_OPERATION_ERRORS = (GitExecutionError, OSError, RuntimeError, TypeError, ValueError, sqlite3.Error)
 
 
-def retirement_failure(error: Exception) -> dict[str, object]:
+def retirement_failure(error: Exception, *, branch: str = "") -> dict[str, object]:
     """Keep failure evidence, every gap and its verdict class apart from retirement progress."""
+    if isinstance(error, sqlite3.Error):
+        gaps, carried = store_refusal(branch, error)
+        return {"verdict": "block", "required_gaps": gaps, "diagnostics": carried}
     timed_out = isinstance(error, Timeout)
     failed = Outcome.of("block", "lane_retirement_in_progress") if timed_out else outcome_of(error)
     result: dict[str, object] = {
@@ -492,7 +499,7 @@ def apply_operation(
     try:
         acquired = FileLock(str(lock)).acquire(blocking=False)
     except Timeout as error:
-        return report(None, failure=retirement_failure(error))
+        return report(None, failure=retirement_failure(error, branch=request.branch))
     with acquired:
         failure: dict[str, object] = {}
         terminal_receipt: dict[str, object] = {}
@@ -526,8 +533,8 @@ def apply_operation(
             if progress.state == "terminal":
                 terminal_receipt = persist_terminal_receipt(control_root, request, progress)
                 released = release_manifest(control_root, request)
-        except (GitExecutionError, OSError, RuntimeError, TypeError, ValueError) as error:
-            failure = retirement_failure(error)
+        except _OPERATION_ERRORS as error:
+            failure = retirement_failure(error, branch=request.branch)
             try:
                 progress = reduce_progress(
                     request, observe_operation(control_root, request)
@@ -535,7 +542,7 @@ def apply_operation(
                 progress_receipt = (
                     persist_progress(control_root, request, progress) if apply else {}
                 )
-            except GitExecutionError, OSError, RuntimeError, TypeError, ValueError:
+            except _OPERATION_ERRORS:
                 return report(None, failure=failure)
         return report(
             progress,
@@ -558,20 +565,22 @@ def execute_retirement_operation(
     """Apply or resume one receipt after authority and command-mode admission."""
     repo = root.resolve()
     receipt = {"path": receipt_path, "sha256": receipt_sha256}
+    branch = ""
     try:
         if apply and not authorized:
             refuse("authorization_required")
         request = load_operation(repo, receipt_path, receipt_sha256)
+        branch = request.branch
         if expected_mode is not None and request.mode != expected_mode:
             refuse("lane_retirement_receipt_mode_invalid")
         if not _current_actor(request):
             refuse("foreign_work_lane_retire_authority_required")
         return apply_operation(request, request_receipt=receipt, apply=apply)
-    except (GitExecutionError, OSError, RuntimeError, TypeError, ValueError) as error:
+    except _OPERATION_ERRORS as error:
         return {
             "verdict": "block",
             "state": "blocked",
-            **retirement_failure(error),
+            **retirement_failure(error, branch=branch),
             "receipt": receipt,
             "next_action": import_module(
                 "ethos.adapters.mutation.lane_retirement.inline"

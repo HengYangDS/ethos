@@ -3,6 +3,7 @@
 import json
 import multiprocessing
 import shlex
+import sqlite3
 import subprocess
 import sys
 from datetime import datetime
@@ -445,3 +446,23 @@ def test_unobservable_failure_does_not_invent_progress(
     assert "observed" not in report
     assert "completed_effects" not in report
     assert "remaining_effects" not in report
+
+
+def test_a_busy_state_store_blocks_the_retirement_with_the_registered_gap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    request = retirement_request(init_git_repo(tmp_path / "repo"))
+    monkeypatch.setenv("ETHOS_ACTOR", request.authority["actor"])
+    monkeypatch.setattr(operation, "local_state_root", lambda _root: tmp_path / "state")
+    busy = sqlite3.OperationalError("database is locked: /secret/state.sqlite")
+
+    def locked(*_args: object) -> None:
+        raise busy
+
+    monkeypatch.setattr(operation, "observe_operation", locked)
+    report = operation.apply_operation(request, request_receipt={"path": "/receipt"})
+    assert report["state"] == "blocked"
+    assert report["required_gaps"] == ["lease_store_unavailable:work/source"]
+    assert report["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
+    assert "stderr" not in report
+    assert "secret" not in json.dumps(report)

@@ -12,6 +12,7 @@ from contextlib import nullcontext
 from contextlib import suppress
 from contextvars import copy_context
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -317,8 +318,8 @@ def test_command_environment_and_native_io(tmp_path, monkeypatch, mode):
         timeout=10,
         env={"ETHOS_ADDED": "explicit"},
         inherit_environment=mode != "isolated",
-        remove_env=("psmodulepath",) if mode == "key" else (),
-        remove_env_prefixes=("git_",) if mode == "prefix" else (),
+        remove_env=("PSModulePath",) if mode == "key" else (),
+        remove_env_prefixes=("GIT_",) if mode == "prefix" else (),
         stdin="input" * 16384 if textual else b"input" * 16384,
     )
     observed = json.loads(result.stdout)
@@ -527,3 +528,27 @@ def test_a_failed_command_keeps_its_complete_outcome(
         "stdout": streams[0],
         "stderr": streams[1],
     }
+
+
+@pytest.mark.parametrize("platform", ["posix", "nt"])
+def test_removed_environment_names_fold_only_on_windows(tmp_path, monkeypatch, platform):
+    """POSIX environment names are exact; Windows folds their case."""
+    monkeypatch.setenv("PSModulePath", "pwsh")
+    monkeypatch.setenv("pythonhome", "x")
+    monkeypatch.setenv("ETHOS_KEPT", "kept")
+    command = (sys.executable, "-c", "import json,os; print(json.dumps(sorted(os.environ)))")
+    if platform == "nt":
+        # A namespace over the real os module keeps tempfile and pathlib on the host's paths.
+        monkeypatch.setattr(process_adapter, "os", SimpleNamespace(**{**vars(os), "name": "nt"}))
+    result = process_adapter.run_command(
+        tmp_path,
+        command,
+        check=True,
+        timeout=10,
+        remove_env=("psmodulepath",),
+        remove_env_prefixes=("PYTHONHOME",),
+    )
+    names = set(json.loads(result.stdout))
+    assert ("PSModulePath" not in names) == (platform == "nt")
+    assert ("pythonhome" not in names) == (platform == "nt")
+    assert "ETHOS_KEPT" in names

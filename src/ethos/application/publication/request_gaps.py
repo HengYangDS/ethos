@@ -87,6 +87,10 @@ def publication_request_gaps(
         (receipt is None and (not probe_remote), "publication_remote_probe_required"),
         (not target_refs, "publication_target_ref_required"),
         (len(target_refs) != len(set(target_refs)), "publication_target_ref_duplicate"),
+        (
+            sum(target_ref.startswith("refs/tags/") for target_ref in target_refs) > 1,
+            "publication_target_ref_multiple",
+        ),
         (not remotes, "publication_peers_missing"),
     )
     gaps = [gap for blocked, gap in conditions if blocked]

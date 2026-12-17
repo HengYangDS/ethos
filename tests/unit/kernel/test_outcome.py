@@ -68,7 +68,7 @@ def test_next_action_comes_from_a_part_that_carries_the_combined_verdict() -> No
     assert waiting.combine(Outcome.of("block", "b", next_action="repair b")).next_action == (
         "repair b"
     )
-    assert waiting.combine(Outcome.of("block", "c")).next_action == "wait"
+    assert waiting.combine(Outcome.of("block", "c")).next_action == ""
 
 
 def test_errors_carry_every_gap_and_the_verdict_their_producer_declared() -> None:

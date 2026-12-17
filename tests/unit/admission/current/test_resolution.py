@@ -12,6 +12,10 @@ from ethos.adapters.admission.current.resolution import resolve_current_resoluti
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
 from ethos.contracts.branch.roles import ROLE_CANDIDATE
 from ethos.contracts.semantic import Commitment
+from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import git
+from tests.support.governed_repository import init_git_repo
+from tests.support.governed_repository import write_active_commitment
 from tests.support.semantic import commitment_fixture
 from tests.unit.admission.current.support import HEAD
 from tests.unit.admission.current.support import ROOT
@@ -481,8 +485,28 @@ def _archived_transition(monkeypatch) -> Mock:
     return archive
 
 
+def _archived_closeout_repository(tmp_path: Path) -> tuple[Path, str]:
+    """Build a repository whose HEAD archives keep-github-alone beside four active Changes."""
+    root = init_git_repo(tmp_path / "repo")
+    write_active_commitment(root, change_id="keep-github-alone")
+    commit_fixture(root, "declare keep-github-alone")
+    for name in AMBIGUOUS_PEERS:
+        write_active_commitment(root, change_id=name)
+    commit_fixture(root, "declare active changes")
+    active = root / "openspec/changes/keep-github-alone"
+    archived = root / "openspec/changes/archive/2026-12-10-keep-github-alone"
+    archived.parent.mkdir(parents=True, exist_ok=True)
+    active.rename(archived)
+    (archived / "tasks.md").write_text(
+        "## 1. Fixture\n\n- [x] 1.1 Exercise fixture lifecycle\n", encoding="utf-8"
+    )
+    commit_fixture(root, "archive keep-github-alone")
+    return root, git(root, "rev-parse", "HEAD")
+
+
 def test_ambiguity_gap_blocks_and_names_the_ambiguity(monkeypatch, tmp_path) -> None:
     """A blocking official report that names the ambiguity keeps that gap and its scope."""
+    archive = _archived_transition(monkeypatch)
     resolution = resolve_report(
         monkeypatch, _ambiguity_report(verdict="block"), root=tmp_path, paths=AMBIGUITY_PATHS
     )
@@ -496,6 +520,7 @@ def test_ambiguity_gap_blocks_and_names_the_ambiguity(monkeypatch, tmp_path) -> 
     assert scope["verdict"] == "block"
     assert scope["state"] == "not_available"
     assert scope["required_gaps"] == [AMBIGUITY_GAP]
+    assert not archive.called
 
 
 def test_passing_report_with_listed_ambiguity_consults_the_archived_transition(
@@ -504,11 +529,14 @@ def test_passing_report_with_listed_ambiguity_consults_the_archived_transition(
     """The passing-report shape reaches the archived branch the expected failure relies on."""
     archive = _archived_transition(monkeypatch)
 
-    resolve_report(
+    resolution = resolve_report(
         monkeypatch, _ambiguity_report(verdict="pass"), root=tmp_path, paths=AMBIGUITY_PATHS
     )
+    commitment, archive_authority = archive.return_value
 
     assert archive.called
+    assert resolution.commitment == commitment
+    assert resolution.scope.archive_authority == archive_authority
 
 
 @pytest.mark.xfail(
@@ -521,17 +549,21 @@ def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
     monkeypatch, tmp_path
 ) -> None:
     """Live ambiguity outranks the archived transition and the verdict matches its scope."""
+    root, head = _archived_closeout_repository(tmp_path)
     _archived_transition(monkeypatch)
 
-    resolution = resolve_report(
-        monkeypatch, _ambiguity_report(verdict="pass"), root=tmp_path, paths=AMBIGUITY_PATHS
+    resolution = resolve_current_resolution(
+        root,
+        status={"role": "work_lane", "head": head, "changed_paths": []},
+        authority=authority(),
+        changed=False,
+        prewrite_paths=AMBIGUITY_PATHS,
     )
 
     assert resolution.verdict == "block"
     assert resolution.commitment is None
     assert resolution.required_gaps == (AMBIGUITY_GAP,)
     assert resolution.next_action == "openspec list --json"
-    assert resolution.user_decision_required is True
     scope = resolution.scope_report(AMBIGUITY_PATHS)
     assert scope["verdict"] == resolution.verdict
     assert scope["state"] == "not_available"

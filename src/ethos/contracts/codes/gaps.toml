@@ -203,6 +203,7 @@ commit_policy_toml_invalid = { owner = "repository.policy", detail = "the value 
 commit_policy_unknown_fields = { owner = "repository.policy", detail = "the value that follows the colon" }
 commit_range_proposed_unreadable = { owner = "adapters.repo", detail = "the value that follows the colon" }
 commit_range_remote_unreadable = { owner = "adapters.repo", detail = "the value that follows the colon" }
+commit_range_superseded_history = { owner = "adapters.repo", detail = "the value that follows the colon" }
 commit_range_trusted_baseline_not_ancestor = { owner = "adapters.repo", detail = "the value that follows the colon" }
 commit_range_trusted_baseline_unreadable = { owner = "adapters.repo", detail = "the value that follows the colon" }
 commit_range_unreadable = { owner = "adapters.repo", detail = "the value that follows the colon" }

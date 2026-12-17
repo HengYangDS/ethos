@@ -12,6 +12,7 @@ from ethos.adapters.repo.commit.provenance import accepted_provenance
 from ethos.adapters.repo.commit.provenance import lane_creation_boundary
 from ethos.adapters.repo.commit.record_markers import record_marker_gaps
 from ethos.adapters.repo.commit.signature import repaired_peer_ref_provenance
+from ethos.adapters.repo.commit.signature import superseded_history_gaps
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git
@@ -132,6 +133,16 @@ def _admitted_range(
     report names as `release_exclusion`.
     """
     report = partial(report, release_exclusion=release_exclusion)
+    integration_baseline = str(repair["new"]) if repair is not None else baseline
+    excluded = (baseline,) if repair is not None else ()
+    accepted = tuple(
+        item
+        for item in (integration_baseline, *excluded, release_exclusion, *accepted_history)
+        if item
+    )
+    superseded = superseded_history_gaps(repo, proposed_commit, accepted=accepted)
+    if superseded:
+        return report(state="blocked", required_gaps=superseded)
     if repair is not None and repair["new"] == proposed_commit and not creation:
         revisions = tuple(cast("Mapping[str, str]", repair["mapping"]).values())
         return {
@@ -144,8 +155,6 @@ def _admitted_range(
             ),
             "signature_verification": "verified_native",
         }
-    integration_baseline = str(repair["new"]) if repair is not None else baseline
-    excluded = (baseline,) if repair is not None else ()
     revisions = _introduced_commit_revisions(
         repo,
         proposed_commit=proposed_commit,

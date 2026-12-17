@@ -69,15 +69,18 @@ class Outcome:
         """Reduce the parts' verdicts, never their gaps' presence, and keep every part in order."""
         parts = (self, *others)
         verdict = reduce_verdicts(*(part.verdict for part in parts))
-        actions = (
-            *(part.next_action for part in parts if part.verdict == verdict),
-            *(part.next_action for part in parts),
-        )
         return Outcome(
             verdict,
             tuple(dict.fromkeys(gap for part in parts for gap in part.gaps)),
             tuple(record for part in parts for record in part.causes),
-            next((action for action in actions if action), ""),
+            next(
+                (
+                    part.next_action
+                    for part in parts
+                    if part.verdict == verdict and part.next_action
+                ),
+                "",
+            ),
         )
 
 

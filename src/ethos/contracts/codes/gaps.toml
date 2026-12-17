@@ -1184,6 +1184,7 @@ publication_target_duplicate = { owner = "contracts" }
 publication_target_ref_duplicate = { owner = "contracts" }
 publication_target_ref_invalid = { owner = "ethos", detail = "the value that follows the colon" }
 publication_target_ref_kind_mismatch = { owner = "contracts" }
+publication_target_ref_multiple = { owner = "contracts" }
 publication_target_ref_required = { owner = "application.publication", guards = ["Publish is the sole remote Git object projection command"] }
 publication_target_source_kind_mismatch = { owner = "contracts" }
 publication_target_source_mismatch = { owner = "contracts" }

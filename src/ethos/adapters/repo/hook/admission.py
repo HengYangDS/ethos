@@ -194,7 +194,7 @@ def _native_hook_configuration(
                 if path in visited:
                     continue
                 visited.add(path)
-                selected = f"{head}:{path}" if name in incumbent else f":{path}"
+                selected = f"{head}:{path}" if path in incumbent else f":{path}"
                 source = run_git(
                     root,
                     "show",

@@ -185,6 +185,7 @@ def test_superseded_history_blocks_a_descendant_of_a_corrected_object(tmp_path):
     assert isinstance(gaps, list)
     assert f"commit_range_superseded_history:{original}" in gaps
     assert superseded_history_gaps(repo, repaired, introduced=_introduced(repo, repaired)) == []
+    assert superseded_history_gaps(repo, repaired, introduced=()) == []
     clean = git(
         repo,
         "commit-tree",
@@ -196,6 +197,7 @@ def test_superseded_history_blocks_a_descendant_of_a_corrected_object(tmp_path):
         "fix: forward",
     )
     assert superseded_history_gaps(repo, clean, introduced=_introduced(repo, clean)) == []
+    assert superseded_history_gaps(repo, clean, introduced=_introduced(repo, clean, repaired)) == []
     admitted = commit_range_admission_report(
         repo,
         target_ref="refs/heads/dev",

@@ -7,9 +7,11 @@
       the mechanism read at head `4f99bfbfb`. Done when the file carries the four fields, the
       `since` tag contains the cited commits, and Prettier and markdownlint accept it (the raw
       gap value is one 121-column token and stays whole on its line).
-- [x] 1.2 Add the regression test in `tests/unit/admission/current/test_resolution.py`: an
-      ambiguous official surface with an archived transition resolves to block with the ambiguity
-      gap named and a scope report that agrees. Done when the test passes on the lane head.
+- [x] 1.2 Add the regression test in `tests/unit/admission/current/test_resolution.py`: a passing
+      official report listing four active Changes meets an archived transition, and must resolve
+      to block with the ambiguity gap named and a scope report that agrees with the verdict. Done
+      when the test is a strict expected failure on the lane head and the archived transition
+      stub is called. See design.md for the review answer (2026-12-17).
 - [x] 1.3 Add the changelog line (`CHANGELOG.md`, Unreleased, Changed). Done when the
       documentation gates pass on the head.
 

@@ -17,16 +17,17 @@ ambiguous official surface with an archived transition.
   fields, the mechanism read in the source on the lane head, the two layers of the defect
   (attribution, and the verdict disagreeing with its own material scope), and what is unproved.
 - One regression test is added to `tests/unit/admission/current/test_resolution.py`: an official
-  report that names the ambiguity of several active Changes, with an archived transition stubbed
-  at HEAD, resolves to block with the ambiguity gap named, and its scope report agrees with its
-  verdict.
+  report that passes with four active Changes listed, with an archived transition stubbed at
+  HEAD, must resolve to block with the ambiguity gap named and no commitment attributed, and its
+  scope report must agree with its verdict. It is marked `xfail(strict=True)` while the defect is
+  open; the repair Change makes it pass and removes the marker.
 - Its `since` is `v0.2.0-alpha.5`: the lines that open the archived branch, force its verdict and
   drop the selection gap came by `f3cbb8aff`, `8fddc8fe6`, `b77aa413f`, `c465a6a9b`, `818bbded0`,
   `33dfbcf33` and `238a44fe8`, and `git tag --contains` on each begins at that tag.
 - One line is added to `CHANGELOG.md` under Unreleased, Changed.
 
-Not breaking: no command, gate or shipped behavior changes; the test pins behavior that holds at
-the resolution boundary on the current head.
+Not breaking: no command, gate or shipped behavior changes; the suite counts the new expected
+failure as skipped until the repair Change lands.
 
 Out of scope: the repair. Whether the trigger order at `resolution.py:360-365`, the ambiguity
 check at `:443` or the gap suppression in `governance.py:283-296` should change is a Change of its

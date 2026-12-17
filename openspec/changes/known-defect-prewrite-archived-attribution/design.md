@@ -34,16 +34,21 @@ the entry), and any gate, test or shipped file reading `defects/`.
 - **The entry reports the peer's run as theirs.** Neither filmkit reproduction was repeated here;
   what this session read is the source on head `4f99bfbfb`, including the gap suppression in
   `governance.py:283-296`, which the report did not name.
-- **The regression test pins the outcome, not the trigger.** It stubs `attested_archive_transition`
-  to return an archived Change and the official report to carry the ambiguity gap, then asserts
-  the resolution is `block` with the gap, the user decision required, `openspec list --json` as the
-  next action, and the scope report reporting the same verdict and gap. On the current head the
-  archived branch opens only when the official report passes, so a report that names the ambiguity
-  is not replaced; the test guards the combination if the trigger order changes.
+- **The regression test takes the defect's real shape and is a strict expected failure.** It
+  gives the resolution a passing official report with no gaps, the four active Changes in the
+  official list, and `attested_archive_transition` stubbed to return the archived
+  `keep-github-alone` Change with its `authorized_paths`. The test asserts that the stub is
+  consulted, the ambiguity gap naming the four peers is in `required_gaps`, the resolution is
+  `block` with no commitment attributed, the user decision is required, `openspec list --json` is
+  the next action, and `scope_report(paths)["verdict"]` equals the resolution's verdict. On the
+  current head it fails with `verdict="pass"` and commitment `change:keep-github-alone` beside a
+  scope report of `block` / `archive_attested`, so it is marked `xfail(strict=True)`; the repair
+  Change makes it pass and removes the marker.
 - **No spec delta.** No requirement or shipped behavior changes, and the Change sets `skip_specs`.
 
 ## Risks / Trade-offs
 
-- The test does not reproduce the shadowing itself: that needs the official report to pass as it
-  does through the staged-tree hook path. The entry records the mechanism and leaves the repair
-  and its own reproducing test to the Change that takes it.
+- The test fails by design while the defect is open, and the suite counts it as skipped. If the
+  repair stops consulting `attested_archive_transition` for this shape (for example by raising
+  the ambiguity in `governance.py` before resolution sees a passing report), the case still
+  fails and its assertion list is revisited with the repair's own test.

@@ -13,6 +13,7 @@ from ethos.adapters.holder_identity import identity_basis_of
 from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_lane
 from ethos.adapters.holder_identity import identity_step
+from ethos.adapters.mutation.lane_retirement.continuation import lane_status_command
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -90,7 +91,7 @@ class CurrentAuthority:
             identity=self.identity,
         ):
             return step, True
-        return lane_status_command(root), False
+        return lane_status_command(root.resolve()), False
 
     def projection(self) -> dict[str, object]:
         """Project the same minimal authority for readers, guards, and hooks."""
@@ -109,11 +110,6 @@ class CurrentAuthority:
             "reason": self.reason,
             "required_gaps": list(self.gaps),
         }
-
-
-def lane_status_command(root: Path) -> str:
-    """Return the lane status read that a refusal without a named step continues to."""
-    return shlex.join(("ethos", "lane", "status", "--root", root.resolve().as_posix(), "--json"))
 
 
 def identity_recovery(root: Path, gaps: Sequence[str]) -> str:

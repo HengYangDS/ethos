@@ -474,8 +474,8 @@ def inline_shell(command: str) -> bool:
     `${NAME:-a;b}` a separator is part of the word, as the shell reads it.
     """
     text = command.replace("\\\n", " ").strip()
-    quote = ""
-    index = depth = 0
+    quote = opened = ""
+    index = 0
     while index < len(text):
         character = text[index]
         if quote == "'":
@@ -488,32 +488,36 @@ def inline_shell(command: str) -> bool:
             quote = "" if character == '"' else quote
         elif character in "'\"":
             quote = character
-        elif (skipped := _skipped(text, index)) is not None:
+        elif (skipped := _skipped(text, index, comments=not opened.endswith("p"))) is not None:
             index = skipped
-        elif (depth := _expansion_depth(text, index, depth)) == 0 and _separates(text, index):
+        elif not (opened := _expansions(text, index, opened)).endswith("p") and _separates(
+            text, index
+        ):
             return True
         index += 1
     return next(iter(text.split(maxsplit=1)), "") in _CONTROL_WORDS
 
 
-def _expansion_depth(text: str, index: int, depth: int) -> int:
-    """Return how many parameter expansions are open after the unquoted character at index.
+def _expansions(text: str, index: int, opened: str) -> str:
+    """Return the expansions open after the unquoted character at index, innermost last.
 
-    `${{` is a Forge expression, and `${` before a blank or `|` is Bash's command substitution, so
-    neither opens one; the separators of a command substitution keep their meaning.
+    `p` is a parameter expansion, inside which separators and `#` are part of the word; `c` is
+    Bash's `${ cmd; }` or `${| cmd; }` command substitution, whose separators keep their meaning.
+    The `$` of `$$` opens nothing, and `${{`, a Forge expression, is skipped before this is read.
     """
-    after = text[index + 2 : index + 3]
-    if text.startswith("${", index) and after and after not in "{|" and not after.isspace():
-        return depth + 1
-    return depth - 1 if depth and text[index] == "}" else depth
+    preceding = len(text[:index]) - len(text[:index].rstrip("$"))
+    if text.startswith("${", index) and index + 2 < len(text) and not preceding % 2:
+        after = text[index + 2]
+        return opened + ("c" if after == "|" or after.isspace() else "p")
+    return opened[:-1] if text[index] == "}" else opened
 
 
-def _skipped(text: str, index: int) -> int | None:
-    """Return where an unquoted Forge expression or comment ends, if one starts here."""
+def _skipped(text: str, index: int, *, comments: bool) -> int | None:
+    """Return where an unquoted Forge expression, or a comment where one can start, ends."""
     if text.startswith("${{", index):
         end = text.find("}}", index)
         return len(text) if end < 0 else end + 1
-    if text[index] == "#" and (index == 0 or text[index - 1].isspace()):
+    if comments and text[index] == "#" and (index == 0 or text[index - 1].isspace()):
         end = text.find("\n", index)
         return len(text) if end < 0 else end - 1
     return None

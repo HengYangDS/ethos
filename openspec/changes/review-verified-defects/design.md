@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for the seven findings. Each fix stays inside the module that owns the behavior;
+See proposal.md for the nine findings. Each fix stays inside the module that owns the behavior;
 no new module, interface or gap code is introduced.
 
 ## Goals / Non-Goals
@@ -30,13 +30,20 @@ Change after the 0.2.0 tag.
   `locked()` and still lists only the tickets it can read.
 - **One rule for the rebind report.** The report names `lease` only when the verdict is `pass`,
   which covers the store refusal, the value refusal and the uncertain commit in one place.
-- **A depth count for parameter expansions, not a parser.** The reader already walks quotes,
-  escapes and Forge expressions; an open `${` raises a depth and its `}` lowers it, and a separator
-  counts only at depth zero. `${{` stays a Forge expression and `${` before a blank or `|` stays
-  Bash's command substitution, so no shape the reader treats as a program today changes except the
-  two named in the proposal. A shell parser (bashlex, tree-sitter-bash) was considered and left for
+- **A stack of open expansions, not a parser.** The reader already walks quotes, escapes and
+  Forge expressions; it now keeps the expansions open at each character, innermost last: a
+  parameter expansion, inside which separators and `#` are part of the word, or Bash's `${ cmd; }`
+  command substitution, whose separators keep their meaning. `${{` stays a Forge expression and
+  the second `$` of `$$` opens nothing. The independent review found that a first form, a depth
+  count, lost three gaps that the old reader raised correctly: a `#` inside an expansion read as a
+  comment, `$${`, and a command substitution nested in an expansion. The stack answers all three,
+  and a comparison of the old and new reader over the reviewed inputs flips only the two shapes
+  that the proposal names. A shell parser (bashlex, tree-sitter-bash) was considered and left for
   the design Change after the 0.2.0 tag, which also answers the five misreadings that would add a
   gap.
+- **One lane status command.** The recovery reuses `lane_status_command` of
+  `adapters/mutation/lane_retirement/continuation.py`, which admission already may import, rather
+  than defining a second function of the same name.
 
 ## Risks / Trade-offs
 
@@ -45,5 +52,5 @@ Change after the 0.2.0 tag.
   `shlex.join` writes the same text; one regression uses a root with a space.
 - [An unreadable ticket is still not listed] → listing it would need a projection of a record that
   cannot be read; the count, not the listing, was wrong.
-- [An unbalanced `${` hides a later separator] → the shell rejects such a step as a syntax error,
+- [An unbalanced `${` hides a later separator] → Bash rejects such a step with "unexpected EOF",
   so the gap it loses is on a step that cannot run.

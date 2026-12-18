@@ -61,6 +61,9 @@ def test_one_native_command_with_arguments_is_not_inline_shell(command: str) -> 
         "echo ${R:-a}; ls",
         "echo ${R:-$(date)}",
         "echo ${ date; }",
+        "x=${line%% #*}\necho $x",
+        "echo $${x; echo second",
+        "echo ${A:-${ echo one; echo two; }}",
     ],
 )
 def test_a_shell_program_in_one_step_is_inline_shell(command: str) -> None:

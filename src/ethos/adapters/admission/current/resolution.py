@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 
-from ethos.adapters.admission.current.authority import lane_status_command
+from ethos.adapters.mutation.lane_retirement.continuation import lane_status_command
 from ethos.adapters.openspec.governance import artifact_output_paths
 from ethos.adapters.openspec.governance import openspec_governance_report
 from ethos.adapters.openspec.lifecycle.archive_transition import attested_archive_transition
@@ -173,7 +173,7 @@ def _resolve_without_workspace_intent(
         action, user_decision = (
             authority.recovery(root)
             if authority is not None
-            else (lane_status_command(root), False)
+            else (lane_status_command(root.resolve()), False)
         )
         return CurrentResolution(
             verdict=authority.verdict if authority is not None else "unknown",

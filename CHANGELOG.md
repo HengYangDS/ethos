@@ -33,6 +33,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   blocked result no longer inherits a passing part's action.
 - `run_command` removes inherited environment names case-insensitively only on Windows; on POSIX
   a `remove_env` or `remove_env_prefixes` entry matches the exact variable name.
+- A full proof waiting for its repository's proof slot reads `refs/heads/candidate/dev` afresh on
+  each poll, so it ends with `candidate_base_stale` when another lane moves the candidate while it
+  waits instead of running its gates on the stale head.
 
 ### Changed
 

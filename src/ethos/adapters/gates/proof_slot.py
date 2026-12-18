@@ -36,8 +36,8 @@ from ethos.adapters.gates.host_admission import exported
 from ethos.adapters.gates.host_admission import read_host_declaration
 from ethos.adapters.gates.host_admission import report_event
 from ethos.adapters.repo.git import current_branch
-from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import is_ancestor
+from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.runtime.host_store import host_store_root
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
@@ -108,7 +108,9 @@ def candidate_current(root: Path, *, head: str) -> Callable[[], bool]:
     ref = f"refs/heads/{policy.candidate_branch}^{{commit}}"
 
     def current() -> bool:
-        candidate = git_stdout(root, "rev-parse", "--verify", "--quiet", ref)
+        # A non-None environment keeps this read out of the invocation's shared reads, which
+        # nothing in the wait loop ends, so each poll sees a candidate another lane just moved.
+        candidate = ref_head(root, ref, environment={})
         return not candidate or is_ancestor(root, candidate, head)
 
     return current

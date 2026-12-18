@@ -12,6 +12,7 @@ from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.commit.history import history_repair_coordinates
 from ethos.adapters.repo.commit.history import validate_history_repair
+from ethos.adapters.repo.git import ancestry
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import is_ancestor
@@ -491,3 +492,49 @@ def repaired_peer_ref_provenance(
         return None
     refs = repair["refs"]
     return repair if isinstance(refs, Mapping) and ref in refs else None
+
+
+def _suspected_ancestry(root: Path, commit: object, proposed_commit: str) -> bool:
+    """Whether `commit` reaches the proposal, or the ancestry probe could not answer so."""
+    return isinstance(commit, str) and ancestry(root, commit, proposed_commit) is not False
+
+
+def _suspected_repair_replacements(
+    root: Path, proposed_commit: str, attestations: tuple[Attestation, ...]
+) -> list[str]:
+    """Replacements of completed repairs whose corrected commits the proposed ancestry reaches."""
+    replacements: list[str] = []
+    for record in attestations:
+        body = record.payload.body if record.predicate == RESULT else {}
+        coordinates, replacement = body.get("coordinates"), body.get("replacement")
+        if not isinstance(coordinates, Mapping) or not isinstance(replacement, str):
+            continue
+        history = coordinates.get("history")
+        corrections = history.get("corrections") if isinstance(history, Mapping) else None
+        candidates = corrections if isinstance(corrections, Mapping) else (coordinates.get("old"),)
+        if any(_suspected_ancestry(root, c, proposed_commit) for c in candidates):
+            replacements.append(replacement)
+    return replacements
+
+
+def superseded_history_gaps(
+    root: Path,
+    proposed_commit: str,
+    *,
+    introduced: tuple[str, ...],
+) -> list[str]:
+    """Name superseded repair objects that the range introduces.
+
+    `introduced` is the range owner's own walk of that exact set; no standalone walk runs here.
+    """
+    _, attestations = read_attestation_set(root)
+    superseded: set[str] = set()
+    for replacement in _suspected_repair_replacements(root, proposed_commit, attestations):
+        completed = completed_signature_repair(root, new=replacement, attestations=attestations)
+        mapping = completed.get("mapping") if completed is not None else None
+        if isinstance(mapping, Mapping):
+            superseded.update(commit for commit in mapping if isinstance(commit, str))
+    if not superseded:
+        return []
+    reachable = set(introduced)
+    return sorted(f"commit_range_superseded_history:{commit}" for commit in superseded & reachable)

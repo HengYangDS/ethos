@@ -295,14 +295,21 @@ def repository_root(root: Path) -> Path:
     return Path(git_stdout_checked(root, "rev-parse", "--show-toplevel")).resolve()
 
 
+def ancestry(
+    root: Path, ancestor: str, descendant: str, *, environment: Mapping[str, str] | None = None
+) -> bool | None:
+    """Return whether ``ancestor`` reaches ``descendant``; None when Git cannot answer."""
+    asked = run_git(
+        root, "merge-base", "--is-ancestor", ancestor, descendant, check=False, env=environment
+    )
+    return asked.returncode == 0 if asked.returncode in (0, 1) else None
+
+
 def is_ancestor(
     root: Path, ancestor: str, descendant: str, *, environment: Mapping[str, str] | None = None
 ) -> bool:
     """Return whether ``ancestor`` reaches ``descendant`` in Git history."""
-    asked = run_git(
-        root, "merge-base", "--is-ancestor", ancestor, descendant, check=False, env=environment
-    )
-    return asked.returncode == 0
+    return ancestry(root, ancestor, descendant, environment=environment) is True
 
 
 def current_branch(root: Path) -> str:
@@ -335,19 +342,10 @@ def ref_head(
 
 
 def current_tree(
-    root: Path,
-    head: str = "HEAD",
-    *,
-    environment: Mapping[str, str] | None = None,
+    root: Path, head: str = "HEAD", *, environment: Mapping[str, str] | None = None
 ) -> str:
     """Return the exact tree for a Git revision, or an empty string on failure."""
-    completed = run_git(
-        root,
-        "rev-parse",
-        f"{head}^{{tree}}",
-        check=False,
-        env=environment,
-    )
+    completed = run_git(root, "rev-parse", f"{head}^{{tree}}", check=False, env=environment)
     return completed.stdout.strip() if completed.returncode == 0 else ""
 
 

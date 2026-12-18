@@ -36,7 +36,7 @@ def test_product_common_model_has_real_repository_instance_and_native_inputs(tmp
         "name": "Documentation verification",
         "accepted_branch": "dev",
         "release_branch": "main",
-        "report_path": "build/evidence/ci/verification.json",
+        "report_path": "build/evidence/ci/proof.json",
         "timeout_minutes": 15,
         "github": {"runners": ["ubuntu-latest", "macos-latest"]},
         "gitlab": {
@@ -75,11 +75,14 @@ def test_product_common_model_has_real_repository_instance_and_native_inputs(tmp
     assert gitlab["verify:linux:review"]["tags"] == ["reviewed"]
     assert github["jobs"]["business"]["steps"] == [{"run": "echo business"}]
     assert gitlab["business"]["script"] == ["echo business"]
-    assert github["jobs"]["verify"]["steps"][-1]["with"]["path"] == parameters["report_path"]
+    upload = github["jobs"]["verify"]["steps"][-1]
+    assert upload["if"] == "${{ !cancelled() && hashFiles('build/evidence/ci/proof.json') != '' }}"
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert upload["with"]["path"] == parameters["report_path"]
     assert gitlab["verify:linux:review"]["script"] == [
         (
             "mise exec --locked -- ethos prove --host --execute --full --json "
-            "> build/evidence/ci/verification.json"
+            "> build/evidence/ci/proof.json"
         )
     ]
     assert compile_projections(tmp_path, DECLARATION, files, observations=rendered) == rendered
@@ -215,6 +218,10 @@ def test_product_common_verification_binds_source_supply_and_trust_partitions(tm
     assert [
         step["run"] for step in cold_steps if step.get("name") == "Check locked supply"
     ] == parameters["supply"]["checks"]["github"]
+    assert cold_steps[-1]["if"] == (
+        "${{ !cancelled() && hashFiles('build/evidence/ci/verification.json') != '' }}"
+    )
+    assert cold_steps[-1]["with"]["if-no-files-found"] == "error"
     assert cold_steps[-1]["with"]["path"].splitlines() == [
         parameters["report_path"],
         *parameters["evidence_paths"],

@@ -12,6 +12,7 @@ from filelock import Timeout
 
 import ethos.adapters.gates.host_admission as host_admission
 import ethos.adapters.gates.proof_slot as proof_slot
+from ethos.adapters.repo.invocation_facts import invocation_scope
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.clock import FakeClock
@@ -189,6 +190,25 @@ def test_only_a_work_lane_behind_its_candidate_is_stale(tmp_path: Path) -> None:
 
     assert (without_candidate, with_candidate, lane()) == (True, True, False)
     assert proof_slot.candidate_current(repo, head=head)()
+
+
+def test_a_waiting_proof_sees_its_candidate_move_inside_an_invocation_scope(
+    tmp_path: Path,
+) -> None:
+    """The staleness check reads the candidate ref fresh although invocation reads are shared."""
+    repo = init_git_repo(tmp_path / "repo")
+    head = git(repo, "rev-parse", "HEAD")
+    git(repo, "switch", "--quiet", "-c", "work/lane")
+    git(repo, "branch", "candidate/dev")
+    with invocation_scope():
+        lane = proof_slot.candidate_current(repo, head=head)
+        before = lane()
+        git(repo, "switch", "--quiet", "candidate/dev")
+        commit_fixture_file(repo, "landed.txt", "landed\n", "chore: land another lane")
+        git(repo, "switch", "--quiet", "dev")
+        after = lane()
+
+    assert (before, after) == (True, False)
 
 
 def test_admission_judges_its_own_lane_by_default(tmp_path: Path) -> None:

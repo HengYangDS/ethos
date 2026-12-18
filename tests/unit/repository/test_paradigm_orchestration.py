@@ -33,6 +33,8 @@ if TYPE_CHECKING:
         "FOO=1 mise run check",
         "mise run check  # one task; no chaining && here",
         "find . -name '*.orig' -exec rm {} \\;",
+        "echo ${R:-a;b} ${S:-c|d&e} ${#T}",
+        "\nuv sync --locked\n",
     ],
 )
 def test_one_native_command_with_arguments_is_not_inline_shell(command: str) -> None:
@@ -56,6 +58,9 @@ def test_one_native_command_with_arguments_is_not_inline_shell(command: str) -> 
         "echo `date`",
         "uv sync --locked\nnpm ci",
         "server & client",
+        "echo ${R:-a}; ls",
+        "echo ${R:-$(date)}",
+        "echo ${ date; }",
     ],
 )
 def test_a_shell_program_in_one_step_is_inline_shell(command: str) -> None:

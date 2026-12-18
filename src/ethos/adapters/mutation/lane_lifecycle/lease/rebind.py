@@ -60,14 +60,14 @@ def execute_lease_rebind(
     if identity_gap:
         gaps = [*gaps, identity_gap]
     verdict = lease_verdict(gaps)
-    lease: dict[str, object] = observed if verdict == "pass" else {}
+    lease: dict[str, object] = observed
     if request.apply and verdict == "pass" and not already:
         try:
             lease = rebind_lease(state_database(repo), request=request, binding=minted)
         except CommitUncertainError as error:
             # The write may have landed: the caller learns an outcome it does not know, so the
             # report states no lease it cannot confirm, and the store error keeps its diagnostic.
-            verdict, gaps, lease = "unknown", list(refused_gaps(error)), {}
+            verdict, gaps = "unknown", list(refused_gaps(error))
             diagnostics = [store_unavailable_diagnostic(error.cause)]
         except sqlite3.Error as error:
             # A store that cannot take the write is named by its registered code.
@@ -79,7 +79,8 @@ def execute_lease_rebind(
         "verdict": verdict,
         "state": _rebind_state(verdict, already=already, applied=request.apply),
         "branch": request.branch,
-        "lease": lease,
+        # A report names a Lease only when it passed: a refused write confirms none.
+        "lease": lease if verdict == "pass" else {},
         "required_gaps": gaps,
         **({"diagnostics": diagnostics} if diagnostics else {}),
     }

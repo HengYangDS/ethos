@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from ethos.adapters.process import run_command
+from ethos.adapters.process import stream_text
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.runtime.materialization.input_resolution import resolve_node_runtime
 from ethos.adapters.repo.runtime.materialization.node_package_supply import (
@@ -269,10 +270,7 @@ def run_json(
     try:
         completed = _run_official(root, command, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
-        stdout, stderr = (
-            stream.decode(errors="replace") if isinstance(stream, bytes) else stream or ""
-            for stream in (exc.stdout, exc.stderr)
-        )
+        stdout, stderr = stream_text(exc.stdout), stream_text(exc.stderr)
         return {
             "command": list(command),
             "exit_code": 124,
@@ -408,10 +406,7 @@ def run_json_batch(
         completed = _run_official(root, transport, stdin=json.dumps(commands))
         output, stderr, code = completed.stdout, completed.stderr, completed.returncode
     except subprocess.TimeoutExpired as error:
-        output, stderr = (
-            value.decode(errors="replace") if isinstance(value, bytes) else value or ""
-            for value in (error.stdout, error.stderr)
-        )
+        output, stderr = stream_text(error.stdout), stream_text(error.stderr)
         code, gap = 124, "openspec_command_timeout"
     if stderr.strip() == "openspec_effective_version_mismatch":
         raise ValueError(stderr.strip())

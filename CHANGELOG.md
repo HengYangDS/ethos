@@ -36,6 +36,18 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - A full proof waiting for its repository's proof slot reads `refs/heads/candidate/dev` afresh on
   each poll, so it ends with `candidate_base_stale` when another lane moves the candidate while it
   waits instead of running its gates on the stale head.
+- A next action that names a root, such as a landing, closeout, publication, lane status or
+  abandonment step, quotes it as one shell argument, so a root with a space or another special
+  character no longer renders a command that splits the path.
+- `ethos host status` counts an earlier live ticket whose record cannot be read, as admission does,
+  so a later ticket is listed as `waiting`, not `holding`.
+- A refused lane write names the recovery step from the same reading of the caller's identity that
+  decided its gaps, not from a second reading of the process table.
+- A refused `ethos lane lease rebind --apply` reports no Lease, since the write it refused confirms
+  none.
+- The paradigm reads a CI step as one command when a `;`, `|` or `&` sits inside a parameter
+  expansion such as `${NAME:-a;b}`, or when a GitHub `run: |` block opens with an empty line; both
+  were reported as a required `inline-shell` gap.
 
 ### Changed
 

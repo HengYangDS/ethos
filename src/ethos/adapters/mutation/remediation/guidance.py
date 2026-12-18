@@ -37,7 +37,7 @@ def _archive_change(change: str, expect_head: str) -> str:
 
 def lease_command(verb: str, root: Path) -> str:
     """Return the preview of a Lease's renewal or resumption for one root."""
-    return f"ethos lane lease {verb} --root {root.as_posix()}"
+    return shlex.join(("ethos", "lane", "lease", verb, "--root", root.as_posix()))
 
 
 def closeout_apply_command(
@@ -57,15 +57,19 @@ def closeout_apply_command(
     )
     accepted_root = accepted_worktree_root(worktrees, root).resolve()
     receipt = (
-        f" --independent-verification-receipt {receipt_path.resolve().as_posix()}"
+        ("--independent-verification-receipt", receipt_path.resolve().as_posix())
         if receipt_path is not None
-        else ""
+        else ()
     )
-    identity = " --identity-transition" if identity_transition else ""
-    return (
-        "ethos land --closeout --apply --authorize "
-        f"--expect-head {accepted_head} --candidate-head {candidate_head}{receipt}{identity} "
-        f"--root {accepted_root.as_posix()} --json"
+    identity = ("--identity-transition",) if identity_transition else ()
+    return shlex.join(
+        (
+            *("ethos", "land", "--closeout", "--apply", "--authorize"),
+            *("--expect-head", accepted_head, "--candidate-head", candidate_head),
+            *receipt,
+            *identity,
+            *("--root", accepted_root.as_posix(), "--json"),
+        )
     )
 
 

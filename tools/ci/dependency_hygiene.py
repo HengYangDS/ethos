@@ -19,6 +19,7 @@ from pydantic import TypeAdapter
 
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.process import run_command
+from ethos.adapters.process import stream_text
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.contracts.verdict import execution_succeeded
 from tools.ci.toolchain.environment import ProjectRuntime
@@ -169,11 +170,8 @@ def _observe(command: tuple[str, ...]) -> tuple[dict[str, object], str, str, lis
         result = run_command(ROOT, command, timeout=120)
     except (OSError, ProcessExecutionError, subprocess.TimeoutExpired) as error:
         streams = {
-            key: value.decode(errors="replace") if isinstance(value, bytes) else value or ""
-            for key, value in {
-                "stdout": getattr(error, "output", None),
-                "stderr": getattr(error, "stderr", None) or str(error),
-            }.items()
+            "stdout": stream_text(getattr(error, "output", None)),
+            "stderr": stream_text(getattr(error, "stderr", None) or str(error)),
         }
         return (
             {

@@ -5,6 +5,7 @@ result with the report's own verdict and gaps; only a report that does not pass 
 """
 
 import os
+import shlex
 from collections.abc import Callable
 from pathlib import Path
 
@@ -83,6 +84,7 @@ def admit_commit_range(root: Path, request: CommitRangeRequest) -> EthosResult:
         )
         summary = {"check": request.check, "state": str(report["state"])}
         return _report_result("hook commit-range", report, summary, lambda _verdict: "")
+    status = shlex.join(("ethos", "status", "--root", str(root), "--json"))
     report = commit_range_admission_report(
         root,
         target_ref=request.target_ref,
@@ -95,7 +97,7 @@ def admit_commit_range(root: Path, request: CommitRangeRequest) -> EthosResult:
         "hook commit-range",
         report,
         {key: report[key] for key in ("target_ref", "update_kind", "checked_commit_count")},
-        lambda verdict: "" if verdict == "pass" else f"ethos status --root {root} --json",
+        lambda verdict: "" if verdict == "pass" else status,
     )
 
 

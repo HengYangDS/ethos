@@ -72,7 +72,6 @@ import "strings"
 				shell: "bash"
 			}, {
 				uses: "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
-				uses: "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
 				if:   "${{ !cancelled() && hashFiles('\(policy.report_path)') != '' }}"
 				with: {
 					name:                "verification-${{ matrix.os }}"

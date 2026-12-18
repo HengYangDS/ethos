@@ -7,7 +7,7 @@
       the address answers 200 and the slashed form 404, and that the `external-links` gate run
       locally reports no error on the page.
       Done in `284c7aa59`: the slashless address answered 200 and the slashed one 404 on
-      2026-12-19 05:2x; `external_links_report` on the lane read 896 links, 0 errors.
+      2026-12-19 05:25:33; `external_links_report` on the lane read 896 links, 0 errors.
 
 ## 2. Verify the batch
 

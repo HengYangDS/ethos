@@ -33,9 +33,10 @@
 
 ## 3. Review
 
-- [ ] 3.1 The lane's model review and triage answer each finding.
+- [x] 3.1 The lane's model review and triage answer each finding.
       Round 1 (`97a354b90..eaa0b1bbe`, 1 comment) found `candidate_current` restated `ref_head`;
-      accepted and fixed by calling `ref_head`. Round 2 reads the fix commit.
+      accepted and fixed in `b26852e1d`. Round 2 (`eaa0b1bbe..b26852e1d`, complete, 0 comments)
+      read the fix; both triage files sit beside their records.
 
 ## Workflow follow-up
 

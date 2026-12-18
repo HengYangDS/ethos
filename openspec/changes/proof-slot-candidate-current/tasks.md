@@ -2,23 +2,33 @@
 
 ## 1. Read the candidate fresh
 
-- [ ] 1.1 `candidate_current` reads `refs/heads/candidate/dev^{commit}` through `run_git` with
+- [x] 1.1 `candidate_current` reads `refs/heads/candidate/dev^{commit}` through `run_git` with
       `env={}` and `check=False`, taking `stdout.strip()` when `returncode == 0` and `""`
       otherwise, and the unused `git_stdout` import leaves `proof_slot.py`; verify
       `tests/unit/gates/test_proof_slot.py` passes.
-- [ ] 1.2 A regression in `tests/unit/gates/test_proof_slot.py` enters `invocation_scope()`,
+      Done in `077e1966d`; the file's 45 tests passed on 2026-12-18 15:11.
+- [x] 1.2 A regression in `tests/unit/gates/test_proof_slot.py` enters `invocation_scope()`,
       takes the closure's first answer, moves `candidate/dev` with a commit, and asserts the next
       answer is False; verify the test fails on the old read and passes on 1.1.
-- [ ] 1.3 `CHANGELOG.md` `[Unreleased] ### Fixed` records that the waiting proof now reads the
+      Done in `077e1966d`;
+      `test_a_waiting_proof_sees_its_candidate_move_inside_an_invocation_scope` failed on the old
+      read (`(True, True) != (True, False)`) and passed on the fix, same run.
+- [x] 1.3 `CHANGELOG.md` `[Unreleased] ### Fixed` records that the waiting proof now reads the
       candidate fresh; verify the change's lint and format run of `commit-change.zsh` passes on
       the changed files.
+      Done in `077e1966d`; the `commit-change.zsh` run of 15:45 passed md-width, md-spacing,
+      ruff check and ruff format on the touched files.
 
 ## 2. Verify the batch
 
-- [ ] 2.1 The focused test files pass together and ruff check and format pass on every touched
+- [x] 2.1 The focused test files pass together and ruff check and format pass on every touched
       file with `.config/checks/ruff/ruff.toml`.
-- [ ] 2.2 The architecture tests pass on the lane's content (gap registry, decision density,
+      `tests/unit/gates/test_proof_slot.py` ran alone (45 passed, 15:11); the two files had
+      ruff check and format done by `commit-change.zsh` on 15:45.
+- [x] 2.2 The architecture tests pass on the lane's content (gap registry, decision density,
       code size, owned literals).
+      `arch-tests.zsh pscc4` passed all 45 files on content `f8a9eae6` (stamp 15:44:30); the
+      code commit `077e1966d` carries that content's sources.
 
 ## 3. Review
 

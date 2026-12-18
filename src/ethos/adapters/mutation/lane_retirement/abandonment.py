@@ -1,6 +1,7 @@
 """Derive exact abandonment of divergent history or explicitly reviewed content."""
 
 import re
+import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
@@ -167,10 +168,12 @@ def derive_lane_abandonment(
         "review_summary": _review_summary(request),
         "receipt": receipt,
         "required_gaps": [],
-        "next_action": (
-            "ethos lane retire abandon "
-            f"--receipt {receipt['path']} --receipt-sha256 {receipt['sha256']} "
-            f"--authorize --apply --root {request.control_root} --json"
+        "next_action": shlex.join(
+            (
+                *("ethos", "lane", "retire", "abandon", "--receipt", str(receipt["path"])),
+                *("--receipt-sha256", str(receipt["sha256"]), "--authorize", "--apply"),
+                *("--root", str(request.control_root), "--json"),
+            )
         ),
         "user_decision_required": True,
     }

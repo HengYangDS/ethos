@@ -1,9 +1,11 @@
 """Resolve current authority, official acceptance intent, and fresh path facts once."""
 
+import shlex
 from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 
+from ethos.adapters.admission.current.authority import lane_status_command
 from ethos.adapters.openspec.governance import artifact_output_paths
 from ethos.adapters.openspec.governance import openspec_governance_report
 from ethos.adapters.openspec.lifecycle.archive_transition import attested_archive_transition
@@ -153,7 +155,7 @@ def _intent_action(root: Path, gap: str, change: str | None) -> str:
         return "openspec list --json"
     if change:
         return f"openspec status --change {change} --json"
-    return f"ethos status --root {root.resolve().as_posix()} --json"
+    return shlex.join(("ethos", "status", "--root", root.resolve().as_posix(), "--json"))
 
 
 def _resolve_without_workspace_intent(
@@ -171,7 +173,7 @@ def _resolve_without_workspace_intent(
         action, user_decision = (
             authority.recovery(root)
             if authority is not None
-            else (f"ethos lane status --root {root.resolve().as_posix()} --json", False)
+            else (lane_status_command(root), False)
         )
         return CurrentResolution(
             verdict=authority.verdict if authority is not None else "unknown",

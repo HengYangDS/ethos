@@ -468,10 +468,14 @@ def _distinct_names(values: object) -> bool:
 
 
 def inline_shell(command: str) -> bool:
-    """Return whether one step's text is a shell program rather than one command."""
-    text = command.replace("\\\n", " ")
+    """Return whether one step's text is a shell program rather than one command.
+
+    Blank lines around the text separate nothing, and inside a parameter expansion such as
+    `${NAME:-a;b}` a separator is part of the word, as the shell reads it.
+    """
+    text = command.replace("\\\n", " ").strip()
     quote = ""
-    index = 0
+    index = depth = 0
     while index < len(text):
         character = text[index]
         if quote == "'":
@@ -486,11 +490,22 @@ def inline_shell(command: str) -> bool:
             quote = character
         elif (skipped := _skipped(text, index)) is not None:
             index = skipped
-        elif _separates(text, index):
+        elif (depth := _expansion_depth(text, index, depth)) == 0 and _separates(text, index):
             return True
         index += 1
-    first = text.split(maxsplit=1)
-    return bool(first) and first[0] in _CONTROL_WORDS
+    return next(iter(text.split(maxsplit=1)), "") in _CONTROL_WORDS
+
+
+def _expansion_depth(text: str, index: int, depth: int) -> int:
+    """Return how many parameter expansions are open after the unquoted character at index.
+
+    `${{` is a Forge expression, and `${` before a blank or `|` is Bash's command substitution, so
+    neither opens one; the separators of a command substitution keep their meaning.
+    """
+    after = text[index + 2 : index + 3]
+    if text.startswith("${", index) and after and after not in "{|" and not after.isspace():
+        return depth + 1
+    return depth - 1 if depth and text[index] == "}" else depth
 
 
 def _skipped(text: str, index: int) -> int | None:

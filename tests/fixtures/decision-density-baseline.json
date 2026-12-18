@@ -88,7 +88,7 @@
   "src/ethos/adapters/mutation/source_format.py::_format_source": 23,
   "src/ethos/adapters/openspec/archive_readiness.py::_issue_locations": 21,
   "src/ethos/adapters/openspec/cli.py::_verify_official_cli": 24,
-  "src/ethos/adapters/openspec/cli.py::run_json_batch": 27,
+  "src/ethos/adapters/openspec/cli.py::run_json_batch": 21,
   "src/ethos/adapters/openspec/commitment.py::_load_commitments": 20,
   "src/ethos/adapters/openspec/governance.py::_openspec_governance_report": 34,
   "src/ethos/adapters/openspec/governance.py::artifact_output_paths": 17,

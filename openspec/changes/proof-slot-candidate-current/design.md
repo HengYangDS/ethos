@@ -31,15 +31,18 @@ ends the generation of other reads.
 
 ## Decisions
 
-1. **Read the candidate through `run_git(..., env={}, check=False)`.** A non-`None` environment is
-   the existing, general way a read opts out of sharing; no new parameter on `git_stdout`,
-   `run_git` or `invocation_facts`. The alternative — calling `bump_generation()` on each poll —
-   would drop the cache for every other shared read in the process and make a gate module reach
-   into `invocation_facts` plumbing. The alternative — a `fresh=True` flag on `git_stdout` that
-   passes an environment — adds an option with one caller for the same effect.
-2. **A failed `rev-parse` still means "no candidate".** The call keeps `check=False` and takes
-   `stdout.strip()` only when `returncode == 0`; an absent ref yields `""` and the closure answers
-   True, as before. `check=True` would turn a clone without the candidate branch into a failure.
+1. **Read the candidate through `ref_head(root, ref, environment={})`.** `ref_head` is the repo
+   adapter's ref-resolution owner: it runs `rev-parse --verify` with `check=False` and answers `""`
+   when the ref does not resolve. A non-`None` environment is the existing, general way a read
+   opts out of sharing (`sharing_key` skips lookup and retain whenever `env is not None`); no new
+   parameter on `ref_head`, `run_git` or `invocation_facts`. The model review of 15:49 found the
+   first draft called `run_git` directly and so restated `ref_head`'s failed-read answer. The
+   alternative — calling `bump_generation()` on each poll — would drop the cache for every other
+   shared read in the process and make a gate module reach into `invocation_facts` plumbing.
+2. **A failed `rev-parse` still means "no candidate".** `ref_head` keeps `check=False` and returns
+   `""` when `returncode != 0` (its `expected` default is empty), so an absent ref yields `""` and
+   the closure answers True, as before. `check=True` would turn a clone without the candidate
+   branch into a failure.
 3. **The regression reproduces the defect inside `invocation_scope()`.** The existing
    `test_only_a_work_lane_behind_its_candidate_is_stale` judges the closure outside a scope, where
    nothing is shared. The new test enters a scope, calls the closure (True, and the read is now

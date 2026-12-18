@@ -2,11 +2,12 @@
 
 ## 1. Read the candidate fresh
 
-- [x] 1.1 `candidate_current` reads `refs/heads/candidate/dev^{commit}` through `run_git` with
-      `env={}` and `check=False`, taking `stdout.strip()` when `returncode == 0` and `""`
-      otherwise, and the unused `git_stdout` import leaves `proof_slot.py`; verify
-      `tests/unit/gates/test_proof_slot.py` passes.
-      Done in `077e1966d`; the file's 45 tests passed on 2026-12-18 15:11.
+- [x] 1.1 `candidate_current` reads `refs/heads/candidate/dev^{commit}` through
+      `ref_head(root, ref, environment={})`, and the unused `git_stdout` import leaves
+      `proof_slot.py`; verify `tests/unit/gates/test_proof_slot.py` passes.
+      Done in `077e1966d` with `run_git(..., env={})` (the file's 45 tests passed on 2026-12-18
+      15:11); `ref_head` replaced the direct call after the review finding (3.1), and the file's 45
+      tests passed again on 15:53.
 - [x] 1.2 A regression in `tests/unit/gates/test_proof_slot.py` enters `invocation_scope()`,
       takes the closure's first answer, moves `candidate/dev` with a commit, and asserts the next
       answer is False; verify the test fails on the old read and passes on 1.1.
@@ -33,6 +34,8 @@
 ## 3. Review
 
 - [ ] 3.1 The lane's model review and triage answer each finding.
+      Round 1 (`97a354b90..eaa0b1bbe`, 1 comment) found `candidate_current` restated `ref_head`;
+      accepted and fixed by calling `ref_head`. Round 2 reads the fix commit.
 
 ## Workflow follow-up
 

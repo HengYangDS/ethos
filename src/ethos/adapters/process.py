@@ -301,6 +301,21 @@ def process_listing_command(*, with_pid: bool = False) -> tuple[str, ...]:
     return (Path(executable).resolve().as_posix(), "-axww", "-o", columns)
 
 
+def _remove_environment(
+    effective_env: dict[str, str],
+    remove_env: tuple[str, ...],
+    remove_env_prefixes: tuple[str, ...],
+) -> None:
+    """Remove inherited variables; Windows names fold case, POSIX names are exact."""
+    fold = str.casefold if os.name == "nt" else str
+    removed = {fold(key) for key in remove_env}
+    removed_prefixes = tuple(fold(prefix) for prefix in remove_env_prefixes)
+    for key in tuple(effective_env):
+        folded = fold(key)
+        if folded in removed or folded.startswith(removed_prefixes):
+            effective_env.pop(key)
+
+
 def run_command(
     root: Path,
     command: tuple[str, ...],
@@ -329,13 +344,8 @@ def run_command(
             command=command,
             cwd=resolved_root.as_posix(),
         )
-    removed = {key.casefold() for key in remove_env}
-    removed_prefixes = tuple(prefix.casefold() for prefix in remove_env_prefixes)
     effective_env = dict(os.environ) if inherit_environment else {}
-    for key in tuple(effective_env):
-        folded = key.casefold()
-        if folded in removed or folded.startswith(removed_prefixes):
-            effective_env.pop(key)
+    _remove_environment(effective_env, remove_env, remove_env_prefixes)
     effective_env.update(env or {})
     return _execute_command(
         command,

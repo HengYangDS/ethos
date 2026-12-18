@@ -478,3 +478,28 @@ def test_a_request_without_a_receipt_or_probe_and_without_a_target_is_refused(
         probe_remote=True,
     )
     assert probed == []
+
+
+def test_two_tag_targets_are_refused_and_two_heads_are_admitted(tmp_path: Path) -> None:
+    """One publication effect has one source object; two tags would both point at the first."""
+    head = "a" * 40
+    common = {
+        "repo": tmp_path,
+        "current_head": head,
+        "remotes": {"origin": "git@example.invalid:team/repository.git"},
+        "apply": False,
+        "authorize": False,
+        "expect_head": head,
+        "receipt": None,
+        "probe_remote": True,
+    }
+    tags = publication_request_gaps(
+        target_refs=("refs/tags/v1", "refs/tags/v2"),
+        **common,
+    )
+    assert tags == ["publication_target_ref_multiple"]
+    heads = publication_request_gaps(
+        target_refs=("refs/heads/dev", "refs/heads/main"),
+        **common,
+    )
+    assert heads == []

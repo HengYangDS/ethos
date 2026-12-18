@@ -12,6 +12,31 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- A history repair validates a replacement object that is already an ancestor of `old`, such as a
+  corrected object shared with an earlier repair's lineage: validation reads that object on demand
+  instead of refusing it as `history_repair_unselected_object_changed`.
+- Commit range admission refuses a proposed history that introduces, beyond its accepted prefixes,
+  an object a completed repair superseded (`commit_range_superseded_history:<commit>`), so a merge
+  that re-imports a pre-repair lane history blocks before publication.
+- A retirement that meets a busy or unreadable state store reports the registered
+  `lease_store_unavailable:<branch>` gap and its `store_unavailable` diagnostic instead of letting
+  `sqlite3.Error` escape as a traceback; the store's own message is never printed.
+- `ethos publish` refuses two `refs/tags/` targets with `publication_target_ref_multiple`, because
+  one publication effect has one source object and both tags would have moved to the first tag's
+  object; two branch refs stay admitted.
+- The pre-commit hook selects a native policy dependency's `HEAD:` or index blob by whether that
+  dependency path is in `HEAD`, not by whether the policy file is, so a staged extend-chain file of
+  a committed policy no longer fails with `pre_commit_native_policy_unavailable`.
+- `Outcome.combine` takes its next action only from a part that carries the combined verdict, so a
+  blocked result no longer inherits a passing part's action.
+- `run_command` removes inherited environment names case-insensitively only on Windows; on POSIX
+  a `remove_env` or `remove_env_prefixes` entry matches the exact variable name.
+- A full proof waiting for its repository's proof slot reads `refs/heads/candidate/dev` afresh on
+  each poll, so it ends with `candidate_base_stale` when another lane moves the candidate while it
+  waits instead of running its gates on the stale head.
+
 ### Changed
 
 - A known-defect entry is added: a Work Lane's diff that touches a path with a non-ASCII name is

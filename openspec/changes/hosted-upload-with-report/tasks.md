@@ -17,7 +17,7 @@
 
 ## 3. Review
 
-- [ ] 3.1 The lane's independent review and its triage answer every finding.
+- [x] 3.1 The lane's independent review and its triage answer every finding.
 
 ## Workflow follow-up
 

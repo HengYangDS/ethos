@@ -74,6 +74,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   read the state store outside a handler that catches `sqlite3.Error`, so a store that cannot be
   read escapes as an exception with no registered code, while the Lease commands name the same
   store as `lease_store_unavailable:<branch>`; found by reading the source, not reproduced yet.
+- 0.2.0-beta.17 upgrades from 0.2.0-beta.16, 0.2.0-beta.15 and 0.2.0-beta.14. The command
+  `ethos lane upgrade-from` reads 16 subjects on the releasing host at `f69e9c720`: 3 pin
+  0.2.0-beta.16, 10 pin 0.2.0-beta.15, 2 pin 0.2.0-beta.14 and 1 pins 0.2.0-beta.12, whose record
+  names an unsupported release; 8 consumer records could not be read and name no release. The
+  release binding records the three it upgrades from under `[release.upgrade_from]` as
+  `attested-main`.
 
 ### Removed
 

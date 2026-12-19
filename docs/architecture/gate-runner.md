@@ -132,7 +132,10 @@ executed an input key: a digest of the gate as the policy binds it, the committe
 statement selects and the run's named inputs. The product's table
 [`gate-inputs.toml`](../../src/ethos/contracts/gate-inputs.toml) states by provider ID what a
 product provider reads. A command gate and a provider outside the table are keyed by every
-committed path, and a provider that reads outside the committed tree is marked open. The named
+committed path, and a provider that reads outside the committed tree is marked open. A provider
+can judge whether a path exists, as the documentation registry does of a link's target, and the
+open-file observation that proves a statement does not see that read, so a stated provider's key
+also covers the mode and name of every committed path. The named
 inputs are the running product, the interpreter, the platform, Git's version, Git's attribute
 classification of the committed paths and the names of the entries Git ignores; they are read
 after the gates. Where the running product was built from the proved tree itself, the committed

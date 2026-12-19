@@ -14,6 +14,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- The input key of a gate whose provider states its inputs also covers which committed paths exist
+  and of what kind: removing a file that a shipped page links to, or a package's only data file,
+  no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
+  by the whole tree keeps its key.
 - A history repair validates a replacement object that is already an ancestor of `old`, such as a
   corrected object shared with an earlier repair's lineage: validation reads that object on demand
   instead of refusing it as `history_repair_unselected_object_changed`.

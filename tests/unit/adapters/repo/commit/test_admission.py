@@ -116,6 +116,9 @@ def test_an_empty_address_is_refused_without_a_commit_policy(
 ) -> None:
     """Git writes `Name <>` for an empty email; no governed commit may carry one."""
     repo = init_git_repo(tmp_path / "repo")
+    # An unset identity variable falls back to repository config; without it Git auto-detects an
+    # address from the host, which fails where the hostname carries no domain.
+    git(repo, "config", "user.email", "test@example.invalid")
     message = repo / "COMMIT_EDITMSG"
     message.write_text("chore: paradigm grammar\n", encoding="utf-8")
     monkeypatch.setenv(f"GIT_{role.upper()}_EMAIL", "")

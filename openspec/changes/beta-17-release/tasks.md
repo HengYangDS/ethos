@@ -2,20 +2,28 @@
 
 ## 1. Release entry
 
-- [ ] 1.1 Move `VERSION` to `0.2.0-beta.17` and turn `[Unreleased]` into the `0.2.0-beta.17` entry,
+- [x] 1.1 Move `VERSION` to `0.2.0-beta.17` and turn `[Unreleased]` into the `0.2.0-beta.17` entry,
       dated the day of the tag. Done when `VERSION` reads `0.2.0-beta.17` and
-      `changelog_errors(target="0.2.0-beta.17")` returns `()`.
-- [ ] 1.2 State every change the census found missing and answer every flagged line (census of
+      `changelog_errors(target="0.2.0-beta.17")` returns `()`. Read at `b472aac3f`: `VERSION` is
+      `0.2.0-beta.17`, the entry is dated 2026-12-19 and `changelog_errors(target="0.2.0-beta.17")`
+      returned `()`.
+- [x] 1.2 State every change the census found missing and answer every flagged line (census of
       2026-12-19, `build/runtime/work/beta-17/census-unreleased-20261219.md`, rows MISSING M1-M4
       and flags F1-F6). Done when each MISSING row has a line in the entry, each flag is answered
       by an edit or a stated removal, and `git diff v0.2.0-beta.16..d7eb0d7ff` shows no other
-      landing that needs a line.
-- [ ] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
+      landing that needs a line. M1-M4 each have a line; F1-F5 moved from the beta.16 section into
+      the entry, F6 rewritten from its defect entry, and the two other defect lines added.
+- [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed
-      `[release.upgrade_from]`, and the entry names the release with its counts.
-- [ ] 1.4 Delete the known-defect entries whose repair ships here and name them (design decision 4).
+      `[release.upgrade_from]`, and the entry names the release with its counts. Read at
+      `f69e9c720`: recorded and derived are beta.16, beta.15 and beta.14 as `attested-main`, 16
+      subjects, 8 unread and 0 required gaps; the record before held beta.15 and beta.14 only and
+      failed as `release_upgrade_from_incomplete:0.2.0-beta.16`.
+- [x] 1.4 Delete the known-defect entries whose repair ships here and name them (design decision 4).
       Done when no entry under `defects/` reads `state: "closed"`, every entry holds a non-empty
       `since`, and the entry names each deleted one with a count taken at the lane head.
+      `lane-write-identity-is-caller-supplied` is deleted at `1938a9e51`; 105 entries remain, none
+      reads `state: "closed"` and each holds a non-empty `since`.
 
 ## 2. Acceptance
 

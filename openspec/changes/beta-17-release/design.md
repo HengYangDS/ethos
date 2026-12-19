@@ -38,7 +38,12 @@ not publish or would add a gap.
    and records why here.
 4. **Defects that this release repairs are deleted, not closed.** The rule landed in beta.15
    (`resolved-defects-leave`): the release that ships a repair deletes the entry and names it. The
-   census's row for `defects/` reads the state field of every entry rather than its filename.
+   census's row for `defects/` reads the state field of every entry rather than its filename. Two
+   entries leave with this release: `lane-write-identity-is-caller-supplied`, and
+   `lease-actor-mismatch-names-no-handoff`, because the Change `lane-write-lease-holder` retires
+   `lease_actor_mismatch` and the refusal that replaces it names `ethos lane handoff transfer`.
+   The independent review found the second one still matching the code at the release head; no
+   other entry mentions a retired code.
 5. **The independent census is a reader that has not written the entry.** It reads with Git alone,
    in one run, and its result is kept under `build/runtime/work/beta-17/`. A row it reports as
    missing gets a line; a line it flags is corrected or removed with the reason in this Change.
@@ -57,3 +62,31 @@ the tag against `dev` with Git, so a change that never touched a tracked file st
 the proof's own gates cover behaviour, not the entry's completeness. A release cut early also
 carries every change dev holds, including ones whose intent the owner may not want early; the entry
 states each of them, and the owner can still choose to hold the tag.
+
+## Review findings (2026-12-20)
+
+An independent reviewer that had not seen the lane read `git diff d7eb0d7ff..b0928317f` in its own
+worktree, read-only. It reported five findings; each is answered here or in the tree.
+
+1. **Another defect entry whose repair ships is not deleted (medium), accepted.**
+   `defects/lease-actor-mismatch-names-no-handoff.md` names `lease_actor_mismatch`, which this
+   release retires, and the refusal it describes now offers `ethos lane handoff transfer`
+   (`identity_recovery` in `application/land/operation.py`). The entry is deleted, the CHANGELOG
+   Removed bullet names both entries and 104 remaining, and task 1.4 says the same.
+2. **The Breaking bullet overstates the refusal (medium), accepted.** A Lease that records no
+   binding refuses only a caller with a derived identity; a caller with no derived identity is
+   decided on its label, and `unavailable` is an identity basis, not a label decision. The bullet
+   now scopes the first sentence to derived callers and states that an unreadable identity on a
+   Lease that records a binding, readable or not, is refused with
+   `lease_identity_unavailable:<branch>`.
+3. **`lease_binding_unreadable` is missing from Codes added (low), accepted.** It is added in the
+   gap table and named in the bullet.
+4. **A wrapped code span in the Breaking bullet (low), partly accepted.** Manual folding keeps every
+   inline code span on one line; `1 pins 0.2.0-beta.12` stays, because the subject is the singular
+   count 1 and the beta.16 entry reads the same.
+5. **Impact named `docs/decisions/` (low), accepted.** The release changes no decision record; the
+   list now names the paths the diff touches, with `openspec/changes/beta-17-release/`.
+
+Passing findings the reviewer reported: completeness, structure, upgrade-from (derived and
+recorded both beta.16, beta.15 and beta.14; 16 subjects; 8 unread), `changelog_errors` `()` and
+`openspec validate --strict`.

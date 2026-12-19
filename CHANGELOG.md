@@ -27,23 +27,24 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
-- **Breaking:** A lane write is admitted only to the process whose agent-runtime ancestor carries
-  the Lease holder's session marker (`CLAUDE_CODE_HOST_SESSION_ID`), not to any caller that
-  presents the holder's reference. A Lease minted by 0.2.0-beta.16 reports
-  `lease_binding_missing:<branch>` and admits nothing until its holder runs
-  `ethos lane lease rebind` (preview, then `--authorize --apply`) or a takeover mints a new
-  generation; `lane handoff transfer` mints the target's generation unbound. A caller with no
-  derived identity is decided on
-  its label, with `identity_basis` `declared` or `unavailable`. The state store gains a
-  `lease_bindings` table and refuses an unreadable one with
+- **Breaking:** A lane write by a caller whose agent-runtime ancestor carries a session marker
+  (`CLAUDE_CODE_HOST_SESSION_ID`) is admitted only when the Lease's holder binding names that
+  session, not to any caller that presents the holder's reference. A Lease minted by
+  0.2.0-beta.16 has no binding: such a caller is refused with `lease_binding_missing:<branch>`
+  until the holder runs `ethos lane lease rebind` (preview, then `--authorize --apply`) or a
+  takeover mints a new generation; `lane handoff transfer` mints the target's generation unbound.
+  A caller with no derived identity is decided on its label, with `identity_basis` `declared`;
+  when its process identity cannot be read, `identity_basis` is `unavailable` and a Lease that
+  records a binding, readable or not, is refused with `lease_identity_unavailable:<branch>`. The
+  state store gains a `lease_bindings` table and refuses an unreadable one with
   `state_schema_binding_table_incompatible`; the MCP server refuses a call when its process
   identity cannot be read. Codes retired: `lease_actor_mismatch`,
   `handoff_target_actor_mismatch`, `lease_reacquire_actor_mismatch`,
   `lease_takeover_actor_mismatch`, `lease_takeover_lease_unknown`. Codes added:
   `lease_binding_missing`, `lease_binding_mismatch`, `lease_binding_unavailable`,
-  `lease_holder_ref_contradicts_derived_identity`, `lease_identity_unavailable`,
-  `lease_rebind_generation_drift`, `lease_rebind_raced`, `lease_rebind_ref_not_own_session`,
-  `lease_store_unavailable`, `merge_operation_unavailable`,
+  `lease_binding_unreadable`, `lease_holder_ref_contradicts_derived_identity`,
+  `lease_identity_unavailable`, `lease_rebind_generation_drift`, `lease_rebind_raced`,
+  `lease_rebind_ref_not_own_session`, `lease_store_unavailable`, `merge_operation_unavailable`,
   `state_schema_binding_table_incompatible`.
 - The shipped common CI model `.config/ci/verification.cue` gives the generated GitHub verification
   job's upload step the condition `if: "${{ !cancelled() && hashFiles('<report_path>') != '' }}"`
@@ -84,10 +85,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 ### Removed
 
 - Known defects that a release has repaired no longer stay in `defects/`: this release deletes the
-  one whose repair it ships, `lane-write-identity-is-caller-supplied` (a lane write admitted any
-  caller that copied the Lease holder's reference; the Change `lane-write-lease-holder` ships the
-  repair, which keeps label-only admission for a caller with no derived identity). 105 entries
-  remain, and none is closed.
+  two whose repair it ships. `lane-write-identity-is-caller-supplied` is gone because a lane write
+  no longer admits any caller that copied the Lease holder's reference (the Change
+  `lane-write-lease-holder` ships the repair, which keeps label-only admission for a caller with
+  no derived identity); `lease-actor-mismatch-names-no-handoff` is gone because the same Change
+  retires `lease_actor_mismatch` and the refusal it named now offers
+  `ethos lane handoff transfer`. 104 entries remain, and none is closed.
 
 ### Fixed
 

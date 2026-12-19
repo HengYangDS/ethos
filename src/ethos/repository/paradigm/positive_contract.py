@@ -74,7 +74,7 @@ def _still_held(
 ) -> set[str]:
     """Return each denied value that no read product file still mentions."""
     pending = {value for found in denials.values() for _, value in found}
-    history = _history(paradigm, root)
+    history = _history(paradigm, root) if pending else None
     if pending and history is not None:
         for other in sorted(tracked):
             if not pending:

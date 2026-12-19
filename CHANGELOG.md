@@ -51,6 +51,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- A known-defect entry is added: a commit on a tree with several active Changes is attributed to
+  an archived Change and reported as `archive_attested` with uncovered paths instead of refusing
+  `openspec_active_change_ambiguous`; naming the intended Change in `ETHOS_CHANGE` avoids it.
 - A known-defect entry is added: a Work Lane's diff that touches a path with a non-ASCII name is
   refused as `changed_paths_invalid`, because `committed_change_paths` reads `git diff --name-only`
   without `-z` and Git C-quotes the name; running the proof with `core.quotePath` set to false
@@ -186,6 +189,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- A refusal of the proof's relocatable image source keeps
+  `hook_runtime_interpreter_source_unavailable` first and names its cause beside it:
+  `hook_runtime_interpreter_framework_build`, `hook_runtime_interpreter_identity_mismatch` or
+  `hook_runtime_interpreter_layout_not_copyable`, each with its repair. A checkout whose
+  environment runs on a Python that cannot be copied, such as Homebrew's framework build, now says
+  which interpreter was read and what to rebuild it on.
 - The departing-state repair leaves an indented `Status:` example as written when it rewrites a
   page's visible claim, as it already left a fenced example.
 - A page that opens with a UTF-8 byte-order mark now declares the metadata its author wrote to the

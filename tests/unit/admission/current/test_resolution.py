@@ -9,12 +9,19 @@ import pytest
 import ethos.adapters.admission.current.resolution as resolution_adapter
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
+from ethos.adapters.openspec.governance import openspec_governance_report
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
 from ethos.contracts.branch.roles import ROLE_CANDIDATE
 from ethos.contracts.semantic import Commitment
 from tests.support.semantic import commitment_fixture
+from tests.unit.admission.current.support import AMBIGUITY_GAP
+from tests.unit.admission.current.support import AMBIGUITY_PATHS
+from tests.unit.admission.current.support import AMBIGUOUS_PEERS
 from tests.unit.admission.current.support import HEAD
 from tests.unit.admission.current.support import ROOT
+from tests.unit.admission.current.support import ambiguity_report
+from tests.unit.admission.current.support import archived_closeout_repository
+from tests.unit.admission.current.support import archived_transition
 from tests.unit.admission.current.support import authority
 from tests.unit.admission.current.support import official_artifact
 from tests.unit.admission.current.support import official_report
@@ -447,3 +454,106 @@ def test_current_resolution_keeps_incomplete_or_invalid_artifact_authority_bound
     if fault in {"not-prewrite", "not-ready"}:
         expected = "instructions proposal" if fault == "not-prewrite" else "status"
         assert resolution.next_action == f"openspec {expected} --change example --json"
+
+
+def test_ambiguity_gap_blocks_and_names_the_ambiguity(monkeypatch, tmp_path) -> None:
+    """A blocking official report that names the ambiguity keeps that gap and its scope."""
+    archive = archived_transition(monkeypatch)
+    resolution = resolve_report(
+        monkeypatch, ambiguity_report(verdict="block"), root=tmp_path, paths=AMBIGUITY_PATHS
+    )
+
+    assert resolution.verdict == "block"
+    assert resolution.commitment is None
+    assert resolution.required_gaps == (AMBIGUITY_GAP,)
+    assert resolution.next_action == "openspec list --json"
+    assert resolution.user_decision_required is True
+    scope = resolution.scope_report(AMBIGUITY_PATHS)
+    assert scope["verdict"] == "block"
+    assert scope["state"] == "not_available"
+    assert scope["required_gaps"] == [AMBIGUITY_GAP]
+    assert not archive.called
+
+
+def test_passing_report_with_listed_ambiguity_consults_the_archived_transition(
+    monkeypatch, tmp_path
+) -> None:
+    """The passing-report shape reaches the archived branch the expected failure relies on."""
+    archive = archived_transition(monkeypatch)
+
+    resolution = resolve_report(
+        monkeypatch, ambiguity_report(verdict="pass"), root=tmp_path, paths=AMBIGUITY_PATHS
+    )
+    commitment, archive_authority = archive.return_value
+
+    assert archive.called
+    assert resolution.commitment == commitment
+    assert resolution.scope.archive_authority == archive_authority
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="open defect prewrite-archived-attribution-shadows-ambiguous-intent: an archived "
+    "transition replaces live ambiguity; the repair Change replaces this marker and the "
+    "companion characterization case",
+)
+def test_ambiguous_official_surface_is_not_replaced_by_an_archived_transition(
+    monkeypatch, tmp_path
+) -> None:
+    """Live ambiguity outranks the archived transition and the verdict matches its scope."""
+    root, head = archived_closeout_repository(tmp_path)
+    archived_transition(monkeypatch)
+
+    resolution = resolve_current_resolution(
+        root,
+        status={"role": "work_lane", "head": head, "changed_paths": []},
+        authority=authority(),
+        changed=False,
+        prewrite_paths=AMBIGUITY_PATHS,
+    )
+
+    assert resolution.verdict == "block"
+    assert resolution.commitment is None
+    assert resolution.required_gaps == (AMBIGUITY_GAP,)
+    assert resolution.next_action == "openspec list --json"
+    assert resolution.user_decision_required is True
+    scope = resolution.scope_report(AMBIGUITY_PATHS)
+    assert scope["verdict"] == resolution.verdict
+    assert scope["state"] == "not_available"
+    assert scope["required_gaps"] == [AMBIGUITY_GAP]
+
+
+def test_archived_closeout_repository_characterizes_the_open_defect(monkeypatch, tmp_path) -> None:
+    """The defect at both layers; the repair Change replaces this case with the marker."""
+    root, head = archived_closeout_repository(tmp_path)
+    archive = archived_transition(monkeypatch)
+    consumed = []
+
+    def capture(*args, **kwargs):
+        report = openspec_governance_report(*args, **kwargs)
+        consumed.append(report)
+        return report
+
+    monkeypatch.setattr(resolution_adapter, "openspec_governance_report", capture)
+    resolution = resolve_current_resolution(
+        root,
+        status={"role": "work_lane", "head": head, "changed_paths": []},
+        authority=authority(),
+        changed=False,
+        prewrite_paths=AMBIGUITY_PATHS,
+    )
+    (report,) = consumed
+    commitment, archive_authority = archive.return_value
+    names = report["commands"]["list"]["json"]["changes"]
+
+    assert report["verdict"] == "pass"
+    assert report["change"] == "keep-github-alone"
+    assert report["lifecycle"]["scope_binding"]["state"] == "post_archive_closeout"
+    assert sorted(row["name"] for row in names) == sorted(AMBIGUOUS_PEERS)
+    assert archive.called
+    assert resolution.verdict == "pass"
+    assert resolution.commitment == commitment
+    assert resolution.scope.archive_authority == archive_authority
+    assert resolution.required_gaps == ()
+    assert resolution.user_decision_required is False

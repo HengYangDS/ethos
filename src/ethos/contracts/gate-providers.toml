@@ -12,6 +12,7 @@
 "provider.docs-registry" = "ethos.application.docs_registry:docs_registry_report"
 "provider.external-links" = "ethos.adapters.gates.tool:external_links_report"
 "provider.generated-artifacts" = "ethos.adapters.gates.generated_artifacts:generated_artifact_gate_report"
+"provider.interpreter-source" = "ethos.adapters.gates.interpreter_source:interpreter_source_report"
 "provider.markdown-links" = "ethos.adapters.gates.tool:markdown_links_report"
 "provider.markdown-lint" = "ethos.adapters.gates.tool:markdown_lint_report"
 "provider.module-layout" = "ethos.adapters.gates.tool:module_layout_gate_report"

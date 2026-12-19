@@ -208,14 +208,50 @@ class Language(BaseModel):
     lexer: str = ""
     module_names: bool = False
     script: bool = False
+    # The language's own test convention, as file-name patterns, and the assertions that deny a
+    # value, each with one `{string}` where the denied literal stands.
+    tests: FrozenTuple[str] = ()
+    negations: FrozenTuple[str] = ()
 
     @model_validator(mode="after")
-    def require_named_lexer(self) -> Self:
-        """Name a lexer exactly when the language is measured by one."""
-        if (self.measure == "lexer") != bool(self.lexer):
-            message = "a lexer measure names its lexer, and only a lexer measure does"
+    def require_well_formed(self) -> Self:
+        """Name a lexer exactly when the language is measured by one; let each negation compile.
+
+        A negation holds one `{string}` for the denied literal, and only a language with a test
+        convention declares one.
+        """
+        lexer = (self.measure == "lexer") == bool(self.lexer)
+        negations = all(
+            self.tests and form.count("{string}") == 1 and negation_pattern(form) is not None
+            for form in self.negations
+        )
+        if not (lexer and negations):
+            message = f"language {self.id}: a lexer measure names its lexer, and each negation of"
+            message += " a language with tests holds one compiling {string}"
             raise ValueError(message)
         return self
+
+
+# One denied value: quoted literals joined by `+`, with Python's raw, byte and Unicode prefixes. An
+# f-string is left out, since its value is built at run time; so is a literal with an escape.
+STRING_LITERAL = (
+    r"""(?P<string>[rRbBuU]{0,2}(?:"[^"\n\\]*"|'[^'\n\\]*')"""
+    r"""(?:\s*\+\s*(?:"[^"\n\\]*"|'[^'\n\\]*'))*)"""
+)
+_LITERAL_PART = re.compile(r"""[rRbBuU]{0,2}(?:"([^"\n\\]*)"|'([^'\n\\]*)')""")
+
+
+def negation_pattern(form: str) -> re.Pattern[str] | None:
+    """Compile one declared negation, its `{string}` standing for the denied literal."""
+    try:
+        return re.compile(form.replace("{string}", STRING_LITERAL))
+    except re.error:
+        return None
+
+
+def literal_value(text: str) -> str:
+    """Return the value that a matched denied literal spells, its parts joined."""
+    return "".join(double or single for double, single in _LITERAL_PART.findall(text))
 
 
 class DesignOwner(BaseModel):

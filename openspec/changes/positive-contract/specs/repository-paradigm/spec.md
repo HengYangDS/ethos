@@ -33,6 +33,13 @@ report`
   in a decision record
 - **THEN** the paradigm reports the test's file as a positive-contract gap.
 
+#### Scenario: A denied value is spelled from joined literals
+
+- **WHEN** a test holds `assert not hasattr(module, "set_" + "mode")` and no other tracked file
+  outside the tests and the history holds `set_mode`
+- **THEN** the paradigm reports the test's file as a positive-contract gap, and its repair names
+  `set_mode`.
+
 #### Scenario: A Go test fails when output holds a retired word
 
 - **WHEN** `cmd/app/main_test.go` holds `if strings.Contains(out, "legacy mode") {` and no other

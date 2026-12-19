@@ -26,6 +26,7 @@ reporting = [
   "release-rehearsal",
   "package-docstring",
   "pipeline-proof",
+  "positive-contract",
   "retained-step-platform",
   "staged-openspec-tree",
 ]
@@ -295,6 +296,14 @@ id = "python"
 suffixes = [".py", ".pyi"]
 measure = "python-syntax"
 module_names = true
+# pytest's default test files; a negation is an assertion that a quoted value is absent.
+tests = ["test_*.py", "*_test.py"]
+negations = [
+  '\bassert\s+{string}\s+not\s+in\b',
+  '\bnot\s+hasattr\([^,\n]+,\s*{string}\s*\)',
+  '\bassertNotIn\(\s*{string}',
+  '\bassert\s+not\s+[^\n]*?/\s*{string}\s*\)?\.(?:exists|is_file|is_dir)\(\)',
+]
 
 [[language]]
 id = "go"
@@ -302,6 +311,12 @@ suffixes = [".go"]
 measure = "lexer"
 lexer = "go"
 module_names = true
+# `go test` files; a negation fails the test when a text holds a quoted value.
+tests = ["*_test.go"]
+negations = [
+  '(?<![!\w.])strings\.Contains\([^,\n]+,\s*{string}\s*\)\s*\{',
+  '\b(?:assert|require)\.NotContains\(\s*t\s*,[^,\n]+,\s*{string}',
+]
 
 [[language]]
 id = "rust"
@@ -315,6 +330,12 @@ id = "javascript"
 suffixes = [".js", ".mjs", ".cjs"]
 measure = "lexer"
 lexer = "javascript"
+# `node --test` file names and the `.spec` name of Jest and Vitest.
+tests = ["*.test.*", "*-test.*", "*_test.*", "test-*", "*.spec.*"]
+negations = [
+  '\.not\.(?:toContain|toHaveProperty|toMatch)\(\s*{string}',
+  '\bassert\.ok\(\s*!\s*[\w.\[\]()]+\.(?:includes|has)\(\s*{string}\s*\)',
+]
 
 [[language]]
 id = "jsx"

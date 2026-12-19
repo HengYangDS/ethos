@@ -71,7 +71,14 @@ def test_public_archive_requires_authored_purpose_before_new_capability_cas(monk
         [],
     )
     spec = (root / "openspec/specs/new-capability/spec.md").read_text(encoding="utf-8")
-    assert spec.startswith(f"# new-capability Specification\n\n{purpose}## Requirements\n")
+    assert spec == (
+        f"# new-capability Specification\n\n{purpose}## Requirements\n\n"
+        "### Requirement: Fixture change\n\n"
+        "The official OpenSpec Change SHALL remain the single intent carrier.\n\n"
+        "#### Scenario: Fixture change is selected\n\n"
+        "- **WHEN** the fixture lifecycle selects the change\n"
+        "- **THEN** its official artifacts are the single intent carrier\n"
+    )
 
 
 def test_public_archive_refuses_an_over_long_modified_requirement_before_any_effect(

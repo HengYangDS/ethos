@@ -277,9 +277,15 @@ def test_installed_observation_runs_shared_isolated_conformance(
     )
     assert environments
     assert all(value == environment for value in environments)
-    # The observation runs only the installed product's read commands.
-    ethos = [command[1] for command in executed if Path(command[0]).name == "ethos"]
-    assert ethos == ["--help", "--version", "status"]
+    # The observation runs only the installed product's read commands and its probes.
+    assert [(Path(command[0]).stem, command[1]) for command in executed] == [
+        ("ethos", "--help"),
+        ("ethos", "--version"),
+        ("ethos", "status"),
+        ("python", "-B"),
+        ("python", "-c"),
+        ("python", "-B"),
+    ]
     probe = executed[-1]
     assert Path(probe[0]).is_relative_to(smoke)
     assert Path(probe[0]).stem == "python"

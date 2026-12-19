@@ -22,13 +22,17 @@
 - [x] 1.4 Delete the known-defect entries whose repair ships here and name them (design decision 4).
       Done when no entry under `defects/` reads `state: "closed"`, every entry holds a non-empty
       `since`, and the entry names each deleted one with a count taken at the lane head.
-      `lane-write-identity-is-caller-supplied` is deleted at `1938a9e51`; 105 entries remain, none
-      reads `state: "closed"` and each holds a non-empty `since`.
+      `lane-write-identity-is-caller-supplied` is deleted at `1938a9e51` and
+      `lease-actor-mismatch-names-no-handoff` by the review repairs (finding 1); 104 entries
+      remain, none reads `state: "closed"` and each holds a non-empty `since`.
 
 ## 2. Acceptance
 
-- [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
+- [x] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
       has not seen the lane covers every changed path and each of its comments has a verdict.
+      Reviewed 2026-12-20 00:16 by an independent agent that had not seen the lane, read-only, over
+      `d7eb0d7ff..b0928317f`: five findings, verdicts in design.md "Review findings (2026-12-20)";
+      findings 1, 2, 3 and 5 are answered in the tree and finding 4 is answered in design.md.
 - [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
       reads a changed path. Done when none reports a finding on the committed head.
 - [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes

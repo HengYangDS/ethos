@@ -22,8 +22,8 @@ says.
   move into it.
 - `.ethos/release.toml` records `[release.upgrade_from]` as `ethos lane upgrade-from` derives it
   after the commit that moves `VERSION`.
-- Under `defects/`, the entry whose repair ships in this release is deleted and named in the
-  entry; the entries still open keep their `since`.
+- Under `defects/`, each entry whose repair ships in this release is deleted and named in the
+  CHANGELOG entry; the entries still open keep their `since`.
 - The frozen beta's due file moves to `0.2.0-beta.18` and the early prerelease's due file keeps the
   step list this release follows (D-185; D-169's precedent).
 
@@ -39,8 +39,8 @@ None. A release entry changes no requirement, so `.openspec.yaml` sets `skip_spe
 
 ## Impact
 
-`VERSION`, `CHANGELOG.md`, `.ethos/release.toml`, `defects/` and `docs/decisions/`. No gate row and
-no requirement.
+`VERSION`, `CHANGELOG.md`, `.ethos/release.toml`, `defects/` and
+`openspec/changes/beta-17-release/`. No gate row and no requirement.
 
 Out of scope: the lanes still open when the release is cut, and every Change landed after the
 release head. If any lands between the release head and the tag, the entry is read again against

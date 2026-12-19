@@ -101,6 +101,14 @@ def test_registry_has_one_security_owner_without_making_offline_tests_online() -
     """Online security guards delivery without changing the offline test plane."""
     declaration = repository_registry()
     registry = declaration.registry()
+    assert sorted(gate.id for gate in registry.values()) == [
+        *("architecture-projection", "asset-validation", "build", "ci-projection", "code-static"),
+        *("commit-ranges", "dependency-hygiene", "dependency-vulnerabilities", "external-links"),
+        *("format-selection", "generated-artifacts", "github-workflow-syntax", "import-boundaries"),
+        *("javascript-lint", "javascript-tests", "local-install-smoke", "module-layout"),
+        *("product-boundary", "python-types", "release-sbom", "repository-audit"),
+        *("repository-hygiene", "ruff", "secrets", "skills", "source-budget", "unit-architecture"),
+    ]
     assert {gate.id for gate in registry.values() if gate.network_policy == "required"} == {
         "dependency-vulnerabilities",
         "external-links",

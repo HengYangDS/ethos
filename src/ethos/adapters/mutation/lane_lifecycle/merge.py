@@ -370,7 +370,8 @@ def _preview(
     if prepared is not None:
         body = prepared.payload.body
         request = body["request"]
-        current = context.request("continue", message, runtime=str(request["runtime"]))
+        runtime = str(request["runtime"]) if "runtime" in request else None
+        current = context.request("continue", message, runtime=runtime)
         refuse_stale_request(differing_fields(request, current))
         head, token, selected = (
             str(body["observation"]["head"]),

@@ -20,7 +20,7 @@ verdict, so it is a reporting fix that the 0.2.0 freeze admits (DR-0029, DR-0035
 - One comparison owns this: the merge effect returns the differing fields, and every site that
   refused the bare code refuses through it.
 - A recorded request that holds no runtime is compared field by field like any other, where the
-  replay check read its runtime unconditionally and failed on the missing key.
+  replay and the preview read its runtime unconditionally and ended in a traceback.
 
 ## Capabilities
 

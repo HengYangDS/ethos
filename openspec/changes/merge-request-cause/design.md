@@ -22,7 +22,8 @@ Each comparison returns one boolean, so the refusal cannot say what differed.
 
 **Non-Goals:**
 
-- No change to when a request is refused, and no new gap code.
+- No change to when a request is refused, and no new gap code. The one changed outcome is the
+  traceback above, which becomes the refusal it stood for.
 - The other merge refusals (`merge_state_stale`, `merge_runtime_changed`,
   `merge_candidate_changed`) already name their cause by their code; they stay as they are.
 
@@ -39,10 +40,14 @@ Each comparison returns one boolean, so the refusal cannot say what differed.
 - **`differing_fields` lives in the merge effect.** The effect owns the recorded request's shape,
   and the lifecycle module already imports from it. `refuse_stale_request` raises nothing when no
   field differs, so each site calls it unconditionally.
-- **The replay reads a recorded runtime only when it is there.** The old check read
-  `request["runtime"]` unconditionally; a record without that key raised `KeyError`, which the
-  lifecycle module reports as a merge failure rather than a stale request. The field comparison
-  covers the missing key.
+- **A field present on one side only differs.** `differing_fields` compares presence as well as
+  value, so its list is empty exactly when the old `request == current` held; a recorded `None` and
+  a missing key are not taken as equal.
+- **A recorded runtime is read only when it is there.** The old replay and preview read
+  `request["runtime"]` unconditionally. A record without that key, which only a merge recorded
+  before requests were kept can be, raised `KeyError`; `merge_work_lane` catches only `OSError`,
+  `ValueError` and `Timeout`, so the command ended in a traceback. It now refuses
+  `merge_request_stale:runtime`, which keeps the outcome a refusal and gives it its reason.
 
 ## Risks / Trade-offs
 

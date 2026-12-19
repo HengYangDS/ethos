@@ -5,6 +5,8 @@
 - [x] 1.1 State the positive-contract principle in one paragraph of the product design contract's
       Construction And Evolution Discipline; the guidance that `ethos status` reports lists that
       document unchanged.
+- [ ] 1.2 Name in the guidance's status step where reported gaps and their repairs are read; the
+      guidance names `data.paradigm.reported_gaps` and `ethos lane repair-paradigm`.
 
 ## 2. Obligation
 

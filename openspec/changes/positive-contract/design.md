@@ -85,6 +85,14 @@ One paragraph in Construction And Evolution Discipline. The guidance routes "Bui
 capability" to `product-meaning`, so an agent in any governed repository reads it before it writes.
 The obligation's repair text cites it rather than restating it.
 
+### The guidance names where a reported gap and its repair are read
+
+Status lists a reporting obligation's gaps in `data.paradigm.reported_gaps`, and only by identifier;
+`ethos lane repair-paradigm` previews each gap with its repair, the line and the denied value
+included. The guidance's status step read only the required gaps, so an agent never met a reported
+one. One sentence in that step names both, and so serves every reporting obligation, not this one
+alone.
+
 ### ETHOS restates its own tests
 
 Each test the obligation reports in ETHOS is restated: an existing positive contract that already

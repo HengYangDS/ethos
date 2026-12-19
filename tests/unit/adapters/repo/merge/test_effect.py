@@ -74,14 +74,14 @@ def _prepare(root: Path, mode: str):
     return before
 
 
-def _recover(root: Path, before, mode: str, *, matches: bool = True):
+def _recover(root: Path, before, mode: str, *, differing: tuple[str, ...] = ()):
     """Exercise result recognition independently of outer authority admission."""
     return effect.recognized_merge(
         root,
         before.digest,
         mode,
         recheck=lambda: None,
-        request_matches=lambda _before, _request: matches,
+        request_difference=lambda _before, _request: differing,
     )
 
 
@@ -105,9 +105,17 @@ def test_recovery_rejects_a_different_request_even_with_matching_lookup(tmp_path
         result = _recover(root, before, "abort")
         assert result["state"] == "merge_aborted"
     current = observe_merge(root)
-    with pytest.raises(ValueError, match="merge_request_stale"):
-        _recover(root, before, "abort", matches=False)
+    with pytest.raises(ValueError, match=r"\Amerge_request_stale:runtime,subject\Z"):
+        _recover(root, before, "abort", differing=("subject", "runtime", "subject"))
     assert observe_merge(root) == current
+
+
+def test_the_differing_fields_are_the_keys_whose_values_differ():
+    """A key present on one side only differs; equal values do not, whatever their order."""
+    recorded = {"mode": "continue", "runtime": "a", "subject": "chore: one", "lease": {"g": 1}}
+    current = {"subject": "chore: two", "lease": {"g": 1}, "mode": "continue"}
+    assert effect.differing_fields(recorded, current) == ("runtime", "subject")
+    assert effect.differing_fields(recorded, dict(recorded)) == ()
 
 
 def test_competing_preparations_do_not_select_an_arbitrary_recovery(tmp_path: Path):

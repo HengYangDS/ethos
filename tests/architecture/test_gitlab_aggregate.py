@@ -23,6 +23,15 @@ MR_MERGED_RESULTS = (
     MR + " && $CI_MERGE_REQUEST_SOURCE_BRANCH_SHA && $CI_MERGE_REQUEST_TARGET_BRANCH_SHA"
 )
 MR_DIFF_BASE = MR + " && $CI_MERGE_REQUEST_DIFF_BASE_SHA"
+INFRASTRUCTURE_FAILURES = [
+    "runner_system_failure",
+    "stuck_pending_with_matching_runners",
+    "stuck_pending_no_matching_runners",
+    "no_updates_running",
+    "no_updates_canceling",
+    "api_failure",
+    "scheduler_failure",
+]
 
 
 def _runs(rules: list[dict[str, Any]], event: str) -> bool:
@@ -83,3 +92,8 @@ def test_a_rule_list_that_matches_nothing_keeps_the_job_out() -> None:
     assert _runs([SCHEDULE], "schedule") is True
     assert _runs([SCHEDULE], "merge request") is False
     assert _runs([SCHEDULE], "push to a branch other than main") is False
+
+
+def test_a_job_retries_only_on_infrastructure_failures(gitlab) -> None:
+    """A job's own timeout or failure is a result; only the runner's and GitLab's failures retry."""
+    assert gitlab["default"]["retry"] == {"max": 2, "when": INFRASTRUCTURE_FAILURES}

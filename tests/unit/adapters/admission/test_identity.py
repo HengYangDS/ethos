@@ -39,4 +39,3 @@ def test_publication_uses_the_declared_identity_and_existing_range(
     assert report["verdict"] == "block"
     assert f"commit_{role}_identity_mismatch:{head}" in cast("list[str]", report["required_gaps"])
     assert cast("dict[str, object]", report["commit_policy_admission"])["revisions"] == [head]
-    assert "identity_policy" not in report

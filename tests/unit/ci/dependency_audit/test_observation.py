@@ -101,8 +101,12 @@ def test_registry_has_one_security_owner_without_making_offline_tests_online() -
     """Online security guards delivery without changing the offline test plane."""
     declaration = repository_registry()
     registry = declaration.registry()
-    assert "python-vulnerabilities" not in registry
-    assert "dependency-vulnerabilities" in registry
+    assert {gate.id for gate in registry.values() if gate.network_policy == "required"} == {
+        "dependency-vulnerabilities",
+        "external-links",
+        "release-sbom",
+        "secrets",
+    }
     assert "dependency-vulnerabilities" in {gate.id for gate in declaration.proof_gates(full=True)}
     for selected in ((), ("unit-architecture",)):
         assert "dependency-vulnerabilities" not in {

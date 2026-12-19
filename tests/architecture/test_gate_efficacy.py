@@ -1,6 +1,7 @@
 """The credited ledger of gate efficacy: each credited (gate, role) has a passing marked test."""
 
 import os
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
@@ -100,9 +101,11 @@ def test_a_marked_test_cannot_skip_and_names_a_registered_gate(tmp_path: Path) -
     )
 
     # The skip and the xfail fail; the unknown gate errors at setup; the proving test passes.
-    assert "2 failed, 1 passed" in completed.stdout, completed.stdout + completed.stderr
-    assert "1 error" in completed.stdout
-    assert "PytestUnknownMarkWarning" not in completed.stdout
+    # The summary is exact: a registered mark draws no warning, which would add "1 warning".
+    summary = completed.stdout.splitlines()[-1]
+    assert re.fullmatch(r"2 failed, 1 passed, 1 error in [\d.]+s", summary), (
+        completed.stdout + completed.stderr
+    )
     properties = {
         (case.get("name"), prop.get("value"))
         for case in ElementTree.parse(report).getroot().iter("testcase")

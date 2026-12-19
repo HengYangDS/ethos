@@ -62,9 +62,16 @@ def test_an_interrupted_exit_resumes_to_an_applied_exit(
 
     assert resumed.state == "applied", resumed.to_json()
     assert config_values(repo, ACTIVATION_KEYS, scope="local") == before
-    assert not (runtime / "CURRENT").exists()
-    assert not (runtime / "ROLLBACK").exists()
-    assert not (common / "ethos/hooks-preimage.json").exists()
+    # An applied exit leaves no runtime selection and keeps only its receipt beside the store.
+    assert list(runtime.iterdir()) == []
+    assert sorted(path.name for path in (common / "ethos").iterdir()) == [
+        "exit-receipt.json",
+        "hooks",
+        "packages",
+        "runtime",
+        "runtime-selection.lock",
+        "state.sqlite",
+    ]
     receipt = json.loads((common / "ethos/exit-receipt.json").read_text(encoding="utf-8"))
     assert receipt["state"] == "applied"
 

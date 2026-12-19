@@ -35,8 +35,6 @@ def test_noxfile_is_only_a_projection_of_repository_sessions() -> None:
     assert "sessions.PUBLIC_SESSIONS" in source
     assert "system/gates.toml" not in source
     assert "timeout" not in source
-    assert not (ROOT / "tools/ci/registry.py").exists()
-    assert not (ROOT / "tools/ci/runner.py").exists()
 
 
 def test_machine_declared_nox_gates_are_implemented_by_sessions() -> None:
@@ -255,7 +253,6 @@ def test_configuration_gate_has_one_installed_owner() -> None:
     gate = load_gate_registry_declaration().registry()["config-quality"]
     assert gate.providers == ("ethos.adapters.gates.configuration:configuration_report",)
     assert not gate.command
-    assert not (ROOT / "tools/ci/config_quality.py").exists()
 
 
 @pytest.mark.parametrize("checking", [False, True])

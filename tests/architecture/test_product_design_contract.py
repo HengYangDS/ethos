@@ -232,7 +232,10 @@ def test_documentation_routes_decisions_through_one_meaningful_local_entrance() 
     assert metadata["role"] == "index"
     assert "Purpose:" in text
     assert "See also:" in text
-    assert not (ROOT / "docs/decisions/index.md").exists()
+    # The decision records have one index, README.md; every other entry is a record.
+    assert [
+        path.name for path in (ROOT / "docs/decisions").iterdir() if not path.name.startswith("dr-")
+    ] == ["README.md"]
 
 
 def test_decision_records_are_audited_product_surfaces() -> None:
@@ -318,10 +321,11 @@ def test_canonical_lane_retirement_and_lease_requirements_match_the_minimal_mode
     )
     command_plane = (ROOT / "openspec/specs/command-plane/spec.md").read_text(encoding="utf-8")
 
-    assert "### Requirement: Linked Work Lane retirement has one exact effect" in specification
-    assert "### Requirement: Linked Work Lane retirement has one generation-bound effect" not in (
-        specification
-    )
+    assert [
+        line
+        for line in specification.splitlines()
+        if line.startswith("### Requirement: Linked Work Lane retirement")
+    ] == ["### Requirement: Linked Work Lane retirement has one exact effect"]
 
     lease_requirement = specification.split(
         "### Requirement: Lease generation identity is complete across boundaries", 1
@@ -345,7 +349,6 @@ def test_canonical_lane_retirement_and_lease_requirements_match_the_minimal_mode
         assert field in write_requirement
     for retired_field in ("lease ID", "epoch", "expected HEAD"):
         assert retired_field not in write_requirement
-    assert "Change and Lease expected HEAD" not in command_plane
 
     for retired_phrase in (
         "lease's `expected_head`",

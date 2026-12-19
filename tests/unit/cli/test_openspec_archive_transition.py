@@ -58,13 +58,11 @@ def test_public_archive_requires_authored_purpose_before_new_capability_cas(monk
     assert lifecycle.head == before
     assert lifecycle.active.is_dir()
     assert not git(root, "status", "--short")
-    new_delta.write_text(
-        "## Purpose\n\n"
-        "This new capability documents how authored OpenSpec intent remains understandable "
-        "and verifiable throughout the governed repository lifecycle.\n\n"
-        + new_delta.read_text(encoding="utf-8"),
-        encoding="utf-8",
+    purpose = (
+        "## Purpose\n\nThis new capability documents how authored OpenSpec intent remains "
+        "understandable and verifiable throughout the governed repository lifecycle.\n\n"
     )
+    new_delta.write_text(purpose + new_delta.read_text(encoding="utf-8"), encoding="utf-8")
     commit_fixture(root, "test: author new capability purpose")
     archived = lifecycle.apply_archive()
     assert (archived["state"], archived["effect_state"], archived["required_gaps"]) == (
@@ -72,7 +70,8 @@ def test_public_archive_requires_authored_purpose_before_new_capability_cas(monk
         "committed",
         [],
     )
-    assert "TBD" not in (root / "openspec/specs/new-capability/spec.md").read_text(encoding="utf-8")
+    spec = (root / "openspec/specs/new-capability/spec.md").read_text(encoding="utf-8")
+    assert spec.startswith(f"# new-capability Specification\n\n{purpose}## Requirements\n")
 
 
 def test_public_archive_refuses_an_over_long_modified_requirement_before_any_effect(

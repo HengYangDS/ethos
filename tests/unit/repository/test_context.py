@@ -1,6 +1,7 @@
 """Installed agent guidance is a projection of the selected product."""
 
 import hashlib
+import re
 import shutil
 import tomllib
 from pathlib import Path
@@ -30,7 +31,8 @@ def test_repository_context_exposes_portable_installed_guidance(tmp_path: Path) 
     assert "ethos status" in content
     assert "next_action" in content
     assert "uv run" not in content
-    assert "/Users/" not in content
+    # The guidance travels with the package, so it names no absolute path of any host.
+    assert re.findall(r"(?<![\w.:/\])])/[A-Za-z][\w.-]*/", content) == []
     sources = guidance["sources"]
     assert {source["role"] for source in sources} == {
         "product-meaning",

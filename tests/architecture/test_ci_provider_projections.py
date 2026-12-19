@@ -73,7 +73,8 @@ def test_dual_forge_projections_share_native_compilation(github, gitlab) -> None
     # A build check reads every stage, so the smoke stage's named context must resolve too.
     check = next(command for command in supply if " --check " in command)
     assert "--build-context workspace=." in check
-    assert "UV_OFFLINE=true" not in str(github["jobs"]["supply-image"])
+    # The image job runs Docker alone, so no tool in it reads an offline setting.
+    assert {command.split()[0] for command in supply if command} == {"docker"}
     assert sum("actions/checkout@" in step.get("uses", "") for step in steps) == 1
     assert not any(
         " -m nox -s build" in command or " -m nox -s supply_chain" in command
@@ -210,7 +211,7 @@ def test_provider_commands_use_shared_owners_without_activating_mutation(provide
     entry = next(item for item in projection_entries() if item["provider"] == provider)
     text = (ROOT / entry["projection"]).read_text()
     assert "uv run --frozen --offline --no-sync python -m nox -s hosted_verification" in text
-    assert "tools/ci/scripts/configure-git-checkout.sh" not in text
+    assert re.findall(r"[\w./-]+\.sh\b", text) == []
     assert "ethos hook install" not in text
     assert "\n    - openspec validate" not in text
     if provider == "gitlab":
@@ -233,7 +234,6 @@ def test_provider_commands_use_shared_owners_without_activating_mutation(provide
         )
         assert gitlab["ethos:verify"]["image"] == gitlab["ethos:npm"]["image"]
         assert "build/artifacts/python/" not in gitlab["ethos:verify"]["artifacts"]["paths"]
-        assert "stuck_or_timeout_failure" not in gitlab["default"]["retry"]["when"]
 
 
 def test_hosted_pipeline_does_not_launch_nonexecuted_provider_observation(github, gitlab) -> None:

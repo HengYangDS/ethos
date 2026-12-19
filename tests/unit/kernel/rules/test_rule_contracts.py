@@ -105,8 +105,15 @@ def test_rule_conflict_reaches_selection_without_partial_policy(
 
 def test_compiled_rule_projection_omits_unconsumed_digests(tmp_path: Path) -> None:
     compiled = compile_rules(tmp_path)
-    assert "rule_set_digest" not in compiled
-    assert "compiled_policy_digest" not in compiled
+    assert sorted(compiled) == [
+        "compile_gaps",
+        "coverage_tier",
+        "gate_definitions",
+        "profile_stack",
+        "rules",
+        "schema_version",
+        "source_refs",
+    ]
 
 
 def test_compile_rules_rejects_retired_rule_keys_without_normalization(tmp_path: Path) -> None:

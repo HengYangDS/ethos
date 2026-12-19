@@ -174,7 +174,7 @@ def test_supply_mismatch_names_the_stale_input(tmp_path: Path) -> None:
     assert "supply-input: FAILED" in failed.stdout + failed.stderr
 
 
-def test_linux_supply_image_bakes_native_tools_and_smokes_offline(tmp_path, monkeypatch) -> None:
+def test_linux_supply_image_bakes_native_tools_and_smokes_offline(tmp_path: Path) -> None:
     """The immutable image, not a cold GitLab job, supplies every native gate tool."""
     dockerfile = (ROOT / ".config/ci/supply/Dockerfile").read_text(encoding="utf-8")
     context_rules = set(
@@ -226,7 +226,6 @@ def test_linux_supply_image_bakes_native_tools_and_smokes_offline(tmp_path, monk
             shutil.copytree(ROOT / relative, target)
         else:
             target.write_bytes((ROOT / relative).read_bytes())
-    monkeypatch.setenv("ETHOS_CI_PERSISTENT_TOOL_CACHE_DIR", str(tmp_path / "ambient-cache"))
     environment = {
         "PYTHONPATH": str(tmp_path / "src"),
         "ETHOS_CI_TOOL_CACHE_DIR": str(tmp_path / "tool-cache"),
@@ -257,6 +256,28 @@ def test_linux_supply_image_bakes_native_tools_and_smokes_offline(tmp_path, monk
     )
     assert selected.returncode == 0, selected.stderr
     assert selected.stdout.strip() == str(tmp_path / "tool-cache")
+    # An explicit persistent cache takes precedence over the per-run cache when both are given.
+    retained = run_command(
+        tmp_path,
+        (
+            sys.executable,
+            "-B",
+            "-c",
+            (
+                "from pathlib import Path\n"
+                "from ethos.adapters.toolchain.mise import native_tool_cache\n"
+                "print(native_tool_cache(Path.cwd()))\n"
+            ),
+        ),
+        env={
+            **environment,
+            "ETHOS_CI_PERSISTENT_TOOL_CACHE_DIR": str(tmp_path / "persistent-cache"),
+        },
+        inherit_environment=False,
+        timeout=seconds("tool"),
+    )
+    assert retained.returncode == 0, retained.stderr
+    assert retained.stdout.strip() == str(tmp_path / "persistent-cache")
     smoke = dockerfile.split("FROM supply AS smoke\n", 1)[1].replace("\\\n", " ")
     assert "RUN --network=none" in smoke
     assert "python -B -m tools.ci.toolchain.native --root . --mise vale gitleaks scc syft" in smoke

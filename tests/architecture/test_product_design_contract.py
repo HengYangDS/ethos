@@ -233,6 +233,8 @@ def test_documentation_routes_decisions_through_one_meaningful_local_entrance() 
     assert "Purpose:" in text
     assert "See also:" in text
     # The decision records have one index, README.md; every other authored entry is a record.
+    # Ignored and untracked host artifacts are outside the repository's authored content, so the
+    # authored set is what Git reports: tracked files and new files not yet ignored.
     authored = subprocess.check_output(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "docs/decisions"],
         cwd=ROOT,

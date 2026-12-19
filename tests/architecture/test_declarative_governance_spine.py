@@ -1,6 +1,7 @@
 """Runtime proof that declarative gate providers compile to one execution path."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -32,7 +33,41 @@ def test_proof_floor_is_the_declared_gate_set_and_docs_have_no_evidence_root() -
         "reference",
         "research",
     }
-    assert not (ROOT / "evidence").exists()
+    tracked = subprocess.check_output(
+        ["git", "ls-tree", "--name-only", "HEAD"], cwd=ROOT, text=True
+    )
+    assert set(tracked.splitlines()) == {
+        ".agents",
+        ".config",
+        ".editorconfig",
+        ".ethos",
+        ".gitattributes",
+        ".github",
+        ".gitignore",
+        ".gitlab",
+        ".gitlab-ci.yml",
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "VERSION",
+        "assets",
+        "defects",
+        "docs",
+        "noxfile.py",
+        "openspec",
+        "package-lock.json",
+        "package.json",
+        "pyproject.toml",
+        "rules",
+        "src",
+        "system",
+        "tests",
+        "tools",
+        "uv.lock",
+    }
 
 
 @pytest.mark.parametrize(

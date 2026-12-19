@@ -55,6 +55,27 @@ def _gaps(root: Path, files: dict[str, str]) -> dict[str, str]:
         ),
         ({"cmd/app/main_test.go": 'assert.NotContains(tt, out, "legacy mode")\n'}, "legacy mode"),
         ({"tests/test_m.py": 'assert "mode" not in names\n', "tests/helpers.py": "mode\n"}, None),
+        (
+            {
+                "tests/test_cli.py": 'assert "--offline" not in command\n',
+                "src/app/run.py": 'COMMAND = ("uv", "run", "--offline-mode")\n',
+            },
+            "--offline",
+        ),
+        (
+            {
+                "tests/test_cfg.py": 'assert "old.flag" not in settings\n',
+                "src/app/cfg.py": 'OLD = "old.flag.v2"\n',
+            },
+            "old.flag",
+        ),
+        (
+            {
+                "tests/test_paths.py": 'assert "tools/old.py" not in files\n',
+                "src/app/paths.py": 'BACKUP = "tools/old.py.bak"\n',
+            },
+            "tools/old.py",
+        ),
         ({"tests/run.test.mjs": 'assert.ok(!text.includes("gitlab"));\n'}, "gitlab"),
         ({"tests/test_m.py": 'assert f"{x}-old" not in names\n'}, None),
     ],
@@ -71,6 +92,9 @@ def _gaps(root: Path, files: dict[str, str]) -> dict[str, str]:
         "invalid-profile",
         "go-table",
         "helper-module",
+        "longer-flag",
+        "longer-dotted",
+        "longer-path",
         "javascript",
         "f-string",
     ],

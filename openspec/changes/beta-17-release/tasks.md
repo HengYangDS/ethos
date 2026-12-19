@@ -33,13 +33,14 @@
       reads a changed path. Done when none reports a finding on the committed head.
 - [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
       every gate it runs on the committed head.
-- [ ] 2.4 Write the step list of the release after this one with each step this release taught.
+- [x] 2.4 Write the step list of the release after this one with each step this release taught.
       Done when `due/beta-18-release.md` carries the frozen beta's header (moved from
       `due/beta-17-release.md`, D-185) and the steps this release taught, and `due/beta-17-release.md`
       is the early prerelease file. The files sit in the ETHOS checkout at
       `build/runtime/work/hardening/lane/due/`, under the ignored `build/` tree, as every `due/`
       file does; they are on the host and not in a commit, and no reader can check this task from
-      the repository.
+      the repository. Written 2026-12-19 23:58-00:00: `beta-18-release.md` holds the moved frozen
+      header and steps 52-55; `beta-17-release.md` is the early prerelease file with steps 40-51.
 - [ ] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,

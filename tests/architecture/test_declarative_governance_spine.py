@@ -25,8 +25,10 @@ def test_proof_floor_is_the_declared_gate_set_and_docs_have_no_evidence_root() -
         *("repository-hygiene", "ruff", "schemas", "secrets", "skills", "source-budget"),
         *("source-format", "unit-architecture"),
     ]
-    roots = {path.name for path in (ROOT / "docs").iterdir() if path.is_dir()}
-    assert roots == {"_meta", "architecture", "decisions", "governance", "guides", "plans"} | {
+    entries = {path.name for path in (ROOT / "docs").iterdir()}
+    assert entries == {"README.md", "_meta", "architecture", "decisions", "governance"} | {
+        "guides",
+        "plans",
         "reference",
         "research",
     }

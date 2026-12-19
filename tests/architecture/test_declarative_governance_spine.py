@@ -1,6 +1,7 @@
 """Runtime proof that declarative gate providers compile to one execution path."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -32,7 +33,12 @@ def test_proof_floor_is_the_declared_gate_set_and_docs_have_no_evidence_root() -
         "reference",
         "research",
     }
-    local_only = {".git", ".venv", "build", "node_modules"}
+    ignored = subprocess.check_output(
+        ["git", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory"],
+        cwd=ROOT,
+        text=True,
+    ).splitlines()
+    local_only = {".git"} | {line.split("/")[0] for line in ignored}
     assert {path.name for path in ROOT.iterdir()} - local_only == {
         ".agents",
         ".config",

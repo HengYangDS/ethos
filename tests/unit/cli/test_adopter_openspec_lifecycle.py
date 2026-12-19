@@ -54,7 +54,6 @@ from ethos.adapters.openspec.lifecycle.intent import compile_intent_context
 from ethos.adapters.openspec.profile import active_change_progress_report
 from ethos.adapters.openspec.selection import resolve_change_selection
 from ethos.adapters.repo.runtime.materialization.input_resolution import resolve_node_runtime
-from ethos.contracts.branch.roles import load_branch_role_policy
 from tests.support.governed_repository import initialize_adopted_fixture
 from tests.support.semantic import commitment_fixture
 
@@ -261,12 +260,8 @@ def test_adopter_unknown_git_claim_matrix(monkeypatch, tmp_path, state):
     failed = type("P", (), {"returncode": 128, "stdout": "", "stderr": "fatal"})()
     monkeypatch.setattr(observation, "run_git", lambda *_a, **_k: failed)
     if state == "protected":
-        policy = load_branch_role_policy(repo)
-        branches = [
-            branch
-            for branch in (policy.release_branch, policy.accepted_branch, policy.candidate_branch)
-            if branch and branch != "work/change"
-        ]
+        # The paradigm fixes the governed branch names; work/change is the current branch.
+        branches = ["main", "dev", "candidate/dev"]
         assert observation.governed_branch_intent_report(repo, current_branch="work/change") == {
             "verdict": "unknown",
             "records": [],

@@ -35,33 +35,73 @@ def positive_contract_gaps(
     paradigm: RepositoryParadigm, root: Path, authored: frozenset[str], tracked: frozenset[str]
 ) -> Iterator[ParadigmGap]:
     """Report each authored test file whose negated assertion names a value held only in history."""
-    tests = {path: language for path in tracked if (language := _test_language(paradigm, path))}
-    denials = {
+    tests = _test_files(paradigm, tracked)
+    denials = _file_denials(root, tracked, tests, authored)
+    # A denied value is retired unless a product file, read one at a time, still holds it.
+    pending = _still_held(denials, paradigm, root, tests, tracked)
+    for path, found in denials.items():
+        retired = [(line, value) for line, value in found if value in pending]
+        if retired:
+            yield _gap(path, retired)
+
+
+def _test_files(paradigm: RepositoryParadigm, tracked: frozenset[str]) -> dict[str, Language]:
+    """Return each tracked test file with the language whose test convention names it."""
+    files: dict[str, Language] = {}
+    for path in tracked:
+        language = _test_language(paradigm, path)
+        if language is not None:
+            files[path] = language
+    return files
+
+
+def _file_denials(
+    root: Path, tracked: frozenset[str], tests: dict[str, Language], authored: frozenset[str]
+) -> dict[str, list[tuple[int, str]]]:
+    """Return each authored test file's denied values, the lines that deny them excluded."""
+    return {
         path: _denials(tests[path], tracked_text(root, path, tracked) or "")
         for path in sorted(set(tests) & authored)
     }
-    # A denied value is retired unless a product file, read one at a time, still holds it.
+
+
+def _still_held(
+    denials: dict[str, list[tuple[int, str]]],
+    paradigm: RepositoryParadigm,
+    root: Path,
+    tests: dict[str, Language],
+    tracked: frozenset[str],
+) -> set[str]:
+    """Return each denied value that no read product file still mentions."""
     pending = {value for found in denials.values() for _, value in found}
-    if pending and (history := _history(paradigm, root)) is not None:
+    history = _history(paradigm, root)
+    if pending and history is not None:
         for other in sorted(tracked):
             if not pending:
                 break
             if other in tests or history(other):
                 continue
-            text = tracked_text(root, other, tracked)
-            if text:
-                pending -= {value for value in pending if _mentions(value, text)}
-    for path, found in denials.items():
-        retired = [(line, value) for line, value in found if value in pending]
-        if retired:
-            named = "; ".join(f"line {line} denies {value!r}" for line, value in retired)
-            yield ParadigmGap(
-                POSITIVE_CONTRACT,
-                path,
-                f"restate {path} as positive contracts ({named}): assert the complete accepted set "
-                "by equality, or declare a refused input where the product reads it and assert "
-                "over that set (product design contract, Construction And Evolution Discipline)",
-            )
+            pending = _without_mentions(pending, tracked_text(root, other, tracked))
+    return pending
+
+
+def _without_mentions(pending: set[str], text: str | None) -> set[str]:
+    """Drop the values text mentions as whole tokens."""
+    if not text:
+        return pending
+    return pending - {value for value in pending if _mentions(value, text)}
+
+
+def _gap(path: str, retired: list[tuple[int, str]]) -> ParadigmGap:
+    """State how to restate one test file's retired denials as positive contracts."""
+    named = "; ".join(f"line {line} denies {value!r}" for line, value in retired)
+    return ParadigmGap(
+        POSITIVE_CONTRACT,
+        path,
+        f"restate {path} as positive contracts ({named}): assert the complete accepted set "
+        "by equality, or declare a refused input where the product reads it and assert "
+        "over that set (product design contract, Construction And Evolution Discipline)",
+    )
 
 
 def _test_language(paradigm: RepositoryParadigm, path: str) -> Language | None:

@@ -68,9 +68,9 @@ Each code language row of the paradigm declares its test-file patterns and its n
 regular expression whose `{string}` placeholder stands for one quoted literal or a concatenation of
 literals, which the module joins into the value. Measured forms only: Python `assert <value> not
 in`, `assert not hasattr(<object>, <value>)`, `assertNotIn(<value>` and an absent path built with
-`/ <value>`; JavaScript `.not.toContain(<value>` and its siblings and `assert.ok(!<expression>.includes(<value>))`;
-Go `if strings.Contains(<text>, <value>) {` and `NotContains(t, <text>, <value>`. A form for
-another language or carrier is one more declared row.
+`/ <value>`; JavaScript `.not.toContain(<value>` and its siblings and
+`assert.ok(!<expression>.includes(<value>))`; Go `if strings.Contains(<text>, <value>) {` and
+`NotContains(t, <text>, <value>`. A form for another language or carrier is one more declared row.
 
 ### One gap per test file
 

@@ -14,6 +14,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- A merge request refused as stale names what differs from the recorded request, for example
+  `merge_request_stale:subject` when only `--subject` changed, and a replay names `head` or `state`
+  when those differ; the refusal itself is unchanged.
 - A history repair validates a replacement object that is already an ancestor of `old`, such as a
   corrected object shared with an earlier repair's lineage: validation reads that object on demand
   instead of refusing it as `history_repair_unselected_object_changed`.

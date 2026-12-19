@@ -38,6 +38,7 @@ from ethos.contracts.value import mutable_json
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Iterable
     from pathlib import Path
 
 
@@ -133,13 +134,28 @@ def _prepared_plan(
     return plan
 
 
+def differing_fields(
+    recorded: Mapping[str, object], current: Mapping[str, object]
+) -> tuple[str, ...]:
+    """Name, sorted, each field whose value differs between a recorded and a current request."""
+    return tuple(
+        key for key in sorted({*recorded, *current}) if recorded.get(key) != current.get(key)
+    )
+
+
+def refuse_stale_request(fields: Iterable[str]) -> None:
+    """Refuse a request that differs from the recorded one, naming every field that differs."""
+    if differing := sorted(set(fields)):
+        refuse(f"merge_request_stale:{','.join(differing)}")
+
+
 def recognized_merge(
     root: Path,
     state: str,
     mode: str,
     *,
     recheck: Callable[[], None],
-    request_matches: Callable[[dict[str, object], dict[str, object]], bool],
+    request_difference: Callable[[dict[str, object], dict[str, object]], Iterable[str]],
 ) -> dict[str, object] | None:
     """Recognize exact prior results, never interpret historical evidence as authority."""
     subject = _subject(root, state, mode)
@@ -150,10 +166,8 @@ def recognized_merge(
         body = attestation.payload.body
         if body.get("input", {}).get("subject") == subject:
             before = cast("dict[str, object]", mutable_json(body["input"]["observation"]))
-            if not request_matches(
-                before, cast("dict[str, object]", mutable_json(body["input"].get("request", {})))
-            ):
-                refuse("merge_request_stale")
+            request = cast("dict[str, object]", mutable_json(body["input"].get("request", {})))
+            refuse_stale_request(request_difference(before, request))
             output = cast("dict[str, object]", mutable_json(body.get("output", {})))
             if output.get("observation") != observe_merge(root).projection():
                 refuse("merge_result_stale")
@@ -173,8 +187,9 @@ def recognized_merge(
     request = body.get("request", {})
     if mode == "continue" and not isinstance(body.get("request"), Mapping):
         refuse("merge_outcome_unknown")
-    if not request_matches(before, cast("dict[str, object]", mutable_json(request))):
-        refuse("merge_request_stale")
+    refuse_stale_request(
+        request_difference(before, cast("dict[str, object]", mutable_json(request)))
+    )
     recheck()
     return _recover_prepared(root, prepared[0], mode, state, recheck)
 

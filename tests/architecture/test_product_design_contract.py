@@ -232,10 +232,15 @@ def test_documentation_routes_decisions_through_one_meaningful_local_entrance() 
     assert metadata["role"] == "index"
     assert "Purpose:" in text
     assert "See also:" in text
-    # The decision records have one index, README.md; every other entry is a record.
-    assert [
-        path.name for path in (ROOT / "docs/decisions").iterdir() if not path.name.startswith("dr-")
-    ] == ["README.md"]
+    # The decision records have one index, README.md; every other authored entry is a record.
+    authored = subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "docs/decisions"],
+        cwd=ROOT,
+        text=True,
+    ).splitlines()
+    assert [path for path in authored if not Path(path).name.startswith("dr-")] == [
+        "docs/decisions/README.md"
+    ]
 
 
 def test_decision_records_are_audited_product_surfaces() -> None:

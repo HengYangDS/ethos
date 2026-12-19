@@ -99,6 +99,10 @@ Each test the obligation reports in ETHOS is restated: an existing positive cont
 covers the retired value lets the denial go; otherwise the test asserts the complete set. ETHOS's
 report then names no `positive-contract` gap.
 
+A retired phrase of an accepted specification is not asserted absent in its place. An accepted
+specification changes only through a Change's reviewed delta, so the phrase stays in the history,
+and the test asserts what the requirement holds.
+
 ## Risks / Trade-offs
 
 - A value built outside the test file, by a fixture module or an f-string, reads as a gap. The gap

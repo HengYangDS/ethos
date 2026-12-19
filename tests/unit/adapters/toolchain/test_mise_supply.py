@@ -337,7 +337,12 @@ def test_the_supply_closure_carries_the_locks_aube_sidecars(tmp_path: Path) -> N
     sidecar = ".config/mise/locks/npm/12.2.1"
     assert materials[f"{sidecar}/aube-lock.yaml"] == "lockfileVersion: '9.0'\n"
     assert materials[f"{sidecar}/package.json"] == '{"name": "npm"}\n'
-    assert ".config/mise/locks/unreferenced.txt" not in materials
+    assert sorted(materials) == [
+        ".config/mise/config.toml",
+        f"{sidecar}/aube-lock.yaml",
+        f"{sidecar}/package.json",
+        ".config/mise/mise.lock",
+    ]
 
 
 def test_a_changed_sidecar_refuses_before_mise_runs(tmp_path: Path) -> None:

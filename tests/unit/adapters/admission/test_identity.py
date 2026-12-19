@@ -39,4 +39,11 @@ def test_publication_uses_the_declared_identity_and_existing_range(
     assert report["verdict"] == "block"
     assert f"commit_{role}_identity_mismatch:{head}" in cast("list[str]", report["required_gaps"])
     assert cast("dict[str, object]", report["commit_policy_admission"])["revisions"] == [head]
-    assert "identity_policy" not in report
+    assert sorted(report) == [
+        *("accepted_closeout_effect", "boundary", "commit_policy_admission", "decision", "hook"),
+        *("mints_authority", "next_action", "openspec", "peer_identity_advisories", "policy_ref"),
+        *("proof_admission", "proposed_commit", "proposed_head", "publication_ref_admission"),
+        *("pushed_head", "ref_kind", "release_tags", "remote_head", "remote_name"),
+        *("required_gaps", "role", "role_policy", "satisfies_repository_proof", "state"),
+        *("target_branch", "target_ref", "transport_tags", "verdict", "why"),
+    ]

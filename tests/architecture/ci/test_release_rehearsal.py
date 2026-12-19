@@ -1,5 +1,6 @@
 """A rehearsal builds, assembles and qualifies a release head before its tag, and writes nothing."""
 
+import re
 from typing import Any
 
 from tests.architecture.ci.test_github_commit_scope import REGULAR
@@ -56,13 +57,28 @@ def test_a_rehearsal_leg_is_the_release_leg_but_for_its_source(github: dict[str,
 def test_a_rehearsal_reads_and_writes_nothing(github: dict[str, Any]) -> None:
     """A rehearsal job reads contents and attestations at most, and no input reaches a script."""
     assert github["permissions"] == {"contents": "read"}
+    steps = []
     for name in (*LEGS, "release-rehearsal"):
         job = github["jobs"][name]
         assert set(job.get("permissions", {}).items()) <= set(READ_ONLY.items()), name
         assert "environment" not in job, name
-        for step in job["steps"]:
-            assert "${{ inputs." not in str(step.get("run", "")), (name, step.get("name"))
-            assert not str(step.get("uses", "")).startswith("actions/attest"), name
+        steps.extend(job["steps"])
+    # No input reaches a script: the run steps read only these four expressions.
+    expressions = sorted(
+        {
+            expression.strip()
+            for step in steps
+            for expression in re.findall(r"\$\{\{(.*?)\}\}", str(step.get("run", "")))
+        }
+    )
+    assert expressions == ["github.repository", "github.sha", "matrix.host", "matrix.python"]
+    # The actions are a closed set, none of which writes an attestation.
+    assert sorted({str(step["uses"]).split("@")[0] for step in steps if step.get("uses")}) == [
+        "actions/checkout",
+        "actions/download-artifact",
+        "actions/upload-artifact",
+        "astral-sh/setup-uv",
+    ]
 
 
 def test_a_journey_leg_takes_its_own_archive_and_the_assembly_checksums(

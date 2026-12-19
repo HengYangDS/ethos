@@ -203,8 +203,7 @@ def test_real_full_nonblocking_pipe_preserves_one_failed_exit() -> None:
         write_fd = -1
         _, stderr = process.communicate(timeout=seconds("tool"))
         assert process.returncode == 3
-        assert b"output_backpressure" in stderr
-        assert b"Exception ignored while flushing" not in stderr
+        assert stderr == b"ethos: output_backpressure\n"
     finally:
         if write_fd >= 0:
             os.close(write_fd)

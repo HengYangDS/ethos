@@ -57,30 +57,16 @@ def test_docs_health_resolves_commands_through_the_live_command_tree(
     )
 
 
-def test_docs_health_leaves_plan_navigation_to_the_plan_owners(tmp_path: Path) -> None:
-    """Plan discoverability comes from the registry links, not a hand-kept index check."""
-    plans = tmp_path / "docs" / "plans"
-    plans.mkdir(parents=True)
-    (plans / "README.md").write_text(
-        documentation_fixture("docs:plans", "index", "planned", "Plans"), encoding="utf-8"
-    )
-    (plans / "orphan.md").write_text(
-        documentation_fixture("ethos:orphan-plan", "plan", "active", "Orphan Plan"),
-        encoding="utf-8",
-    )
-
-    report = docs_registry_report(tmp_path)
-
-    assert "unindexed_plans" not in report
-
-
-def test_docs_health_admits_a_plan_the_directory_readme_routes_to(tmp_path: Path) -> None:
-    """A plan is found through its directory's link and its declared role, not an index check."""
+@pytest.mark.parametrize("routed", [True, False])
+def test_docs_health_leaves_plan_navigation_to_the_plan_owners(
+    tmp_path: Path, *, routed: bool
+) -> None:
+    """Plan discoverability comes from the directory link or the registry, not an index check."""
     plans = tmp_path / "docs" / "plans"
     plans.mkdir(parents=True)
     (plans / "README.md").write_text(
         documentation_fixture("docs:plans", "index", "canonical", "Plans")
-        + "\nStart with [Orphan](orphan.md).\n",
+        + ("\nStart with [Orphan](orphan.md).\n" if routed else ""),
         encoding="utf-8",
     )
     (plans / "orphan.md").write_text(
@@ -90,8 +76,15 @@ def test_docs_health_admits_a_plan_the_directory_readme_routes_to(tmp_path: Path
 
     report = docs_registry_report(tmp_path)
 
-    assert report["verdict"] == "pass", report["required_gaps"]
-    assert "unindexed_plans" not in report
+    assert sorted(report) == _PLAN_REPORT_KEYS
+    assert (report["verdict"] == "pass") is routed, report["required_gaps"]
+
+
+_PLAN_REPORT_KEYS = [
+    *("document_count", "duplicate_subjects", "invalid_command_examples", "invalid_role"),
+    *("invalid_state", "missing_metadata", "missing_visible_sections", "readme_disposition"),
+    *("registry", "required_gaps", "verdict"),
+]
 
 
 def test_a_departing_value_keeps_the_content_checks_it_had(tmp_path: Path) -> None:

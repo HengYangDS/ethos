@@ -36,19 +36,23 @@ def positive_contract_gaps(
 ) -> Iterator[ParadigmGap]:
     """Report each authored test file whose negated assertion names a value held only in history."""
     tests = {path: language for path in tracked if (language := _test_language(paradigm, path))}
-    held: str | None = None
-    for path in sorted(set(tests) & authored):
-        denials = _denials(tests[path], tracked_text(root, path, tracked) or "")
-        if not denials:
-            continue
-        if held is None:
-            history = _history(paradigm, root)
-            held = "\n".join(
-                tracked_text(root, other, tracked) or ""
-                for other in sorted(tracked)
-                if other not in tests and not history(other)
-            )
-        retired = [(line, value) for line, value in denials if value not in held]
+    denials = {
+        path: _denials(tests[path], tracked_text(root, path, tracked) or "")
+        for path in sorted(set(tests) & authored)
+    }
+    # A denied value is retired unless a product file, read one at a time, still holds it.
+    pending = {value for found in denials.values() for _, value in found}
+    if pending and (history := _history(paradigm, root)) is not None:
+        for other in sorted(tracked):
+            if not pending:
+                break
+            if other in tests or history(other):
+                continue
+            text = tracked_text(root, other, tracked)
+            if text:
+                pending -= {value for value in pending if _mentions(value, text)}
+    for path, found in denials.items():
+        retired = [(line, value) for line, value in found if value in pending]
         if retired:
             named = "; ".join(f"line {line} denies {value!r}" for line, value in retired)
             yield ParadigmGap(
@@ -86,20 +90,25 @@ def _denials(language: Language, text: str) -> list[tuple[int, str]]:
         if _NAMING.match(value := literal_value(match["string"]))
     ]
     denied = {number for number, _ in found}
-    return [
-        (number, value)
-        for number, value in found
-        if not any(value in line for other, line in enumerate(lines, 1) if other not in denied)
-    ]
+    rest = "\n".join(line for other, line in enumerate(lines, 1) if other not in denied)
+    return [(number, value) for number, value in found if not _mentions(value, rest)]
 
 
-def _history(paradigm: RepositoryParadigm, root: Path) -> Callable[[str], bool]:
-    """Return whether a path is history: a record, a retained root, the changelog or a decision."""
+def _mentions(value: str, text: str) -> bool:
+    """Whether text holds value as a whole token, not inside a longer identifier."""
+    return re.search(rf"(?<![A-Za-z0-9_]){re.escape(value)}(?![A-Za-z0-9_])", text) is not None
+
+
+def _history(paradigm: RepositoryParadigm, root: Path) -> Callable[[str], bool] | None:
+    """Return whether a path is history: a record, a retained root, the changelog or a decision.
+
+    An invalid profile leaves the record roots its declaration names unknown; the held corpus is
+    then not read, and every denied value is reported rather than read as still held.
+    """
     profile = load_repository_profile(root)
-    roots = (
-        paradigm.immutable_roots if profile.state == "invalid" else effective_record_roots(profile)
-    )
-    prefixes = (*roots, *paradigm.retained_roots)
+    if profile.state == "invalid":
+        return None
+    prefixes = (*effective_record_roots(profile), *paradigm.retained_roots)
     decision = re.compile(paradigm.documents.decision_record_name)
     return lambda path: (
         path.startswith(prefixes)

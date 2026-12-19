@@ -315,7 +315,7 @@ module_names = true
 tests = ["*_test.go"]
 negations = [
   '(?<![!\w.])strings\.Contains\([^,\n]+,\s*{string}\s*\)\s*\{',
-  '\b(?:assert|require)\.NotContains\(\s*t\s*,[^,\n]+,\s*{string}',
+  '\b(?:assert|require)\.NotContains\(\s*\w+\s*,[^,\n]+,\s*{string}',
 ]
 
 [[language]]

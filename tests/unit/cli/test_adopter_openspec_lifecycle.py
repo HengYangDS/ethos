@@ -281,7 +281,14 @@ def test_adopter_lifecycle_claim_matrix(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "run_json_batch", observed)
     report = openspec_governance_report(repo, lifecycle=True)
     assert report["required_gaps"] == []
-    assert "archive_preflight" not in report["lifecycle"]["changes"][0]
+    assert sorted(report["lifecycle"]["changes"][0]) == [
+        "artifacts",
+        "capabilities",
+        "name",
+        "path",
+        "progress",
+        "required_gaps",
+    ]
     assert [item[:2] for item in commands] == [tuple(item) for item in MATRIX["commands"]]
     assert report["intent_context"]["source_state"] == "complete"
     tasks = repo / "openspec/changes/active/tasks.md"

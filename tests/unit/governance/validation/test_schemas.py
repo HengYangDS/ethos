@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from ethos.adapters.repo.content.observation import observed_document_origins
 from ethos.contracts.gates import Gate
 from ethos.contracts.gates import NativeOutput
-from ethos.repository.audit import REQUIRED_SCHEMAS
 from ethos.repository.policy.gates import compile_gate_policy
 from ethos.repository.policy.schema import load_schema
 from ethos.repository.policy.schema import schema_validation_report
@@ -41,13 +40,21 @@ def test_schema_validation_report_covers_all_ethos_schemas() -> None:
     assert report["verdict"] == "pass"
     assert "ok" not in report
     assert report["mode"] == "product"
-    assert set(REQUIRED_SCHEMAS) <= set(report["schemas"])
+    assert sorted(report["schemas"]) == [
+        *("assistant-projection.schema.json", "attestation.schema.json", "commitment.schema.json"),
+        *("docs-registry.schema.json", "facts.schema.json", "gate.schema.json"),
+        *("handoff-acknowledgement.schema.json", "handoff-package.schema.json"),
+        *("host-capability.schema.json", "independent-verification-receipt.schema.json"),
+        *("lane-lease.schema.json", "mutation-decision.schema.json", "provenance.schema.json"),
+        *("result.schema.json", "rule.schema.json", "skill-activation.schema.json"),
+        *("skill-package-manifest.schema.json", "skill-registry.schema.json"),
+        *("surfaces.schema.json", "transition-plan.schema.json", "workspace-status.schema.json"),
+    ]
     assert report["required_gaps"] == []
     for section in ("schemas", "instances"):
         for item in report[section].values():
             assert item["verdict"] == "pass"
             assert "ok" not in item
-    assert "surfaces.schema.json" in report["schemas"]
     assert sorted(report["instances"]) == [
         "docs-registry",
         "gate-registry",

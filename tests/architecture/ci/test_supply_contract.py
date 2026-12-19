@@ -1,15 +1,18 @@
 """Separate reusable image inputs from checkout-owned CI implementation."""
 
 import hashlib
+import re
 import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
 from ethos.adapters.process import run_command
+from ethos.repository.paradigm.parameters import seconds
 from tools.ci.toolchain import fixture_supply
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -169,3 +172,129 @@ def test_supply_mismatch_names_the_stale_input(tmp_path: Path) -> None:
     failed = run_command(tmp_path, tuple(command), timeout=10)
     assert failed.returncode != 0
     assert "supply-input: FAILED" in failed.stdout + failed.stderr
+
+
+def test_linux_supply_image_bakes_native_tools_and_smokes_offline(tmp_path: Path) -> None:
+    """The immutable image, not a cold GitLab job, supplies every native gate tool."""
+    dockerfile = (ROOT / ".config/ci/supply/Dockerfile").read_text(encoding="utf-8")
+    context_rules = set(
+        (ROOT / ".config/ci/supply/Dockerfile.dockerignore")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    manifest = re.search(r"sha256sum(?P<inputs>.*?)> input\.sha256", dockerfile, re.DOTALL)
+    assert manifest is not None
+    copy_sources = {
+        source
+        for line in dockerfile.replace("\\\n", " ").splitlines()
+        if line.startswith("COPY ") and "--from=" not in line
+        for source in shlex.split(line)[1:-1]
+    }
+    manifest_inputs = set(manifest.group("inputs").replace("\\\n", " ").split())
+    # Build-only implementation is copied for provisioning, then removed and revalidated at use.
+    assert manifest_inputs <= copy_sources
+    assert "src/ethos" in copy_sources
+    assert "rm -rf .venv node_modules src/ethos" in dockerfile
+    final_stage = dockerfile.split("FROM base AS supply\n", 1)[1].split("FROM supply AS smoke", 1)[
+        0
+    ]
+    assert "COPY --from=prepare --chown=65534:65534 /opt/ethos-supply" in final_stage
+    assert "USER 65534:65534" in final_stage
+    assert "src/ethos" not in final_stage
+    # Dependency supply does not build the project wheel or consume its prose/version.
+    assert {"README.md", "VERSION"}.isdisjoint(manifest_inputs)
+    for path in copy_sources:
+        assert (ROOT / path).exists()
+        allow = f"!{path}/**" if (ROOT / path).is_dir() else f"!{path}"
+        assert allow in context_rules
+        for parent in Path(path).parents:
+            if parent != Path():
+                assert f"!{parent.as_posix()}/" in context_rules
+    assert "MISE_DATA_DIR=/opt/ethos-supply/mise-data" in dockerfile
+    assert {
+        "tests/fixtures/quality-sample/pyproject.toml",
+        "tests/fixtures/quality-sample/uv.lock",
+    } <= copy_sources
+    # The fixture's own uv settings, including its prerelease policy, bind its lock.
+    assert "uv --directory /tmp/ethos-quality-sample sync --locked --group dev" in dockerfile
+    native_command = "tools/ci/toolchain/native.py --root . --mise gitleaks scc syft vale"
+    assert f"PYTHONPATH=src .venv/bin/python {native_command}" in dockerfile
+    for relative in copy_sources:
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if (ROOT / relative).is_dir():
+            shutil.copytree(ROOT / relative, target)
+        else:
+            target.write_bytes((ROOT / relative).read_bytes())
+    environment = {
+        "PYTHONPATH": str(tmp_path / "src"),
+        "ETHOS_CI_TOOL_CACHE_DIR": str(tmp_path / "tool-cache"),
+    }
+    imported = run_command(
+        tmp_path,
+        (sys.executable, "-B", "tools/ci/toolchain/native.py", "--help"),
+        env=environment,
+        inherit_environment=False,
+        timeout=seconds("tool"),
+    )
+    assert imported.returncode == 0, imported.stderr
+    selected = run_command(
+        tmp_path,
+        (
+            sys.executable,
+            "-B",
+            "-c",
+            (
+                "from pathlib import Path\n"
+                "from ethos.adapters.toolchain.mise import native_tool_cache\n"
+                "print(native_tool_cache(Path.cwd()))\n"
+            ),
+        ),
+        env=environment,
+        inherit_environment=False,
+        timeout=seconds("tool"),
+    )
+    assert selected.returncode == 0, selected.stderr
+    assert selected.stdout.strip() == str(tmp_path / "tool-cache")
+    # An explicit persistent cache takes precedence over the per-run cache when both are given.
+    retained = run_command(
+        tmp_path,
+        (
+            sys.executable,
+            "-B",
+            "-c",
+            (
+                "from pathlib import Path\n"
+                "from ethos.adapters.toolchain.mise import native_tool_cache\n"
+                "print(native_tool_cache(Path.cwd()))\n"
+            ),
+        ),
+        env={
+            **environment,
+            "ETHOS_CI_PERSISTENT_TOOL_CACHE_DIR": str(tmp_path / "persistent-cache"),
+        },
+        inherit_environment=False,
+        timeout=seconds("tool"),
+    )
+    assert retained.returncode == 0, retained.stderr
+    assert retained.stdout.strip() == str(tmp_path / "persistent-cache")
+    smoke = dockerfile.split("FROM supply AS smoke\n", 1)[1].replace("\\\n", " ")
+    assert "RUN --network=none" in smoke
+    assert "python -B -m tools.ci.toolchain.native --root . --mise vale gitleaks scc syft" in smoke
+    [selector] = re.findall(r"'(tests/[^']+::[^']+)'", smoke)
+    collected = run_command(
+        ROOT,
+        (
+            sys.executable,
+            "-B",
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            selector,
+        ),
+        timeout=seconds("tool"),
+    )
+    assert collected.returncode == 0, collected.stdout + collected.stderr

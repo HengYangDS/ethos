@@ -12,8 +12,88 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0-beta.17] - 2026-12-19
+
+### Added
+
+- The paradigm reports two documentation forms that no gate read, each a reporting obligation that
+  changes no verdict. `document-metadata-keys` names a page whose front matter holds a key outside
+  the declared fields, or the declared keys out of order with `relations` last; a decision record's
+  fields, now declared as `decision_fields` (`decision_id`, `decision_status`, `date`), count for a
+  record only. `decision-record-form` names a record whose role is not `decision` (with the
+  decision fields the docs registry then requires), a record without its day in `date`, a body
+  status or date line, a path in the decisions directory that is neither a record nor its README,
+  and a number without its index row.
+
+### Changed
+
+- **Breaking:** A lane write is admitted only to the process whose agent-runtime ancestor carries
+  the Lease holder's session marker (`CLAUDE_CODE_HOST_SESSION_ID`), not to any caller that
+  presents the holder's reference. A Lease minted by 0.2.0-beta.16 reports
+  `lease_binding_missing:<branch>` and admits nothing until its holder runs
+  `ethos lane lease rebind` (preview, then `--authorize --apply`) or a takeover mints a new
+  generation; `lane handoff transfer` mints the target's generation unbound. A caller with no
+  derived identity is decided on
+  its label, with `identity_basis` `declared` or `unavailable`. The state store gains a
+  `lease_bindings` table and refuses an unreadable one with
+  `state_schema_binding_table_incompatible`; the MCP server refuses a call when its process
+  identity cannot be read. Codes retired: `lease_actor_mismatch`,
+  `handoff_target_actor_mismatch`, `lease_reacquire_actor_mismatch`,
+  `lease_takeover_actor_mismatch`, `lease_takeover_lease_unknown`. Codes added:
+  `lease_binding_missing`, `lease_binding_mismatch`, `lease_binding_unavailable`,
+  `lease_holder_ref_contradicts_derived_identity`, `lease_identity_unavailable`,
+  `lease_rebind_generation_drift`, `lease_rebind_raced`, `lease_rebind_ref_not_own_session`,
+  `lease_store_unavailable`, `merge_operation_unavailable`,
+  `state_schema_binding_table_incompatible`.
+- The shipped common CI model `.config/ci/verification.cue` gives the generated GitHub verification
+  job's upload step the condition `if: "${{ !cancelled() && hashFiles('<report_path>') != '' }}"`
+  instead of `always()`, so a job whose earlier step failed or was cancelled no longer adds a
+  second "no files found" failure; `if-no-files-found: error` stays.
+- The shipped format-selection policy moves the ceiling of Python product source from 90,000 to
+  95,000 line-equivalents. A governed repository observes neither number: the source budget judges
+  a repository by the policy file of its own tree, so this one is ETHOS's own.
+- The shipped Markdown lint floor's `openspec/**` override changes `MD049: { style: asterisk }` to
+  `MD049: { style: consistent }`: one emphasis marker per document, so a governed repository whose
+  `openspec/**` its own Prettier owns no longer has `markdown-lint` refuse the formatter's
+  underscores; a document that mixes both markers is still refused, and a document that passed
+  before still passes.
+- A known-defect entry is added: a commit on a tree with several active Changes is attributed to
+  an archived Change and reported as `archive_attested` with uncovered paths instead of refusing
+  `openspec_active_change_ambiguous`; naming the intended Change in `ETHOS_CHANGE` avoids it.
+- A known-defect entry is added: a Work Lane's diff that touches a path with a non-ASCII name is
+  refused as `changed_paths_invalid`, because `committed_change_paths` reads `git diff --name-only`
+  without `-z` while `git_environment` points `GIT_CONFIG_GLOBAL` at `os.devnull`, so
+  `core.quotePath` keeps its default and Git C-quotes the name (for example `"\303\251.txt"` for
+  `é.txt`), which `_valid_path` refuses for its backslash; two `git status --porcelain` reads of
+  the same shape sit beside it (`dirty_provenance`, `working_content_changed`). Running the proof
+  with the indexed overlay in its environment, as the reporting session reads it:
+  `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false`. The gap
+  disappears and nothing else changes; reported 2026-12-17 on 0.2.0-beta.15 and not reproduced
+  here.
+- A known-defect entry is added: current authority, landing, proof and the retained-topic rename
+  read the state store outside a handler that catches `sqlite3.Error`, so a store that cannot be
+  read escapes as an exception with no registered code, while the Lease commands name the same
+  store as `lease_store_unavailable:<branch>`; found by reading the source, not reproduced yet.
+
+### Removed
+
+- Known defects that a release has repaired no longer stay in `defects/`: this release deletes the
+  one whose repair it ships, `lane-write-identity-is-caller-supplied` (a lane write admitted any
+  caller that copied the Lease holder's reference; the Change `lane-write-lease-holder` ships the
+  repair, which keeps label-only admission for a caller with no derived identity). 105 entries
+  remain, and none is closed.
+
 ### Fixed
 
+- A store or process failure that used to escape as a traceback or a raw message is now a coded
+  refusal: `lane_start_failed:<errno name>`, `lane_start_state_unavailable`, `hook_process_failed`,
+  `hook_store_unavailable`, `handoff_import_lease_left_behind`, `pre_commit_index_unreadable`,
+  `git_effect_index_unreadable`, `git_effect_status_unreadable`, `archive_operation_io_failed`,
+  `lease_generation_unreadable`, `lease_reacquire_control_root_unreadable`,
+  `lease_binding_unreadable`, `lease_commit_uncertain` and `work_lane_authority_malformed`. A Lease
+  write whose commit cannot be confirmed reads `unknown` rather than `block` (`unconfirmed_gap`),
+  and every state-store write transaction waits the declared `timeout.lock_seconds` once
+  (`state_transaction`) instead of SQLite's five-second default per call.
 - A history repair validates a replacement object that is already an ancestor of `old`, such as a
   corrected object shared with an earlier repair's lineage: validation reads that object on demand
   instead of refusing it as `history_repair_unselected_object_changed`.
@@ -36,16 +116,18 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - A full proof waiting for its repository's proof slot reads `refs/heads/candidate/dev` afresh on
   each poll, so it ends with `candidate_base_stale` when another lane moves the candidate while it
   waits instead of running its gates on the stale head.
-
-### Changed
-
-- A known-defect entry is added: a commit on a tree with several active Changes is attributed to
-  an archived Change and reported as `archive_attested` with uncovered paths instead of refusing
-  `openspec_active_change_ambiguous`; naming the intended Change in `ETHOS_CHANGE` avoids it.
-- A known-defect entry is added: a Work Lane's diff that touches a path with a non-ASCII name is
-  refused as `changed_paths_invalid`, because `committed_change_paths` reads `git diff --name-only`
-  without `-z` and Git C-quotes the name; running the proof with `core.quotePath` set to false
-  avoids it.
+- A refusal of the proof's relocatable image source keeps
+  `hook_runtime_interpreter_source_unavailable` first and carries its cause beside it:
+  `hook_runtime_interpreter_framework_build`, `hook_runtime_interpreter_identity_mismatch` or
+  `hook_runtime_interpreter_layout_not_copyable`, each with its repair. A checkout whose
+  environment runs on a Python that cannot be copied, such as Homebrew's framework build, now
+  names the cause and what to rebuild it on.
+- The departing-state repair leaves an indented `Status:` example as written when it rewrites a
+  page's visible claim, as it already left a fenced example.
+- A page that opens with a UTF-8 byte-order mark now declares the metadata its author wrote to the
+  docs registry, docs health and design integrity, and `ethos lane repair-paradigm` edits it as
+  any other page while keeping the mark. The shared front-matter read drops the mark, as the
+  paradigm's page reader already did; before, such a page read as missing its metadata.
 
 ## [0.2.0-beta.16] - 2026-12-17
 
@@ -100,14 +182,6 @@ historical bindings are governed by the [distribution specification](openspec/sp
   were written in; a `superseded` record names its successor in `superseded_by`, or blocks with
   `docs_decision_relation_missing`. The statuses are declared in the documentation paradigm, and a
   record that passed before passes unchanged.
-- The paradigm reports two documentation forms that no gate read, each a reporting obligation that
-  changes no verdict. `document-metadata-keys` names a page whose front matter holds a key outside
-  the declared fields, or the declared keys out of order with `relations` last; a decision record's
-  fields, now declared as `decision_fields` (`decision_id`, `decision_status`, `date`), count for a
-  record only. `decision-record-form` names a record whose role is not `decision` (with the
-  decision fields the docs registry then requires), a record without its day in `date`, a body
-  status or date line, a path in the decisions directory that is neither a record nor its README,
-  and a number without its index row.
 - `docs/reference/commands.md` lists every command with its arguments and options, the hidden
   `hook`, `lane` and `release` groups included. `python -m ethos.surface.cli.reference` writes it
   from the command catalog through Cyclopts, and an architecture test fails when the page differs.
@@ -159,9 +233,6 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The shipped format-selection policy moves the ceiling of Python tests from 120,000 to 130,000
   line-equivalents. A governed repository observes neither number: the source budget judges a
   repository by the policy file of its own tree, so this one is ETHOS's own.
-- The shipped format-selection policy moves the ceiling of Python product source from 90,000 to
-  95,000 line-equivalents. A governed repository observes neither number: the source budget judges
-  a repository by the policy file of its own tree, so this one is ETHOS's own.
 - The product-boundary gate reads a narrower surface: `docs/concepts/` leaves the product surfaces,
   and `docs/history/` leaves `HISTORICAL_SURFACE_PREFIXES`, which now names only
   `openspec/changes/archive/`. A page under `docs/history/` is therefore in neither list.
@@ -177,18 +248,6 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
-- A refusal of the proof's relocatable image source keeps
-  `hook_runtime_interpreter_source_unavailable` first and names its cause beside it:
-  `hook_runtime_interpreter_framework_build`, `hook_runtime_interpreter_identity_mismatch` or
-  `hook_runtime_interpreter_layout_not_copyable`, each with its repair. A checkout whose
-  environment runs on a Python that cannot be copied, such as Homebrew's framework build, now says
-  which interpreter was read and what to rebuild it on.
-- The departing-state repair leaves an indented `Status:` example as written when it rewrites a
-  page's visible claim, as it already left a fenced example.
-- A page that opens with a UTF-8 byte-order mark now declares the metadata its author wrote to the
-  docs registry, docs health and design integrity, and `ethos lane repair-paradigm` edits it as
-  any other page while keeping the mark. The shared front-matter read drops the mark, as the
-  paradigm's page reader already did; before, such a page read as missing its metadata.
 - `ethos lane repair-paradigm` names a gap that blocks before one that is only reported, in its
   next action and under `report_only`. It named the first such gap in report order, so the repair
   of a reporting obligation such as `package-docstring` could stand before the gap that a verdict

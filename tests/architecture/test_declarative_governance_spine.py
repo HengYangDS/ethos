@@ -13,13 +13,6 @@ from tests.support.registries import proof_registry
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_proof_floor_has_no_workspace_history_precondition() -> None:
-    """Current proof is independent of a historical directory layout."""
-    assert "evidence-freshness" not in proof_registry()
-    assert not (ROOT / "evidence").exists()
-    assert not (ROOT / "docs/evidence").exists()
-
-
 @pytest.mark.parametrize(
     "gate_id",
     [

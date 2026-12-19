@@ -208,8 +208,7 @@ def test_a_package_that_no_record_routes_is_reported(tmp_path: Path) -> None:
 
     gaps = skill_portfolio_report(tmp_path)["required_gaps"]
 
-    assert "skill_package_unregistered:unrouted" in gaps
-    assert "skill_package_unregistered:routed" not in gaps
+    assert gaps == ["skill_package_unregistered:unrouted", "skill_missing_commands:routed"]
 
 
 @pytest.mark.parametrize(

@@ -48,8 +48,13 @@ def test_schema_validation_report_covers_all_ethos_schemas() -> None:
             assert item["verdict"] == "pass"
             assert "ok" not in item
     assert "surfaces.schema.json" in report["schemas"]
-    assert "container-contract" not in report["schemas"]
-    assert "container-contract" not in report["instances"]
+    assert sorted(report["instances"]) == [
+        "docs-registry",
+        "gate-registry",
+        "live-skill-activation-contract",
+        "live-skill-package-manifests",
+        "live-skill-registry-contract",
+    ]
     profile = RepositoryProfileDeclaration(profile_id="example").model_dump(mode="python")
     profile["container_contract"] = {"schema_version": 1, "manifest": ".ethos/container.toml"}
     with pytest.raises(ValidationError):

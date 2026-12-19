@@ -1,6 +1,7 @@
 """Tests for the concrete semantic owner named by this module path."""
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -506,7 +507,9 @@ def test_distribution_retains_exact_input_and_previous_output(tmp_path, monkeypa
         return
     cask = Path(str(result["homebrew_cask"])).read_text(encoding="utf-8")
     assert all(token in cask for token in ('"/usr/bin/codesign"', '"=notarized"'))
-    assert "spctl" not in cask
+    # Before install the cask runs the notarization check and the runtime's own check, no other.
+    runs = re.findall(r'^\s*run "([^"]+)"', cask, re.MULTILINE)
+    assert [Path(command).name for command in runs] == ["codesign", "python"]
     if native:
         assert destination.read_bytes() == b"native image"
         return

@@ -232,13 +232,12 @@ class Language(BaseModel):
         return self
 
 
-# One denied value: quoted literals joined by `+`, with Python's raw, byte and Unicode prefixes. An
-# f-string is left out, since its value is built at run time; so is a literal with an escape.
-STRING_LITERAL = (
-    r"""(?P<string>[rRbBuU]{0,2}(?:"[^"\n\\]*"|'[^'\n\\]*')"""
-    r"""(?:\s*\+\s*(?:"[^"\n\\]*"|'[^'\n\\]*'))*)"""
-)
-_LITERAL_PART = re.compile(r"""[rRbBuU]{0,2}(?:"([^"\n\\]*)"|'([^'\n\\]*)')""")
+# One denied value: quoted literals joined by `+`, each with Python's valid prefixes. An f-string
+# is left out, since its value is built at run time; so is a literal with an escape.
+_PREFIX = r"""(?:[rR][bB]?|[bB][rR]?|[uU])?"""
+_LITERAL = _PREFIX + r"""(?:"[^"\n\\]*"|'[^'\n\\]*')"""
+STRING_LITERAL = rf"""(?P<string>{_LITERAL}(?:\s*\+\s*{_LITERAL})*)"""
+_LITERAL_PART = re.compile(_PREFIX + r"""(?:"([^"\n\\]*)"|'([^'\n\\]*)')""")
 
 
 def negation_pattern(form: str) -> re.Pattern[str] | None:

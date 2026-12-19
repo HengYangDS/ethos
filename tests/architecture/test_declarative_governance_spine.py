@@ -30,6 +30,7 @@ def test_proof_floor_is_the_declared_gate_set_and_docs_have_no_evidence_root() -
         "reference",
         "research",
     }
+    assert not (ROOT / "evidence").exists()
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,27 @@
+# Tasks
+
+## 1. Principle
+
+- [ ] 1.1 State the positive-contract principle in one paragraph of the product design contract's
+      Construction And Evolution Discipline; the guidance that `ethos status` reports lists that
+      document unchanged.
+
+## 2. Obligation
+
+- [ ] 2.1 Declare `positive-contract` as reporting and give the Python, JavaScript and Go language
+      rows their test-file patterns and negation forms in the paradigm contract; the declaration
+      loads.
+- [ ] 2.2 Report the gaps from one paradigm module read by the paradigm report; focused tests cover
+      each scenario of the delta and pass.
+- [ ] 2.3 Measure the paradigm report on ETHOS before and after; the obligation's share is recorded
+      in the proof's evidence.
+
+## 3. ETHOS restates its own tests
+
+- [ ] 3.1 Restate each ETHOS test that the obligation reports as a positive contract; ETHOS's paradigm
+      report names no `positive-contract` gap.
+
+## 4. Verification
+
+- [ ] 4.1 An independent review of the whole change is answered in code or in this design.
+- [ ] 4.2 The repository's fast checks and the changed tests pass on the lane head.

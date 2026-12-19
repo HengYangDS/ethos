@@ -97,11 +97,17 @@ def _denials(language: Language, text: str) -> list[tuple[int, str]]:
 def _mentions(value: str, text: str) -> bool:
     """Whether text holds value as a whole token, not part or the prefix of a longer name.
 
-    A longer hyphenated, dotted or slashed name does not hold a shorter value: `--offline-mode`
-    holds neither `--offline` nor `offline-mode` as the denied name.
+    A longer hyphenated, dotted or slashed name does not hold a shorter value, whether the
+    shorter value is the prefix or the suffix: `--offline-mode` holds neither `--offline` nor
+    `offline-mode`, and `com.example.old.flag` does not hold `old.flag`.
     """
-    tail = r"(?![A-Za-z0-9_])(?![-./][A-Za-z0-9_])"
-    return re.search(rf"(?<![A-Za-z0-9_]){re.escape(value)}{tail}", text) is not None
+    return (
+        re.search(
+            rf"(?<![A-Za-z0-9_./-]){re.escape(value)}(?![A-Za-z0-9_])(?![./-]+[A-Za-z0-9_])",
+            text,
+        )
+        is not None
+    )
 
 
 def _history(paradigm: RepositoryParadigm, root: Path) -> Callable[[str], bool] | None:

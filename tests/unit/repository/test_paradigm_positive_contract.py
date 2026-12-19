@@ -76,6 +76,20 @@ def _gaps(root: Path, files: dict[str, str]) -> dict[str, str]:
             },
             "tools/old.py",
         ),
+        (
+            {
+                "tests/test_cli.py": 'assert "offline-mode" not in command\n',
+                "src/app/run.py": 'COMMAND = ("uv", "run", "--offline-mode")\n',
+            },
+            "offline-mode",
+        ),
+        (
+            {
+                "tests/test_cfg.py": 'assert "old.flag" not in settings\n',
+                "src/app/cfg.py": 'OLD = "com.example.old.flag"\n',
+            },
+            "old.flag",
+        ),
         ({"tests/run.test.mjs": 'assert.ok(!text.includes("gitlab"));\n'}, "gitlab"),
         ({"tests/test_m.py": 'assert f"{x}-old" not in names\n'}, None),
     ],
@@ -95,6 +109,8 @@ def _gaps(root: Path, files: dict[str, str]) -> dict[str, str]:
         "longer-flag",
         "longer-dotted",
         "longer-path",
+        "suffix-flag",
+        "suffix-dotted",
         "javascript",
         "f-string",
     ],

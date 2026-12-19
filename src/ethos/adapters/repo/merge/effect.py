@@ -137,9 +137,16 @@ def _prepared_plan(
 def differing_fields(
     recorded: Mapping[str, object], current: Mapping[str, object]
 ) -> tuple[str, ...]:
-    """Name, sorted, each field whose value differs between a recorded and a current request."""
+    """Name, sorted, each field whose value differs between a recorded and a current request.
+
+    A field present on one side only differs, whatever its value, so the list is empty exactly when
+    the two requests are equal.
+    """
+    absent = object()
     return tuple(
-        key for key in sorted({*recorded, *current}) if recorded.get(key) != current.get(key)
+        key
+        for key in sorted({*recorded, *current})
+        if recorded.get(key, absent) != current.get(key, absent)
     )
 
 

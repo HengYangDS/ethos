@@ -111,11 +111,11 @@ def test_recovery_rejects_a_different_request_even_with_matching_lookup(tmp_path
 
 
 def test_the_differing_fields_are_the_keys_whose_values_differ():
-    """A key present on one side only differs; equal values do not, whatever their order."""
+    """A key present on one side only differs, even as `None`; equal values do not, in any order."""
     recorded = {"mode": "continue", "runtime": "a", "subject": "chore: one", "lease": {"g": 1}}
-    current = {"subject": "chore: two", "lease": {"g": 1}, "mode": "continue"}
-    assert effect.differing_fields(recorded, current) == ("runtime", "subject")
-    assert effect.differing_fields(recorded, dict(recorded)) == ()
+    current = {"subject": "chore: two", "lease": {"g": 1}, "mode": "continue", "candidate": None}
+    assert effect.differing_fields(recorded, current) == ("candidate", "runtime", "subject")
+    assert effect.differing_fields(recorded, dict(reversed(recorded.items()))) == ()
 
 
 def test_competing_preparations_do_not_select_an_arbitrary_recovery(tmp_path: Path):

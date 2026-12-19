@@ -310,8 +310,8 @@ def test_lost_ack_recovers_original_request_without_repeating_effect(
         assert attestation.payload.body["result"]["executed"] is False
 
 
-def test_a_changed_subject_is_named_as_the_stale_part_of_a_recorded_merge(tmp_path, monkeypatch):
-    """A continue preview and a replay that change only the subject name the subject."""
+def test_a_stale_merge_request_names_the_part_that_differs(tmp_path, monkeypatch):
+    """A preview and a replay that change only the subject, or only the head, name that part."""
     work = native_merge_fixture(tmp_path)
     (work / "README.md").write_text("# Resolved before interruption\n")
     git(work, "add", "README.md")
@@ -321,9 +321,15 @@ def test_a_changed_subject_is_named_as_the_stale_part_of_a_recorded_merge(tmp_pa
     report = run_ethos(*changed, "--mode", "continue", "--json", cwd=work)
     stale = ["merge_request_stale:subject"]
     assert (report["verdict"], report["required_gaps"]) == ("block", stale), report
-    replay = shlex.split(preview["next_action"])[1:]
-    replay[replay.index("--subject") + 1] = "chore: other"
-    assert run_ethos_blocked(*replay, cwd=work)["required_gaps"] == stale
+    for flag, value, gap in (
+        ("--subject", "chore: other", "subject"),
+        # The interrupted effect made the merge commit; the recorded head is its first parent.
+        ("--expect-head", git(work, "rev-parse", "HEAD"), "head"),
+    ):
+        replay = shlex.split(preview["next_action"])[1:]
+        replay[replay.index(flag) + 1] = value
+        refused = run_ethos_blocked(*replay, cwd=work)["required_gaps"]
+        assert refused == [f"merge_request_stale:{gap}"], (flag, refused)
 
 
 def test_merge_start_cannot_overwrite_ignored_local_content(tmp_path):

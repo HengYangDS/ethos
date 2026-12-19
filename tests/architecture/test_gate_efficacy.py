@@ -103,9 +103,9 @@ def test_a_marked_test_cannot_skip_and_names_a_registered_gate(tmp_path: Path) -
     # The skip and the xfail fail; the unknown gate errors at setup; the proving test passes.
     # The summary is exact: a registered mark draws no warning, which would add "1 warning".
     summary = completed.stdout.splitlines()[-1]
-    assert re.fullmatch(r"2 failed, 1 passed, 1 error in [\d.]+s(?: \(\d+:\d+:\d+\))?", summary), (
-        completed.stdout + completed.stderr
-    )
+    assert re.fullmatch(
+        r"2 failed, 1 passed, 1 error in [\d.]+s(?: \(\d+:\d{2}:\d{2}\))?", summary
+    ), completed.stdout + completed.stderr
     properties = {
         (case.get("name"), prop.get("value"))
         for case in ElementTree.parse(report).getroot().iter("testcase")

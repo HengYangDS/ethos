@@ -38,7 +38,9 @@ def test_proof_floor_is_the_declared_gate_set_and_docs_have_no_evidence_root() -
         cwd=ROOT,
         text=True,
     ).splitlines()
-    local_only = {".git"} | {line.split("/")[0] for line in ignored}
+    # Only ignored entries at the root are local-only; a nested ignored directory such as
+    # `tests/__pycache__/` must not subtract its tracked top-level parent.
+    local_only = {".git"} | {name for line in ignored if "/" not in (name := line.rstrip("/"))}
     assert {path.name for path in ROOT.iterdir()} - local_only == {
         ".agents",
         ".config",

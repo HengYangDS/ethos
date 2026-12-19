@@ -35,6 +35,14 @@ def test_noxfile_is_only_a_projection_of_repository_sessions() -> None:
     assert "sessions.PUBLIC_SESSIONS" in source
     assert "system/gates.toml" not in source
     assert "timeout" not in source
+    # The Nox sessions are tools/ci's only orchestration; no registry or runner sits beside them.
+    modules = {path.stem for path in (ROOT / "tools/ci").glob("*.py")}
+    assert modules == {
+        *("__init__", "architecture_projection", "ci_projection", "ci_templates"),
+        *("dependency_audit", "dependency_hygiene", "format_selection", "hosted_observation"),
+        *("hosted_verification", "openspec_runtime_hook", "release_binary_scan"),
+        *("release_supply_chain", "repository_hygiene", "session", "sessions", "supply_image"),
+    }
 
 
 def test_machine_declared_nox_gates_are_implemented_by_sessions() -> None:

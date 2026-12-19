@@ -26,5 +26,9 @@
 
 ## 4. Verification
 
-- [ ] 4.1 An independent review of the whole change is answered in code or in this design.
-- [ ] 4.2 The repository's fast checks and the changed tests pass on the lane head.
+- [x] 4.1 An independent review of the whole change is answered in code or in this design. Six
+      model review records cover a47119c69..eadd07610 with 26 comments, each answered in code; an
+      independent reader read the one file the budget left unread and its six findings are answered.
+- [x] 4.2 The repository's fast checks and the changed tests pass on the lane head: the precheck
+      static pass and the changed test files (paradigm 39, architecture 60 passed and 1 skipped,
+      spine 8 passed).

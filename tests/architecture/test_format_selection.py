@@ -79,13 +79,19 @@ def test_current_openspec_markdown_has_generic_and_semantic_validation(carrier_r
         assert assignment["validation_owner"] == "official-openspec"
         assert assignment["validation_command"] == "ethos prove --gate openspec --json"
         assert assignment["semantic_companions"]
-    # A Change's task list is authored Markdown whether or not this checkout has an active Change.
-    (authored,) = audit(ROOT, paths=("openspec/changes/example/tasks.md",))["assignments"]
-    assert (authored["format_owner"], authored["mutation_policy"]) == (
-        "prettier",
-        "native-formatter",
-    )
-    assert authored["validation_owner"] == "markdownlint-cli2"
+    # A Change's task list is authored Markdown whether or not this checkout has an active Change,
+    # and every tracked one has the same owner.
+    example = audit(ROOT, paths=("openspec/changes/example/tasks.md",))["assignments"]
+    tracked = [
+        assignments[path] for path in assignments if Path(path).match("openspec/changes/*/tasks.md")
+    ]
+    for authored in (*example, *tracked):
+        assert (authored["format_owner"], authored["mutation_policy"]) == (
+            "prettier",
+            "native-formatter",
+        )
+        assert authored["validation_owner"] == "markdownlint-cli2"
+    assert len(example) == 1
 
 
 def test_immutable_markdown_is_linted_without_rewrite_authority(carrier_report) -> None:

@@ -34,6 +34,7 @@ if TYPE_CHECKING:
         "mise run check  # one task; no chaining && here",
         "find . -name '*.orig' -exec rm {} \\;",
         "echo ${R:-a;b} ${S:-c|d&e} ${#T}",
+        "echo \\$${X:-a;b}",
         "\nuv sync --locked\n",
     ],
 )

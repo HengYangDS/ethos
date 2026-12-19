@@ -505,8 +505,12 @@ def _expansions(text: str, index: int, opened: str) -> str:
     Bash's `${ cmd; }` or `${| cmd; }` command substitution, whose separators keep their meaning.
     The `$` of `$$` opens nothing, and `${{`, a Forge expression, is skipped before this is read.
     """
-    preceding = len(text[:index]) - len(text[:index].rstrip("$"))
-    if text.startswith("${", index) and index + 2 < len(text) and not preceding % 2:
+    run = text[:index]
+    dollars = len(run) - len(run.rstrip("$"))
+    # A `$` after an odd run of backslashes is a literal and starts no `$$` pair.
+    before = run[: len(run) - dollars]
+    escaped = dollars > 0 and (len(before) - len(before.rstrip("\\"))) % 2
+    if text.startswith("${", index) and index + 2 < len(text) and not (dollars - escaped) % 2:
         after = text[index + 2]
         return opened + ("c" if after == "|" or after.isspace() else "p")
     return opened[:-1] if text[index] == "}" else opened

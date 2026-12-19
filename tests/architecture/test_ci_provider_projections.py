@@ -88,7 +88,20 @@ def test_dual_forge_projections_share_native_compilation(github, gitlab) -> None
         f"docker push {image}",
         f"docker buildx imagetools inspect {image}",
     ]
-    # The image job runs Docker alone, so no tool in it reads an offline setting.
+    # Every step of the image job is listed: checkout, the three Docker builds, login, the two
+    # Docker pushes. It runs Docker alone, so no tool in it reads an offline setting.
+    assert [
+        step.get("run") or step.get("uses") for step in github["jobs"]["supply-image"]["steps"]
+    ] == [
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        *[command for command in supply if command][:3],
+        "docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+        *[command for command in supply if command][3:],
+    ]
+    assert all(
+        set(step) <= {"name", "run", "uses", "with"}
+        for step in github["jobs"]["supply-image"]["steps"]
+    )
     assert "env" not in github["jobs"]["supply-image"]
     assert all("env" not in step for step in github["jobs"]["supply-image"]["steps"])
     assert sum("actions/checkout@" in step.get("uses", "") for step in steps) == 1

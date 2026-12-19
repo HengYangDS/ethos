@@ -48,6 +48,12 @@ def test_version_file_is_the_single_product_owner_and_manifests_are_projections(
     assert "version" not in json.loads((root / "package.json").read_text(encoding="utf-8"))
     node_manifests_without_version(root)
     assert not (root / "distributions").exists()
+    assert pyproject["tool"]["hatch"]["version"] == {
+        "source": "code",
+        "path": "src/ethos/adapters/repo/runtime/source.py",
+        "expression": "source_distribution_version()",
+        "search-paths": ["src"],
+    }
 
 
 def test_wheel_resource_mapping_selects_each_archive_member_once() -> None:
@@ -344,10 +350,11 @@ def _assert_complete_resources(repo: Path, archive: zipfile.ZipFile, installed: 
         timeout=30,
     )
     project = installed / "ethos/resources"
-    locks = sorted(
-        path.relative_to(project).as_posix() for path in project.rglob("*package-lock.json")
+    entries = sorted(
+        path.relative_to(project).as_posix() + ("/" if path.is_dir() else "")
+        for path in project.rglob("*package-lock.json")
     )
-    assert locks == ["package-lock.json"]
+    assert entries == ["package-lock.json"]
     requirements = installed.parent / "installed-requirements.txt"
     environment = os.environ.copy()
     environment.pop("ETHOS_NODE_PACKAGE_SUPPLY", None)

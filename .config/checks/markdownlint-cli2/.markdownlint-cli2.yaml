@@ -1,5 +1,7 @@
 # Prettier owns spacing, container layout and style of authored Markdown.
-# Official OpenSpec Markdown has no formatter, so its override keeps spacing and style rules.
+# Official OpenSpec Markdown has no formatter, so its override keeps spacing and style rules;
+# where a repository's declared formatter does own those files, no style rule may contradict its
+# output, so the emphasis marker follows the file's owner and each document carries one style.
 # Native semantic lint uses YAML to preserve nested rule parameters.
 ---
 globs:
@@ -40,7 +42,7 @@ overrides:
       MD045: true
       MD047: true
       MD048: { style: backtick }
-      MD049: { style: asterisk }
+      MD049: { style: consistent }
       MD051: true
       MD052: true
       MD053: true

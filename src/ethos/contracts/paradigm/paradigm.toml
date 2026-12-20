@@ -374,7 +374,7 @@ screen_stderr = [
   '\bprocess\.stderr\.write\s*\(',
 ]
 compact_json = [
-  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?!(?:\([^()]*\)|[^()\[\]{}])*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
 ]
 
 [[language]]
@@ -390,7 +390,7 @@ screen_stderr = [
   '\bprocess\.stderr\.write\s*\(',
 ]
 compact_json = [
-  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?!(?:\([^()]*\)|[^()\[\]{}])*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
 ]
 
 [[language]]
@@ -406,7 +406,7 @@ screen_stderr = [
   '\bprocess\.stderr\.write\s*\(',
 ]
 compact_json = [
-  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?!(?:\([^()]*\)|[^()\[\]{}])*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
 ]
 
 [[language]]
@@ -422,7 +422,7 @@ screen_stderr = [
   '\bprocess\.stderr\.write\s*\(',
 ]
 compact_json = [
-  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?!(?:\([^()]*\)|[^()\[\]{}])*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
 ]
 
 [[language]]

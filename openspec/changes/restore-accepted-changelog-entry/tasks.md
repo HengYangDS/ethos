@@ -1,0 +1,7 @@
+# Tasks
+
+## 1. Changelog placement
+
+- [ ] 1.1 Move the `ethos lane restore-accepted` bullet from the released `0.2.0-beta.17`
+      `### Fixed` section to `[Unreleased]` `### Fixed` in `CHANGELOG.md`. Done when Prettier
+      accepts the file and the bullet appears only under `[Unreleased]`.

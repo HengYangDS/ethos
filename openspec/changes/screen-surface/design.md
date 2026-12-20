@@ -90,12 +90,12 @@ expressions compiled when the declaration loads, as `negations` already are. Mea
 (the governed repositories write Python, Go, JavaScript/TypeScript and Rust; shell, PowerShell,
 batch, SQL, CSS, SCSS and HTML declare none until a repository in one of them needs them).
 
-| language                         | stdout                                                        | stderr                                                        | compact JSON on stdout                                                            |
-| -------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| python                           | `print(` without `file=`, `sys.stdout.write(`                 | `print(..., file=sys.stderr)`, `sys.stderr.write(`            | a stdout write of `json.dumps(` without `indent`                                  |
-| go                               | `fmt.Print*`, `fmt.Fprint*(os.Stdout, …)`, `os.Stdout.Write(` | `fmt.Fprint*(os.Stderr, …)`, `os.Stderr.Write(`, `log.Print*` | `fmt.Print*(…json.Marshal(…)…)`, `json.NewEncoder(os.Stdout)` without `SetIndent` |
-| javascript, typescript, jsx, tsx | `console.log(`, `process.stdout.write(`                       | `console.error(`, `console.warn(`, `process.stderr.write(`    | a stdout write of `JSON.stringify(` without a space argument                      |
-| rust                             | `print!`, `println!`                                          | `eprint!`, `eprintln!`                                        | a stdout print of `serde_json::to_string(`                                        |
+| language                         | stdout                                                             | stderr                                                        | compact JSON on stdout                                                            |
+| -------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| python                           | `print(` with no `file=` or `file=sys.stdout`, `sys.stdout.write(` | `print(..., file=sys.stderr)`, `sys.stderr.write(`            | a stdout write of `json.dumps(` without `indent`                                  |
+| go                               | `fmt.Print*`, `fmt.Fprint*(os.Stdout, …)`, `os.Stdout.Write(`      | `fmt.Fprint*(os.Stderr, …)`, `os.Stderr.Write(`, `log.Print*` | `fmt.Print*(…json.Marshal(…)…)`, `json.NewEncoder(os.Stdout)` without `SetIndent` |
+| javascript, typescript, jsx, tsx | `console.log(`, `process.stdout.write(`                            | `console.error(`, `console.warn(`, `process.stderr.write(`    | a stdout write of `JSON.stringify(` without a space argument                      |
+| rust                             | `print!`, `println!`                                               | `eprint!`, `eprintln!`                                        | a stdout print of `serde_json::to_string(`                                        |
 
 Before a form matches, the file's comments and string literals are blanked: Python through its
 tokenizer (`tokenize`, including t-string literals), every other language through its declared
@@ -167,6 +167,8 @@ runs, 4,135 tracked paths) to the paradigm report.
 - A `SetIndent` call on a line after `json.NewEncoder(os.Stdout)` is not seen → that encoder
   write reports as compact JSON; reporting only. An unbalanced bracket in blanked text can join
   lines across a call boundary, which may report or miss a gap; neither blocks.
+- `JSON.stringify(x, null, "")` writes compact JSON, but blanking turns `""` and `"\t"` alike
+  into spaces → the call reads as indented and is not reported; reporting only.
 - The scan reads every authored source file once per report → its share of the report is measured
   on ETHOS before the proof and recorded in `tasks.md`.
 - A repository that declares nothing sees one gap per file that writes to the screen; this is the

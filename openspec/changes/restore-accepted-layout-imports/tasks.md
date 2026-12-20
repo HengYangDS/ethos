@@ -10,7 +10,7 @@
 
 ## 2. Decision density
 
-- [ ] 2.1 Extract `_plan_effects` and `_worktrees_pending` from `applied_restore` and
+- [x] 2.1 Extract `_plan_effects` and `_worktrees_pending` from `applied_restore` and
       `_candidate_accepted_heads` from `accepted_provenance_heads` so both score at or below the
       threshold. Done when `tests/architecture/test_decision_density.py` passes and the
       accepted-restore tests pass (93 passed). Evidence: complexipy reports both helpers at or

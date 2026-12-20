@@ -159,6 +159,20 @@ def test_a_patch_that_makes_another_kind_of_entry_is_refused(
         pytest.fail("the workspace was yielded")
 
 
+_MODE_LINE_REFUSAL = re.compile(r"application failed|no regular file")
+
+
+def _mode_line_error(repo: Path, patch: str, changes: list[dict[str, object]]) -> ValueError:
+    """Run the workspace for a mode-line patch and return the error it raised."""
+    try:
+        with owner.patched_workspace(repo, patch, changes):
+            pytest.fail("the workspace was yielded")
+    except ValueError as error:
+        return error
+    msg = "the workspace returned with no refusal or signal"
+    raise AssertionError(msg)
+
+
 @pytest.mark.parametrize(
     "patch", [_LINK_MODE_LATER, _LONE_LINK_MODE], ids=["mode-after-the-file-lines", "lone-mode"]
 )
@@ -167,25 +181,20 @@ def test_a_mode_line_git_refuses_or_aborts_on_never_yields_the_workspace(
 ) -> None:
     """Git builds differ on a mode line outside the extended header.
 
-    A Git that takes the patch has its mode refused; one that exits non-zero refuses the apply;
-    one that ends by a signal leaves the outcome unknown, which is never a refusal.
+    A Git that refuses the apply or the mode in the index raises a refusal that names what failed;
+    one that ends by a signal raises git_process_signaled with verdict unknown. The two outcomes
+    are asserted apart: a signal never satisfies the refusal message, and a refusal is never read
+    as a signalled Git.
     """
     repo = _repository(tmp_path)
     changes, gap = unified_patch_changes(repo, patch)
     assert gap == ""
-    with (
-        pytest.raises(
-            ValueError, match=r"git_process_signaled|application failed|no regular file"
-        ) as failure,
-        owner.patched_workspace(repo, patch, changes),
-    ):
-        pytest.fail("the workspace was yielded")
-    error = failure.value
+    error = _mode_line_error(repo, patch, changes)
     if isinstance(error, GitExecutionError):
         assert error.code == GIT_PROCESS_SIGNALED
         assert error.outcome.verdict == "unknown"
     else:
-        assert re.search(r"application failed|no regular file", str(error))
+        assert _MODE_LINE_REFUSAL.search(str(error)), str(error)
 
 
 @pytest.mark.parametrize(

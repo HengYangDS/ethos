@@ -91,6 +91,7 @@ IMPLEMENTATIONS = {
     "lane repair-signature": f"{_REPAIR}:repair_lane_signature",
     "lane.repair-signature.census": f"{_REPAIR}:count_lane_identity",
     "lane.repair-signature.rebuild.preview": f"{_REPAIR}:judge_lane_rebuild",
+    "lane restore-accepted": f"{_REPAIR}:restore_lane_accepted",
     "lane redact private-addresses": f"{_REPAIR}:redact_lane_peers",
     "lane retire abandon": f"{_RETIRE}:derive_abandonment",
     "lane.retire.abandon.receipt.preview": f"{_RETIRE}:abandon_by_receipt",

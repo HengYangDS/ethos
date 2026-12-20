@@ -89,6 +89,38 @@ def accepted_provenance(
     raise ValueError(message)
 
 
+def accepted_provenance_heads(
+    root: Path, *, accepted_ref: str, candidate_ref: str
+) -> tuple[tuple[str, AcceptedProvenance, Attestation], ...]:
+    """Enumerate each validated accepted head with the Attestation that closes its provenance."""
+    _, attestations = read_attestation_set(root)
+    heads: set[str] = set()
+    for attestation in attestations:
+        coordinate = _accepted_head(attestation, accepted_ref, candidate_ref)
+        if coordinate is not None:
+            heads.add(coordinate)
+        elif attestation.predicate == "effect:commit-signature":
+            replacement = attestation.payload.body.get("replacement")
+            if isinstance(replacement, str) and replacement:
+                heads.add(replacement)
+    closing = {item.id: item for item in attestations}
+    found = []
+    for head in sorted(heads):
+        provenance = accepted_provenance(
+            root, accepted_ref=accepted_ref, candidate_ref=candidate_ref, head=head
+        )
+        if provenance is None:
+            continue
+        witness = (
+            provenance.repair_attestations[-1]
+            if provenance.repair_attestations
+            else provenance.attestation.id
+        )
+        if witness in closing:
+            found.append((head, provenance, closing[witness]))
+    return tuple(found)
+
+
 def _validated_acceptance(
     root: Path, candidates: Iterable[Attestation], accepted_ref: str
 ) -> tuple[TransitionPlan, Attestation, str] | None:

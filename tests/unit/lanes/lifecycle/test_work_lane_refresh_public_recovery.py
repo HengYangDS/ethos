@@ -319,7 +319,7 @@ def test_refresh_validates_the_complete_replay_range_before_repository_effects(
             return _completed(stdout=CANDIDATE + "\n")
         if "rebase" in args:
             rebase_environments.append(kwargs.get("env"))
-            assert "commit.gpgSign=false" not in args
+            assert args == ("-c", "rebase.updateRefs=false", "rebase", "-S", CANDIDATE, HEAD)
             return _completed()
         return _completed()
 

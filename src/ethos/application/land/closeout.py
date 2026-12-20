@@ -164,9 +164,12 @@ def closeout_resolution(
     elif "accepted_root_required" in gaps:
         next_action = accepted_closeout_command(repo)
     elif "candidate_diverged_from_accepted" in gaps:
-        next_action = (
-            "ethos lane candidate --refresh-from-accepted --apply --authorize "
-            f"--expect-head {accepted_head} --root {repo.resolve().as_posix()} --json"
+        next_action = shlex.join(
+            (
+                *("ethos", "lane", "candidate", "--refresh-from-accepted", "--apply"),
+                *("--authorize", "--expect-head", accepted_head),
+                *("--root", repo.resolve().as_posix(), "--json"),
+            )
         )
     elif verification.get("required_gaps") and verification.get("next_action"):
         next_action = str(verification["next_action"])
@@ -277,7 +280,7 @@ def closeout_bootstrap_package(
         # in for them, so the bootstrap is that root's status read (D-1).
         accepted_head = candidate_head = ""
     command = (
-        f"ethos status --root {accepted_root.as_posix()} --json"
+        shlex.join(("ethos", "status", "--root", accepted_root.as_posix(), "--json"))
         if accepted_root_required and heads is None
         else closeout_apply_command(
             accepted_root,

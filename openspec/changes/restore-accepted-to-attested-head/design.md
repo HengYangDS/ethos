@@ -47,40 +47,45 @@ confirmed by `accepted_provenance`), together with heads that a completed signat
 produces from one of them. The latest is chosen by the `issued_at` of its closing Attestation (the
 repair result when repaired, otherwise the acceptance), ties broken by Attestation id. Refusals:
 
-| Condition | Gap |
-| --- | --- |
-| The accepted ref does not resolve | `accepted_restore_ref_missing` |
-| The current accepted head has provenance | `accepted_head_already_attested` |
-| No attested accepted head exists | `accepted_restore_no_attested_head` |
-| `--expect-head` names another head than the accepted ref's | `accepted_restore_head_mismatch` |
-| A worktree bound to the accepted branch fails `worktree_sync_gap` | the existing worktree gap, prefixed `accepted_restore_` |
+| Condition                                                                                         | Gap                                                                                                    |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| The current accepted head has provenance                                                          | `accepted_head_already_attested`                                                                       |
+| No attested accepted head exists                                                                  | `accepted_restore_no_attested_head`                                                                    |
+| The accepted ref stands at neither `old` nor `attested`                                           | `accepted_restore_ref_drift`                                                                           |
+| `--expect-head` names another head than the worktree's current head                               | `accepted_restore_head_mismatch`                                                                       |
+| The root is not the accepted branch's checkout, the actor is absent, or apply lacks `--authorize` | `accepted_restore_accepted_root_required`, `accepted_restore_actor_required`, `authorization_required` |
+| A worktree bound to the accepted branch fails `worktree_sync_gap`                                 | `accepted_restore_<gap>:<path>`                                                                        |
 
-**Coordinates, plan and pre-effect record.** Coordinates carry the repository root, `accepted_ref`,
-`candidate_ref`, `old` (the unattested head), `attested`, the acceptance and repair Attestation ids,
-the actor, the policy SHA-256 and the bound worktrees. The plan is compiled by
+**Coordinates, plan and pre-effect record.** Coordinates carry the repository root, its common
+directory and repository identity, `accepted_ref`, `candidate_ref`, `old` (the unattested head),
+`attested`, the acceptance and repair Attestation ids, the actor, the policy SHA-256 and the bound
+worktrees. The plan is compiled by
 `compile_observed_git_effect` over `GitEffect(updates={accepted_ref: GitRefUpdate(expected=old,
 desired=attested)})` with `head=old` and `policy={"operation": "accepted.restore", "actor": actor}`,
 so the ref intent is recorded under operation `accepted.restore`. Before `execute_git_effect`, apply
 records once one `effect:accepted-restore` Attestation (the shape of `effect:commit-signature`):
 subject `accepted-restore:<digest of coordinates>`, payload `{coordinates, plan, plan_digest}`,
 `plan_digest` set to the plan's digest. Apply recomputes the coordinates under a state lock and
-requires the accepted ref to still stand at `old`.
+requires the accepted ref to still stand at `old` (or already at `attested`, when an earlier
+attempt completed the move before syncing worktrees).
 
 **Hook admission.** `accepted_restore_ref_report` in `ref_move_policy.py` is chained in
-`git_admission.ref_move_admission_report` beside `signature_repair_ref_report`, for every phase. When
-the ref intent's operation is not `accepted.restore` it returns `None` without consuming the intent,
-so the existing accepted-advance and other reports still decide. When it is, the report validates
-the one `effect:accepted-restore` record with the intent's `plan_digest`: recompiles the plan from
-the record's coordinates, requires its update to bind `(old, new)` or the reversed pair
-(compensation), requires `accepted_provenance` to still validate `new`, and reports pass with
-reason `accepted_restore_effect`. Any missing or mismatched evidence is a block
+`git_admission.ref_move_admission_report` beside `signature_repair_ref_report`, for every phase, and
+in the installed reference-transaction hook's prepared-phase report
+(`adapters/repo/hook/admission.py`), which decides protected-branch moves before `git_admission`.
+When the ref intent's operation is not `accepted.restore` it returns `None` without consuming the
+intent, so the existing accepted-advance and other reports still decide. When it is, the report
+validates the one `effect:accepted-restore` record with the intent's `plan_digest` through
+`validate_restore_result`: re-derives the coordinates, recompiles the plan, requires its update to
+bind `(old, new)` or the reversed pair (compensation), and reports pass with reason
+`accepted_restore_effect`. Any missing or mismatched evidence is a block
 (`accepted_restore_effect_evidence_missing`, `accepted_restore_effect_binding_invalid`), the names
 signature repair uses for the same checks.
 
 **Worktrees.** Preview lists present worktrees bound to the accepted branch and runs
-`worktree_sync_gap`; a gap refuses the preview. Apply calls `sync_ref_worktrees` for each bound
-worktree after the ref move, and a sync failure is reported as
-`accepted_restore_worktree_sync_failed:<path>`, as signature repair reports its own.
+`worktree_sync_gap`; a gap refuses the preview as `accepted_restore_<gap>:<path>`. Apply calls
+`sync_ref_worktrees` for each bound worktree after the ref move, and a sync that is not `synced` is
+reported as `accepted_restore_worktree_sync_failed:<path>`, as signature repair reports its own.
 
 **Attestation lifetime.** `effect:accepted-restore` joins `_RECORD_HOLDERS` in
 `attestation_lifetime.py` with lifetime lineage `accepted:<attested>`, the same lineage as the

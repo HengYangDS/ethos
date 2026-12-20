@@ -88,6 +88,14 @@ class RepairSignatureRequest(CommandRequest):
     authorize: Authorize = False
 
 
+class RestoreAcceptedRequest(CommandRequest):
+    """Return the accepted ref to its latest attested head through recorded evidence."""
+
+    expect_head: ExpectHead = None
+    apply: Apply = False
+    authorize: Authorize = False
+
+
 class RedactRequest(CommandRequest):
     """Preview the protected peer occurrences, redact them, or verify a redaction."""
 
@@ -181,6 +189,18 @@ REPAIR_SIGNATURE = Command(
         ),
     ),
 )
+RESTORE_ACCEPTED = Command(
+    name="lane restore-accepted",
+    summary="Return the accepted ref to its latest attested head through recorded evidence.",
+    request=RestoreAcceptedRequest,
+    operations=modes(
+        "lane.restore-accepted",
+        "Name the latest attested accepted head a restore returns to, writing nothing.",
+        "Restore the accepted ref through the recorded restore and re-proof its head.",
+        request="expect_head",
+        authorization="authorize",
+    ),
+)
 REDACT = Command(
     name="lane redact private-addresses",
     summary="Preview the occurrences without a key; apply or verify with the key on stdin.",
@@ -227,5 +247,6 @@ LANE_REPAIR = (
     UPGRADE_FROM,
     TRUST_COMMIT_SIGNER,
     REPAIR_SIGNATURE,
+    RESTORE_ACCEPTED,
     REDACT,
 )

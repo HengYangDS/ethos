@@ -115,11 +115,21 @@ received paths and the verified retained originals are out of scope, as in `posi
 
 The Go `fmt.Print` branch names a call (`fmt.Print*(`), not a bare reference: a line holding
 `p := fmt.Print; json.Marshal(v)` reported compact before the reference was narrowed and reports
-nothing now. The JavaScript space lookahead reads the `JSON.stringify` call's own top-level
-arguments: it stops at `[`, `{` and a nested `(`, while a flat parenthesized group such as
-`f(a, b)` is read through. So `JSON.stringify([a, b, c])` and `JSON.stringify(f(a, b, c))` report
-compact, and a nested parenthesized first argument before a replacer
-(`JSON.stringify(f(g(x)), null, 2)`) reads as compact.
+nothing now. Go's `json.NewEncoder` form admits the trailing comma of a multi-line gofmt call
+(`json.NewEncoder(\n\t\tos.Stdout,\n\t)`), and the Rust macro forms admit all three delimiters
+(`(`, `[`, `{`).
+
+A form never reads past a statement boundary (`;` on one line), and the Python `file=` guard and
+stderr form read only `print`'s own top-level arguments through one parenthesized level:
+`print(frame); print(json.dumps(log), file=sys.stderr)` is the stderr log and not compact JSON,
+`print(load(file=p))` and `print(file == path)` are stdout writes, and
+`print(dump(x, file=sys.stderr))` is a stdout write rather than a log. The JavaScript space
+lookahead counts the top-level commas of the `JSON.stringify` call: one bracketed group (a
+parenthesized expression with one inner level, an array, or an object) reads as one argument, and
+the call is indented only when a third top-level argument follows the second and is not `0`. So
+`JSON.stringify([a, b, c])` and `JSON.stringify(f(a, b, c))` report compact, while
+`JSON.stringify(f(g(x)), null, 2)` and a replacer spelled `["id", "name"]`, `(k, v) => v` or
+`opts.replacer` before a third argument report nothing.
 
 The cell of a gap is the file, so its identity holds while lines move:
 `repository_paradigm_screen_output:<path>` and
@@ -182,8 +192,9 @@ runs, 4,135 tracked paths) to the paradigm report.
   miss a gap; neither blocks.
 - `JSON.stringify(x, null, "")` writes compact JSON, but blanking turns `""` and `"\t"` alike
   into spaces → the call reads as indented and is not reported; reporting only.
-- The JavaScript lookahead reads a nested parenthesized expression in the first argument as the
-  end of its scope → `JSON.stringify(f(g(x)), null, 2)` reports as compact; reporting only.
+- A bracketed group is read one level deep → `JSON.stringify(f(g(h(x))), null, 2)` reports as
+  compact, and the Python `file=` guard misses a second nested level
+  (`print(f(g(h(x))), file=sys.stderr)` reports as stdout and not as a log); reporting only.
 - The scan reads every authored source file once per report → its share of the report is measured
   on ETHOS before the proof and recorded in `tasks.md`.
 - A repository that declares nothing sees one gap per file that writes to the screen; this is the

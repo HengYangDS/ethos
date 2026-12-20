@@ -32,7 +32,7 @@ def refusing_git(*_args, **_options) -> NoReturn:
     raise subprocess.CalledProcessError(128, ("git",), b"", b"fatal: refused")
 
 
-def signalling_git(marker: str) -> Callable[..., subprocess.CompletedProcess]:
+def signalling_git(marker: str) -> Callable[..., Any]:
     """End the Git call whose argv holds `marker` by SIGABRT; every other call runs natively."""
     native = process_adapter.run_command
 

@@ -56,10 +56,21 @@
       file does; they are on the host and not in a commit, and no reader can check this task from
       the repository. Written 2026-12-19 23:58-00:00: `beta-18-release.md` holds the moved frozen
       header and steps 52-55; `beta-17-release.md` is the early prerelease file with steps 40-51.
-- [ ] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
+- [x] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,
-      and the entry prints the count of each gap code.
+      and the entry prints the count of each gap code. Run 2026-12-20 10:36-11:52 at lane head
+      `238b661b9` on the host's 16 other governed trees, one host ticket each (README and result
+      JSONs at `build/runtime/work/beta-17/copies-20261220/`). 12 pass with no gap (9 directly;
+      openai-responses-proxy through the candidate's installed runtime form; rethinking-work and
+      web-ingestion-benchmark on a re-run with their own CI launch environment, their controls
+      identical). architecture-publisher (13 gates, 12 gaps) and filmkit (13, 5) report the same
+      lists as the accepted runtimes of 0.2.0-beta.16; `ethos-film` (13, 8) reports the identical
+      list under 0.2.0-beta.15. di-effect (18 gates, 10 gaps, root
+      `source_generated_bytes_mismatch:.github/workflows/ci.yml`) is the one tree that reports a
+      gap its accepted 0.2.0-beta.16 does not (18, 0); the owner waived it for this release alone
+      (DR-0049, 2026-12-20). The entry prints each gap code count; the independent reader was
+      asked 2026-12-20 11:58 and reads before the tag.
 
 ## Workflow follow-up
 

@@ -58,7 +58,10 @@ not publish or would add a gap.
    missing gets a line; a line it flags is corrected or removed with the reason in this Change.
 6. **The release keeps the beta.15 copies-run rule.** DR-0029's copies run is read by a session
    other than this one before the tag, and its gaps are compared with what the accepted runtime
-   reports on the same heads.
+   reports on the same heads. The run found one new required gap, di-effect's
+   `source_generated_bytes_mismatch:.github/workflows/ci.yml` and the nine gate gaps derived
+   from it; the owner waived it for this release alone (DR-0049), and the other blocking trees
+   report the same gaps under their accepted runtimes.
 7. **The tag word is D-185 itself.** The owner's 2026-12-19 05:55:46 choice named the early
    prerelease `v0.2.0-beta.17` and said it is the word for this tag; the GitHub release
    protected-environment approval stays the owner's own click (D-2).

@@ -156,6 +156,29 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The paradigm reads a CI step as one command when a `;`, `|` or `&` sits inside a parameter
   expansion such as `${NAME:-a;b}`, or when a GitHub `run: |` block opens with an empty line; both
   were reported as a required `inline-shell` gap.
+- Before the tag, the candidate of this release was proved on disposable copies of the governed
+  trees that the releasing host reads, one clone per tree outside every repository and one host
+  ticket per proof. The host reads 17 governed trees, ETHOS itself and 16 others, and the 16
+  others were read at `238b661b9`. 12 pass with no gap: nine directly (aigw-cli,
+  architecture-publications, data-department-recruitment, data-department-work-guidelines,
+  ddwg-film, dmgr, local-models, symphron and toolchain-management), openai-responses-proxy when
+  proved from the candidate's installed runtime form (its `python-quality` gate needs an installed
+  immutable ETHOS runtime, and its control under 0.2.0-beta.15 passes), and rethinking-work and
+  web-ingestion-benchmark on a re-run with their own CI launch environment (an inherited
+  `PYTHONDONTWRITEBYTECODE=1` and a host `cue` 0.18.1 ahead of the locked 0.18.0; their controls
+  under 0.2.0-beta.15 and 0.2.0-beta.14 block with the same lists). 3 block on gates of their own
+  and report the identical list under the runtime each already accepts at the same head:
+  architecture-publisher with 12 gaps, filmkit with 5 and `ethos-film` with 8. di-effect passes
+  under its accepted 0.2.0-beta.16 with 18 gates and no gap and blocks under the candidate with
+  10: the 2026-12-18 change to the shipped common CI model renders the upload step's condition
+  differently from di-effect's `ci.yml`, reported as `source_generated_bytes_mismatch`, and nine
+  gate gaps follow it. That is one new required gap of a tree that passed its predecessor, which
+  R14 does not except; DR-0049 waives it for this release alone, and the tree's repair is a
+  re-render once 0.2.0-beta.17 exists. By gap code, across the 4 trees that block:
+  `gate_failed` 12, `gate_execution_not_proven` 12, `quality_obligation_unproven` 5,
+  `gate_dependency_not_proven` 4, `source_generated_bytes_mismatch` 1,
+  `source_integrity_unproven` 1. Prepared by the session that prepared this release and read by
+  another before the tag; the trees' own owners hold the gaps as their lanes' business.
 
 ## [0.2.0-beta.16] - 2026-12-17
 

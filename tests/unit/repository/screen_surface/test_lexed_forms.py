@@ -78,7 +78,7 @@ if TYPE_CHECKING:
             {"src/report.mjs": "console.log(JSON.stringify(result, null, '\\t'));\n"},
             ("src/report.mjs",),
             frozenset(),
-            [],
+            [f"{SCREEN}:src/report.mjs"],
         ),
         (
             {"src/report.mjs": "console.log(JSON.stringify(result, null, 0));\n"},
@@ -303,6 +303,24 @@ if TYPE_CHECKING:
             frozenset(),
             [f"{SCREEN}:src/report.mjs"],
         ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(x, null,));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(x, null, ));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": 'console.log(JSON.stringify(x, null, ""));\n'},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{SCREEN}:src/report.mjs"],
+        ),
     ],
     ids=[
         "go-print",
@@ -346,6 +364,9 @@ if TYPE_CHECKING:
         "js-json-stringify-zero-space-multiline-trailing-comma",
         "js-json-stringify-indented-trailing-comma",
         "js-json-stringify-zero-space-extra-arg",
+        "js-json-stringify-two-arg-trailing-comma",
+        "js-json-stringify-two-arg-trailing-comma-space",
+        "js-json-stringify-empty-space",
     ],
 )
 def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(

@@ -19,8 +19,11 @@
 
 ## 2. Verification
 
-- [ ] 2.1 The repository's fast checks and the changed tests pass on the lane head. Evidence:
+- [x] 2.1 The repository's fast checks and the changed tests pass on the lane head. Evidence:
       `ethos lane check-chain` and the focused tests pass; the paradigm report names no screen
       gap for ETHOS.
+      Evidence: check-chain cc-ss-ethos-2 passed on f05ac9054 (precheck 0 findings, 2732 passed,
+      1 skipped; readiness 28 gates passing, 6 not_run); the focused Node (9) and Python (125)
+      tests passed; the paradigm scan names no screen gap.
 - [ ] 2.2 The full proof passes on the archived head. Evidence: the proof record on the lane and
       the independent review of the whole change.

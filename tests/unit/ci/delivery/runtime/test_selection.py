@@ -160,7 +160,8 @@ def test_foreign_private_predecessor_is_rejected_before_package_setup(monkeypatc
         effect.run(Mock(), evidence=tmp_path / "smoke.json", predecessor=previous.root)
     setup.assert_not_called()
     assert retained.read_bytes() == b"owned work"
-    assert not (tmp_path / "smoke.terminal.json").exists()
+    # The refusal writes no smoke evidence at all.
+    assert list(tmp_path.glob("smoke*")) == []
 
 
 def test_package_retained_upgrade_keeps_independent_repository_selection(monkeypatch, tmp_path):

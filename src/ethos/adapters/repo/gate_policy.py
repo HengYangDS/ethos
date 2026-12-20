@@ -114,7 +114,7 @@ def _resolve_policies(
     repository_paths = tuple(entries) if entries is not None else _repository_paths(root, tree_ref)
     script_paths = _repository_script_paths(root, tree_ref, repository_paths)
     carrier_roles = _repository_carrier_roles(root, tree_ref, repository_paths)
-    python = _repository_python(root)
+    python = repository_python(root)
     initial = tuple(
         compile_gate_policy(
             profile=profile,
@@ -377,7 +377,8 @@ def _material(root: Path, tree_ref: str | None, relative: str) -> bytes | None:
     return resolved.read_bytes() if resolved.is_file() else None
 
 
-def _repository_python(root: Path) -> str | None:
+def repository_python(root: Path) -> str | None:
+    """Return the checkout's own interpreter, which its command gates run under, when it has one."""
     python = root / ".venv/bin/python"
     return python.as_posix() if python.is_file() else None
 

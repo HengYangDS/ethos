@@ -358,14 +358,14 @@ class HostQueue:
 
         The read waits for nothing and leaves a dead holder's files for the next waiter. A ticket
         whose lock is held but whose holder is gone is listed as holding: its work, not its
-        holder, keeps the place.
+        holder, keeps the place. A ticket whose record cannot be read is not listed, yet it keeps
+        its place in the count, as it does in admission.
         """
-        listed: list[dict[str, object]] = []
-        for ticket in self.locked():
-            if (projected := self.project(ticket, reader=reader)) is not None:
-                state = "holding" if len(listed) < self.slots else "waiting"
-                listed.append({"state": state, **projected})
-        return listed
+        return [
+            {"state": "holding" if index < self.slots else "waiting", **projected}
+            for index, ticket in enumerate(self.locked())
+            if (projected := self.project(ticket, reader=reader)) is not None
+        ]
 
     def leave(self, ticket: Ticket) -> None:
         """Give up a place that this process entered: the record first, then the lock and its file.

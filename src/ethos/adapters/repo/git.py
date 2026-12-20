@@ -228,10 +228,8 @@ def _timeout_error(
         cause=str(error),
         observation={
             "timeout_seconds": error.timeout,
-            **{
-                name: value.decode(errors="replace") if isinstance(value, bytes) else value or ""
-                for name, value in (("stdout", error.stdout), ("stderr", error.stderr))
-            },
+            "stdout": process_adapter.stream_text(error.stdout),
+            "stderr": process_adapter.stream_text(error.stderr),
         },
     )
 

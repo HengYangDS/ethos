@@ -227,6 +227,8 @@ def test_a_store_that_cannot_take_the_binding_is_refused_with_its_bounded_cause(
         ["lease_store_unavailable:work/example"],
     )
     assert refused["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
+    # A refused write confirms no Lease, so the report states none.
+    assert refused["lease"] == {}
     assert _observe(repo) == before
 
 

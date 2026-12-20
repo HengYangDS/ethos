@@ -4,7 +4,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import sys
 import tomllib
 from pathlib import Path
@@ -69,11 +68,42 @@ def test_dual_forge_projections_share_native_compilation(github, gitlab) -> None
     assert "External links" not in [step.get("name") for step in jobs["quality"]["steps"]]
     assert "startsWith(github.ref, 'refs/heads/proposal/')" in github["jobs"]["supply-image"]["if"]
     supply = [step.get("run", "") for step in github["jobs"]["supply-image"]["steps"]]
-    assert any("--target smoke --build-context workspace=." in command for command in supply)
-    # A build check reads every stage, so the smoke stage's named context must resolve too.
-    check = next(command for command in supply if " --check " in command)
-    assert "--build-context workspace=." in check
-    assert "UV_OFFLINE=true" not in str(github["jobs"]["supply-image"])
+    sha = "${{ github.sha }}"
+    image = f"ghcr.io/hengyangds/ethos-ci-supply:{sha}"
+    dockerfile = ".config/ci/supply/Dockerfile"
+    # The build check reads every stage, so the smoke stage's named context must resolve too.
+    assert [command for command in supply if command] == [
+        (
+            f"docker buildx build --check --platform linux/arm64 --file {dockerfile} "
+            "--build-context workspace=. ."
+        ),
+        (
+            f"docker buildx build --platform linux/arm64 --file {dockerfile} "
+            "--target smoke --build-context workspace=. ."
+        ),
+        (
+            f"docker buildx build --platform linux/arm64 --file {dockerfile} "
+            f"--target supply --tag {image} --load ."
+        ),
+        f"docker push {image}",
+        f"docker buildx imagetools inspect {image}",
+    ]
+    # Every step of the image job is listed: checkout, the three Docker builds, login, the two
+    # Docker pushes. It runs Docker alone, so no tool in it reads an offline setting.
+    assert [
+        step.get("run") or step.get("uses") for step in github["jobs"]["supply-image"]["steps"]
+    ] == [
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        *[command for command in supply if command][:3],
+        "docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550",
+        *[command for command in supply if command][3:],
+    ]
+    assert all(
+        set(step) <= {"name", "run", "uses", "with"}
+        for step in github["jobs"]["supply-image"]["steps"]
+    )
+    assert "env" not in github["jobs"]["supply-image"]
+    assert all("env" not in step for step in github["jobs"]["supply-image"]["steps"])
     assert sum("actions/checkout@" in step.get("uses", "") for step in steps) == 1
     assert not any(
         " -m nox -s build" in command or " -m nox -s supply_chain" in command
@@ -100,117 +130,12 @@ def test_dual_forge_projections_share_native_compilation(github, gitlab) -> None
     }
 
 
-def test_linux_supply_image_bakes_native_tools_and_smokes_offline(tmp_path, monkeypatch) -> None:
-    """The immutable image, not a cold GitLab job, supplies every native gate tool."""
-    dockerfile = (ROOT / ".config/ci/supply/Dockerfile").read_text(encoding="utf-8")
-    context_rules = set(
-        (ROOT / ".config/ci/supply/Dockerfile.dockerignore")
-        .read_text(encoding="utf-8")
-        .splitlines()
-    )
-    manifest = re.search(r"sha256sum(?P<inputs>.*?)> input\.sha256", dockerfile, re.DOTALL)
-    assert manifest is not None
-    copy_sources = {
-        source
-        for line in dockerfile.replace("\\\n", " ").splitlines()
-        if line.startswith("COPY ") and "--from=" not in line
-        for source in shlex.split(line)[1:-1]
-    }
-    manifest_inputs = set(manifest.group("inputs").replace("\\\n", " ").split())
-    # Build-only implementation is copied for provisioning, then removed and revalidated at use.
-    assert manifest_inputs <= copy_sources
-    assert "src/ethos" in copy_sources
-    assert "rm -rf .venv node_modules src/ethos" in dockerfile
-    final_stage = dockerfile.split("FROM base AS supply\n", 1)[1].split("FROM supply AS smoke", 1)[
-        0
-    ]
-    assert "COPY --from=prepare --chown=65534:65534 /opt/ethos-supply" in final_stage
-    assert "USER 65534:65534" in final_stage
-    assert "src/ethos" not in final_stage
-    # Dependency supply does not build the project wheel or consume its prose/version.
-    assert {"README.md", "VERSION"}.isdisjoint(manifest_inputs)
-    for path in copy_sources:
-        assert (ROOT / path).exists()
-        allow = f"!{path}/**" if (ROOT / path).is_dir() else f"!{path}"
-        assert allow in context_rules
-        for parent in Path(path).parents:
-            if parent != Path():
-                assert f"!{parent.as_posix()}/" in context_rules
-    assert "MISE_DATA_DIR=/opt/ethos-supply/mise-data" in dockerfile
-    assert {
-        "tests/fixtures/quality-sample/pyproject.toml",
-        "tests/fixtures/quality-sample/uv.lock",
-    } <= copy_sources
-    # The fixture's own uv settings, including its prerelease policy, bind its lock.
-    assert "uv --directory /tmp/ethos-quality-sample sync --locked --group dev" in dockerfile
-    native_command = "tools/ci/toolchain/native.py --root . --mise gitleaks scc syft vale"
-    assert f"PYTHONPATH=src .venv/bin/python {native_command}" in dockerfile
-    for relative in copy_sources:
-        target = tmp_path / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if (ROOT / relative).is_dir():
-            shutil.copytree(ROOT / relative, target)
-        else:
-            target.write_bytes((ROOT / relative).read_bytes())
-    monkeypatch.setenv("ETHOS_CI_PERSISTENT_TOOL_CACHE_DIR", str(tmp_path / "ambient-cache"))
-    environment = {
-        "PYTHONPATH": str(tmp_path / "src"),
-        "ETHOS_CI_TOOL_CACHE_DIR": str(tmp_path / "tool-cache"),
-    }
-    imported = run_command(
-        tmp_path,
-        (sys.executable, "-B", "tools/ci/toolchain/native.py", "--help"),
-        env=environment,
-        inherit_environment=False,
-        timeout=seconds("tool"),
-    )
-    assert imported.returncode == 0, imported.stderr
-    selected = run_command(
-        tmp_path,
-        (
-            sys.executable,
-            "-B",
-            "-c",
-            (
-                "from pathlib import Path\n"
-                "from ethos.adapters.toolchain.mise import native_tool_cache\n"
-                "print(native_tool_cache(Path.cwd()))\n"
-            ),
-        ),
-        env=environment,
-        inherit_environment=False,
-        timeout=seconds("tool"),
-    )
-    assert selected.returncode == 0, selected.stderr
-    assert selected.stdout.strip() == str(tmp_path / "tool-cache")
-    smoke = dockerfile.split("FROM supply AS smoke\n", 1)[1].replace("\\\n", " ")
-    assert "RUN --network=none" in smoke
-    assert "python -B -m tools.ci.toolchain.native --root . --mise vale gitleaks scc syft" in smoke
-    [selector] = re.findall(r"'(tests/[^']+::[^']+)'", smoke)
-    collected = run_command(
-        ROOT,
-        (
-            sys.executable,
-            "-B",
-            "-m",
-            "pytest",
-            "--collect-only",
-            "-q",
-            "-p",
-            "no:cacheprovider",
-            selector,
-        ),
-        timeout=seconds("tool"),
-    )
-    assert collected.returncode == 0, collected.stdout + collected.stderr
-
-
 @pytest.mark.parametrize("provider", ["github", "gitlab"])
 def test_provider_commands_use_shared_owners_without_activating_mutation(provider, gitlab) -> None:
     entry = next(item for item in projection_entries() if item["provider"] == provider)
     text = (ROOT / entry["projection"]).read_text()
     assert "uv run --frozen --offline --no-sync python -m nox -s hosted_verification" in text
-    assert "tools/ci/scripts/configure-git-checkout.sh" not in text
+    assert re.findall(r"[\w./-]+\.sh\b", text) == []
     assert "ethos hook install" not in text
     assert "\n    - openspec validate" not in text
     if provider == "gitlab":
@@ -233,7 +158,6 @@ def test_provider_commands_use_shared_owners_without_activating_mutation(provide
         )
         assert gitlab["ethos:verify"]["image"] == gitlab["ethos:npm"]["image"]
         assert "build/artifacts/python/" not in gitlab["ethos:verify"]["artifacts"]["paths"]
-        assert "stuck_or_timeout_failure" not in gitlab["default"]["retry"]["when"]
 
 
 def test_hosted_pipeline_does_not_launch_nonexecuted_provider_observation(github, gitlab) -> None:

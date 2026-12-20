@@ -124,6 +124,126 @@ def _gaps(
             frozenset({"vendor/lib/print.go"}),
             [],
         ),
+        ({"src/app/template.py": 'LINE = t"print(x)"\n'}, (), frozenset(), []),
+        (
+            {"src/app/template.py": 'LINE = t"value {print(x)}"\n'},
+            (),
+            frozenset(),
+            [f"{_SCREEN}:src/app/template.py"],
+        ),
+        ({"src/app/doc.py": 'A = "x\u2028print(1)"\nB = "print(2)"\n'}, (), frozenset(), []),
+        (
+            {"src/app/doc.py": 'A = "x\u2028print(1)"\nprint(2)\n'},
+            (),
+            frozenset(),
+            [f"{_SCREEN}:src/app/doc.py"],
+        ),
+        (
+            {
+                "src/report.mjs": "".join(
+                    f"const value{index} = {index};\r\n" for index in range(13)
+                )
+                + 'const label = "log console.log(";\r\n'
+            },
+            (),
+            frozenset(),
+            [],
+        ),
+        (
+            {
+                "src/report.mjs": "".join(
+                    f"const value{index} = {index};\r\n" for index in range(13)
+                )
+                + "console.log(result);\r\n"
+            },
+            (),
+            frozenset(),
+            [f"{_SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/app/cli.py": "print(\n    error,\n    file=sys.stderr,\n)\n"},
+            (),
+            frozenset(),
+            [f"{_LOG}:src/app/cli.py"],
+        ),
+        (
+            {"src/app/cli.py": "print(result, \\\n    file=sys.stderr)\n"},
+            (),
+            frozenset(),
+            [f"{_LOG}:src/app/cli.py"],
+        ),
+        (
+            {
+                "src/app/presentation.py": (
+                    'print(\n    json.dumps({"ok": True}, sort_keys=True),\n)\n'
+                )
+            },
+            ("src/app/presentation.py",),
+            frozenset(),
+            [f"{_SCREEN}:src/app/presentation.py"],
+        ),
+        (
+            {"src/report.mjs": "console.log(\n  JSON.stringify(result),\n);\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{_SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": "console.log(\n  JSON.stringify(result, null, 2),\n);\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        ({"src/app/cli.test.ts": "console.log(captured)\n"}, (), frozenset(), []),
+        ({"src/app/View.spec.tsx": "console.log(captured)\n"}, (), frozenset(), []),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(result, undefined, 2));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(result, replacer, 2));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(result, null, '\\t'));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(result, null, 0));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{_SCREEN}:src/report.mjs"],
+        ),
+        (
+            {
+                "cmd/app/report.go": (
+                    'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
+                    "func write(v any) error {\n\tenc := json.NewEncoder(os.Stdout)\n"
+                    "\treturn enc.Encode(v)\n}\n"
+                )
+            },
+            ("cmd/app/report.go",),
+            frozenset(),
+            [f"{_SCREEN}:cmd/app/report.go"],
+        ),
+        (
+            {
+                "cmd/app/report.go": (
+                    'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
+                    "func write(v any) error {\n"
+                    '\treturn json.NewEncoder(os.Stdout).SetIndent("", "  ").Encode(v)\n}\n'
+                )
+            },
+            ("cmd/app/report.go",),
+            frozenset(),
+            [],
+        ),
     ],
     ids=[
         "declared-module",
@@ -144,6 +264,25 @@ def _gaps(
         "go-comment",
         "shell-no-forms",
         "received",
+        "t-string-literal",
+        "t-string-expression",
+        "python-line-break-offsets",
+        "python-line-break-offsets-control",
+        "js-crlf-string",
+        "js-crlf-write",
+        "python-multiline-stderr",
+        "python-backslash-continuation",
+        "python-multiline-compact-json",
+        "js-multiline-compact-json",
+        "js-multiline-indented-json",
+        "typescript-test-file",
+        "tsx-spec-file",
+        "js-json-stringify-undefined-space",
+        "js-json-stringify-replacer-space",
+        "js-json-stringify-tab-space",
+        "js-json-stringify-zero-space",
+        "go-json-encoder",
+        "go-json-encoder-indented",
     ],
 )
 def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(

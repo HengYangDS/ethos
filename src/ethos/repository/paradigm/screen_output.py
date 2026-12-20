@@ -3,8 +3,9 @@
 A repository names the exact modules that may write standard output or standard error as
 `[screen] modules` in `.ethos/profile.toml`. The language rows declare the forms that write to
 each stream and print a compact JSON document on standard output. Comments and string literals are
-blanked before a form matches, so an embedded probe script is no gap. Both obligations are
-reported and block nothing.
+blanked before a form matches, so an embedded probe script is no gap, and line breaks inside open
+parentheses or brackets are joined, so a call split across lines reads as one line. Both
+obligations are reported and block nothing.
 """
 
 import fnmatch
@@ -31,6 +32,21 @@ if TYPE_CHECKING:
 SCREEN_OUTPUT = "screen-output"
 STRUCTURED_LOGGING = "structured-logging"
 _SECTION = "product design contract, Screen Surface"
+_LITERAL_TOKENS = frozenset(
+    token
+    for name in (
+        "STRING",
+        "COMMENT",
+        "FSTRING_START",
+        "FSTRING_MIDDLE",
+        "FSTRING_END",
+        "TSTRING_START",
+        "TSTRING_MIDDLE",
+        "TSTRING_END",
+    )
+    if (token := getattr(tokenize, name, None)) is not None
+)
+_CLOSERS = {"(": ")", "[": "]"}
 
 
 def screen_output_gaps(
@@ -102,10 +118,28 @@ def _matches(forms: tuple[str, ...], text: str) -> bool:
 
 
 def _blanked(text: str, language: Language) -> str:
-    """Return the text with comments and string literals replaced by spaces, lines kept."""
+    """Return the text with comments and string literals blanked and open-bracket lines joined."""
     if language.measure == "python-syntax":
-        return _blanked_python(text)
-    return _blanked_lexed(text, language.lexer)
+        return _joined(_blanked_python(text))
+    return _joined(_blanked_lexed(text, language.lexer))
+
+
+def _joined(text: str) -> str:
+    """Replace line breaks inside open parentheses or brackets with spaces.
+
+    Braces stay: in Go, Rust and JavaScript they open a block, and joining a block would let a
+    lookahead run past the call it guards.
+    """
+    chars = list(text)
+    stack: list[str] = []
+    for index, char in enumerate(chars):
+        if char in _CLOSERS:
+            stack.append(_CLOSERS[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+        elif stack and char in "\r\n":
+            chars[index] = " "
+    return "".join(chars)
 
 
 def _blank_spans(text: str, spans: list[tuple[int, int]]) -> str:
@@ -121,26 +155,24 @@ def _blank_spans(text: str, spans: list[tuple[int, int]]) -> str:
 def _blanked_python(text: str) -> str:
     """Blank Python comments and string literal tokens; invalid syntax is read unblanked."""
     offsets = [0]
-    for line in text.splitlines(keepends=True):
+    for line in io.StringIO(text).readlines():
         offsets.append(offsets[-1] + len(line))
 
     def offset(position: tuple[int, int]) -> int:
         row, column = position
         return offsets[row - 1] + column if row - 1 < len(offsets) else offsets[-1]
 
-    literal = {
-        tokenize.STRING,
-        tokenize.COMMENT,
-        tokenize.FSTRING_START,
-        tokenize.FSTRING_MIDDLE,
-        tokenize.FSTRING_END,
-    }
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
     except tokenize.TokenError, IndentationError:
         return text
-    spans = [(offset(token.start), offset(token.end)) for token in tokens if token.type in literal]
-    return _blank_spans(text, spans)
+    spans = [
+        (offset(token.start), offset(token.end))
+        for token in tokens
+        if token.type in _LITERAL_TOKENS
+    ]
+    blanked = _blank_spans(text, spans)
+    return blanked.replace("\\\r\n", "   ").replace("\\\n", "  ")
 
 
 def _blanked_lexed(text: str, lexer: str) -> str:

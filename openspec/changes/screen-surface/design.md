@@ -98,12 +98,17 @@ batch, SQL, CSS, SCSS and HTML declare none until a repository in one of them ne
 | rust                             | `print!`, `println!`                                          | `eprint!`, `eprintln!`                                        | a stdout print of `serde_json::to_string(`                                        |
 
 Before a form matches, the file's comments and string literals are blanked: Python through its
-tokenizer (`tokenize`), every other language through its declared Pygments lexer, whose string
-and comment token spans are replaced by spaces with line breaks kept. This is what leaves an
-embedded probe script (`src/ethos/.../dependency_supply.py` holds `print(json.dumps(...))` in a
-triple-quoted string) and a commented-out call unreported. Test files (the language's `tests`
-patterns), received paths and the verified retained originals are out of scope, as in
-`positive-contract` (`authored - received`).
+tokenizer (`tokenize`, including t-string literals), every other language through its declared
+Pygments lexer, whose string and comment token spans are replaced by spaces. Line breaks inside
+open parentheses or brackets are then joined to spaces, and Python backslash continuations
+likewise, so a call split across lines reads as one line; braces stay because in Go, Rust and
+JavaScript they open a block. This is what leaves an embedded probe script
+(`src/ethos/.../dependency_supply.py` holds `print(json.dumps(...))` in a triple-quoted string)
+and a commented-out call unreported. Files reach the blankers through `tracked_text`, read as
+UTF-8 with a leading byte-order mark dropped and universal newlines, so a CRLF file is
+normalized like the lexer does. Test files (the language's `tests` patterns, the same names for
+every JavaScript dialect), received paths and the verified retained originals are out of scope,
+as in `positive-contract` (`authored - received`).
 
 The cell of a gap is the file, so its identity holds while lines move:
 `repository_paradigm_screen_output:<path>` and
@@ -159,6 +164,9 @@ runs, 4,135 tracked paths) to the paradigm report.
 - Blanking through Pygments is approximate for template literals in JavaScript → the lexicon
   treats them as strings, so a `JSON.stringify` inside a template is not reported; the opposite
   error is a reported gap, which blocks nothing.
+- A `SetIndent` call on a line after `json.NewEncoder(os.Stdout)` is not seen → that encoder
+  write reports as compact JSON; reporting only. An unbalanced bracket in blanked text can join
+  lines across a call boundary, which may report or miss a gap; neither blocks.
 - The scan reads every authored source file once per report → its share of the report is measured
   on ETHOS before the proof and recorded in `tasks.md`.
 - A repository that declares nothing sees one gap per file that writes to the screen; this is the

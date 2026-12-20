@@ -99,16 +99,27 @@ batch, SQL, CSS, SCSS and HTML declare none until a repository in one of them ne
 
 Before a form matches, the file's comments and string literals are blanked: Python through its
 tokenizer (`tokenize`, including t-string literals), every other language through its declared
-Pygments lexer, whose string and comment token spans are replaced by spaces. Line breaks inside
-open parentheses or brackets are then joined to spaces, and Python backslash continuations
-likewise, so a call split across lines reads as one line; braces stay because in Go, Rust and
-JavaScript they open a block. This is what leaves an embedded probe script
+Pygments lexer, whose string and comment token spans are replaced by spaces. Line breaks are then
+joined to spaces while the innermost open bracket is `(` or `[`, and Python backslash continuations
+likewise, so a call split across lines reads as one line; a brace block keeps its own lines even
+inside an open parenthesis, because in Go, Rust and JavaScript it opens a body and joining it would
+let a lookahead read a later statement's arguments. This is what leaves an embedded probe script
 (`src/ethos/.../dependency_supply.py` holds `print(json.dumps(...))` in a triple-quoted string)
 and a commented-out call unreported. Files reach the blankers through `tracked_text`, read as
 UTF-8 with a leading byte-order mark dropped and universal newlines, so a CRLF file is
 normalized like the lexer does. Test files (the language's `tests` patterns, the same names for
-every JavaScript dialect), received paths and the verified retained originals are out of scope,
-as in `positive-contract` (`authored - received`).
+every JavaScript dialect, so a `.test.ts` or `.spec.tsx` file is skipped as `.test.js` already
+was; the list repeats in the four rows because the TOML declaration holds no shared reference),
+received paths and the verified retained originals are out of scope, as in `positive-contract`
+(`authored - received`).
+
+The Go `fmt.Print` branch names a call (`fmt.Print*(`), not a bare reference: a line holding
+`p := fmt.Print; json.Marshal(v)` reported compact before the reference was narrowed and reports
+nothing now. The JavaScript space lookahead reads the `JSON.stringify` call's own top-level
+arguments: it stops at `[`, `{` and a nested `(`, while a flat parenthesized group such as
+`f(a, b)` is read through. So `JSON.stringify([a, b, c])` and `JSON.stringify(f(a, b, c))` report
+compact, and a nested parenthesized first argument before a replacer
+(`JSON.stringify(f(g(x)), null, 2)`) reads as compact.
 
 The cell of a gap is the file, so its identity holds while lines move:
 `repository_paradigm_screen_output:<path>` and
@@ -165,10 +176,14 @@ runs, 4,135 tracked paths) to the paradigm report.
   treats them as strings, so a `JSON.stringify` inside a template is not reported; the opposite
   error is a reported gap, which blocks nothing.
 - A `SetIndent` call on a line after `json.NewEncoder(os.Stdout)` is not seen → that encoder
-  write reports as compact JSON; reporting only. An unbalanced bracket in blanked text can join
-  lines across a call boundary, which may report or miss a gap; neither blocks.
+  write (the `enc := json.NewEncoder(os.Stdout)` then `enc.SetIndent("", "  ")` idiom, recorded
+  by test `go-json-encoder-next-line-setindent`) reports as compact JSON; reporting only. An
+  unbalanced bracket in blanked text can join lines across a call boundary, which may report or
+  miss a gap; neither blocks.
 - `JSON.stringify(x, null, "")` writes compact JSON, but blanking turns `""` and `"\t"` alike
   into spaces → the call reads as indented and is not reported; reporting only.
+- The JavaScript lookahead reads a nested parenthesized expression in the first argument as the
+  end of its scope → `JSON.stringify(f(g(x)), null, 2)` reports as compact; reporting only.
 - The scan reads every authored source file once per report → its share of the report is measured
   on ETHOS before the proof and recorded in `tasks.md`.
 - A repository that declares nothing sees one gap per file that writes to the screen; this is the

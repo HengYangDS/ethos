@@ -4,8 +4,8 @@ A repository names the exact modules that may write standard output or standard 
 `[screen] modules` in `.ethos/profile.toml`. The language rows declare the forms that write to
 each stream and print a compact JSON document on standard output. Comments and string literals are
 blanked before a form matches, so an embedded probe script is no gap, and line breaks inside open
-parentheses or brackets are joined, so a call split across lines reads as one line. Both
-obligations are reported and block nothing.
+parentheses or brackets that no brace block holds are joined, so a call split across lines reads
+as one line. Both obligations are reported and block nothing.
 """
 
 import fnmatch
@@ -46,7 +46,8 @@ _LITERAL_TOKENS = frozenset(
     )
     if (token := getattr(tokenize, name, None)) is not None
 )
-_CLOSERS = {"(": ")", "[": "]"}
+_CLOSERS = {"(": ")", "[": "]", "{": "}"}
+_JOINED_CLOSERS = frozenset({")", "]"})
 
 
 def screen_output_gaps(
@@ -125,10 +126,11 @@ def _blanked(text: str, language: Language) -> str:
 
 
 def _joined(text: str) -> str:
-    """Replace line breaks inside open parentheses or brackets with spaces.
+    """Replace line breaks with spaces while the innermost open bracket is `(` or `[`.
 
-    Braces stay: in Go, Rust and JavaScript they open a block, and joining a block would let a
-    lookahead run past the call it guards.
+    A brace block keeps its lines apart, even inside an open parenthesis: in Go, Rust and
+    JavaScript it opens a body, and joining a body would let a lookahead read a later statement's
+    arguments.
     """
     chars = list(text)
     stack: list[str] = []
@@ -137,7 +139,7 @@ def _joined(text: str) -> str:
             stack.append(_CLOSERS[char])
         elif stack and char == stack[-1]:
             stack.pop()
-        elif stack and char in "\r\n":
+        elif stack and stack[-1] in _JOINED_CLOSERS and char in "\r\n":
             chars[index] = " "
     return "".join(chars)
 

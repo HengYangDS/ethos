@@ -300,6 +300,53 @@ def _gaps(
             frozenset(),
             [f"{_SCREEN}:src/main.rs"],
         ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify([a, b, c]));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{_SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(f(a, b, c)));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{_SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(f(a, b), null, 2));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        (
+            {
+                "src/report.mjs": (
+                    "run(() => {\n  console.log(JSON.stringify(x));\n"
+                    "  const y = JSON.stringify(z, null, 2);\n});\n"
+                )
+            },
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{_SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": ("run(() => {\n  console.log(JSON.stringify(\n    x\n  ));\n});\n")},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{_SCREEN}:src/report.mjs"],
+        ),
+        (
+            {
+                "cmd/app/report.go": (
+                    'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
+                    "func write(v any) error {\n\tenc := json.NewEncoder(os.Stdout)\n"
+                    '\tenc.SetIndent("", "  ")\n\treturn enc.Encode(v)\n}\n'
+                )
+            },
+            ("cmd/app/report.go",),
+            frozenset(),
+            [f"{_SCREEN}:cmd/app/report.go"],
+        ),
     ],
     ids=[
         "declared-module",
@@ -338,7 +385,7 @@ def _gaps(
         "js-json-stringify-tab-space",
         "js-json-stringify-zero-space",
         "go-json-encoder",
-        "go-json-encoder-indented",
+        "go-json-encoder-chained-indent",
         "python-file-stdout",
         "python-semicolon-file",
         "python-compact-json-file-stdout",
@@ -346,6 +393,12 @@ def _gaps(
         "go-ref-print-marshal",
         "go-multiline-compact-json",
         "rust-multiline-compact-json",
+        "js-json-stringify-array-identifiers",
+        "js-json-stringify-call-identifiers",
+        "js-json-stringify-call-indented",
+        "js-arrow-block-compact",
+        "js-arrow-block-multiline-compact",
+        "go-json-encoder-next-line-setindent",
     ],
 )
 def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(

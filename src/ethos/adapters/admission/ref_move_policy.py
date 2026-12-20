@@ -9,7 +9,7 @@ from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.role_rename import legacy_role_ref_protected
 from ethos.adapters.mutation.proof_admission import proof_attestation
 from ethos.adapters.repo.attestation_set import read_attestation_set
-from ethos.adapters.repo.commit.accepted_restore import RESTORE as ACCEPTED_RESTORE
+from ethos.adapters.repo.commit.accepted_restore import RESTORE
 from ethos.adapters.repo.commit.accepted_restore import validate_restore_result
 from ethos.adapters.repo.commit.conservation import accepted_contribution
 from ethos.adapters.repo.commit.signature import validate_signature_result
@@ -126,7 +126,7 @@ def _accepted_restore_evidence_gaps(
     selected = [
         item
         for item in attestations
-        if item.predicate == ACCEPTED_RESTORE and item.plan_digest == intent["plan_digest"]
+        if item.predicate == RESTORE and item.plan_digest == intent["plan_digest"]
     ]
     if len(selected) != 1:
         message = "accepted_restore_effect_evidence_missing"

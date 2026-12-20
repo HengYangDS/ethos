@@ -127,14 +127,20 @@ stderr form read only `print`'s own top-level arguments, with a parenthesized gr
 levels deep: `print(frame); print(json.dumps(log), file=sys.stderr)` is the stderr log and not
 compact JSON, `print(load(file=p))` and `print(file == path)` are stdout writes,
 `print(dump(x, file=sys.stderr))` is a stdout write rather than a log, and
-`print(f(g(h(x))), file=sys.stderr)` is the stderr log. The JavaScript space lookahead counts the
-top-level commas of the `JSON.stringify` call: a parenthesized expression, an array or an object
-nests five levels deep and reads as one argument, and the call is indented only when a third
-top-level argument follows the second and is not `0`. The second argument is not inspected:
-`JSON.stringify` ignores a replacer that is neither a function nor an array, so
-`JSON.stringify(x, 1, 2)` is indented and accepted, and a variable third argument (`space`) is
-accepted as unknown. So `JSON.stringify([a, b, c])` and `JSON.stringify(f(a, b, c))` report
-compact, as does `JSON.stringify({ a: { b: { c: 1 } } }, null, 0)`, while
+`print(f(g(h(x))), file=sys.stderr)` is the stderr log. The Python compact JSON form scans the same
+top-level arguments for `json.dumps(` and bounds its `indent` lookahead to them, so a `print` in
+one dict entry and a `json.dumps` in a sibling entry do not pair, and an `indent` in a later
+argument does not hide an earlier compact dump; a `json.dumps` inside a nested call
+(`print(f(json.dumps(x)))`) is not reported. The JavaScript space lookahead counts the top-level
+commas of the `JSON.stringify` call: a parenthesized expression, an array or an object nests five
+levels deep and reads as one argument, and the call is indented only when a third top-level
+argument follows the second and is not `0`, the third argument being the text between the second
+and the next top-level comma or the closing parenthesis. A trailing comma is not an argument:
+`JSON.stringify(x, null, 0,)` reports compact and `JSON.stringify(x, null, 2,)` does not. The
+second argument is not inspected: `JSON.stringify` ignores a replacer that is neither a function
+nor an array, so `JSON.stringify(x, 1, 2)` is indented and accepted, and a variable third argument
+(`space`) is accepted as unknown. So `JSON.stringify([a, b, c])` and `JSON.stringify(f(a, b, c))`
+report compact, as does `JSON.stringify({ a: { b: { c: 1 } } }, null, 0)`, while
 `JSON.stringify(f(g(h(x))), null, 2)`, `JSON.stringify({ a: { b: { c: 1 } } }, null, 2)`,
 `JSON.stringify(x, 1, 2)` and a replacer spelled `["id", "name"]`, `(k, v) => v` or
 `opts.replacer` before a third argument report nothing.
@@ -200,9 +206,11 @@ runs, 4,135 tracked paths) to the paradigm report.
   miss a gap; neither blocks.
 - `JSON.stringify(x, null, "")` writes compact JSON, but blanking turns `""` and `"\t"` alike
   into spaces → the call reads as indented and is not reported; reporting only.
-- A bracketed group is read five levels deep → a call whose first argument nests six levels
+- A bracketed group is read five levels deep, as the language rows' comments and the module
+  docstring state → a call whose first argument nests six levels
   (`JSON.stringify(f(g(h(i(j(k(x)))))), null, 2)`) reports as compact, and a `print` whose `file=`
-  sits after a six-level call reports as stdout and not as a log; reporting only.
+  sits after a six-level call reports as stdout and not as a log; a Python `json.dumps` inside a
+  nested call (`print(f(json.dumps(x)))`) is not reported; reporting only.
 - The scan reads every authored source file once per report → its share of the report is measured
   on ETHOS before the proof and recorded in `tasks.md`.
 - A repository that declares nothing sees one gap per file that writes to the screen; this is the

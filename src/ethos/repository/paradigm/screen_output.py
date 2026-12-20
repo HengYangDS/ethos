@@ -6,7 +6,8 @@ each stream and print a compact JSON document on standard output. Comments and s
 blanked before a form matches, so an embedded probe script is no gap, and line breaks inside open
 parentheses or brackets that no brace block holds are joined, so a call split across lines reads
 as one line. A Python brace opens a dict or set literal, so inside an open call its lines join
-too. Both obligations are reported and block nothing.
+too. A bracketed group reads five levels deep, so a call nested deeper does not match a form. Both
+obligations are reported and block nothing.
 """
 
 import fnmatch

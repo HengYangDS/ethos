@@ -279,6 +279,30 @@ if TYPE_CHECKING:
             frozenset(),
             [f"{SCREEN}:src/main.rs"],
         ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(x, null, 0,));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": ("console.log(JSON.stringify(\n  x,\n  null,\n  0,\n));\n")},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(x, null, 2,));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(x, null, 0, extra));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{SCREEN}:src/report.mjs"],
+        ),
     ],
     ids=[
         "go-print",
@@ -318,6 +342,10 @@ if TYPE_CHECKING:
         "go-json-encoder-multiline",
         "rust-bracket-macro-compact",
         "rust-brace-macro-stdout",
+        "js-json-stringify-zero-space-trailing-comma",
+        "js-json-stringify-zero-space-multiline-trailing-comma",
+        "js-json-stringify-indented-trailing-comma",
+        "js-json-stringify-zero-space-extra-arg",
     ],
 )
 def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(

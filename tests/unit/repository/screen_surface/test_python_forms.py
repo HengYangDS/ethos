@@ -198,6 +198,34 @@ if TYPE_CHECKING:
             frozenset(),
             [f"{SCREEN}:src/app/cli.py"],
         ),
+        (
+            {
+                "src/app/emit.py": (
+                    'render({\n    "frame": print(frame),\n    "body": json.dumps(x),\n})\n'
+                )
+            },
+            ("src/app/emit.py",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/app/emit.py": "payload = print(json.dumps(x)), json.dumps(y, indent=2)\n"},
+            ("src/app/emit.py",),
+            frozenset(),
+            [f"{SCREEN}:src/app/emit.py"],
+        ),
+        (
+            {"src/app/emit.py": ('print(json.dumps(x), render({"b": json.dumps(y, indent=2)}))\n')},
+            ("src/app/emit.py",),
+            frozenset(),
+            [f"{SCREEN}:src/app/emit.py"],
+        ),
+        (
+            {"src/app/presentation.py": 'print(f"value {json.dumps(x)}")\n'},
+            ("src/app/presentation.py",),
+            frozenset(),
+            [f"{SCREEN}:src/app/presentation.py"],
+        ),
     ],
     ids=[
         "compact-json-declared",
@@ -231,6 +259,10 @@ if TYPE_CHECKING:
         "python-semicolon-compact-json-stderr",
         "python-semicolon-compact-json",
         "python-semicolon-stderr",
+        "python-dict-call-sibling-stdout",
+        "python-print-sibling-indent-bounded",
+        "python-print-dict-entry-indent-bounded",
+        "python-fstring-compact-json",
     ],
 )
 def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(

@@ -12,6 +12,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- `ethos lane restore-accepted` returns an accepted ref that stands at an unattested local commit to
+  its latest attested accepted head, recording one `effect:accepted-restore` Attestation before the
+  move and admitting only that recorded move through the reference-transaction hook.
+
 ## [0.2.0-beta.17] - 2026-12-20
 
 ### Added
@@ -101,9 +107,6 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
-- `ethos lane restore-accepted` returns an accepted ref that stands at an unattested local commit to
-  its latest attested accepted head, recording one `effect:accepted-restore` Attestation before the
-  move and admitting only that recorded move through the reference-transaction hook.
 - A merge request refused as stale names what differs from the recorded request, for example
   `merge_request_stale:subject` when only `--subject` changed, and a replay names `head` or `state`
   when those differ; the refusal itself is unchanged.

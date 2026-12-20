@@ -92,6 +92,13 @@ matches their docstrings' rule that only a Git that answered is an answer. `_mar
 `ValueError` on purpose and falls back to no marks, the pre-marks result that grants no
 exemption; its docstring names the new code.
 
+### 7. Remote availability moves to a sibling module
+
+The boundary took `git.py` from 493 to 531 effective lines, over the 500-line code ceiling.
+`remote_availability` and `remote_availability_not_probed` moved to
+`src/ethos/adapters/repo/git_remote.py` (55 effective lines; `git.py` is now 482), and
+`publication/inspection.py` reads them there. Behavior is unchanged.
+
 ## Risks / Trade-offs
 
 - [A signal now raises where a caller used to receive a non-zero status] → broad handlers that
@@ -103,6 +110,11 @@ exemption; its docstring names the new code.
   `run_git` calls; the fake-module tests in `test_patch_workspace.py` test record parsing only.
 - [The signal number is needed to diagnose the host's abort] → the observation carries
   `signal`, `returncode` and both streams; the cause reads `signal 6`.
+- [The host's Git aborts on the fixture `mode-after-the-file-lines`] → reproduced in this lane:
+  before the fix that test passed through `application failed`, and after the fix the real Git
+  raised `git_process_signaled`. The two mode-line fixtures are now in their own test, which
+  asserts either a refusal or a signalled unknown outcome and never lets a signal satisfy the
+  refusal assertion.
 
 ## Migration Plan
 

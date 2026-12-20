@@ -52,7 +52,12 @@ None.
 - `src/ethos/adapters/admission/patch_admission.py` and `index_prewrite.py`: re-raise a
   `ProcessExecutionError` before the broad handlers that would read it as a `ValueError`.
 - `src/ethos/adapters/repo/git_attributes.py`: docstrings name the new code.
-- Unit tests beside each; `CHANGELOG.md`.
+- `src/ethos/adapters/repo/git_remote.py`: `remote_availability` and
+  `remote_availability_not_probed` move here from `git.py`, which stays within the 500-line code
+  ceiling; `src/ethos/application/publication/inspection.py` reads them there.
+- Unit tests beside each; the refusal test in
+  `tests/unit/adapters/admission/test_patch_workspace.py` now holds a signalled Git apart from a
+  refusal; `CHANGELOG.md`.
 
 Out of scope: retrying a signalled Git, finding why Git aborts on this host, and the handlers
 outside the prewrite admission chain that already treat a `ValueError` from Git as an unknown or

@@ -12,6 +12,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Changed
+
+- ETHOS declares `[screen] modules` in `.ethos/profile.toml` for the 25 tracked files that
+  write screen output or structured log lines, and the JSON documents those tools print on
+  standard output are indented by two spaces. No verdict changes.
+
 ### Fixed
 
 - The input key of a gate whose provider states its inputs also covers which committed paths exist

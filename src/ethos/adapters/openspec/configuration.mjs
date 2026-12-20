@@ -197,4 +197,4 @@ result.input_digest = digest(
     inputs: result.inputs,
   }),
 );
-process.stdout.write(JSON.stringify(result));
+process.stdout.write(JSON.stringify(result, null, 2));

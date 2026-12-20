@@ -17,8 +17,10 @@ standard output.
 ## What Changes
 
 - `.ethos/profile.toml` declares `[screen] modules` as the exact 25 tracked files the scan names.
-- Two `tools/ci` prints and six Node gate helpers print their JSON document with a two-space
-  indent (`indent=2`, or `null, 2` for `JSON.stringify`); their callers already parse the JSON.
+- Five `tools/ci` prints in three files (`dependency_audit.py`, `mcp.py`, `ci_projection.py`) and
+  seven Node `JSON.stringify` stdout sites in six gate helpers print their JSON document with a
+  two-space indent (`indent=2`, or `null, 2` for `JSON.stringify`); their callers already parse the
+  JSON.
   The `JSON.stringify` fed to the digest in `configuration.mjs` is not a standard-output write
   and stays as it is.
 - `CHANGELOG.md` records both under `Unreleased`.
@@ -37,7 +39,8 @@ repairs its compact JSON.
 ## Impact
 
 - `.ethos/profile.toml`: the `[screen]` section.
-- `tools/ci/dependency_audit.py` and `tools/ci/delivery/acceptance/mcp.py`: the indented prints.
+- `tools/ci/dependency_audit.py`, `tools/ci/delivery/acceptance/mcp.py` and
+  `tools/ci/ci_projection.py`: the indented prints.
 - `src/ethos/adapters/gates/javascript/analysis.mjs`, `javascript/selection.mjs`,
   `prettier-ignored.mjs`, `provenance/archive.mjs`, `src/ethos/adapters/openspec/configuration.mjs`
   and `relocation.mjs`: the indented `JSON.stringify` output.

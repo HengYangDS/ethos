@@ -43,11 +43,16 @@ each producer, not a declaration hiding it:
 - `tools/ci/dependency_audit.py` lines 262 and 348: `json.dumps(..., indent=2, sort_keys=True)`;
   the file writer at line 234 already indents.
 - `tools/ci/delivery/acceptance/mcp.py` line 491: `json.dumps(..., indent=2, sort_keys=True)`.
+- `tools/ci/ci_projection.py` lines 96 and 131: `json.dumps(..., indent=2)`; the scan reports this
+  file's compact JSON once but both writes print a document.
 - `src/ethos/adapters/gates/javascript/analysis.mjs` (line 39), `javascript/selection.mjs` (line
   21), `prettier-ignored.mjs` (line 21), `provenance/archive.mjs` (lines 241 and 270),
   `src/ethos/adapters/openspec/configuration.mjs` (line 200) and `relocation.mjs` (line 201):
   `JSON.stringify(x, null, 2)`. The `JSON.stringify` at `configuration.mjs` line 192 is fed to
-  the digest, not printed, and stays unchanged.
+  the digest, not printed, and stays unchanged. `selection.mjs` assigns the document to a named
+  `selected` variable and writes `JSON.stringify(selected, null, 2)` on one line: the scan reads
+  its forms line by line, so a `JSON.stringify(` whose argument begins on a later line still
+  reports a compact document even when a third argument is present.
 
 Callers read these documents with `json.loads` or `JSON.parse`, and the Node tests compare parsed
 values (`JSON.parse(stdout)` or `assert.deepEqual`), so whitespace changes nothing they read;

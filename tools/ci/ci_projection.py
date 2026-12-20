@@ -101,7 +101,8 @@ def _validate_workflows(root: Path, deadline: float) -> int:
                         "shell": script.shell,
                         "state": "not_applicable",
                         "reason": "shellcheck_unsupported_shell",
-                    }
+                    },
+                    indent=2,
                 )
                 + "\n"
             )
@@ -136,7 +137,8 @@ def _validate_workflows(root: Path, deadline: float) -> int:
                     "shell": script.shell,
                     "exit_code": result.returncode,
                     "diagnostics": findings,
-                }
+                },
+                indent=2,
             )
             + "\n"
         )

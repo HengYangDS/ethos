@@ -238,7 +238,7 @@ try {
   bounded(inputSize, limits.input_bytes, "archive_request_size_exceeded");
   bounded(request.archives.length, limits.entries, "archive_request_count_exceeded");
   if (request.select_cache === true) {
-    process.stdout.write(JSON.stringify(await cacheSelection(request.archives, limits)));
+    process.stdout.write(JSON.stringify(await cacheSelection(request.archives, limits), null, 2));
   } else {
     const matched = [];
     const budget = { raw: 0, expanded: 0, metadata: 0, entries: 0, members: 0 };
@@ -267,7 +267,7 @@ try {
         matched.push(artifact);
       }
     }
-    process.stdout.write(JSON.stringify({ matched: matched.sort() }));
+    process.stdout.write(JSON.stringify({ matched: matched.sort() }, null, 2));
   }
 } catch (error) {
   process.stderr.write(error instanceof Error ? error.message : "archive_observation_invalid");

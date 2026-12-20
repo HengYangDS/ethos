@@ -33,6 +33,7 @@ _NAMED = dict.fromkeys(("product", "python", "platform", "git", "attributes", "i
 _DOC, _CODE = ("docs/a.md", "100644 blob 1"), ("lib/a.py", "100644 blob 2")
 _CARRIER = ("docs/.gitattributes", "100644 blob 1")
 _MOVED = (_DOC, ("lib/a.py", "100644 blob 9"))
+_ADDED = ("lib/b.py", "100644 blob 3")
 _RUN = input_key.RunInputs((_DOC, _CODE), _NAMED, frozenset(), 0)
 _OTHER = BuildIdentity("1", "1", "c" * 40, "d" * 40)
 
@@ -98,6 +99,11 @@ def test_a_gate_is_stated_keyed_by_the_whole_tree_or_open(identity, kind) -> Non
         ({}, {}, {"entries": (("docs/a.md", "100755 blob 1"), _CODE)}, False),
         ({}, {}, {"entries": (_CODE,)}, False),
         ({}, {}, {"entries": _MOVED, "product_paths": {"lib/a.py"}}, False),
+        # Whether a path exists is read by a stat, which no observation sees: an unselected path
+        # that appears, goes or changes its mode moves a stated gate's key.
+        ({}, {}, {"entries": (*_RUN.entries, _ADDED)}, False),
+        ({}, {}, {"entries": (_DOC,)}, False),
+        ({}, {}, {"entries": (_DOC, ("lib/a.py", "100755 blob 2"))}, False),
         # A committed carrier the statement names is a path of the key: drop the name from the
         # table and this entry is selected no more, so the run's key equals the base's.
         ({}, {}, {"entries": (_DOC, _CODE, _CARRIER)}, False),
@@ -112,6 +118,13 @@ def test_the_key_follows_the_gate_its_selected_paths_and_each_named_input(
 ) -> None:
     """A path outside the statement leaves the key; a command gate selects every path."""
     assert (_key(_RUN._replace(**run), **base, **gate) == _key(**base)) is same
+
+
+def test_a_stated_key_follows_where_a_symbolic_link_points() -> None:
+    """A link's blob is its target, and whether a path exists follows the link."""
+    link, moved = (_RUN._replace(entries=(_DOC, ("lib/a.py", f"120000 blob {n}"))) for n in (2, 9))
+
+    assert _key(link) != _key(moved)
 
 
 def test_local_git_state_is_a_named_input_and_no_environment_value_is(
@@ -140,8 +153,10 @@ def test_the_product_tree_states_its_source_and_carried_files_in_place_of_a_buil
     tree = current_tree(ROOT)
     own = input_key.run_inputs(ROOT, tree, _OTHER._replace(source_tree=tree))
     other = input_key.run_inputs(ROOT, tree, _OTHER)
+    # The file's content changes and its mode does not, so only a product path can move the key.
     moved = tuple(
-        (path, "0" if path == "src/ethos/result.py" else meta) for path, meta in own.entries
+        (path, f"{meta.rpartition(' ')[0]} 0" if path == "src/ethos/result.py" else meta)
+        for path, meta in own.entries
     )
 
     assert {"src/ethos/result.py", "system/gates.toml", "pyproject.toml"} <= own.product_paths

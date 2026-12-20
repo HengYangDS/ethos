@@ -17,6 +17,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - `ethos lane restore-accepted` returns an accepted ref that stands at an unattested local commit to
   its latest attested accepted head, recording one `effect:accepted-restore` Attestation before the
   move and admitting only that recorded move through the reference-transaction hook.
+- The input key of a gate whose provider states its inputs also covers which committed paths exist
+  and of what kind: removing a file that a shipped page links to, or a package's only data file,
+  no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
+  by the whole tree keeps its key.
 
 ## [0.2.0-beta.17] - 2026-12-20
 

@@ -5,6 +5,8 @@
 # The static code check is not stated either: it judges Go modules and the scripts that a profile
 # declares by path, and it reads the repository's own linter configuration; no pattern here
 # selects a declared script. A statement names every path that the provider's own tools read.
+# The open-file observation that proves a statement does not see a stat or a directory listing,
+# so the key of every stated provider also covers the mode and name of every committed path.
 
 open = [
   "provider.code-behavior",

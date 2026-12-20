@@ -1,6 +1,7 @@
 """Reject unverifiable patch state and preserve exact source admission."""
 
 import os
+import subprocess
 import tempfile
 from functools import partial
 from typing import TYPE_CHECKING
@@ -9,6 +10,7 @@ import pytest
 
 import ethos.adapters.admission.patch_admission as admission
 import ethos.adapters.process as process
+from ethos.adapters.repo.git import GitExecutionError
 from ethos.repository.policy.references.observation import deleted_input_gaps
 from tests.support.governed_repository import active_change_repo
 from tests.support.governed_repository import commit_active_change
@@ -304,3 +306,44 @@ def test_the_source_of_a_move_is_a_path_of_the_request_and_a_deleted_input(tmp_p
         "block",
         f"deleted_input:{source}:src/example/commands.py:import",
     )
+
+
+def _signalling(marker: str, where: str = ""):
+    """End the Git call whose argv holds `marker`, under a root holding `where`, by SIGABRT."""
+    native = process.run_command
+
+    def run(root: Path, command: tuple[str, ...], **kwargs: object):
+        if marker in command and where in str(root):
+            completed = subprocess.CompletedProcess(
+                command, -6, "" if kwargs.get("text", True) else b"", "Assertion failed"
+            )
+            if kwargs.get("check"):
+                completed.check_returncode()
+            return completed
+        return native(root, command, **kwargs)
+
+    return run
+
+
+def test_a_signalled_preimage_check_leaves_patch_admission_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, head = _repository(tmp_path)
+    monkeypatch.setattr(process, "run_command", _signalling("--check"))
+    with pytest.raises(GitExecutionError, match="git_process_signaled") as failure:
+        admission.patch_admission(
+            root=repo, requested_paths=("module.py",), baseline_head=head, patch=_patch(repo)
+        )
+    assert failure.value.outcome.verdict == "unknown"
+
+
+def test_a_signalled_postimage_is_no_patch_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, head = _repository(tmp_path)
+    monkeypatch.setattr(process, "run_command", _signalling("--index", "ethos-prewrite-postimage"))
+    with pytest.raises(GitExecutionError, match="git_process_signaled") as failure:
+        admission.patch_admission(
+            root=repo, requested_paths=("module.py",), baseline_head=head, patch=_patch(repo)
+        )
+    assert failure.value.outcome.verdict == "unknown"

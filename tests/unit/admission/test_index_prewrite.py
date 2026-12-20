@@ -1,13 +1,16 @@
 """Qualify exact index previews through native Git, intent and staged custody."""
 
 import hashlib
+import subprocess
 from pathlib import Path
 
 import pytest
 
 import ethos.adapters.admission.index_prewrite as index_prewrite
 import ethos.adapters.admission.prewrite as prewrite
+import ethos.adapters.process as process_adapter
 from ethos.adapters.openspec.selection import preserved_incoming_change_paths
+from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.store.state.lease.projection import lease_rows
 from ethos.adapters.store.state.schema import state_database
@@ -335,3 +338,36 @@ def test_a_tracked_write_on_a_protected_branch_is_refused(tmp_path: Path) -> Non
     report = prewrite.prewrite_guard(root=root, paths=[root / "AGENTS.md"])
     assert report["verdict"] == "block", report
     assert report["required_gaps"].count("protected_lane_prewrite_blocked") == 1, report
+
+
+def _signalling(marker: str):
+    """End the Git call whose argv holds `marker` by SIGABRT; every other call runs natively."""
+    native = process_adapter.run_command
+
+    def run(root: Path, command: tuple[str, ...], **kwargs: object):
+        if marker in command:
+            completed = subprocess.CompletedProcess(
+                command, -6, "" if kwargs.get("text", True) else b"", "Assertion failed"
+            )
+            if kwargs.get("check"):
+                completed.check_returncode()
+            return completed
+        return native(root, command, **kwargs)
+
+    return run
+
+
+@pytest.mark.parametrize("marker", ["--cached", "--numstat"])
+def test_a_signalled_index_prewrite_leaves_the_decision_unknown(
+    mixed_lane: Path, monkeypatch: pytest.MonkeyPatch, marker: str
+) -> None:
+    """A signal in the patch reading or the candidate apply is no patch refusal."""
+    root = mixed_lane
+    before = _snapshot(root)
+    monkeypatch.setattr(process_adapter, "run_command", _signalling(marker))
+    with pytest.raises(GitExecutionError, match="git_process_signaled") as failure:
+        index_prewrite.index_patch_prewrite(
+            root, [root / "module.py"], PATCH, lambda _environment: {"verdict": "pass"}
+        )
+    assert failure.value.outcome.verdict == "unknown"
+    assert _snapshot(root) == before

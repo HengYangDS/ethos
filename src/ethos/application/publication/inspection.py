@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 import ethos.adapters.repo.git as git
+import ethos.adapters.repo.git_remote as git_remote
 from ethos.adapters.admission.evidence.external import independent_verification_admission_report
 from ethos.adapters.admission.evidence.external import independent_verification_request
 from ethos.adapters.admission.publication import publication_proof_admission
@@ -161,7 +162,8 @@ def _remote_observations(
     *, repo: Path, branch: str, remotes: Mapping[str, str], probe_remote: bool
 ) -> dict[str, dict[str, object]]:
     """Read declared remote targets independently without pushing."""
-    availability = git.remote_availability if probe_remote else git.remote_availability_not_probed
+    availability = git_remote.remote_availability if probe_remote else None
+    availability = availability or git_remote.remote_availability_not_probed
     return {
         key: {
             "availability": availability(repo, remote),

@@ -93,8 +93,8 @@ def is_repository_top(root: Path) -> bool:
     other refusals (dubious ownership, a corrupt repository) alike. The cost is marks not read, so
     the length ceiling stays applied and the docs-registry gate reads pages from disk. Only a Git
     that answered is an answer: one that never started, or ran past its deadline, raises its own
-    `GitExecutionError` (`git_executable_unavailable`, `git_process_spawn_failed`,
-    `git_process_timed_out`) instead of answering `False`.
+    `GitExecutionError` (`git_executable_unavailable`, `git_process_signaled`,
+    `git_process_spawn_failed`, `git_process_timed_out`) instead of answering `False`.
     """
     try:
         return repository_root(root) == root.resolve()
@@ -115,9 +115,10 @@ def bound_documents(root: Path) -> tuple[tuple[str, ...] | None, frozenset[str]]
 
     The marks come from `bound_received_paths`, which reads them only at the top: below it the
     bound read is wrong in both directions, as `is_repository_top` states, so no mark exempts a
-    page there. Only a Git that never started or ran past its deadline raises: a Git that cannot
-    answer is not read as one that answered "not the top", because then "not the top" and "could
-    not tell" would give one answer. The mark read falls back as `_marks` says.
+    page there. Only a Git that never started, ended by a signal or ran past its deadline raises:
+    a Git that cannot answer is not read as one that answered "not the top", because then "not
+    the top" and "could not tell" would give one answer. The mark read falls back as `_marks`
+    says.
     """
     try:
         documents = tuple(git_files(root, "*.md", check=True))

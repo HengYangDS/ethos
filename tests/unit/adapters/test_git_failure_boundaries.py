@@ -9,6 +9,7 @@ import pytest
 
 import ethos.adapters.process as process_adapter
 import ethos.adapters.repo.git as git_adapter
+import ethos.adapters.repo.git_remote as git_remote
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 
@@ -60,10 +61,10 @@ def test_git_command_and_remote_failures_preserve_stable_surfaces(
 ) -> None:
     repo = init_git_repo(tmp_path / "repo")
     git(repo, "remote", "add", "origin", "ssh://example.invalid/repo.git")
-    baseline = git_adapter.remote_availability_not_probed(repo, "origin")
+    baseline = git_remote.remote_availability_not_probed(repo, "origin")
     assert baseline["state"] == "not_probed"
 
-    monkeypatch.setattr(git_adapter, "remote_availability_not_probed", lambda *_args: baseline)
+    monkeypatch.setattr(git_remote, "remote_availability_not_probed", lambda *_args: baseline)
     monkeypatch.setattr(
         process_adapter,
         "run_command",
@@ -71,7 +72,7 @@ def test_git_command_and_remote_failures_preserve_stable_surfaces(
             subprocess.TimeoutExpired(("git", "ls-remote"), 0.01)
         ),
     )
-    timed_out = git_adapter.remote_availability(repo, "origin", timeout_seconds=0.01)
+    timed_out = git_remote.remote_availability(repo, "origin", timeout_seconds=0.01)
     assert (timed_out["state"], timed_out["reason"]) == ("unavailable", "timeout")
 
 
@@ -81,8 +82,8 @@ def test_remote_availability_classifies_git_exit_status(
 ) -> None:
     repo = init_git_repo(tmp_path / str(returncode))
     git(repo, "remote", "add", "origin", "ssh://example.invalid/repo.git")
-    baseline = git_adapter.remote_availability_not_probed(repo, "origin")
-    monkeypatch.setattr(git_adapter, "remote_availability_not_probed", lambda *_args: baseline)
+    baseline = git_remote.remote_availability_not_probed(repo, "origin")
+    monkeypatch.setattr(git_remote, "remote_availability_not_probed", lambda *_args: baseline)
     monkeypatch.setattr(
         process_adapter,
         "run_command",
@@ -91,7 +92,7 @@ def test_remote_availability_classifies_git_exit_status(
         ),
     )
 
-    observed = git_adapter.remote_availability(repo, "origin")
+    observed = git_remote.remote_availability(repo, "origin")
 
     assert observed["state"] == state
     assert observed["available"] is (returncode == 0)
@@ -172,3 +173,85 @@ def test_native_git_transport_timeout_kills_and_reaps_the_owned_process(
     assert failure.value.observation["stdout"] == "started\n"
     assert failure.value.observation["timeout_seconds"] == pytest.approx(0.5)
     assert not late.exists()
+
+
+def _signalled_command(returncode: int, stdout: str, stderr: str):
+    """Simulate a Git process that a signal ended, with the check behaviour of run_command."""
+
+    def run(_root: Path, command: tuple[str, ...], **kwargs: object):
+        completed = subprocess.CompletedProcess(command, returncode, stdout, stderr)
+        if kwargs.get("check"):
+            completed.check_returncode()
+        return completed
+
+    return run
+
+
+@pytest.mark.parametrize("check", [False, True])
+def test_a_git_ended_by_a_signal_is_no_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, check: bool
+) -> None:
+    repo = init_git_repo(tmp_path / "repo")
+    monkeypatch.setattr(
+        process_adapter, "run_command", _signalled_command(-6, "", "Assertion failed")
+    )
+
+    with pytest.raises(git_adapter.GitExecutionError, match="git_process_signaled") as failure:
+        git_adapter.run_git(repo, "status", check=check)
+
+    assert failure.value.code == git_adapter.GIT_PROCESS_SIGNALED
+    assert failure.value.reason == "terminated_by_signal"
+    assert failure.value.cause == "signal 6"
+    assert failure.value.outcome.verdict == "unknown"
+    assert failure.value.command[-1] == "status"
+    assert failure.value.observation == {
+        "signal": 6,
+        "returncode": -6,
+        "stdout": "",
+        "stderr": "Assertion failed",
+    }
+
+
+@pytest.mark.parametrize(
+    ("returncode", "check"),
+    [(1, False), (128, False), (1, True), (128, True)],
+    ids=["1-unchecked", "128-unchecked", "1-checked", "128-checked"],
+)
+def test_a_git_that_exited_nonzero_still_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, returncode: int, *, check: bool
+) -> None:
+    repo = init_git_repo(tmp_path / "repo")
+    monkeypatch.setattr(
+        process_adapter, "run_command", _signalled_command(returncode, "", "rejected")
+    )
+
+    if check:
+        with pytest.raises(subprocess.CalledProcessError) as caught:
+            git_adapter.run_git(repo, "status", check=True)
+        assert caught.value.returncode == returncode
+    else:
+        completed = git_adapter.run_git(repo, "status", check=False)
+        assert completed.returncode == returncode
+
+
+@pytest.mark.parametrize(
+    ("returncode", "check"), [(-9, False), (-9, True), (128, False), (1, True)]
+)
+def test_network_git_answers_only_from_a_git_that_exited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, returncode: int, *, check: bool
+) -> None:
+    repo = init_git_repo(tmp_path / "repo")
+    monkeypatch.setattr(
+        process_adapter, "run_command", _signalled_command(returncode, "", "rejected")
+    )
+
+    if returncode < 0:
+        with pytest.raises(git_adapter.GitExecutionError, match="git_process_signaled") as failure:
+            git_adapter.run_network_git(repo, "ls-remote", "origin", check=check)
+        assert failure.value.outcome.verdict == "unknown"
+    elif check:
+        with pytest.raises(subprocess.CalledProcessError) as caught:
+            git_adapter.run_network_git(repo, "ls-remote", "origin", check=True)
+        assert caught.value.returncode == returncode
+    else:
+        assert git_adapter.run_network_git(repo, "ls-remote", "origin").returncode == returncode

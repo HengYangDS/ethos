@@ -18,6 +18,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   and of what kind: removing a file that a shipped page links to, or a package's only data file,
   no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
   by the whole tree keeps its key.
+- A Git process ended by a signal now reports `git_process_signaled` with verdict unknown,
+  checked or not; patch admission and index prewrite let that error through instead of
+  reading it as a refused patch, and leave the index and HEAD unchanged.
 
 ## [0.2.0-beta.17] - 2026-12-20
 

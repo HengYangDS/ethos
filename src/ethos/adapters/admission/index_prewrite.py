@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import ethos.adapters.process as process_adapter
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_patch import index_changes
@@ -65,6 +66,9 @@ def index_patch_prewrite(
                 if refused
                 else report
             )
+    except process_adapter.ProcessExecutionError:
+        # A Git failure carries its own code and verdict; a signal is no index refusal.
+        raise
     except (OSError, ValueError) as error:
         return _refusal(
             "prewrite_index_observation_unavailable",

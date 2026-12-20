@@ -37,10 +37,17 @@
       Reviewed 2026-12-20 00:16 by an independent agent that had not seen the lane, read-only, over
       `d7eb0d7ff..b0928317f`: five findings, verdicts in design.md "Review findings (2026-12-20)";
       findings 1, 2, 3 and 5 are answered in the tree and finding 4 is answered in design.md.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
-- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate it runs on the committed head.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done when none reports a finding on the committed head. Passed
+      2026-12-20 09:51:23 at lane head `d464fa49b` (tree e59f3862): 0 findings, affected tests 121
+      of 569 test files, 1877 passed, 1 skipped in 15m40s; host ticket
+      `01797730529876832000-63447-58bb8120211f61d6` admitted 09:35:29, released 09:51:23.
+- [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
+      every gate it runs on the committed head. Passed 2026-12-20 09:54:13 at lane head `d464fa49b`:
+      verdict pass, state observed, 28 gates passing, 0 failing, 6 not_run (build, javascript-tests,
+      unit-architecture, local-install-smoke, generated-artifacts, release-sbom), required_gaps [];
+      evidence `build/runtime/work/hardening/lane/readiness-b17-d464fa49b.json`, next step
+      `ethos prove --full --execute`.
 - [x] 2.4 Write the step list of the release after this one with each step this release taught.
       Done when `due/beta-18-release.md` carries the frozen beta's header (moved from
       `due/beta-17-release.md`, D-185) and the steps this release taught, and `due/beta-17-release.md`

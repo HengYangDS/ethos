@@ -539,3 +539,22 @@ def test_reporting_a_fault_of_the_staged_evaluation_leaves_the_working_files_ver
     assert scope == {"verdict": "pass", "required_gaps": [], "reported_gaps": [gap]}
     assert official == {}
     assert [path.exists() for path in projected] == [False]
+
+
+def test_a_signalled_git_in_the_staged_evaluation_propagates(tmp_path: Path) -> None:
+    """A signalled Git is no answer about the staged tree; its code and verdict propagate."""
+    lane, patch, _paths = _breaking_patch(tmp_path)
+    _stage(lane, patch, working_files=False)
+    working = ({"verdict": "pass", "required_gaps": []}, {}, False)
+
+    def evaluate(files: Path | None) -> tuple[dict[str, object], dict[str, object], bool]:
+        if files is None:
+            return working
+        raise git_adapter.GitExecutionError(
+            git_adapter.GIT_PROCESS_SIGNALED, reason="terminated_by_signal"
+        )
+
+    tree = gr.git(lane, "write-tree")
+    with pytest.raises(git_adapter.GitExecutionError, match="git_process_signaled") as failure:
+        staged_tree.staged_tree_scope(lane, tree, None, evaluate)
+    assert failure.value.outcome.verdict == "unknown"

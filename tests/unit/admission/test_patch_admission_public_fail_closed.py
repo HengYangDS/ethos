@@ -347,3 +347,24 @@ def test_a_signalled_postimage_is_no_patch_failure(
             root=repo, requested_paths=("module.py",), baseline_head=head, patch=_patch(repo)
         )
     assert failure.value.outcome.verdict == "unknown"
+
+
+def test_a_signalled_git_while_comparing_profile_identity_propagates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signalled Git is no identity answer for an exact profile repair."""
+    repo, head = _repository(tmp_path)
+    path = ".ethos/profile.toml"
+    monkeypatch.setattr(process, "run_command", _signalling("show"))
+    report = {
+        "verdict": "pass",
+        "required_gaps": [],
+        "effects": {path: "modify"},
+        "profile_postimage_id": "repo:test",
+        "baseline_head": head,
+    }
+    with pytest.raises(GitExecutionError, match="git_process_signaled") as failure:
+        admission.profile_repair_scope(
+            repo, role="work_lane", requested_paths=(path,), report=report
+        )
+    assert failure.value.outcome.verdict == "unknown"

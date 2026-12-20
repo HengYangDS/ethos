@@ -17,6 +17,7 @@ from ethos.adapters.openspec.lifecycle.validation import canonical_info_only_cap
 from ethos.adapters.openspec.profile import load_profile_commitment
 from ethos.adapters.openspec.selection import artifact_path_change
 from ethos.adapters.openspec.selection import requested_change
+from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.dirty.change_provenance import change_scope_paths_from_status
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
 from ethos.contracts.branch.roles import ROLE_CANDIDATE
@@ -192,6 +193,9 @@ def _resolve_without_workspace_intent(
             change_id=change,
             tree_ref=intent_tree_ref,
         )
+    except ProcessExecutionError:
+        # A signalled Git is no intent answer; propagate its own code and verdict.
+        raise
     except ValueError as error:
         gap = str(error)
         return CurrentResolution(

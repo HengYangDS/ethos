@@ -1,7 +1,6 @@
 """The patch workspace is a repository of its own and reports what Git does with a patch."""
 
 import os
-import re
 import subprocess
 import tempfile
 from typing import TYPE_CHECKING
@@ -62,13 +61,7 @@ _NEW_SUBMODULE = (
     "diff --git a/vendor b/vendor\nnew file mode 160000\n--- /dev/null\n+++ b/vendor\n"
     "@@ -0,0 +1 @@\n+Subproject commit 1111111111111111111111111111111111111111\n"
 )
-# The same link with its mode where Git still reads it, and one mode line without its pair.
-_LINK_MODE_LATER = (
-    "diff --git a/link b/link\n--- /dev/null\n+++ b/link\nnew file mode 120000\n"
-    "@@ -0,0 +1 @@\n+a.txt\n\\ No newline at end of file\n"
-)
 _LINK_MODE_RETURN = _NEW_LINK.replace("new file mode 120000\n", "new file mode 120000\r\n")
-_LONE_LINK_MODE = "diff --git a/a.txt b/a.txt\nnew mode 120000\n"
 # What each patch of regular files leaves at every path that it changes, and its effect there.
 _READ = {
     "edit": (_EDIT, {"a.txt": ("new\n", "modify")}),
@@ -159,42 +152,27 @@ def test_a_patch_that_makes_another_kind_of_entry_is_refused(
         pytest.fail("the workspace was yielded")
 
 
-_MODE_LINE_REFUSAL = re.compile(r"application failed|no regular file")
-
-
-def _mode_line_error(repo: Path, patch: str, changes: list[dict[str, object]]) -> ValueError:
-    """Run the workspace for a mode-line patch and return the error it raised."""
-    try:
-        with owner.patched_workspace(repo, patch, changes):
-            pytest.fail("the workspace was yielded")
-    except ValueError as error:
-        return error
-    msg = "the workspace returned with no refusal or signal"
-    raise AssertionError(msg)
-
-
-@pytest.mark.parametrize(
-    "patch", [_LINK_MODE_LATER, _LONE_LINK_MODE], ids=["mode-after-the-file-lines", "lone-mode"]
-)
-def test_a_mode_line_git_refuses_or_aborts_on_never_yields_the_workspace(
-    tmp_path: Path, patch: str
+@pytest.mark.parametrize("status", [1, 128], ids=["exit-1", "exit-128"])
+def test_an_apply_that_git_refuses_is_a_refusal_not_a_signal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
 ) -> None:
-    """Git builds differ on a mode line outside the extended header.
-
-    A Git that refuses the apply or the mode in the index raises a refusal that names what failed;
-    one that ends by a signal raises git_process_signaled with verdict unknown. The two outcomes
-    are asserted apart: a signal never satisfies the refusal message, and a refusal is never read
-    as a signalled Git.
-    """
+    """An exit status keeps its refusal; a signal never satisfies that refusal."""
     repo = _repository(tmp_path)
-    changes, gap = unified_patch_changes(repo, patch)
-    assert gap == ""
-    error = _mode_line_error(repo, patch, changes)
-    if isinstance(error, GitExecutionError):
-        assert error.code == GIT_PROCESS_SIGNALED
-        assert error.outcome.verdict == "unknown"
-    else:
-        assert _MODE_LINE_REFUSAL.search(str(error)), str(error)
+    changes, gap = unified_patch_changes(repo, _EDIT)
+    assert (gap, bool(changes)) == ("", True)
+    native = process_adapter.run_command
+
+    def exited(root: Path, command: tuple[str, ...], **kwargs: object):
+        if "apply" in command:
+            return subprocess.CompletedProcess(command, status, b"", b"error: patch failed")
+        return native(root, command, **kwargs)
+
+    monkeypatch.setattr(process_adapter, "run_command", exited)
+    with (
+        pytest.raises(ValueError, match="postimage application failed"),
+        owner.patched_workspace(repo, _EDIT, changes),
+    ):
+        pytest.fail("the workspace was yielded")
 
 
 @pytest.mark.parametrize(
@@ -441,4 +419,6 @@ def test_a_signalled_workspace_apply_is_no_patch_failure(
         owner.patched_workspace(repo, _EDIT, changes),
     ):
         pytest.fail("the workspace was yielded")
+    assert failure.value.code == GIT_PROCESS_SIGNALED
     assert failure.value.outcome.verdict == "unknown"
+    assert "apply" in failure.value.command

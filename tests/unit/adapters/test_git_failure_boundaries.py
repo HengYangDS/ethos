@@ -10,8 +10,12 @@ import pytest
 import ethos.adapters.process as process_adapter
 import ethos.adapters.repo.git as git_adapter
 import ethos.adapters.repo.git_remote as git_remote
+from ethos.adapters.admission.current.resolution import resolve_current_resolution
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
+from tests.unit.admission.current.support import HEAD
+from tests.unit.admission.current.support import ROOT
+from tests.unit.admission.current.support import authority
 
 
 def test_git_execution_rejects_observation_overrides_and_spawn_failures(
@@ -98,6 +102,38 @@ def test_remote_availability_classifies_git_exit_status(
     assert observed["available"] is (returncode == 0)
     if returncode:
         assert (observed["exit_code"], observed["reason"]) == (23, "ls_remote_failed")
+
+
+def test_a_signalled_remote_probe_is_no_availability_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = init_git_repo(tmp_path / "repo")
+    git(repo, "remote", "add", "origin", "ssh://example.invalid/repo.git")
+    monkeypatch.setattr(
+        process_adapter, "run_command", _signalled_command(-6, "", "Assertion failed")
+    )
+    with pytest.raises(git_adapter.GitExecutionError, match="git_process_signaled") as failure:
+        git_remote.remote_availability(repo, "origin")
+    assert failure.value.outcome.verdict == "unknown"
+
+
+def test_a_signalled_git_while_loading_committed_intent_propagates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A signalled Git is no intent answer; its code and verdict reach the caller."""
+    monkeypatch.setattr(
+        process_adapter, "run_command", _signalled_command(-6, "", "Assertion failed")
+    )
+    with pytest.raises(git_adapter.GitExecutionError, match="git_process_signaled") as failure:
+        resolve_current_resolution(
+            ROOT,
+            status={"role": "work_lane", "head": HEAD, "changed_paths": []},
+            authority=authority(),
+            change="example",
+            changed=False,
+            intent_tree_ref=HEAD,
+        )
+    assert failure.value.outcome.verdict == "unknown"
 
 
 @pytest.mark.parametrize("timeout", [0.01, 0.0])

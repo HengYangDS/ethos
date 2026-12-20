@@ -468,9 +468,13 @@ def _distinct_names(values: object) -> bool:
 
 
 def inline_shell(command: str) -> bool:
-    """Return whether one step's text is a shell program rather than one command."""
-    text = command.replace("\\\n", " ")
-    quote = ""
+    """Return whether one step's text is a shell program rather than one command.
+
+    Blank lines around the text separate nothing, and inside a parameter expansion such as
+    `${NAME:-a;b}` a separator is part of the word, as the shell reads it.
+    """
+    text = command.replace("\\\n", " ").strip()
+    quote = opened = ""
     index = 0
     while index < len(text):
         character = text[index]
@@ -484,21 +488,40 @@ def inline_shell(command: str) -> bool:
             quote = "" if character == '"' else quote
         elif character in "'\"":
             quote = character
-        elif (skipped := _skipped(text, index)) is not None:
+        elif (skipped := _skipped(text, index, comments=not opened.endswith("p"))) is not None:
             index = skipped
-        elif _separates(text, index):
+        elif not (opened := _expansions(text, index, opened)).endswith("p") and _separates(
+            text, index
+        ):
             return True
         index += 1
-    first = text.split(maxsplit=1)
-    return bool(first) and first[0] in _CONTROL_WORDS
+    return next(iter(text.split(maxsplit=1)), "") in _CONTROL_WORDS
 
 
-def _skipped(text: str, index: int) -> int | None:
-    """Return where an unquoted Forge expression or comment ends, if one starts here."""
+def _expansions(text: str, index: int, opened: str) -> str:
+    """Return the expansions open after the unquoted character at index, innermost last.
+
+    `p` is a parameter expansion, inside which separators and `#` are part of the word; `c` is
+    Bash's `${ cmd; }` or `${| cmd; }` command substitution, whose separators keep their meaning.
+    The `$` of `$$` opens nothing, and `${{`, a Forge expression, is skipped before this is read.
+    """
+    run = text[:index]
+    dollars = len(run) - len(run.rstrip("$"))
+    # A `$` after an odd run of backslashes is a literal and starts no `$$` pair.
+    before = run[: len(run) - dollars]
+    escaped = dollars > 0 and (len(before) - len(before.rstrip("\\"))) % 2
+    if text.startswith("${", index) and index + 2 < len(text) and not (dollars - escaped) % 2:
+        after = text[index + 2]
+        return opened + ("c" if after == "|" or after.isspace() else "p")
+    return opened[:-1] if text[index] == "}" else opened
+
+
+def _skipped(text: str, index: int, *, comments: bool) -> int | None:
+    """Return where an unquoted Forge expression, or a comment where one can start, ends."""
     if text.startswith("${{", index):
         end = text.find("}}", index)
         return len(text) if end < 0 else end + 1
-    if text[index] == "#" and (index == 0 or text[index - 1].isspace()):
+    if comments and text[index] == "#" and (index == 0 or text[index - 1].isspace()):
         end = text.find("\n", index)
         return len(text) if end < 0 else end - 1
     return None

@@ -274,6 +274,19 @@ def test_a_place_that_could_not_be_given_up_is_not_given_up_twice(tmp_path: Path
     assert _queue().live() == []
 
 
+def test_a_ticket_behind_an_unreadable_record_is_listed_waiting(tmp_path: Path) -> None:
+    """An earlier live ticket whose record cannot be read keeps its place, as admission counts."""
+    queue = _queue()
+    first, second = queue.enter(tmp_path, "first"), queue.enter(tmp_path, "second")
+    (queue.directory / f"{first.name}.json").write_text("{", encoding="utf-8")
+    try:
+        listed = [(entry["state"], entry["executable"]) for entry in queue.entries(reader=tmp_path)]
+        assert (listed, queue.admitted(second)) == ([("waiting", "second")], False)
+    finally:
+        queue.leave(second)
+        queue.leave(first)
+
+
 def test_a_holder_of_another_user_has_no_named_state() -> None:
     """A process that exists and may not be signalled is neither present nor gone."""
     with pytest.MonkeyPatch.context() as patch:

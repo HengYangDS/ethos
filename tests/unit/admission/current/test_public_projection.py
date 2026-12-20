@@ -161,16 +161,20 @@ def test_an_expired_lease_is_refused_first_on_every_write_surface(
 def test_a_foreign_lease_without_its_coordinates_continues_to_lane_status(
     tmp_path: Path, missing: dict[str, object]
 ) -> None:
-    """A handoff that cannot name the generation it moves is no step; the lane's status is."""
+    """A handoff that cannot name the generation it moves is no step; the lane's status is.
+
+    The status read names its root as one argument, so a root with a space survives the shell.
+    """
+    root = tmp_path / "lane root"
     lease: dict[str, object] = {"lease_state": "valid", "holder_ref": _HOLDER, "generation": 1}
     lease |= {"expires_at": "2099-01-01T00:00:00Z"} | missing
     authority = resolve_current_authority(
-        root=tmp_path, branch="work/feature", lease=lease, actor="agent:a:b:c", current_head=""
+        root=root, branch="work/feature", lease=lease, actor="agent:a:b:c", current_head=""
     )
 
     assert authority.reason == "lease_holder_mismatch:work/feature"
-    status = f"ethos lane status --root {tmp_path.resolve().as_posix()} --json"
-    assert authority.recovery(tmp_path) == (status, False)
+    status = shlex.join(("ethos", "lane", "status", "--root", root.resolve().as_posix(), "--json"))
+    assert authority.recovery(root) == (status, False)
 
 
 def test_a_foreign_unidentified_lease_carries_both_gaps(
@@ -227,6 +231,10 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     rebind += ("--expires-at", "2099-01-01T00:00:00Z", "--branch", "work/feature")
     rebind += ("--holder-ref", own, "--root", tmp_path.resolve().as_posix(), "--json")
     assert authority.recovery(tmp_path) == (shlex.join(rebind), True)
+    # The step comes from the reading that decided the gaps, not from a later process table.
+    observe_session(monkeypatch, "local_other")
+    assert authority.recovery(tmp_path) == (shlex.join(rebind), True)
+    observe_session(monkeypatch, "local_real")
     # A label that names another holder is that holder's to hand off, whatever else is refused.
     # The takeover cases are the identity step's own (`test_holder_identity.py`); the lane prewrite
     # of `test_lane_write_lease_holder.py` names that step through this authority end to end.

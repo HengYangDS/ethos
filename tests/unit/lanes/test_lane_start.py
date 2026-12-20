@@ -305,7 +305,9 @@ def test_start_names_the_lane_family_after_the_canonical_checkout(start_case):
 
     lane_id = f"{NOW:%Y%m%d}-semantic-lane"
     assert report["path"] == (repo.parent / "repo-worktrees" / lane_id).as_posix()
-    assert not (repo.parent / "repo-accepted-worktrees").exists()
+    # The plan creates nothing beside the repository's own checkouts.
+    siblings = sorted(path.name for path in repo.parent.glob("repo*"))
+    assert siblings == ["repo", "repo-accepted", "repo-candidate-dev"]
 
 
 @pytest.mark.parametrize("name", ["20261016-archive-relocation", "12345678-ticket", "relocation"])

@@ -170,7 +170,7 @@ def persist_remote_publication_request(root: Path, plan: TransitionPlan) -> dict
     return {
         "path": path.as_posix(),
         "sha256": f"sha256:{digest}",
-        "size_bytes": path.stat().st_size,
+        "size_bytes": len(payload),
         "media_type": "application/json",
     }
 

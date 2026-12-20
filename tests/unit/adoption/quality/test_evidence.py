@@ -1,6 +1,7 @@
 """Reject malformed, missing, or misattributed native quality evidence."""
 
 import json
+import re
 import shlex
 import shutil
 import subprocess
@@ -59,9 +60,17 @@ def test_native_c8_selection_is_not_overridden_and_unselected_authored_source_st
     report = javascript_behavior.behavior_observation(repo, subjects, None, node, {})
     assert isinstance(report["coverage_execution"], dict)
     argv = report["coverage_execution"]["argv"]
-    assert not any(value.startswith(("--include=", "--exclude=")) for value in argv)
-    assert "--all" not in argv
-    assert "--exclude-node-modules=false" not in argv
+    # c8 reports over the observed subjects alone: its options name no file set of their own.
+    assert [value.partition("=")[0] for value in argv[2:]] == [
+        "report",
+        "--config",
+        ".config/coverage.json",
+        "--reporter",
+        "--reporter",
+        "--check-coverage",
+        "--temp-directory",
+        "--reports-dir",
+    ]
     assert report["verdict"] == ("block" if role in {"code", "generated"} else "pass")
     assert isinstance(report["native_selection"], dict)
     assert report["native_selection"]["selected_paths"] == ["answer.js"]
@@ -265,7 +274,9 @@ def test_native_node_custody_does_not_follow_rejected_symlink(
     assert report["required_gaps"] == ["quality_behavior_javascript_native_coverage_input_invalid"]
     assert isinstance(report["native"], list)
     with ZipFile(report["native"][0]["artifact"]["path"]) as archive:
-        assert "raw/link" not in archive.namelist()
+        # The archive keeps the observation, its journal and the coverage files c8 wrote.
+        names = sorted(re.sub(r"[\d-]+", "N", name) for name in archive.namelist())
+        assert names == ["journal.jsonl", "observation.json", "raw/coverageN.json"]
     assert sentinel.read_bytes() == b"unrelated bytes must not be read"
 
 

@@ -206,12 +206,12 @@ def test_remediation_names_the_source_mismatch_and_the_unproven_gate() -> None:
     """A reader recovers from the result: the mismatch names its facts, the gate its message."""
     mismatch = remediation_for_gaps(["gate_provider_source_mismatch:release-sbom:ethos.x:y"])[0]
     assert mismatch["kind"] == "provider_source_mismatch"
-    assert "data.required_source_commit" in str(mismatch["next_action"])
-    assert "data.running_source_commit" in str(mismatch["next_action"])
-    assert "data.interpreter" in str(mismatch["next_action"])
     # The gate is the first value, not the gate plus the provider reference.
-    assert "gate release-sbom " in str(mismatch["next_action"])
-    assert ":ethos.x" not in str(mismatch["next_action"])
+    assert mismatch["next_action"] == (
+        "gate release-sbom would run a provider from a build other than the admitted head's: "
+        "read data.required_source_commit, data.running_source_commit and data.interpreter, "
+        "then rerun the proof with the admitted checkout's own interpreter"
+    )
     unproven = remediation_for_gaps(["gate_execution_not_proven:release-sbom"])[0]
     assert unproven["kind"] == "gate_execution_not_proven"
     assert "release-sbom" in str(unproven["next_action"])

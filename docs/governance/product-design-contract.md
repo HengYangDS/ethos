@@ -112,6 +112,14 @@ retire in the same bounded sequence. A required external compatibility contract 
 owner and tested exit condition. These principles apply to ETHOS and every adopter, whose business
 meaning stays local; Changes provide independently reviewable, provable increments.
 
+Contracts are stated positively. Code, tests, specifications, documents, configuration, deletions
+and migrations assert the complete accepted set by equality: a closed set, an exact allowlist, a
+positive equality or a declarative list. A retirement names the set that remains, and the retired
+name stays only in the history; a test that asserts one retired name, file, setting or behavior
+absent is a reverse patch, which the repository paradigm reports as `positive-contract`. A refusal
+or security boundary is a positive contract of its own: the product declares the inputs it refuses,
+with the reason they are refused, and its test asserts over that declared set.
+
 Names identify semantic responsibilities, not development generations. Version metadata exists only
 at an independently interpreted compatibility, migration or evidence boundary, where its owner
 defines supported meaning and rejects unknown interpretations. Source commits and digests identify

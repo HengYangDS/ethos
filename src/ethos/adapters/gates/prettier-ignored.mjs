@@ -18,4 +18,4 @@ const infos = await Promise.all(
   ),
 );
 const ignored = asked.filter((_relative, index) => infos[index].ignored);
-process.stdout.write(JSON.stringify(ignored));
+process.stdout.write(JSON.stringify(ignored, null, 2));

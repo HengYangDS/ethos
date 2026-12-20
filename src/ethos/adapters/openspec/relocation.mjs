@@ -198,7 +198,7 @@ try {
       content: expected.rebuilt,
     });
   }
-  process.stdout.write(JSON.stringify(result));
+  process.stdout.write(JSON.stringify(result, null, 2));
 } finally {
   if (owned) await rm(owned, { recursive: true, force: true });
 }

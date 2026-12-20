@@ -244,6 +244,62 @@ def _gaps(
             frozenset(),
             [],
         ),
+        (
+            {"src/app/cli.py": "print(result, file=sys.stdout)\n"},
+            (),
+            frozenset(),
+            [f"{_SCREEN}:src/app/cli.py"],
+        ),
+        (
+            {"src/app/cli.py": "print(result); file = open(path)\n"},
+            (),
+            frozenset(),
+            [f"{_SCREEN}:src/app/cli.py"],
+        ),
+        (
+            {"src/app/presentation.py": "print(json.dumps(result), file=sys.stdout)\n"},
+            ("src/app/presentation.py",),
+            frozenset(),
+            [f"{_SCREEN}:src/app/presentation.py"],
+        ),
+        (
+            {"src/app/presentation.py": "print(json.dumps(result, indent=2), file=sys.stdout)\n"},
+            ("src/app/presentation.py",),
+            frozenset(),
+            [],
+        ),
+        (
+            {
+                "cmd/app/report.go": (
+                    "package main\n\nfunc main() {\n\tp := fmt.Print; json.Marshal(v)\n\t_ = p\n}\n"
+                )
+            },
+            ("cmd/app/report.go",),
+            frozenset(),
+            [],
+        ),
+        (
+            {
+                "cmd/app/report.go": (
+                    "package main\n\nfunc main() {\n"
+                    "\tfmt.Println(\n\t\tstring(json.Marshal(v)),\n\t)\n}\n"
+                )
+            },
+            ("cmd/app/report.go",),
+            frozenset(),
+            [f"{_SCREEN}:cmd/app/report.go"],
+        ),
+        (
+            {
+                "src/main.rs": (
+                    "fn main() {\n    println!(\n"
+                    "        serde_json::to_string(&value)?\n    );\n}\n"
+                )
+            },
+            ("src/main.rs",),
+            frozenset(),
+            [f"{_SCREEN}:src/main.rs"],
+        ),
     ],
     ids=[
         "declared-module",
@@ -283,6 +339,13 @@ def _gaps(
         "js-json-stringify-zero-space",
         "go-json-encoder",
         "go-json-encoder-indented",
+        "python-file-stdout",
+        "python-semicolon-file",
+        "python-compact-json-file-stdout",
+        "python-indented-json-file-stdout",
+        "go-ref-print-marshal",
+        "go-multiline-compact-json",
+        "rust-multiline-compact-json",
     ],
 )
 def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(

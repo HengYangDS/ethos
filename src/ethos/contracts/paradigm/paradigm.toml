@@ -308,7 +308,7 @@ negations = [
 ]
 # Screen forms: standard output, standard error, and a compact JSON document on standard output.
 screen_stdout = [
-  '\bprint\s*\((?![^\n]*\bfile\s*=)',
+  '\bprint\s*\((?![^;\n]*\bfile\s*=(?!\s*sys\.stdout\b))',
   '\bsys\.stdout\.(?:buffer\.)?write\s*\(',
 ]
 screen_stderr = [
@@ -316,7 +316,7 @@ screen_stderr = [
   '\bsys\.stderr\.(?:buffer\.)?write\s*\(',
 ]
 compact_json = [
-  '\bprint\s*\((?![^\n]*\bfile\s*=)[^\n]*\bjson\.dumps\((?![^\n]*\bindent\b)',
+  '\bprint\s*\((?![^;\n]*\bfile\s*=(?!\s*sys\.stdout\b))[^\n]*\bjson\.dumps\((?![^\n]*\bindent\b)',
   '\bsys\.stdout\.(?:buffer\.)?write\s*\([^\n]*\bjson\.dumps\((?![^\n]*\bindent\b)',
 ]
 
@@ -343,7 +343,7 @@ screen_stderr = [
   '\blog\.Print(?:ln|f)?\(',
 ]
 compact_json = [
-  '\bfmt\.(?:Print(?:ln|f)?|Fprint(?:ln|f)?\(\s*os\.Stdout\b)[^\n]*\bjson\.Marshal\(',
+  '\bfmt\.(?:Print(?:ln|f)?\(|Fprint(?:ln|f)?\(\s*os\.Stdout\b)[^\n]*\bjson\.Marshal\(',
   '\bjson\.NewEncoder\(\s*os\.Stdout\s*\)(?![^\n]*SetIndent)',
 ]
 

@@ -25,5 +25,12 @@
       Evidence: check-chain cc-ss-ethos-2 passed on f05ac9054 (precheck 0 findings, 2732 passed,
       1 skipped; readiness 28 gates passing, 6 not_run); the focused Node (9) and Python (125)
       tests passed; the paradigm scan names no screen gap.
-- [ ] 2.2 The full proof passes on the archived head. Evidence: the proof record on the lane and
-      the independent review of the whole change.
+- [x] 2.2 An independent review of the whole change is answered in code or in this design.
+      Evidence: model review 10b752edb..f05ac9054, 10 paths read (complete), no comment; triage
+      beside the record.
+
+## Workflow follow-up
+
+- The full proof passes on the archived head (`ethos prove --full --execute`); the proof record
+  stays with the lane's proof evidence.
+- Land, publish and retire the lane.

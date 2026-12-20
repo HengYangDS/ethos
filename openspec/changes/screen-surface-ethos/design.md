@@ -59,10 +59,10 @@ values (`JSON.parse(stdout)` or `assert.deepEqual`), so whitespace changes nothi
 `JSON.stringify([], null, 2)` is still `"[]"`. The stderr line of `archive.mjs` stays in its
 declared module. Considered:
 
-| Approach                                         | Compact document repaired | Reason                                                                |
-| ------------------------------------------------ | ------------------------- | --------------------------------------------------------------------- |
-| Indent at each producer (chosen)                 | yes                       | One change per site; callers parse the value.                         |
-| Leave declared and accept the compact gap        | no                        | The scan reports it even inside a declared module.                    |
+| Approach                                         | Compact document repaired | Reason                                                                 |
+| ------------------------------------------------ | ------------------------- | ---------------------------------------------------------------------- |
+| Indent at each producer (chosen)                 | yes                       | One change per site; callers parse the value.                          |
+| Leave declared and accept the compact gap        | no                        | The scan reports it even inside a declared module.                     |
 | Route the Node helpers through a shared renderer | no                        | Each helper is a standalone plain-Node gate script with no shared lib. |
 
 ### CHANGELOG

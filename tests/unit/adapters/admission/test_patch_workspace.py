@@ -16,6 +16,7 @@ from ethos.adapters.repo.git_patch import unified_patch_changes
 from tests.support.closed_directory import NEEDS_A_CLOSED_DIRECTORY
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
+from tests.support.subprocesses import signalling_git
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -400,28 +401,11 @@ def test_the_workspace_takes_nothing_from_a_git_template(
     assert postimages == {"a.txt": "new\n"}
 
 
-def _signalling_git(monkeypatch: pytest.MonkeyPatch, marker: str) -> None:
-    """End the Git call whose argv holds `marker` by SIGABRT; every other call runs natively."""
-    native = process_adapter.run_command
-
-    def run(root: Path, command: tuple[str, ...], **kwargs: object):
-        if marker in command:
-            completed = subprocess.CompletedProcess(
-                command, -6, "" if kwargs.get("text", True) else b"", "Assertion failed"
-            )
-            if kwargs.get("check"):
-                completed.check_returncode()
-            return completed
-        return native(root, command, **kwargs)
-
-    monkeypatch.setattr(process_adapter, "run_command", run)
-
-
 def test_a_signalled_preimage_check_is_not_a_refused_patch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = _repository(tmp_path)
-    _signalling_git(monkeypatch, "--check")
+    monkeypatch.setattr(process_adapter, "run_command", signalling_git("--check"))
     with pytest.raises(GitExecutionError, match="git_process_signaled") as failure:
         owner.patch_applies(repo, _EDIT, check_preimage=True)
     assert failure.value.outcome.verdict == "unknown"
@@ -449,7 +433,7 @@ def test_a_signalled_workspace_apply_is_no_patch_failure(
     repo = _repository(tmp_path)
     changes, gap = unified_patch_changes(repo, _EDIT)
     assert (gap, bool(changes)) == ("", True)
-    _signalling_git(monkeypatch, "--index")
+    monkeypatch.setattr(process_adapter, "run_command", signalling_git("--index"))
     with (
         pytest.raises(GitExecutionError, match="git_process_signaled") as failure,
         owner.patched_workspace(repo, _EDIT, changes),

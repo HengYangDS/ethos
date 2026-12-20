@@ -12,7 +12,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
-## [0.2.0-beta.17] - 2026-12-19
+## [0.2.0-beta.17] - 2026-12-20
 
 ### Added
 
@@ -24,6 +24,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   decision fields the docs registry then requires), a record without its day in `date`, a body
   status or date line, a path in the decisions directory that is neither a record nor its README,
   and a number without its index row.
+- The paradigm also reports `positive-contract`, a reporting obligation that changes no verdict:
+  it names, one gap per file, each tracked test file whose negated assertion names a quoted value
+  that no other line of that file holds and no tracked file outside the tests and the history
+  holds. Its repair names the line, the value and the positive restatement. Test-file names and
+  negation forms for Python, Go and JavaScript are declared in `paradigm.toml`. The status
+  guidance names `data.paradigm.reported_gaps` and `ethos lane repair-paradigm`, and the product
+  design contract states the positive-contract principle.
 
 ### Changed
 

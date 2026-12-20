@@ -14,6 +14,15 @@ The census first read `24a9fd476`, the lane head of that Change (containing dev 
 then moved by `emphasis-follows-format-owner`, `pants-test-link` and
 `known-defect-prewrite-archived-attribution`, whose rows the supplement adds.
 
+On 2026-12-20 dev moved past `d7eb0d7ff` before the lane landed: `positive-contract` reached
+`bc5cceaed` and `review-verified-defects` reached `0c3cd59d8`. The lane merge-refreshed onto it at
+`82c07119a`. The range `v0.2.0-beta.16..0c3cd59d8` is 222 commits (209 non-merge) and 17 Changes
+archived since the tag; the two later supplements in the census file cover `d7eb0d7ff..bc5cceaed`
+(`positive-contract`, row M5) and `bc5cceaed..0c3cd59d8` (`review-verified-defects`, whose five
+`### Fixed` lines the Change wrote under `[Unreleased]` and the merge carried into the entry; no
+row missing). The entry is dated 2026-12-20: the tag falls after the day the Change prepared it
+for, and decision 3 moves the date to the tag's day.
+
 ## Goals / Non-Goals
 
 Goals: an entry that states every change an installer, a session or a required check can see, each

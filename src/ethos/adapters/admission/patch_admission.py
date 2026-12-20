@@ -164,18 +164,7 @@ def profile_repair_scope(
     elif report.get("effects") != {path: "modify"} or not candidate_id:
         reason = "profile_repair_valid_postimage_required"
     else:
-        try:
-            prior_id = historical_repository_identity(
-                root, tree_ref=str(report.get("baseline_head") or "")
-            )
-        except OSError, ValueError:
-            reason = "profile_repair_identity_unavailable"
-        else:
-            reason = (
-                ""
-                if prior_id == f"repository:{candidate_id}"
-                else "profile_repair_identity_changed"
-            )
+        reason = _profile_repair_identity(root, report, candidate_id)
     action = (
         f"ethos lane status --root {shlex.quote(root.as_posix())} --json"
         if role != ROLE_WORK_LANE
@@ -191,6 +180,20 @@ def profile_repair_scope(
         "required_gaps": [INVALID_PROFILE_ERROR, reason] if reason else [],
         "next_action": action if reason else "",
     }
+
+
+def _profile_repair_identity(root: Path, report: dict[str, object], candidate_id: object) -> str:
+    """Name why the committed identity differs from the candidate, or empty when it matches."""
+    try:
+        prior_id = historical_repository_identity(
+            root, tree_ref=str(report.get("baseline_head") or "")
+        )
+    except process_adapter.ProcessExecutionError:
+        # A signalled Git is no identity answer; propagate its own code and verdict.
+        raise
+    except OSError, ValueError:
+        return "profile_repair_identity_unavailable"
+    return "" if prior_id == f"repository:{candidate_id}" else "profile_repair_identity_changed"
 
 
 def patch_repair_action(root: Path, requested: tuple[str, ...], report: dict[str, object]) -> str:

@@ -162,8 +162,11 @@ def _remote_observations(
     *, repo: Path, branch: str, remotes: Mapping[str, str], probe_remote: bool
 ) -> dict[str, dict[str, object]]:
     """Read declared remote targets independently without pushing."""
-    availability = git_remote.remote_availability if probe_remote else None
-    availability = availability or git_remote.remote_availability_not_probed
+    availability = (
+        git_remote.remote_availability
+        if probe_remote
+        else git_remote.remote_availability_not_probed
+    )
     return {
         key: {
             "availability": availability(repo, remote),

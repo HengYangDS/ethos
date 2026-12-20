@@ -61,18 +61,32 @@ rerun the command" next action, so no change there.
 
 ### 5. Re-raise `ProcessExecutionError` through the admission handlers
 
-Three handlers wrap Git calls in `except (OSError, [UnicodeError,] ValueError)`. Since
-`GitExecutionError` is a `ValueError`, each needs
-`except process_adapter.ProcessExecutionError: raise` ahead of the broad clause:
+Every admission handler that wraps a Git call in `except (OSError, [UnicodeError,] ValueError)`
+needs `except ProcessExecutionError: raise` ahead of the broad clause, because
+`GitExecutionError` subclasses `ProcessExecutionError`, which subclasses `ValueError`. Re-raise the
+family, not only `GitExecutionError`, so every process-adapter failure keeps its own code and
+verdict. The handlers changed:
 
 - `patch_admission.patch_admission` (postimage observation; would report
   `prewrite_patch_postimage_failed`)
 - `patch_admission.staged_artifact_admission` (would report
   `staged_artifact_observation_unknown:<exc>`)
 - `index_prewrite.index_patch_prewrite` (would report `prewrite_index_observation_unavailable`)
+- `patch_admission.profile_repair_scope` through `_profile_repair_identity` (the committed
+  identity read; would report `profile_repair_identity_unavailable`)
+- `staged_tree.staged_tree_scope` (the staged evaluation; would report
+  `openspec_tree_projection_missing:<type>`, and the working files' answer would stand)
+- `paths.check_write_paths` through `_projection_outputs` and `_tracked_and_ignored` (the
+  projection, tracked and ignore reads; would report `projection_ownership_unknown`,
+  `prewrite_tracked_observation_unavailable` or `prewrite_ignore_observation_unavailable`)
+- `current/resolution._resolve_without_workspace_intent` (the committed intent read; would block
+  with the signal as its gap)
 
-Re-raise the family, not only `GitExecutionError`, so every process-adapter failure keeps its own
-code and verdict. The sites that need no change, checked against the code:
+`_profile_repair_identity`, `_projection_outputs` and `_tracked_and_ignored` also keep the two
+pinned functions' cognitive complexity from growing: `profile_repair_scope` fell from 18 to 14
+and left `decision-density-baseline.json`; `check_write_paths` fell from 37 to 29.
+
+The sites that need no change, checked against the code:
 
 - `patch_applies` returns `completed.returncode == 0`; a signal raises inside `run_git` first.
 - `_observed`'s `git()` reads `done.returncode` only on a returned result; a signal raises before.
@@ -83,6 +97,8 @@ code and verdict. The sites that need no change, checked against the code:
   is outside it, and `index_patch_prewrite`'s new re-raise covers the call anyway.
 - `index_prewrite._apply_candidate` runs inside `index_patch_prewrite`'s try, so its
   `run_git(..., check=False)` gaps are covered by the re-raise.
+- `current/resolution`'s second `load_profile_commitment(files, change_id=change)` call passes no
+  `tree_ref`, so it reads the working files and no Git answer is involved.
 
 ### 6. Git attributes keep their documented fallbacks
 
@@ -97,24 +113,63 @@ exemption; its docstring names the new code.
 The boundary took `git.py` from 493 to 531 effective lines, over the 500-line code ceiling.
 `remote_availability` and `remote_availability_not_probed` moved to
 `src/ethos/adapters/repo/git_remote.py` (55 effective lines; `git.py` is now 482), and
-`publication/inspection.py` reads them there. Behavior is unchanged.
+`publication/inspection.py` reads them there through one ternary. Exit statuses keep the
+previous answer; a signalled probe is no availability answer, so `remote_availability` raises
+`git_process_signaled` with verdict unknown instead of reporting `ls_remote_failed` with a
+negative exit code.
 
 ## Risks / Trade-offs
 
 - [A signal now raises where a caller used to receive a non-zero status] → broad handlers that
-  catch `ValueError` receive `GitExecutionError` as before; only the three admission handlers
-  change classification, and the others keep blocking or reporting unavailable. The existing
-  suite and the parametrized admission cases cover the positive status paths.
+  catch `ValueError` receive `GitExecutionError` as before; only the admission handlers listed
+  under Decision 5 change classification, and the others keep blocking or reporting unavailable.
+  The existing suite and the parametrized admission cases cover the positive status paths.
 - [A test that replaces `run_git` with a fake returning a negative `CompletedProcess` bypasses
   the adapter check] → tests exercise the boundary at `process_adapter.run_command`, the layer
   `run_git` calls; the fake-module tests in `test_patch_workspace.py` test record parsing only.
 - [The signal number is needed to diagnose the host's abort] → the observation carries
   `signal`, `returncode` and both streams; the cause reads `signal 6`.
-- [The host's Git aborts on the fixture `mode-after-the-file-lines`] → reproduced in this lane:
-  before the fix that test passed through `application failed`, and after the fix the real Git
-  raised `git_process_signaled`. The two mode-line fixtures are now in their own test, which
-  asserts either a refusal or a signalled unknown outcome and never lets a signal satisfy the
-  refusal assertion.
+- [The host's Git aborts on the fixture `mode-after-the-file-lines`] → the unit tests never feed
+  that patch to a real Git process. The signalled outcome is exercised with a simulated negative
+  return code at `process_adapter.run_command`, and the refusal and mode paths with safe samples
+  (`_EDIT`, `_EXECUTABLE`, `_NEW_LINK`). No unit test starts a Git expected to abort.
+
+## Review findings (2026-12-20)
+
+The model review of `d660b136f` found one comment; the independent reader of
+`695fb13d8..ae437f953` found seven. Each is answered here and in the commits after
+`ae437f953`.
+
+1. Model review (medium, `tests/unit/adapters/admission/test_patch_workspace.py`): the
+   `pytest.raises` match was widened to accept `git_process_signaled` beside the refusals.
+   Answered in `8b7ae2ae3` by asserting the two outcomes apart, and then revised for Codex's
+   request: the mode-line patch that makes the host's Git abort is no longer fed to a real Git.
+   The signal test uses a safe patch with a simulated `-6`, the refusal test a simulated exit
+   status 1 or 128, and the mode path the safe `_NEW_LINK`, `_NEW_SUBMODULE`, `_LINK_MODE_RETURN`
+   and `_EXECUTABLE` samples.
+2. Reader finding 1: `profile_repair_scope` caught a signalled Git in `historical_repository_identity`
+   as `profile_repair_identity_unavailable`. Re-raise added in `_profile_repair_identity`; test
+   `test_a_signalled_git_while_comparing_profile_identity_propagates`.
+3. Reader finding 2: `staged_tree_scope` caught a signalled Git in `evaluate` or the projection as
+   `openspec_tree_projection_missing:<type>`. Re-raise added; test
+   `test_a_signalled_git_in_the_staged_evaluation_propagates`.
+4. Reader finding 3: `check_write_paths` caught a signalled Git in the projection, tracked and
+   ignore reads as `projection_ownership_unknown` or `prewrite_*_observation_unavailable`.
+   Re-raise added through `_projection_outputs` and `_tracked_and_ignored`; test
+   `test_a_signalled_git_while_observing_paths_propagates`.
+5. Reader finding 4: the moved `remote_availability` now raises on a signalled probe. Kept, since
+   a signal is no availability answer; Decision 7 states it and
+   `test_a_signalled_remote_probe_is_no_availability_answer` covers it.
+6. Reader finding 5: `_resolve_without_workspace_intent` caught a signalled Git in the committed
+   intent read as a block gap. Re-raise added; test
+   `test_a_signalled_git_while_loading_committed_intent_propagates`.
+7. Reader findings 6 and 7: unreachable lines removed from the mode-line test helper, and the
+   two-step availability selection in `_remote_observations` became one ternary.
+
+Known gaps outside this Change, left for a later Change: `attested_archive_transition` and
+`_attested_archive` in `current/resolution.py` wrap `read_attestation_set` in `except ValueError`,
+which does not call Git on these paths; `git_admission.py`, `publication.py` and the commitment
+archive-transition handlers catch `ValueError` around file reads, not Git calls.
 
 ## Migration Plan
 

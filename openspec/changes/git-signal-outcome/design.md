@@ -197,6 +197,9 @@ should-fix test gaps and two optional notes.
 12. Reader note: the known-gaps entry below was wrong about `_attested_archive`; corrected here.
     `test_a_signalled_git_while_loading_committed_intent_propagates` now also asserts the command it
     read (`show`).
+13. Precheck architecture gate (`test_no_behavior_is_implemented_twice`): the SIGABRT-simulating
+    `run` closure existed twice, in `test_patch_workspace.py` and `test_index_prewrite.py`. Both
+    tests now call `signalling_git` in `tests/support/subprocesses.py`; behaviour is unchanged.
 
 Known gaps outside this Change, left for a later Change: `attested_archive_transition` in
 `current/resolution.py` wraps `read_attestation_set` in `except ValueError`, and that read calls no

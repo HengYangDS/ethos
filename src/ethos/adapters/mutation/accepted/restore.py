@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from ethos.contracts.plan import TransitionPlan
 
 
-def _record(coordinates: dict[str, object], plan: TransitionPlan) -> Attestation:
+def restore_record(coordinates: dict[str, object], plan: TransitionPlan) -> Attestation:
     now = datetime.now(UTC)
     return Attestation.issue(
         {
@@ -104,7 +104,7 @@ def restore_accepted(
                 coordinates = restore_coordinates(root, expect_head, actor)
                 validate_restore_coordinates(root, coordinates, actor)
                 plan = restore_plan(root, coordinates)
-                record = record_attestation_once(root, _record(coordinates, plan))
+                record = record_attestation_once(root, restore_record(coordinates, plan))
                 validate_restore_result(root, record, actor)
                 effect_result = execute_git_effect(root, plan, issuer=actor)
                 moved = True

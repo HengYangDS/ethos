@@ -15,8 +15,8 @@ from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.git_admission import ref_move_admission_report
 from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.admission.ref_move_policy import accepted_restore_ref_report
-from ethos.adapters.mutation.accepted.restore import _record
 from ethos.adapters.mutation.accepted.restore import restore_accepted
+from ethos.adapters.mutation.accepted.restore import restore_record
 from ethos.adapters.repo.attestation_lifetime import lifetime
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestation_once
@@ -303,7 +303,7 @@ def test_restore_hook_admits_the_compensation_reversal_before_the_effect_record(
     accepted, good, bad = restore_fixture(tmp_path)
     coordinates = restore_accepted(root=accepted, expect_head=bad)["coordinates"]
     plan = restore_plan(accepted, coordinates)
-    record_attestation_once(accepted, _record(coordinates, plan))
+    record_attestation_once(accepted, restore_record(coordinates, plan))
 
     for old, new in ((bad, good), (good, bad)):
         write_ref_intent(
@@ -378,7 +378,7 @@ def test_restore_record_validation_refuses_tampered_evidence_and_plans(tmp_path)
     accepted, _good, bad = restore_fixture(tmp_path)
     coordinates = restore_accepted(root=accepted, expect_head=bad)["coordinates"]
     plan = restore_plan(accepted, coordinates)
-    record = _record(coordinates, plan)
+    record = restore_record(coordinates, plan)
 
     def with_body(**changes: Any) -> Any:
         payload = record.payload.model_copy(update={"body": {**record.payload.body, **changes}})

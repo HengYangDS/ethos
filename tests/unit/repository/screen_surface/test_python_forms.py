@@ -142,6 +142,45 @@ if TYPE_CHECKING:
             [f"{LOG}:src/app/cli.py"],
         ),
         (
+            {"src/app/cli.py": "print(f(g(h(x))), file=sys.stderr)\n"},
+            (),
+            frozenset(),
+            [f"{LOG}:src/app/cli.py"],
+        ),
+        (
+            {"src/app/cli.py": "print(f(g(h(x))), file=sys.stdout)\n"},
+            (),
+            frozenset(),
+            [f"{SCREEN}:src/app/cli.py"],
+        ),
+        (
+            {
+                "src/app/presentation.py": (
+                    'print(\n    json.dumps(\n        {\n            "ok": True,\n        },\n'
+                    "        indent=2,\n    )\n)\n"
+                )
+            },
+            ("src/app/presentation.py",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/app/cli.py": 'print({"a":\n1}, file=sys.stderr)\n'},
+            (),
+            frozenset(),
+            [f"{LOG}:src/app/cli.py"],
+        ),
+        (
+            {
+                "src/app/emit.py": (
+                    'data = {\n    "frame": print(frame),\n    "body": json.dumps(x),\n}\n'
+                )
+            },
+            ("src/app/emit.py",),
+            frozenset(),
+            [],
+        ),
+        (
             {"src/app/emit.py": "print(frame); print(json.dumps(log), file=sys.stderr)\n"},
             ("src/app/emit.py",),
             frozenset(),
@@ -184,6 +223,11 @@ if TYPE_CHECKING:
         "python-file-equals-compare",
         "python-nested-file-arg",
         "python-nested-call-stderr",
+        "python-nested-call-stderr-depth-three",
+        "python-nested-call-stdout-depth-three",
+        "python-multiline-dict-compact-json",
+        "python-multiline-dict-stderr",
+        "python-top-level-dict-lines-stay-apart",
         "python-semicolon-compact-json-stderr",
         "python-semicolon-compact-json",
         "python-semicolon-stderr",

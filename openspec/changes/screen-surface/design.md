@@ -103,7 +103,10 @@ Pygments lexer, whose string and comment token spans are replaced by spaces. Lin
 joined to spaces while the innermost open bracket is `(` or `[`, and Python backslash continuations
 likewise, so a call split across lines reads as one line; a brace block keeps its own lines even
 inside an open parenthesis, because in Go, Rust and JavaScript it opens a body and joining it would
-let a lookahead read a later statement's arguments. This is what leaves an embedded probe script
+let a lookahead read a later statement's arguments. A Python brace opens only a dict or set
+literal, so inside an open parenthesis or bracket its lines join as well, keeping
+`json.dumps({...}, indent=2)` and `print({"a": ...}, file=sys.stderr)` calls on one line; a
+top-level literal keeps its lines apart. This is what leaves an embedded probe script
 (`src/ethos/.../dependency_supply.py` holds `print(json.dumps(...))` in a triple-quoted string)
 and a commented-out call unreported. Files reach the blankers through `tracked_text`, read as
 UTF-8 with a leading byte-order mark dropped and universal newlines, so a CRLF file is
@@ -120,15 +123,20 @@ nothing now. Go's `json.NewEncoder` form admits the trailing comma of a multi-li
 (`(`, `[`, `{`).
 
 A form never reads past a statement boundary (`;` on one line), and the Python `file=` guard and
-stderr form read only `print`'s own top-level arguments through one parenthesized level:
-`print(frame); print(json.dumps(log), file=sys.stderr)` is the stderr log and not compact JSON,
-`print(load(file=p))` and `print(file == path)` are stdout writes, and
-`print(dump(x, file=sys.stderr))` is a stdout write rather than a log. The JavaScript space
-lookahead counts the top-level commas of the `JSON.stringify` call: one bracketed group (a
-parenthesized expression with one inner level, an array, or an object) reads as one argument, and
-the call is indented only when a third top-level argument follows the second and is not `0`. So
-`JSON.stringify([a, b, c])` and `JSON.stringify(f(a, b, c))` report compact, while
-`JSON.stringify(f(g(x)), null, 2)` and a replacer spelled `["id", "name"]`, `(k, v) => v` or
+stderr form read only `print`'s own top-level arguments, with a parenthesized group that nests five
+levels deep: `print(frame); print(json.dumps(log), file=sys.stderr)` is the stderr log and not
+compact JSON, `print(load(file=p))` and `print(file == path)` are stdout writes,
+`print(dump(x, file=sys.stderr))` is a stdout write rather than a log, and
+`print(f(g(h(x))), file=sys.stderr)` is the stderr log. The JavaScript space lookahead counts the
+top-level commas of the `JSON.stringify` call: a parenthesized expression, an array or an object
+nests five levels deep and reads as one argument, and the call is indented only when a third
+top-level argument follows the second and is not `0`. The second argument is not inspected:
+`JSON.stringify` ignores a replacer that is neither a function nor an array, so
+`JSON.stringify(x, 1, 2)` is indented and accepted, and a variable third argument (`space`) is
+accepted as unknown. So `JSON.stringify([a, b, c])` and `JSON.stringify(f(a, b, c))` report
+compact, as does `JSON.stringify({ a: { b: { c: 1 } } }, null, 0)`, while
+`JSON.stringify(f(g(h(x))), null, 2)`, `JSON.stringify({ a: { b: { c: 1 } } }, null, 2)`,
+`JSON.stringify(x, 1, 2)` and a replacer spelled `["id", "name"]`, `(k, v) => v` or
 `opts.replacer` before a third argument report nothing.
 
 The cell of a gap is the file, so its identity holds while lines move:
@@ -192,9 +200,9 @@ runs, 4,135 tracked paths) to the paradigm report.
   miss a gap; neither blocks.
 - `JSON.stringify(x, null, "")` writes compact JSON, but blanking turns `""` and `"\t"` alike
   into spaces → the call reads as indented and is not reported; reporting only.
-- A bracketed group is read one level deep → `JSON.stringify(f(g(h(x))), null, 2)` reports as
-  compact, and the Python `file=` guard misses a second nested level
-  (`print(f(g(h(x))), file=sys.stderr)` reports as stdout and not as a log); reporting only.
+- A bracketed group is read five levels deep → a call whose first argument nests six levels
+  (`JSON.stringify(f(g(h(i(j(k(x)))))), null, 2)`) reports as compact, and a `print` whose `file=`
+  sits after a six-level call reports as stdout and not as a log; reporting only.
 - The scan reads every authored source file once per report → its share of the report is measured
   on ETHOS before the proof and recorded in `tasks.md`.
 - A repository that declares nothing sees one gap per file that writes to the screen; this is the

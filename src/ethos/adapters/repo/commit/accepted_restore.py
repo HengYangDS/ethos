@@ -112,25 +112,33 @@ def applied_restore(
         plan = validate_restore_result(root, item, actor)
         if ref_head(root, str(coordinates["accepted_ref"])) != head:
             continue
-        effects = [
-            other
-            for other in attestations
-            if other.predicate == "effect:git-ref-update" and other.plan_digest == plan.digest
-        ]
-        pending = any(
-            worktree_sync_gap(
-                root,
-                paths=(Path(worktree["path"]),),
-                branch=worktree["branch"],
-                ref_head=head,
-                previous=head,
-                head=head,
-            )
-            for worktree in cast("list[dict[str, str]]", coordinates["worktrees"])
-        )
-        if pending and len(effects) == 1:
+        effects = _plan_effects(attestations, plan)
+        if _worktrees_pending(root, coordinates, head) and len(effects) == 1:
             return coordinates, plan, effects[0]
     return None
+
+
+def _plan_effects(attestations: tuple[Attestation, ...], plan: TransitionPlan) -> list[Attestation]:
+    return [
+        other
+        for other in attestations
+        if other.predicate == "effect:git-ref-update" and other.plan_digest == plan.digest
+    ]
+
+
+def _worktrees_pending(root: Path, coordinates: Mapping[str, object], head: str) -> bool:
+    worktrees = cast("list[dict[str, str]]", coordinates["worktrees"])
+    return any(
+        worktree_sync_gap(
+            root,
+            paths=(Path(worktree["path"]),),
+            branch=worktree["branch"],
+            ref_head=head,
+            previous=head,
+            head=head,
+        )
+        for worktree in worktrees
+    )
 
 
 def validate_restore_coordinates(root: Path, coordinates: Mapping[str, object], actor: str) -> None:

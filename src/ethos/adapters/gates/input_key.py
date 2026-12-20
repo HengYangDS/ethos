@@ -47,6 +47,8 @@ RECORD_DIRECTORY = "gate-results"
 # Every gate reads the repository's profile and its gate declarations.
 _COMMON = (".ethos/**", "system/gates.toml", "system/repository-gates.toml")
 _DECIDED = frozenset({"pass", "block"})
+# Git's mode of a symbolic link, whose blob is its target.
+_LINK_MODE = "120000 "
 _MISMATCH = (
     "gate_input_mismatch:{gate}; key {key}; an earlier result of tree {differing[0]} differs"
 )
@@ -129,10 +131,21 @@ def run_inputs(root: Path, tree: str, product: BuildIdentity) -> RunInputs:
 
 
 def input_key(gate: Mapping[str, Any], run: RunInputs) -> dict[str, object]:
-    """Return one gate's key, its statement kind and the count of committed paths it selects."""
+    """Return one gate's key, its statement kind and the count of committed paths it selects.
+
+    A stated gate is also keyed by the mode and name of every committed path, a symbolic link with
+    its blob, which is its target: whether a path exists is read by a stat, which opens no file, so
+    the observation that proves a statement cannot see it.
+    """
     statement, selects = _selection(gate, run)
     selected = [f"{meta}\t{path}" for path, meta in run.entries if selects(path)]
     material = {"schema": 1, "gate": gate, "inputs": _sha("\0".join(selected)), **run.named}
+    if statement == "declared":
+        listed = [
+            f"{meta if meta.startswith(_LINK_MODE) else meta.partition(' ')[0]}\t{path}"
+            for path, meta in run.entries
+        ]
+        material["listing"] = _sha("\0".join(listed))
     key = canonical_json_digest(material)
     return {"key": key, "statement": statement, "input_count": len(selected)}
 

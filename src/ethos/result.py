@@ -31,8 +31,9 @@ if TYPE_CHECKING:
 
 # Every command's JSON result is bounded; a command declares a budget only to differ.
 DEFAULT_PAYLOAD_BUDGET = 16 * 1024
-# Help prints the root catalog: 40,755 bytes measured on 2026-11-08, rounded up to a 16 KiB step.
-PAYLOAD_BUDGETS = {"status": DEFAULT_PAYLOAD_BUDGET, "plan": 32 * 1024, "help": 48 * 1024}
+# Help prints the largest help result, the lane group catalog: 50,397 bytes measured on 2026-12-20,
+# rounded up to a 16 KiB step.
+PAYLOAD_BUDGETS = {"status": DEFAULT_PAYLOAD_BUDGET, "plan": 32 * 1024, "help": 64 * 1024}
 _INLINE_LINES = 20
 _INLINE_ENTRY_BYTES = 1024
 # An excerpt must stay small enough that the stream's length cannot decide, by itself, whether a

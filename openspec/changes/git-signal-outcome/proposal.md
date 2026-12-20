@@ -2,11 +2,13 @@
 
 ## Why
 
-On 2026-12-20 at 15:58:18 local, the Xcode Git process aborted with SIGABRT during
-`tests/unit/adapters/admission/test_patch_workspace.py::test_a_patch_that_makes_another_kind_of_entry_is_refused[mode-after-the-file-lines]`,
-and the case passed (relayed from Codex by the owner the same day at 16:57:57). By the parent
-process and the clock, Git ran from 18.493200 s to about 18.508016 s and the case passed at
-18.510582 s. Simulated exit statuses 1, 128 and -6 gave the same result.
+On 2026-12-20 at 15:58:18 local, the Xcode Git process aborted with SIGABRT during the
+`mode-after-the-file-lines` case of
+`test_a_patch_that_makes_another_kind_of_entry_is_refused` in
+`tests/unit/adapters/admission/test_patch_workspace.py`, and the case passed (relayed from
+Codex by the owner the same day at 16:57:57). By the parent process and the clock, Git ran from
+18.493200 s to about 18.508016 s and the case passed at 18.510582 s. Simulated exit statuses 1,
+128 and -6 gave the same result.
 
 A Git process that a signal ends did not refuse the patch; it never answered. The Git adapter
 runs every command through `run_git(..., check=False)`, and its callers read any non-zero status

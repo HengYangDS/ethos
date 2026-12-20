@@ -149,8 +149,9 @@ The model review of `d660b136f` found one comment; the independent reader of
    The signal test uses a safe patch with a simulated `-6`, the refusal test a simulated exit
    status 1 or 128, and the mode path the safe `_NEW_LINK`, `_NEW_SUBMODULE`, `_LINK_MODE_RETURN`
    and `_EXECUTABLE` samples.
-2. Reader finding 1: `profile_repair_scope` caught a signalled Git in `historical_repository_identity`
-   as `profile_repair_identity_unavailable`. Re-raise added in `_profile_repair_identity`; test
+2. Reader finding 1: `profile_repair_scope` caught a signalled Git in
+   `historical_repository_identity` as `profile_repair_identity_unavailable`. Re-raise added in
+   `_profile_repair_identity`; test
    `test_a_signalled_git_while_comparing_profile_identity_propagates`.
 3. Reader finding 2: `staged_tree_scope` caught a signalled Git in `evaluate` or the projection as
    `openspec_tree_projection_missing:<type>`. Re-raise added; test
@@ -186,13 +187,13 @@ failed` refusal while real Git never receives the patch.
 Independent reader of the eleven files the model review left unread: no must-fix finding, two
 should-fix test gaps and two optional notes.
 
-10. Reader should-fix: `test_a_signalled_remote_probe_is_no_availability_answer` stubbed `run_command`
-    but not `remote_availability_not_probed`, so the signal came from `git remote get-url` before the
-    network probe. The baseline is now stubbed as in the sibling tests, and the test asserts the
-    signalled command is `ls-remote`.
-11. Reader should-fix: `is_repository_top` and `bound_documents` propagate a signal by Decision 6 but
-    had no signal test. `test_a_signalled_git_keeps_the_signal_raised_for_the_top_and_documents` adds
-    one over both.
+10. Reader should-fix: `test_a_signalled_remote_probe_is_no_availability_answer` stubbed
+    `run_command` but not `remote_availability_not_probed`, so the signal came from
+    `git remote get-url` before the network probe. The baseline is now stubbed as in the sibling
+    tests, and the test asserts the signalled command is `ls-remote`.
+11. Reader should-fix: `is_repository_top` and `bound_documents` propagate a signal by Decision 6
+    but had no signal test.
+    `test_a_signalled_git_keeps_the_signal_raised_for_the_top_and_documents` adds one over both.
 12. Reader note: the known-gaps entry below was wrong about `_attested_archive`; corrected here.
     `test_a_signalled_git_while_loading_committed_intent_propagates` now also asserts the command it
     read (`show`).

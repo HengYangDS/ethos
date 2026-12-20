@@ -3,7 +3,8 @@
 A repository names the exact modules that may write standard output or standard error as
 `[screen] modules` in `.ethos/profile.toml`. The language rows declare the forms that write to
 each stream and print a compact JSON document on standard output. Comments and string literals are
-blanked before a form matches, so an embedded probe script is no gap, and line breaks inside open
+blanked before a form matches, so an embedded probe script is no gap; a lexed string keeps its
+outer quotes, so a blanked string argument still reads as present. Line breaks inside open
 parentheses or brackets that no brace block holds are joined, so a call split across lines reads
 as one line. A Python brace opens a dict or set literal, so inside an open call its lines join
 too. A bracketed group reads five levels deep, so a call nested deeper does not match a form. Both
@@ -50,6 +51,7 @@ _LITERAL_TOKENS = frozenset(
 )
 _CLOSERS = {"(": ")", "[": "]", "{": "}"}
 _JOINED_CLOSERS = frozenset({")", "]"})
+_QUOTES = frozenset({'"', "'", "`"})
 
 
 def screen_output_gaps(
@@ -121,7 +123,7 @@ def _matches(forms: tuple[str, ...], text: str) -> bool:
 
 
 def _blanked(text: str, language: Language) -> str:
-    """Return the text with comments and string literals blanked and open-bracket lines joined."""
+    """Return the text with comments and string contents blanked and open-bracket lines joined."""
     if language.measure == "python-syntax":
         return _joined(_blanked_python(text), brace_literals=True)
     return _joined(_blanked_lexed(text, language.lexer))
@@ -192,17 +194,23 @@ def _blanked_python(text: str) -> str:
 
 
 def _blanked_lexed(text: str, lexer: str) -> str:
-    """Blank the tokens a language's Pygments lexer types as a comment or a string."""
-    chars = list(text)
+    """Blank the tokens a language's Pygments lexer types as a comment or a string.
+
+    A string token keeps its outer quote characters, so a blanked string argument still reads as
+    present; the characters between them are blanked. A comment is blanked whole.
+    """
+    spans: list[tuple[int, int]] = []
     position = 0
     for token, value in get_lexer_by_name(lexer, stripnl=False, ensurenl=False).get_tokens(text):
         end = position + len(value)
-        if token in Comment or token in String or token in String.Doc:
-            for index in range(position, end):
-                if index < len(chars) and chars[index] not in "\r\n":
-                    chars[index] = " "
+        if value and (token in Comment or token in String or token in String.Doc):
+            start, stop = position, end
+            if token not in Comment:
+                start += text[position] in _QUOTES
+                stop -= text[end - 1] in _QUOTES
+            spans.append((start, stop))
         position = end
-    return "".join(chars)
+    return _blank_spans(text, spans)
 
 
 def _entry_gap(entry: str, profile_path: str) -> ParadigmGap:

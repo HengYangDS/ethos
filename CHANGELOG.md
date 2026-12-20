@@ -21,6 +21,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   and of what kind: removing a file that a shipped page links to, or a package's only data file,
   no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
   by the whole tree keeps its key.
+- The declared `help` payload budget is 64 KiB, the next 16 KiB step above the measured
+  `ethos lane --help --json` result of 50,397 bytes, so the lane group help prints its commands in
+  full instead of as a bounded result.
 
 ## [0.2.0-beta.17] - 2026-12-20
 

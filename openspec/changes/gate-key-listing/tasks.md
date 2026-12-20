@@ -9,10 +9,10 @@
       every stated gate; done when the key test shows an added, removed or re-moded unselected path
       moves the key, a link's new target moves it, and a content change of an unselected file does
       not.
-- [ ] 1.3 Name the listing in the input-key section of `docs/architecture/gate-runner.md`; done when
+- [x] 1.3 Name the listing in the input-key section of `docs/architecture/gate-runner.md`; done when
       the docs gates pass.
 
 ## 2. Verify
 
-- [ ] 2.1 The new key cases fail on `a47119c69` and pass on the fix; the gate input tests, the
+- [x] 2.1 The new key cases fail on `a47119c69` and pass on the fix; the gate input tests, the
       architecture tests and the static checks pass.

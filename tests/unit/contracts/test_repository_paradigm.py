@@ -144,6 +144,7 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "isomorphic-adopter-governance",
         "feedback-intent-preservation",
         "projection-homomorphism",
+        "screen-surface",
     )
     assert owner.projections == (
         "README.md",
@@ -264,14 +265,16 @@ def test_paradigm_declaration_fails_closed(mutation: str) -> None:
         RepositoryParadigm.model_validate(payload)
 
 
-@pytest.mark.parametrize("mutation", ["duplicate-suffix", "lexer-mismatch"])
+@pytest.mark.parametrize("mutation", ["duplicate-suffix", "lexer-mismatch", "uncompiled-form"])
 def test_language_registry_fails_closed(mutation: str) -> None:
-    """A suffix in two languages, or a lexer the measure does not use, never loads."""
+    """A suffix in two languages, an unused lexer, or a screen form that does not compile fails."""
     payload = _packaged()
     languages = payload["language"]
     assert isinstance(languages, list)
     if mutation == "duplicate-suffix":
         languages.append({**languages[1], "id": "copy"})
+    elif mutation == "uncompiled-form":
+        languages[0] = {**languages[0], "screen_stdout": ["("]}
     else:
         languages[0] = {**languages[0], "lexer": "go"}
     with pytest.raises(ValidationError):

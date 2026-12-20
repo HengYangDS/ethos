@@ -235,6 +235,17 @@ class PeerIdentityPolicy(_ProfileModel):
     mode: Literal["disabled", "required"] = "disabled"
 
 
+class ScreenPolicy(_ProfileModel):
+    """The modules that may write standard output or standard error; absent means none.
+
+    An entry is an exact tracked path, or a directory root ending in `/` that covers the files
+    below it. The paradigm reports writes outside this set as `screen-output` or
+    `structured-logging`.
+    """
+
+    modules: RepositoryPathTuple = ()
+
+
 class AdoptionBoundaryPolicy(_ProfileModel):
     binding_manifest: RepositoryPath = binding_path("profile")
     execution_config_root: RepositoryPath = ".config"
@@ -275,6 +286,7 @@ class RepositoryProfileDeclaration(_ProfileModel):
     )
     adoption_boundary: AdoptionBoundaryPolicy = Field(default_factory=AdoptionBoundaryPolicy)
     peer_identity: PeerIdentityPolicy = Field(default_factory=PeerIdentityPolicy)
+    screen: ScreenPolicy = Field(default_factory=ScreenPolicy)
 
 
 class RepositoryProfile(_ProfileModel):

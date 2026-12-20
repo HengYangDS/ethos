@@ -212,22 +212,30 @@ class Language(BaseModel):
     # value, each with one `{string}` where the denied literal stands.
     tests: FrozenTuple[str] = ()
     negations: FrozenTuple[str] = ()
+    # The forms that write standard output, write standard error and print compact JSON on
+    # standard output; matched after comments and string literals are blanked.
+    screen_stdout: FrozenTuple[str] = ()
+    screen_stderr: FrozenTuple[str] = ()
+    compact_json: FrozenTuple[str] = ()
 
     @model_validator(mode="after")
     def require_well_formed(self) -> Self:
-        """Name a lexer exactly when the language is measured by one; let each negation compile.
+        """Name a lexer exactly when the language is measured by one; let each form compile.
 
         A negation holds one `{string}` for the denied literal, and only a language with a test
-        convention declares one.
+        convention declares one. A screen form is one compiling regular expression.
         """
         lexer = (self.measure == "lexer") == bool(self.lexer)
         negations = all(
             self.tests and form.count("{string}") == 1 and negation_pattern(form) is not None
             for form in self.negations
         )
-        if not (lexer and negations):
-            message = f"language {self.id}: a lexer measure names its lexer, and each negation of"
-            message += " a language with tests holds one compiling {string}"
+        screen = (self.screen_stdout, self.screen_stderr, self.compact_json)
+        forms = all(_compiles(form) for group in screen for form in group)
+        if not (lexer and negations and forms):
+            message = f"language {self.id}: a lexer measure names its lexer, each negation of"
+            message += " a language with tests holds one compiling {string}, and each screen"
+            message += " form compiles"
             raise ValueError(message)
         return self
 
@@ -238,6 +246,15 @@ _PREFIX = r"""(?:[rR][bB]?|[bB][rR]?|[uU])?"""
 _LITERAL = _PREFIX + r"""(?:"[^"\n\\]*"|'[^'\n\\]*')"""
 STRING_LITERAL = rf"""(?P<string>{_LITERAL}(?:\s*\+\s*{_LITERAL})*)"""
 _LITERAL_PART = re.compile(_PREFIX + r"""(?:"([^"\n\\]*)"|'([^'\n\\]*)')""")
+
+
+def _compiles(form: str) -> bool:
+    """Whether one declared screen form is a regular expression."""
+    try:
+        re.compile(form)
+    except re.error:
+        return False
+    return True
 
 
 def negation_pattern(form: str) -> re.Pattern[str] | None:

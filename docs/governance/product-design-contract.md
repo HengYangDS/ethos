@@ -129,6 +129,40 @@ identities under which they were created. Code bindings, including functions, va
 aliases, must not use `v` plus a number as a development-generation token. Protocol values retain
 their native versions; language-aware binding checks do not scan prose or string values.
 
+## Screen Surface
+
+A command's result is one value with two renderings: a human frame for a person at a terminal and
+a machine document for a program reading standard output. The program's presentation module derives
+both from that value. A repository names the exact modules that write its screen streams as
+`modules` under `[screen]` in `.ethos/profile.toml`; the repository paradigm reports a write to
+standard output outside them as `screen-output` and a write to standard error outside them as
+`structured-logging`.
+
+The human frame names the command and its state first, then each reason, then the next command or
+the fix; a result that waits for a person says so. Labelled fields align in one label column and
+wrap to the display width: the terminal width, then `COLUMNS`, then 80 columns, counting East Asian
+wide characters as two cells. Output that is not a terminal carries no ANSI escape and no line is
+cut to the width. Colour is written only when the stream is a terminal, `NO_COLOR` is unset and
+`TERM` is not `dumb`. A refusal states one problem as title, evidence, impact and fix.
+
+The machine document is one JSON object on standard output for each invocation, a refusal
+included: two spaces of indent, keys in declared order, one trailing newline. It opens with its
+version, `schema_version` as an integer, then its outcome, `ok` as a boolean or the closed verdict
+the program already declares, before any other key. A refusal carries a `problem` object of title,
+evidence, impact and fix. With `--json`, standard output holds that document and nothing else;
+diagnostics stay on standard error.
+
+Diagnostics that are not a result are logs: they go to standard error through the language's
+structured logger — Python `logging`, Go `log/slog`, Rust `tracing`; a language without one uses
+the logger its presentation module names — configured once in the presentation module. The logger
+writes a human-readable record when standard error is a terminal and one JSON object per line
+otherwise; `LOG_FORMAT`, `human` or `json`, overrides that choice. Levels are error, warn, info and
+debug, with info the default and debug enabled by the caller. Records carry structured attributes,
+never a secret value, and a result is never logged.
+
+The exit status tells success from failure in both renderings, so a caller decides by the status or
+the document and never by parsing human text.
+
 ## Semantic Kernel
 
 | Root          | Owns                                                                                                                                | Cannot own                                                       |

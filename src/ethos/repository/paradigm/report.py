@@ -39,6 +39,7 @@ from ethos.repository.paradigm.release_age import release_age_exemptions
 from ethos.repository.paradigm.release_age import release_age_gaps
 from ethos.repository.paradigm.repair import paradigm_next_action
 from ethos.repository.paradigm.rules import rules_binding_gaps
+from ethos.repository.paradigm.screen_output import screen_output_gaps
 from ethos.repository.paradigm.scripts import tracked_script_gaps
 from ethos.repository.paradigm.size import code_size_gaps
 from ethos.repository.paradigm.toolchain import toolchain_gaps
@@ -105,6 +106,7 @@ def repository_paradigm_report(
         *_module_gaps(paradigm, root, tracked),
         *package_docstring_gaps(root, tracked - received),
         *positive_contract_gaps(paradigm, root, authored - received, tracked),
+        *screen_output_gaps(paradigm, root, authored - received, tracked),
         *parameters.gaps,
         *code_size_gaps(
             paradigm, root, tracked - received, parameters.values["size"]["code_effective_lines"]

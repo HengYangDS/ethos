@@ -28,7 +28,9 @@ reporting = [
   "pipeline-proof",
   "positive-contract",
   "retained-step-platform",
+  "screen-output",
   "staged-openspec-tree",
+  "structured-logging",
 ]
 
 # Shared content and commit and tag messages name no private-class network address. The pattern
@@ -304,6 +306,19 @@ negations = [
   '\bassertNotIn\(\s*{string}',
   '\bassert\s+not\s+[^\n]*?/\s*{string}\s*\)?\.(?:exists|is_file|is_dir)\(\)',
 ]
+# Screen forms: standard output, standard error, and a compact JSON document on standard output.
+screen_stdout = [
+  '\bprint\s*\((?![^\n]*\bfile\s*=)',
+  '\bsys\.stdout\.(?:buffer\.)?write\s*\(',
+]
+screen_stderr = [
+  '\bprint\s*\([^\n]*\bfile\s*=\s*sys\.stderr\b',
+  '\bsys\.stderr\.(?:buffer\.)?write\s*\(',
+]
+compact_json = [
+  '\bprint\s*\((?![^\n]*\bfile\s*=)[^\n]*\bjson\.dumps\((?![^\n]*\bindent\b)',
+  '\bsys\.stdout\.(?:buffer\.)?write\s*\([^\n]*\bjson\.dumps\((?![^\n]*\bindent\b)',
+]
 
 [[language]]
 id = "go"
@@ -317,6 +332,19 @@ negations = [
   '(?<![!\w.])strings\.Contains\([^,\n]+,\s*{string}\s*\)\s*\{',
   '\b(?:assert|require)\.NotContains\(\s*\w+\s*,[^,\n]+,\s*{string}',
 ]
+screen_stdout = [
+  '\bfmt\.Print(?:ln|f)?\(',
+  '\bfmt\.Fprint(?:ln|f)?\(\s*os\.Stdout\b',
+  '\bos\.Stdout\.Write\(',
+]
+screen_stderr = [
+  '\bfmt\.Fprint(?:ln|f)?\(\s*os\.Stderr\b',
+  '\bos\.Stderr\.Write\(',
+  '\blog\.Print(?:ln|f)?\(',
+]
+compact_json = [
+  '\bfmt\.(?:Print(?:ln|f)?|Fprint(?:ln|f)?\(\s*os\.Stdout\b)[^\n]*\bjson\.Marshal\(',
+]
 
 [[language]]
 id = "rust"
@@ -324,6 +352,9 @@ suffixes = [".rs"]
 measure = "lexer"
 lexer = "rust"
 module_names = true
+screen_stdout = ['\bprint!\s*\(', '\bprintln!\s*\(']
+screen_stderr = ['\beprint!\s*\(', '\beprintln!\s*\(']
+compact_json = ['\b(?:print|println)!\s*\([^\n]*\bserde_json::to_string\s*\(']
 
 [[language]]
 id = "javascript"
@@ -336,24 +367,56 @@ negations = [
   '\.not\.(?:toContain|toHaveProperty|toMatch)\(\s*{string}',
   '\bassert\.ok\(\s*!\s*[\w.\[\]()]+\.(?:includes|has)\(\s*{string}\s*\)',
 ]
+screen_stdout = ['\bconsole\.log\s*\(', '\bprocess\.stdout\.write\s*\(']
+screen_stderr = [
+  '\bconsole\.(?:error|warn)\s*\(',
+  '\bprocess\.stderr\.write\s*\(',
+]
+compact_json = [
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*null\s*,\s*[1-9])',
+]
 
 [[language]]
 id = "jsx"
 suffixes = [".jsx"]
 measure = "lexer"
 lexer = "jsx"
+screen_stdout = ['\bconsole\.log\s*\(', '\bprocess\.stdout\.write\s*\(']
+screen_stderr = [
+  '\bconsole\.(?:error|warn)\s*\(',
+  '\bprocess\.stderr\.write\s*\(',
+]
+compact_json = [
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*null\s*,\s*[1-9])',
+]
 
 [[language]]
 id = "typescript"
 suffixes = [".ts", ".mts", ".cts"]
 measure = "lexer"
 lexer = "typescript"
+screen_stdout = ['\bconsole\.log\s*\(', '\bprocess\.stdout\.write\s*\(']
+screen_stderr = [
+  '\bconsole\.(?:error|warn)\s*\(',
+  '\bprocess\.stderr\.write\s*\(',
+]
+compact_json = [
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*null\s*,\s*[1-9])',
+]
 
 [[language]]
 id = "tsx"
 suffixes = [".tsx"]
 measure = "lexer"
 lexer = "tsx"
+screen_stdout = ['\bconsole\.log\s*\(', '\bprocess\.stdout\.write\s*\(']
+screen_stderr = [
+  '\bconsole\.(?:error|warn)\s*\(',
+  '\bprocess\.stderr\.write\s*\(',
+]
+compact_json = [
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*null\s*,\s*[1-9])',
+]
 
 [[language]]
 id = "css"
@@ -560,6 +623,7 @@ required_anchors = [
   "isomorphic-adopter-governance",
   "feedback-intent-preservation",
   "projection-homomorphism",
+  "screen-surface",
 ]
 projections = [
   "README.md",

@@ -21,7 +21,10 @@ authorization, proof, or an Agent-specific command channel.
    parse it. An empty `next_action` does not mean the product or task is done.
    `data.paradigm.reported_gaps` names gaps that are reported and do not block;
    `ethos lane repair-paradigm --root <repository> --json` previews each one's
-   repair.
+   repair. When a reported gap is `screen-output` or `structured-logging`, read
+   `Screen Surface` in the product design contract and render through the
+   repository's declared presentation modules (reference: aigw-cli
+   `internal/terminal`).
 2. Read the target repository's `AGENTS.md` when present, its accepted OpenSpec
    Change, and the rules or documents selected by that repository's current
    result. To create or inspect a Change, execute the current status result's

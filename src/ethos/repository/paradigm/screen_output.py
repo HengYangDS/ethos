@@ -5,7 +5,8 @@ A repository names the exact modules that may write standard output or standard 
 each stream and print a compact JSON document on standard output. Comments and string literals are
 blanked before a form matches, so an embedded probe script is no gap, and line breaks inside open
 parentheses or brackets that no brace block holds are joined, so a call split across lines reads
-as one line. Both obligations are reported and block nothing.
+as one line. A Python brace opens a dict or set literal, so inside an open call its lines join
+too. Both obligations are reported and block nothing.
 """
 
 import fnmatch
@@ -121,16 +122,17 @@ def _matches(forms: tuple[str, ...], text: str) -> bool:
 def _blanked(text: str, language: Language) -> str:
     """Return the text with comments and string literals blanked and open-bracket lines joined."""
     if language.measure == "python-syntax":
-        return _joined(_blanked_python(text))
+        return _joined(_blanked_python(text), brace_literals=True)
     return _joined(_blanked_lexed(text, language.lexer))
 
 
-def _joined(text: str) -> str:
+def _joined(text: str, *, brace_literals: bool = False) -> str:
     """Replace line breaks with spaces while the innermost open bracket is `(` or `[`.
 
     A brace block keeps its lines apart, even inside an open parenthesis: in Go, Rust and
     JavaScript it opens a body, and joining a body would let a lookahead read a later statement's
-    arguments.
+    arguments. A Python brace opens a dict or set literal, so inside an open parenthesis or
+    bracket its lines join as well.
     """
     chars = list(text)
     stack: list[str] = []
@@ -139,9 +141,20 @@ def _joined(text: str) -> str:
             stack.append(_CLOSERS[char])
         elif stack and char == stack[-1]:
             stack.pop()
-        elif stack and stack[-1] in _JOINED_CLOSERS and char in "\r\n":
+        elif stack and _joins(stack, brace_literals=brace_literals) and char in "\r\n":
             chars[index] = " "
     return "".join(chars)
+
+
+def _joins(stack: list[str], *, brace_literals: bool) -> bool:
+    """Whether a line break inside the innermost open bracket is replaced with a space."""
+    if stack[-1] in _JOINED_CLOSERS:
+        return True
+    return (
+        brace_literals
+        and stack[-1] == "}"
+        and any(closer in _JOINED_CLOSERS for closer in stack[:-1])
+    )
 
 
 def _blank_spans(text: str, spans: list[tuple[int, int]]) -> str:

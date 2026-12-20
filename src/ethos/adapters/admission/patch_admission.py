@@ -4,6 +4,7 @@ import dataclasses
 import shlex
 from typing import TYPE_CHECKING
 
+import ethos.adapters.process as process_adapter
 from ethos.adapters.admission.patch_workspace import EFFECTS
 from ethos.adapters.admission.patch_workspace import patch_applies
 from ethos.adapters.admission.patch_workspace import patched_workspace
@@ -104,6 +105,9 @@ def patch_admission(
             # The paths of a patch are the ones that Git changed, a move's source among them.
             patch_paths = sorted(effects)
             reason = gaps[0] if gaps else ""
+        except process_adapter.ProcessExecutionError:
+            # A Git failure carries its own code and verdict; a signal is no patch refusal.
+            raise
         except OSError, UnicodeError, ValueError:
             reason = "prewrite_patch_postimage_failed"
         else:
@@ -320,6 +324,8 @@ def staged_artifact_admission(
         profile_gap, _, _ = profile_postimage(root, postimages)
         if profile_gap:
             gaps.insert(0, profile_gap)
+    except process_adapter.ProcessExecutionError:
+        raise
     except (OSError, ValueError, UnicodeError) as exc:
         return {
             "verdict": "block"

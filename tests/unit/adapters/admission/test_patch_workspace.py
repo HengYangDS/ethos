@@ -62,6 +62,13 @@ _NEW_SUBMODULE = (
     "@@ -0,0 +1 @@\n+Subproject commit 1111111111111111111111111111111111111111\n"
 )
 _LINK_MODE_RETURN = _NEW_LINK.replace("new file mode 120000\n", "new file mode 120000\r\n")
+# A mode line outside the extended header: Git builds differ on these, and the host's Git aborts
+# on them. No test hands either patch to a real Git; the simulated apply refuses them.
+_LINK_MODE_LATER = (
+    "diff --git a/link b/link\n--- /dev/null\n+++ b/link\nnew file mode 120000\n"
+    "@@ -0,0 +1 @@\n+a.txt\n\\ No newline at end of file\n"
+)
+_LONE_LINK_MODE = "diff --git a/a.txt b/a.txt\nnew mode 120000\n"
 # What each patch of regular files leaves at every path that it changes, and its effect there.
 _READ = {
     "edit": (_EDIT, {"a.txt": ("new\n", "modify")}),
@@ -171,6 +178,35 @@ def test_an_apply_that_git_refuses_is_a_refusal_not_a_signal(
     with (
         pytest.raises(ValueError, match="postimage application failed"),
         owner.patched_workspace(repo, _EDIT, changes),
+    ):
+        pytest.fail("the workspace was yielded")
+
+
+@pytest.mark.parametrize(
+    ("patch", "path"),
+    [(_LINK_MODE_LATER, "link"), (_LONE_LINK_MODE, "a.txt")],
+    ids=["mode-after-the-file-lines", "lone-mode"],
+)
+def test_a_mode_line_outside_the_header_is_refused_without_a_real_git_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, patch: str, path: str
+) -> None:
+    """A mode line Git builds differ on never reaches a real Git; a positive exit is the refusal."""
+    repo = _repository(tmp_path)
+    native = process_adapter.run_command
+
+    def simulated(root: Path, command: tuple[str, ...], **kwargs: object):
+        if "apply" in command:
+            if "--numstat" in command:
+                return subprocess.CompletedProcess(command, 0, f"1\t0\t{path}\0".encode(), b"")
+            return subprocess.CompletedProcess(command, 1, b"", b"error: patch failed")
+        return native(root, command, **kwargs)
+
+    monkeypatch.setattr(process_adapter, "run_command", simulated)
+    changes, gap = unified_patch_changes(repo, patch)
+    assert (gap, [change["path"] for change in changes]) == ("", [path])
+    with (
+        pytest.raises(ValueError, match="postimage application failed"),
+        owner.patched_workspace(repo, patch, changes),
     ):
         pytest.fail("the workspace was yielded")
 

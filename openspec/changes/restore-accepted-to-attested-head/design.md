@@ -67,7 +67,13 @@ records once one `effect:accepted-restore` Attestation (the shape of `effect:com
 subject `accepted-restore:<digest of coordinates>`, payload `{coordinates, plan, plan_digest}`,
 `plan_digest` set to the plan's digest. Apply recomputes the coordinates under a state lock and
 requires the accepted ref to still stand at `old` (or already at `attested`, when an earlier
-attempt completed the move before syncing worktrees).
+attempt completed the move before syncing worktrees). In that second case `applied_restore` finds
+the validated `effect:accepted-restore` record whose `attested` is the current head, its single
+`effect:git-ref-update` record, and a bound worktree that still fails the terminal
+`worktree_sync_gap`; apply records nothing and runs only the remaining worktree syncs. When a
+worktree sync fails after the move, the report blocks in state `partial_transition`, names
+`accepted_restore_worktree_sync_failed:<path>`, and sets `next_action` to the resume apply with
+`--expect-head` at the moved head.
 
 **Hook admission.** `accepted_restore_ref_report` in `ref_move_policy.py` is chained in
 `git_admission.ref_move_admission_report` beside `signature_repair_ref_report`, for every phase, and
@@ -77,10 +83,12 @@ When the ref intent's operation is not `accepted.restore` it returns `None` with
 intent, so the existing accepted-advance and other reports still decide. When it is, the report
 validates the one `effect:accepted-restore` record with the intent's `plan_digest` through
 `validate_restore_result`: re-derives the coordinates, recompiles the plan, requires its update to
-bind `(old, new)` or the reversed pair (compensation), and reports pass with reason
-`accepted_restore_effect`. Any missing or mismatched evidence is a block
-(`accepted_restore_effect_evidence_missing`, `accepted_restore_effect_binding_invalid`), the names
-signature repair uses for the same checks.
+bind `(old, new)`, or the reversed pair only while no `effect:git-ref-update` record carries that
+plan's digest, and reports pass with reason `accepted_restore_effect`. The reversed move is the
+executor's compensation, which runs before its effect is persisted, so after the effect exists a
+reversed move is refused rather than replayable without authorization. Any missing or mismatched
+evidence is a block (`accepted_restore_effect_evidence_missing`,
+`accepted_restore_effect_binding_invalid`), the names signature repair uses for the same checks.
 
 **Worktrees.** Preview lists present worktrees bound to the accepted branch and runs
 `worktree_sync_gap`; a gap refuses the preview as `accepted_restore_<gap>:<path>`. Apply calls
@@ -89,7 +97,8 @@ reported as `accepted_restore_worktree_sync_failed:<path>`, as signature repair 
 
 **Attestation lifetime.** `effect:accepted-restore` joins `_RECORD_HOLDERS` in
 `attestation_lifetime.py` with lifetime lineage `accepted:<attested>`, the same lineage as the
-acceptance record it references, so the record ends when the restored head's objects are absent.
+acceptance record it references. That lineage has no end condition: like every `accepted:` record,
+it stays valid as an input to later maintenance releases.
 
 **Extension point for remotes.** A remote accepted ref is restored by the same record joined to
 publication: `push_admission_report`'s `topology_gaps` and the publication transition
@@ -105,8 +114,12 @@ publication: `push_admission_report`'s `topology_gaps` and the publication trans
   chosen Attestation id; every candidate has passed full `accepted_provenance` validation.
 - A stale preview followed by an apply. Apply recomputes coordinates and refuses on
   `accepted_restore_head_mismatch`; the hook validates the record against the actual `(old, new)`.
-- Compensation (the executor reversing the update) is admitted by the same reversed-pair binding;
-  the accepted ref then returns to the unattested head it started from, which is where it was.
+- Compensation (the executor reversing the update) is admitted by the reversed-pair binding only
+  while the plan has no `effect:git-ref-update` record; the accepted ref then returns to the
+  unattested head it started from, which is where it was.
+- A worktree sync failure after the ref moved leaves the ref restored and that worktree behind. The
+  report names the resume command, and a rerun at the moved head finishes the sync without
+  recording a second restore or effect.
 
 ## Migration Plan
 

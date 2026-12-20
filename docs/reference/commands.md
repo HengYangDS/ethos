@@ -927,7 +927,7 @@ Return the accepted ref to its latest attested head through recorded evidence.
 Each operation runs when exactly its flags are given:
 
 - `lane.restore-accepted.preview`: Name the latest attested accepted head a restore returns to, writing nothing.
-- `lane.restore-accepted.apply` (`--apply`): Restore the accepted ref through the recorded restore and re-proof its head.
+- `lane.restore-accepted.apply` (`--apply`): Restore the accepted ref through the recorded restore and name the next proof.
 
 **Parameters**:
 

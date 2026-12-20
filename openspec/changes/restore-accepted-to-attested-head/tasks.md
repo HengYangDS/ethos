@@ -30,11 +30,12 @@
       prepared-phase report (`adapters/repo/hook/admission.py`) beside
       `signature_repair_ref_report`, claiming the intent under operation `accepted.restore` and
       returning `None` for any other intent without consuming it. Done when unit tests show the
-      recorded restore move and its reversal pass by the real hook, a missing or mismatched record
-      blocks with `accepted_restore_effect_evidence_missing` or
-      `accepted_restore_effect_binding_invalid`, a raw rewrite to the attested head is refused by
-      the installed hook, and an accepted move to another head still blocks with
-      `accepted_advance_not_candidate_validated`.
+      recorded restore move passes by the real hook, its reversal passes only before the
+      `effect:git-ref-update` record exists and blocks with
+      `accepted_restore_effect_binding_invalid` after it, a missing or mismatched record blocks
+      with `accepted_restore_effect_evidence_missing` or `accepted_restore_effect_binding_invalid`,
+      a raw rewrite to the attested head is refused by the installed hook, and an accepted move to
+      another head still blocks with `accepted_advance_not_candidate_validated`.
 
 ## 3. Command, adapter and catalog
 
@@ -50,13 +51,16 @@
       an already attested head, no attested head, and a mismatched `--expect-head`.
 - [x] 3.3 Apply: require `authorize`, recompute under a state lock, record `effect:accepted-restore`
       once, run `execute_git_effect`, sync bound worktrees, and report `previous_head`, `head` and
-      the Attestation. Done when an integration test on a fixture repository moves the accepted
-      ref from the unattested commit to the attested head, syncs a linked worktree, records the
-      Attestation, and refuses a second apply with `accepted_head_already_attested`.
+      the Attestation. A rerun at the moved head resumes the remaining worktree syncs from the
+      recorded restore and effect without recording either again; a failed sync reports
+      `partial_transition` with the resume command. Done when integration tests on a fixture
+      repository move the accepted ref from the unattested commit to the attested head, sync a
+      linked worktree, record the Attestation, refuse a second apply with
+      `accepted_head_already_attested`, resume after a failed sync with one restore and one effect
+      record, and report `accepted_restore_in_progress` while the state lock is held.
 - [x] 3.4 Add `effect:accepted-restore` to `_RECORD_HOLDERS` in
       `src/ethos/adapters/repo/attestation_lifetime.py` with lineage `accepted:<attested>`. Done
-      when the lifetime test ends the record when the attested head's objects are absent and keeps
-      it while present.
+      when the lifetime test returns `("lineage", "accepted:<attested>")` for the record.
 
 ## 4. Documentation and closeout
 

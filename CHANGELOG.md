@@ -12,6 +12,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- The input key of a gate whose provider states its inputs also covers which committed paths exist
+  and of what kind: removing a file that a shipped page links to, or a package's only data file,
+  no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
+  by the whole tree keeps its key.
+
 ## [0.2.0-beta.17] - 2026-12-20
 
 ### Added
@@ -101,10 +108,6 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
-- The input key of a gate whose provider states its inputs also covers which committed paths exist
-  and of what kind: removing a file that a shipped page links to, or a package's only data file,
-  no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
-  by the whole tree keeps its key.
 - A merge request refused as stale names what differs from the recorded request, for example
   `merge_request_stale:subject` when only `--subject` changed, and a replay names `head` or `state`
   when those differ; the refusal itself is unchanged.

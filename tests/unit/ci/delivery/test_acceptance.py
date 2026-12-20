@@ -467,7 +467,15 @@ def _assert_acceptance_receipt(case, payload, selected, tmp_path, artifact, outp
     for error, field, invalid in invalid_cases:
         with pytest.raises(ValueError, match=error):
             receipt.package_acceptance_evidence(**(inputs | {field: inputs[field] | invalid}))
-    assert "sdk_commitment_digest" not in payload["conformance"]
+    assert sorted(payload["conformance"]) == [
+        "brownfield",
+        "command_plane",
+        "formation",
+        "host_product_independence",
+        "openspec",
+        "python_sdk",
+        "subprocess_json",
+    ]
     assert payload["wheels"][0]["path"] == selected.relative_to(tmp_path).as_posix()
     incomplete = dict(case.lifecycle)
     incomplete.pop("retirement_recovery")

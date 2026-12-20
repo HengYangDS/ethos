@@ -432,7 +432,8 @@ def test_only_acquisition_holds_the_forge_token_and_qualification_reads_the_mani
     assert seen["digests"] == [DIGEST, DIGEST]
     # Only the preparation of Mise is shown where the host's tool supply is.
     assert seen["supply"] == [("mise", "/fake/supply"), *[("download", None)] * 2]
-    assert not (tmp_path / "work/acquisition/pins").exists()
+    acquisition = tmp_path / "work/acquisition"
+    assert sorted(path.name for path in acquisition.iterdir()) == ["assets", "manifest.json"]
     # The two stages' directories lie in one new directory of the host's temporary directory,
     # as a host's own lie outside a checkout, and it is gone when the journey ends.
     assert len(set(seen["roots"])) == 2

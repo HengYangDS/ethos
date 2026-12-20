@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from os import PathLike
 
+# The path coordinates an observation of Python must state as absolute paths.
+_COORDINATES = ("executable", "base_executable", "prefix", "base_prefix")
+
 
 def observe_python_facts(python: Path) -> dict[str, str]:
     """Observe the exact executable, runtime identity, and prefixes of Python."""
@@ -129,56 +132,61 @@ def _copyable_python_file(source: Path) -> bool:
 def require_python_image_source(invoked_python: Path) -> dict[str, str]:
     """Return one installed, congruent source for a relocatable Python image."""
     invoked = observe_python_facts(invoked_python)
-    coordinates = ("executable", "base_executable", "prefix", "base_prefix")
+    layout = "hook_runtime_interpreter_layout_not_copyable"
     if not invoked_python.is_absolute() or not all(
-        Path(invoked[key]).is_absolute() for key in coordinates
+        Path(invoked[key]).is_absolute() for key in _COORDINATES
     ):
-        refuse("hook_runtime_interpreter_source_unavailable")
+        refuse("hook_runtime_interpreter_source_unavailable", layout)
     if not same_python_path(
         Path(invoked["executable"]).resolve(),
         invoked_python.resolve(),
     ) or not python_path_within(invoked["executable"], invoked["prefix"]):
-        refuse("hook_runtime_interpreter_source_unavailable")
+        refuse("hook_runtime_interpreter_source_unavailable", layout)
     base = Path(invoked["base_executable"]).resolve()
-    if source_facts := _admitted_python_image_source(base, invoked):
-        return source_facts
+    # The venv's own base is the interpreter a person rebuilds on, so its reason is the one named.
+    admitted = _admitted_python_image_source(base, invoked)
+    if isinstance(admitted, dict):
+        return admitted
     for candidate in _installed_python_candidates(invoked_python, invoked):
         source = candidate.resolve()
         if source == base:
             continue
         source_facts = _admitted_python_image_source(source, invoked)
-        if source_facts is not None:
+        if isinstance(source_facts, dict):
             return source_facts
-    gap = "hook_runtime_interpreter_source_unavailable"
-    raise refusal(gap)
+    gaps = ("hook_runtime_interpreter_source_unavailable", admitted)
+    raise refusal(*gaps)
 
 
 def _admitted_python_image_source(
     source: Path,
     invoked: Mapping[str, str],
-) -> dict[str, str] | None:
-    """Admit one direct, congruent interpreter with a copyable native layout."""
-    coordinates = ("executable", "base_executable", "prefix", "base_prefix")
+) -> dict[str, str] | str:
+    """Admit one direct, congruent interpreter with a copyable native layout, or say why not."""
+    layout = "hook_runtime_interpreter_layout_not_copyable"
     if not source.is_file():
-        return None
+        return layout
     try:
-        source_facts = observe_python_facts(source)
-        if not all(Path(source_facts[key]).is_absolute() for key in coordinates):
-            return None
-        base_prefix = Path(source_facts["base_prefix"]).resolve()
+        facts = observe_python_facts(source)
+        # The first refusal that holds is the reason: the framework and identity checks name what a
+        # person changes, and every other condition is the layout's.
+        if facts.get("python_framework", ""):
+            return "hook_runtime_interpreter_framework_build"
+        if not same_python_identity(facts, invoked):
+            return "hook_runtime_interpreter_identity_mismatch"
+        base_prefix = Path(facts["base_prefix"]).resolve()
         if (
-            not same_python_path(Path(source_facts["executable"]).resolve(), source)
-            or not same_python_path(Path(source_facts["base_executable"]).resolve(), source)
-            or not same_python_path(source_facts["prefix"], source_facts["base_prefix"])
+            not all(Path(facts[key]).is_absolute() for key in _COORDINATES)
+            or not same_python_path(Path(facts["executable"]).resolve(), source)
+            or not same_python_path(Path(facts["base_executable"]).resolve(), source)
+            or not same_python_path(facts["prefix"], facts["base_prefix"])
             or not python_path_within(source, base_prefix)
-            or not same_python_identity(source_facts, invoked)
-            or source_facts.get("python_framework", "")
-            or not python_image_source_capable(source, source_facts)
+            or not python_image_source_capable(source, facts)
         ):
-            return None
+            return layout
     except KeyError, OSError, ValueError:
-        return None
-    return source_facts
+        return layout
+    return facts
 
 
 def _installed_python_candidates(

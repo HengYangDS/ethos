@@ -18,6 +18,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   and of what kind: removing a file that a shipped page links to, or a package's only data file,
   no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
   by the whole tree keeps its key.
+- A merge request refused as stale names what differs from the recorded request, for example
+  `merge_request_stale:subject` when only `--subject` changed, and a replay names `head` or `state`
+  when those differ; the refusal itself is unchanged.
 - A history repair validates a replacement object that is already an ancestor of `old`, such as a
   corrected object shared with an earlier repair's lineage: validation reads that object on demand
   instead of refusing it as `history_repair_unselected_object_changed`.
@@ -40,9 +43,24 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - A full proof waiting for its repository's proof slot reads `refs/heads/candidate/dev` afresh on
   each poll, so it ends with `candidate_base_stale` when another lane moves the candidate while it
   waits instead of running its gates on the stale head.
+- A next action that names a root, such as a landing, closeout, publication, lane status or
+  abandonment step, quotes it as one shell argument, so a root with a space or another special
+  character no longer renders a command that splits the path.
+- `ethos host status` counts an earlier live ticket whose record cannot be read, as admission does,
+  so a later ticket is listed as `waiting`, not `holding`.
+- A refused lane write names the recovery step from the same reading of the caller's identity that
+  decided its gaps, not from a second reading of the process table.
+- A refused `ethos lane lease rebind --apply` reports no Lease, since the write it refused confirms
+  none.
+- The paradigm reads a CI step as one command when a `;`, `|` or `&` sits inside a parameter
+  expansion such as `${NAME:-a;b}`, or when a GitHub `run: |` block opens with an empty line; both
+  were reported as a required `inline-shell` gap.
 
 ### Changed
 
+- A known-defect entry is added: a commit on a tree with several active Changes is attributed to
+  an archived Change and reported as `archive_attested` with uncovered paths instead of refusing
+  `openspec_active_change_ambiguous`; naming the intended Change in `ETHOS_CHANGE` avoids it.
 - A known-defect entry is added: a Work Lane's diff that touches a path with a non-ASCII name is
   refused as `changed_paths_invalid`, because `committed_change_paths` reads `git diff --name-only`
   without `-z` and Git C-quotes the name; running the proof with `core.quotePath` set to false
@@ -178,6 +196,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- A refusal of the proof's relocatable image source keeps
+  `hook_runtime_interpreter_source_unavailable` first and names its cause beside it:
+  `hook_runtime_interpreter_framework_build`, `hook_runtime_interpreter_identity_mismatch` or
+  `hook_runtime_interpreter_layout_not_copyable`, each with its repair. A checkout whose
+  environment runs on a Python that cannot be copied, such as Homebrew's framework build, now says
+  which interpreter was read and what to rebuild it on.
 - The departing-state repair leaves an indented `Status:` example as written when it rewrites a
   page's visible claim, as it already left a fenced example.
 - A page that opens with a UTF-8 byte-order mark now declares the metadata its author wrote to the

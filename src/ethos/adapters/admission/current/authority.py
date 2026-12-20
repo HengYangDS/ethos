@@ -13,6 +13,7 @@ from ethos.adapters.holder_identity import identity_basis_of
 from ethos.adapters.holder_identity import identity_gaps_of
 from ethos.adapters.holder_identity import identity_lane
 from ethos.adapters.holder_identity import identity_step
+from ethos.adapters.mutation.lane_retirement.continuation import lane_status_command
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
+    from ethos.adapters.holder_identity import HolderIdentity
     from ethos.contracts.verdict import Verdict
 
 
@@ -41,8 +43,13 @@ class CurrentAuthority:
     required: bool = True
     # Every gap the Lease check found, the reason first; a refusal carries them all.
     all_gaps: tuple[str, ...] = ()
-    # How the caller's identity was known, from the same observation that decided the gaps.
-    identity_basis: str = ""
+    # The caller's identity, observed once where the gaps were decided; None when none was read.
+    identity: HolderIdentity | None = None
+
+    @property
+    def identity_basis(self) -> str:
+        """Return how the caller's identity was known, from the reading that decided the gaps."""
+        return "" if self.identity is None else identity_basis_of(self.identity)
 
     @property
     def identity_gaps(self) -> tuple[str, ...]:
@@ -76,10 +83,15 @@ class CurrentAuthority:
             return ACTOR_STEP, False
         # A Lease whose coordinates cannot be read names no step; the step is the lane's status.
         if step := identity_step(
-            self.identity_gaps, root=root, branch=self.branch, lease=self.lease, actor=self.actor
+            self.identity_gaps,
+            root=root,
+            branch=self.branch,
+            lease=self.lease,
+            actor=self.actor,
+            identity=self.identity,
         ):
             return step, True
-        return f"ethos lane status --root {root.resolve().as_posix()} --json", False
+        return lane_status_command(root.resolve()), False
 
     def projection(self) -> dict[str, object]:
         """Project the same minimal authority for readers, guards, and hooks."""
@@ -149,7 +161,7 @@ def resolve_current_authority(
             required=False,
         )
     lease_state = str(lease.get("lease_state") or "missing")
-    gaps, basis = _authority_gaps(branch, lease, lease_state, actor)
+    gaps, identity = _authority_gaps(branch, lease, lease_state, actor)
     reason = gaps[0] if gaps else ""
     verdict: Verdict = "unknown" if lease_state == "unknown" else "block" if reason else "pass"
     return CurrentAuthority(
@@ -163,31 +175,32 @@ def resolve_current_authority(
         authoritative_head,
         head_source,
         all_gaps=gaps,
-        identity_basis=basis,
+        identity=identity,
     )
 
 
 def _authority_gaps(
     branch: str, lease: dict[str, object], lease_state: str, actor: str
-) -> tuple[tuple[str, ...], str]:
-    """Return every gap between the caller and the lane's Lease, and how its identity was known.
+) -> tuple[tuple[str, ...], HolderIdentity | None]:
+    """Return every gap between the caller and the lane's Lease, and the identity it observed.
 
-    The identity is observed once, here, and the same observation decides the gap and the basis a
-    surface reports; a second read could see a different process table and tell two stories.
+    The identity is observed once, here, and the same observation decides the gap, the basis a
+    surface reports and the recovery step; a second read could see a different process table and
+    tell two stories.
     """
     if lease_state == "unknown":
-        return (f"work_lane_lease_unknown:{branch}",), ""
+        return (f"work_lane_lease_unknown:{branch}",), None
     if lease_state == "expired":
-        return (f"work_lane_lease_expired:{branch}",), ""
+        return (f"work_lane_lease_expired:{branch}",), None
     if lease_state != "valid" or not lease.get("holder_ref"):
-        return (f"work_lane_missing_lease:{branch}",), ""
+        return (f"work_lane_missing_lease:{branch}",), None
     if not actor:
-        return (f"invocation_actor_missing:{branch}",), ""
+        return (f"invocation_actor_missing:{branch}",), None
     observed = holder_identity()
     generation = integer_value(lease.get("generation"))
     missing = (f"lease_generation_missing:{branch}",) if generation < 1 else ()
     gaps = holder_gaps(lease, branch=branch, actor=actor, identity=observed)
-    return (*gaps, *missing), identity_basis_of(observed)
+    return (*gaps, *missing), observed
 
 
 def observe_current_authority(

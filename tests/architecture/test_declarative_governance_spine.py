@@ -1,6 +1,7 @@
 """Runtime proof that declarative gate providers compile to one execution path."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -13,11 +14,65 @@ from tests.support.registries import proof_registry
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_proof_floor_has_no_workspace_history_precondition() -> None:
-    """Current proof is independent of a historical directory layout."""
-    assert "evidence-freshness" not in proof_registry()
-    assert not (ROOT / "evidence").exists()
-    assert not (ROOT / "docs/evidence").exists()
+def test_proof_floor_is_the_declared_gate_set_and_docs_have_no_evidence_root() -> None:
+    """Proof runs the declared gates alone; evidence lives with its owners, not under docs."""
+    assert sorted(proof_registry()) == [
+        *("architecture-projection", "asset-validation", "build", "ci-projection", "code-static"),
+        *("commit-ranges", "config-quality", "dependency-hygiene", "dependency-vulnerabilities"),
+        *("docs-registry", "external-links", "format-selection", "generated-artifacts"),
+        *("github-workflow-syntax", "import-boundaries", "javascript-lint", "javascript-tests"),
+        *("local-install-smoke", "markdown-links", "markdown-lint", "module-layout", "openspec"),
+        *("product-boundary", "prose", "python-types", "release-sbom", "repository-audit"),
+        *("repository-hygiene", "ruff", "schemas", "secrets", "skills", "source-budget"),
+        *("source-format", "unit-architecture"),
+    ]
+    entries = {path.name for path in (ROOT / "docs").iterdir()}
+    assert entries == {"README.md", "_meta", "architecture", "decisions", "governance"} | {
+        "guides",
+        "plans",
+        "reference",
+        "research",
+    }
+    ignored = subprocess.check_output(
+        ["git", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory"],
+        cwd=ROOT,
+        text=True,
+    ).splitlines()
+    # Only ignored entries at the root are local-only; a nested ignored directory such as
+    # `tests/__pycache__/` must not subtract its tracked top-level parent.
+    local_only = {".git"} | {name for line in ignored if "/" not in (name := line.rstrip("/"))}
+    assert {path.name for path in ROOT.iterdir()} - local_only == {
+        ".agents",
+        ".config",
+        ".editorconfig",
+        ".ethos",
+        ".gitattributes",
+        ".github",
+        ".gitignore",
+        ".gitlab",
+        ".gitlab-ci.yml",
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "VERSION",
+        "assets",
+        "defects",
+        "docs",
+        "noxfile.py",
+        "openspec",
+        "package-lock.json",
+        "package.json",
+        "pyproject.toml",
+        "rules",
+        "src",
+        "system",
+        "tests",
+        "tools",
+        "uv.lock",
+    }
 
 
 @pytest.mark.parametrize(

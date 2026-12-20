@@ -28,6 +28,7 @@ from ethos.repository.paradigm.orchestration import pipeline_proof_gaps
 from ethos.repository.paradigm.packages import package_docstring_gaps
 from ethos.repository.paradigm.parameters import parameter_resolution
 from ethos.repository.paradigm.pipelines import pipeline_model_gaps
+from ethos.repository.paradigm.positive_contract import positive_contract_gaps
 from ethos.repository.paradigm.records import record_binding_gaps
 from ethos.repository.paradigm.release import peer_remote_gaps
 from ethos.repository.paradigm.release import publication_declaration_gaps
@@ -103,6 +104,7 @@ def repository_paradigm_report(
         *_embedded_policy_gaps(paradigm, root, tracked),
         *_module_gaps(paradigm, root, tracked),
         *package_docstring_gaps(root, tracked - received),
+        *positive_contract_gaps(paradigm, root, authored - received, tracked),
         *parameters.gaps,
         *code_size_gaps(
             paradigm, root, tracked - received, parameters.values["size"]["code_effective_lines"]

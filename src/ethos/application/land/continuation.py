@@ -55,12 +55,13 @@ def accepted_closeout_command(repo: Path) -> str:
     accepted_root = accepted_worktree_root(worktrees, repo).resolve()
     heads = accepted_root_heads(accepted_root, load_branch_role_policy(accepted_root))
     if heads is None:
-        return f"ethos status --root {accepted_root.as_posix()} --json"
+        return shlex.join(("ethos", "status", "--root", accepted_root.as_posix(), "--json"))
     accepted_head, candidate_head = heads
-    return (
-        "ethos land --closeout "
-        f"--expect-head {accepted_head} --candidate-head {candidate_head} "
-        f"--root {accepted_root.as_posix()} --json"
+    return shlex.join(
+        (
+            *("ethos", "land", "--closeout", "--expect-head", accepted_head),
+            *("--candidate-head", candidate_head, "--root", accepted_root.as_posix(), "--json"),
+        )
     )
 
 
@@ -75,4 +76,6 @@ def closeout_continuation(
     location = root.resolve().as_posix()
     if not binding.get("current") and binding.get("source_commit") == accepted_head:
         return shlex.join(("mise", "--cd", location, "run", "bootstrap"))
-    return f"ethos publish --expect-head {candidate_head} --root {location} --json"
+    return shlex.join(
+        ("ethos", "publish", "--expect-head", candidate_head, "--root", location, "--json")
+    )

@@ -19,6 +19,9 @@ authorization, proof, or an Agent-specific command channel.
    identity, rerun your command with that entry's `flag` and your value, never
    another holder's. `next_action` renders the same step for people; do not
    parse it. An empty `next_action` does not mean the product or task is done.
+   `data.paradigm.reported_gaps` names gaps that are reported and do not block;
+   `ethos lane repair-paradigm --root <repository> --json` previews each one's
+   repair.
 2. Read the target repository's `AGENTS.md` when present, its accepted OpenSpec
    Change, and the rules or documents selected by that repository's current
    result. To create or inspect a Change, execute the current status result's

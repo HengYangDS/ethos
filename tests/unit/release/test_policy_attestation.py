@@ -459,5 +459,4 @@ def test_release_policy_separates_host_profile_from_product_files(
     if expected is not None:
         assert report["host_profile"] == expected
     else:
-        assert "release_file_missing:.gitlab-ci.yml" not in report["required_gaps"]
-        assert gap in report["required_gaps"]
+        assert [item for item in report["required_gaps"] if ".gitlab-ci.yml" in item] == [gap]

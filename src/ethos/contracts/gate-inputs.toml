@@ -13,6 +13,7 @@ open = [
   "provider.commit-ranges",
   "provider.external-links",
   "provider.generated-artifacts",
+  "provider.interpreter-source",
   "provider.product-audit",
   "provider.product-boundary",
   "provider.python-behavior",

@@ -32,11 +32,11 @@
 
 ## 3. Integration
 
-- [ ] 3.1 Answer the independent review of this Change's code in code and in this design. Done
+- [x] 3.1 Answer the independent review of this Change's code in code and in this design. Done
       when every finding is answered and the focused tests pass.
 - [ ] 3.2 Run the full proof on the committed head inside one host ticket. Done when the proof
       passes.
-- [ ] 3.3 Unit tests never start a Git process that the host is known to abort: the signalled
+- [x] 3.3 Unit tests never start a Git process that the host is known to abort: the signalled
       outcome uses a simulated return code and the refusal and mode paths use safe samples. Done
       when the focused test modules pass and no test feeds the mode-line abort input to a real
       Git.

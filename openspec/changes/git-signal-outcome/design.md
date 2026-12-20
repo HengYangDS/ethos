@@ -131,8 +131,10 @@ negative exit code.
   `signal`, `returncode` and both streams; the cause reads `signal 6`.
 - [The host's Git aborts on the fixture `mode-after-the-file-lines`] → the unit tests never feed
   that patch to a real Git process. The signalled outcome is exercised with a simulated negative
-  return code at `process_adapter.run_command`, and the refusal and mode paths with safe samples
-  (`_EDIT`, `_EXECUTABLE`, `_NEW_LINK`). No unit test starts a Git expected to abort.
+  return code at `process_adapter.run_command`, the refusal with a simulated positive exit, and
+  the mode paths with safe samples (`_EDIT`, `_EXECUTABLE`, `_NEW_LINK`) or with
+  `_LINK_MODE_LATER` and `_LONE_LINK_MODE` behind a simulated apply. No unit test starts a Git
+  expected to abort.
 
 ## Review findings (2026-12-20)
 
@@ -165,6 +167,21 @@ The model review of `d660b136f` found one comment; the independent reader of
    `test_a_signalled_git_while_loading_committed_intent_propagates`.
 7. Reader findings 6 and 7: unreachable lines removed from the mode-line test helper, and the
    two-step availability selection in `_remote_observations` became one ternary.
+
+The model review of `7c1c5d992..c553425d9`, read after the lane was rebased onto `candidate/dev`,
+returned two comments and stopped on the budget with eleven files unread; the independent
+reader of those files is recorded in the round's triage.
+
+8. Model review (medium, `tests/unit/adapters/admission/test_patch_workspace.py`): removing the
+   mode-line cases left no coverage of mode-line-only patches. Answered by
+   `test_a_mode_line_outside_the_header_is_refused_without_a_real_git_apply`: `_LINK_MODE_LATER`
+   and `_LONE_LINK_MODE` pass through `unified_patch_changes` and `patched_workspace` with a
+   simulated numstat and a positive apply exit status, asserting the `postimage application
+failed` refusal while real Git never receives the patch.
+9. Model review (medium, `src/ethos/adapters/repo/git_attributes.py`): `_marks` catches a
+   signalled Git and falls back to no marks. Kept, as Decision 6 and the Non-Goals state: the
+   fallback is the pre-marks result, which exempts no path and grants nothing; `is_repository_top`
+   and `bound_documents` still raise the signal, and `_marks`' docstring names the new code.
 
 Known gaps outside this Change, left for a later Change: `attested_archive_transition` and
 `_attested_archive` in `current/resolution.py` wrap `read_attestation_set` in `except ValueError`,

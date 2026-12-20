@@ -1,0 +1,38 @@
+# Tasks
+
+## 1. The Git adapter answers only from a Git that ran to its end
+
+- [ ] 1.1 In `src/ethos/adapters/repo/git.py` add `GIT_PROCESS_SIGNALED`, default it to verdict
+      unknown in `GitExecutionError`, and raise it from `run_git` (both the returned negative
+      return code and a negative `CalledProcessError`) and `run_network_git`. Done when unit
+      tests with a simulated `process_adapter.run_command` show a negative return code raising
+      `git_process_signaled` with verdict unknown for `check=False` and `check=True`, while
+      exit statuses 1 and 128 keep the old result and error.
+- [ ] 1.2 Register `git_process_signaled` in `src/ethos/contracts/codes/gaps.toml` under
+      `adapters.repo`. Done when the gap-registry architecture test passes.
+
+## 2. Patch admission and index prewrite surface the signalled Git
+
+- [ ] 2.1 In `src/ethos/adapters/admission/patch_admission.py` re-raise
+      `ProcessExecutionError` before the broad handlers of `patch_admission` and
+      `staged_artifact_admission`. Done when a simulated signal in `patch_applies` raises
+      `git_process_signaled` and `patch_admission` reports `git_process_signaled` with verdict
+      unknown instead of `prewrite_patch_preimage_mismatch` or
+      `prewrite_patch_postimage_failed`, while exit status 1 still reports
+      `prewrite_patch_preimage_mismatch`.
+- [ ] 2.2 In `src/ethos/adapters/admission/index_prewrite.py` re-raise `ProcessExecutionError`
+      in `index_patch_prewrite`. Done when a simulated signal in the candidate apply reports
+      `git_process_signaled` with verdict unknown instead of
+      `prewrite_patch_preimage_mismatch` or `prewrite_index_observation_unavailable`, and the
+      real index and HEAD are unchanged.
+- [ ] 2.3 Update the docstrings in `src/ethos/adapters/repo/git_attributes.py` that list the
+      `GitExecutionError` codes. Done when the docstring test or the module's tests pass.
+- [ ] 2.4 Add the changelog line under `## [Unreleased]`. Done when the documentation gate
+      passes.
+
+## 3. Integration
+
+- [ ] 3.1 Answer the independent review of this Change's code in code and in this design. Done
+      when every finding is answered and the focused tests pass.
+- [ ] 3.2 Run the full proof on the committed head inside one host ticket. Done when the proof
+      passes.

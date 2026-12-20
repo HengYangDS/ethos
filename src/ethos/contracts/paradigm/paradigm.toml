@@ -344,6 +344,7 @@ screen_stderr = [
 ]
 compact_json = [
   '\bfmt\.(?:Print(?:ln|f)?|Fprint(?:ln|f)?\(\s*os\.Stdout\b)[^\n]*\bjson\.Marshal\(',
+  '\bjson\.NewEncoder\(\s*os\.Stdout\s*\)(?![^\n]*SetIndent)',
 ]
 
 [[language]]
@@ -373,7 +374,7 @@ screen_stderr = [
   '\bprocess\.stderr\.write\s*\(',
 ]
 compact_json = [
-  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*null\s*,\s*[1-9])',
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
 ]
 
 [[language]]
@@ -381,13 +382,15 @@ id = "jsx"
 suffixes = [".jsx"]
 measure = "lexer"
 lexer = "jsx"
+# The same test file names as javascript; every JS dialect shares them.
+tests = ["*.test.*", "*-test.*", "*_test.*", "test-*", "*.spec.*"]
 screen_stdout = ['\bconsole\.log\s*\(', '\bprocess\.stdout\.write\s*\(']
 screen_stderr = [
   '\bconsole\.(?:error|warn)\s*\(',
   '\bprocess\.stderr\.write\s*\(',
 ]
 compact_json = [
-  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*null\s*,\s*[1-9])',
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
 ]
 
 [[language]]
@@ -395,13 +398,15 @@ id = "typescript"
 suffixes = [".ts", ".mts", ".cts"]
 measure = "lexer"
 lexer = "typescript"
+# The same test file names as javascript; every JS dialect shares them.
+tests = ["*.test.*", "*-test.*", "*_test.*", "test-*", "*.spec.*"]
 screen_stdout = ['\bconsole\.log\s*\(', '\bprocess\.stdout\.write\s*\(']
 screen_stderr = [
   '\bconsole\.(?:error|warn)\s*\(',
   '\bprocess\.stderr\.write\s*\(',
 ]
 compact_json = [
-  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*null\s*,\s*[1-9])',
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
 ]
 
 [[language]]
@@ -409,13 +414,15 @@ id = "tsx"
 suffixes = [".tsx"]
 measure = "lexer"
 lexer = "tsx"
+# The same test file names as javascript; every JS dialect shares them.
+tests = ["*.test.*", "*-test.*", "*_test.*", "test-*", "*.spec.*"]
 screen_stdout = ['\bconsole\.log\s*\(', '\bprocess\.stdout\.write\s*\(']
 screen_stderr = [
   '\bconsole\.(?:error|warn)\s*\(',
   '\bprocess\.stderr\.write\s*\(',
 ]
 compact_json = [
-  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*null\s*,\s*[1-9])',
+  '\b(?:console\.log|process\.stdout\.write)\s*\([^\n]*\bJSON\.stringify\s*\((?![^\n]*,\s*[A-Za-z_$][\w$]*\s*,(?!\s*0\b))',
 ]
 
 [[language]]

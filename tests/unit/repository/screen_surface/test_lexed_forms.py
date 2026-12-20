@@ -78,7 +78,7 @@ if TYPE_CHECKING:
             {"src/report.mjs": "console.log(JSON.stringify(result, null, '\\t'));\n"},
             ("src/report.mjs",),
             frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
+            [],
         ),
         (
             {"src/report.mjs": "console.log(JSON.stringify(result, null, 0));\n"},
@@ -321,6 +321,42 @@ if TYPE_CHECKING:
             frozenset(),
             [f"{SCREEN}:src/report.mjs"],
         ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(x, null, ''));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(x, null, ``));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [f"{SCREEN}:src/report.mjs"],
+        ),
+        (
+            {"src/report.mjs": 'console.log(JSON.stringify(x, null, " "));\n'},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/report.mjs": 'console.log(JSON.stringify(x, null, "0"));\n'},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/report.mjs": "console.log(JSON.stringify(x, null, `\\t`));\n"},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
+        (
+            {"src/report.mjs": 'const probe = "console.log(JSON.stringify(x, null, 0))";\n'},
+            ("src/report.mjs",),
+            frozenset(),
+            [],
+        ),
     ],
     ids=[
         "go-print",
@@ -367,6 +403,12 @@ if TYPE_CHECKING:
         "js-json-stringify-two-arg-trailing-comma",
         "js-json-stringify-two-arg-trailing-comma-space",
         "js-json-stringify-empty-space",
+        "js-json-stringify-empty-single-quote",
+        "js-json-stringify-empty-template",
+        "js-json-stringify-space-string",
+        "js-json-stringify-zero-string",
+        "js-json-stringify-template-tab-space",
+        "js-string-probe-compact",
     ],
 )
 def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(

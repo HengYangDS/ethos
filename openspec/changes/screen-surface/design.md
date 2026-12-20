@@ -99,7 +99,8 @@ batch, SQL, CSS, SCSS and HTML declare none until a repository in one of them ne
 
 Before a form matches, the file's comments and string literals are blanked: Python through its
 tokenizer (`tokenize`, including t-string literals), every other language through its declared
-Pygments lexer, whose string and comment token spans are replaced by spaces. Line breaks are then
+Pygments lexer, whose comment tokens are replaced by spaces and whose string tokens keep their
+outer quote characters, so a blanked string argument still reads as present. Line breaks are then
 joined to spaces while the innermost open bracket is `(` or `[`, and Python backslash continuations
 likewise, so a call split across lines reads as one line; a brace block keeps its own lines even
 inside an open parenthesis, because in Go, Rust and JavaScript it opens a body and joining it would
@@ -133,14 +134,15 @@ one dict entry and a `json.dumps` in a sibling entry do not pair, and an `indent
 argument does not hide an earlier compact dump; a `json.dumps` inside a nested call
 (`print(f(json.dumps(x)))`) is not reported. The JavaScript space lookahead counts the top-level
 commas of the `JSON.stringify` call: a parenthesized expression, an array or an object nests five
-levels deep and reads as one argument, and the call is indented only when a third top-level
-argument follows the second and is not `0`, the third argument being the text between the second
-and the next top-level comma or the closing parenthesis. A trailing comma is not an argument:
-`JSON.stringify(x, null, 0,)` reports compact, `JSON.stringify(x, null, 2,)` does not, and
-`JSON.stringify(x, null,)` and `JSON.stringify(x, null, )` leave no third argument and report
-compact. The second argument is not inspected: `JSON.stringify` ignores a replacer that is
-neither a function nor an array, so `JSON.stringify(x, 1, 2)` is indented and accepted, and a
-variable third argument (`space`) is accepted as unknown. So `JSON.stringify([a, b, c])` and
+levels deep and reads as one argument; the call reports compact when the third top-level argument
+is absent, literal `0`, or an empty string (`""`, `''` or an empty template), the third argument
+being the text between the second and the next top-level comma or the closing parenthesis, and is
+indented otherwise, a non-empty string literal such as `"\t"` or `" "` included. A trailing comma
+is not an argument: `JSON.stringify(x, null, 0,)` reports compact, `JSON.stringify(x, null, 2,)`
+does not, and `JSON.stringify(x, null,)` and `JSON.stringify(x, null, )` leave no third argument
+and report compact. The second argument is not inspected: `JSON.stringify` ignores a replacer
+that is neither a function nor an array, so `JSON.stringify(x, 1, 2)` is indented and accepted, and
+a variable third argument (`space`) is accepted as unknown. So `JSON.stringify([a, b, c])` and
 `JSON.stringify(f(a, b, c))`
 report compact, as does `JSON.stringify({ a: { b: { c: 1 } } }, null, 0)`, while
 `JSON.stringify(f(g(h(x))), null, 2)`, `JSON.stringify({ a: { b: { c: 1 } } }, null, 2)`,
@@ -206,9 +208,6 @@ runs, 4,135 tracked paths) to the paradigm report.
   by test `go-json-encoder-next-line-setindent`) reports as compact JSON; reporting only. An
   unbalanced bracket in blanked text can join lines across a call boundary, which may report or
   miss a gap; neither blocks.
-- Blanking turns a string space argument into spaces, so the third argument reads as absent:
-  `JSON.stringify(x, null, "")` (compact) reports correctly and `JSON.stringify(x, null, "\t")`
-  (tab-indented) reports compact as a false positive; reporting only.
 - A bracketed group is read five levels deep, as the language rows' comments and the module
   docstring state → a call whose first argument nests six levels
   (`JSON.stringify(f(g(h(i(j(k(x)))))), null, 2)`) reports as compact, and a `print` whose `file=`

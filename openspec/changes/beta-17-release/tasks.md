@@ -12,7 +12,11 @@
       and flags F1-F6). Done when each MISSING row has a line in the entry, each flag is answered
       by an edit or a stated removal, and `git diff v0.2.0-beta.16..d7eb0d7ff` shows no other
       landing that needs a line. M1-M4 each have a line; F1-F5 moved from the beta.16 section into
-      the entry, F6 rewritten from its defect entry, and the two other defect lines added.
+      the entry, F6 rewritten from its defect entry, and the two other defect lines added. After
+      the merge refresh onto the landing head `0c3cd59d8` of `review-verified-defects`, the range
+      is `v0.2.0-beta.16..0c3cd59d8` (222 commits, 209 non-merge, 17 archived Changes): M5
+      (`positive-contract`) has a line, and the five Fixed lines that Change wrote under
+      `[Unreleased]` are in the entry.
 - [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed
       `[release.upgrade_from]`, and the entry names the release with its counts. Read at

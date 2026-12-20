@@ -22,7 +22,8 @@
       Evidence: `test_the_screen_obligations_report_and_do_not_block` passes.
 - [x] 2.3 Report both obligations from `src/ethos/repository/paradigm/screen_output.py`, wired
       into the paradigm report; focused tests cover each scenario of the delta and pass.
-      Evidence: `test_paradigm_screen_surface.py` 24 passed.
+      Evidence: `tests/unit/repository/screen_surface/` 100 passed;
+      `tests/unit/contracts/test_repository_paradigm.py` 63 passed.
 - [x] 2.4 Measure the paradigm report on ETHOS before and after; record the obligation's share
       here. Evidence: median of 3 runs on 4,135 tracked paths, 3.75 s before and 4.42 s after;
       `screen_output_gaps` alone 0.71 s (about 19% of the after report).
@@ -38,5 +39,8 @@ after the declaration and the repairs: none.
 
 ## 4. Verification
 
-- [ ] 4.1 An independent review of the whole change is answered in code or in this design.
-- [ ] 4.2 The repository's fast checks and the changed tests pass on the lane head.
+- [x] 4.1 An independent review of the whole change is answered in code or in this design.
+      Evidence: model review chain 36865301a..33b2e9b71, seven rounds, the last with no comment.
+- [x] 4.2 The repository's fast checks and the changed tests pass on the lane head.
+      Evidence: arch-tests 45 files passed; the screen-surface, paradigm contract and decision
+      density tests 165 passed; ruff check and format pass.

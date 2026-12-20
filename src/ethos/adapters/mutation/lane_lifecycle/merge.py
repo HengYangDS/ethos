@@ -25,8 +25,10 @@ from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object_sandbox import isolated_git_objects
 from ethos.adapters.repo.hook.observation import hook_runtime_binding
 from ethos.adapters.repo.merge.effect import apply_merge
+from ethos.adapters.repo.merge.effect import differing_fields
 from ethos.adapters.repo.merge.effect import prepared_merge
 from ethos.adapters.repo.merge.effect import recognized_merge
+from ethos.adapters.repo.merge.effect import refuse_stale_request
 from ethos.adapters.repo.merge.observation import MergeObservation
 from ethos.adapters.repo.merge.observation import git_path
 from ethos.adapters.repo.merge.observation import observe_merge
@@ -171,6 +173,24 @@ class _MergeContext:
                 **self.request(mode, message, native=native),
             }
         )
+
+    def replay_difference(
+        self,
+        before: dict[str, object],
+        request: dict[str, object],
+        mode: str,
+        message: str,
+        expected: tuple[str, str],
+    ) -> list[str]:
+        """Name what differs between a recorded merge and its replay: head, request, state."""
+        runtime = str(request["runtime"]) if "runtime" in request else None
+        current = self.request(mode, message, runtime=runtime, native=before)
+        head, state = expected
+        return [
+            *(["head"] if before.get("head") != head else []),
+            *differing_fields(request, current),
+            *(["state"] if canonical_json_digest({"native": before, **request}) != state else []),
+        ]
 
     def recheck(self, *, native: bool = True) -> None:
         lease, digest = _authority(self.root, self.observed)
@@ -350,8 +370,9 @@ def _preview(
     if prepared is not None:
         body = prepared.payload.body
         request = body["request"]
-        if request != context.request("continue", message, runtime=str(request["runtime"])):
-            refuse("merge_request_stale")
+        runtime = str(request["runtime"]) if "runtime" in request else None
+        current = context.request("continue", message, runtime=runtime)
+        refuse_stale_request(differing_fields(request, current))
         head, token, selected = (
             str(body["observation"]["head"]),
             str(body["subject"]["state_digest"]),
@@ -406,11 +427,8 @@ def _execute(
             expect_state,
             mode,
             recheck=lambda: context.recheck(native=False),
-            request_matches=lambda before, request: (
-                before.get("head") == expect_head
-                and request
-                == context.request(mode, message, runtime=str(request["runtime"]), native=before)
-                and canonical_json_digest({"native": before, **request}) == expect_state
+            request_difference=lambda before, request: context.replay_difference(
+                before, request, mode, message, (expect_head, expect_state)
             ),
         )
         if previous is not None:

@@ -109,12 +109,16 @@ def test_a_signalled_remote_probe_is_no_availability_answer(
 ) -> None:
     repo = init_git_repo(tmp_path / "repo")
     git(repo, "remote", "add", "origin", "ssh://example.invalid/repo.git")
+    baseline = git_remote.remote_availability_not_probed(repo, "origin")
+    assert baseline["state"] == "not_probed"
+    monkeypatch.setattr(git_remote, "remote_availability_not_probed", lambda *_args: baseline)
     monkeypatch.setattr(
         process_adapter, "run_command", _signalled_command(-6, "", "Assertion failed")
     )
     with pytest.raises(git_adapter.GitExecutionError, match="git_process_signaled") as failure:
         git_remote.remote_availability(repo, "origin")
     assert failure.value.outcome.verdict == "unknown"
+    assert "ls-remote" in failure.value.command
 
 
 def test_a_signalled_git_while_loading_committed_intent_propagates(

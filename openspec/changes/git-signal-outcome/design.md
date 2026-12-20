@@ -183,10 +183,28 @@ failed` refusal while real Git never receives the patch.
    fallback is the pre-marks result, which exempts no path and grants nothing; `is_repository_top`
    and `bound_documents` still raise the signal, and `_marks`' docstring names the new code.
 
-Known gaps outside this Change, left for a later Change: `attested_archive_transition` and
-`_attested_archive` in `current/resolution.py` wrap `read_attestation_set` in `except ValueError`,
-which does not call Git on these paths; `git_admission.py`, `publication.py` and the commitment
-archive-transition handlers catch `ValueError` around file reads, not Git calls.
+Independent reader of the eleven files the model review left unread: no must-fix finding, two
+should-fix test gaps and two optional notes.
+
+10. Reader should-fix: `test_a_signalled_remote_probe_is_no_availability_answer` stubbed `run_command`
+    but not `remote_availability_not_probed`, so the signal came from `git remote get-url` before the
+    network probe. The baseline is now stubbed as in the sibling tests, and the test asserts the
+    signalled command is `ls-remote`.
+11. Reader should-fix: `is_repository_top` and `bound_documents` propagate a signal by Decision 6 but
+    had no signal test. `test_a_signalled_git_keeps_the_signal_raised_for_the_top_and_documents` adds
+    one over both.
+12. Reader note: the known-gaps entry below was wrong about `_attested_archive`; corrected here.
+    `test_a_signalled_git_while_loading_committed_intent_propagates` now also asserts the command it
+    read (`show`).
+
+Known gaps outside this Change, left for a later Change: `attested_archive_transition` in
+`current/resolution.py` wraps `read_attestation_set` in `except ValueError`, and that read calls no
+Git. `_attested_archive` in `adapters/openspec/lifecycle/archive_transition.py` does call Git:
+`resolve_archive_head` and `current_tree`, both with `check=False`, sit inside `except TypeError,
+ValueError` and return `None` as "no archived intent" when Git is signalled. That is the behaviour
+before this Change, not a regression; moving those reads under the signal rule is left for a later
+Change, as are `git_admission.py`, `publication.py` and the commitment archive-transition handlers,
+which catch `ValueError` around file reads, not Git calls.
 
 ## Migration Plan
 

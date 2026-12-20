@@ -68,6 +68,6 @@
       `docs/reference/commands.md` with `python -m ethos.surface.cli.reference`, and set
       `defects/accepted-ref-no-recovery-to-attested-head.md` to `state: "closed"`. Done when the
       command-reference and documentation tests pass.
-- [ ] 4.2 Answer one independent review of the Change's code, archive the Change, and land it.
+- [x] 4.2 Answer one independent review of the Change's code, archive the Change, and land it.
       Done when the findings are answered in code or in this design and `openspec validate` and
       the archive succeed.

@@ -101,6 +101,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- A merge request refused as stale names what differs from the recorded request, for example
+  `merge_request_stale:subject` when only `--subject` changed, and a replay names `head` or `state`
+  when those differ; the refusal itself is unchanged.
 - A store or process failure that used to escape as a traceback or a raw message is now a coded
   refusal: `lane_start_failed:<errno name>`, `lane_start_state_unavailable`, `hook_process_failed`,
   `hook_store_unavailable`, `handoff_import_lease_left_behind`, `pre_commit_index_unreadable`,

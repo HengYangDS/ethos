@@ -775,7 +775,7 @@ merge_preparation_ambiguous = { owner = "adapters.repo" }
 merge_projection_stale = { owner = "adapters.repo" }
 merge_recovery_content_unsafe = { owner = "adapters.repo" }
 merge_recovery_parent_unsafe = { owner = "adapters.repo" }
-merge_request_stale = { owner = "ethos" }
+merge_request_stale = { owner = "ethos", detail = "the request fields that differ from the recorded request, sorted and comma-separated" }
 merge_result_stale = { owner = "adapters.repo" }
 merge_runtime_changed = { owner = "adapters.mutation" }
 merge_source_ref_changed = { owner = "adapters.mutation" }

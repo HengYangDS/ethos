@@ -3,16 +3,24 @@
 ### Requirement: A recorded accepted restore admits one non-fast-forward return
 
 The reference-transaction hook SHALL admit a non-fast-forward move of an accepted ref whose ref
-intent carries operation `accepted.restore` only when exactly one `effect:accepted-restore`
-Attestation binds the intent's plan digest, the plan recompiled from that record binds the moved
-`(old, new)` pair or its reversal for compensation, and `new` still validates as an accepted head.
-Every other non-fast-forward move of an accepted ref SHALL remain refused.
+intent carries operation `accepted.restore` only when one `effect:accepted-restore` Attestation
+binds the intent's plan digest, the plan's update matches the moved pair (or its reversal before
+the plan's `effect:git-ref-update` is recorded), and `new` validates as an accepted head. Every
+other non-fast-forward move of an accepted ref SHALL remain refused.
 
 #### Scenario: The recorded restore moves the accepted ref
 
 - **WHEN** the authorized restore prepares the intent and records the matching
   `effect:accepted-restore` Attestation before the ref update
 - **THEN** the hook admits the exact move to the attested head
+
+#### Scenario: The reversal is admitted only before the effect is recorded
+
+- **WHEN** the restore record exists without its `effect:git-ref-update` record and the executor
+  reverses the accepted ref from the attested head back to `old`
+- **THEN** the hook admits the reversed move
+- **AND** once the `effect:git-ref-update` record exists the same reversed move blocks with
+  `accepted_restore_effect_binding_invalid`
 
 #### Scenario: A missing or mismatched record blocks
 

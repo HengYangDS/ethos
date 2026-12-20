@@ -15,6 +15,7 @@ from ethos.adapters.actor import process_actor
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.attestation_set import record_attestation_once
 from ethos.adapters.repo.commit.accepted_restore import RESTORE
+from ethos.adapters.repo.commit.accepted_restore import applied_restore
 from ethos.adapters.repo.commit.accepted_restore import restore_coordinates
 from ethos.adapters.repo.commit.accepted_restore import restore_plan
 from ethos.adapters.repo.commit.accepted_restore import validate_restore_coordinates
@@ -74,13 +75,14 @@ def restore_accepted(
         f"ethos lane restore-accepted --root {shlex.quote(str(root))} "
         f"--expect-head {shlex.quote(expect_head)} --apply --authorize --json"
     )
+    moved = False
     try:
         require(bool(actor), "accepted_restore_actor_required")
         require(not apply or authorized, "authorization_required")
         require(current_tracked_head(root) == expect_head, "accepted_restore_head_mismatch")
-        coordinates = restore_coordinates(root, expect_head, actor)
-        validate_restore_coordinates(root, coordinates, actor)
         if not apply:
+            coordinates = restore_coordinates(root, expect_head, actor)
+            validate_restore_coordinates(root, coordinates, actor)
             return {
                 "verdict": "pass",
                 "state": "ready_to_restore",
@@ -94,17 +96,24 @@ def restore_accepted(
         lock.parent.mkdir(parents=True, exist_ok=True)
         with FileLock(str(lock), mode=0o600, blocking=False):
             require(current_tracked_head(root) == expect_head, "accepted_restore_head_mismatch")
-            coordinates = restore_coordinates(root, expect_head, actor)
-            validate_restore_coordinates(root, coordinates, actor)
-            plan = restore_plan(root, coordinates)
-            record = record_attestation_once(root, _record(coordinates, plan))
-            validate_restore_result(root, record, actor)
-            effect_result = execute_git_effect(root, plan, issuer=actor)
+            resumed = applied_restore(root, expect_head, actor)
+            if resumed is not None:
+                coordinates, _plan, effect_result = resumed
+                moved = True
+            else:
+                coordinates = restore_coordinates(root, expect_head, actor)
+                validate_restore_coordinates(root, coordinates, actor)
+                plan = restore_plan(root, coordinates)
+                record = record_attestation_once(root, _record(coordinates, plan))
+                validate_restore_result(root, record, actor)
+                effect_result = execute_git_effect(root, plan, issuer=actor)
+                moved = True
             attested = str(coordinates["attested"])
+            old = str(coordinates["old"])
             synced = []
             for item in cast("list[dict[str, str]]", coordinates["worktrees"]):
                 observed = sync_ref_worktrees(
-                    root, (Path(item["path"]),), item["branch"], attested, expect_head
+                    root, (Path(item["path"]),), item["branch"], attested, old
                 )
                 require(
                     observed["worktree_sync"] == "synced",
@@ -115,7 +124,7 @@ def restore_accepted(
                 "verdict": "pass",
                 "state": "accepted_restored",
                 "head": attested,
-                "previous_head": expect_head,
+                "previous_head": old,
                 "attested_head": attested,
                 "required_gaps": [],
                 "worktrees": synced,
@@ -126,17 +135,26 @@ def restore_accepted(
                 ),
             }
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError, Timeout) as error:
-        return _failure(root, expect_head, error, action=action)
+        return _failure(root, expect_head, error, action=action, moved=moved)
 
 
-def _failure(root: Path, old: str, error: Exception, *, action: str) -> dict[str, object]:
+def _failure(
+    root: Path, old: str, error: Exception, *, action: str, moved: bool = False
+) -> dict[str, object]:
     gap = str(error) or type(error).__name__
     evidence = error.evidence() if isinstance(error, ProcessExecutionError) else {}
     waiting = isinstance(error, Timeout)
+    head = current_tracked_head(root)
+    partial = moved or gap.startswith("git_effect_partial_effect_uncompensated")
+    if partial and head != old:
+        action = (
+            f"ethos lane restore-accepted --root {shlex.quote(str(root))} "
+            f"--expect-head {shlex.quote(head)} --apply --authorize --json"
+        )
     return {
         "verdict": "block",
-        "state": "waiting" if waiting else "blocked",
-        "head": current_tracked_head(root),
+        "state": "waiting" if waiting else "partial_transition" if partial else "blocked",
+        "head": head,
         "previous_head": old,
         "error": evidence or {"cause": str(error)},
         "required_gaps": ["accepted_restore_in_progress" if waiting else gap],

@@ -196,7 +196,7 @@ RESTORE_ACCEPTED = Command(
     operations=modes(
         "lane.restore-accepted",
         "Name the latest attested accepted head a restore returns to, writing nothing.",
-        "Restore the accepted ref through the recorded restore and re-proof its head.",
+        "Restore the accepted ref through the recorded restore and name the next proof.",
         request="expect_head",
         authorization="authorize",
     ),

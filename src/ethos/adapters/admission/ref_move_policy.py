@@ -133,13 +133,17 @@ def _accepted_restore_evidence_gaps(
         raise ValueError(message)
     plan = validate_restore_result(root, selected[0], process_actor())
     update = git_effect_from_plan(plan).updates.get(ref_name)
-    if update is None or (old, new) not in {
-        (update.expected, update.desired),
-        (update.desired, update.expected),
-    }:
-        message = "accepted_restore_effect_binding_invalid"
-        raise ValueError(message)
-    return []
+    if update is not None and (old, new) == (update.expected, update.desired):
+        return []
+    # The executor's compensation is the only reversal, and only before its effect is recorded.
+    recorded = any(
+        item.predicate == "effect:git-ref-update" and item.plan_digest == plan.digest
+        for item in attestations
+    )
+    if update is not None and (old, new) == (update.desired, update.expected) and not recorded:
+        return []
+    message = "accepted_restore_effect_binding_invalid"
+    raise ValueError(message)
 
 
 def ref_transition_operation(

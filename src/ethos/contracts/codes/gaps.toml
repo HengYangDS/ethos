@@ -43,7 +43,7 @@ accepted_restore_coordinates_mismatch = { owner = "adapters.repo" }
 accepted_restore_effect_binding_invalid = { owner = "adapters.admission" }
 accepted_restore_effect_evidence_missing = { owner = "adapters.admission" }
 accepted_restore_evidence_invalid = { owner = "ethos" }
-accepted_restore_head_mismatch = { owner = "adapters.repo" }
+accepted_restore_head_mismatch = { owner = "adapters.mutation" }
 accepted_restore_in_progress = { owner = "adapters.mutation" }
 accepted_restore_no_attested_head = { owner = "adapters.repo" }
 accepted_restore_plan_mismatch = { owner = "adapters.repo" }

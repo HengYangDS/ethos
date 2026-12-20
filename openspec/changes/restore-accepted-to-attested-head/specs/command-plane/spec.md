@@ -45,6 +45,20 @@ SHALL name the replaced head and the restored head.
   attested head and syncs the worktrees bound to the branch
 - **AND** the report names the replaced head and the restored head
 
+#### Scenario: Apply resumes worktrees left after the ref moved
+
+- **WHEN** an earlier apply moved the accepted ref to the attested head and recorded its
+  `effect:git-ref-update`, and a bound worktree still differs from that head
+- **THEN** an authorized apply with `--expect-head` at the attested head records no second restore
+  or effect, syncs the remaining worktree, and reports `accepted_restored` with the replaced head
+
+#### Scenario: A bound worktree that cannot sync reports a partial transition
+
+- **WHEN** the ref has moved to the attested head and syncing a bound worktree fails
+- **THEN** the report blocks in state `partial_transition` with
+  `accepted_restore_worktree_sync_failed:<path>` and names the resume apply command in
+  `next_action`
+
 #### Scenario: A second apply finds nothing to restore
 
 - **WHEN** an apply has restored the accepted ref and the command runs again

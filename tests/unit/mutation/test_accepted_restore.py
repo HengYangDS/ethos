@@ -6,15 +6,27 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 from typing import Any
 
+import pytest
+from filelock import FileLock
+
+import ethos.adapters.mutation.accepted.restore as restore_module
 import ethos.adapters.repo.commit.provenance as provenance
+from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.git_admission import ref_move_admission_report
 from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.admission.ref_move_policy import accepted_restore_ref_report
+from ethos.adapters.mutation.accepted.restore import _record
 from ethos.adapters.mutation.accepted.restore import restore_accepted
 from ethos.adapters.repo.attestation_lifetime import lifetime
 from ethos.adapters.repo.attestation_set import read_attestation_set
+from ethos.adapters.repo.attestation_set import record_attestation_once
 from ethos.adapters.repo.attestation_set import record_attestations
+from ethos.adapters.repo.commit.accepted_restore import restore_plan
+from ethos.adapters.repo.commit.accepted_restore import restore_record_coordinates
+from ethos.adapters.repo.commit.accepted_restore import validate_restore_coordinates
+from ethos.adapters.repo.commit.accepted_restore import validate_restore_result
 from ethos.adapters.repo.commit.provenance import accepted_provenance_heads
+from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.plan import GitRefUpdate
 from tests.support import proof as proof_fixture
 from tests.support.ethos_cli_runner import run_ethos
@@ -224,17 +236,28 @@ def test_restore_hook_admits_only_the_recorded_move(tmp_path):
     assert mismatched["verdict"] == "block"
     assert mismatched["required_gaps"] == ["accepted_restore_effect_binding_invalid"]
 
-    for old, new in ((bad, good), (good, bad)):
-        write_ref_intent(
-            root=accepted,
-            ref_name="refs/heads/dev",
-            update=GitRefUpdate(expected=old, desired=new),
-            operation="accepted.restore",
-            plan_digest=record.plan_digest,
-        )
-        admitted = accepted_restore_ref_report(accepted, "refs/heads/dev", old, new)
-        assert admitted is not None
-        assert admitted["verdict"] == "pass", admitted
+    write_ref_intent(
+        root=accepted,
+        ref_name="refs/heads/dev",
+        update=GitRefUpdate(expected=bad, desired=good),
+        operation="accepted.restore",
+        plan_digest=record.plan_digest,
+    )
+    admitted = accepted_restore_ref_report(accepted, "refs/heads/dev", bad, good)
+    assert admitted is not None
+    assert admitted["verdict"] == "pass", admitted
+
+    write_ref_intent(
+        root=accepted,
+        ref_name="refs/heads/dev",
+        update=GitRefUpdate(expected=good, desired=bad),
+        operation="accepted.restore",
+        plan_digest=record.plan_digest,
+    )
+    replayed = accepted_restore_ref_report(accepted, "refs/heads/dev", good, bad)
+    assert replayed is not None
+    assert replayed["verdict"] == "block"
+    assert replayed["required_gaps"] == ["accepted_restore_effect_binding_invalid"]
 
 
 def test_attested_heads_include_a_completed_signature_repair(tmp_path, monkeypatch):
@@ -274,3 +297,97 @@ def test_attested_heads_include_a_completed_signature_repair(tmp_path, monkeypat
 
     assert preview["verdict"] == "pass", preview
     assert preview["attested_head"] == repaired
+
+
+def test_restore_hook_admits_the_compensation_reversal_before_the_effect_record(tmp_path):
+    accepted, good, bad = restore_fixture(tmp_path)
+    coordinates = restore_accepted(root=accepted, expect_head=bad)["coordinates"]
+    plan = restore_plan(accepted, coordinates)
+    record_attestation_once(accepted, _record(coordinates, plan))
+
+    for old, new in ((bad, good), (good, bad)):
+        write_ref_intent(
+            root=accepted,
+            ref_name="refs/heads/dev",
+            update=GitRefUpdate(expected=old, desired=new),
+            operation="accepted.restore",
+            plan_digest=plan.digest,
+        )
+        admitted = accepted_restore_ref_report(accepted, "refs/heads/dev", old, new)
+        assert admitted is not None
+        assert admitted["verdict"] == "pass", admitted
+
+
+def test_restore_resumes_a_worktree_sync_left_after_the_ref_moved(tmp_path, monkeypatch):
+    accepted, good, bad = restore_fixture(tmp_path)
+    original = restore_module.sync_ref_worktrees
+
+    def failed(*_: Any, **__: Any) -> dict[str, object]:
+        return {"worktree_sync": "failed", "worktrees": []}
+
+    monkeypatch.setattr(restore_module, "sync_ref_worktrees", failed)
+    partial = restore_accepted(root=accepted, expect_head=bad, apply=True, authorized=True)
+    assert partial["verdict"] == "block", partial
+    assert partial["state"] == "partial_transition"
+    assert partial["required_gaps"] == [f"accepted_restore_worktree_sync_failed:{accepted}"]
+    assert partial["head"] == good
+    assert str(partial["next_action"]).endswith(f"--expect-head {good} --apply --authorize --json")
+    assert git(accepted, "rev-parse", "dev") == good
+
+    monkeypatch.setattr(restore_module, "sync_ref_worktrees", original)
+    resumed = restore_accepted(root=accepted, expect_head=good, apply=True, authorized=True)
+    assert (resumed["verdict"], resumed["state"]) == ("pass", "accepted_restored"), resumed
+    assert resumed["head"] == good
+    assert resumed["previous_head"] == bad
+    assert not (accepted / "notes/local.txt").exists()
+    attestations = read_attestation_set(accepted)[1]
+    restores = [item for item in attestations if item.predicate == "effect:accepted-restore"]
+    assert len(restores) == 1
+    effects = [
+        item
+        for item in attestations
+        if item.predicate == "effect:git-ref-update" and item.plan_digest == restores[0].plan_digest
+    ]
+    assert len(effects) == 1
+
+
+def test_restore_reports_a_concurrent_restore_as_in_progress(tmp_path):
+    accepted, good, bad = restore_fixture(tmp_path)
+    lock = local_state_root(accepted) / "accepted-restore.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(lock), mode=0o600):
+        waiting = restore_accepted(root=accepted, expect_head=bad, apply=True, authorized=True)
+    assert waiting["verdict"] == "block"
+    assert waiting["state"] == "waiting"
+    assert waiting["required_gaps"] == ["accepted_restore_in_progress"]
+    assert git(accepted, "rev-parse", "dev") == bad
+    assert good != bad
+
+
+def test_restore_coordinates_refuse_a_ref_that_moved_after_preview(tmp_path):
+    accepted, good, bad = restore_fixture(tmp_path)
+    coordinates = restore_accepted(root=accepted, expect_head=bad)["coordinates"]
+    moved = commit_fixture_file(accepted, "notes/moved.txt", "moved\n", "wip: moved again")
+    assert moved not in {good, bad}
+
+    with pytest.raises(ValueError, match="accepted_restore_ref_drift"):
+        validate_restore_coordinates(accepted, coordinates, process_actor())
+
+
+def test_restore_record_validation_refuses_tampered_evidence_and_plans(tmp_path):
+    accepted, _good, bad = restore_fixture(tmp_path)
+    coordinates = restore_accepted(root=accepted, expect_head=bad)["coordinates"]
+    plan = restore_plan(accepted, coordinates)
+    record = _record(coordinates, plan)
+
+    def with_body(**changes: Any) -> Any:
+        payload = record.payload.model_copy(update={"body": {**record.payload.body, **changes}})
+        return record.model_copy(update={"payload": payload})
+
+    tampered_coordinates = with_body(coordinates={"old": bad})
+    with pytest.raises(ValueError, match="accepted_restore_evidence_invalid"):
+        restore_record_coordinates(tampered_coordinates)
+
+    tampered_plan = with_body(plan_digest="0" * 64)
+    with pytest.raises(ValueError, match="accepted_restore_plan_mismatch"):
+        validate_restore_result(accepted, tampered_plan, process_actor())

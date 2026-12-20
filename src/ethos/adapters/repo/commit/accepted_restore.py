@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import cast
 
+from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.commit.provenance import accepted_provenance_heads
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
@@ -92,6 +93,44 @@ def restore_coordinates(root: Path, old: str, actor: str) -> dict[str, object]:
             key=itemgetter("path"),
         ),
     }
+
+
+def applied_restore(
+    root: Path, head: str, actor: str
+) -> tuple[dict[str, object], TransitionPlan, Attestation] | None:
+    """Return a validated restore whose move is done but a bound worktree still awaits sync."""
+    _, attestations = read_attestation_set(root)
+    records = sorted(
+        (item for item in attestations if item.predicate == RESTORE),
+        key=lambda item: (item.issued_at, item.id),
+        reverse=True,
+    )
+    for item in records:
+        coordinates = restore_record_coordinates(item)
+        if coordinates.get("attested") != head:
+            continue
+        plan = validate_restore_result(root, item, actor)
+        if ref_head(root, str(coordinates["accepted_ref"])) != head:
+            continue
+        effects = [
+            other
+            for other in attestations
+            if other.predicate == "effect:git-ref-update" and other.plan_digest == plan.digest
+        ]
+        pending = any(
+            worktree_sync_gap(
+                root,
+                paths=(Path(worktree["path"]),),
+                branch=worktree["branch"],
+                ref_head=head,
+                previous=head,
+                head=head,
+            )
+            for worktree in cast("list[dict[str, str]]", coordinates["worktrees"])
+        )
+        if pending and len(effects) == 1:
+            return coordinates, plan, effects[0]
+    return None
 
 
 def validate_restore_coordinates(root: Path, coordinates: Mapping[str, object], actor: str) -> None:

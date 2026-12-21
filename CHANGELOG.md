@@ -12,6 +12,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Changed
+
+- ETHOS declares `[screen] modules` in `.ethos/profile.toml` for the 25 tracked files that
+  write screen output or structured log lines, and the JSON documents those tools print on
+  standard output are indented by two spaces. No verdict changes.
+
 ### Fixed
 
 - `ethos lane restore-accepted` returns an accepted ref that stands at an unattested local commit to
@@ -24,6 +30,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The declared `help` payload budget is 64 KiB, the next 16 KiB step above the measured
   `ethos lane --help --json` result of 50,397 bytes, so the lane group help prints its commands in
   full instead of as a bounded result.
+- A Git process ended by a signal now reports `git_process_signaled` with verdict unknown,
+  checked or not; patch admission and index prewrite let that error through instead of
+  reading it as a refused patch, and leave the index and HEAD unchanged.
 
 ## [0.2.0-beta.17] - 2026-12-20
 

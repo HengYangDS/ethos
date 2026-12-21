@@ -7,7 +7,9 @@ import pytest
 
 import ethos.adapters.admission.index_prewrite as index_prewrite
 import ethos.adapters.admission.prewrite as prewrite
+import ethos.adapters.process as process_adapter
 from ethos.adapters.openspec.selection import preserved_incoming_change_paths
+from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.store.state.lease.projection import lease_rows
 from ethos.adapters.store.state.schema import state_database
@@ -18,6 +20,7 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import prepared_work_lane
 from tests.support.governed_repository import write_active_commitment
+from tests.support.subprocesses import signalling_git
 
 PATCH = (
     "diff --git a/module.py b/module.py\n--- a/module.py\n+++ b/module.py\n"
@@ -335,3 +338,19 @@ def test_a_tracked_write_on_a_protected_branch_is_refused(tmp_path: Path) -> Non
     report = prewrite.prewrite_guard(root=root, paths=[root / "AGENTS.md"])
     assert report["verdict"] == "block", report
     assert report["required_gaps"].count("protected_lane_prewrite_blocked") == 1, report
+
+
+@pytest.mark.parametrize("marker", ["--cached", "--numstat"])
+def test_a_signalled_index_prewrite_leaves_the_decision_unknown(
+    mixed_lane: Path, monkeypatch: pytest.MonkeyPatch, marker: str
+) -> None:
+    """A signal in the patch reading or the candidate apply is no patch refusal."""
+    root = mixed_lane
+    before = _snapshot(root)
+    monkeypatch.setattr(process_adapter, "run_command", signalling_git(marker))
+    with pytest.raises(GitExecutionError, match="git_process_signaled") as failure:
+        index_prewrite.index_patch_prewrite(
+            root, [root / "module.py"], PATCH, lambda _environment: {"verdict": "pass"}
+        )
+    assert failure.value.outcome.verdict == "unknown"
+    assert _snapshot(root) == before

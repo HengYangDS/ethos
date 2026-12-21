@@ -19,7 +19,6 @@ from ethos.adapters.repo.invocation_facts import invocation_fact
 from ethos.adapters.repo.invocation_facts import retain
 from ethos.adapters.repo.invocation_facts import reused
 from ethos.adapters.repo.invocation_facts import sharing_key
-from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -35,6 +34,7 @@ _GIT_IDENTITY_ENV = (
     "GIT_COMMITTER_EMAIL",
 )
 GIT_EXECUTABLE_UNAVAILABLE = "git_executable_unavailable"
+GIT_PROCESS_SIGNALED = "git_process_signaled"
 GIT_PROCESS_SPAWN_FAILED = "git_process_spawn_failed"
 GIT_PROCESS_TIMED_OUT = "git_process_timed_out"
 
@@ -43,8 +43,10 @@ class GitExecutionError(process_adapter.ProcessExecutionError):
     """Stable failure boundary for resolving or spawning the Git executable."""
 
     def __init__(self, code: str, *, verdict: Verdict | None = None, **details: Any) -> None:
-        # A Git command that ran out of time observed nothing, so its facts are unknown.
-        declared = verdict or ("unknown" if code == GIT_PROCESS_TIMED_OUT else "block")
+        # A Git command that ran out of time or was killed by a signal observed nothing, so its
+        # facts are unknown.
+        unanswered = code in (GIT_PROCESS_SIGNALED, GIT_PROCESS_TIMED_OUT)
+        declared = verdict or ("unknown" if unanswered else "block")
         super().__init__(code, verdict=declared, **details)
 
 
@@ -170,6 +172,12 @@ def run_git(
         )
     except subprocess.TimeoutExpired as error:
         raise _timeout_error(root, command, error) from error
+    except subprocess.CalledProcessError as error:
+        if error.returncode < 0:
+            raise _signaled_error(
+                root, command, error.returncode, error.output, error.stderr
+            ) from error
+        raise
     except process_adapter.ProcessExecutionError as error:
         raise GitExecutionError(
             GIT_PROCESS_SPAWN_FAILED,
@@ -178,6 +186,8 @@ def run_git(
             cwd=error.cwd,
             cause=error.cause,
         ) from error
+    if result.returncode < 0:
+        raise _signaled_error(root, command, result.returncode, result.stdout, result.stderr)
     retain(key, result)
     return result
 
@@ -234,6 +244,26 @@ def _timeout_error(
     )
 
 
+def _signaled_error(
+    root: Path, command: tuple[str, ...], returncode: int, stdout: object, stderr: object
+) -> GitExecutionError:
+    """Refuse a Git that a signal ended: no exit status was given, so no answer was given."""
+    streams = [value if isinstance(value, str | bytes) else None for value in (stdout, stderr)]
+    return GitExecutionError(
+        GIT_PROCESS_SIGNALED,
+        reason="terminated_by_signal",
+        command=command,
+        cwd=root.resolve().as_posix(),
+        cause=f"signal {-returncode}",
+        observation={
+            "signal": -returncode,
+            "returncode": returncode,
+            "stdout": process_adapter.stream_text(streams[0]),
+            "stderr": process_adapter.stream_text(streams[1]),
+        },
+    )
+
+
 def run_network_git(
     root: Path,
     *args: str,
@@ -269,7 +299,7 @@ def run_network_git(
     )
     command = (git_executable(effective_env), *args)
     try:
-        return process_adapter.run_command(
+        completed = process_adapter.run_command(
             root,
             command,
             text=True,
@@ -278,6 +308,12 @@ def run_network_git(
             inherit_environment=False,
             timeout=timeout,
         )
+    except subprocess.CalledProcessError as error:
+        if error.returncode < 0:
+            raise _signaled_error(
+                root, command, error.returncode, error.output, error.stderr
+            ) from error
+        raise
     except process_adapter.ProcessExecutionError as error:
         raise GitExecutionError(
             GIT_PROCESS_SPAWN_FAILED,
@@ -286,6 +322,11 @@ def run_network_git(
             cwd=error.cwd,
             cause=error.cause,
         ) from error
+    if completed.returncode < 0:
+        raise _signaled_error(
+            root, command, completed.returncode, completed.stdout, completed.stderr
+        )
+    return completed
 
 
 def repository_root(root: Path) -> Path:
@@ -549,57 +590,3 @@ def tracked_subset(root: Path, paths: tuple[str, ...]) -> frozenset[str]:
 
 def _literal_read(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return run_git(root, "--literal-pathspecs", *args, check=False, observation=True)
-
-
-def remote_availability(
-    root: Path, remote: str, *, timeout_seconds: float | None = None
-) -> dict[str, object]:
-    """Probe whether a configured Git remote is reachable without mutating state."""
-    result = remote_availability_not_probed(root, remote)
-    if result["state"] == "unconfigured":
-        return result
-    try:
-        completed = run_network_git(
-            root,
-            "ls-remote",
-            "--exit-code",
-            remote,
-            timeout=seconds("git", timeout_seconds),
-        )
-    except subprocess.TimeoutExpired as exc:
-        return result | {
-            "state": "unavailable",
-            "reason": "timeout",
-            "stderr": str(exc),
-            "advisory_gaps": [f"remote_unavailable:{remote}"],
-        }
-    if completed.returncode == 0:
-        return result | {
-            "state": "available",
-            "available": True,
-            "advisory_gaps": [],
-        }
-    return result | {
-        "state": "unavailable",
-        "reason": "ls_remote_failed",
-        "exit_code": completed.returncode,
-        "stderr": completed.stderr.strip(),
-        "advisory_gaps": [f"remote_unavailable:{remote}"],
-    }
-
-
-def remote_availability_not_probed(root: Path, remote: str) -> dict[str, object]:
-    """Describe a configured remote without performing a network reachability probe."""
-    url = git_stdout(root, "remote", "get-url", remote)
-    result: dict[str, object] = {
-        "kind": "git_remote_availability",
-        "remote": remote,
-        "state": "unconfigured",
-        "available": False,
-        "blocking": False,
-        "required_gaps": [],
-        "advisory_gaps": [f"remote_unconfigured:{remote}"],
-    }
-    if url:
-        result.update(url=url, state="not_probed", advisory_gaps=[])
-    return result

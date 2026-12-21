@@ -457,6 +457,7 @@ git_object_trust_changed_during_verification = { owner = "adapters.repo" }
 git_object_trust_configuration_unavailable = { owner = "adapters.repo" }
 git_object_trust_selection_empty = { owner = "adapters.repo" }
 git_observation_environment_override_forbidden = { owner = "adapters.repo" }
+git_process_signaled = { owner = "adapters.repo" }
 git_process_spawn_failed = { owner = "adapters.repo" }
 git_process_timed_out = { owner = "adapters.repo" }
 git_refresh_evidence_invalid = { owner = "adapters.repo" }

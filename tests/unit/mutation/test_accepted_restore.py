@@ -1,7 +1,5 @@
 """Accepted ref restore: attested-head selection, hook admission and the recorded effect."""
 
-import errno
-import json
 import os
 import subprocess
 from datetime import timedelta
@@ -13,7 +11,6 @@ from filelock import FileLock
 
 import ethos.adapters.mutation.accepted.restore as restore_module
 import ethos.adapters.repo.commit.provenance as provenance
-import ethos.application.lane.repair as lane_repair
 from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.git_admission import ref_move_admission_report
 from ethos.adapters.admission.ref_intent import claim_ref_intent
@@ -200,21 +197,17 @@ def test_public_restore_command_requires_an_expected_head(tmp_path):
     assert (blocked["verdict"], blocked["required_gaps"]) == ("block", ["expect_head_required"])
 
 
-def test_a_restore_request_that_cannot_be_read_names_a_code_without_its_path(tmp_path, monkeypatch):
-    def unreadable(**_kwargs: Any) -> dict[str, object]:
-        raise PermissionError(errno.EACCES, "Permission denied", "/host/store")
+def test_restore_reports_an_unreadable_state_without_its_path(tmp_path):
+    accepted, _good, bad = restore_fixture(tmp_path)
+    lock = local_state_root(accepted) / "accepted-restore.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.mkdir()
 
-    monkeypatch.setattr(lane_repair, "restore_accepted", unreadable)
-    refused = run_ethos(
-        "lane",
-        "restore-accepted",
-        "--expect-head",
-        "0" * 40,
-        "--json",
-        cwd=init_git_repo(tmp_path / "repo"),
-    )
-    assert refused["required_gaps"] == ["accepted_restore_request_unreadable:EACCES"]
-    assert "/host/store" not in json.dumps(refused)
+    refused = restore_accepted(root=accepted, expect_head=bad, apply=True, authorized=True)
+
+    assert refused["verdict"] == "block"
+    assert refused["required_gaps"] == ["accepted_restore_unreadable:EISDIR"]
+    assert refused["error"] == {"cause": "accepted_restore_unreadable:EISDIR"}
 
 
 def test_restore_recovers_a_ref_moved_before_its_effect_record_was_saved(tmp_path):

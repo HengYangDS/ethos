@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ethos.adapters.actor import process_issuer
-from ethos.adapters.admission.role_rename import RENAMED_ROLES
 from ethos.adapters.admission.role_rename import ROLE_RENAME_OPERATION
+from ethos.adapters.admission.role_rename import legacy_role_names
 from ethos.adapters.admission.role_rename import legacy_role_renames
 from ethos.adapters.admission.role_rename import require_owned_topic
 from ethos.adapters.admission.role_rename import retained_topic_target
@@ -505,12 +505,11 @@ def _declared_renames(root: Path) -> dict[str, str]:
         except OSError, UnicodeError:
             return {}
     try:
-        declared = declared_role_names(text)
+        legacy = legacy_role_names(text)
     except TypeError, ValueError:
         return {}
     standard = BranchRolePolicy()
     return {
-        f"refs/heads/{declared[role]}": f"refs/heads/{getattr(standard, role)}"
-        for role in RENAMED_ROLES
-        if role in declared and declared[role] != getattr(standard, role)
+        f"refs/heads/{name}": f"refs/heads/{getattr(standard, role)}"
+        for role, name in legacy.items()
     }

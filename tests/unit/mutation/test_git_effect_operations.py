@@ -173,7 +173,6 @@ def test_move_and_compensation_refuse_unsafe_paths_and_restore_exact_tree(
     tmp_path: Path,
 ) -> None:
     repo = init_git_repo(tmp_path / "repo")
-    head = git(repo, "rev-parse", "HEAD")
     source = repo / "source"
     source.mkdir()
     (source / "tracked.txt").write_text("tracked\n", encoding="utf-8")

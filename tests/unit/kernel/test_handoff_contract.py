@@ -120,17 +120,11 @@ def test_handoff_export_rejects_a_bundle_from_another_generation(
         )
 
 
-def test_handoff_manifest_rejects_a_symlinked_manifest(
-    tmp_path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_handoff_manifest_rejects_a_symlinked_manifest(tmp_path) -> None:
     (package := tmp_path / "handoff:package").mkdir()
     (outside := tmp_path / "outside.json").write_text("{}\n", encoding="utf-8")
     (package / "manifest.json").symlink_to(outside)
 
-    def valid(*_args, **_kwargs):
-        return {"verdict": "pass", "required_gaps": []}
-
-    monkeypatch.setattr(handoff_package, "validate_schema_instance", valid)
     _, gaps = handoff_package.verified_handoff_manifest(package=package, root=tmp_path)
     assert gaps == ["handoff_manifest_unsafe"]
 

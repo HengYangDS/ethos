@@ -60,9 +60,13 @@ Readings at `1d9326c15` on 2026-12-21: product 90,695 of 95,000, tests 127,576 o
    - **Trade-off:** the advisory reaches a person through `source_budget_report` and through the
      gate JSON's `verification.providers[].report.advisory_gaps`; the gate's human summary does
      not print it.
-4. **DR-0047's open cleanup line closes with the T-22 result.**
-   - The record states that the cleanup landed as `1d9326c15` (product 90,700 to 90,695, tests
-     127,589 to 127,576) and that the revisit point is now read by the source-budget report.
+4. **A new record, DR-0050, updates DR-0047: its open cleanup line closes and its revisit point
+   is the report's.**
+   - DR-0031 fixes an accepted record at acceptance and lets a later record update a marked part
+     of it. DR-0050 states that the cleanup landed as `1d9326c15` (product 90,700 to 90,695,
+     tests 127,589 to 127,576) and that the report reads the revisit point; DR-0047 gains
+     `updated_by: DR-0050` and the marks `(Replaced by DR-0050)` on the cleanup item and
+     `(Added to by DR-0050)` on the revisit sentence.
 
 ## Risks / Trade-offs
 

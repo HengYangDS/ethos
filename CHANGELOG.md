@@ -54,6 +54,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- `ethos lane restore-accepted` returns an accepted ref that stands at an unattested local commit to
+  its latest attested accepted head, recording one `effect:accepted-restore` Attestation before the
+  move and admitting only that recorded move through the reference-transaction hook.
 - The input key of a gate whose provider states its inputs now keys the mode and name of every
   committed path, and a symbolic link with its blob, for the eight stated providers in
   `gate-inputs.toml` (`configuration`, `docs-registry`, `markdown-lint`, `module-layout`,
@@ -62,6 +65,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   key; a gate keyed by the whole tree keeps its key. A result recorded under the old key is not
   compared with the new one, so the first comparison of each stated gate after the upgrade reads
   `none` until a result with the new key is recorded. No verdict changes.
+- The declared `help` payload budget is 64 KiB, the next 16 KiB step above the measured
+  `ethos lane --help --json` result of 50,397 bytes, so the lane group help prints its commands in
+  full instead of as a bounded result.
 - A Git process ended by a signal now reports `git_process_signaled` with verdict unknown, checked
   or not. The check reads a negative return code, so it does not fire on Windows, where a return
   code is unsigned; `git_attributes._marks` still reads any Git error as no marks. Seven admission

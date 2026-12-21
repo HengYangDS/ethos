@@ -60,6 +60,7 @@ ETHOS command plane.
     - [`upgrade-from`](#ethos-lane-upgrade-from)
     - [`trust-commit-signer`](#ethos-lane-trust-commit-signer)
     - [`repair-signature`](#ethos-lane-repair-signature)
+    - [`restore-accepted`](#ethos-lane-restore-accepted)
     - [`redact`](#ethos-lane-redact)
         - [`private-addresses`](#ethos-lane-redact-private-addresses)
     - [`retire`](#ethos-lane-retire)
@@ -909,6 +910,28 @@ Each operation runs when exactly its flags are given:
 * `--rebuild PATH`: The `rebuild.toml` of the Change that authorizes it.
 * `--key-stdin`: Read the rebuild key from standard input. *[default: False]*
 * `--census`: Count trailers and identity forms by ref class, with no record or key. *[default: False]*
+* `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
+* `--authorize`: Authorize the selected operation. *[default: False]*
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
+#### ethos lane restore-accepted
+
+```console
+ethos lane restore-accepted [OPTIONS]
+```
+
+Return the accepted ref to its latest attested head through recorded evidence.
+
+Each operation runs when exactly its flags are given:
+
+- `lane.restore-accepted.preview`: Name the latest attested accepted head a restore returns to, writing nothing.
+- `lane.restore-accepted.apply` (`--apply`): Restore the accepted ref through the recorded restore and name the next proof.
+
+**Parameters**:
+
+* `--expect-head STR`: The head the operation compares before it acts.
 * `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
 * `--authorize`: Authorize the selected operation. *[default: False]*
 * `--root PATH`:

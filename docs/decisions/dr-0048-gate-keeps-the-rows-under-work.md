@@ -8,6 +8,7 @@ date: 2026-12-18
 relations:
   current_owner: ../../openspec/specs/distribution/spec.md
   updates: DR-0029
+  updated_by: DR-0050
 ---
 
 # DR-0048: The Gate Keeps the Two Rows Under Work, and 0.2.0 Keeps Its Freeze
@@ -99,7 +100,8 @@ sentence's "the fast tier" also covers that row. The cut of 2026-12-18 moves all
   by the owner's decision as well as by the cut.
 - **The freeze stays at 2026-12-26; no date is written.** DR-0029 derives the candidate and the
   stable day from the freeze by its own conditions, and a day restated here without that
-  derivation would be the fiction the rule exists against.
+  derivation would be the fiction the rule exists against. (Added to by
+  [DR-0050](dr-0050-beta-18-tag-day.md).)
 - **Each row that leaves keeps its place.** Its stated part, its batch, its plan entry and the
   owner's words stay as they are. 0.2.1's first batch is these eight in this order, and each
   returns when its Change has a converged design and a size measured at a cut, by DR-0029's entry

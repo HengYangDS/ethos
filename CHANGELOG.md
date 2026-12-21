@@ -16,25 +16,32 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
-- The paradigm reports two documentation obligations that change no verdict: `screen-output` names a
+- The paradigm reports two reporting obligations that change no verdict: `screen-output` names a
   source file that writes to standard output outside the `[screen] modules` declared in
   `.ethos/profile.toml`, or prints a compact JSON document on standard output even inside one, and
   `structured-logging` names a file that writes to standard error outside them. Each gap reads
-  `repository_paradigm_screen_output:<path>` or `repository_paradigm_structured_logging:<path>`. The
-  profile accepts a new optional `[screen]` section (`modules`: tracked paths or directory roots
-  ending in `/`). The product design contract gains the `## Screen Surface` standard and requires
-  its anchor `screen-surface` in the design owner document of a governed repository; a document
-  without it reports `design_canonical_owner_anchor_missing:screen-surface`. The Python, Go,
-  JavaScript, JSX, TypeScript, TSX and Rust language rows declare the `screen_stdout`,
-  `screen_stderr` and `compact_json` forms the scan reads, and the `ethos-repository-work` skill
-  names both obligations.
+  `repository_paradigm_screen_output:<path>` or `repository_paradigm_structured_logging:<path>`.
+  A declared `[screen] modules` entry that matches no tracked path is reported as
+  `repository_paradigm_screen_output:.ethos/profile.toml`, naming the entry to remove or the module
+  that writes the screen. The profile accepts a new optional `[screen]` section (`modules`: tracked
+  paths or directory roots ending in `/`). The product design contract gains the Screen Surface
+  standard and requires its anchor `screen-surface` in the design owner document of a governed
+  repository; a document without it reports
+  `design_canonical_owner_anchor_missing:screen-surface`. The Python, Go, JavaScript, JSX,
+  TypeScript, TSX and Rust language rows declare the `screen_stdout`, `screen_stderr` and
+  `compact_json` forms the scan reads; the `jsx`, `typescript` and `tsx` rows also gain the `tests`
+  file patterns that `javascript` already had (`*.test.*`, `*-test.*`, `*_test.*`, `test-*`,
+  `*.spec.*`), and the `ethos-repository-work` skill names both reporting obligations.
 
 ### Changed
 
 - ETHOS declares `[screen] modules` in `.ethos/profile.toml` for the 25 tracked files that write
   screen output or structured log lines, and the JSON documents those tools print on standard
-  output are indented by two spaces: 12 print sites in three `tools/ci` scripts and six Node gate
-  helpers. `tools/ci/hosted_verification.py`, one of the declared modules, still prints its report
+  output are indented by two spaces: 12 print sites, five in three `tools/ci` scripts
+  (`ci_projection.py`, `delivery/acceptance/mcp.py`, `dependency_audit.py`) and seven in six Node
+  helpers (four under `src/ethos/adapters/gates/` and
+  `src/ethos/adapters/openspec/configuration.mjs`, `relocation.mjs`).
+  `tools/ci/hosted_verification.py`, one of the declared modules, still prints its report
   compact on standard output and in its receipt file; the paradigm scan misses that print because
   its `compact_json` form reads only `json.dumps(` inside the write call, and the paradigm report
   reads no screen gap at the release head. No verdict changes.
@@ -58,8 +65,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - A Git process ended by a signal now reports `git_process_signaled` with verdict unknown, checked
   or not. The check reads a negative return code, so it does not fire on Windows, where a return
   code is unsigned; `git_attributes._marks` still reads any Git error as no marks. Seven admission
-  handlers let the error through instead of reading it as a refused patch, and leave the index and
-  HEAD unchanged: `patch_admission.patch_admission`, `_profile_repair_identity`,
+  handlers let the error through instead of reading it as a refused patch or a scope reading, and
+  leave the index and HEAD unchanged: `patch_admission.patch_admission`, `_profile_repair_identity`,
   `staged_artifact_admission`, `index_prewrite.index_patch_prewrite`,
   `staged_tree.staged_tree_scope`, `paths.check_write_paths` (through `_projection_outputs` and
   `_tracked_and_ignored`) and `current/resolution._resolve_without_workspace_intent`. A signalled

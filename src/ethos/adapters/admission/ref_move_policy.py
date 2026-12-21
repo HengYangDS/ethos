@@ -9,6 +9,8 @@ from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.role_rename import legacy_role_ref_protected
 from ethos.adapters.mutation.proof_admission import proof_attestation
 from ethos.adapters.repo.attestation_set import read_attestation_set
+from ethos.adapters.repo.commit.accepted_restore import RESTORE
+from ethos.adapters.repo.commit.accepted_restore import validate_restore_result
 from ethos.adapters.repo.commit.conservation import accepted_contribution
 from ethos.adapters.repo.commit.signature import validate_signature_result
 from ethos.adapters.repo.git import committed_file_text
@@ -85,6 +87,63 @@ def _signature_repair_evidence_gaps(
         message = "signature_repair_effect_binding_invalid"
         raise ValueError(message)
     return []
+
+
+def accepted_restore_ref_report(
+    root: Path, ref_name: str, old: str, new: str, *, phase: str = "prepared"
+) -> dict[str, object] | None:
+    """Admit only a recorded exact accepted-restore effect, including compensation."""
+    intent = claim_ref_intent(
+        root=root,
+        ref_name=ref_name,
+        update=GitRefUpdate(expected=old, desired=new),
+        operation="accepted.restore",
+        phase=cast("Literal['prepared', 'committed', 'aborted']", phase),
+    )
+    if intent.get("operation") != "accepted.restore":
+        return None
+    gaps = [str(intent["gap"])] if intent.get("gap") else []
+    if not gaps:
+        try:
+            gaps.extend(_accepted_restore_evidence_gaps(root, ref_name, old, new, intent))
+        except (KeyError, TypeError, ValueError) as error:
+            gaps.append(str(error))
+    return {
+        "verdict": "block" if gaps else "pass",
+        "state": "blocked" if gaps else "admitted",
+        "hook": "reference-transaction",
+        "ref": ref_name,
+        "phase": phase,
+        "decision": {"action": "block" if gaps else "allow", "reason": "accepted_restore_effect"},
+        "required_gaps": gaps,
+    }
+
+
+def _accepted_restore_evidence_gaps(
+    root: Path, ref_name: str, old: str, new: str, intent: dict[str, object]
+) -> list[str]:
+    _, attestations = read_attestation_set(root)
+    selected = [
+        item
+        for item in attestations
+        if item.predicate == RESTORE and item.plan_digest == intent["plan_digest"]
+    ]
+    if len(selected) != 1:
+        message = "accepted_restore_effect_evidence_missing"
+        raise ValueError(message)
+    plan = validate_restore_result(root, selected[0], process_actor())
+    update = git_effect_from_plan(plan).updates.get(ref_name)
+    if update is not None and (old, new) == (update.expected, update.desired):
+        return []
+    # The executor's compensation is the only reversal, and only before its effect is recorded.
+    recorded = any(
+        item.predicate == "effect:git-ref-update" and item.plan_digest == plan.digest
+        for item in attestations
+    )
+    if update is not None and (old, new) == (update.desired, update.expected) and not recorded:
+        return []
+    message = "accepted_restore_effect_binding_invalid"
+    raise ValueError(message)
 
 
 def ref_transition_operation(

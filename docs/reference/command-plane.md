@@ -306,6 +306,20 @@ bypass failed admission. Local records do not establish independence from a writ
 operating-system identity; independent verification requires a separate operator-selected trust
 boundary.
 
+`ethos lane restore-accepted --root <accepted-worktree> --expect-head <oid> --json` returns an
+accepted ref that stands at an unattested local head to the latest accepted head that a validated
+closeout or a completed signature repair attested. Preview writes nothing and names the attested
+head, its Attestation id, the bound worktrees and one authorized apply command. Applying requires
+both `--apply` and `--authorize`, plus the current actor: it records one `effect:accepted-restore`
+Attestation before the move, moves the accepted ref through the Git effect executor and syncs the
+worktrees bound to the accepted branch. The reference-transaction hook admits that exact move, or
+its reversal for compensation, only through the matching record; every other non-fast-forward move
+of an accepted ref stays refused. The report names the replaced head as `previous_head`; a head
+that already has validated provenance is refused with `accepted_head_already_attested`, no attested
+head with `accepted_restore_no_attested_head`, and a changed head or a bound worktree gap with
+`accepted_restore_head_mismatch` or an `accepted_restore_` worktree gap. Restoring a remote accepted
+ref is not part of this command.
+
 ## Result Envelope
 
 JSON results use the envelope of

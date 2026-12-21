@@ -21,7 +21,6 @@ _FRONT = (
     "---\n\n# {title}\n\nPurpose: select the current owner.\n"
 )
 _AUTHORED = ("repository_paradigm_front_matter", "repository_paradigm_decision_record")
-_NAMES = "repository_paradigm_authored_name"
 _PRETTIER = ".config/checks/prettier/prettier.toml"
 _ORIGIN_GAP = "docs_metadata_invalid:docs/_meta/taxonomy.toml:retained_origin"
 

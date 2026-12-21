@@ -113,17 +113,10 @@ def test_export_snapshot_collapses_lease_cas_failure(
         )
 
 
-def test_package_snapshot_rejects_non_regular_artifact(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_package_snapshot_rejects_non_regular_artifact(tmp_path: Path) -> None:
     package = tmp_path / "handoff:package"
     package.mkdir()
     os.mkfifo(package / "artifact")
-    monkeypatch.setattr(
-        handoff_package,
-        "verified_handoff_manifest",
-        lambda **_kwargs: ({"package_id": package.name}, []),
-    )
 
     with (
         pytest.raises(ValueError, match=r"^handoff_artifact_unsafe:artifact$"),

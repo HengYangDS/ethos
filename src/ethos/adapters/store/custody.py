@@ -1,7 +1,6 @@
 """Git-common content-addressed custody of evidence bytes bound by Attestation members."""
 
 import hashlib
-import re
 from typing import TYPE_CHECKING
 from typing import Final
 
@@ -9,6 +8,7 @@ from filelock import FileLock
 
 from ethos.adapters.store.content_addressed import write_content_addressed
 from ethos.adapters.store.state.schema import local_state_root
+from ethos.contracts.digest import is_sha256_hex
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
@@ -18,7 +18,6 @@ if TYPE_CHECKING:
     from ethos.contracts.semantic import Attestation
 
 CUSTODY_PREFIX: Final = "custody:sha256:"
-_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def custody_digests(attestation: Attestation) -> tuple[str, ...]:
@@ -29,7 +28,7 @@ def custody_digests(attestation: Attestation) -> tuple[str, ...]:
         if reference.startswith(CUSTODY_PREFIX)
     )
     for digest in digests:
-        if not _DIGEST.fullmatch(digest):
+        if not is_sha256_hex(digest):
             message = f"attestation_custody_reference_invalid:{digest}"
             raise ValueError(message)
     return digests
@@ -86,4 +85,4 @@ def stored_custody(repo: Path) -> frozenset[str]:
     store = local_state_root(repo) / "custody" / "sha256"
     if not store.is_dir():
         return frozenset()
-    return frozenset(path.name for path in store.iterdir() if _DIGEST.fullmatch(path.name))
+    return frozenset(path.name for path in store.iterdir() if is_sha256_hex(path.name))

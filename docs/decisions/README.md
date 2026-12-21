@@ -65,6 +65,7 @@ See also: [Documentation Root](../README.md) and the form and rules of a record 
 | [DR-0048: The Gate Keeps the Two Rows Under Work, and 0.2.0 Keeps Its Freeze](dr-0048-gate-keeps-the-rows-under-work.md)                                                                                      | Accepted, updated by DR-0050                                                       | 2026-12-18 |
 | [DR-0049: One New Required Gap of di-effect Is Waived for 0.2.0-beta.17](dr-0049-copies-run-waiver-di-effect.md)                                                                                              | Accepted, updates DR-0029                                                          | 2026-12-20 |
 | [DR-0050: The Tag Day of 0.2.0-beta.18 Is the Day Its Acceptance Chain Completes](dr-0050-beta-18-tag-day.md)                                                                                                 | Accepted, updates DR-0048                                                          | 2026-12-21 |
+| [DR-0051: One New Required Gap of di-effect Is Waived for 0.2.0-beta.18](dr-0051-copies-run-waiver-di-effect-beta-18.md)                                                                                      | Accepted, updates DR-0029                                                          | 2026-12-21 |
 
 Accepted: in force. Superseded: a later record replaced it whole. Deprecated: no longer in force,
 with no successor. Rejected: a ruling not to adopt, in force. A record that updates another

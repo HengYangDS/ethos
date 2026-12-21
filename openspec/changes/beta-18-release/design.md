@@ -84,7 +84,12 @@ until the ledger accepts items again.
      the two top-level reads raise `git_process_signaled` instead of returning a value.
 6. **The release keeps the beta.15 copies-run rule.** DR-0029's copies run is read by a session
    other than this one before the tag, and its gaps are compared with what the accepted runtime
-   reports on the same heads.
+   reports on the same heads. The host reads 18 governed trees; the first run proved 16 others at
+   `dcd5e9539`, and the second-round run at the archive head adds `openai-responses-proxy-rust`
+   (governed on 2026-12-20). The first run found one new required gap, di-effect's
+   `source_generated_bytes_mismatch:.github/workflows/ci.yml` and the nine gate gaps derived
+   from it; the owner waived it for this release alone (DR-0051), and the other blocking trees
+   report the same gaps under their accepted runtimes.
 7. **The tag word is D-190, D-192 and the owner's 10:10:43 words.** The owner's 2026-12-21 07:22
    choice gave this session the release's preparation (D-190), his 08:10:17 words started it now
    (D-192), and his 10:10:43 words (「为什么保持原日期？越快越好啊」) moved the tag day from

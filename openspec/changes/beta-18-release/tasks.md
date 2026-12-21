@@ -37,17 +37,42 @@
       must-fix, over `git diff 2dca279f2 bb0a8cf1f`; seven comments, each answered in design.md
       "Review findings (2026-12-21)" and in `d193f2d76`; the reviewer verified `d193f2d76`: pass,
       no must-fix.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
-- [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
-      every gate it runs on the committed head.
-- [ ] 2.4 Write the step list of the release after this one with each step this release taught.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done when none reports a finding on the committed head. Run at
+      `dcd5e9539` (check-chain `b18-dcd5e95`): pre-check passed with 0 findings; 123 of 572 test
+      files selected, 2013 passed, 1 skipped in 566.02 s; ticket
+      `01797825932298149000-60550-4837574eb50837a0` admitted 12:32:09, released 12:41:56; stamp
+      tree `e6b4e190…` (`precheck-status-b18-dcd5e95.json`).
+- [x] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes
+      every gate it runs on the committed head. Run at `dcd5e9539`: pass, state observed, 28
+      gates, 6 not run (`build`, `javascript-tests`, `unit-architecture`, `local-install-smoke`,
+      `generated-artifacts`, `release-sbom`), required gaps []; ticket
+      `01797828117304218000-27401-5443fde73d783cff` queued 12:41:57, released 12:56:29
+      (`readiness-b18-dcd5e95.json`).
+- [x] 2.4 Write the step list of the release after this one with each step this release taught.
       Done when the next release's due file, or `due/beta-18-release.md` while no successor is
       named, holds the steps this release taught and every earlier list stays reachable from it.
-- [ ] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
+      Done: `due/beta-18-release.md` (host file, not committed) holds steps 56-62 "Steps that
+      0.2.0-beta.18 taught", written 2026-12-21, and links the earlier list of beta.17 (steps
+      36-51 in `beta-17-release.md`/this file's inheritance) and steps 52-55 it inherits.
+- [x] 2.5 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,
-      and the entry prints the count of each gap code.
+      and the entry prints the count of each gap code. Run 2026-12-21 12:17-14:14 at lane head
+      `dcd5e9539` on 16 of the host's 17 other governed trees, one host ticket each (README and
+      result JSONs at `build/runtime/work/beta-18/copies-20261221/`). The 17th,
+      `openai-responses-proxy-rust` (governed on 2026-12-20), was absent from that round; the
+      second reader (`local_1a975ba8`) named it and it is proved in the second-round run at the
+      archive head (`build/runtime/work/beta-18/copies-20261221-head/`). 12 pass with no gap (11
+      directly; openai-responses-proxy through the candidate's installed runtime form, its
+      control under 0.2.0-beta.15 also passing). architecture-publisher (13 gates, 12 gaps),
+      filmkit (13, 5)
+      and `ethos-film` (13, 8) report the identical lists under the runtimes they accept
+      (0.2.0-beta.14 and 0.2.0-beta.15). di-effect (18 gates, 10 gaps, root
+      `source_generated_bytes_mismatch:.github/workflows/ci.yml`) is the one tree that reports a
+      gap its accepted 0.2.0-beta.16 does not (18, 0); the owner waived it for this release alone
+      (DR-0051, 2026-12-21). The entry prints each gap code count; the independent reader
+      (session `local_1a975ba8`, ETHOS 仓库纳管) reads the README before the tag.
 
 ## Workflow follow-up
 

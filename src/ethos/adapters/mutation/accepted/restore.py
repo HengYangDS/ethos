@@ -153,9 +153,13 @@ def _failure(
     else:
         gap = str(error) or type(error).__name__
     evidence = error.evidence() if isinstance(error, ProcessExecutionError) else {}
-    head = current_tracked_head(root)
+    try:
+        head = current_tracked_head(root)
+    except OSError, ValueError:
+        # Reporting a failure must not fail: an unreadable root leaves the head unknown.
+        head = ""
     partial = moved or gap.startswith("git_effect_partial_effect_uncompensated")
-    if partial and head != old:
+    if partial and head and head != old:
         action = (
             f"ethos lane restore-accepted --root {shlex.quote(str(root))} "
             f"--expect-head {shlex.quote(head)} --apply --authorize --json"

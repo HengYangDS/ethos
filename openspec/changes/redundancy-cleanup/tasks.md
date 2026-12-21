@@ -16,7 +16,7 @@
 ## 3. Verification
 
 - [x] 3.1 Run the targeted test files above, measure the source budget with `source_budget_report`, and record the before/after counts in the Change's archive input. Measured at 2dca279f2 → 920c06fdf: enforced python_product 90,700 → 90,695, python_tests 127,589 → 127,576; targeted tests 285 passed in five runs.
-- [ ] 3.2 Obtain the independent OCR review of the diff and answer every finding in code or in this design.
+- [x] 3.2 Obtain the independent OCR review of the diff and answer every finding in code or in this design. Done: `ocr review --from 2dca279f2 --to 8696ffa87` completed over 10 files with 0 comments (`$D/redundancy-review.json`, 344,874 tokens).
 
 ## Workflow follow-up
 

@@ -2,20 +2,30 @@
 
 ## 1. Release entry
 
-- [ ] 1.1 Move `VERSION` to `0.2.0-beta.18` and turn `[Unreleased]` into the `0.2.0-beta.18`
+- [x] 1.1 Move `VERSION` to `0.2.0-beta.18` and turn `[Unreleased]` into the `0.2.0-beta.18`
       entry, dated 2026-12-26. Done when `VERSION` reads `0.2.0-beta.18` and
-      `changelog_errors(target="0.2.0-beta.18")` returns `()`.
-- [ ] 1.2 State every change the census found missing and answer every flagged line (census of
+      `changelog_errors(target="0.2.0-beta.18")` returns `()`. Read at `157223ce0`: `VERSION` is
+      `0.2.0-beta.18`, the entry is dated 2026-12-26 and `changelog_errors(target="0.2.0-beta.18")`
+      returned `()`; committed at `a8a2965ae`.
+- [x] 1.2 State every change the census found missing and answer every flagged line (census of
       2026-12-21, `build/runtime/work/beta-18/census-unreleased-20261221.md`, row M1 and flags
       F1-F3). Done when M1 has its lines in the entry, each flag is answered by an edit recorded in
       design.md decision 5, and `git diff v0.2.0-beta.17..<release head>` shows no other landing
-      that needs a line.
-- [ ] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
+      that needs a line. M1 has its `### Added` bullet and F1-F3 are rewritten as design decision
+      5 asks; `git diff --stat 2dca279f2..157223ce0` is `VERSION`, `CHANGELOG.md`,
+      `.ethos/release.toml` and this Change's four files only.
+- [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed
-      `[release.upgrade_from]`, and the entry names the release with its counts.
-- [ ] 1.4 Delete the known-defect entries whose repair ships here and name them (design decision
+      `[release.upgrade_from]`, and the entry names the release with its counts. Read at
+      `1b51acfb3`: pass, 0 gaps; derived and recorded are beta.17, beta.16, beta.15 and beta.14 as
+      `attested-main`; 17 subjects (1 pins beta.17, 2 beta.16, 11 beta.15, 2 beta.14, 1 beta.12
+      whose record names an unsupported release), 0 unread; the run at `a8a2965ae` before the
+      record failed as `release_upgrade_from_incomplete:0.2.0-beta.17`. Named at `157223ce0`.
+- [x] 1.4 Delete the known-defect entries whose repair ships here and name them (design decision
       4). Done when no entry under `defects/` reads `state: "closed"`, every entry holds a
       non-empty `since`, and the entry names each deleted one with a count taken at the lane head.
+      None deleted: 104 entries at `157223ce0`, none reads `state: "closed"`, each holds a
+      non-empty `since`, and the entry names none.
 
 ## 2. Acceptance
 

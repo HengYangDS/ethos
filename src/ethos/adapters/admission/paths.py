@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 
 from ethos.adapters.admission.patch_admission import projection_preimages
+from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import ignored_paths
 from ethos.adapters.repo.git import tracked_paths
@@ -40,14 +41,7 @@ def check_write_paths(
         outputs = {str(path) for path in declared} if isinstance(declared, list) else set()
         effects = effect_report.get("effects") if effect_report.get("index_tree") else None
     else:
-        try:
-            committed = projection_relations(
-                projection_preimages(root, git_stdout(root, "rev-parse", "HEAD"))
-            )
-            outputs = {item.output for item in (*committed, *observe_projections(root))}
-        except (OSError, UnicodeError, ValueError) as exc:
-            outputs = set()
-            origin_gap = f"projection_ownership_unknown:{exc}"
+        outputs, origin_gap = _projection_outputs(root)
     indexed = effects if isinstance(effects, dict) else None
     checked = [
         _check_path(root=root, path=path, role=role, outputs=outputs, indexed_effects=indexed)
@@ -61,15 +55,9 @@ def check_write_paths(
         for item in checked
         if item["relative_path"] and item["existence"] == "absent"
     )
-    try:
-        # Without index effects, an absent path that the index or HEAD tracks is deleted.
-        deleted = frozenset() if indexed is not None else tracked_subset(root, absent)
-    except (OSError, ValueError) as error:
-        return checked, origin_gap or f"prewrite_tracked_observation_unavailable:{error}"
-    try:
-        ignored = frozenset() if indexed is not None else ignored_paths(root, relative)
-    except (OSError, ValueError) as error:
-        return checked, origin_gap or f"prewrite_ignore_observation_unavailable:{error}"
+    deleted, ignored, gap = _tracked_and_ignored(root, relative, absent, indexed)
+    if gap:
+        return checked, origin_gap or gap
     created = (
         tuple(path for path in relative if indexed.get(path) == "create")
         if indexed is not None
@@ -90,6 +78,45 @@ def check_write_paths(
                 deleted=relative_path in deleted,
             )
     return checked, origin_gap
+
+
+def _projection_outputs(root: Path) -> tuple[set[str], str]:
+    """Observe committed and projected outputs, or name why their ownership is unknown."""
+    try:
+        committed = projection_relations(
+            projection_preimages(root, git_stdout(root, "rev-parse", "HEAD"))
+        )
+        return {item.output for item in (*committed, *observe_projections(root))}, ""
+    except ProcessExecutionError:
+        # A signalled Git is no observation answer; propagate its own code and verdict.
+        raise
+    except (OSError, UnicodeError, ValueError) as exc:
+        return set(), f"projection_ownership_unknown:{exc}"
+
+
+def _tracked_and_ignored(
+    root: Path,
+    relative: tuple[str, ...],
+    absent: tuple[str, ...],
+    indexed: dict[str, object] | None,
+) -> tuple[frozenset[str], set[str], str]:
+    """Observe index and ignore membership without index effects, or name the gap."""
+    if indexed is not None:
+        return frozenset(), set(), ""
+    try:
+        # Without index effects, an absent path that the index or HEAD tracks is deleted.
+        deleted = tracked_subset(root, absent)
+    except ProcessExecutionError:
+        raise
+    except (OSError, ValueError) as error:
+        return frozenset(), set(), f"prewrite_tracked_observation_unavailable:{error}"
+    try:
+        ignored = ignored_paths(root, relative)
+    except ProcessExecutionError:
+        raise
+    except (OSError, ValueError) as error:
+        return frozenset(), set(), f"prewrite_ignore_observation_unavailable:{error}"
+    return deleted, ignored, ""
 
 
 def _check_path(

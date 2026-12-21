@@ -10,6 +10,7 @@ import pytest
 import ethos.adapters.admission.paths as path_admission
 import ethos.adapters.admission.prewrite as admission_prewrite
 import ethos.adapters.openspec.cli as openspec_cli
+import ethos.adapters.process as process_adapter
 import ethos.adapters.repo.git as git_adapter
 import ethos.adapters.repo.git_attributes as git_attributes
 from ethos.adapters.admission.git_admission import hook_admission_report
@@ -266,6 +267,27 @@ def test_a_denied_placement_admits_only_its_own_removal(
     )
 
     assert (checked[0]["reason"], checked[0]["allowed"]) == (reason, reason == "allowed")
+
+
+@pytest.mark.parametrize("marker", ["rev-parse", "ls-files", "check-ignore"])
+def test_a_signalled_git_while_observing_paths_propagates(
+    worktree: Path, monkeypatch: pytest.MonkeyPatch, marker: str
+) -> None:
+    """A signalled Git is no path observation; its code and verdict propagate."""
+    target = worktree / "new.txt"
+    native = process_adapter.run_command
+
+    def run(root: Path, command: tuple[str, ...], **kwargs: object):
+        if marker in command:
+            return subprocess.CompletedProcess(
+                command, -6, "" if kwargs.get("text", True) else b"", "Assertion failed"
+            )
+        return native(root, command, **kwargs)
+
+    monkeypatch.setattr(process_adapter, "run_command", run)
+    with pytest.raises(git_adapter.GitExecutionError, match="git_process_signaled") as failure:
+        path_admission.check_write_paths(worktree, [target], "work_lane")
+    assert failure.value.outcome.verdict == "unknown"
 
 
 @pytest.mark.parametrize("mismatch", ["runner", "schema"])

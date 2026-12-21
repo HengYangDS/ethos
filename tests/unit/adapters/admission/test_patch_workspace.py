@@ -1,17 +1,22 @@
 """The patch workspace is a repository of its own and reports what Git does with a patch."""
 
 import os
+import subprocess
 import tempfile
 from typing import TYPE_CHECKING
 
 import pytest
 
 import ethos.adapters.admission.patch_workspace as owner
+import ethos.adapters.process as process_adapter
 import ethos.adapters.repo.git_patch as reader
+from ethos.adapters.repo.git import GIT_PROCESS_SIGNALED
+from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git_patch import unified_patch_changes
 from tests.support.closed_directory import NEEDS_A_CLOSED_DIRECTORY
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
+from tests.support.subprocesses import signalling_git
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -57,12 +62,13 @@ _NEW_SUBMODULE = (
     "diff --git a/vendor b/vendor\nnew file mode 160000\n--- /dev/null\n+++ b/vendor\n"
     "@@ -0,0 +1 @@\n+Subproject commit 1111111111111111111111111111111111111111\n"
 )
-# The same link with its mode where Git still reads it, and one mode line without its pair.
+_LINK_MODE_RETURN = _NEW_LINK.replace("new file mode 120000\n", "new file mode 120000\r\n")
+# A mode line outside the extended header: Git builds differ on these, and the host's Git aborts
+# on them. No test hands either patch to a real Git; the simulated apply refuses them.
 _LINK_MODE_LATER = (
     "diff --git a/link b/link\n--- /dev/null\n+++ b/link\nnew file mode 120000\n"
     "@@ -0,0 +1 @@\n+a.txt\n\\ No newline at end of file\n"
 )
-_LINK_MODE_RETURN = _NEW_LINK.replace("new file mode 120000\n", "new file mode 120000\r\n")
 _LONE_LINK_MODE = "diff --git a/a.txt b/a.txt\nnew mode 120000\n"
 # What each patch of regular files leaves at every path that it changes, and its effect there.
 _READ = {
@@ -137,11 +143,8 @@ def test_a_patch_of_regular_files_is_read_wherever_the_workspace_lies(
         (_NEW_LINK, "no regular file"),
         (_NEW_SUBMODULE, "no regular file"),
         (_LINK_MODE_RETURN, "no regular file"),
-        # Git refuses these two when it applies them; a Git that applied one records its mode.
-        (_LINK_MODE_LATER, "application failed|no regular file"),
-        (_LONE_LINK_MODE, "application failed|no regular file"),
     ],
-    ids=["link", "submodule", "mode-with-a-return", "mode-after-the-file-lines", "lone-mode"],
+    ids=["link", "submodule", "mode-with-a-return"],
 )
 def test_a_patch_that_makes_another_kind_of_entry_is_refused(
     tmp_path: Path, patch: str, refusal: str
@@ -152,6 +155,58 @@ def test_a_patch_that_makes_another_kind_of_entry_is_refused(
     assert gap == ""
     with (
         pytest.raises(ValueError, match=refusal),
+        owner.patched_workspace(repo, patch, changes),
+    ):
+        pytest.fail("the workspace was yielded")
+
+
+@pytest.mark.parametrize("status", [1, 128], ids=["exit-1", "exit-128"])
+def test_an_apply_that_git_refuses_is_a_refusal_not_a_signal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    """An exit status keeps its refusal; a signal never satisfies that refusal."""
+    repo = _repository(tmp_path)
+    changes, gap = unified_patch_changes(repo, _EDIT)
+    assert (gap, bool(changes)) == ("", True)
+    native = process_adapter.run_command
+
+    def exited(root: Path, command: tuple[str, ...], **kwargs: object):
+        if "apply" in command:
+            return subprocess.CompletedProcess(command, status, b"", b"error: patch failed")
+        return native(root, command, **kwargs)
+
+    monkeypatch.setattr(process_adapter, "run_command", exited)
+    with (
+        pytest.raises(ValueError, match="postimage application failed"),
+        owner.patched_workspace(repo, _EDIT, changes),
+    ):
+        pytest.fail("the workspace was yielded")
+
+
+@pytest.mark.parametrize(
+    ("patch", "path"),
+    [(_LINK_MODE_LATER, "link"), (_LONE_LINK_MODE, "a.txt")],
+    ids=["mode-after-the-file-lines", "lone-mode"],
+)
+def test_a_mode_line_outside_the_header_is_refused_without_a_real_git_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, patch: str, path: str
+) -> None:
+    """A mode line Git builds differ on never reaches a real Git; a positive exit is the refusal."""
+    repo = _repository(tmp_path)
+    native = process_adapter.run_command
+
+    def simulated(root: Path, command: tuple[str, ...], **kwargs: object):
+        if "apply" in command:
+            if "--numstat" in command:
+                return subprocess.CompletedProcess(command, 0, f"1\t0\t{path}\0".encode(), b"")
+            return subprocess.CompletedProcess(command, 1, b"", b"error: patch failed")
+        return native(root, command, **kwargs)
+
+    monkeypatch.setattr(process_adapter, "run_command", simulated)
+    changes, gap = unified_patch_changes(repo, patch)
+    assert (gap, [change["path"] for change in changes]) == ("", [path])
+    with (
+        pytest.raises(ValueError, match="postimage application failed"),
         owner.patched_workspace(repo, patch, changes),
     ):
         pytest.fail("the workspace was yielded")
@@ -344,3 +399,46 @@ def test_the_workspace_takes_nothing_from_a_git_template(
     with owner.patched_workspace(repo, _EDIT, changes) as (workspace, postimages, _effects):
         assert not (workspace / ".git" / "marker").exists()
     assert postimages == {"a.txt": "new\n"}
+
+
+def test_a_signalled_preimage_check_is_not_a_refused_patch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _repository(tmp_path)
+    monkeypatch.setattr(process_adapter, "run_command", signalling_git("--check"))
+    with pytest.raises(GitExecutionError, match="git_process_signaled") as failure:
+        owner.patch_applies(repo, _EDIT, check_preimage=True)
+    assert failure.value.outcome.verdict == "unknown"
+
+
+@pytest.mark.parametrize("status", [1, 128])
+def test_a_preimage_check_git_exits_nonzero_for_is_still_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    repo = _repository(tmp_path)
+    native = process_adapter.run_command
+
+    def exited(root: Path, command: tuple[str, ...], **kwargs: object):
+        if "--check" in command:
+            return subprocess.CompletedProcess(command, status, b"", b"error: patch failed")
+        return native(root, command, **kwargs)
+
+    monkeypatch.setattr(process_adapter, "run_command", exited)
+    assert owner.patch_applies(repo, _EDIT, check_preimage=True) is False
+
+
+def test_a_signalled_workspace_apply_is_no_patch_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _repository(tmp_path)
+    changes, gap = unified_patch_changes(repo, _EDIT)
+    assert (gap, bool(changes)) == ("", True)
+    monkeypatch.setattr(process_adapter, "run_command", signalling_git("--index"))
+    with (
+        pytest.raises(GitExecutionError, match="git_process_signaled") as failure,
+        owner.patched_workspace(repo, _EDIT, changes),
+    ):
+        pytest.fail("the workspace was yielded")
+    assert failure.value.code == GIT_PROCESS_SIGNALED
+    assert failure.value.outcome.verdict == "unknown"
+    assert "apply" in failure.value.command

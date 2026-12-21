@@ -5,3 +5,32 @@ material_paths = ["**"]
 
 [proof]
 gate_registry = "system/repository-gates.toml"
+
+[screen]
+modules = [
+  "src/ethos/adapters/gates/host_admission.py",
+  "src/ethos/adapters/gates/javascript/analysis.mjs",
+  "src/ethos/adapters/gates/javascript/selection.mjs",
+  "src/ethos/adapters/gates/prettier-ignored.mjs",
+  "src/ethos/adapters/gates/provenance/archive.mjs",
+  "src/ethos/adapters/openspec/configuration.mjs",
+  "src/ethos/adapters/openspec/relocation.mjs",
+  "src/ethos/adapters/repo/hook/protocol.py",
+  "src/ethos/adapters/repo/runtime/materialization/native_supply.py",
+  "src/ethos/application/proof/operation.py",
+  "src/ethos/cli.py",
+  "src/ethos/domain/quality/nox.py",
+  "src/ethos/surface/cli/output.py",
+  "src/ethos/surface/cli/reference.py",
+  "tools/ci/architecture_projection.py",
+  "tools/ci/ci_projection.py",
+  "tools/ci/ci_templates.py",
+  "tools/ci/delivery/acceptance/mcp.py",
+  "tools/ci/delivery/release_assets.py",
+  "tools/ci/dependency_audit.py",
+  "tools/ci/format_selection.py",
+  "tools/ci/hosted_observation.py",
+  "tools/ci/hosted_verification.py",
+  "tools/ci/toolchain/fixture_supply.py",
+  "tools/ci/toolchain/native.py",
+]

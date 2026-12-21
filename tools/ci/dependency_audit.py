@@ -259,7 +259,7 @@ def run(session: Session, *, root: Path = ROOT, scope: str = "production-release
             "required_gaps": [gap],
             "decision": {"scope": scope, "verdict": "unknown", "reason": gap},
         }
-        print(json.dumps(refusal, sort_keys=True), flush=True)
+        print(json.dumps(refusal, indent=2, sort_keys=True), flush=True)
         session.error(gap + ": " + str(evidence))
 
 
@@ -345,6 +345,6 @@ def _run(session: Session, *, root: Path = ROOT, scope: str = "production-releas
         payload.update(verdict="unknown", state="unavailable", required_gaps=[str(error)])
         payload["decision"] = {"scope": scope, "verdict": "unknown", "reason": "audit_unavailable"}
     _write(summary, payload)
-    print(json.dumps(payload, sort_keys=True), flush=True)
+    print(json.dumps(payload, indent=2, sort_keys=True), flush=True)
     if payload["decision"]["verdict"] != "pass":
         session.error("Dependency audit did not pass; inspect " + str(summary))

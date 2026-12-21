@@ -5,8 +5,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.process as process_adapter
 import ethos.adapters.repo.git_attributes as git_attributes
 from ethos.adapters.repo.git import GIT_EXECUTABLE_UNAVAILABLE
+from ethos.adapters.repo.git import GIT_PROCESS_SIGNALED
 from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git_attributes import binary_content_paths
 from ethos.adapters.repo.git_attributes import bound_documents
@@ -357,4 +359,20 @@ def test_bound_documents_keeps_an_unanswerable_git_raised(
     with pytest.raises(GitExecutionError) as failure:
         bound_documents(tmp_path)
     assert failure.value.code == GIT_EXECUTABLE_UNAVAILABLE
-    assert failure.value.code == GIT_EXECUTABLE_UNAVAILABLE
+
+
+def test_a_signalled_git_keeps_the_signal_raised_for_the_top_and_documents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Git ended by a signal is no answer about the top level or the tracked documents."""
+    monkeypatch.setattr(
+        process_adapter,
+        "run_command",
+        lambda _root, command, **_kwargs: subprocess.CompletedProcess(
+            command, -6, "", "Assertion failed"
+        ),
+    )
+    for asked in (is_repository_top, bound_documents):
+        with pytest.raises(GitExecutionError) as failure:
+            asked(tmp_path)
+        assert failure.value.code == GIT_PROCESS_SIGNALED

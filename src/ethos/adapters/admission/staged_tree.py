@@ -5,6 +5,7 @@ from typing import cast
 
 from ethos.adapters.openspec.projection import openspec_tree_projection
 from ethos.adapters.openspec.projection import report_carriers
+from ethos.adapters.process import ProcessExecutionError
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.contracts.verdict import report_verdict
 
@@ -37,8 +38,9 @@ def staged_tree_scope(
     the obligation reports, an answer that does not pass yields to the working files' answer,
     which then carries the staged tree's gaps as reported, and a staged tree that cannot be
     observed, or whose evaluation fails, is reported as `openspec_tree_projection_missing` with
-    the fault's type, and the working files answer. Once the obligation is armed the staged tree
-    alone decides, and a tree that cannot be observed is refused.
+    the fault's type, and the working files answer. A process failure, a signalled Git included,
+    propagates with its own code and verdict. Once the obligation is armed the staged tree alone
+    decides, and a tree that cannot be observed is refused.
     """
     if working_files or not tree:
         return evaluate(None)
@@ -51,6 +53,9 @@ def staged_tree_scope(
             scope, official, invalid = _named_by_tree(evaluate(files), files, root)
         official["observed_tree"] = tree
         passed = report_verdict(scope) == "pass"
+    except ProcessExecutionError:
+        # A signalled Git is no answer about the staged tree; propagate its own code and verdict.
+        raise
     except Exception as error:
         # While the obligation reports, no fault of the staged evaluation may change the verdict.
         gap = f"{_UNOBSERVED}:{type(error).__name__}"

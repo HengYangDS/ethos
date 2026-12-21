@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import NoReturn
 
+import ethos.adapters.process as process_adapter
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
@@ -29,6 +30,23 @@ def completed(
 def refusing_git(*_args, **_options) -> NoReturn:
     """Raise what Git raises when it refuses a read, as both bound readers see it."""
     raise subprocess.CalledProcessError(128, ("git",), b"", b"fatal: refused")
+
+
+def signalling_git(marker: str) -> Callable[..., Any]:
+    """End the Git call whose argv holds `marker` by SIGABRT; every other call runs natively."""
+    native = process_adapter.run_command
+
+    def run(root: Path, command: tuple[str, ...], **kwargs: Any):
+        if marker in command:
+            completed = subprocess.CompletedProcess(
+                command, -6, "" if kwargs.get("text", True) else b"", "Assertion failed"
+            )
+            if kwargs.get("check"):
+                completed.check_returncode()
+            return completed
+        return native(root, command, **kwargs)
+
+    return run
 
 
 def interrupt_main(signum: int) -> None:

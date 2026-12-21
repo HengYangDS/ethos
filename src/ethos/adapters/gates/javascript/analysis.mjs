@@ -36,7 +36,7 @@ for (const { path, source, sourceType, environments } of entries) {
     );
   reports.push(...(await engines.get(engine).lintText(source, { filePath: path })));
 }
-process.stdout.write(JSON.stringify(reports) + "\n");
+process.stdout.write(JSON.stringify(reports, null, 2) + "\n");
 process.exitCode = reports.some(({ errorCount, warningCount }) => errorCount || warningCount)
   ? 1
   : 0;

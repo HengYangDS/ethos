@@ -4,6 +4,7 @@ import dataclasses
 import shlex
 from typing import TYPE_CHECKING
 
+import ethos.adapters.process as process_adapter
 from ethos.adapters.admission.patch_workspace import EFFECTS
 from ethos.adapters.admission.patch_workspace import patch_applies
 from ethos.adapters.admission.patch_workspace import patched_workspace
@@ -104,6 +105,9 @@ def patch_admission(
             # The paths of a patch are the ones that Git changed, a move's source among them.
             patch_paths = sorted(effects)
             reason = gaps[0] if gaps else ""
+        except process_adapter.ProcessExecutionError:
+            # A Git failure carries its own code and verdict; a signal is no patch refusal.
+            raise
         except OSError, UnicodeError, ValueError:
             reason = "prewrite_patch_postimage_failed"
         else:
@@ -160,18 +164,7 @@ def profile_repair_scope(
     elif report.get("effects") != {path: "modify"} or not candidate_id:
         reason = "profile_repair_valid_postimage_required"
     else:
-        try:
-            prior_id = historical_repository_identity(
-                root, tree_ref=str(report.get("baseline_head") or "")
-            )
-        except OSError, ValueError:
-            reason = "profile_repair_identity_unavailable"
-        else:
-            reason = (
-                ""
-                if prior_id == f"repository:{candidate_id}"
-                else "profile_repair_identity_changed"
-            )
+        reason = _profile_repair_identity(root, report, candidate_id)
     action = (
         f"ethos lane status --root {shlex.quote(root.as_posix())} --json"
         if role != ROLE_WORK_LANE
@@ -187,6 +180,20 @@ def profile_repair_scope(
         "required_gaps": [INVALID_PROFILE_ERROR, reason] if reason else [],
         "next_action": action if reason else "",
     }
+
+
+def _profile_repair_identity(root: Path, report: dict[str, object], candidate_id: object) -> str:
+    """Name why the committed identity differs from the candidate, or empty when it matches."""
+    try:
+        prior_id = historical_repository_identity(
+            root, tree_ref=str(report.get("baseline_head") or "")
+        )
+    except process_adapter.ProcessExecutionError:
+        # A signalled Git is no identity answer; propagate its own code and verdict.
+        raise
+    except OSError, ValueError:
+        return "profile_repair_identity_unavailable"
+    return "" if prior_id == f"repository:{candidate_id}" else "profile_repair_identity_changed"
 
 
 def patch_repair_action(root: Path, requested: tuple[str, ...], report: dict[str, object]) -> str:
@@ -320,6 +327,8 @@ def staged_artifact_admission(
         profile_gap, _, _ = profile_postimage(root, postimages)
         if profile_gap:
             gaps.insert(0, profile_gap)
+    except process_adapter.ProcessExecutionError:
+        raise
     except (OSError, ValueError, UnicodeError) as exc:
         return {
             "verdict": "block"

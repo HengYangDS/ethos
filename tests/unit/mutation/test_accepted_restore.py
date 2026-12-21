@@ -210,6 +210,20 @@ def test_restore_reports_an_unreadable_state_without_its_path(tmp_path):
     assert refused["error"] == {"cause": "accepted_restore_unreadable:EISDIR"}
 
 
+def test_restore_of_a_missing_root_reports_the_spawn_failure(tmp_path):
+    missing = tmp_path / "missing"
+
+    refused = restore_accepted(root=missing, expect_head="0" * 40)
+
+    assert refused["verdict"] == "block"
+    assert refused["state"] == "blocked"
+    assert refused["head"] == ""
+    assert refused["previous_head"] == "0" * 40
+    assert refused["required_gaps"] == ["git_process_spawn_failed"]
+    assert isinstance(refused["error"], dict)
+    assert refused["error"]["code"] == "git_process_spawn_failed"
+
+
 def test_restore_recovers_a_ref_moved_before_its_effect_record_was_saved(tmp_path):
     accepted, good, bad = restore_fixture(tmp_path)
     coordinates = restore_accepted(root=accepted, expect_head=bad)["coordinates"]

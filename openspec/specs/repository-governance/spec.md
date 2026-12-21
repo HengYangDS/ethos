@@ -7882,6 +7882,7 @@ for it.
 
 - **WHEN** Git exits with status 1 for a patch whose preimage does not match
 - **THEN** patch admission reports `prewrite_patch_preimage_mismatch` as before
+
 ### Requirement: A recorded accepted restore admits one non-fast-forward return
 
 The reference-transaction hook SHALL admit a non-fast-forward move of an accepted ref whose ref

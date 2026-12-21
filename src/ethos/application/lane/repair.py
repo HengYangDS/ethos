@@ -174,25 +174,15 @@ def restore_lane_accepted(root: Path, request: RestoreAcceptedRequest) -> EthosR
             apply=request.apply,
             authorized=request.authorize,
         )
-    except OSError as error:
-        # The message names a path, and no repository's path leaves the result: the name stays.
-        report = _restore_request_blocked(
-            [os_error_gap("accepted_restore_request_unreadable", error)]
-        )
     except (ValueError, TypeError) as error:
-        report = _restore_request_blocked(list(refused_gaps(error)))
+        report = {
+            "verdict": "block",
+            "state": "blocked",
+            "required_gaps": list(refused_gaps(error)),
+            "next_action": "",
+            "boundary": "accepted-restore-request",
+        }
     return lane_result("lane restore-accepted", report)
-
-
-def _restore_request_blocked(gaps: list[str]) -> dict[str, object]:
-    """Return the blocked result of a restore request that could not be read."""
-    return {
-        "verdict": "block",
-        "state": "blocked",
-        "required_gaps": gaps,
-        "next_action": "",
-        "boundary": "accepted-restore-request",
-    }
 
 
 def count_lane_identity(root: Path, _request: RepairSignatureRequest) -> EthosResult:

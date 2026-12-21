@@ -14,10 +14,6 @@ from tests.support.runtime_scenarios import git_process
 if TYPE_CHECKING:
     from pathlib import Path
 
-_FORMAT_POLICY = ".config/checks/ruff/ruff.toml"
-_SECRET_POLICY = ".config/checks/gitleaks/gitleaks.toml"
-_SECRET_IGNORE = ".config/checks/gitleaks/gitleaksignore"
-
 
 def _commit_fixture(repo: Path, message: str) -> None:
     """Record fixture history without signing, hooks or ambient identity."""

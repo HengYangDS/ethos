@@ -144,7 +144,4 @@ PACKAGE_METADATA_FILES = (
     "package.json",
     "pyproject.toml",
 )
-DISTRIBUTION_MANIFEST_FILES = (
-    "package.json",
-    "pyproject.toml",
-)
+DISTRIBUTION_MANIFEST_FILES = PACKAGE_METADATA_FILES

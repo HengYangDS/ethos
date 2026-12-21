@@ -20,6 +20,7 @@ from typing import NamedTuple
 
 import yaml
 
+from ethos.contracts.digest import is_sha256_hex
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.gates import GateRegistryDeclaration
 from ethos.contracts.paradigm.declaration import PLAIN_WORD
@@ -54,7 +55,6 @@ _RECORD_FIELDS = (
     "platforms",
     "evidence",
 )
-_DIGEST = re.compile(r"[0-9a-f]{64}")
 # A word that redirects a command's input or output, and the target it holds; one that holds none
 # takes the next word as its target. The shell passes the words after it on as arguments. `&>` is
 # none: bash reads it as a redirection of both streams, sh as running the command in the background.
@@ -451,8 +451,7 @@ def _retained_step(retention: StepRetention, index: int, entry: object) -> _Reta
         and _distinct_names(platforms)
         and set(platforms) <= {*retention.platforms, *retention.leaving_platforms}
         and entry["class"] in retention.classes
-        and isinstance(entry["sha256"], str)
-        and _DIGEST.fullmatch(entry["sha256"])
+        and is_sha256_hex(entry["sha256"])
     ):
         return None
     return _RetainedStep(index, entry["file"], tuple(jobs), entry["sha256"])

@@ -38,6 +38,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   compact on standard output and in its receipt file; the paradigm scan misses that print because
   its `compact_json` form reads only `json.dumps(` inside the write call, and the paradigm report
   reads no screen gap at the release head. No verdict changes.
+- 0.2.0-beta.18 upgrades from 0.2.0-beta.17, 0.2.0-beta.16, 0.2.0-beta.15 and 0.2.0-beta.14. The
+  command `ethos lane upgrade-from` reads 17 subjects on the releasing host at `1b51acfb3`: 1 pins
+  0.2.0-beta.17, 2 pin 0.2.0-beta.16, 11 pin 0.2.0-beta.15, 2 pin 0.2.0-beta.14 and 1 pins
+  0.2.0-beta.12, whose record names an unsupported release; no consumer record went unread. The
+  release binding records the four it upgrades from under `[release.upgrade_from]` as
+  `attested-main`.
 
 ### Fixed
 

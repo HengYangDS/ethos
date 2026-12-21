@@ -16,6 +16,7 @@ relations:
     - DR-0046
     - DR-0048
     - DR-0049
+    - DR-0051
 ---
 
 # DR-0029: The Release Candidate Gate Gains the Law, and Its Dates Become Earliest Dates
@@ -71,7 +72,9 @@ For this record's subject: `批准，11-19 截止前给我看全文`. For the la
   new `source_format_drift` gap on an active Change's Markdown and the gate gaps derived from it.
   One gap was waived for 0.2.0-beta.17 alone: [DR-0049](dr-0049-copies-run-waiver-di-effect.md)
   waives di-effect's new `source_generated_bytes_mismatch` gap on `.github/workflows/ci.yml` and
-  the gate gaps derived from it.
+  the gate gaps derived from it. One gap was waived for 0.2.0-beta.18 alone:
+  [DR-0051](dr-0051-copies-run-waiver-di-effect-beta-18.md) waives the same gap, still unwaived
+  by any repair on di-effect's dev.
 - **The law freeze.** From beta.11's tag to 0.2.0, a narrowing or a ruled defect fix passes. A new
   rule, or a supply move that adds a gap, does not. (Added to by
   [DR-0035](dr-0035-release-candidate-gate-scope.md).) The gate's pin rows are the named exceptions,

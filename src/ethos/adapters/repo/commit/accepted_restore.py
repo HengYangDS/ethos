@@ -97,8 +97,8 @@ def restore_coordinates(root: Path, old: str, actor: str) -> dict[str, object]:
 
 def applied_restore(
     root: Path, head: str, actor: str
-) -> tuple[dict[str, object], TransitionPlan, Attestation] | None:
-    """Return a validated restore whose move is done but a bound worktree still awaits sync."""
+) -> tuple[dict[str, object], TransitionPlan, Attestation | None] | None:
+    """Return a validated restore whose move is done, and its effect record once one is saved."""
     _, attestations = read_attestation_set(root)
     records = sorted(
         (item for item in attestations if item.predicate == RESTORE),
@@ -113,6 +113,8 @@ def applied_restore(
         if ref_head(root, str(coordinates["accepted_ref"])) != head:
             continue
         effects = _plan_effects(attestations, plan)
+        if not effects:
+            return coordinates, plan, None
         if _worktrees_pending(root, coordinates, head) and len(effects) == 1:
             return coordinates, plan, effects[0]
     return None

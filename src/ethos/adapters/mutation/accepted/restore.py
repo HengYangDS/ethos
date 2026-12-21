@@ -98,8 +98,10 @@ def restore_accepted(
             require(current_tracked_head(root) == expect_head, "accepted_restore_head_mismatch")
             resumed = applied_restore(root, expect_head, actor)
             if resumed is not None:
-                coordinates, _plan, effect_result = resumed
+                coordinates, plan, effect_result = resumed
                 moved = True
+                if effect_result is None:
+                    effect_result = execute_git_effect(root, plan, issuer=actor)
             else:
                 coordinates = restore_coordinates(root, expect_head, actor)
                 validate_restore_coordinates(root, coordinates, actor)

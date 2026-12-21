@@ -12,21 +12,56 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0-beta.18] - 2026-12-26
+
+### Added
+
+- The paradigm reports two documentation obligations that change no verdict: `screen-output` names a
+  source file that writes to standard output outside the `[screen] modules` declared in
+  `.ethos/profile.toml`, or prints a compact JSON document on standard output even inside one, and
+  `structured-logging` names a file that writes to standard error outside them. Each gap reads
+  `repository_paradigm_screen_output:<path>` or `repository_paradigm_structured_logging:<path>`. The
+  profile accepts a new optional `[screen]` section (`modules`: tracked paths or directory roots
+  ending in `/`). The product design contract gains the `## Screen Surface` standard and requires
+  its anchor `screen-surface` in the design owner document of a governed repository; a document
+  without it reports `design_canonical_owner_anchor_missing:screen-surface`. The Python, Go,
+  JavaScript, JSX, TypeScript, TSX and Rust language rows declare the `screen_stdout`,
+  `screen_stderr` and `compact_json` forms the scan reads, and the `ethos-repository-work` skill
+  names both obligations.
+
 ### Changed
 
-- ETHOS declares `[screen] modules` in `.ethos/profile.toml` for the 25 tracked files that
-  write screen output or structured log lines, and the JSON documents those tools print on
-  standard output are indented by two spaces. No verdict changes.
+- ETHOS declares `[screen] modules` in `.ethos/profile.toml` for the 25 tracked files that write
+  screen output or structured log lines, and the JSON documents those tools print on standard
+  output are indented by two spaces: 12 print sites in three `tools/ci` scripts and six Node gate
+  helpers. `tools/ci/hosted_verification.py`, one of the declared modules, still prints its report
+  compact on standard output and in its receipt file; the paradigm scan misses that print because
+  its `compact_json` form reads only `json.dumps(` inside the write call, and the paradigm report
+  reads no screen gap at the release head. No verdict changes.
 
 ### Fixed
 
-- The input key of a gate whose provider states its inputs also covers which committed paths exist
-  and of what kind: removing a file that a shipped page links to, or a package's only data file,
-  no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
-  by the whole tree keeps its key.
-- A Git process ended by a signal now reports `git_process_signaled` with verdict unknown,
-  checked or not; patch admission and index prewrite let that error through instead of
-  reading it as a refused patch, and leave the index and HEAD unchanged.
+- The input key of a gate whose provider states its inputs now keys the mode and name of every
+  committed path, and a symbolic link with its blob, for the eight stated providers in
+  `gate-inputs.toml` (`configuration`, `docs-registry`, `markdown-lint`, `module-layout`,
+  `openspec`, `prose`, `schemas` and `skill-portfolio`). Removing a file that a shipped page links
+  to, or a package's only data file, changing a file's mode or retargeting a link now moves the
+  key; a gate keyed by the whole tree keeps its key. A result recorded under the old key is not
+  compared with the new one, so the first comparison of each stated gate after the upgrade reads
+  `none` until a result with the new key is recorded. No verdict changes.
+- A Git process ended by a signal now reports `git_process_signaled` with verdict unknown, checked
+  or not. The check reads a negative return code, so it does not fire on Windows, where a return
+  code is unsigned; `git_attributes._marks` still reads any Git error as no marks. Seven admission
+  handlers let the error through instead of reading it as a refused patch, and leave the index and
+  HEAD unchanged: `patch_admission.patch_admission`, `_profile_repair_identity`,
+  `staged_artifact_admission`, `index_prewrite.index_patch_prewrite`,
+  `staged_tree.staged_tree_scope`, `paths.check_write_paths` (through `_projection_outputs` and
+  `_tracked_and_ignored`) and `current/resolution._resolve_without_workspace_intent`. A signalled
+  `ls-remote` probe raises the error instead of reporting `ls_remote_failed` with a negative exit
+  code; so do `is_repository_top` and `bound_documents` instead of returning False or an empty
+  result. `remote_availability` and `remote_availability_not_probed` move from
+  `ethos.adapters.repo.git` to the new module `ethos.adapters.repo.git_remote`. The gap code
+  `git_process_signaled` is registered under owner `adapters.repo`.
 
 ## [0.2.0-beta.17] - 2026-12-20
 

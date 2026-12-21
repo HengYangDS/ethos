@@ -12,7 +12,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
-## [0.2.0-beta.18] - 2026-12-26
+## [0.2.0-beta.18] - 2026-12-21
 
 ### Added
 

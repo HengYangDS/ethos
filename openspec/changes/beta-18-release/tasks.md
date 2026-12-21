@@ -3,10 +3,11 @@
 ## 1. Release entry
 
 - [x] 1.1 Move `VERSION` to `0.2.0-beta.18` and turn `[Unreleased]` into the `0.2.0-beta.18`
-      entry, dated 2026-12-26. Done when `VERSION` reads `0.2.0-beta.18` and
+      entry, dated the tag's day. Done when `VERSION` reads `0.2.0-beta.18` and
       `changelog_errors(target="0.2.0-beta.18")` returns `()`. Read at `157223ce0`: `VERSION` is
       `0.2.0-beta.18`, the entry is dated 2026-12-26 and `changelog_errors(target="0.2.0-beta.18")`
-      returned `()`; committed at `a8a2965ae`.
+      returned `()`; committed at `a8a2965ae`. The entry date moved to 2026-12-21, the tag's day,
+      in the commit that follows (design decision 3).
 - [x] 1.2 State every change the census found missing and answer every flagged line (census of
       2026-12-21, `build/runtime/work/beta-18/census-unreleased-20261221.md`, row M1 and flags
       F1-F3). Done when M1 has its lines in the entry, each flag is answered by an edit recorded in
@@ -50,8 +51,9 @@
 - Both release-head qualifications, the conf of the tag with `PREV=v0.2.0-beta.17,v0.2.0-beta.16`,
   and the release-day job; if a landing follows the release head before the tag, the entry is read
   against the diff from the release head to the tag's head.
-- The tag day is 2026-12-26 (DR-0048; D-190 and D-192); the GitHub release protected-environment
-  approval stays the owner's own click (D-2).
+- The tag day is 2026-12-21, the day the acceptance chain completes (owner words 2026-12-21
+  10:10:43 「为什么保持原日期？越快越好啊」, which moved DR-0048's 12-26 day for this release; D-190
+  and D-192); the GitHub release protected-environment approval stays the owner's own click (D-2).
 - If the tag does not fall on the day the entry is dated, move the entry's date to the tag's day
   and say in `design.md` why it moved; a date is written for the day the tag is made, not the day
   the Change was prepared.

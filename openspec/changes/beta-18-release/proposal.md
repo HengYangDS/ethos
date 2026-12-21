@@ -2,19 +2,20 @@
 
 ## Why
 
-The frozen beta of 2026-12-26 is `0.2.0-beta.18`: when the owner cut `0.2.0-beta.17` early on
-2026-12-19 (owner-words D-185), the frozen beta took the next name on its unchanged day and freeze
-rule (DR-0029, DR-0048). `dev` still carries the version of 0.2.0-beta.17, and an accepted
-requirement binds a release tag to the `VERSION` of its tree, so the release needs its own Change
-before it can be tagged. The owner named this session the release lead on 2026-12-21 (D-190) and
-asked it to start now rather than wait (D-192, 08:10:17 「为什么要等，现在就可以做」). The release
-is cut from accepted dev `2dca279f2`, where the four Changes archived since `v0.2.0-beta.17` have
-landed, and states every other change dev holds since the previous tag, as design decision 1 says.
+When the owner cut `0.2.0-beta.17` early on 2026-12-19 (owner-words D-185), the frozen beta took
+the next name, `0.2.0-beta.18`, on DR-0048's day of 2026-12-26 and freeze rule (DR-0029). `dev`
+still carries the version of 0.2.0-beta.17, and an accepted requirement binds a release tag to the
+`VERSION` of its tree, so the release needs its own Change before it can be tagged. The owner named
+this session the release lead on 2026-12-21 (D-190), asked it to start now rather than wait
+(D-192, 08:10:17 「为什么要等，现在就可以做」), and then moved the tag day to the day the chain is
+accepted (10:10:43 「为什么保持原日期？越快越好啊」). The release is cut from accepted dev
+`2dca279f2`, where the four Changes archived since `v0.2.0-beta.17` have landed, and states every
+other change dev holds since the previous tag, as design decision 1 says.
 
 ## What Changes
 
 - `VERSION` moves to `0.2.0-beta.18`.
-- `[Unreleased]` becomes the `0.2.0-beta.18` entry, dated 2026-12-26, completed from the census of
+- `[Unreleased]` becomes the `0.2.0-beta.18` entry, dated 2026-12-21, completed from the census of
   the Changes archived since the previous tag (`v0.2.0-beta.17`, four Changes over 39 commits, 37
   non-merge) and of the shipped policy and configuration files: every observable change gets its
   line, and every flagged line is corrected or removed with the reason in this Change.
@@ -22,8 +23,8 @@ landed, and states every other change dev holds since the previous tag, as desig
   after the commit that moves `VERSION`.
 - Under `defects/`, each entry whose repair ships in this release is deleted and named in the
   CHANGELOG entry; the entries still open keep their `since`.
-- No due file moves: `0.2.0-beta.18` is the frozen beta, and `due/beta-18-release.md` already
-  carries its header, step list and exit.
+- `due/beta-18-release.md` keeps its header, step list and exit, with the tag day moved to
+  2026-12-21 (owner words of 10:10:43; design decision 3).
 
 ## Capabilities
 

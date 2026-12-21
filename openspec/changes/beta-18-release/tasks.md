@@ -31,8 +31,12 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
+- [x] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
       has not seen the lane covers every changed path and each of its comments has a verdict.
+      Reviewed by agent `a185a218ed6737aa3`, which had not seen the lane: pass with notes, no
+      must-fix, over `git diff 2dca279f2 bb0a8cf1f`; seven comments, each answered in design.md
+      "Review findings (2026-12-21)" and in `d193f2d76`; the reviewer verified `d193f2d76`: pass,
+      no must-fix.
 - [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
       reads a changed path. Done when none reports a finding on the committed head.
 - [ ] 2.3 Pass readiness at the lane head. Done when `ethos prove --readiness --execute` passes

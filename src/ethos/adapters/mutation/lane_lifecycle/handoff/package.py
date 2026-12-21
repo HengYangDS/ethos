@@ -23,6 +23,7 @@ from ethos.adapters.store.state.lease.lifecycle.transitions import expected_curr
 from ethos.adapters.store.state.schema import state_database
 from ethos.adapters.store.state.schema import state_transaction
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.digest import file_sha256
 from ethos.contracts.outcome import require
 from ethos.repository.policy.schema import validate_schema_instance
 
@@ -284,7 +285,7 @@ def _content_id(prefix: str, payload: dict[str, object]) -> str:
 def _artifact(path: Path, package_dir: Path, kind: str) -> dict[str, str]:
     return {
         "path": path.relative_to(package_dir).as_posix(),
-        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "sha256": file_sha256(path),
         "kind": kind,
     }
 

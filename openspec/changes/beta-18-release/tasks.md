@@ -7,7 +7,8 @@
       `changelog_errors(target="0.2.0-beta.18")` returns `()`. Read at `157223ce0`: `VERSION` is
       `0.2.0-beta.18`, the entry is dated 2026-12-26 and `changelog_errors(target="0.2.0-beta.18")`
       returned `()`; committed at `a8a2965ae`. The entry date moved to 2026-12-21, the tag's day,
-      in the commit that follows (design decision 3).
+      at `b533f183d`; read there: `VERSION` is `0.2.0-beta.18`, the entry is dated 2026-12-21 and
+      `changelog_errors(target="0.2.0-beta.18")` returned `()`.
 - [x] 1.2 State every change the census found missing and answer every flagged line (census of
       2026-12-21, `build/runtime/work/beta-18/census-unreleased-20261221.md`, row M1 and flags
       F1-F3). Done when M1 has its lines in the entry, each flag is answered by an edit recorded in

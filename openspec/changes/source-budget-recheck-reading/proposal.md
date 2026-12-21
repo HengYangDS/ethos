@@ -30,8 +30,10 @@ cleanup line DR-0047 left open, now that the T-22 cleanup landed as `1d9326c15`.
   `VERSION` that cannot be read adds `source_budget_recheck_version_unreadable`. The verdict,
   `required_gaps`, `terminal` and the gate runner's reading stay unchanged: the gate runner does
   not read `advisory_gaps`.
-- `docs/decisions/dr-0047-product-budget-step-95.md`: close the cleanup line with the T-22 result
-  and record that the revisit point is now read by the source-budget report.
+- `docs/decisions/dr-0050-budget-recheck-read-by-the-report.md`: a new record that updates DR-0047,
+  closes the cleanup line with the `redundancy-cleanup` result and records that the revisit point
+  is read by the source-budget report. DR-0047 gains `updated_by: DR-0050` and its two update
+  marks, and `docs/decisions/README.md` gains DR-0050's row.
 - `openspec/specs/quality` delta: one added requirement for the recheck advisory.
 
 ## Capabilities
@@ -51,8 +53,9 @@ the recheck point and the reviewed version and that the report lists due recheck
 - `.config/checks/format-selection/policy.toml`,
   `src/ethos/repository/policy/quality/source_budget.py`,
   `src/ethos/domain/source_budget/measurement.py`,
-  `docs/decisions/dr-0047-product-budget-step-95.md`, the quality spec delta, the source-budget
-  tests and this Change.
+  `docs/decisions/dr-0050-budget-recheck-read-by-the-report.md`,
+  `docs/decisions/dr-0047-product-budget-step-95.md`, `docs/decisions/README.md`, the quality spec
+  delta, the source-budget tests and this Change.
 - No gate, refusal, verdict or limit changes. The recheck advisory appears in the source-budget
   gate report and in `source_budget_report`; nothing yet reads `advisory_gaps` as a failure.
 - Out of scope: `RetirementOperation.tree` (item 9), which changes the persisted schema and waits

@@ -75,6 +75,86 @@ def test_a_malformed_tokens_per_line_ratio_fails_closed(
     assert report["required_gaps"] == ["source_budget_policy_invalid:shape"]
 
 
+def _declare_recheck(selection: Path, declaration: str) -> None:
+    text = selection.read_text(encoding="utf-8")
+    selection.write_text(
+        text.replace("line_width = 100\n", f"line_width = 100\n{declaration}\n"), encoding="utf-8"
+    )
+
+
+def test_a_reached_recheck_point_is_an_advisory_without_changing_the_verdict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reaching the recheck point lists the due review; an exceeding ledger still blocks."""
+    selection, source = budget_repository(tmp_path)
+    source.write_text("FIRST = 1\nSECOND = 2\nTHIRD = 3\nFOURTH = 4\n", encoding="utf-8")
+    (tmp_path / "VERSION").write_text("0.2.0-beta.17\n", encoding="utf-8")
+    _declare_recheck(
+        selection,
+        'recheck = { python_product = 3 }\nreviewed_version = "0.2.0-beta.17"',
+    )
+
+    passing = measure_budget(monkeypatch, tmp_path)
+
+    assert passing["advisory_gaps"] == ["source_budget_recheck_due:python_product:4>=3"]
+    assert passing["verdict"] == "pass"
+    assert passing["required_gaps"] == []
+
+    selection.write_text(
+        selection.read_text(encoding="utf-8").replace(
+            "python_product = 1000", "python_product = 3"
+        ),
+        encoding="utf-8",
+    )
+    blocked = source_budget.source_budget_report(tmp_path)
+    assert blocked["advisory_gaps"] == ["source_budget_recheck_due:python_product:4>=3"]
+    assert blocked["required_gaps"] == ["source_budget_terminal_exceeded:python_product:4>3"]
+
+
+def test_only_a_due_recheck_point_and_version_add_advisories(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unreached point and the reviewed version add nothing; a new version asks for review."""
+    selection, source = budget_repository(tmp_path)
+    source.write_text("FIRST = 1\nSECOND = 2\nTHIRD = 3\n", encoding="utf-8")
+    _declare_recheck(
+        selection,
+        'recheck = { python_product = 4 }\nreviewed_version = "0.2.0-beta.17"',
+    )
+    version = tmp_path / "VERSION"
+    version.write_text("0.2.0-beta.17\n", encoding="utf-8")
+
+    assert measure_budget(monkeypatch, tmp_path)["advisory_gaps"] == []
+
+    version.write_text("0.2.0-beta.18\n", encoding="utf-8")
+    changed = source_budget.source_budget_report(tmp_path)
+    assert changed["advisory_gaps"] == [
+        "source_budget_recheck_due:version:0.2.0-beta.18!=0.2.0-beta.17"
+    ]
+    assert changed["verdict"] == "pass"
+    assert changed["required_gaps"] == []
+
+
+@pytest.mark.parametrize("content", [None, "0.2.0beta18\n"])
+def test_an_unreadable_product_version_is_an_advisory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, content: str | None
+) -> None:
+    """A missing or non-canonical VERSION does not fail the report; it names the unread version."""
+    selection, _ = budget_repository(tmp_path)
+    _declare_recheck(
+        selection,
+        'recheck = { python_product = 500 }\nreviewed_version = "0.2.0-beta.17"',
+    )
+    if content is not None:
+        (tmp_path / "VERSION").write_text(content, encoding="utf-8")
+
+    report = measure_budget(monkeypatch, tmp_path)
+
+    assert report["advisory_gaps"] == ["source_budget_recheck_version_unreadable"]
+    assert report["verdict"] == "pass"
+    assert report["required_gaps"] == []
+
+
 def test_product_policy_counts_markdown_in_global_budget() -> None:
     root = Path(__file__).resolve().parents[4]
     report = source_budget.source_budget_report(root)

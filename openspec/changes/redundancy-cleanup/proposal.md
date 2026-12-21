@@ -3,11 +3,12 @@
 ## Why
 
 T-22 (owner words of 2026-11-26 23:42) and DR-0047 leave the product-wide redundancy cleanup owed:
-the product ceiling moved to 95,000 line-equivalents with 「清理仍欠」 recorded against it. Two
-read-only measurements at dev `2dca279f2` name the removals: the mechanical scans of 2026-12-20
-(duplicate bodies, unreferenced definitions, repeated literals) and the 2026-12-21 OCR rerun of
-the 170 files the 2026-12-17 review left unreviewed. This Change lands every verified removal that
-changes no record, refusal or verdict, so the cleanup debt is closed against a measured result.
+the product ceiling moved to 95,000 line-equivalents with 「清理仍欠」 recorded against it.
+Two read-only measurements at dev `2dca279f2` name the removals: the mechanical scans of
+2026-12-20 (duplicate bodies, unreferenced definitions, repeated literals) and the 2026-12-21
+OCR rerun of the 170 files the 2026-12-17 review left unreviewed. This Change lands every
+verified removal that changes no record, refusal or verdict, so the cleanup debt is closed
+against a measured result.
 
 ## What Changes
 
@@ -21,7 +22,8 @@ changes no record, refusal or verdict, so the cleanup debt is closed against a m
   `ethos.contracts.digest.file_sha256` instead of reading the whole file into `hashlib`.
 - `src/ethos/adapters/mutation/branch_roles.py`: `_declared_renames` calls
   `legacy_role_names` from `ethos.adapters.admission.role_rename` instead of repeating its loop.
-- Tests: delete four module-level constants no test reads (`tests/unit/adapters/repo/hook/test_admission.py`,
+- Tests: delete four module-level constants no test reads
+  (`tests/unit/adapters/repo/hook/test_admission.py`,
   `tests/unit/repository/test_paradigm_retained_origins.py`), one overwritten assignment
   (`tests/unit/mutation/test_git_effect_operations.py`), and two monkeypatches the tested path
   never calls (`tests/unit/lanes/handoff/test_package_failure_surfaces.py`,

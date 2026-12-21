@@ -15,8 +15,13 @@ Changes archived since the tag: `gate-key-listing`, `git-signal-outcome`, `scree
 one set of observable changes is missing (row M1), and the three lines under `[Unreleased]` are
 flagged F1-F3. `defects/` is unchanged in the range, with 104 entries, every one open.
 
-The entry is dated 2026-12-26: the frozen day of the tag (DR-0048). D-192 started the Change early
-and did not move the day.
+The entry is dated 2026-12-21, the day the tag is made. D-192 started the Change early without
+moving DR-0048's day of 2026-12-26; the owner then moved the day for this release: after this
+session told the 重新思考工作 session that the tag day stayed 2026-12-26, he asked on 2026-12-21
+10:10:43 「为什么保持原日期？越快越好啊」, so the tag is made as soon as the acceptance chain
+completes. The owner-words ledger refused the entry (its body was changed outside the product;
+`record status` reported the mismatch), so this design and the due file carry his words until
+the ledger accepts items again.
 
 ## Goals / Non-Goals
 
@@ -42,9 +47,11 @@ and did not move the day.
    written by the lanes that ship them; the census reads them as written and flags any that is
    untrue at the release head.
 3. **A changeset that is not in any tag states its own release date.** The entry carries
-   2026-12-26, the day the tag is intended for (DR-0048); D-192 opened the Change early without
-   moving the day. If the tag falls on another day, the follow-up moves the date to that day and
-   records why here.
+   2026-12-21, the day the tag is made. It first carried 2026-12-26, DR-0048's frozen day; the
+   owner moved the day for this release on 2026-12-21 10:10:43 (「为什么保持原日期？越快越好啊」),
+   after this session told the 重新思考工作 session that the tag day stayed 2026-12-26. The tag is
+   made as soon as the acceptance chain completes, and the entry names the tag's day. If the tag
+   falls on another day, the follow-up moves the date to that day and records why here.
 4. **Defects that this release repairs are deleted, not closed.** The rule landed in beta.15
    (`resolved-defects-leave`): the release that ships a repair deletes the entry and names it. The
    census's row for `defects/` reads the state field of every entry rather than its filename. No
@@ -75,13 +82,14 @@ and did not move the day.
 6. **The release keeps the beta.15 copies-run rule.** DR-0029's copies run is read by a session
    other than this one before the tag, and its gaps are compared with what the accepted runtime
    reports on the same heads.
-7. **The tag word is D-190 and D-192 with the frozen day and rule.** The owner's 2026-12-21 07:22
-   choice gave this session the release's preparation (D-190), and his 08:10:17 words started it
-   now (D-192). The tag day, 2026-12-26, and the freeze rule stay those of DR-0048 and DR-0040,
-   and the two gate rows the owner left with the product build line (D-191: `store-retention` 17 of
-   18 and `proof-output-scratch` 14 of 18) are exempt per DR-0040 if they do not land by the tag.
-   This release changes no gate row. The GitHub release protected-environment approval stays the
-   owner's own click (D-2).
+7. **The tag word is D-190, D-192 and the owner's 10:10:43 words.** The owner's 2026-12-21 07:22
+   choice gave this session the release's preparation (D-190), his 08:10:17 words started it now
+   (D-192), and his 10:10:43 words (「为什么保持原日期？越快越好啊」) moved the tag day from
+   DR-0048's 2026-12-26 to the day the chain is accepted, 2026-12-21 for this release only.
+   DR-0048's freeze rule and DR-0040's gate stay: the two gate rows the owner left with the
+   product build line (D-191: `store-retention` 17 of 18 and `proof-output-scratch` 14 of 18) are
+   exempt per DR-0040 if they do not land by the tag. This release changes no gate row. The GitHub
+   release protected-environment approval stays the owner's own click (D-2).
 
 ## Risks / Trade-offs
 
@@ -90,6 +98,5 @@ edited and reverted, or a behaviour reached only through an environment variable
 the tag against `dev` with Git, so a change that never touched a tracked file stays invisible to
 it; the proof's own gates cover behaviour, not the entry's completeness. The entry states a
 residual compact JSON print at `tools/ci/hosted_verification.py` that a reader may expect repaired;
-it stays by Non-Goals, and the line says so. The Change is prepared five days before the frozen
-tag and carries every change dev holds now; if dev moves before the tag, the census is taken
-again.
+it stays by Non-Goals, and the line says so. The Change is prepared on the day of the tag and
+carries every change dev holds now; if dev moves before the tag, the census is taken again.

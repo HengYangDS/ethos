@@ -41,8 +41,10 @@
       Reviewed by the model review `review-4b011e6fa-6b54eefb0`: status complete, 1 code path,
       0 comments, 92,795 tokens, 0 warnings; `.config/ci/pipeline.cue` is `unread_by_kind` and the
       triage states the author's reading; `review-chain.py` exit 0.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done when none reports a finding on the committed head. Pre-check
+      rsc-pc1 at `572df76df`: passed, 0 findings; 573 of 573 test files, 11,343 passed, 1 skipped,
+      1 xfailed in 1,919 s (hardening/lane/proof/rsc-pc1.launch.out, ended 07:13:05).
 - [ ] 2.3 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,

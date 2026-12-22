@@ -66,7 +66,9 @@ Readings at `1d9326c15` on 2026-12-21: product 90,695 of 95,000, tests 127,576 o
      of it. DR-0050 states that the cleanup landed as `1d9326c15` (product 90,700 to 90,695,
      tests 127,589 to 127,576) and that the report reads the revisit point; DR-0047 gains
      `updated_by: DR-0050` and the marks `(Replaced by DR-0050)` on the cleanup item and
-     `(Added to by DR-0050)` on the revisit sentence.
+     `(Added to by DR-0050)` on the revisit sentence. DR-0052 records that the beta.18 tag-day
+     record was first numbered DR-0050 and was renumbered to DR-0052 before it landed, because
+     this Change keeps DR-0050.
 
 ## Risks / Trade-offs
 

@@ -376,7 +376,8 @@ def test_an_interrupt_that_reaches_a_gate_thread_ends_the_run_within_a_bound(
     previous = signal.signal(signal.SIGINT, record)
 
     def interrupt() -> None:
-        deadline = monotonic() + 2
+        # Starting two gate threads takes over a second on a loaded host; this bound ends a hang.
+        deadline = monotonic() + 30
         # Both gates must be running and the caller must be waiting on them before the signal.
         while monotonic() < deadline and len(workers) < 2:
             pass

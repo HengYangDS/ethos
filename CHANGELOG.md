@@ -12,27 +12,103 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0-beta.18] - 2026-12-22
+
+### Added
+
+- The paradigm reports two reporting obligations that change no verdict: `screen-output` names a
+  source file that writes to standard output outside the `[screen] modules` declared in
+  `.ethos/profile.toml`, or prints a compact JSON document on standard output even inside one, and
+  `structured-logging` names a file that writes to standard error outside them. Each gap reads
+  `repository_paradigm_screen_output:<path>` or `repository_paradigm_structured_logging:<path>`.
+  A declared `[screen] modules` entry that matches no tracked path is reported as
+  `repository_paradigm_screen_output:.ethos/profile.toml`, naming the entry to remove or the module
+  that writes the screen. The profile accepts a new optional `[screen]` section (`modules`: tracked
+  paths or directory roots ending in `/`). The product design contract gains the Screen Surface
+  standard and requires its anchor `screen-surface` in the design owner document of a governed
+  repository; a document without it reports
+  `design_canonical_owner_anchor_missing:screen-surface`. The Python, Go, JavaScript, JSX,
+  TypeScript, TSX and Rust language rows declare the `screen_stdout`, `screen_stderr` and
+  `compact_json` forms the scan reads; the `jsx`, `typescript` and `tsx` rows also gain the `tests`
+  file patterns that `javascript` already had (`*.test.*`, `*-test.*`, `*_test.*`, `test-*`,
+  `*.spec.*`), and the `ethos-repository-work` skill names both reporting obligations.
+
 ### Changed
 
-- ETHOS declares `[screen] modules` in `.ethos/profile.toml` for the 25 tracked files that
-  write screen output or structured log lines, and the JSON documents those tools print on
-  standard output are indented by two spaces. No verdict changes.
+- ETHOS declares `[screen] modules` in `.ethos/profile.toml` for the 25 tracked files that write
+  screen output or structured log lines, and the JSON documents those tools print on standard
+  output are indented by two spaces: 12 print sites, five in three `tools/ci` scripts
+  (`ci_projection.py`, `delivery/acceptance/mcp.py`, `dependency_audit.py`) and seven in six Node
+  helpers (four under `src/ethos/adapters/gates/` and
+  `src/ethos/adapters/openspec/configuration.mjs`, `relocation.mjs`).
+  `tools/ci/hosted_verification.py`, one of the declared modules, still prints its report
+  compact on standard output and in its receipt file; the paradigm scan misses that print because
+  its `compact_json` form reads only `json.dumps(` inside the write call, and the paradigm report
+  reads no screen gap at the release head. No verdict changes.
+- 0.2.0-beta.18 upgrades from 0.2.0-beta.17, 0.2.0-beta.16, 0.2.0-beta.15 and 0.2.0-beta.14. The
+  command `ethos lane upgrade-from` reads 17 subjects on the releasing host at `1b51acfb3`: 1 pins
+  0.2.0-beta.17, 2 pin 0.2.0-beta.16, 11 pin 0.2.0-beta.15, 2 pin 0.2.0-beta.14 and 1 pins
+  0.2.0-beta.12, whose record names an unsupported release; no consumer record went unread. The
+  release binding records the four it upgrades from under `[release.upgrade_from]` as
+  `attested-main`.
 
 ### Fixed
 
 - `ethos lane restore-accepted` returns an accepted ref that stands at an unattested local commit to
   its latest attested accepted head, recording one `effect:accepted-restore` Attestation before the
   move and admitting only that recorded move through the reference-transaction hook.
-- The input key of a gate whose provider states its inputs also covers which committed paths exist
-  and of what kind: removing a file that a shipped page links to, or a package's only data file,
-  no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
-  by the whole tree keeps its key.
+- The input key of a gate whose provider states its inputs now keys the mode and name of every
+  committed path, and a symbolic link with its blob, for the eight stated providers in
+  `gate-inputs.toml` (`configuration`, `docs-registry`, `markdown-lint`, `module-layout`,
+  `openspec`, `prose`, `schemas` and `skill-portfolio`). Removing a file that a shipped page links
+  to, or a package's only data file, changing a file's mode or retargeting a link now moves the
+  key; a gate keyed by the whole tree keeps its key. A result recorded under the old key is not
+  compared with the new one, so the first comparison of each stated gate after the upgrade reads
+  `none` until a result with the new key is recorded. No verdict changes.
 - The declared `help` payload budget is 64 KiB, the next 16 KiB step above the measured
   `ethos lane --help --json` result of 50,397 bytes, so the lane group help prints its commands in
   full instead of as a bounded result.
-- A Git process ended by a signal now reports `git_process_signaled` with verdict unknown,
-  checked or not; patch admission and index prewrite let that error through instead of
-  reading it as a refused patch, and leave the index and HEAD unchanged.
+- A Git process ended by a signal now reports `git_process_signaled` with verdict unknown, checked
+  or not. The check reads a negative return code, so it does not fire on Windows, where a return
+  code is unsigned; `git_attributes._marks` still reads any Git error as no marks. Seven admission
+  handlers let the error through instead of reading it as a refused patch or a scope reading, and
+  leave the index and HEAD unchanged: `patch_admission.patch_admission`, `_profile_repair_identity`,
+  `staged_artifact_admission`, `index_prewrite.index_patch_prewrite`,
+  `staged_tree.staged_tree_scope`, `paths.check_write_paths` (through `_projection_outputs` and
+  `_tracked_and_ignored`) and `current/resolution._resolve_without_workspace_intent`. A signalled
+  `ls-remote` probe raises the error instead of reporting `ls_remote_failed` with a negative exit
+  code; so do `is_repository_top` and `bound_documents` instead of returning False or an empty
+  result. `remote_availability` and `remote_availability_not_probed` move from
+  `ethos.adapters.repo.git` to the new module `ethos.adapters.repo.git_remote`. The gap code
+  `git_process_signaled` is registered under owner `adapters.repo`.
+- Before the tag, the candidate of this release was proved on disposable copies of the governed
+  trees that the releasing host reads, one clone per tree outside every repository and one host
+  ticket per proof. The host reads 20 governed trees, ETHOS itself and 19 others. At
+  `e6263e7e3`, the archive head of this Change before its CHANGELOG and decision edits, 13 of the
+  19 others pass with no gap: agent-rules, aigw-cli, architecture-publications,
+  data-department-recruitment, data-department-work-guidelines, ddwg-film, dmgr, local-models,
+  memory-ops, openai-responses-proxy-rust, rethinking-work, symphron and toolchain-management.
+  openai-responses-proxy passes when proved from the candidate's installed runtime form (its
+  `python-quality` gate needs an installed immutable ETHOS runtime; its control under
+  0.2.0-beta.15 also passes). 4 block on gates of their own and report the identical list under
+  the runtime each already accepts at the same head: architecture-publisher with 12 gaps,
+  di-effect with 10, `ethos-film` with 8 and filmkit with 5. di-effect passes under its accepted
+  0.2.0-beta.16 with 18 gates and no gap and blocks under the candidate with 10: the 2026-12-18
+  change to the shipped common CI model renders the upload step's condition differently from
+  di-effect's `ci.yml`, reported as `source_generated_bytes_mismatch`, and nine gate gaps follow
+  it. That is one new required gap of a tree that passed its predecessor, which R14 does not
+  except; DR-0051 waives it for this release alone, as DR-0049 did for 0.2.0-beta.17, and the
+  tree's repair is a re-render on its own dev. web-ingestion-benchmark blocked at its dev
+  `3185015` with 8 gaps, among them a required `controlled-web-ingestion-ci-projection` gate
+  whose output was `generated projection drift: .github/workflows/verify.yml`; its control under
+  its accepted 0.2.0-beta.14 passes with 16 gates and no gap. Its repair landed on its own dev
+  (`058913fe4`): the tree pins 0.2.0-beta.17 and re-renders `verify.yml` from that model, and
+  the copies run reads it there passing with 16 gates and no gap, as its control under
+  0.2.0-beta.17 does. By gap code, across the 4 trees that block: `gate_failed` 12,
+  `gate_execution_not_proven` 12, `quality_obligation_unproven` 5,
+  `gate_dependency_not_proven` 4, `source_generated_bytes_mismatch` 1,
+  `source_integrity_unproven` 1. Prepared by the session that prepared this release and read by
+  another before the tag; the trees' own owners hold the gaps as their lanes' business.
 
 ## [0.2.0-beta.17] - 2026-12-20
 

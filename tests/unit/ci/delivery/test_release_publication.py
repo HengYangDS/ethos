@@ -157,7 +157,7 @@ def test_release_assets_publish_only_the_qualified_bytes(tmp_path):
     unreleased = tmp_path / "UNRELEASED.md"
     unreleased.write_text("# Changelog\n\n## [Unreleased]\n", encoding="utf-8")
     for change, gap in (
-        ({"tag": "v0.2.0"}, "release_assets_prerelease_required"),
+        ({"tag": "v0.2"}, "release_assets_version_invalid"),
         ({"changelog": unreleased}, "release_assets_changelog_entry_missing:0.2.0-alpha.5"),
     ):
         with pytest.raises(ValueError, match=gap):
@@ -253,7 +253,11 @@ def test_the_release_attests_its_archives_and_wheels_before_it_exists():
         f"build/release/out/assets/{pattern}"
         for pattern in ("ethos-*.tar.gz", "ethos-*.whl", "ethos-*.spdx.json", "ethos-*.syft.json")
     ] + ["build/release/out/assets/SHA256SUMS"]
-    assert steps.index(attests[0]["name"]) < steps.index("Publish the signed pre-release")
+    assert steps.index(attests[0]["name"]) < steps.index("Publish the signed release")
+    publisher = next(
+        step for step in publish["steps"] if step.get("name") == "Publish the signed release"
+    )
+    assert "--prerelease=${{ contains(inputs.release_tag, '-') }}" in publisher["run"]
     assert publish["permissions"] == {
         "contents": "write",
         "id-token": "write",

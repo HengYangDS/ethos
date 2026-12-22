@@ -34,7 +34,7 @@ from ethos.adapters.toolchain.mise import mise_version
 from ethos.contracts.digest import file_sha256
 from ethos.contracts.outcome import refuse
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
-from tools.ci.delivery.acceptance.acquisition import PRERELEASE
+from tools.ci.delivery.acceptance.acquisition import RELEASE_TAG
 from tools.ci.delivery.acceptance.acquisition import acquire
 from tools.ci.delivery.acceptance.acquisition import read_manifest
 from tools.ci.delivery.acceptance.host_environment import hermetic_environment
@@ -322,13 +322,13 @@ def rehearsal_subject(root: Path, tag: str) -> tuple[tuple[str, ...], str]:
     They come from the committed head, as the tag does, so an edit in the working tree changes
     neither. They are the releases of `[release.upgrade_from]` in the head's release binding, or
     none, which leaves them to the changelog, where it records none. A record that its reader
-    refuses, or a tag that is no prerelease, stops the rehearsal.
+    refuses, or a tag that names no release version, stops the rehearsal.
     """
     names, gaps = recorded_upgrade_from(root, "HEAD")
     if gaps:
         refuse(*gaps)
-    if PRERELEASE.fullmatch(tag) is None:
-        message = f"release journey needs a prerelease version, not {tag!r}"
+    if RELEASE_TAG.fullmatch(tag) is None:
+        message = f"release journey needs a release version, not {tag!r}"
         raise ValueError(message)
     return tuple(f"v{name}" for name in names or ()), "record" if names else "changelog"
 
@@ -348,8 +348,8 @@ def run(
     With `assembly` the subject is a rehearsal's own build of this head: the version and the
     predecessors come from the head, and the receipt says which source named the predecessors.
     """
-    if assembly is None and PRERELEASE.fullmatch(tag) is None:
-        session.error(f"release journey needs a published prerelease tag, not {tag!r}")
+    if assembly is None and RELEASE_TAG.fullmatch(tag) is None:
+        session.error(f"release journey needs a published release tag, not {tag!r}")
     host = mise_target()
     output = evidence if evidence is not None else EVIDENCE / f"journey-{host}.json"
     events = output.with_suffix(".events.jsonl")

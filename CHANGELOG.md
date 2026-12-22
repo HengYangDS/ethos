@@ -20,6 +20,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   output), and each installed command answers `--version` with `<name> <version>` from the
   package's version source. The repository-work skill names per-language reference
   implementations as recommendations. No verdict changes.
+- The release pipeline admits a stable version tag `vX.Y.Z`: the assembler accepts it and records
+  its distribution version as the version itself, the publication step marks the GitHub release
+  a prerelease only when the tag carries a prerelease suffix, and the hosted journey accepts a
+  stable release tag for a rehearsal, for a published release and as a named predecessor.
 
 ## [0.2.0-beta.18] - 2026-12-22
 

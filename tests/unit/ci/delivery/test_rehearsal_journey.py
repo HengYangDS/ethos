@@ -164,7 +164,8 @@ RECORD = (
             [],
             "release_upgrade_from_invalid",
         ),
-        ("0.2.0", "", [], "release journey needs a prerelease version, not 'v0.2.0'"),
+        ("0.2.0", "", [("v0.2.0", (), "changelog")], None),
+        ("0.2.0-rc", "", [], "release journey needs a release version, not 'v0.2.0-rc'"),
     ],
 )
 def test_a_rehearsal_names_its_subject_and_its_predecessors_from_the_committed_head(
@@ -177,7 +178,7 @@ def test_a_rehearsal_names_its_subject_and_its_predecessors_from_the_committed_h
 ) -> None:
     """The subject and its predecessors are the head's commit; the receipt names their source.
 
-    A head whose record its reader refuses, or whose version is no prerelease, qualifies nothing,
+    A head whose record its reader refuses, or whose version names no release, qualifies nothing,
     fails the session and still leaves its failed receipt, which names the head's tag.
     """
     repo = init_git_repo(tmp_path / "product")

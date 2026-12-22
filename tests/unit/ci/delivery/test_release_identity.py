@@ -49,8 +49,16 @@ def test_an_invalid_release_head_refuses(tmp_path):
         assemble_release(tmp_path, expect_head="main")
 
 
+def test_a_stable_release_assembles(tmp_path):
+    """A stable tag is admitted and names its assets by its own version."""
+    out, sums = assemble_release(tmp_path, version="0.2.0")
+    assert "ethos-0.2.0-linux-x64.tar.gz" in sums
+    assert (out / "assets/ethos-0.2.0.mise.toml").is_file()
+
+
 def test_the_tag_maps_to_its_distribution_version():
-    """The tag's prerelease stage maps to the PEP 440 form that the build records."""
+    """A prerelease stage maps to the PEP 440 form the build records; a stable version stays."""
+    assert release_assets.distribution_version("0.2.0") == "0.2.0"
     assert release_assets.distribution_version("0.2.0-alpha.5") == "0.2.0a5"
     assert release_assets.distribution_version("0.2.0-beta.4") == "0.2.0b4"
     assert release_assets.distribution_version("1.0.0-rc.2") == "1.0.0rc2"

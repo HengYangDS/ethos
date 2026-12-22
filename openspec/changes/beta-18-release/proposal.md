@@ -15,7 +15,8 @@ other change dev holds since the previous tag, as design decision 1 says.
 ## What Changes
 
 - `VERSION` moves to `0.2.0-beta.18`.
-- `[Unreleased]` becomes the `0.2.0-beta.18` entry, dated 2026-12-21, completed from the census of
+- `[Unreleased]` becomes the `0.2.0-beta.18` entry, dated 2026-12-22, the tag's day, completed
+  from the census of
   the Changes archived since the previous tag (`v0.2.0-beta.17`, four Changes over 39 commits, 37
   non-merge) and of the shipped policy and configuration files: every observable change gets its
   line, and every flagged line is corrected or removed with the reason in this Change.
@@ -24,7 +25,8 @@ other change dev holds since the previous tag, as design decision 1 says.
 - Under `defects/`, each entry whose repair ships in this release is deleted and named in the
   CHANGELOG entry; the entries still open keep their `since`.
 - `due/beta-18-release.md` keeps its header, step list and exit, with the tag day moved to
-  2026-12-21 (owner words of 10:10:43; design decision 3).
+  2026-12-22, the day the acceptance chain completes (owner words of 10:10:43 and 2026-12-22
+  11:07:49; design decision 3).
 
 ## Capabilities
 

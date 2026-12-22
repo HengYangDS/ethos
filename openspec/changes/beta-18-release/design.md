@@ -15,13 +15,15 @@ Changes archived since the tag: `gate-key-listing`, `git-signal-outcome`, `scree
 one set of observable changes is missing (row M1), and the three lines under `[Unreleased]` are
 flagged F1-F3. `defects/` is unchanged in the range, with 104 entries, every one open.
 
-The entry is dated 2026-12-21, the day the tag is made. D-192 started the Change early without
-moving DR-0048's day of 2026-12-26; the owner then moved the day for this release: after this
-session told the 重新思考工作 session that the tag day stayed 2026-12-26, he asked on 2026-12-21
-10:10:43 「为什么保持原日期？越快越好啊」, so the tag is made as soon as the acceptance chain
-completes. The owner-words ledger refused the entry (its body was changed outside the product;
-`record status` reported the mismatch), so this design, DR-0050 and the due file carry his words
-until the ledger accepts items again.
+The entry is dated 2026-12-22, the tag's day; it was first dated 2026-12-21, the day the Change
+prepared it, and the follow-up moved it to the day the acceptance chain completed (decision 3,
+"Follow-up (2026-12-22)"). D-192 started the Change early without moving DR-0048's day of
+2026-12-26; the owner then moved the day for this release: after this session told the
+重新思考工作 session that the tag day stayed 2026-12-26, he asked on 2026-12-21 10:10:43
+「为什么保持原日期？越快越好啊」, so the tag is made as soon as the acceptance chain completes.
+The owner-words ledger refused the entry (its body was changed outside the product; `record
+status` reported the mismatch), so this design, DR-0052 and the due file carry his words until
+the ledger accepts items again.
 
 ## Goals / Non-Goals
 
@@ -47,12 +49,15 @@ until the ledger accepts items again.
    written by the lanes that ship them; the census reads them as written and flags any that is
    untrue at the release head.
 3. **A changeset that is not in any tag states its own release date.** The entry carries
-   2026-12-21, the day the tag is made. It first carried 2026-12-26, DR-0048's frozen day; the
+   2026-12-22, the day the tag is made. It first carried 2026-12-26, DR-0048's frozen day; the
    owner moved the day for this release on 2026-12-21 10:10:43 (「为什么保持原日期？越快越好啊」),
    after this session told the 重新思考工作 session that the tag day stayed 2026-12-26. The tag is
-   made as soon as the acceptance chain completes, and the entry names the tag's day. If the tag
-   falls on another day, the follow-up moves the date to that day and records why here. DR-0050
-   records the move and its boundary: 0.2.0-beta.18 alone, DR-0048's freeze unchanged.
+   made as soon as the acceptance chain completes, and the entry names the tag's day. The chain
+   completed on 2026-12-22, not 2026-12-21, because the copies run found a new required gap on
+   web-ingestion-benchmark and the owner chose the complete path on 2026-12-22 11:07:49
+   (「采取完整彻底的方案，需要哪些步骤」); the follow-up moved the entry's date from 2026-12-21 to
+   2026-12-22 for that reason. DR-0052 records the move and its boundary: 0.2.0-beta.18 alone,
+   DR-0048's freeze unchanged.
 4. **Defects that this release repairs are deleted, not closed.** The rule landed in beta.15
    (`resolved-defects-leave`): the release that ships a repair deletes the entry and names it. The
    census's row for `defects/` reads the state field of every entry rather than its filename. No
@@ -84,20 +89,33 @@ until the ledger accepts items again.
      the two top-level reads raise `git_process_signaled` instead of returning a value.
 6. **The release keeps the beta.15 copies-run rule.** DR-0029's copies run is read by a session
    other than this one before the tag, and its gaps are compared with what the accepted runtime
-   reports on the same heads. The host reads 18 governed trees; the first run proved 16 others at
-   `dcd5e9539`, and the second-round run at the archive head adds `openai-responses-proxy-rust`
-   (governed on 2026-12-20). The first run found one new required gap, di-effect's
-   `source_generated_bytes_mismatch:.github/workflows/ci.yml` and the nine gate gaps derived
-   from it; the owner waived it for this release alone (DR-0051), and the other blocking trees
-   report the same gaps under their accepted runtimes.
+   reports on the same heads. The host reads 20 governed trees, ETHOS itself and 19 others. At
+   `e6263e7e3`, the archive head before the CHANGELOG and decision edits, 13 others pass with no
+   gap (agent-rules, aigw-cli, architecture-publications, data-department-recruitment,
+   data-department-work-guidelines, ddwg-film, dmgr, local-models, memory-ops,
+   openai-responses-proxy-rust, rethinking-work, symphron and toolchain-management),
+   openai-responses-proxy passes from the candidate's installed runtime form, and 4 block on
+   gates of their own: architecture-publisher (13 gates, 12 gaps), di-effect (18, 10),
+   `ethos-film` (13, 8) and filmkit (13, 5), each with the identical list under the runtime it
+   already accepts except di-effect, whose accepted 0.2.0-beta.16 passes with 18 gates and no
+   gap. di-effect's root gap is `source_generated_bytes_mismatch:.github/workflows/ci.yml` and
+   nine gate gaps follow it; the owner waived it for this release alone (DR-0051).
+   web-ingestion-benchmark blocked at its dev `3185015` with 8 gaps, led by a required
+   `controlled-web-ingestion-ci-projection` gate whose output read generated projection
+   drift on `.github/workflows/verify.yml` (its control under 0.2.0-beta.14 passes, 16
+   gates, no gap). The owner chose the complete path on 2026-12-22 11:07:49: that tree's
+   repair landed on its own dev `058913fe4`, pinning 0.2.0-beta.17 and re-rendering
+   `verify.yml`, and the copies run reads it there passing with 16 gates and no gap. The
+   copies run is repeated at the archive head after this edit; its record is
+   `build/runtime/work/beta-18/copies-20261222-final/`.
 7. **The tag word is D-190, D-192 and the owner's 10:10:43 words.** The owner's 2026-12-21 07:22
    choice gave this session the release's preparation (D-190), his 08:10:17 words started it now
    (D-192), and his 10:10:43 words (「为什么保持原日期？越快越好啊」) moved the tag day from
-   DR-0048's 2026-12-26 to the day the chain is accepted, 2026-12-21 for this release only.
+   DR-0048's 2026-12-26 to the day the chain is accepted, 2026-12-22 for this release only.
    DR-0048's freeze rule and DR-0040's gate stay: the two gate rows the owner left with the
    product build line (D-191: `store-retention` 17 of 18 and `proof-output-scratch` 14 of 18) are
    exempt per DR-0040 if they do not land by the tag. This release changes no gate row. The GitHub
-   release protected-environment approval stays the owner's own click (D-2). DR-0050 carries the
+   release protected-environment approval stays the owner's own click (D-2). DR-0052 carries the
    day the owner moved and its scope: 0.2.0-beta.18 only.
 
 ## Review findings (2026-12-21)
@@ -107,12 +125,13 @@ The independent review by agent `a185a218ed6737aa3`, which had not seen the lane
 Each finding and its answer:
 
 1. **should-fix, new**: DR-0048 said the freeze stayed at 2026-12-26 and wrote no date, while this
-   design moves the tag day. Answered by DR-0050, which records the owner's 10:10:43 words, moves
-   the tag day of 0.2.0-beta.18 alone, and adds `updated_by: DR-0050` and its mark to DR-0048; the
-   README rows name the relation.
+   design moves the tag day. Answered by DR-0052 (then numbered DR-0050), which records the
+   owner's 10:10:43 words, moves the tag day of 0.2.0-beta.18 alone, and adds `updated_by: DR-0052`
+   and its mark to DR-0048; the README rows name the relation.
 2. **note, new**: the entry's date 2026-12-21 is the intended tag day and the tag does not exist
-   yet. Accepted: the tag is made today once the chain completes, and decision 3 moves the entry's
-   date if the tag falls on another day.
+   yet. Accepted: the tag is made once the chain completes, and decision 3 moves the entry's date
+   if the tag falls on another day. The chain completed on 2026-12-22, so the date moved to
+   2026-12-22 ("Follow-up (2026-12-22)").
 3. **should-fix, carried**: the Added bullet omitted the `screen-output` gap for a declared screen
    module entry (section `[screen]`, key `modules`) that names no tracked path. Added, as
    `repository_paradigm_screen_output:.ethos/profile.toml`, naming the entry to remove or the
@@ -128,6 +147,23 @@ Each finding and its answer:
    in scope and gap paths. Reworded to "a refused patch or a scope reading".
 7. **note, carried**: "two documentation obligations" was the wrong name; `SKILL.md` and
    `paradigm.toml` call them reporting obligations. Reworded to "two reporting obligations".
+
+## Follow-up (2026-12-22)
+
+The archive of 2026-12-21 was compensated to edit this Change, and the following changed before
+the second archive:
+
+- **The date moved to the tag's day.** The owner answered the waiver question for
+  web-ingestion-benchmark on 2026-12-22 11:07:49 with 「采取完整彻底的方案，需要哪些步骤」: no
+  waiver, and the tag waits for that tree's own repair on its dev. Its repair landed on
+  2026-12-22 (dev `058913fe4`, both peers), so the acceptance chain completes on 2026-12-22 and
+  the entry is dated 2026-12-22 (decision 3, DR-0052).
+- **DR-0050 is DR-0052.** Another lane (`source-budget-recheck-reading`) also prepared a
+  DR-0050; this record was renumbered to DR-0052 before landing, and DR-0048 and the README
+  index name DR-0052.
+- **The copies run was repeated.** The round at `e6263e7e3` is recorded in decision 6; a round
+  at the archive head reads the 19 others again after the repair, and its record is
+  `build/runtime/work/beta-18/copies-20261222-final/`.
 
 ## Risks / Trade-offs
 

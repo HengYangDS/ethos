@@ -160,6 +160,10 @@ _RECORD_HOLDERS: Mapping[str, tuple[Lifetime, Callable[[Attestation], str]]] = {
     "publication:remote-effect": ("head", _commit_subject),
     "release:accepted-identity": ("lineage", _runtime_wheel),
     "release:mapped-retag": ("lineage", _retagged_ref),
+    "effect:accepted-restore": (
+        "lineage",
+        lambda item: _prefixed("accepted:", _text(item.payload.body, "coordinates", "attested")),
+    ),
     "effect:starter-formation": ("lineage", lambda _item: "repository"),
     **dict.fromkeys(_REPAIR_RECORDS, ("lineage", _repair_lineage)),
     **dict.fromkeys(_LANE_EFFECTS, ("operation", _lane_branch)),

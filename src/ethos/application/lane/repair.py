@@ -9,6 +9,7 @@ import shlex
 from pathlib import Path
 from typing import cast
 
+from ethos.adapters.mutation.accepted.restore import restore_accepted
 from ethos.adapters.mutation.accepted.signature import repair_signature
 from ethos.adapters.mutation.paradigm_repair import repair_paradigm
 from ethos.adapters.mutation.projection import project_repository
@@ -28,6 +29,7 @@ from ethos.contracts.operations.lane_repair import ProjectRequest
 from ethos.contracts.operations.lane_repair import RedactRequest
 from ethos.contracts.operations.lane_repair import RepairParadigmRequest
 from ethos.contracts.operations.lane_repair import RepairSignatureRequest
+from ethos.contracts.operations.lane_repair import RestoreAcceptedRequest
 from ethos.contracts.operations.lane_repair import TrustCommitSignerRequest
 from ethos.contracts.operations.lane_repair import UpgradeFromRequest
 from ethos.contracts.outcome import os_error_gap
@@ -159,6 +161,28 @@ def repair_lane_signature(root: Path, request: RepairSignatureRequest) -> EthosR
             given = (digest, "--reason", request.reason, "--backup", str(request.backup.absolute()))
             report["next_action"] = f"{report['next_action']} {shlex.join((*bound, *given))}"
     return lane_result("lane repair-signature", report)
+
+
+def restore_lane_accepted(root: Path, request: RestoreAcceptedRequest) -> EthosResult:
+    """Return the accepted ref to its latest attested head through recorded evidence."""
+    report: dict[str, object]
+    try:
+        require(request.expect_head is not None, "expect_head_required")
+        report = restore_accepted(
+            root=root,
+            expect_head=request.expect_head or "",
+            apply=request.apply,
+            authorized=request.authorize,
+        )
+    except (ValueError, TypeError) as error:
+        report = {
+            "verdict": "block",
+            "state": "blocked",
+            "required_gaps": list(refused_gaps(error)),
+            "next_action": "",
+            "boundary": "accepted-restore-request",
+        }
+    return lane_result("lane restore-accepted", report)
 
 
 def count_lane_identity(root: Path, _request: RepairSignatureRequest) -> EthosResult:

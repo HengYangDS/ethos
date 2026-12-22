@@ -12,6 +12,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- The product design contract gains a `CLI Surface` section: `--help` prints generated
+  help on standard output and exits 0, a usage error prints usage and the reason on standard
+  error and exits 2, and each installed command answers `--version` with its name and
+  package version. The repository-work skill names per-language reference implementations as
+  recommendations. No verdict changes.
+
 ### Changed
 
 - ETHOS declares `[screen] modules` in `.ethos/profile.toml` for the 25 tracked files that

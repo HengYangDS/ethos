@@ -24,7 +24,15 @@ authorization, proof, or an Agent-specific command channel.
    repair. When a reported gap is `screen-output` or `structured-logging`, read
    `Screen Surface` in the product design contract and render through the
    repository's declared presentation modules (reference: aigw-cli
-   `internal/terminal`).
+   `internal/terminal`). When you build a command line or substantially rewrite
+   one, read `CLI Surface` in the product design contract and use the
+   language's reference implementation: Python cyclopts for parsing, with
+   structlog on `logging` and rich (`Console(stderr=True)`); Go cobra,
+   `log/slog` and lipgloss; Rust clap, `tracing` and owo-colors or
+   comfy-table; Node commander or clipanion, pino or consola, chalk or
+   picocolors and `@clack/prompts`. These libraries are recommendations and the
+   contract states the rules; an existing argparse command line migrates only
+   when substantially changed.
 2. Read the target repository's `AGENTS.md` when present, its accepted OpenSpec
    Change, and the rules or documents selected by that repository's current
    result. To create or inspect a Change, execute the current status result's

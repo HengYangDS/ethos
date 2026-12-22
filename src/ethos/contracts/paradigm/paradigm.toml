@@ -635,6 +635,7 @@ required_anchors = [
   "feedback-intent-preservation",
   "projection-homomorphism",
   "screen-surface",
+  "cli-surface",
 ]
 projections = [
   "README.md",

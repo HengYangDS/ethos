@@ -163,6 +163,26 @@ never a secret value, and a result is never logged.
 The exit status tells success from failure in both renderings, so a caller decides by the status or
 the document and never by parsing human text.
 
+## CLI Surface
+
+A command-line program presents itself through help, usage errors and its version, and a caller
+tells its outcomes apart by exit status. This section states those observable rules; the
+`Screen Surface` rules for the machine document, colour and diagnostics hold for them unchanged.
+
+Given `--help` or `-h`, a command prints its help to standard output and exits 0. The help lists
+every option and argument the declaration that parses the command accepts, and is generated from
+that declaration, not kept as a second text.
+
+A usage error — an unknown option or command, or a missing or invalid argument — writes the
+reason to standard error, with the usage or a next step that shows it, and exits 2. Without
+`--json`, standard output stays empty; with `--json`, it holds the refusal document of
+`Screen Surface` and nothing else. Any other failure exits non-zero; 0 means success.
+
+Each command-line program the repository installs (a console script, a built binary or a package
+`bin`) answers `--version` by printing one line to standard output that begins with the command's
+name and the version of the package that installs it, `<name> <version>`, and exits 0. The
+version comes from the single source that versions that package, not from a value kept beside it.
+
 ## Semantic Kernel
 
 | Root          | Owns                                                                                                                                | Cannot own                                                       |

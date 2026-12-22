@@ -145,6 +145,7 @@ def test_packaged_paradigm_names_canonical_carriers() -> None:
         "feedback-intent-preservation",
         "projection-homomorphism",
         "screen-surface",
+        "cli-surface",
     )
     assert owner.projections == (
         "README.md",

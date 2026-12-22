@@ -44,9 +44,10 @@ observe, so a repository can be judged without knowing its library:
 - A usage error — an unknown option, or a missing or invalid argument — prints the usage and the
   reason to standard error, writes nothing to standard output and exits 2. Any other failure
   exits non-zero with the status the command declares; 0 means success.
-- Each command-line program the repository installs answers `--version` with its name and the
-  repository's own package version on one line of standard output, `<name> <version>`, and exits 0. The version is the package's own, read from the metadata that versions the package, not a
-  value kept beside it.
+- Each command-line program the repository installs answers `--version` with its name and
+  the repository's own package version on one line of standard output, `<name> <version>`,
+  and exits 0. The version is the package's own, read from the metadata that versions the
+  package, not a value kept beside it.
 - `--json`, colour, `NO_COLOR` and diagnostics are those of `Screen Surface`; the section cites
   it and restates none of it.
 

@@ -20,10 +20,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- `ethos lane restore-accepted` returns an accepted ref that stands at an unattested local commit to
+  its latest attested accepted head, recording one `effect:accepted-restore` Attestation before the
+  move and admitting only that recorded move through the reference-transaction hook.
 - The input key of a gate whose provider states its inputs also covers which committed paths exist
   and of what kind: removing a file that a shipped page links to, or a package's only data file,
   no longer leaves the key unchanged while the verdict changes. No verdict changes, and a gate keyed
   by the whole tree keeps its key.
+- The declared `help` payload budget is 64 KiB, the next 16 KiB step above the measured
+  `ethos lane --help --json` result of 50,397 bytes, so the lane group help prints its commands in
+  full instead of as a bounded result.
 - A Git process ended by a signal now reports `git_process_signaled` with verdict unknown,
   checked or not; patch admission and index prewrite let that error through instead of
   reading it as a refused patch, and leave the index and HEAD unchanged.

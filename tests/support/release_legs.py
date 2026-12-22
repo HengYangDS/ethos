@@ -78,15 +78,16 @@ def write_inventories(
 
 
 def qualified_leg(
-    inputs: Path, host: str, platform: str, machine: str, tag: str
+    inputs: Path, host: str, platform: str, machine: str, tag: str, version: str = VERSION
 ) -> tuple[Path, ...]:
     """Lay out one leg's upload for its declared host: wheel, archive, evidence and inventories."""
     job = inputs / f"release-runtime-{host}"
     runtime = hashlib.sha256(host.encode()).hexdigest()
-    wheel = job / "artifacts/release/python" / f"ethos-0.2.0a5-py3-none-{tag}.whl"
+    distribution_version = release_assets.distribution_version(version)
+    wheel = job / "artifacts/release/python" / f"ethos-{distribution_version}-py3-none-{tag}.whl"
     wheel.parent.mkdir(parents=True)
     wheel.write_bytes(f"wheel {host}".encode())
-    archive = job / "artifacts/native" / runtime / "ethos-0.2.0a5.tar.gz"
+    archive = job / "artifacts/native" / runtime / f"ethos-{distribution_version}.tar.gz"
     archive.parent.mkdir(parents=True)
     archive.write_bytes(host.encode())
     evidence = job / "evidence/local-install/release-smoke.json"
@@ -100,12 +101,12 @@ def qualified_leg(
         "wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
         "platform": platform,
         "architecture": machine,
-        "product_version": VERSION,
-        "distribution_version": "0.2.0a5",
+        "product_version": version,
+        "distribution_version": distribution_version,
         "source_commit": HEAD,
     }
     evidence.write_text(json.dumps({"distribution": distribution}), encoding="utf-8")
-    write_inventories(job, f"ethos-{VERSION}-{host}.tar.gz", digest)
+    write_inventories(job, f"ethos-{version}-{host}.tar.gz", digest)
     return wheel, archive
 
 
@@ -116,18 +117,19 @@ def assemble_release(
     expect_head: str = HEAD,
     alter: Callable[[Path, str], object] | None = None,
     host: str = "linux-x64",
+    version: str = VERSION,
 ) -> tuple[Path, dict[str, str]]:
     """Lay out every declared leg, let `alter` edit `host`'s upload, and assemble the release."""
     inputs, changelog, out = tmp_path / "inputs", tmp_path / "CHANGELOG.md", tmp_path / "out"
-    changelog.write_text(ENTRY, encoding="utf-8")
+    changelog.write_text(ENTRY.replace(f"[{VERSION}]", f"[{version}]"), encoding="utf-8")
     for name, leg in LEGS.items():
-        qualified_leg(inputs, name, *leg)
+        qualified_leg(inputs, name, *leg, version=version)
     if alter is not None:
         alter(inputs / f"release-runtime-{host}", host)
     sums = release_assets.assemble(
         inputs,
         out,
-        tag=f"v{VERSION}",
+        tag=f"v{version}",
         base_url="https://example.invalid/v",
         changelog=changelog,
         hosts=hosts,

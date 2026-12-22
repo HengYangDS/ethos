@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[4]
 _ENTRY = re.compile(r"^## \[([^\]]+)\] - ", re.MULTILINE)
-PRERELEASE = re.compile(r"v\d+\.\d+\.\d+-(?:alpha|beta|rc)\.\d+")
+RELEASE_TAG = re.compile(r"v\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?")
 # The leg that locks every published platform once; each other install locks its own.
 _FULL_LOCK_LEG = "linux-x64"
 # An existing lock in the format adopters hold; relocking the pin into it must keep that format.
@@ -90,7 +90,7 @@ def named_predecessors(
     earlier = versions[versions.index(version) + 1 :]
     selected: set[str] = set()
     for name in names:
-        if PRERELEASE.fullmatch(name) is None:
+        if RELEASE_TAG.fullmatch(name) is None:
             message = f"release_journey_previous_invalid:{name}"
             raise ValueError(message)
         candidate = name.removeprefix("v")

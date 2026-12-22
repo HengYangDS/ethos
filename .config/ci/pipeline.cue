@@ -134,7 +134,7 @@ let regularRun = "!inputs.supply_image && !inputs.release_tag && !inputs.journey
 let releaseRun = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''"
 let releaseArguments = "--release --expect-head ${{ inputs.release_head }}"
 
-// A journey run qualifies one already published pre-release again, with the dispatching ref's code.
+// A journey run qualifies one already published release again, with the dispatching ref's code.
 let journeyRun = "github.event_name == 'workflow_dispatch' && inputs.journey_tag != ''"
 
 // A scan run reports one already published release's advisories again from its inventories.
@@ -428,7 +428,7 @@ github: {
 				default:     false
 			}
 			release_tag: {
-				description: "Qualify and publish this signed pre-release tag"
+				description: "Qualify and publish this signed release tag"
 				required:    false
 				type:        "string"
 				default:     ""
@@ -440,13 +440,13 @@ github: {
 				default:     ""
 			}
 			journey_tag: {
-				description: "Qualify this published pre-release on the adopter journey alone"
+				description: "Qualify this published release on the adopter journey alone"
 				required:    false
 				type:        "string"
 				default:     ""
 			}
 			journey_previous: {
-				description: "Comma-separated earlier published pre-release tags that the journey upgrades from; empty selects the latest earlier published release"
+				description: "Comma-separated earlier published release tags that the journey upgrades from; empty selects the latest earlier published release"
 				required:    false
 				type:        "string"
 				default:     ""
@@ -750,9 +750,9 @@ github: {
 				uses: "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8"
 				with: "subject-path": "build/release/out/assets/ethos-*.tar.gz\nbuild/release/out/assets/ethos-*.whl\nbuild/release/out/assets/ethos-*.spdx.json\nbuild/release/out/assets/ethos-*.syft.json\nbuild/release/out/assets/SHA256SUMS"
 			}, {
-				name: "Publish the signed pre-release"
+				name: "Publish the signed release"
 				env: GH_TOKEN: "${{ github.token }}"
-				run: "gh release create ${{ inputs.release_tag }} --repo ${{ github.repository }} --prerelease --verify-tag --title \"ETHOS ${{ inputs.release_tag }}\" --notes-file build/release/out/notes.md build/release/out/assets/*"
+				run: "gh release create ${{ inputs.release_tag }} --repo ${{ github.repository }} --prerelease=${{ contains(inputs.release_tag, '-') }} --verify-tag --title \"ETHOS ${{ inputs.release_tag }}\" --notes-file build/release/out/notes.md build/release/out/assets/*"
 			}]
 		}
 		// Grype reads only the inventories the release published; its report never blocks it.
@@ -805,7 +805,7 @@ github: {
 				}
 			}
 			steps: list.Concat([(githubHostSupplyAt & {checkout: githubSourceSHA, python: "${{ matrix.python }}"}).out, [{
-				name: "Qualify the published pre-release on the adopter journey"
+				name: "Qualify the published release on the adopter journey"
 				env: JOURNEY_PREVIOUS: "${{ inputs.journey_previous }}"
 				run: "uv run --frozen python -m nox -s release_journey -- --tag ${{ inputs.release_tag || inputs.journey_tag }} --previous \"$JOURNEY_PREVIOUS\""
 			}, {

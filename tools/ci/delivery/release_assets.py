@@ -1,4 +1,4 @@
-"""Assemble one hosted pre-release from the platform artifacts its release smokes qualified.
+"""Assemble one hosted release from the platform artifacts its release smokes qualified.
 
 The ETHOS wheel carries its platform's Node and Vale, so each platform job builds its own
 release wheel from the signed tag, and its release install smoke qualifies that wheel and
@@ -28,7 +28,7 @@ _SYSTEMS = {"darwin": "macos", "linux": "linux"}
 _MACHINES = {"arm64": "arm64", "x86_64": "x64"}
 _HOSTS = frozenset(f"{os}-{cpu}" for os in _SYSTEMS.values() for cpu in _MACHINES.values())
 _JOB = "release-runtime-"
-_PRERELEASE = re.compile(r"v\d+\.\d+\.\d+-(?:alpha|beta|rc)\.\d+")
+_RELEASE = re.compile(r"v\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?")
 _HEAD = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _STAGES = {"alpha": "a", "beta": "b", "rc": "rc"}
 _INVENTORIES = (".spdx.json", ".syft.json")
@@ -79,11 +79,13 @@ def inventory_gaps(spdx: object, syft: object, *, name: str, digest: str) -> tup
 
 
 def distribution_version(version: str) -> str:
-    """Return the PEP 440 version that a build of this prerelease product version records."""
-    match = re.fullmatch(r"(\d+\.\d+\.\d+)-(alpha|beta|rc)\.(\d+)", version)
+    """Return the PEP 440 version that a build of this product version records."""
+    match = re.fullmatch(r"(\d+\.\d+\.\d+)(?:-(alpha|beta|rc)\.(\d+))?", version)
     if match is None:
-        message = "release_assets_prerelease_required"
+        message = "release_assets_version_invalid"
         raise ValueError(message)
+    if match[2] is None:
+        return match[1]
     return f"{match[1]}{_STAGES[match[2]]}{match[3]}"
 
 
@@ -107,8 +109,8 @@ def assemble(
     expect_head: str,
 ) -> dict[str, str]:
     """Verify every qualified archive of the declared legs and write the publication's assets."""
-    if _PRERELEASE.fullmatch(tag) is None:
-        message = "release_assets_prerelease_required"
+    if _RELEASE.fullmatch(tag) is None:
+        message = "release_assets_version_invalid"
         raise ValueError(message)
     if not hosts or not hosts <= _HOSTS:
         message = "release_assets_hosts_invalid"
@@ -257,7 +259,7 @@ def _sha256(path: Path) -> str:
 
 def parser() -> argparse.ArgumentParser:
     """The assembler's command line, which both workflow steps that run it must satisfy."""
-    command = argparse.ArgumentParser(description="Assemble one hosted ETHOS pre-release.")
+    command = argparse.ArgumentParser(description="Assemble one hosted ETHOS release.")
     # The tag is the version file's version, as a release derives it: the publication checks out
     # the tag, and a rehearsal's tag does not exist yet. Read here so that the step stays one
     # command.
@@ -275,10 +277,10 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(arguments: list[str] | None = None) -> int:
-    """Assemble the assets of one hosted pre-release from downloaded job artifacts."""
+    """Assemble the assets of one hosted release from downloaded job artifacts."""
     options = parser().parse_args(arguments)
     # Only the line ending is dropped, as the shell's read did; any other padding fails the
-    # prerelease form in `assemble`.
+    # release form in `assemble`.
     tag = "v" + options.version_file.read_text(encoding="utf-8").rstrip("\n")
     sums = assemble(
         options.source,

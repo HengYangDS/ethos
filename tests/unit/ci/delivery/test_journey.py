@@ -1,4 +1,4 @@
-"""A published prerelease is qualified on the adopter journey from its release assets alone."""
+"""A published release is qualified on the adopter journey from its release assets alone."""
 
 import hashlib
 import json
@@ -468,6 +468,17 @@ def test_named_predecessors_follow_the_changelog_without_duplicates() -> None:
         "0.2.0-alpha.28",
         "0.2.0-alpha.27",
     )
+
+
+def test_a_named_predecessor_may_be_a_stable_release() -> None:
+    """An earlier published stable release is admitted as a named predecessor."""
+    changelog = "# Changelog\n\n## [0.3.0] - 2026-12-30\n\n## [0.2.0] - 2026-12-23\n"
+
+    def published(_version: str) -> bool:
+        return True
+
+    names = acquisition.named_predecessors(changelog, "0.3.0", ("v0.2.0",), published=published)
+    assert names == ("0.2.0",)
 
 
 @pytest.mark.parametrize(

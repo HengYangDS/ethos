@@ -12,6 +12,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- The product design contract gains a `CLI Surface` section, kept by its `cli-surface` anchor in
+  `required_anchors`: `--help` prints help on standard output and exits 0, a usage error writes
+  its reason to standard error and exits 2 (with `--json`, the refusal document goes to standard
+  output), and each installed command answers `--version` with `<name> <version>` from the
+  package's version source. The repository-work skill names per-language reference
+  implementations as recommendations. No verdict changes.
+
 ## [0.2.0-beta.18] - 2026-12-22
 
 ### Added

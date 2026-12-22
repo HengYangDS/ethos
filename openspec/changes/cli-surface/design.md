@@ -14,15 +14,16 @@ Change adds no gate and no gap.
 A read-only probe on 2026-12-21 12:00 recorded the installed ETHOS behaviour: `ethos
 --no-such-flag` exits 2 with 208 bytes on standard error and nothing on standard output; `ethos
 --help` exits 0 with 1,866 bytes on standard output; `ethos --version` exits 0 printing
-`ethos 0.2.0-beta.17 (...)` on standard output. Installed Cyclopts defaults to `sys.exit(2)` on
-a parse error, the same status argparse uses for a usage error.
+`ethos 0.2.0-beta.17 (...)` on standard output. The usage error wrote a reason and a next step,
+not a usage synopsis. Installed Cyclopts defaults to `sys.exit(2)` on a parse error, the same
+status argparse uses for a usage error.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - One contract section states the observable CLI surface rules.
-- One guidance sentence names the per-language reference implementations as recommendations.
+- One guidance paragraph names the per-language reference implementations as recommendations.
 
 **Non-Goals:**
 
@@ -38,16 +39,18 @@ a parse error, the same status argparse uses for a usage error.
 `## CLI Surface` in the product design contract holds only what a person or a program can
 observe, so a repository can be judged without knowing its library:
 
-- `--help` and `-h` print help to standard output and exit 0. Help lists every option and
-  argument the declaration that parses the arguments accepts, so it is derived from that
-  declaration rather than kept as a second text.
-- A usage error — an unknown option, or a missing or invalid argument — prints the usage and the
-  reason to standard error, writes nothing to standard output and exits 2. Any other failure
-  exits non-zero with the status the command declares; 0 means success.
-- Each command-line program the repository installs answers `--version` with its name and
-  the repository's own package version on one line of standard output, `<name> <version>`,
-  and exits 0. The version is the package's own, read from the metadata that versions the
-  package, not a value kept beside it.
+- `--help` and `-h` print help to standard output and exit 0. The help lists every option and
+  argument that the declaration parsing the command accepts, and is generated from that
+  declaration, not kept as a second text.
+- A usage error — an unknown option or command, or a missing or invalid argument — writes the
+  reason to standard error, with the usage or a next step that shows it, and exits 2. Without
+  `--json`, standard output stays empty; with `--json`, it holds the refusal document of
+  `Screen Surface` and nothing else. Any other failure exits non-zero; 0 means success.
+- Each command-line program the repository installs (a console script, a built binary or a
+  package `bin`) answers `--version` by printing one line to standard output that begins with
+  the command's name and the version of the package that installs it, `<name> <version>`, and
+  exits 0. The version comes from the single source that versions that package, not from a value
+  kept beside it.
 - `--json`, colour, `NO_COLOR` and diagnostics are those of `Screen Surface`; the section cites
   it and restates none of it.
 
@@ -69,15 +72,19 @@ place that already names the Screen Surface reference (aigw-cli `internal/termin
 - Node/TypeScript: commander or clipanion; pino or consola; chalk or picocolors; `@clack/prompts`
   for interaction.
 
-A new command line or a substantially rewritten one follows the reference implementation; an
-existing argparse command line migrates only when substantially changed. No bulk migration.
+Each recommendation names the library; the repository configures it to meet the contract. Cobra
+and commander exit 1 on an unknown flag by default, and Cobra's default version template prefixes
+the version with `version`, so a Go or Node command sets the usage-error status to 2, the version
+line to `<name> <version>`, and the positional arguments in the generated help. A new command line
+or a substantially rewritten one follows the reference implementation; an existing argparse
+command line migrates only when substantially changed. No bulk migration.
 
 ### The anchor joins the existing design-integrity check
 
 `documents.design_owner.required_anchors` in `paradigm.toml` gains `cli-surface` after
 `screen-surface`, and `tests/unit/contracts/test_repository_paradigm.py` names the new tuple.
 The existing check `design_canonical_owner_anchor_missing` then keeps the section, as it does for
-the other seven anchors. The anchor changes no repository verdict: it constrains the contract
+the other eight anchors. The anchor changes no repository verdict: it constrains the contract
 document itself.
 
 ### Under the freeze
@@ -92,7 +99,10 @@ and may land without a reporting cycle. Existing argparse command lines are not 
   rules from the day it lands; the guidance names the reference implementations as
   recommendations, not as a migration order.
 - A usage error that returns 1 stops being compliant → the contract states 2, the status
-  Cyclopts, argparse and the installed ETHOS already return.
+  Cyclopts, argparse and the installed ETHOS already return, and the skill says the reference
+  library is configured to meet the contract.
+- The installed ETHOS writes a reason and a next step on a usage error, not the usage synopsis →
+  the contract accepts the usage or a next step that shows it.
 - A command weighted as "installed program" is ambiguous → the section says the command-line
   programs the repository installs (console script, built binary or package `bin`), not helper
   scripts run from the tree.

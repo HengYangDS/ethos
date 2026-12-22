@@ -8,7 +8,7 @@
       `tests/unit/contracts/test_repository_paradigm.py`.
       Evidence: the design-integrity report names no `design_canonical_owner_anchor_missing` gap
       and the paradigm contract test passes.
-- [x] 1.2 Add the `CLI Surface` sentence, with the per-language reference implementations as
+- [x] 1.2 Add the `CLI Surface` paragraph, with the per-language reference implementations as
       recommendations, to `src/ethos/resources/skills/ethos-repository-work/SKILL.md`; record the
       section, anchor and guidance under `CHANGELOG.md` `[Unreleased]`.
       Evidence: the skill names `CLI Surface` and each language row; one bullet under

@@ -26,7 +26,8 @@ authorization, proof, or an Agent-specific command channel.
    repository's declared presentation modules (reference: aigw-cli
    `internal/terminal`). When you build a command line or substantially rewrite
    one, read `CLI Surface` in the product design contract and use the
-   language's reference implementation: Python Cyclopts for parsing, with
+   language's reference implementation, configured to meet it: Python Cyclopts
+   for parsing, with
    structlog on `logging` and rich (`Console(stderr=True)`); Go cobra,
    `log/slog` and lipgloss; Rust clap, `tracing` and owo-colors or
    comfy-table; Node commander or clipanion, pino or consola, chalk or

@@ -60,6 +60,33 @@ def test_malformed_or_incomplete_policy_fails_closed(tmp_path: Path, before, aft
 
 
 @pytest.mark.parametrize(
+    "declaration",
+    [
+        'recheck = { markdown = 1 }\nreviewed_version = "0.2.0-beta.17"',
+        'recheck = { python_product = 0 }\nreviewed_version = "0.2.0-beta.17"',
+        'recheck = { python_product = 1001 }\nreviewed_version = "0.2.0-beta.17"',
+        'recheck = { python_product = true }\nreviewed_version = "0.2.0-beta.17"',
+        "recheck = { python_product = 900 }",
+        'reviewed_version = "0.2.0beta17"',
+        'reviewed_version = ""',
+        'recheck = [1]\nreviewed_version = "0.2.0-beta.17"',
+    ],
+)
+def test_malformed_recheck_declaration_fails_closed(tmp_path: Path, declaration: str) -> None:
+    selection, _ = budget_repository(tmp_path)
+    text = selection.read_text(encoding="utf-8")
+    selection.write_text(
+        text.replace("line_width = 100\n", f"line_width = 100\n{declaration}\n"),
+        encoding="utf-8",
+    )
+
+    report = source_budget.source_budget_report(tmp_path)
+
+    assert report["verdict"] == "block"
+    assert report["required_gaps"] == ["source_budget_policy_invalid:shape"]
+
+
+@pytest.mark.parametrize(
     ("content", "expected"),
     [
         ("", "source_budget_policy_invalid:FileNotFoundError"),

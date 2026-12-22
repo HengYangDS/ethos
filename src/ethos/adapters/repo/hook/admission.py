@@ -380,10 +380,16 @@ def _prepared_reference_report(
     selected_runtime: SelectedRuntime,
 ) -> dict[str, object]:
     ref_policy = import_module("ethos.adapters.admission.ref_move_policy")
-    repair = ref_policy.signature_repair_ref_report(
-        root, ref_name, old_value, new_value, phase="prepared"
-    ) or import_module("ethos.adapters.admission.role_rename").role_rename_ref_report(
-        root, ref_name, old_value, new_value
+    repair = (
+        ref_policy.signature_repair_ref_report(
+            root, ref_name, old_value, new_value, phase="prepared"
+        )
+        or ref_policy.accepted_restore_ref_report(
+            root, ref_name, old_value, new_value, phase="prepared"
+        )
+        or import_module("ethos.adapters.admission.role_rename").role_rename_ref_report(
+            root, ref_name, old_value, new_value
+        )
     )
     if repair is not None:
         return repair

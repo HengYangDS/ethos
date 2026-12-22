@@ -174,11 +174,11 @@ def restore_lane_accepted(root: Path, request: RestoreAcceptedRequest) -> EthosR
             apply=request.apply,
             authorized=request.authorize,
         )
-    except (OSError, ValueError, TypeError) as error:
+    except (ValueError, TypeError) as error:
         report = {
             "verdict": "block",
             "state": "blocked",
-            "required_gaps": [str(error)],
+            "required_gaps": list(refused_gaps(error)),
             "next_action": "",
             "boundary": "accepted-restore-request",
         }

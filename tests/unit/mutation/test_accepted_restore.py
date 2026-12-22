@@ -13,6 +13,7 @@ import ethos.adapters.mutation.accepted.restore as restore_module
 import ethos.adapters.repo.commit.provenance as provenance
 from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.git_admission import ref_move_admission_report
+from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.admission.ref_move_policy import accepted_restore_ref_report
 from ethos.adapters.mutation.accepted.restore import restore_accepted
@@ -36,6 +37,7 @@ from tests.support.governed_repository import apply_accepted_closeout
 from tests.support.governed_repository import build
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
+from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.semantic import attestation_fixture
 
@@ -186,6 +188,72 @@ def test_public_restore_command_previews_and_applies_under_authorization(tmp_pat
     )
     assert done["state"] == "accepted_restored"
     assert git(accepted, "rev-parse", "dev") == good
+
+
+def test_public_restore_command_requires_an_expected_head(tmp_path):
+    repo = init_git_repo(tmp_path / "repo")
+
+    blocked = run_ethos("lane", "restore-accepted", "--json", cwd=repo)
+    assert (blocked["verdict"], blocked["required_gaps"]) == ("block", ["expect_head_required"])
+
+
+def test_restore_reports_an_unreadable_state_without_its_path(tmp_path):
+    accepted, _good, bad = restore_fixture(tmp_path)
+    lock = local_state_root(accepted) / "accepted-restore.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.mkdir()
+
+    refused = restore_accepted(root=accepted, expect_head=bad, apply=True, authorized=True)
+
+    assert refused["verdict"] == "block"
+    assert refused["required_gaps"] == ["accepted_restore_unreadable:EISDIR"]
+    assert refused["error"] == {"cause": "accepted_restore_unreadable:EISDIR"}
+
+
+def test_restore_of_a_missing_root_reports_the_spawn_failure(tmp_path):
+    missing = tmp_path / "missing"
+
+    refused = restore_accepted(root=missing, expect_head="0" * 40)
+
+    assert refused["verdict"] == "block"
+    assert refused["state"] == "blocked"
+    assert refused["head"] == ""
+    assert refused["previous_head"] == "0" * 40
+    assert refused["required_gaps"] == ["git_process_spawn_failed"]
+    assert isinstance(refused["error"], dict)
+    assert refused["error"]["code"] == "git_process_spawn_failed"
+
+
+def test_restore_recovers_a_ref_moved_before_its_effect_record_was_saved(tmp_path):
+    accepted, good, bad = restore_fixture(tmp_path)
+    coordinates = restore_accepted(root=accepted, expect_head=bad)["coordinates"]
+    plan = restore_plan(accepted, coordinates)
+    record_attestation_once(accepted, restore_record(coordinates, plan))
+    intent = {
+        "root": accepted,
+        "ref_name": "refs/heads/dev",
+        "update": GitRefUpdate(expected=bad, desired=good),
+        "operation": "accepted.restore",
+        "plan_digest": plan.digest,
+    }
+    write_ref_intent(**intent)
+    claim_ref_intent(**intent, phase="prepared")
+    git(accepted, "update-ref", "refs/heads/dev", good, bad)
+
+    resumed = restore_accepted(root=accepted, expect_head=good, apply=True, authorized=True)
+
+    assert resumed["verdict"] == "pass", resumed.get("required_gaps")
+    assert resumed["state"] == "accepted_restored"
+    assert resumed["head"] == good
+    assert resumed["previous_head"] == bad
+    assert not (accepted / "notes/local.txt").exists()
+    effects = [
+        item
+        for item in read_attestation_set(accepted)[1]
+        if item.predicate == "effect:git-ref-update" and item.plan_digest == plan.digest
+    ]
+    assert len(effects) == 1
+    assert effects[0].payload.body["result"]["state"] == "recovered"
 
 
 def test_restore_hook_admits_only_the_recorded_move(tmp_path):

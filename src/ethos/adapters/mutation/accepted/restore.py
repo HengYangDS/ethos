@@ -24,6 +24,7 @@ from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_ref_worktrees import sync_ref_worktrees
 from ethos.adapters.store.state.schema import local_state_root
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import require
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.semantic import canonical_json_digest
@@ -98,8 +99,10 @@ def restore_accepted(
             require(current_tracked_head(root) == expect_head, "accepted_restore_head_mismatch")
             resumed = applied_restore(root, expect_head, actor)
             if resumed is not None:
-                coordinates, _plan, effect_result = resumed
+                coordinates, plan, effect_result = resumed
                 moved = True
+                if effect_result is None:
+                    effect_result = execute_git_effect(root, plan, issuer=actor)
             else:
                 coordinates = restore_coordinates(root, expect_head, actor)
                 validate_restore_coordinates(root, coordinates, actor)
@@ -141,12 +144,22 @@ def restore_accepted(
 def _failure(
     root: Path, old: str, error: Exception, *, action: str, moved: bool = False
 ) -> dict[str, object]:
-    gap = str(error) or type(error).__name__
-    evidence = error.evidence() if isinstance(error, ProcessExecutionError) else {}
     waiting = isinstance(error, Timeout)
-    head = current_tracked_head(root)
+    if waiting:
+        gap = "accepted_restore_in_progress"
+    elif isinstance(error, OSError):
+        # The message names a path, and no repository's path leaves the result: the name stays.
+        gap = os_error_gap("accepted_restore_unreadable", error)
+    else:
+        gap = str(error) or type(error).__name__
+    evidence = error.evidence() if isinstance(error, ProcessExecutionError) else {}
+    try:
+        head = current_tracked_head(root)
+    except OSError, ValueError:
+        # Reporting a failure must not fail: an unreadable root leaves the head unknown.
+        head = ""
     partial = moved or gap.startswith("git_effect_partial_effect_uncompensated")
-    if partial and head != old:
+    if partial and head and head != old:
         action = (
             f"ethos lane restore-accepted --root {shlex.quote(str(root))} "
             f"--expect-head {shlex.quote(head)} --apply --authorize --json"
@@ -156,8 +169,8 @@ def _failure(
         "state": "waiting" if waiting else "partial_transition" if partial else "blocked",
         "head": head,
         "previous_head": old,
-        "error": evidence or {"cause": str(error)},
-        "required_gaps": ["accepted_restore_in_progress" if waiting else gap],
+        "error": evidence or {"cause": gap},
+        "required_gaps": [gap],
         "next_action": action,
         "boundary": "accepted-ref-restore",
         "mints_authority": False,

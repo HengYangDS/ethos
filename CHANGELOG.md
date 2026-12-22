@@ -12,6 +12,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
 
 - The product design contract gains a `CLI Surface` section, kept by its `cli-surface` anchor in
@@ -24,6 +26,29 @@ historical bindings are governed by the [distribution specification](openspec/sp
   its distribution version as the version itself, the publication step marks the GitHub release
   a prerelease only when the tag carries a prerelease suffix, and the hosted journey accepts a
   stable release tag for a rehearsal, for a published release and as a named predecessor.
+
+### Changed
+
+- ETHOS overrides `css-select` to 7.0.0 in `package.json`, so its locked tree resolves `domutils`
+  4.1.2 instead of 3.2.2. svgo 4.1.0 required `css-select` ^6.0.0, which pulled `domutils` 3.2.2;
+  five advisories published on 2026-12-22 (GHSA-42h4-gpjh-8xhf, GHSA-5pwf-qwq7-cwxj,
+  GHSA-f3vc-4w2g-4762, GHSA-pvqx-4ghw-x6gp and GHSA-qx47-vpjg-465w) affect `domutils` up to
+  4.0.2. `css-select` 7.0.0 keeps the `is`, `selectAll`, `selectOne` and `compile` exports svgo
+  imports and requires `domutils` ^4.0.2. No verdict changes.
+- The stable release 0.2.0 is cut on 2026-12-23, the day its acceptance chain completes, without
+  a release candidate and without the 72-hour and 7-day adopter observation the distribution
+  specification requires; DR-0053 waives that stage evidence for 0.2.0 alone under the owner's
+  direction of 2026-12-22 23:38:26. The two gate rows that DR-0048 kept under work,
+  `store-retention` (17 of 18) and `proof-output-scratch` (14 of 18), leave 0.2.0 by waiver and
+  stay open rows for 0.2.1 beside the eight DR-0048 moved there.
+- Not qualified by this release:
+  - a receipted rollback from a declared pin and a pin followed across landings, each reported by
+    the journey as `not_qualified`;
+  - interruption recovery and uninstall while a consumer runs, which the journey reports as
+    `not_qualified`;
+  - GitLab-hosted CI and GitLab publication, which are not 0.2.0 preconditions, and the Homebrew
+    channel, which 0.2.0 does not qualify;
+  - Windows x64, which 0.2.0 does not declare.
 
 ## [0.2.0-beta.18] - 2026-12-22
 

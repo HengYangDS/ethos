@@ -8,7 +8,9 @@ date: 2026-12-18
 relations:
   current_owner: ../../openspec/specs/distribution/spec.md
   updates: DR-0029
-  updated_by: DR-0052
+  updated_by:
+    - DR-0052
+    - DR-0053
 ---
 
 # DR-0048: The Gate Keeps the Two Rows Under Work, and 0.2.0 Keeps Its Freeze
@@ -128,6 +130,9 @@ the eight, and the gate reads 23 rows with 2 left: 4 inside the 12-19 line of 6,
 
 If a kept row is not done at the 2026-12-26 freeze reading, DR-0040's revisit applies: it leaves
 by waiver and the release entry names it, as `residue-class` did.
+
+(Applied to 0.2.0 by [DR-0053](dr-0053-0-2-0-stable-release.md): both kept rows left
+0.2.0 by waiver and the 0.2.0 entry names them.)
 
 This record does not change a row's intent, delete a Change, move a date, or change DR-0029's
 slip rule, slip order, protection list or lines.

@@ -16,11 +16,17 @@
 
 ## 2. Verification
 
-- [ ] 2.1 The repository's fast checks and the changed tests pass on the lane head.
-      Evidence: `ethos lane check-chain` and the focused tests pass; OpenSpec validates the
-      Change with its `skip_specs` marker.
-- [ ] 2.2 An independent review of the whole change is answered in code or in this design.
-      Evidence: review comment and triage beside the record.
+- [x] 2.1 The repository's fast checks and the changed tests pass on the lane head.
+      Evidence: static precheck 0 findings on tree 20a459b3d3f25b7da6c4d66ec1e29011a38f03ee (head
+      fa1ab4746); the two changed-area test files pass, 96 passed in 1.70 s; the 63-file impacted
+      run refused at the host load gate (38.65 against 16) and runs after the lane refresh;
+      OpenSpec validates the Change with its `skip_specs` marker.
+- [x] 2.2 An independent review of the whole change is answered in code or in this design.
+      Evidence: OCR review 1d9326c15..2369ed0e5 gave 0 comments on its 2 supported files
+      (`build/runtime/work/ux-conformance/cli-surface-review.json`); a fresh read-only reviewer
+      read 1d9326c15..878656d82 and named 9 findings, all answered in fa1ab4746 (contract `--json`
+      refusal, usage-error text, anchor count, changelog anchor, quoted sentence, configured
+      libraries, version source, unknown command, wording counts).
 
 ## Workflow follow-up
 

@@ -15,6 +15,7 @@ from typing import TypedDict
 import yaml
 
 import ethos.adapters.repo.git as git_adapter
+from ethos.contracts.outcome import OutcomeError
 from ethos.measure import effective_code_lines_for_source
 from ethos.measure import layout_invariant_code_tokens
 from ethos.normalization.coercion import required_mapping
@@ -25,6 +26,7 @@ from ethos.repository.policy.quality.source_budget import Policy
 from ethos.repository.policy.quality.source_budget import policy_for_root
 from ethos.repository.profile import effective_record_roots
 from ethos.repository.profile import load_repository_profile
+from ethos.repository.release.identity import product_version
 
 
 class Inventory(TypedDict):
@@ -440,6 +442,27 @@ def _cross_check(
     return observed, tuple(gaps)
 
 
+def _recheck_advisories(root: Path, policy: Policy, enforced: dict[str, int]) -> list[str]:
+    """Name each due review point and a changed product version; nothing here decides a verdict."""
+    advisories = [
+        f"source_budget_recheck_due:{name}:{enforced[name]}>={point}"
+        for name, point in policy.recheck.items()
+        if enforced[name] >= point
+    ]
+    if policy.reviewed_version:
+        try:
+            version: str | None = product_version(root)
+        except OutcomeError:
+            version = None
+        if version is None:
+            advisories.append("source_budget_recheck_version_unreadable")
+        elif version != policy.reviewed_version:
+            advisories.append(
+                f"source_budget_recheck_due:version:{version}!={policy.reviewed_version}"
+            )
+    return advisories
+
+
 def _enforced(name: str, metrics: dict[str, int], tokens: dict[str, int], policy: Policy) -> int:
     """A category with a ratio is enforced in line-equivalents of its layout-invariant tokens."""
     ratio = policy.tokens_per_line.get(name)
@@ -481,5 +504,5 @@ def source_budget_report(root: Path) -> SourceBudgetReport:
         "inventory": inventory,
         "cross_check": cross_check,
         "required_gaps": required,
-        "advisory_gaps": [],
+        "advisory_gaps": _recheck_advisories(root, policy, enforced),
     }

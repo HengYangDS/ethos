@@ -8,6 +8,7 @@ date: 2026-12-17
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0036
+  updated_by: DR-0050
 ---
 
 # DR-0047: The Product Ceiling Moves to 95,000 Because Removal Cannot Make the Room
@@ -84,6 +85,7 @@ him.
   with 4,949 to spare.
 - The step makes room without making the product smaller. The cleanup the owner asked for on
   2026-11-26 stays open, and the next review starts from the readings in this record.
+  (Replaced by [DR-0050](dr-0050-budget-recheck-read-by-the-report.md).)
 - This record admits no growth by itself. Each later step needs its own review and a measured
   removal.
 - Of DR-0036, this record replaces the step and the revisit point. Its review, its rejected
@@ -98,4 +100,5 @@ The session that builds the product decided the step on 2026-12-17 under the own
 the fresh read-only pass over that diff for merge candidates. The
 design of the `product-budget-step-95` Change states each figure. Revisit when the product reaches
 93,000, when 0.2.0 is tagged, or when the 0.3.0 reduction lands, whichever comes first. That review
-starts from the readings above.
+starts from the readings above. (Added to by
+[DR-0050](dr-0050-budget-recheck-read-by-the-report.md).)

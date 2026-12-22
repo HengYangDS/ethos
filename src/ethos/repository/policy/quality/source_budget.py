@@ -16,6 +16,7 @@ from pydantic import model_validator
 from ethos.normalization.coercion import required_mapping
 from ethos.normalization.coercion import required_sequence
 from ethos.repository.policy.quality.format_selection import POLICY_PATH
+from ethos.repository.release.identity import product_version_from_text
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -87,6 +88,23 @@ class Policy(_Contract):
     carriers: tuple[Carrier, ...]
     # A Python category with a ratio is enforced in line-equivalents of its layout-invariant tokens.
     tokens_per_line: dict[str, float] = Field(default_factory=dict)
+    # The value of a terminal coordinate at which the budget must be reviewed again.
+    recheck: dict[str, int] = Field(default_factory=dict)
+    # The product version at which the budget was last reviewed; a new VERSION asks for review.
+    reviewed_version: str = ""
+
+    @model_validator(mode="after")
+    def validate_recheck(self) -> Policy:
+        terminal = self.terminal.model_dump(exclude_none=True)
+        invalid = "source_budget_policy_invalid:shape"
+        if self.recheck and not self.reviewed_version:
+            raise ValueError(invalid)
+        if self.reviewed_version:
+            product_version_from_text(f"{self.reviewed_version}\n")
+        for name, point in self.recheck.items():
+            if name not in terminal or point <= 0 or point > terminal[name]:
+                raise ValueError(invalid)
+        return self
 
     @model_validator(mode="after")
     def validate_ownership(self) -> Policy:
@@ -162,6 +180,10 @@ def _ratios(value: object) -> dict[str, float]:
     return ratios
 
 
+def _recheck_points(value: object) -> dict[str, int]:
+    return {name: _integer(point) for name, point in required_mapping(value).items()}
+
+
 def _pairs(value: object) -> tuple[tuple[str, str], ...]:
     pairs: list[tuple[str, str]] = []
     for raw in required_sequence(value):
@@ -231,6 +253,12 @@ def _policy_contract(payload: dict[str, object]) -> Policy | None:
             line_width=_integer(source.get("line_width")),
             carriers=_raw_carriers(payload),
             tokens_per_line=_ratios(source.get("tokens_per_line", {})),
+            recheck=_recheck_points(source.get("recheck", {})),
+            reviewed_version=(
+                ""
+                if source.get("reviewed_version") is None
+                else _string(source.get("reviewed_version"))
+            ),
         )
     except TypeError, ValidationError, ValueError:
         return None

@@ -12,7 +12,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
-## [0.2.0-beta.18] - 2026-12-21
+## [0.2.0-beta.18] - 2026-12-22
 
 ### Added
 
@@ -83,28 +83,32 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `git_process_signaled` is registered under owner `adapters.repo`.
 - Before the tag, the candidate of this release was proved on disposable copies of the governed
   trees that the releasing host reads, one clone per tree outside every repository and one host
-  ticket per proof. The host reads 18 governed trees, ETHOS itself and 17 others. A first round
-  read 16 of the 17 others at `dcd5e9539`; the 17th, `openai-responses-proxy-rust` (governed on
-  2026-12-20), is read in a second round at the archive head of this Change. 12 of the 16 pass
-  with no gap: 11 directly (aigw-cli,
-  architecture-publications, data-department-recruitment, data-department-work-guidelines,
-  ddwg-film, dmgr, local-models, rethinking-work, symphron, toolchain-management and
-  web-ingestion-benchmark), and openai-responses-proxy when proved from the candidate's
-  installed runtime form (its `python-quality` gate needs an installed immutable ETHOS runtime;
-  its control under 0.2.0-beta.15 also passes). 3 block on gates of their own and report the
-  identical list under the runtime each already accepts at the same head:
-  architecture-publisher with 12 gaps, filmkit with 5 and `ethos-film` with 8. di-effect passes
-  under its accepted 0.2.0-beta.16 with 18 gates and no gap and blocks under the candidate with
-  10: the 2026-12-18 change to the shipped common CI model renders the upload step's condition
-  differently from di-effect's `ci.yml`, reported as `source_generated_bytes_mismatch`, and nine
-  gate gaps follow it. That is one new required gap of a tree that passed its predecessor, which
-  R14 does not except; DR-0051 waives it for this release alone, as DR-0049 did for
-  0.2.0-beta.17, and the tree's repair is a re-render on its own dev. By gap code, across the 4
-  trees that block: `gate_failed` 12, `gate_execution_not_proven` 12,
-  `quality_obligation_unproven` 5, `gate_dependency_not_proven` 4,
-  `source_generated_bytes_mismatch` 1, `source_integrity_unproven` 1. Prepared by the session
-  that prepared this release and read by another before the tag; the trees' own owners hold the
-  gaps as their lanes' business.
+  ticket per proof. The host reads 20 governed trees, ETHOS itself and 19 others. At
+  `e6263e7e3`, the archive head of this Change before its CHANGELOG and decision edits, 13 of the
+  19 others pass with no gap: agent-rules, aigw-cli, architecture-publications,
+  data-department-recruitment, data-department-work-guidelines, ddwg-film, dmgr, local-models,
+  memory-ops, openai-responses-proxy-rust, rethinking-work, symphron and toolchain-management.
+  openai-responses-proxy passes when proved from the candidate's installed runtime form (its
+  `python-quality` gate needs an installed immutable ETHOS runtime; its control under
+  0.2.0-beta.15 also passes). 4 block on gates of their own and report the identical list under
+  the runtime each already accepts at the same head: architecture-publisher with 12 gaps,
+  di-effect with 10, `ethos-film` with 8 and filmkit with 5. di-effect passes under its accepted
+  0.2.0-beta.16 with 18 gates and no gap and blocks under the candidate with 10: the 2026-12-18
+  change to the shipped common CI model renders the upload step's condition differently from
+  di-effect's `ci.yml`, reported as `source_generated_bytes_mismatch`, and nine gate gaps follow
+  it. That is one new required gap of a tree that passed its predecessor, which R14 does not
+  except; DR-0051 waives it for this release alone, as DR-0049 did for 0.2.0-beta.17, and the
+  tree's repair is a re-render on its own dev. web-ingestion-benchmark blocked at its dev
+  `3185015` with 8 gaps, among them a required `controlled-web-ingestion-ci-projection` gate
+  whose output was `generated projection drift: .github/workflows/verify.yml`; its control under
+  its accepted 0.2.0-beta.14 passes with 16 gates and no gap. Its repair landed on its own dev
+  (`058913fe4`): the tree pins 0.2.0-beta.17 and re-renders `verify.yml` from that model, and
+  the copies run reads it there passing with 16 gates and no gap, as its control under
+  0.2.0-beta.17 does. By gap code, across the 4 trees that block: `gate_failed` 12,
+  `gate_execution_not_proven` 12, `quality_obligation_unproven` 5,
+  `gate_dependency_not_proven` 4, `source_generated_bytes_mismatch` 1,
+  `source_integrity_unproven` 1. Prepared by the session that prepared this release and read by
+  another before the tag; the trees' own owners hold the gaps as their lanes' business.
 
 ## [0.2.0-beta.17] - 2026-12-20
 

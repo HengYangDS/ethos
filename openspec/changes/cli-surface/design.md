@@ -14,7 +14,7 @@ Change adds no gate and no gap.
 A read-only probe on 2026-12-21 12:00 recorded the installed ETHOS behaviour: `ethos
 --no-such-flag` exits 2 with 208 bytes on standard error and nothing on standard output; `ethos
 --help` exits 0 with 1,866 bytes on standard output; `ethos --version` exits 0 printing
-`ethos 0.2.0-beta.17 (...)` on standard output. Installed cyclopts defaults to `sys.exit(2)` on
+`ethos 0.2.0-beta.17 (...)` on standard output. Installed Cyclopts defaults to `sys.exit(2)` on
 a parse error, the same status argparse uses for a usage error.
 
 ## Goals / Non-Goals
@@ -61,7 +61,7 @@ Considered:
 The per-language reference implementations are recommendations in the repository-work skill, the
 place that already names the Screen Surface reference (aigw-cli `internal/terminal`):
 
-- Python: cyclopts for the command line; structlog on standard-library `logging`, with rich
+- Python: Cyclopts for the command line; structlog on standard-library `logging`, with rich
   (`Console(stderr=True)`) for the human frame. Standard-library `logging` alone stays compliant.
 - Go: cobra; `log/slog`; lipgloss.
 - Rust: clap (derive); `tracing` with `tracing-subscriber`; owo-colors or comfy-table.
@@ -91,7 +91,7 @@ and may land without a reporting cycle. Existing argparse command lines are not 
   rules from the day it lands; the guidance names the reference implementations as
   recommendations, not as a migration order.
 - A usage error that returns 1 stops being compliant → the contract states 2, the status
-  cyclopts, argparse and the installed ETHOS already return.
+  Cyclopts, argparse and the installed ETHOS already return.
 - A command weighted as "installed program" is ambiguous → the section says the command-line
   programs the repository installs (console script, built binary or package `bin`), not helper
   scripts run from the tree.

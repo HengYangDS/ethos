@@ -2,27 +2,43 @@
 
 ### Requirement: An executed proof reuses an admitted proof of its exact HEAD
 
-An executed proof SHALL consult proof admission for its exact HEAD before running any gate. When
-admission selects a current proof whose Commitment and policy equal the plan this run compiled,
-ETHOS SHALL report that proof as proven, SHALL run no gate and SHALL record no second proof.
-When admission reports the HEAD's current proofs as `contradiction`, the executed request SHALL
-fail with `contradiction` and SHALL record nothing.
+An executed proof of the repository scope SHALL consult proof admission for its exact HEAD before
+its gates, once it holds the proof slot, and before it records. A current proof that binds the
+plan's Commitment and policy SHALL be reported as proven, and no second proof SHALL be recorded.
+Proofs that admission reports as `contradiction` SHALL block the run, and it SHALL record nothing.
 
 #### Scenario: An admitted proof answers the run
 
 - **WHEN** `ethos prove --full --execute` runs for a HEAD whose admission selects a proof with
   the plan's Commitment and policy
-- **THEN** the result is `state=proven` naming that proof's identity
+- **THEN** the result is `state=proven` naming that proof's identity and its own objective
 - **AND** no gate runs and no second proof Attestation is recorded
+
+#### Scenario: The source differs from the proven commit
+
+- **WHEN** the worktree or the index of a proven HEAD holds an edited, staged or untracked change
+- **THEN** the run blocks with `proof_execution_source_mismatch` and names no earlier proof
+
+#### Scenario: The proof was made in a lane that has ended
+
+- **WHEN** a run outside a Work Lane meets a proof whose lane retired or whose Lease lapsed
+- **THEN** it is answered as publication reads that proof, and records no second one
+
+#### Scenario: Another run records its proof meanwhile
+
+- **WHEN** another run records a proof of the HEAD while this run waits for the proof slot or runs
+  its gates
+- **THEN** this run reports that proof and records none
 
 #### Scenario: Contradictory current proofs stop another proof
 
 - **WHEN** `ethos prove --full --execute` runs for a HEAD whose current proofs admission reports
   as `contradiction`
-- **THEN** the result is `block` with `contradiction`
+- **THEN** the result is `block` with `contradiction`, and its next action is a new commit
 - **AND** no proof Attestation is recorded
 
-#### Scenario: A proof of another Commitment is not reused
+#### Scenario: The request is not the one that was proven
 
-- **WHEN** the admitted proof of the HEAD binds a different Commitment or policy than the plan
-- **THEN** the executed run keeps proving the current plan
+- **WHEN** the admitted proof binds a different Commitment or policy than the plan, or the request
+  names another scope
+- **THEN** the run goes on to its gates, and that proof does not answer it

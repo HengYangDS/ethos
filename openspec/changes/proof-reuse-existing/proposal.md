@@ -14,11 +14,12 @@ repository transition at that HEAD until the HEAD moves. A governed repository m
 
 - An executed proof first asks proof admission for its exact HEAD. When a current admitted proof
   binds the same Commitment and policy as the plan this run compiled, the result reports that
-  Attestation as proven and runs no gate; no second proof is recorded.
+  Attestation as proven and runs no gate; no second proof is recorded. It asks again when it holds
+  the proof slot and before it records, and only while the worktree and the index equal the commit.
 - When admission reports the HEAD's current proofs as `contradiction`, an executed proof reports
-  that contradiction and records nothing.
-- A `repository-governance` spec delta states both behaviors.
-- The Unreleased entry gains a Fixed line.
+  that contradiction, names a new commit as the way out and records nothing.
+- The accepted rule that no gate is skipped for an earlier gate result now speaks of the gates that
+  a run reaches, since an admitted proof can answer a run before its gates.
 
 ## Capabilities
 
@@ -30,8 +31,9 @@ None.
 
 - `repository-governance`: an executed proof reuses an admitted proof of its exact HEAD, and a
   HEAD whose current proofs contradict stops another proof.
+- `quality`: input keys belong to the gates that a run reaches.
 
 ## Impact
 
-`src/ethos/application/proof/operation.py`, `tests/unit/application/test_proof_operation.py`, the
-`repository-governance` spec delta and `CHANGELOG.md`.
+The proof operation, its reuse and report modules, the remedy of `contradiction`, their tests, the
+command-plane and gate-runner documents and `CHANGELOG.md`.

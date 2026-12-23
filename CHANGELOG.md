@@ -14,10 +14,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
-- An executed proof consults proof admission for its exact HEAD before running any gate: a
-  current admitted proof whose Commitment and policy equal the plan answers the run with
-  `state=proven` and no gate runs or second proof is recorded, and a HEAD whose current proofs
-  contradict blocks with `contradiction` instead of recording another proof.
+- An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy
+  reports that proof as `proven` instead of recording a second one, which publication read as
+  `contradiction`. It asks before its gates, when it holds the proof slot and before it records, and
+  only while the worktree and the index equal the commit. A HEAD whose proofs already contradict
+  blocks with `contradiction` and names a new commit as the way out.
 
 ## [0.2.0] - 2026-12-23
 

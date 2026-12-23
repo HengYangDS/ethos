@@ -96,6 +96,17 @@ def remediation_for_gaps(gaps: tuple[str, ...] | list[str]) -> list[dict[str, ob
                     ),
                 }
             )
+        elif gap == "contradiction":
+            hints.append(
+                {
+                    "gap": gap,
+                    "kind": "contradictory_proofs",
+                    "next_action": (
+                        "this HEAD holds proofs that disagree and another cannot settle them: "
+                        "make a new commit, then prove its HEAD"
+                    ),
+                }
+            )
         elif gap == "accepted_advanced_concurrently":
             hints.append(
                 {

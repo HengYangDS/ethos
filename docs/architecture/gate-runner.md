@@ -142,7 +142,8 @@ after the gates. Where the running product was built from the proved tree itself
 files its wheel is built from are paths of every statement instead. No value of an environment
 variable enters a key.
 
-No gate is skipped. Every gate runs, and its decided verdict, pass or block, is compared with
+No gate is skipped for an earlier gate result. An admitted proof of the exact HEAD can answer an
+executed run before its gates; otherwise every gate runs, and its decided verdict, pass or block, is compared with
 the earlier decided results of the same key. The run is then written as one content-addressed
 file under `gate-results/` in the Git-common store, with its head, its tree, its named inputs
 and a digest of the names of the launch environment. The command's result names the record and

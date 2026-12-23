@@ -34,6 +34,11 @@ ETHOS command plane.
     - [`record`](#ethos-attestation-record)
     - [`query`](#ethos-attestation-query)
     - [`release`](#ethos-attestation-release)
+- [`forge`](#ethos-forge)
+    - [`target`](#ethos-forge-target)
+    - [`job`](#ethos-forge-job)
+        - [`show`](#ethos-forge-job-show)
+        - [`retry`](#ethos-forge-job-retry)
 - [`host`](#ethos-host)
     - [`run`](#ethos-host-run)
     - [`status`](#ethos-host-status)
@@ -362,6 +367,82 @@ Each operation runs when exactly its flags are given:
 * `--reason STR`: Why the operation is requested. *[default: ""]*
 * `--review-content`: Release another verifier's member as reviewed, with a reason. *[default: False]*
 * `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
+### ethos forge
+
+Coordinates and jobs of the declared peers.
+
+#### ethos forge target
+
+```console
+ethos forge target --peer STR [OPTIONS]
+```
+
+Read a declared peer's provider, web URL, repository path and API coordinates.
+
+Each operation runs when exactly its flags are given:
+
+- `forge.target`: Resolve the peer's coordinates from the declaration and the local remote.
+
+**Parameters**:
+
+* `--peer STR`: The declared peer. **[required]**
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
+#### ethos forge job
+
+Read or retry one job of a declared GitLab peer.
+
+**Commands**:
+
+* [`retry`](#ethos-forge-job-retry): Judge or post the one retry of a failed or canceled GitLab job.
+* [`show`](#ethos-forge-job-show): Read one job of a declared GitLab peer by its id.
+
+##### ethos forge job show
+
+```console
+ethos forge job show --peer STR --job INT [OPTIONS]
+```
+
+Read one job of a declared GitLab peer by its id.
+
+Each operation runs when exactly its flags are given:
+
+- `forge.job.show`: Read the job's status word, commit and pipeline.
+
+**Parameters**:
+
+* `--peer STR`: The declared peer. **[required]**
+* `--job INT`: The job's id on the peer. **[required]**
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
+##### ethos forge job retry
+
+```console
+ethos forge job retry --peer STR --job INT --expect-head STR [OPTIONS]
+```
+
+Judge or post the one retry of a failed or canceled GitLab job.
+
+Each operation runs when exactly its flags are given:
+
+- `forge.job.retry.probe`: Report whether the job may be retried, and write nothing.
+- `forge.job.retry.apply` (`--apply`): Record the request, post the retry once and record its outcome.
+
+**Parameters**:
+
+* `--peer STR`: The declared peer. **[required]**
+* `--job INT`: The job's id on the peer. **[required]**
+* `--expect-head STR`: The commit that the job has to belong to. **[required]**
+* `--apply`: Post the retry instead of judging it. *[default: False]*
+* `--authorize`: Authorize the retry. *[default: False]*
 * `--root PATH`:
 * `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
 * `--json`: *[default: False]*

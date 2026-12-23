@@ -12,6 +12,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- `ethos forge target`, `ethos forge job show` and `ethos forge job retry` answer for one declared
+  peer: its web and API coordinates, one GitLab job by its id, and the one retry of a failed or
+  canceled job of an expected commit. The group is hidden from `ethos --help`.
+
 ### Fixed
 
 - An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy

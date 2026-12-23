@@ -63,8 +63,10 @@ operations"). See proposal.md - Why for the drift this answers.
   may have run, so the record keeps the unknown outcome and the next action is a read of the job's
   pipeline, never a second retry. A job id is posted at most once: apply refuses an id whose record
   already holds a request, whatever its outcome, and a retried job that fails again is retried by
-  its new id. Whether apply also binds a receipt digest is settled against the catalog's
-  declaration rules when the implementation lane reads them.
+  its new id. Apply binds no receipt digest: the catalog's rules ask a write for an authorization
+  kind and a verdict exit and for no receipt, and the request is whole in its arguments. The record
+  is an Attestation of the predicate `forge:job-retry`, kept until it is released by hand, and one
+  local lock holds the reading of the records and the writing of the request together.
 - **GitLab only for jobs.** On a GitHub peer both job leaves answer
   `forge_job_action_unsupported:github`; the one live retry is a GitLab guest job.
 - **The provider call is split.** `provider_answer` makes the bounded call and returns parsed JSON
@@ -72,9 +74,11 @@ operations"). See proposal.md - Why for the drift this answers.
   `adapters/mutation/publication/jobs.py` beside `hosted_runs.py` reads one job and posts its retry
   (`glab api -X POST projects/<p>/jobs/<n>/retry`), reusing that module's word-to-state table for
   display.
+- **The root is the option that every command has.** The table writes `<root>` for `--root`.
 - **Where each part lives.** Kernel half `contracts/operations/forge.py`, application half
-  `application/forge.py`, surface `surface/cli/forge/__init__.py` with no body, one hidden
-  `Group(name="forge")` in the catalog, four codes in `contracts/codes/gaps.toml`, and one
+  `application/forge.py`, which joins the control fence as the body of a group command that writes,
+  two groups in the catalog, `forge` (hidden) and `forge job`, four codes in
+  `contracts/codes/gaps.toml` beside `provider_query_failed`, now registered as a gap, and one
   `[Unreleased]` entry in `CHANGELOG.md`. The reads write
   nothing to disk and no leaf reads a token; a read answer that is refused, late or malformed is
   unknown with the existing `provider_query_failed` reason and no stderr.

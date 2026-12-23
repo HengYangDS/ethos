@@ -406,7 +406,9 @@ def test_a_superseded_proof_without_a_commitment_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A superseded retirement keeps the proof's commitment; a proof without one is refused."""
-    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_a, **_k: object())
+    monkeypatch.setattr(
+        linked_effect, "proof_for_repository_transition", lambda *_a, **_k: (object(), [])
+    )
     monkeypatch.setattr(
         linked_effect, "plan_from_statement", lambda *_a, **_k: SimpleNamespace(commitment=None)
     )

@@ -7,13 +7,16 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.mutation.lane_retirement.linked_effect as linked_effect
 import ethos.application.proof.operation as proof_operation
 import ethos.application.proof.reuse as proof_reuse
 from ethos.adapters.gates.proof_slot import SlotAdmission
 from ethos.adapters.mutation.proof import persist_proof_attestation
 from ethos.adapters.mutation.proof import proof_for_repository_transition
 from ethos.adapters.repo.attestation_set import read_attestation_set
+from ethos.application.land.closeout import land_next_action
 from ethos.application.proof.operation import prove_repository
+from ethos.application.proof.start import ProofStart
 from ethos.contracts.operations.prove import ProofRequest
 from ethos.contracts.plan import compile_plan
 from ethos.contracts.semantic import Commitment
@@ -22,6 +25,7 @@ from tests.support.governed_repository import adopted_repository
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import write_active_commitment
+from tests.support.lane_scenarios import leased_worktree
 from tests.support.proof import conformant_proof_checks
 from tests.support.proof import current_proof_plan
 from tests.support.proof import declare_native_proof_checks
@@ -44,8 +48,20 @@ class ReachedGatesError(Exception):
     """The run was not answered by an earlier proof."""
 
 
+_WHILE_QUEUED = "proof_settled_while_queued"
+_NOTE: dict[str, object] = {
+    "severity": "note",
+    "code": "fixture_start_note",
+    "message": "seen at the start",
+}
+
+
 def _reached(**_arguments: object) -> None:
     raise ReachedGatesError
+
+
+def _start_with_a_note(*_arguments: object, **_options: object) -> ProofStart:
+    return ProofStart(notes=(_NOTE,))
 
 
 @pytest.fixture
@@ -97,6 +113,7 @@ def test_an_admitted_proof_answers_the_run(repo: Path, monkeypatch: pytest.Monke
     proof = _proof(repo)
     persist_proof_attestation(repo, proof)
     monkeypatch.setattr(proof_operation, "run_plan_checks", _reached)
+    monkeypatch.setattr(proof_operation, "full_proof_start", _start_with_a_note)
 
     result = _prove(repo, objective="another objective")
 
@@ -104,6 +121,7 @@ def test_an_admitted_proof_answers_the_run(repo: Path, monkeypatch: pytest.Monke
     assert result.data["reused_attestation"] == result.summary["attestation_id"] == proof.id
     assert result.summary["objective"] == proof.payload.body["claim"]["objective"]
     assert result.data["executed"] is False
+    assert [dict(note) for note in result.diagnostics] == [_NOTE]
     assert _proofs(repo) == [proof.id]
 
 
@@ -133,6 +151,46 @@ def test_a_retired_lanes_proof_answers_as_publication_reads_it(
     assert _prove(repo).data["reused_attestation"] == proof.id
 
 
+def test_a_new_lease_holder_is_not_answered_by_the_earlier_holders_proof(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a live lane the holder proves for itself; the lane could not land on another's proof."""
+    holder = "agent:test:case:current-holder"
+    lane = leased_worktree(repo, tmp_path / "lane", holder_ref=holder)
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+    persist_proof_attestation(lane, _proof(lane, "agent:test:case:earlier", lane="work/feature"))
+    monkeypatch.setattr(proof_operation, "run_plan_checks", _reached)
+
+    with pytest.raises(ReachedGatesError):
+        _prove(lane)
+
+
+def test_superseded_retirement_accepts_the_proof_that_answers_a_run(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A retired lane's proof of the accepted HEAD, which no run repeats, still carries intent."""
+    persist_proof_attestation(repo, _proof(repo, lane="work/retired"))
+    head = git(repo, "rev-parse", "HEAD")
+    compiled: list[object] = []
+    monkeypatch.setattr(
+        linked_effect,
+        "compile_observed_git_effect",
+        lambda _root, commitment, *_a, **_k: compiled.append(commitment),
+    )
+
+    linked_effect.linked_retirement_plan(
+        repo,
+        {"branch": "work/obsolete", "head": "a" * 40},
+        accepted=("dev", head),
+        authority={"branch": "dev", "head": head},
+        mode="superseded",
+        actor="agent:test:case:retirement",
+        worktree_clean=True,
+    )
+
+    assert [getattr(commitment, "id", "") for commitment in compiled] == ["change:fixture-change"]
+
+
 def test_a_contradicted_head_names_its_way_out(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Two verifiers' proofs contradict; a third is not recorded, and a remedy is named."""
     for verifier in ("agent:test:case:first", "agent:test:case:second"):
@@ -143,6 +201,9 @@ def test_a_contradicted_head_names_its_way_out(repo: Path, monkeypatch: pytest.M
 
     assert (result.verdict, result.required_gaps) == ("block", ("contradiction",))
     assert "new commit" in result.next_action
+    assert result.next_action == land_next_action(
+        verdict="block", gaps=("contradiction",), current_head=git(repo, "rev-parse", "HEAD")
+    )
     assert len(_proofs(repo)) == 2
 
 
@@ -154,22 +215,28 @@ def test_a_contradicted_head_names_its_way_out(repo: Path, monkeypatch: pytest.M
     ],
     ids=["unknown-scope", "selected-gate"],
 )
-def test_a_narrower_request_is_not_answered_by_the_full_proof(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, narrower: ProofRequest
+@pytest.mark.parametrize("verifiers", [("first",), ("first", "second")])
+def test_a_narrower_request_goes_on_to_its_gates(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    narrower: ProofRequest,
+    verifiers: tuple[str, ...],
 ) -> None:
-    """The recorded proof answers only the repository scope under the policy it was run with."""
-    persist_proof_attestation(repo, _proof(repo))
+    """Neither the full proof nor full proofs that contradict say anything of a narrower request."""
+    for verifier in verifiers:
+        persist_proof_attestation(repo, _proof(repo, f"agent:test:case:{verifier}"))
     monkeypatch.setattr(proof_operation, "run_plan_checks", _reached)
 
     with pytest.raises(ReachedGatesError):
         prove_repository(repo, narrower)
 
 
-def test_a_proof_of_another_commitment_is_not_reused(
-    repo: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("binding", ["commitment_digest", "policy_digest"])
+def test_a_proof_with_another_binding_is_not_reused(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, binding: str
 ) -> None:
-    """Admission's answer is reused only when it binds the Commitment of this plan."""
-    other = reissue_attestation(_proof(repo), commitment_digest="c" * 64)
+    """Admission's answer is reused only when it binds this plan's Commitment and policy."""
+    other = reissue_attestation(_proof(repo), **{binding: "c" * 64})
     monkeypatch.setattr(proof_reuse, "proof_attestation", lambda *_a, **_k: (other, []))
     monkeypatch.setattr(proof_operation, "run_plan_checks", _reached)
 
@@ -201,11 +268,18 @@ def test_a_proof_recorded_meanwhile_ends_the_run_without_a_second(
         persist_proof_attestation(repo, earlier)
         return [dict(check) for check in conformant_proof_checks(plan)], True
 
+    monkeypatch.setattr(proof_operation, "full_proof_start", _start_with_a_note)
     monkeypatch.setattr(proof_operation, "admitted_full_proof", slot)
     monkeypatch.setattr(proof_operation, "run_plan_checks", gates)
 
     result = _prove(repo)
 
     assert (result.verdict, result.data["reused_attestation"]) == ("pass", earlier.id)
-    assert result.data["executed"] is (moment == "running")
+    ran = moment == "running"
+    codes = [note["code"] for note in result.diagnostics]
+    assert codes == (["fixture_start_note"] if ran else ["fixture_start_note", _WHILE_QUEUED])
+    assert result.data["executed"] is ran
+    assert ("gate_inputs" in result.data) is ran
+    assert result.summary["gate_count"] == len(result.data["checks"])
+    assert bool(result.data["checks"]) is ran
     assert _proofs(repo) == [earlier.id]

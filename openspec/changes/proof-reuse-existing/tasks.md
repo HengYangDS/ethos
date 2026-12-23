@@ -9,8 +9,8 @@
       proof as publication does outside a Work Lane, and ask again when the slot is held and before
       recording.
 - [x] 1.3 Add `tests/unit/application/test_proof_reuse.py` on real repositories and real admission:
-      dirty sources, a retired lane, a contradiction, narrower requests, another Commitment and a
-      proof recorded meanwhile; the proof, admission and publication tests pass.
+      dirty sources, a retired lane and its retirement, a new Lease holder, a contradiction,
+      narrower requests, another binding and a proof recorded meanwhile; the proof, admission and publication tests pass.
 
 ## 2. Records
 
@@ -19,5 +19,5 @@
 
 ## 3. Review
 
-- [ ] 3.1 Resolve the findings of the independent reviews; every finding has a fix or a stated
+- [x] 3.1 Resolve the findings of the independent reviews; every finding has a fix or a stated
       reason.

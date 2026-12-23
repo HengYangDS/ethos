@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from ethos.contracts.semantic import Attestation
 
 
-class SettledProofError(Exception):
+class SettledProofError(ValueError):
     """End a queued run whose HEAD was settled while it waited; `result` is its answer."""
 
     def __init__(self, result: EthosResult) -> None:
@@ -62,7 +62,10 @@ def _admitted_proof(
 
 
 def _admitted_proof_result(
-    options: ProofRequest, plan: TransitionPlan, attestation: Attestation
+    options: ProofRequest,
+    plan: TransitionPlan,
+    attestation: Attestation,
+    notes: tuple[dict[str, object], ...],
 ) -> EthosResult:
     """Report the admitted proof as it was recorded, with no gate result of this run."""
     statement = attestation.payload.body
@@ -96,19 +99,25 @@ def _admitted_proof_result(
             "gate_count": 0,
         },
         required_gaps=(),
-        diagnostics=(),
+        diagnostics=notes,
         next_action=proof_next_action(options=options, result_state="proven"),
         data=data,
     )
 
 
-def settled_proof(repo: Path, options: ProofRequest, plan: TransitionPlan) -> EthosResult | None:
+def settled_proof(
+    repo: Path,
+    options: ProofRequest,
+    plan: TransitionPlan,
+    notes: tuple[dict[str, object], ...] = (),
+) -> EthosResult | None:
     """Return the admitted proof or contradiction that ends an executed run, if one does.
 
-    A proof answers only for the repository scope and for a worktree and index that equal the
-    commit. Any other request goes on to the gate run, which owns those refusals.
+    A proof answers only for the repository scope, for no selected gates, and for a worktree and
+    index that equal the commit. Any other request goes on to the gate run, which owns those
+    refusals. `notes` are what the run's start already found.
     """
-    if proof_scope_binding(options.scope)["scope"] != "repository":
+    if options.gate or proof_scope_binding(options.scope)["scope"] != "repository":
         return None
     try:
         assert_proof_execution_source(repo, plan)
@@ -116,7 +125,7 @@ def settled_proof(repo: Path, options: ProofRequest, plan: TransitionPlan) -> Et
         return None
     existing, gaps = _admitted_proof(repo, options, plan)
     if existing is not None:
-        return _admitted_proof_result(options, plan, existing)
+        return _admitted_proof_result(options, plan, existing, notes)
     if "contradiction" in gaps:
         ordered = tuple(gaps)
         return EthosResult(
@@ -124,12 +133,26 @@ def settled_proof(repo: Path, options: ProofRequest, plan: TransitionPlan) -> Et
             verdict="block",
             state="gapped",
             required_gaps=ordered,
+            diagnostics=notes,
             next_action=gap_remedy(ordered),
         )
     return None
 
 
-def end_when_settled(repo: Path, options: ProofRequest, plan: TransitionPlan) -> None:
+def end_when_settled(
+    repo: Path,
+    options: ProofRequest,
+    plan: TransitionPlan,
+    notes: tuple[dict[str, object], ...],
+) -> None:
     """Raise the answer that another run recorded while this one waited for the proof slot."""
-    if (settled := settled_proof(repo, options, plan)) is not None:
+    queued: dict[str, object] = {
+        "severity": "note",
+        "code": "proof_settled_while_queued",
+        "message": (
+            "this run's readiness gates passed; another run's proof of this HEAD was recorded "
+            "before its other gates started"
+        ),
+    }
+    if (settled := settled_proof(repo, options, plan, (*notes, queued))) is not None:
         raise SettledProofError(settled)

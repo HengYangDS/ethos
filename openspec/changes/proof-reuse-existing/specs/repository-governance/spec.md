@@ -29,6 +29,8 @@ Proofs that admission reports as `contradiction` SHALL block the run, and it SHA
 - **WHEN** another run records a proof of the HEAD while this run waits for the proof slot or runs
   its gates
 - **THEN** this run reports that proof and records none
+- **AND** the result says what this run did: a note that its readiness gates had passed, or the
+  checks and comparisons of the gates it ran
 
 #### Scenario: Contradictory current proofs stop another proof
 
@@ -40,5 +42,11 @@ Proofs that admission reports as `contradiction` SHALL block the run, and it SHA
 #### Scenario: The request is not the one that was proven
 
 - **WHEN** the admitted proof binds a different Commitment or policy than the plan, or the request
-  names another scope
-- **THEN** the run goes on to its gates, and that proof does not answer it
+  names another scope or selects gates
+- **THEN** the run goes on to its gates, and neither that proof nor a contradiction answers it
+
+#### Scenario: Retirement needs the proof that a run no longer repeats
+
+- **WHEN** a superseded lane retires from the accepted root, whose HEAD was proven in a lane that
+  has since retired
+- **THEN** retirement accepts that proof as publication does

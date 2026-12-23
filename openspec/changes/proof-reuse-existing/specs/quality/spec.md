@@ -66,6 +66,6 @@ No gate SHALL be skipped for an earlier gate result.
 
 #### Scenario: An admitted proof answers the run
 
-- **WHEN** an admitted proof of the exact HEAD answers an executed run
-- **THEN** the run reaches no further gate and records no input key
+- **WHEN** an admitted proof of the exact HEAD answers an executed run before its gates
+- **THEN** the run reaches no gate and records no input key
 - **AND** no gate was skipped for an earlier gate result, because the proof itself is the answer

@@ -12,6 +12,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- An executed proof consults proof admission for its exact HEAD before running any gate: a
+  current admitted proof whose Commitment and policy equal the plan answers the run with
+  `state=proven` and no gate runs or second proof is recorded, and a HEAD whose current proofs
+  contradict blocks with `contradiction` instead of recording another proof.
+
+## [0.2.0] - 2026-12-23
+
 ### Added
 
 - The product design contract gains a `CLI Surface` section, kept by its `cli-surface` anchor in
@@ -25,12 +34,44 @@ historical bindings are governed by the [distribution specification](openspec/sp
   a prerelease only when the tag carries a prerelease suffix, and the hosted journey accepts a
   stable release tag for a rehearsal, for a published release and as a named predecessor.
 
-### Fixed
+### Changed
 
-- An executed proof consults proof admission for its exact HEAD before running any gate: a
-  current admitted proof whose Commitment and policy equal the plan answers the run with
-  `state=proven` and no gate runs or second proof is recorded, and a HEAD whose current proofs
-  contradict blocks with `contradiction` instead of recording another proof.
+- ETHOS overrides `css-select` to 7.0.0 in `package.json`, so its locked tree resolves `domutils`
+  4.1.2 instead of 3.2.2. svgo 4.1.0 required `css-select` ^6.0.0, which pulled `domutils` 3.2.2;
+  five advisories published on 2026-12-22 (GHSA-42h4-gpjh-8xhf, GHSA-5pwf-qwq7-cwxj,
+  GHSA-f3vc-4w2g-4762, GHSA-pvqx-4ghw-x6gp and GHSA-qx47-vpjg-465w) affect `domutils` up to
+  4.0.2. `css-select` 7.0.0 keeps the `is`, `selectAll`, `selectOne` and `compile` exports svgo
+  imports and requires `domutils` ^4.0.2. No verdict changes.
+- The stable release 0.2.0 is cut on 2026-12-23, the day its acceptance chain completes, without
+  a release candidate and without the 72-hour and 7-day adopter observation the distribution
+  specification requires; DR-0053 waives that stage evidence for 0.2.0 alone under the owner's
+  direction of 2026-12-22 23:38:26. The two gate rows that DR-0048 kept under work,
+  `store-retention` (17 of 18) and `proof-output-scratch` (14 of 18), leave 0.2.0 by waiver and
+  stay open rows for 0.2.1 beside the eight DR-0048 moved there.
+- Not qualified by this release:
+  - a receipted rollback from a declared pin and a pin followed across landings, each reported by
+    the journey as `not_qualified`;
+  - interruption recovery and uninstall while a consumer runs, which the journey reports as
+    `not_qualified`;
+  - GitLab-hosted CI and GitLab publication, which are not 0.2.0 preconditions, and the Homebrew
+    channel, which 0.2.0 does not qualify;
+  - Windows x64, which 0.2.0 does not declare.
+- 0.2.0 upgrades from 0.2.0-beta.18, 0.2.0-beta.16 and 0.2.0-beta.15. The command
+  `ethos lane upgrade-from` reads 19 subjects on the releasing host at `c965bd46f`: 15 pin
+  0.2.0-beta.18, 1 pins 0.2.0-beta.16, 3 pin 0.2.0-beta.15 and 1 selects 0.2.0-beta.18; none names
+  an unlisted release, no consumer record went unread and none is unrecorded. The release binding
+  records the three it upgrades from under `[release.upgrade_from]` as `attested-main`.
+- The copies run of 2026-12-23 proves the candidate on disposable clones of the 19 governed trees
+  the releasing host reads, one host ticket each. 14 of the 18 trees proved directly pass with
+  no gap; di-effect passes 18 gates with no gap, where it blocked at 0.2.0-beta.18;
+  architecture-publisher, `ethos-film` and filmkit block with the same gap lists as their controls
+  under the selected 0.2.0-beta.18 runtime; openai-responses-proxy blocks in its source-checkout
+  form (10 gates, 7 gaps) and passes in its installed-runtime form (10 gates, no gap);
+  web-ingestion-benchmark passes in both forms (16 gates, no gap). By gap code, across the 4
+  trees that block: `gate_failed` 11, `gate_execution_not_proven` 11,
+  `quality_obligation_unproven` 6, `gate_dependency_not_proven` 4. No tree reports a new
+  required gap or a new refusal. A session other than the run's author read the result before
+  the tag.
 
 ## [0.2.0-beta.18] - 2026-12-22
 

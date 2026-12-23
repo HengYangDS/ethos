@@ -5,8 +5,10 @@ import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
+from filelock import FileLock
 
 import ethos.adapters.process as process
+import ethos.application.forge as forge
 from tests.support.ethos_cli_runner import full_result
 from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import adopt_and_commit
@@ -117,6 +119,23 @@ def test_an_undeclared_peer_and_a_job_of_a_github_peer_are_refused(
     assert asked == []
 
 
+def test_a_github_peer_is_refused_for_what_it_is_before_its_address_is_asked(repo: Path) -> None:
+    """A GitHub remote is usually SSH; its missing local key is no reason to name here."""
+    git(repo, "remote", "set-url", "github", "git@example.test:team/repo.git")
+    assert _retry(repo, peer="github")["required_gaps"] == ["forge_job_action_unsupported:github"]
+
+
+def test_a_retry_that_never_gets_the_lock_is_refused_and_not_posted(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The holder may be recording the same job, so nothing is asked of the forge."""
+    asked = _forge(monkeypatch, read=_job())
+    monkeypatch.setattr(forge, "seconds", lambda _name: 0)
+    with FileLock(repo / ".git/ethos/forge-retry.lock"):
+        assert _retry(repo, *APPLY)["required_gaps"] == ["forge_job_retry_busy"]
+    assert asked == ["read"]
+
+
 def test_a_job_is_read_by_its_id(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The answer keeps the provider's word beside what the word means."""
     _forge(monkeypatch, read=_job("canceling"))
@@ -180,6 +199,8 @@ def test_one_job_is_retried_once(repo: Path, monkeypatch: pytest.MonkeyPatch, st
     assert probe["next_action"].endswith(f"--root {repo.as_posix()} --json")
     assert _retry(repo, "--apply")["required_gaps"] == ["authorization_required"]
     assert asked == ["read"]
+    # A clone that never wrote local state has no directory for the lock yet.
+    assert not (repo / ".git/ethos").exists()
     applied = _retry(repo, *APPLY)
     assert (applied["state"], applied["data"]["job"]["id"]) == ("retried", 8)
     for options in ((), APPLY):

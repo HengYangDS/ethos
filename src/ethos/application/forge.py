@@ -11,8 +11,10 @@ from datetime import UTC
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
+from typing import NoReturn
 
 from filelock import FileLock
+from filelock import Timeout
 
 from ethos.adapters.mutation.publication.forge import forge_coordinates
 from ethos.adapters.mutation.publication.forge import forge_web_repository
@@ -25,8 +27,14 @@ from ethos.contracts.codes.gaps import repair_for
 from ethos.contracts.operations.forge import JobRequest
 from ethos.contracts.operations.forge import RetryRequest
 from ethos.contracts.operations.forge import TargetRequest
+from ethos.contracts.outcome import Outcome
+from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import outcome_of
+from ethos.contracts.outcome import require
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.semantic import canonical_json_digest
+from ethos.normalization.coercion import object_sequence
+from ethos.normalization.coercion import string_mapping
 from ethos.normalization.coercion import string_sequence
 from ethos.repository.paradigm.parameters import seconds
 from ethos.repository.release.configuration import release_config
@@ -46,20 +54,18 @@ _RETRYABLE = frozenset({"failed", "canceled"})
 _UNREAD = "provider_query_failed"
 
 
-class _RefusalError(Exception):
-    """The gaps that end a request before it acts, with the step that they leave."""
-
-    def __init__(self, gaps: tuple[str, ...], step: str = "", verdict: Verdict = "block") -> None:
-        super().__init__(*gaps)
-        self.gaps, self.step, self.verdict = gaps, step or repair_for(gaps[0]), verdict
+def _refuse(*gaps: str, step: str = "", verdict: Verdict = "block") -> NoReturn:
+    """End a request before it acts, with the step that the gaps leave."""
+    raise OutcomeError(Outcome.of(verdict, *gaps, next_action=step or repair_for(gaps[0])))
 
 
 def read_forge_target(root: Path, request: TargetRequest) -> EthosResult:
     """Run `forge.target`; only `invoke` calls it."""
     try:
-        provider, url = _peer(root, request.peer)
-    except _RefusalError as refusal:
-        return _refused("forge target", refusal)
+        provider, remote = _peer(root, request.peer)
+        url = _web_url(root, remote)
+    except ValueError as error:
+        return EthosResult.from_outcome("forge target", outcome_of(error))
     target = {"peer": request.peer, "provider": provider, **forge_coordinates(url)}
     return EthosResult(command="forge target", verdict="pass", state="resolved", data=target)
 
@@ -68,71 +74,78 @@ def show_forge_job(root: Path, request: JobRequest) -> EthosResult:
     """Run `forge.job.show`; only `invoke` calls it."""
     try:
         job = _read(root, _gitlab(root, request.peer), request)
-    except _RefusalError as refusal:
-        return _refused("forge job show", refusal)
+    except ValueError as error:
+        return EthosResult.from_outcome("forge job show", outcome_of(error))
     return _answered("forge job show", "read", request.peer, job)
 
 
 def retry_forge_job(root: Path, request: RetryRequest) -> EthosResult:
     """Run the probe and the apply of `forge.job.retry`; only `invoke` calls it."""
     try:
-        url = _gitlab(root, request.peer, authorized=request.authorize or not request.apply)
+        require(request.authorize or not request.apply, "authorization_required")
+        url = _gitlab(root, request.peer)
         job = _read(root, url, request)
         if not request.apply:
             _judge(root, request, job)
             return _answered("forge job retry", "ready", request.peer, job, _apply(root, request))
-        # Two callers judge one job in turn, so the second reads the first one's record.
-        with FileLock(local_state_root(root) / "forge-retry.lock", timeout=seconds("lock")):
-            _judge(root, request, job)
-            _record(root, request, "unknown", {"state": "requested"})
-    except _RefusalError as refusal:
-        return _refused("forge job retry", refusal)
+        _claim(root, request, job)
+    except ValueError as error:
+        return EthosResult.from_outcome("forge job retry", outcome_of(error))
     new = post_retry(root, url, request.job)
     if new is None:
         _record(root, request, "unknown", {"state": "outcome_unknown"})
         step = f"glab ci get --repo {shlex.quote(url)} --pipeline-id {job['pipeline']}"
-        lost = _RefusalError((f"{_UNREAD}:{request.peer}",), step, "unknown")
-        return _refused("forge job retry", lost, "outcome_unknown")
+        lost = Outcome.of("unknown", f"{_UNREAD}:{request.peer}", next_action=step)
+        return EthosResult.from_outcome("forge job retry", lost, state="outcome_unknown")
     _record(root, request, "pass", {"state": "retried", "job": new})
     return _answered("forge job retry", "retried", request.peer, new)
 
 
 def _peer(root: Path, peer: str) -> tuple[str, str]:
-    """Resolve one declared peer to its provider and its web URL."""
-    try:
-        topology = publication_topology(root, release_config(root))
-    except ValueError as error:
-        raise _RefusalError((str(error),)) from error
-    if invalid := tuple(string_sequence(topology["required_gaps"])):
-        raise _RefusalError(invalid, str(topology.get("next_action") or ""))
+    """Return one declared peer's provider and its Git remote."""
+    topology = publication_topology(root, release_config(root))
+    if invalid := string_sequence(topology["required_gaps"]):
+        _refuse(*invalid, step=str(topology.get("next_action") or ""))
     remotes = topology_remotes(topology)
     selected, unknown = select_publication_peers(remotes, (peer,))
     if unknown:
-        declared = f"declared here: {', '.join(sorted(remotes)) or 'none'}"
-        raise _RefusalError(tuple(unknown), f"name a declared peer; {declared}")
-    resolved = forge_web_repository(root, selected[peer])
+        declared = ", ".join(sorted(remotes)) or "none"
+        _refuse(*unknown, step=f"name a declared peer; declared here: {declared}")
+    rows = map(string_mapping, object_sequence(topology["remotes"]))
+    return next(str(row["provider"]) for row in rows if row["id"] == peer), selected[peer]
+
+
+def _web_url(root: Path, remote: str) -> str:
+    resolved = forge_web_repository(root, remote)
     if resolved.gap:
-        raise _RefusalError((resolved.gap,), resolved.next_action)
-    rows = topology["remotes"]
-    declared_rows = rows if isinstance(rows, list) else []
-    return next(str(row["provider"]) for row in declared_rows if row["id"] == peer), resolved.url
+        _refuse(resolved.gap, step=resolved.next_action)
+    return resolved.url
 
 
-def _gitlab(root: Path, peer: str, *, authorized: bool = True) -> str:
-    """Return the web URL of a peer whose jobs this module reads, for a request that may act."""
-    if not authorized:
-        raise _RefusalError(("authorization_required",))
-    provider, url = _peer(root, peer)
+def _gitlab(root: Path, peer: str) -> str:
+    """Return the web URL of a peer whose jobs this module reads."""
+    provider, remote = _peer(root, peer)
     if provider != "gitlab":
-        raise _RefusalError((f"forge_job_action_unsupported:{provider}",))
-    return url
+        _refuse(f"forge_job_action_unsupported:{provider}")
+    return _web_url(root, remote)
 
 
 def _read(root: Path, url: str, request: JobRequest) -> dict[str, object]:
     answer = read_job(root, url, request.job)
     if answer is None:
-        raise _RefusalError((f"{_UNREAD}:{request.peer}",), verdict="unknown")
+        _refuse(f"{_UNREAD}:{request.peer}", verdict="unknown")
     return answer
+
+
+def _claim(root: Path, request: RetryRequest, job: Mapping[str, object]) -> None:
+    """Judge the retry and record its request in one turn, so a second caller reads the record."""
+    lock = FileLock(local_state_root(root) / "forge-retry.lock", mode=0o600)
+    try:
+        with lock.acquire(timeout=seconds("lock")):
+            _judge(root, request, job)
+            _record(root, request, "unknown", {"state": "requested"})
+    except Timeout:
+        _refuse("forge_job_retry_busy")
 
 
 def _judge(root: Path, request: RetryRequest, job: Mapping[str, object]) -> None:
@@ -144,7 +157,7 @@ def _judge(root: Path, request: RetryRequest, job: Mapping[str, object]) -> None
         (word not in _RETRYABLE, f"forge_job_not_retryable:{word}"),
     )
     if gap := next((gap for refused, gap in conditions if refused), ""):
-        raise _RefusalError((gap,))
+        _refuse(gap)
 
 
 def _requested(root: Path, request: RetryRequest) -> bool:
@@ -200,13 +213,3 @@ def _answered(
 ) -> EthosResult:
     data = {"peer": peer, "job": job}
     return EthosResult(command=command, verdict="pass", state=state, next_action=step, data=data)
-
-
-def _refused(command: str, refusal: _RefusalError, state: str = "") -> EthosResult:
-    return EthosResult(
-        command=command,
-        verdict=refusal.verdict,
-        state=state or ("unknown" if refusal.verdict == "unknown" else "blocked"),
-        required_gaps=refusal.gaps,
-        next_action=refusal.step,
-    )

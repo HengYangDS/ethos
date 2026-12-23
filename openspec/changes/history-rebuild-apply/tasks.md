@@ -8,7 +8,7 @@
 
 ## 2. Rewrite and prove
 
-- [ ] 2.1 Transform every affected object in readiness. Done when readiness refuses what the
+- [x] 2.1 Transform every affected object in readiness. Done when readiness refuses what the
       transform would refuse in a blob, a message or a tag, and still writes nothing.
 - [ ] 2.2 Keep the originals. Done when the bundle's restore becomes the owner-only side
       repository with one ref for each declared old value, survives `gc` on both sides, and a

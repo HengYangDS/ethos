@@ -12,6 +12,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Changed
+
+- Rebuild readiness plans the whole rewrite, up to the names that need a signature. It refuses an
+  item in a binary file, a token that names two originals of which one is rewritten, two quotes that
+  close one cycle, and a kept ref whose text quotes a rewritten object. An unclassified result in a
+  tag message refuses by the scan's gap alone; `rebuild_tag_message_untransformable` is gone.
+
 ### Removed
 
 - **Breaking:** `ethos lane repair-signature` re-signs an unsigned accepted commit only when

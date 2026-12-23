@@ -2,7 +2,7 @@
 
 ## 1. The counts
 
-- [ ] 1.1 State the three counts in the summary and record it under `[Unreleased]` in
+- [x] 1.1 State the three counts in the summary and record it under `[Unreleased]` in
       `CHANGELOG.md`. Done when a test with a plan over the bound fails without it.
 
 ## Workflow follow-up

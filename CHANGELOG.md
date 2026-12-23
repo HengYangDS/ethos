@@ -25,6 +25,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   a prerelease only when the tag carries a prerelease suffix, and the hosted journey accepts a
   stable release tag for a rehearsal, for a published release and as a named predecessor.
 
+### Fixed
+
+- An executed proof consults proof admission for its exact HEAD before running any gate: a
+  current admitted proof whose Commitment and policy equal the plan answers the run with
+  `state=proven` and no gate runs or second proof is recorded, and a HEAD whose current proofs
+  contradict blocks with `contradiction` instead of recording another proof.
+
 ## [0.2.0-beta.18] - 2026-12-22
 
 ### Added

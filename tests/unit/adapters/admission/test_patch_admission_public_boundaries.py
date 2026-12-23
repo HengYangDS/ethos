@@ -166,7 +166,10 @@ def test_native_proof_gate_owner_binds_immutable_document_admission(
     document = repo / path
     document.parent.mkdir()
     before = "# Native checks\n"
-    after = f"{before}\n```sh\nmise exec -- python --version\n```\n"
+    after = (
+        "---\nsubject: native:checks\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
+        f"{before}\n```sh\nmise exec -- python --version\n```\n"
+    )
     document.write_text(before, encoding="utf-8")
     git(repo, "add", ".")
     baseline = git(repo, "write-tree")

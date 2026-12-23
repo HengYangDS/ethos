@@ -167,6 +167,39 @@ def test_patch_admission_reads_the_postimage_with_its_temporary_directory_in_a_w
     assert (inside["verdict"], inside["reason"]) == ("block", refused)
 
 
+@pytest.mark.parametrize("change", ["old-file", "moved-file", "other-file", "same-file"])
+def test_a_patch_answers_for_the_references_that_it_adds(tmp_path: Path, change: str) -> None:
+    """A page that showed an unowned command may change elsewhere; no other page may take it up."""
+    repo, _head = _repository(tmp_path)
+    shown, other = "docs/old.md", "docs/other.md"
+    page = "# Notes\n\nState: active\n\n```bash\nfrobnicate now\n```\n"
+    for path, text in ((shown, page), (other, "# Other\n\nState: active\n")):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "show an unowned command")
+    head, moved = git(repo, "rev-parse", "HEAD"), "docs/moved.md"
+    paths = (
+        (shown, moved) if change == "moved-file" else (other if change == "other-file" else shown,)
+    )
+    if change == "moved-file":
+        git(repo, "mv", shown, moved)
+        (repo / moved).write_text(page.replace("active", "canonical"))
+    elif change == "other-file":
+        (repo / other).write_text(page)
+    else:
+        added = "```bash\nunowned later\n```\n" if change == "same-file" else ""
+        (repo / shown).write_text(page.replace("active", "canonical") + added)
+    patch = git(repo, "diff", "HEAD", "-M", "--", *paths) + "\n"
+    git(repo, "reset", "-q", "--hard")
+    report = admission.patch_admission(
+        root=repo, requested_paths=paths, baseline_head=head, patch=patch
+    )
+    refused = {"other-file": ["frobnicate"], "same-file": ["unowned"]}.get(change, [])
+    gaps = [f"product_reference_not_admitted_at_baseline:executable:{name}" for name in refused]
+    assert (report["verdict"], report["required_gaps"]) == ("block" if gaps else "pass", gaps)
+
+
 @pytest.mark.parametrize("change", ["body", "new-command", "prefix", "delete-app", "retire"])
 def test_patch_command_ownership_uses_exact_unchanged_context(tmp_path, change) -> None:
     """Changes retain imported namespaces but cannot inherit deleted or stale parents."""

@@ -90,7 +90,7 @@ def observe_lease(
 def observe_lease_unknown(db_path: Path, subject: str) -> LeaseObservation:
     """Read one Lease for a report: a store that cannot be read is unknown, never its failure.
 
-    A refusal the store itself names — `state_schema_migration_required`, a misplaced trigger —
+    A refusal the store itself names — `state_schema_lease_index_present`, a misplaced trigger —
     keeps its message, so the caller can pass a registered code on as it stands; any other
     runtime or store error is named by its class. An absent store or schema stays the ordinary
     `missing` read.

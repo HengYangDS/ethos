@@ -86,17 +86,15 @@ class InstallRequest(CommandRequest):
 
     installed_runtime: str | None = described(None, "An installed ETHOS runtime to activate.")
     reason: str = described("", "Why a lane selects a release other than the accepted pin.")
-    reset_state: bool = switch("Reset local state whose schema cannot migrate; needs authorizing.")
+    reset_state: bool = switch("Reset local state of another shape; needs authorizing.")
     authorize: Authorize = False
 
 
 class RetireSupplyRequest(CommandRequest):
-    """Preview, or retire, host installations pinned before their consumers were recorded."""
+    """Preview, or release, the host store's consumer records whose repository path is absent."""
 
     scan: tuple[str, ...] = described((), "A root of repositories that may name an installation.")
     expect_plan: str = described("", _PLAN)
-    grace_days: int = described(7, "The days an installation stays after it last changed.")
-    release_absent: bool = switch("Plan the consumer records whose repository path is absent.")
     apply: Apply = False
     authorize: Authorize = False
 
@@ -179,7 +177,7 @@ INSTALL = Command(
         ),
         operation(
             "hook.install.reset-state",
-            "Reset the local state whose schema cannot migrate, then install the hook runtime.",
+            "Reset the local state of another shape, then install the hook runtime.",
             select="reset_state=true",
             request="installed_runtime reason authorize",
             effects=_INSTALL,
@@ -191,13 +189,13 @@ INSTALL = Command(
 )
 RETIRE_SUPPLY = Command(
     name="hook retire-supply",
-    summary="Preview host installations pinned before consumers were recorded; retire a plan.",
+    summary="Preview the consumer records whose repository path is absent; release a plan.",
     request=RetireSupplyRequest,
     operations=modes(
         "hook.retire-supply",
-        "Plan the retirement of the installations that nothing scanned still needs.",
-        "Retire exactly the planned installations, recording each consumer that names one.",
-        request="scan expect_plan grace_days release_absent",
+        "Plan the release of the consumer records whose repository path is absent.",
+        "Release exactly the planned records, recording each scanned consumer that names one.",
+        request="scan expect_plan",
         authorization="authorize",
         destructive=True,
         preview_exit="verdict",

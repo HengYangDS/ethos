@@ -1,16 +1,13 @@
 """Shared ignored SQLite state schema owner."""
 
-import json
 import sqlite3
 from contextlib import closing
 from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Literal
 
 from ethos.adapters.repo.git import git_common_dir
-from ethos.contracts.coordination import LaneLease
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
@@ -62,7 +59,6 @@ _BINDING_SHAPE = tuple(
     (name, declared.split()[0].upper(), int(notnull), int(primary_key), 0)
     for name, declared, notnull, primary_key in _BINDING_DECLARATIONS
 )
-_LEGACY_COLUMNS = ("id", "subject", "owner", "expires_at", "payload_json")
 
 
 def _lease_table_exists(connection: sqlite3.Connection) -> bool:
@@ -76,31 +72,6 @@ def _lease_table_exists(connection: sqlite3.Connection) -> bool:
 
 def _column_names(connection: sqlite3.Connection) -> tuple[str, ...]:
     return tuple(str(row[1]) for row in connection.execute("pragma table_xinfo(leases)"))
-
-
-def _legacy_lease_schema(connection: sqlite3.Connection) -> bool:
-    if _column_names(connection) != _LEGACY_COLUMNS:
-        return False
-    indexes = {
-        (str(row[1]), bool(row[2]), str(row[3]), bool(row[4]))
-        for row in connection.execute("pragma index_list(leases)")
-    }
-    if indexes != {
-        ("leases_subject_unique", True, "c", False),
-        ("sqlite_autoindex_leases_1", True, "pk", False),
-    }:
-        return False
-    keys = tuple(
-        (str(row[2]), bool(row[3]), str(row[4]).upper())
-        for row in connection.execute("pragma index_xinfo(leases_subject_unique)")
-        if row[5]
-    )
-    return (
-        keys == (("subject", False, "BINARY"),)
-        and not connection.execute(
-            "select 1 from sqlite_master where type = 'trigger' and tbl_name = 'leases'"
-        ).fetchone()
-    )
 
 
 def _validate_lease_schema(connection: sqlite3.Connection) -> None:
@@ -235,13 +206,13 @@ def binding_table_state(
 
 
 def state_schema_state(connection: sqlite3.Connection) -> str:
-    """Classify the only admitted current and previous Lease schemas."""
+    """Classify the Lease relation: absent, of the current shape, or incompatible."""
     if not _lease_table_exists(connection):
         return "absent"
     try:
         _validate_lease_schema(connection)
     except RuntimeError:
-        return "legacy" if _legacy_lease_schema(connection) else "incompatible"
+        return "incompatible"
     return "current"
 
 
@@ -340,7 +311,7 @@ def prepare_state_transition(
             "row_count": row_count,
             "bindings_dropped": dropped,
         }
-    # A Lease relation rebuilt from nothing or from the legacy shape has no binding to keep. The
+    # A Lease relation rebuilt from nothing or by the reset has no binding to keep. The
     # drop runs in the branch that rebuilds, after every refusal, so a refused transition leaves
     # the store exactly as it found it; a binding table beside such a relation is counted before
     # it goes, read or not, so an authorized rebuild never destroys rows silently.
@@ -369,26 +340,8 @@ def prepare_state_transition(
             "row_count": 0,
             "bindings_dropped": dropped,
         }
-    if before != "legacy":
-        msg = "state_schema_migration_requires_reset"
-        raise RuntimeError(msg)
-    rows = _legacy_projection(connection)
-    dropped = _binding_row_count(connection)
-    connection.execute("drop table if exists lease_bindings")
-    connection.execute("drop table leases")
-    connection.execute(SCHEMA[0])
-    connection.executemany(
-        "insert into leases(lane_ref, holder_ref, generation, expires_at) values (?, ?, ?, ?)",
-        rows,
-    )
-    _validate_lease_schema(connection)
-    return {
-        "before": before,
-        "after": "current",
-        "state": "migrated",
-        "row_count": len(rows),
-        "bindings_dropped": dropped,
-    }
+    msg = "state_schema_migration_requires_reset"
+    raise RuntimeError(msg)
 
 
 def _binding_row_count(connection: sqlite3.Connection) -> int:
@@ -398,59 +351,9 @@ def _binding_row_count(connection: sqlite3.Connection) -> int:
     return int(connection.execute("select count(*) from lease_bindings").fetchone()[0])
 
 
-def _legacy_projection(connection: sqlite3.Connection) -> list[tuple[str, str, int, str]]:
-    projected: list[tuple[str, str, int, str]] = []
-    try:
-        rows = connection.execute(
-            "select id, subject, owner, expires_at, payload_json from leases order by subject"
-        )
-        for lease_id, subject, owner, expires_at, payload_json in rows:
-            payload = json.loads(str(payload_json))
-            _reject_legacy_row(invalid=not isinstance(payload, dict))
-            generation = payload.get("epoch")
-            _reject_legacy_row(
-                invalid=payload.get("lease_id") not in {None, lease_id}
-                or payload.get("lane_ref") != subject
-                or payload.get("holder_ref") != owner
-                or payload.get("expires_at") != expires_at
-                or isinstance(generation, bool)
-                or not isinstance(generation, int)
-            )
-            lease = LaneLease.model_validate(
-                {
-                    "lane_ref": subject,
-                    "holder_ref": owner,
-                    "generation": generation,
-                    "expires_at": datetime.fromisoformat(str(expires_at)),
-                }
-            )
-            projected.append(
-                (
-                    lease.lane_ref,
-                    lease.holder_ref.serialize(),
-                    lease.generation,
-                    lease.expires_at.isoformat(),
-                )
-            )
-    except (TypeError, ValueError) as error:
-        # `json.JSONDecodeError` is a `ValueError`, so the tuple already covers a payload that
-        # is not JSON; the registered gap names the repair, and the cause carries the detail.
-        msg = "state_schema_migration_requires_reset"
-        raise RuntimeError(msg) from error
-    return projected
-
-
-def _reject_legacy_row(*, invalid: bool) -> None:
-    if invalid:
-        raise TypeError
-
-
 def validate_current_lease_schema(connection: sqlite3.Connection) -> bool:
     """Validate an existing terminal Lease table without mutating it."""
     if not _lease_table_exists(connection):
         return False
-    if _legacy_lease_schema(connection):
-        msg = "state_schema_migration_required"
-        raise RuntimeError(msg)
     _validate_lease_schema(connection)
     return True

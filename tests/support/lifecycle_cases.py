@@ -247,7 +247,7 @@ def uncertain_commit(_connection: object, lane_ref: str) -> None:
 
 def migration_required(_database: object, _branch: str) -> LeaseObservation:
     """Raise what the store raises when its schema needs a migration the caller cannot do."""
-    message = "state_schema_migration_required"
+    message = "state_schema_lease_index_present"
     raise RuntimeError(message)
 
 

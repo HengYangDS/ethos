@@ -115,7 +115,7 @@ def test_a_store_that_names_its_refusal_keeps_that_code(start_case, monkeypatch)
     monkeypatch.setattr(lane_start, "install_hook_launchers", refuse_start)
     report = start(apply=True)
     assert (report["verdict"], report["lease_state"]) == ("block", "unknown")
-    assert report["required_gaps"] == [REFUSAL, "state_schema_migration_required"]
+    assert report["required_gaps"] == [REFUSAL, "state_schema_lease_index_present"]
 
 
 def test_a_store_refusal_of_the_lease_write_names_lane_start_state_unavailable(

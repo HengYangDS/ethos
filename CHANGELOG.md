@@ -20,8 +20,29 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - The seven decision records that were removed on 2026-08-15 are back in `docs/decisions/`: DR-0001
   to DR-0005, DR-0007 and DR-0008. Each is marked as no longer in force; no ruling changes.
 
+### Changed
+
+- **Breaking:** `ethos hook retire-supply` plans and releases only the consumer records whose
+  repository path is absent. The options `--release-absent` and `--grace-days` are gone.
+
+### Removed
+
+- **Breaking:** four migrations of local state that every governed repository has passed. An install
+  no longer removes `ethos-runtime-python` or reports `legacy_runtime_locator`; it no longer
+  migrates the first Lease table, which now reads as `incompatible` and needs the authorized reset;
+  a version 2 runtime manifest no longer names its source; and host installations pinned before
+  consumers were recorded are no longer planned for removal. A repository that still holds one of
+  these installs 0.2.0 first.
+
 ### Fixed
 
+- The history rebuild's transform removes a declared trailer or closing paragraph with its line
+  break, and with the blank lines above it when a blank line or the message's end follows. Before,
+  every such message ended in blank lines. A kept trailer directly below a removed one keeps its
+  separation, and a kept trailer that cites the paragraph's text stays whole.
+- Rebuild readiness accepts an original that holds the marker of a declared span, host or path, as
+  an earlier redaction writes it. A marker that no entry keys still refuses with
+  `rebuild_original_marker`. Counts, witnesses and the record's version do not change.
 - An executed proof consults proof admission for its exact HEAD before running any gate: a
   current admitted proof whose Commitment and policy equal the plan answers the run with
   `state=proven` and no gate runs or second proof is recorded, and a HEAD whose current proofs

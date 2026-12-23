@@ -4,9 +4,9 @@
 
 ETHOS SHALL read the hosted runs of one exact commit from each declared peer with the `ci_cd`
 capability through that provider's authenticated CLI. A run's own conclusion SHALL decide the run,
-except that a failed run with a job that no runner took SHALL be `unacquired`. The jobs of a run
-that failed or still runs SHALL be read. An answer that cannot be used SHALL be `unknown`, never a
-pass. The observation SHALL be read each time, record nothing and mint no authority.
+except that a run that failed only through a job that no runner took SHALL be `unacquired`. The jobs
+of a run that failed or still runs SHALL be read. An answer that cannot be used SHALL be `unknown`,
+never a pass. The observation SHALL be read each time, record nothing and mint no authority.
 
 #### Scenario: A CI peer holds no run of the head
 
@@ -39,12 +39,17 @@ pass. The observation SHALL be read each time, record nothing and mint no author
 
 #### Scenario: No runner took a job of the run
 
-- **WHEN** a run of the head failed, and the annotation of one of its cancelled jobs states that
-  no runner acquired the job
+- **WHEN** a run of the head failed, the annotation of one of its cancelled jobs states that no
+  runner acquired the job, and every job that failed began after such a job had ended
 - **THEN** that job is listed as `unacquired`, and every other job that did not pass stays listed
 - **AND** the run and its peer are `unacquired`, the result carries `hosted_run_unacquired:<peer>`
   and the verdict is `unknown` when no peer failed or holds no run
 - **AND** the next action is that gap's registered repair, which reruns the failed jobs
+
+#### Scenario: Another job had failed by itself
+
+- **WHEN** a job of that run failed and had begun before the unacquired job ended
+- **THEN** the run and its peer are `failed`, and both jobs are listed with their own states
 
 #### Scenario: A job was cancelled for another reason
 

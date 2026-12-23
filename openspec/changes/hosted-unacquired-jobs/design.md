@@ -33,11 +33,12 @@ ran, and failed because the job that it needs did not succeed.
   Rejected, because a matrix that fails fast would then hide its real failure.
 - **An unread or reworded annotation leaves the job failed.** That is the state of today, and it
   is the strict one.
-- **One unacquired job makes the run unacquired, whatever else failed in it.** The aggregate job
-  always fails too, and GitHub's listing does not say which jobs it needs. Alternative: read the
-  dependencies from the workflow file at that commit. Rejected: names that hold an expression
-  would have to be matched, to save one rerun in the rare run that also holds a real failure. That
-  failure stays listed as `failed`, and the rerun shows it alone.
+- **A failure that began before the unacquired job ended still fails the run.** The aggregate job
+  fails too, and GitHub's listing does not say which jobs it needs. It does say when each began, and
+  a job begins only after every job that it needs has ended. So an earlier failure is real, and a
+  later one may be only the wait. Alternative: read the dependencies from the workflow file at that
+  commit. Rejected: names that hold an expression would have to be matched, to save one rerun when
+  an independent job began late and failed. That job stays listed as `failed`.
 - **A passed run of the same commit does not answer for it.** One workflow can run different jobs
   for different refs, as this repository's does for `main`, so a pass there would hide jobs that
   never ran for `dev`.
@@ -48,5 +49,5 @@ ran, and failed because the job that it needs did not succeed.
 
 - [GitHub rewords the annotation] → The run reads as failed again, as it does today; the test
   holds the wording of 2026-12-23.
-- [A real failure beside an unacquired job reads as `unknown`] → Its job is listed as `failed`,
-  and no landing or publication reads this state as a pass.
+- [A real failure that began after the unacquired job ended reads as `unknown`] → Its job is listed
+  as `failed`, and no landing or publication reads this state as a pass.

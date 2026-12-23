@@ -143,9 +143,10 @@ def cancelled_job(run: int, *notes: str, read: bool = True) -> dict[str, object]
     """Return a GitHub job that ended before it had a step, with the annotations it carries."""
     annotations = [{"message": note} for note in notes] if read else None
     fields = {"name": "macos", "databaseId": run, "steps": [], "annotations": annotations}
-    return row("github", "cancelled", **fields)
+    return row("github", "cancelled", completedAt=ENDED, **fields)
 
 
+ENDED = "2026-12-23T09:26:56Z"
 NOT_ACQUIRED = "The job was not acquired by Runner of type hosted even after multiple attempts"
 
 
@@ -162,7 +163,8 @@ def test_only_the_forges_own_statement_makes_a_cancelled_job_unacquired(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, job: dict[str, object], state: str
 ) -> None:
     """The aggregate job that failed with it stays listed; without the statement the run failed."""
-    answer = ([run_row("github", "failed")], [job, job_row("github", "failed")])
+    aggregate = row("github", "failed", name="unit", startedAt=ENDED)
+    answer = ([run_row("github", "failed")], [job, aggregate])
     commands = recorded_forge(monkeypatch, {"github": answer})
     observed = observe_hosted_runs(_peer(tmp_path, "github"), "forge", "github", HEAD)
     run = observed["runs"][0]
@@ -173,6 +175,19 @@ def test_only_the_forges_own_statement_makes_a_cancelled_job_unacquired(
     ]
     # Only the job that ended before it ran costs a further read.
     assert len(commands) == 3
+
+
+@pytest.mark.parametrize("began", ["2026-12-23T09:26:55Z", "", None])
+def test_a_job_that_did_not_wait_for_an_unacquired_one_fails_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, began: str | None
+) -> None:
+    """A job that needs another begins after it ended, so an earlier failure is its own."""
+    broken = row("github", "failed", name="unit", startedAt=began)
+    jobs = [cancelled_job(11, NOT_ACQUIRED), broken]
+    recorded_forge(monkeypatch, {"github": ([run_row("github", "failed")], jobs)})
+    observed = observe_hosted_runs(_peer(tmp_path, "github"), "forge", "github", HEAD)
+    assert observed["state"] == "failed"
+    assert [job["state"] for job in observed["runs"][0]["jobs"]] == ["unacquired", "failed"]
 
 
 def test_an_unacquired_run_decides_over_one_that_only_needs_time(

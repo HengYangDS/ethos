@@ -4,11 +4,11 @@ The provider's own authenticated CLI answers one listing of the commit's runs; t
 no token. A run's own conclusion decides the run, so a run that passed is one row and its jobs are
 not read. A run that failed or still runs costs one more read and lists only its jobs that did not
 pass, with a failed job told apart as allowed when the provider marks it so, and as unacquired
-when the provider states that no runner took it; a failed run that holds such a job is no verdict
-yet. An answer that is refused, late, malformed or about another commit is `unknown`, never a
-pass, and carries no stderr. An unknown peer names what a person can do: the query that failed, so
-that its own refusal can be read, or a step by hand where no query of the reader answers. A read
-returns states and records nothing.
+when the provider states that no runner took it; a run that failed only through such a job is no
+verdict yet. An answer that is refused, late, malformed or about another commit is `unknown`,
+never a pass, and carries no stderr. An unknown peer names what a person can do: the query that
+failed, so that its own refusal can be read, or a step by hand where no query of the reader
+answers. A read returns states and records nothing.
 """
 
 import shlex
@@ -128,12 +128,10 @@ def _run(
         jobs = provider_rows(root, provider, command, url, key="jobs")
     if jobs is None:
         return "provider_query_failed", command
-    projected = [
-        _job(job, unacquired=provider == "github" and _unacquired(root, url, job)) for job in jobs
-    ]
+    untaken = [job for job in jobs if provider == "github" and _unacquired(root, url, job)]
+    projected = [_job(job, unacquired=job in untaken) for job in jobs]
     listed = [job for job in projected if job["state"] not in _QUIET]
-    if state == "failed" and any(job["state"] == "unacquired" for job in listed):
-        # Part of the run never ran, and a job that waits for the others fails with it.
+    if state == "failed" and _only_untaken(jobs, untaken):
         state = "unacquired"
     return {"id": run, "state": state, "conclusion": run_word(row), "jobs": listed}
 
@@ -154,8 +152,19 @@ def _unacquired(root: Path, url: str, job: dict[str, object]) -> bool:
         return False
     web, run = urlsplit(url), f"check-runs/{job.get('databaseId')}/annotations"
     path = f"repos/{web.path.strip('/')}/{run}"
-    rows = provider_rows(root, "github", ("gh", "api", "--hostname", web.netloc, path), url)
+    rows = provider_rows(root, "github", ("gh", "api", "--hostname", str(web.hostname), path), url)
     return any(str(row.get("message")).startswith(_UNACQUIRED) for row in rows or ())
+
+
+def _only_untaken(jobs: list[dict[str, object]], untaken: list[dict[str, object]]) -> bool:
+    """Whether each failed job may have failed only because one that it needs was not taken.
+
+    A job begins after every job that it needs has ended. One that began earlier, or whose time is
+    not read, failed by itself.
+    """
+    ended = min((str(job.get("completedAt") or "~") for job in untaken), default="~")
+    failed = [job for job in jobs if run_state(job) == "failed" and job not in untaken]
+    return bool(untaken) and all(str(job.get("startedAt") or "") >= ended for job in failed)
 
 
 def _job(job: dict[str, object], *, unacquired: bool) -> dict[str, object]:

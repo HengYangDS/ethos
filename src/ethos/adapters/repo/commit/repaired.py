@@ -143,7 +143,11 @@ def _rebuilt_relation(
                 "old": old,
                 "new": new,
                 "mapping": rebuilt.pairs,
-                "refs": {ref: old for ref in rebuilt.refs if ref.startswith("refs/heads/")},
+                "refs": {
+                    ref: held
+                    for ref, (held, _new) in rebuilt.refs.items()
+                    if ref.startswith("refs/heads/")
+                },
                 "attestation_id": applied.id,
                 "plan_digest": result.plan_digest,
             }

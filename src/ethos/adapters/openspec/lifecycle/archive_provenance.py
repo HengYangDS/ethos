@@ -39,12 +39,13 @@ def resolve_archive_head(
         return None
     repair_mappings = {} if repair_mappings is None else repair_mappings
     candidates: list[tuple[str, int, tuple[RewriteEdge, ...]]] = []
-    pending: list[tuple[str, tuple[RewriteEdge, ...], frozenset[str]]] = [
-        (archived_head, (), frozenset({archived_head}))
+    pending: list[tuple[str, tuple[RewriteEdge, ...], frozenset[str], str]] = [
+        (archived_head, (), frozenset({archived_head}), archive_tree)
     ]
     while pending:
-        commit, chain, seen = pending.pop()
-        if not _preserved(root, chain, f"{commit}:{archive_path}", archive_tree):
+        commit, chain, seen, tree = pending.pop()
+        tree = _kept_tree(root, chain, f"{commit}:{archive_path}", tree)
+        if not tree:
             continue
         distance = _ancestor_distance(root, commit, current_head)
         if distance is not None:
@@ -71,7 +72,9 @@ def resolve_archive_head(
             )
             if len(next_edges) > 1:
                 return None
-        pending.extend((edge.current, (*chain, edge), seen | {edge.current}) for edge in next_edges)
+        pending.extend(
+            (edge.current, (*chain, edge), seen | {edge.current}, tree) for edge in next_edges
+        )
     for nearest in sorted({candidate[1] for candidate in candidates}):
         selected = [
             (commit, distance, verified)
@@ -84,12 +87,13 @@ def resolve_archive_head(
     return None
 
 
-def _preserved(root: Path, chain: tuple[RewriteEdge, ...], place: str, tree: str) -> bool:
-    """Whether a commit holds the archive: the same tree, or the pair of a rebuild.
+def _kept_tree(root: Path, chain: tuple[RewriteEdge, ...], place: str, tree: str) -> str:
+    """Return the archive's tree that each later rewrite must keep, or "" once a commit lost it.
 
-    A rebuild may rewrite the archive's own text, and its verified pair stands for the original.
+    A rebuild may rewrite the archive's own text; its verified pair stands for it from there on.
     """
-    return bool(chain and chain[-1].kind == "rebuild") or ref_head(root, place) == tree
+    held = ref_head(root, place)
+    return held if held == tree or (chain and chain[-1].kind == "rebuild") else ""
 
 
 def _verified_chain(

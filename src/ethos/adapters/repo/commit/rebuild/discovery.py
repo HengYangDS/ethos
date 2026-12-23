@@ -3,14 +3,16 @@
 The record's resolved feed scans every message and blob once, as the occurrence model does: a
 result whose pre-image no entry keys, a declared host followed by an undeclared port or path, and
 a declared path cited as `<path>!<n>` without a declared citation each refuse, and so does a local
-feed value, current or former, that no record result covers. Headers and tree entry names are never
-rewritten, so a declared item in one refuses. Every count is keyed by its gap's name.
+feed value, current or former, that no record result covers. Headers and paths are never rewritten,
+so a declared item in one refuses, also where it runs over several directories. Every count is keyed
+by its gap's name.
 """
 
 import re
 from collections import Counter
 from typing import TYPE_CHECKING
 
+from ethos.adapters.repo.commit.rebuild.originals import tree_paths
 from ethos.repository.paradigm.peer_identity import attributed
 from ethos.repository.paradigm.peer_identity import replacement_spans
 from ethos.repository.paradigm.peer_identity import scanned_lines
@@ -37,8 +39,8 @@ def discovered_gaps(
             found.update(_line_gaps(line, feed, declared, local))
     headers = (header.splitlines() for header in history.headers.values())
     found["rebuild_header_item"] += sum(map(bool, (_items(lines, feed) for lines in headers)))
-    names = [name for listed in history.names.values() for name in listed]
-    found["rebuild_tree_name_item"] += sum(bool(_items((name,), feed)) for name in names)
+    paths = tree_paths(history, history.commits)
+    found["rebuild_tree_name_item"] += sum(bool(_items((path,), feed)) for path in paths)
     del found[""]
     return +found
 

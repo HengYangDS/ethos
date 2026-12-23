@@ -50,14 +50,23 @@ DR-0024 held each tag's rebuilt commit under a ref and left the tag to a later r
 rejected, since the quote of a tag could then not be mapped, and since a rollback would need
 several effects. `land --retag` stays for repairs.
 
-An object can quote only what existed before it. A token that matches an object which depends on
-the quoting one is therefore an accident of digits, and it is kept.
+An object can quote only what existed before it. A token that matches an object which Git's own
+links make from the quoting one is therefore an accident of digits, and it is kept.
+
+A token of decimal digits alone is kept too. About one abbreviated ID in 27 looks like that, and a
+number that begins like one of some thousand IDs is common: 4 such numbers stand in 40 texts of
+data-department-work-guidelines. A stale abbreviation names nothing afterwards, while a changed
+number breaks the file that holds it. Readiness reports how many texts hold one.
 
 ### D3. Readiness transforms what the apply will write
 
 Readiness computes the content of every affected object with the apply's own transform, up to the
 quotes, whose new values depend on signatures. What the transform refuses is refused before
-anything is written.
+anything is written. Readiness then scans the planned texts again, so an item that Git's trailer
+rules or a repeated paragraph would leave refuses there and not after the attempt is recorded.
+
+A header, a path, a gitlink and a tree's modes are never rewritten. Each refuses when it holds what
+a rebuild would have to change. None of the three repositories has such a case.
 
 ### D4. An effect of a rebuild reads the identity once
 
@@ -73,6 +82,11 @@ a new value for each ref. The mapping walk takes a judge of one pair: a repair's
 expected payload, a rebuild's compares what must be conserved and needs no key. Readers ignore an
 application that a later recorded effect reversed.
 
+`conservation.py` follows each pair through its trees. Every entry keeps its mode and name, and
+every line of a file is the same but for markers, numbers, mapped IDs and followed digests. A
+message may also lose lines. Which lines it had to lose, only the key can tell, and the apply proves
+that before it records the result.
+
 Records of a rebuild and of its rollback share the lifetime key `rebuild:<id>`, which has no end.
 The `repair:` key ends with the old objects, and a rollback's record that ended so would make the
 rebuild look applied.
@@ -80,9 +94,10 @@ rebuild look applied.
 ### D6. The side repository is the bundle's restore
 
 The check of the backup already restores the bundle into a temporary directory. The apply keeps
-that restore as the owner-only side repository. A reader attaches it to one read-only Git process,
-and one process verifies once. A verdict is kept for
-the same result record, trust anchor and version of the rules, since the record binds the rest.
+that restore as the owner-only side repository. A reader attaches it to one read-only Git process.
+A verdict is kept for the same result record, trust anchor and version of the rules, since the
+record binds the rest. The accepted head's signature and the presence of every old value are checked
+each time, so a revoked signer or a damaged side repository is seen in spite of the verdict.
 
 ### D7. Existing tools were compared, and none keeps what a rebuild must keep
 

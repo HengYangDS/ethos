@@ -132,7 +132,7 @@ def test_the_walk_keeps_links_headers_and_names_and_what_reaches_an_item(tmp_pat
     assert history.commits[-1] == by_label["merge"]
     assert "tagger " in history.headers[by_label["tag"]]
     pinned = git(repo, "rev-parse", f"{by_label['rename']}~1:vendor")
-    assert history.names[pinned] == ("pinned",)
+    assert [row[1] for row in history.entries[pinned]] == ["pinned"]
     assert history.links[pinned] == ()
     side = git(repo, "rev-parse", f"{by_label['side']}:docs/s.md")
     assert reaching(history, {side}) == {by_label["side"], by_label["merge"], by_label["tag"]}

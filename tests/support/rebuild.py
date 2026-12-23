@@ -90,12 +90,14 @@ def record(origin: str, **edits: str) -> str:
         "retain": "",
         "refs": "",
         "ids": "",
+        "trailers": "",
+        "expires": "2999-12-31T00:00:00Z",
     } | edits
     return f"""version = 1
 id = "fixture-rebuild"
 owner = "97f828"
 reason = "{fields["reason"]}"
-expires = 2026-12-31T00:00:00Z
+expires = {fields["expires"]}
 base = {fields["base"]}
 key = {{ generation = "{fields["generation"]}" }}
 
@@ -110,6 +112,7 @@ hosts = [{fields["hosts"]}]
 paths = [{fields["paths"]}]
 ids = [{fields["ids"]}]
 retain = [{fields["retain"]}]
+trailers = [{fields["trailers"]}]
 """
 
 

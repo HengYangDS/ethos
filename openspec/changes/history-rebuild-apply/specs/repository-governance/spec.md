@@ -88,7 +88,33 @@ own tag object included, holds a declared item or trailer.
 - **THEN** only `retire` is admitted for it, since `retag` re-creates annotated tags and ETHOS
   publishes no lightweight tag
 
+### Requirement: Rebuild reports carry no identity
+
+No output, record, plan, cache file, next action or failure report of a rebuild SHALL hold a
+declared item. Its failure reports SHALL drop stdout and stderr, and no Git argument it runs SHALL
+carry a literal.
+
+#### Scenario: Reports and arguments hold no value
+
+- **WHEN** readiness, the apply, a rollback or a reader reports, records, caches, plans a
+  next action or fails
+- **THEN** none of them holds a declared item, a failure report holds no stdout or stderr, and no
+  Git argument it ran carried a literal
+
+## REMOVED Requirements
+
 ### Requirement: Rebuild transform entries declare items by keyed digest
+
+**Reason**: "A rebuild record keys each item that the transform replaces" takes its place. It says
+what the transform refuses in headers, paths and gitlinks, and which tokens it reads as an ID. The
+rule that the tree at `old` holds no item goes: the rebuild rewrites that tree like every other and
+moves its worktrees with it.
+
+**Migration**: None. A version 1 record keeps its fields and its meaning.
+
+## ADDED Requirements
+
+### Requirement: A rebuild record keys each item that the transform replaces
 
 The record's `[transform]` SHALL declare the trailers and exact, owner-confirmed closing message
 paragraphs to remove; hosts, paths and ports, each with a witness; typed spans; IDs with contexts
@@ -168,12 +194,13 @@ header.
   private-address pattern, or never follows a declared item
 - **THEN** readiness refuses by a fixed gap
 
-#### Scenario: A declared item in a header or a tree entry name refuses
+#### Scenario: What the transform keeps as it stands holds nothing to change
 
-- **WHEN** any commit or tag header, `author`, `committer`, `tagger` and `mergetag` included, or a
-  tree entry name of an object that a declared ref reaches holds a declared item
-- **THEN** readiness refuses by a fixed gap, since the transform rewrites no header and renames
-  nothing
+- **WHEN** a commit or tag header, `author`, `committer`, `tagger` and `mergetag` included, or a
+  whole path in a tree holds a declared item; a path holds the ID of a rewritten commit or tag, or
+  a gitlink names one; or a tree to rewrite has a mode that Git no longer writes
+- **THEN** readiness refuses by a fixed gap, since the transform rewrites no header, renames
+  nothing and maps no gitlink
 
 #### Scenario: Declared message items leave the message
 
@@ -188,8 +215,8 @@ header.
 
 #### Scenario: A file the transform cannot keep refuses
 
-- **WHEN** a binary blob holds a declared item, or a reparsed TOML, YAML or JSON file would have
-  other keys or value types than its original
+- **WHEN** a binary or UTF-16 blob holds a declared item, a TOML, YAML or JSON file that parsed no
+  longer would or would hold other value types in its places, or a planned text still holds an item
 - **THEN** the rebuild refuses by a fixed gap before any ref moves
 
 #### Scenario: Followed digests move with their file
@@ -200,37 +227,19 @@ header.
 
 #### Scenario: A quoted original ID is mapped to its image
 
-- **WHEN** a commit message, a tag message or a blob holds a hex token of 7 to 40 characters,
-  bounded by non-hex characters, that prefixes exactly one rewritten commit's or tag's ID
-- **THEN** the transform replaces it with the rebuilt object's ID at the same length
-- **AND** a 64-character token is followed as a content digest, and no original ID survives in the
-  rebuilt history, signed or not
+- **WHEN** a commit message, a tag message or a blob holds a hex token of 7 characters or more, in
+  either case and bounded by non-hex characters or by a percent-encoded byte before it, that
+  prefixes exactly one original commit's or tag's ID, and that object is rewritten
+- **THEN** the transform replaces it with the rebuilt object's ID at the same length and case
+- **AND** a 64-character token that is a file's digest is followed as one
+- **AND** a token of decimal digits alone stays, since it is a number far more often than an ID, and
+  readiness reports how many texts hold one that begins like a rewritten object's ID
 
 #### Scenario: An ambiguous or early quote refuses
 
-- **WHEN** a quoted token prefixes two originals of which one is rewritten, or two quotes close one
-  cycle, so that which of them is an accident of digits cannot be told
+- **WHEN** a quoted token prefixes two originals of which one is rewritten, retired and kept objects
+  included, or two quotes close one cycle that Git's own links do not settle
 - **THEN** readiness refuses by a fixed gap
-
-#### Scenario: An item remains at old only under an immutable root
-
-- **WHEN** the tree at `old` holds a declared item outside an immutable root
-- **THEN** readiness refuses by a fixed gap
-
-### Requirement: Rebuild reports carry no identity
-
-No output, record, plan, cache file, next action or failure report of a rebuild SHALL hold a
-declared item. Its failure reports SHALL drop stdout and stderr, and no Git argument it runs SHALL
-carry a literal.
-
-#### Scenario: Reports and arguments hold no value
-
-- **WHEN** readiness, the apply, a rollback or a reader reports, records, caches, plans a
-  next action or fails
-- **THEN** none of them holds a declared item, a failure report holds no stdout or stderr, and no
-  Git argument it ran carried a literal
-
-## ADDED Requirements
 
 ### Requirement: A rebuild moves every declared ref in one transaction
 
@@ -259,6 +268,12 @@ later run SHALL continue a recorded attempt and SHALL NOT sign an object twice.
 - **WHEN** a file that holds a zero byte holds a declared item
 - **THEN** readiness refuses by a fixed gap, and no hex run in such a file is read as a quote
 
+#### Scenario: A merge embeds a signed tag
+
+- **WHEN** a commit to rewrite carries a `mergetag` header, which holds a whole tag object with its
+  target and its signature
+- **THEN** readiness refuses by a fixed gap, since that copy could be neither mapped nor kept
+
 #### Scenario: A kept ref quotes a rewritten object
 
 - **WHEN** a ref declared `keep` reaches a text that quotes the ID of a rewritten commit or tag
@@ -280,8 +295,9 @@ later run SHALL continue a recorded attempt and SHALL NOT sign an object twice.
 
 Before any ref moves, the apply SHALL prove that nothing reachable from a rebuilt, re-created or
 kept ref holds a declared item, a discovered span that no entry declares or retains, a
-private-address match, or the ID of a rewritten object outside the record, except a match that it
-kept and counted. It SHALL prove that every such ref is complete in the main object store alone.
+private-address match in a text, a header or a path, or the ID of a rewritten commit or tag outside
+the record, except a match that it kept and counted. A repository that borrows objects from another
+store SHALL refuse, so that every such ref is complete in the main object store alone.
 
 #### Scenario: A failed proof moves nothing
 
@@ -305,13 +321,25 @@ say that originals are held locally while it exists.
 - **WHEN** the owner runs `git reflog expire --expire=now --all` and `git gc --prune=now`
 - **THEN** every declared old value stays readable from the side repository
 
+#### Scenario: A broken side repository is no backup
+
+- **WHEN** the place of the originals holds an empty or damaged directory, or one of the old values
+  lost its object
+- **THEN** the apply, a rollback and every reader answer `unknown` with `rebuild_originals_missing`,
+  and no ref moves
+
 ### Requirement: Readers verify a rebuild without the key
 
 Every reader of a repair SHALL read a completed rebuild through one owner, as pairs of rewritten
-objects and an old and a new value for each ref. That owner SHALL verify the record's binding,
-both signed records, and that parents, authors, committers and dates are conserved and only the
-named objects differ. It SHALL verify once in a process and answer `unknown` without the
-originals.
+objects and an old and a new value for each ref. That owner SHALL verify the record's binding, both
+signed records, and that each commit, tree and text differs only as a rebuild may change it. It
+SHALL answer `unknown` without the originals.
+
+#### Scenario: A kept verdict is not taken alone
+
+- **WHEN** a reader takes the verdict that an earlier process kept for the same result
+- **THEN** it still verifies the accepted head's signature and the presence of every old value
+- **AND** a verdict that cannot be read counts as none
 
 #### Scenario: A reader follows its own ref
 
@@ -325,9 +353,11 @@ originals.
 
 #### Scenario: An undeclared difference refuses
 
-- **WHEN** a rebuilt commit differs from its original in a parent, author, committer or date, or
-  an object differs that the result does not name
+- **WHEN** a rebuilt commit differs from its original in a parent, author, committer or date; a tree
+  in an entry, a name or a mode; a file in a line, other than by a marker, a number, a mapped ID or
+  a followed digest; or a message in more than that and the loss of whole lines
 - **THEN** verification refuses by a fixed gap
+- **AND** which lines a message lost is proven by the key at the apply, not by a later reader
 
 ### Requirement: A rebuild is undone by the inverse of its transaction
 

@@ -240,12 +240,90 @@ def test_readiness_refuses_what_an_apply_could_not_carry(
     assert not any(value in json.dumps(report) for value in (H1, F1, "123456789"))
 
 
+def _left(repo: Path, base: str, case: str) -> dict[str, str]:
+    """Add one thing that the rewrite would leave in what publishes, or could not write."""
+    change = "openspec/changes/history-rebuild-map"
+    address = ipv4(10, 0, 0, 7)
+    root = git(repo, "rev-list", "--max-parents=0", "HEAD")
+    named = {
+        "private-path": f"{change}/{address}.md",
+        "path-over-directories": f"{change}/{F1}/x.md",
+        "path-quote": f"{change}/{base}.md",
+    }
+    if case in named:
+        commit_fixture_file(repo, named[case], "x\n", "docs: x")
+    if case == "private-author":
+        author = f"Bot <bot@{address}>"
+        git(repo, "commit", "-q", "--allow-empty", "--author", author, "-m", "chore: x")
+    if case == "private-kept":
+        kept = git(repo, "commit-tree", f"{root}^{{tree}}", "-p", root, "-m", f"docs: {address}")
+        git(repo, "branch", "proposal/kept", kept)
+        return {"refs": _declared("refs/heads/proposal/kept", "keep", kept)}
+    if case == "gitlink":
+        git(repo, "update-index", "--add", "--cacheinfo", f"160000,{base},{change}/nested")
+        git(repo, "commit", "-q", "-m", "chore: nest")
+    if case == "mode":
+        rows = git(repo, "cat-file", "-p", "HEAD:docs").split()
+        raw = f"100664 {rows[3]}\0".encode() + bytes.fromhex(rows[2])
+        literal = ("git", "hash-object", "-t", "tree", "--literally", "-w", "--stdin")
+        made = subprocess.run(literal, check=True, cwd=repo, input=raw, capture_output=True)
+        tree = made.stdout.decode().strip()
+        git(repo, "reset", "-q", "--soft", git(repo, "commit-tree", tree, "-p", "HEAD", "-m", "x"))
+    if case == "utf-16":
+        (repo / change).mkdir(parents=True)
+        (repo / change / "notes.md").write_bytes(f"see {H1}\n".encode("utf-16"))
+        git(repo, "add", change)
+        git(repo, "commit", "-q", "-m", "docs: encode")
+    if case == "alternates":
+        (repo / ".git/objects/info").mkdir(exist_ok=True)
+        other = repo.parent / "github.git/objects"
+        (repo / ".git/objects/info/alternates").write_text(f"{other}\n")
+    if case == "trailer":
+        body = "chore: x\n\nCo-authored-by:Bot <bot@example.com>\n"
+        git(repo, "commit", "-q", "--allow-empty", "-m", body)
+        image = rebuild_image("trailer", "Co-authored-by: Bot <bot@example.com>")
+        return {"trailers": entry(image, git(repo, "rev-parse", "HEAD"), path="")}
+    return {"expires": "2020-01-01T00:00:00Z"} if case == "expired" else {}
+
+
 @pytest.mark.parametrize(
-    "case", ["shallow", "grafts", "worktree", "private", "unread", "stray", "ethos"]
+    ("case", "gap"),
+    [
+        ("expired", "rebuild_record_expired"),
+        ("private-path", "rebuild_private_address"),
+        ("private-author", "rebuild_private_address"),
+        ("private-kept", "rebuild_private_address"),
+        ("path-over-directories", "rebuild_tree_name_item"),
+        ("path-quote", "rebuild_path_quote"),
+        ("gitlink", "rebuild_gitlink_original"),
+        ("mode", "rebuild_tree_mode"),
+        ("utf-16", "rebuild_binary_item"),
+        ("alternates", "rebuild_history_hidden:alternates"),
+        ("trailer", "rebuild_item_left"),
+    ],
+)
+def test_readiness_refuses_what_a_rebuild_would_leave_behind(
+    tmp_path: Path, case: str, gap: str
+) -> None:
+    """Nothing that a rewrite passes over may keep an item, an address or an original's ID."""
+    repo, base = peer_history(tmp_path, extra=RETAINED, bare=True)
+    edits = _left(repo, base, case)
+    _land(repo, base, **edits)
+
+    assert gap in _read(repo)["required_gaps"]
+
+
+@pytest.mark.parametrize(
+    "case", ["shallow", "grafts", "worktree", "private", "unread", "stray", "ethos", "embedded"]
 )
 def test_readiness_refuses_history_and_peers_it_cannot_see_whole(tmp_path: Path, case: str) -> None:
-    """Hidden history, an unread peer and a peer's undeclared or `refs/ethos/` ref refuse."""
+    """Hidden history, an unread peer, its undeclared refs and a tag inside a merge refuse."""
     repo, base = peer_history(tmp_path, extra=RETAINED, bare=True)
+    if case == "embedded":
+        side = git(repo, "commit-tree", "-S", "HEAD^{tree}", "-p", base, "-m", "docs: aside")
+        git(repo, "tag", "-s", "part", "-m", "one part", side)
+        git(repo, "merge", "-q", "--no-ff", "-m", "docs: take the part", "part")
+        assert "\nmergetag " in git(repo, "cat-file", "commit", "HEAD")
     old = _land(repo, base)
     common = tmp_path / "repo/.git"
     if case in {"shallow", "grafts"}:
@@ -272,6 +350,7 @@ def test_readiness_refuses_history_and_peers_it_cannot_see_whole(tmp_path: Path,
         "unread": "rebuild_peer_unread:gitlab",
         "stray": "rebuild_peer_ref_undeclared:gitlab:refs/heads/stray",
         "ethos": "rebuild_peer_ethos_ref:gitlab",
+        "embedded": "rebuild_mergetag_embedded",
     }[case] in gaps
 
 

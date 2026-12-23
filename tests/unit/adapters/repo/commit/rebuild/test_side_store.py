@@ -7,6 +7,7 @@ import pytest
 
 from ethos.adapters.repo.commit.rebuild.side_store import keep_originals
 from ethos.adapters.repo.commit.rebuild.side_store import require_originals
+from ethos.adapters.repo.commit.rebuild.side_store import side_repository
 from ethos.contracts.outcome import OutcomeError
 from tests.support.governed_repository import git
 from tests.support.rebuild import peer_history
@@ -45,6 +46,26 @@ def test_the_originals_outlive_collection_on_both_sides(tmp_path: Path) -> None:
     (kept / "objects/info/alternates").write_text(f"{repo}/.git/objects\n")
     with pytest.raises(OutcomeError, match="rebuild_originals_borrowed"):
         require_originals(repo, "one", olds)
+
+
+@pytest.mark.parametrize("damage", ["empty", "packs"])
+def test_a_broken_side_repository_never_passes_for_the_originals(
+    tmp_path: Path, damage: str
+) -> None:
+    """An empty directory must not let the repository around it answer, nor a ref its object."""
+    repo, backup, olds = _bundled(tmp_path, "dev", "v1")
+    kept = side_repository(repo, "one")
+    if damage == "empty":
+        kept.mkdir(parents=True)
+    else:
+        keep_originals(repo, "one", backup, olds)
+        for pack in kept.glob("objects/pack/*"):
+            pack.chmod(0o600)
+            pack.unlink()
+
+    for check in (keep_originals, lambda *args: require_originals(*args[:2], args[3])):
+        with pytest.raises(OutcomeError, match="rebuild_originals_missing"):
+            check(repo, "one", backup, olds)
 
 
 def test_a_bundle_without_every_old_value_leaves_no_side_repository(tmp_path: Path) -> None:

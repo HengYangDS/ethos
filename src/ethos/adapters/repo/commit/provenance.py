@@ -81,11 +81,10 @@ def accepted_provenance(
         if repair is None:
             return None
         refs = instance(repair["refs"], Mapping, "signature_repair_record_invalid")
-        previous = str(repair["old"])
-        if refs.get(accepted_ref) != previous:
+        if accepted_ref not in refs:
             return None
         repairs.append(repair)
-        current = previous
+        current = str(repair["old"])
     message = "accepted_closeout_effect_ambiguous"
     raise ValueError(message)
 

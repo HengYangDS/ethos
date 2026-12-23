@@ -6,8 +6,9 @@ its digests of rewritten files change only once those objects have new names, so
 trees, parents, targets, quotes and digests, and the apply writes each object after all it names.
 
 An object can quote only what existed before it: a token that prefixes the ID of an object which
-depends on the quoting one is an accident of digits, and stays. The record states the old history
-and is never rewritten. A binary file's bytes are never read as quotes, and an item in one refuses.
+depends on the quoting one is an accident of digits, and stays. So does a token of decimal digits
+alone, which is a number far more often than an ID. The record states the old history and is never
+rewritten. A binary file's bytes are never read as quotes, and an item in one refuses.
 """
 
 import re
@@ -16,10 +17,10 @@ from collections import Counter
 from dataclasses import dataclass
 from graphlib import CycleError
 from graphlib import TopologicalSorter
-from itertools import pairwise
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 
+from ethos.adapters.repo.commit.rebuild.originals import reached_objects
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import refuse
@@ -37,8 +38,9 @@ if TYPE_CHECKING:
     from ethos.repository.paradigm.peer_identity import Feed
     from ethos.repository.paradigm.peer_identity import Sighting
 
-# A quoted ID: 7 to 40 hex characters bounded by non-hex ones; a 64-character digest is followed.
-_QUOTE = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9a-f]{64}|[0-9a-f]{7,40})(?![0-9A-Fa-f])")
+# A quoted ID or digest: at least 7 hex characters in either case, bounded by non-hex ones or by a
+# percent-encoded byte before them.
+_QUOTE = re.compile(r"(?:(?<![0-9A-Fa-f%])|(?<=%[0-9A-Fa-f]{2}))[0-9A-Fa-f]{7,64}(?![0-9A-Fa-f])")
 
 
 class Quote(NamedTuple):
@@ -55,14 +57,17 @@ class Rewrite:
 
     `order` lists every object that the rewritten refs reach after all that it depends on;
     `changed` holds those that get a new name; `contents` maps each text that loses an item to
-    what is left of it; `quotes` holds the tokens of each text that names a changed object.
+    what is left of it; `quotes` holds the tokens of each text that names a changed object;
+    `accidental` holds each text whose quote names an object made from it, and `decimal` each text
+    with a number that begins like the ID of a changed object. Both stay as they are.
     """
 
     order: tuple[str, ...]
     changed: frozenset[str]
     contents: Mapping[str, str]
     quotes: Mapping[str, tuple[Quote, ...]]
-    accidental: int
+    accidental: frozenset[str]
+    decimal: frozenset[str]
     gaps: tuple[str, ...]
 
     def text(self, sighting: Sighting, named: Mapping[str, str]) -> str:
@@ -72,7 +77,10 @@ class Rewrite:
         """
         text = self.contents.get(sighting.oid, sighting.text)
         for start, end, target in reversed(self.quotes.get(sighting.oid, ())):
-            text = f"{text[:start]}{named[target][: end - start]}{text[end:]}"
+            name = named[target][: end - start]
+            text = (
+                f"{text[:start]}{name.upper() if text[start:end].isupper() else name}{text[end:]}"
+            )
         return text
 
 
@@ -96,7 +104,7 @@ def plan_rewrite(
     record_path: str,
 ) -> Rewrite:
     """Plan the rewrite of all that `starts` reach; `held` names the texts with a declared item."""
-    reached = _reached(history, starts)
+    reached = reached_objects(history.links, starts)
     texts = {
         item.oid: item
         for item in history.sightings
@@ -104,7 +112,7 @@ def plan_rewrite(
     }
     contents, gaps = _contents(history, texts, feed, key, held)
     found, ambiguous = _quotes(history, texts, contents, reached)
-    hard = {oid: history.links.get(oid, ()) for oid in reached}
+    hard = {oid: history.links.get(oid, ()) for oid in sorted(reached)}
     soft = {oid: {quote.target for quote in quotes} for oid, quotes in found.items()}
     graph, accidental = _acyclic(hard, soft)
     order = tuple(TopologicalSorter(graph).static_order())
@@ -116,17 +124,26 @@ def plan_rewrite(
         oid: tuple(quote for quote in found[oid] if quote.target in targets)
         for oid, targets in renamed.items()
     }
-    return Rewrite(order, frozenset(changed), contents, quotes, accidental, tuple(gaps))
+    decimal = _decimal(texts.values(), sorted(changed & history.headers.keys()))
+    return Rewrite(
+        order,
+        frozenset(changed),
+        contents,
+        quotes,
+        frozenset(accidental),
+        decimal,
+        tuple(gaps),
+    )
 
 
-def _reached(history: History, starts: Iterable[str]) -> set[str]:
-    pending, reached = list(starts), set[str]()
-    while pending:
-        oid = pending.pop()
-        if oid not in reached:
-            reached.add(oid)
-            pending.extend(history.links.get(oid, ()))
-    return reached
+def _decimal(texts: Iterable[Sighting], named: list[str]) -> frozenset[str]:
+    """Return each text with a number that begins like the ID of a rewritten commit or tag."""
+    return frozenset(
+        item.oid
+        for item in texts
+        if not _binary(item)
+        and any(token.isdigit() and any(_prefixed(named, token)) for token in _found(item.text))
+    )
 
 
 def _contents(
@@ -175,17 +192,20 @@ def _quotes(
     contents: Mapping[str, str],
     reached: Collection[str],
 ) -> tuple[dict[str, list[Quote]], list[tuple[str, ...]]]:
-    """Find every token that names one reached commit, tag or file, and those that name two."""
-    names = sorted(oid for oid in history.headers if oid in reached)
+    """Find every token that names one reached commit, tag or file, and those that name two.
+
+    A retired or kept object counts as the second one, though no quote of it alone is mapped.
+    """
+    names = sorted(history.headers)
     files = {text_sha256(item.text): oid for oid, item in texts.items() if item.path}
     found: dict[str, list[Quote]] = {}
     ambiguous: list[tuple[str, ...]] = []
     for oid, sighting in texts.items():
         text = "" if _binary(sighting) else contents.get(oid, sighting.text)
         for match, hits in _tokens(text, names, files):
-            if len(hits) == 1:
+            if len(hits) == 1 and hits[0] in reached:
                 found.setdefault(oid, []).append(Quote(match.start(), match.end(), hits[0]))
-            elif hits:
+            elif len(hits) > 1:
                 ambiguous.append(hits)
     return found, ambiguous
 
@@ -195,54 +215,56 @@ def _tokens(
 ) -> Iterator[tuple[re.Match[str], tuple[str, ...]]]:
     """Yield each hex token with the file that it digests, or the objects that it prefixes."""
     for match in _QUOTE.finditer(text):
-        token = match.group()
-        yield match, (files[token],) if token in files else tuple(_prefixed(names, token))
+        token = match.group().lower()
+        if not token.isdigit():
+            yield match, (files[token],) if token in files else tuple(_prefixed(names, token))
+
+
+def _found(text: str) -> Iterator[str]:
+    return (match.group().lower() for match in _QUOTE.finditer(text))
 
 
 def _prefixed(ordered: list[str], token: str) -> Iterator[str]:
-    """Yield at most two IDs that start with the token."""
-    start = bisect_left(ordered, token)
-    yield from (oid for oid in ordered[start : start + 2] if oid.startswith(token))
+    """Yield the IDs that start with the token."""
+    at = bisect_left(ordered, token)
+    while at < len(ordered) and ordered[at].startswith(token):
+        yield ordered[at]
+        at += 1
+
+
+def names_original(text: str, ordered: list[str]) -> bool:
+    """Whether a text quotes one of these sorted IDs, a number aside."""
+    return any(any(_prefixed(ordered, token)) for token in _found(text) if not token.isdigit())
 
 
 def quoting(texts: Iterable[Sighting], named: Collection[str]) -> set[str]:
     """Return each text that quotes one of the named commits and tags."""
     names = sorted(named)
-    return {
-        item.oid
-        for item in texts
-        if not _binary(item)
-        and any(any(_prefixed(names, token)) for token in _QUOTE.findall(item.text))
-    }
+    return {item.oid for item in texts if not _binary(item) and names_original(item.text, names)}
 
 
 def _acyclic(
     hard: Mapping[str, tuple[str, ...]], soft: Mapping[str, set[str]]
-) -> tuple[dict[str, tuple[str, ...]], int]:
-    """Return what each object depends on, dropping each quote that closes a cycle.
+) -> tuple[dict[str, tuple[str, ...]], set[str]]:
+    """Return what each object depends on, and the texts whose accidental quote is dropped.
 
-    Git's own links form no cycle, so a cycle holds a quote of an object that depends on the
-    quoting one. With two quotes in one cycle, which of them is the accident cannot be told.
+    Git's own links settle most accidents: what was made from a text cannot be quoted by it. Of two
+    quotes that still close a cycle, which one is the accident cannot be told.
     """
-    accidental = 0
-    while True:
-        graph = {oid: (*links, *sorted(soft.get(oid, ()))) for oid, links in hard.items()}
-        try:
-            TopologicalSorter(graph).prepare()
-        except CycleError as error:
-            cycle = error.args[1]
-            closing = [
-                (quoting, quoted)
-                for quoted, quoting in pairwise(cycle)
-                if quoted in soft.get(quoting, ()) and quoted not in hard[quoting]
-            ]
-            if len(closing) != 1:
-                refuse("rebuild_quote_cycle", cause=error)
-            quoting, quoted = closing[0]
-            soft[quoting].discard(quoted)
-            accidental += 1
-        else:
-            return graph, accidental
+    place = {oid: at for at, oid in enumerate(TopologicalSorter(hard).static_order())}
+    accidental: set[str] = set()
+    for oid, targets in soft.items():
+        later = {target for target in targets if place[target] > place[oid]}
+        made = {target for target in later if oid in reached_objects(hard, (target,))}
+        if made:
+            soft[oid].difference_update(made)
+            accidental.add(oid)
+    graph = {oid: (*links, *sorted(soft.get(oid, ()))) for oid, links in hard.items()}
+    try:
+        TopologicalSorter(graph).prepare()
+    except CycleError as error:
+        refuse("rebuild_quote_cycle", cause=error)
+    return graph, accidental
 
 
 def quote_counts(history: History, rewrite: Rewrite) -> dict[str, dict[str, int]]:

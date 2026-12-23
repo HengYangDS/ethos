@@ -8,6 +8,7 @@ import pytest
 from filelock import FileLock
 
 import ethos.adapters.mutation.accepted.signature as repair
+import ethos.adapters.repo.commit.history as history
 from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.admission.ref_move_policy import signature_repair_ref_report
 from ethos.adapters.repo.attestation_set import ATTESTATION_SET_REF
@@ -117,14 +118,13 @@ def test_repair_supports_local_only_without_candidate_or_release_refs(tmp_path):
 def test_repair_recovers_observed_results_without_repeating_effects(tmp_path, monkeypatch, failure):
     repo, old, _candidate = signature_repository(tmp_path)
     signed = []
-    native_sign = repair.prepare_history_repair
+    native_sign = history.create_signed_payload
 
     def sign(*args, **kwargs):
-        prepared = native_sign(*args, **kwargs)
-        signed.append(prepared["replacement"])
-        return prepared
+        signed.append(native_sign(*args, **kwargs))
+        return signed[-1]
 
-    monkeypatch.setattr(repair, "prepare_history_repair", sign)
+    monkeypatch.setattr(history, "create_signed_payload", sign)
     target = (
         "record_attestations"
         if failure == "result-write"
@@ -159,7 +159,7 @@ def test_repair_recovers_observed_results_without_repeating_effects(tmp_path, mo
     monkeypatch.setattr(repair, target, native)
     result = resign(repo, old, apply=True, authorized=True)
     assert (result["verdict"], result["state"]) == ("pass", "signature_repaired")
-    assert set(signed) == {result["head"]}
+    assert signed == [result["head"]]
 
 
 def test_signature_plan_is_stable_after_canonical_record_roundtrip(tmp_path):

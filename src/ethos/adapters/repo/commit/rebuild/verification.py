@@ -2,20 +2,27 @@
 
 A result record names the pair of every rewritten commit and tag and the old and new value of every
 ref. The record in the accepted tree authorizes exactly those refs, each pair conserves every header
-but its links and signature, each link follows the pairs, each new object is signed by a trusted
-key, and no text of the rebuilt history names a private address. The originals are read from the
-side repository, so the answer stays the same after the owner's garbage collection; without them it
-is unknown. A verdict is kept beside them for the same result, trust anchor and rules.
+but its links and signature, each link follows the pairs, each tree and text changed only as a
+rebuild may change it, each new object is signed by a trusted key, and no text, header or path of
+what publishes names a private address. The originals are read from the side repository, so the
+answer stays the same after the owner's garbage collection; without them it is unknown. A verdict is
+kept beside them for the same result, trust anchor and rules, and the head's own signature is
+verified every time.
 """
 
 import json
+from contextlib import suppress
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 from typing import cast
 
 from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
+from ethos.adapters.repo.commit.rebuild.conservation import require_conserved
 from ethos.adapters.repo.commit.rebuild.objects import renamed_header
+from ethos.adapters.repo.commit.rebuild.originals import History
 from ethos.adapters.repo.commit.rebuild.originals import original_history
+from ethos.adapters.repo.commit.rebuild.originals import reached_objects
+from ethos.adapters.repo.commit.rebuild.originals import tree_paths
 from ethos.adapters.repo.commit.rebuild.side_store import require_originals
 from ethos.adapters.repo.commit.rebuild.side_store import side_repository
 from ethos.adapters.repo.commit.signature import ATTEMPT
@@ -25,6 +32,7 @@ from ethos.adapters.repo.git_effect_observation import compile_observed_git_effe
 from ethos.adapters.repo.git_object import object_types
 from ethos.adapters.repo.git_object import read_objects
 from ethos.adapters.repo.trust_anchor.verification import verify_git_object_trust
+from ethos.adapters.store.durable import replace_durably
 from ethos.contracts.outcome import require
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.contracts.plan import GitEffect
@@ -35,6 +43,7 @@ from ethos.contracts.value import mutable_json
 from ethos.repository.rebuild_record import parse_record
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from pathlib import Path
 
     from ethos.adapters.repo.git_object import ObjectType
@@ -43,7 +52,7 @@ if TYPE_CHECKING:
 # A rollback's record stands beside the rebuild's, under the same lifetime.
 UNDONE = "/rollback"
 # Raise it when a rule below changes, so that no verdict of the older rules is taken.
-_RULES = 1
+_RULES = 2
 
 
 class Rebuilt(NamedTuple):
@@ -118,18 +127,38 @@ def verified_rebuild(root: Path, result: Attestation) -> Rebuilt:
     rebuilt = recorded_rebuild(result)
     require_originals(root, rebuilt.identity, rebuilt.olds)
     head = rebuilt.refs[str(rebuilt.coordinates["accepted_ref"])][1]
-    anchor = verify_git_object_trust(root, head, "commit")["trust_anchor_sha256"]
+    trust = verify_git_object_trust(root, head, "commit")
+    require(trust["verdict"] == "pass", "rebuild_signature_untrusted")
+    anchor = trust["trust_anchor_sha256"]
     stamp = canonical_json_digest({"result": result.id, "anchor": anchor, "rules": _RULES})
     verdict = side_repository(root, rebuilt.identity).with_name("verified.json")
-    if verdict.is_file() and json.loads(verdict.read_text(encoding="utf-8")) == stamp:
-        return rebuilt
+    # A verdict that cannot be read is none, and the check runs again.
+    with suppress(OSError, ValueError):
+        if json.loads(verdict.read_text(encoding="utf-8")) == stamp:
+            return rebuilt
     _require_authorized(root, rebuilt, head)
     _require_conserved(root, rebuilt)
-    history = original_history(root, tuple(dict.fromkeys(_heads(rebuilt))))
-    private = load_repository_paradigm().names_private_address
-    require(not any(private(item.text) for item in history.sightings), "rebuild_private_address")
-    verdict.write_text(json.dumps(stamp), encoding="utf-8")
+    originals = side_repository(root, rebuilt.identity)
+    before = original_history(originals, tuple(dict.fromkeys(rebuilt.olds.values())))
+    after = original_history(root, tuple(dict.fromkeys(_heads(rebuilt))))
+    require_conserved(before, after, rebuilt.pairs)
+    kept = [old for ref, old in rebuilt.olds.items() if ref not in rebuilt.refs]
+    private = names_private(after, after.headers) or names_private(before, kept)
+    require(not private, "rebuild_private_address")
+    replace_durably(verdict, json.dumps(stamp).encode())
     return rebuilt
+
+
+def names_private(history: History, starts: Iterable[str]) -> bool:
+    """Whether a text, a header or a path that the starts reach names a private address."""
+    private = load_repository_paradigm().names_private_address
+    live = reached_objects(history.links, starts)
+    texts = (item.text for item in history.sightings if item.oid in live)
+    headers = (header for oid, header in history.headers.items() if oid in live)
+    paths = tree_paths(history, [oid for oid in history.commits if oid in live])
+    # A suffix would join the address before it, as in `<address>.md`.
+    stems = (path.rpartition(".")[0] for path in paths)
+    return any(any(map(private, items)) for items in (texts, headers, paths, stems))
 
 
 def admitted_rebuild_plan(root: Path, result: Attestation, actor: str) -> TransitionPlan:

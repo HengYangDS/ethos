@@ -19,6 +19,7 @@ from ethos.adapters.repo.commit.admission import effective_identity
 from ethos.adapters.repo.commit.admission import prospective_identity_gaps
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
+from ethos.adapters.repo.git_object import tag_message
 from ethos.contracts.outcome import refusal
 from ethos.repository.paradigm.parameters import seconds
 
@@ -192,7 +193,9 @@ def create_signed_payload(
         line.startswith((b"gpgsig ", b"gpgsig-sha256 ")) for line in header.split(b"\n")
     )
     # Git appends a tag's signature to its message, on a line of its own.
-    if not separator or signed_already or (kind == "tag" and not payload.endswith(b"\n")):
+    if kind == "tag":
+        signed_already |= tag_message(payload) != message or not payload.endswith(b"\n")
+    if not separator or signed_already:
         error = "signature_repair_payload_invalid"
         raise ValueError(error)
     if kind == "tag":

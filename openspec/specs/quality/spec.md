@@ -4591,11 +4591,11 @@ The aggregate that requires them SHALL fetch no artifact of the jobs it needs.
 
 ### Requirement: Gate results carry an input key before any result is reused
 
-Each gate of an executed exact-source proof run SHALL carry an input key: a digest of its identity,
-the committed paths its statement selects and its named inputs. The run SHALL record each key with
-its verdict, SHALL still execute a gate whose key an earlier result carries, SHALL record and
-count the comparison of the two verdicts, and SHALL report a differing one as a note. No gate
-SHALL be skipped for an earlier result.
+Each gate whose result an executed exact-source proof run records SHALL carry an input key: a
+digest of its identity, the committed paths its statement selects and its named inputs. The run
+SHALL still execute a gate whose key an earlier result carries. When its gates end, it SHALL record
+each key with its verdict, SHALL record and count the comparison of the two verdicts, and SHALL
+report a differing one as a note. No gate SHALL be skipped for an earlier gate result.
 
 #### Scenario: A gate's key repeats
 
@@ -4652,6 +4652,19 @@ SHALL be skipped for an earlier result.
 - **WHEN** the record store is missing, unreadable or refuses a write
 - **THEN** the proof's verdict is unchanged and the result names the record as unavailable
 - **AND** a record that cannot be parsed holds no earlier result
+
+#### Scenario: An admitted proof answers the run
+
+- **WHEN** an admitted proof of the exact HEAD answers an executed run before its gates
+- **THEN** the run reaches no gate and records no input key
+- **AND** no gate was skipped for an earlier gate result, because the proof itself is the answer
+
+#### Scenario: An admitted proof answers a run that waited for its slot
+
+- **WHEN** an admitted proof of the exact HEAD answers a full proof once it holds the proof slot,
+  after its readiness gates and before its other gates
+- **THEN** the run ends without a record, and its readiness gates get no input key
+- **AND** the result notes that those gates had passed
 
 ### Requirement: A hosted verification uploads only a report it wrote
 

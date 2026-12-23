@@ -58,7 +58,9 @@ def _human_frame(result: EthosResult) -> str:
     lines = [f"{result.command}: {result.state}"]
     lines.extend(f"why: {reason}" for reason in _human_reasons(result))
     lines.extend(
-        f"repair: {item['message']}" for item in result.diagnostics if item.get("kind") == "repair"
+        f"repair: {message}"
+        for item in result.diagnostics
+        if item.get("kind") == "repair" and (message := item.get("message"))
     )
     if result.user_decision_required:
         lines.append("decision: human choice required")

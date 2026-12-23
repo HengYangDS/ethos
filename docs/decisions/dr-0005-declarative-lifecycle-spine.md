@@ -6,15 +6,14 @@ decision_id: DR-0005
 decision_status: deprecated
 date: 2026-07-10
 relations:
-  current_owner: ../architecture/declarative-governance-compiler.md
+  current_owner: ../../rules/declarative-lifecycle.md
   restored_from: dbf01234fa195b84088aa6c3d4ec9d53f8c197c0:docs/decisions/DR-0005-declarative-lifecycle-spine.md
 ---
 
 # DR-0005: Declarative Lifecycle Spine
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 Purpose: establish the singular declaration-first lifecycle spine for ETHOS
 without ceding repository truth or lifecycle authority to a framework.
@@ -27,9 +26,8 @@ Design](../plans/terminal-governance-product-design.md).
 
 ## Record
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 | Field                | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -51,9 +49,8 @@ Design](../plans/terminal-governance-product-design.md).
 
 ## Context
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 ETHOS had accumulated procedural gap collection, dictionary normalization,
 hand-written command glue, repeated dependency walkers, and generated surfaces
@@ -63,9 +60,8 @@ mature mechanism that preserves meaning.
 
 ## Decision
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 Use the following singular lifecycle spine:
 
@@ -120,9 +116,8 @@ substitutes merely to minimize dependency use.
 
 ## Proof
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 Completion requires:
 
@@ -145,9 +140,8 @@ Completion requires:
 
 ## Invariants
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 - Repository truth and transition authority remain in ETHOS contracts.
 - Every semantic obligation has one owner.
@@ -156,9 +150,8 @@ Completion requires:
 
 ## Alternatives Considered
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 | Option                                                             | Verdict                            | Pros                                                                                                   | Cons                                                                                                               | Decision basis                                                                                                            |
 | ------------------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
@@ -175,18 +168,16 @@ Completion requires:
 
 ## Selected Approach And Rationale
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 Use one mature mechanism directly for each irreducible concern and keep the
 implementation centered on pure compilation plus explicit effects.
 
 ## Consequences
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 The selected stack is destructive: dual models, graph wrappers, command
 registries, service locators, and event buses must be deleted rather than kept
@@ -194,9 +185,8 @@ as compatibility layers.
 
 ## Proof Or Evidence
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 - Contract/schema conformance.
 - CEL parity, TransitionPlan determinism/cycle tests, and Cyclopts surface tests.
@@ -204,18 +194,16 @@ as compatibility layers.
 
 ## Revisit Trigger
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 Reopen when a real consumer proves the selected mechanisms cannot express an
 irreducible requirement without semantic loss.
 
 ## Decision Change Ledger
 
-> Deprecated on 2026-08-15: the [governance compiler
-> page](../architecture/declarative-governance-compiler.md) carries the ruling. This record no
-> longer governs.
+> Deprecated on 2026-08-15: the [Declarative Lifecycle Rules](../../rules/declarative-lifecycle.md)
+> carry its contracts, rules, plans, commands and effects. This record no longer governs.
 
 | Version | Date       | Change                                                                                                                        | Reason                                                                            | Evidence                                                                                              |
 | ------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |

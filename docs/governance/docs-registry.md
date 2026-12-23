@@ -499,9 +499,9 @@ The paradigm reports, as `decision-record-form`, a record whose role is not `dec
 `decision_id` and `decision_status` the docs registry then requires), a record without its day in
 `date`, a body that writes a status or date line, a path in the directory that is neither a record
 nor its README, a number from 1 to the highest without a row whose first cell begins with its
-`DR-NNNN`, and a number without a file whose row says that its record returns, which it does now
-that this engine reads the four statuses. The report changes no verdict until a release ships its
-repair.
+`DR-NNNN`, and a number without a file whose row says that its record returns with an engine that
+reads the four statuses: this one does, so the record is due. The report changes no verdict until
+a release ships its repair.
 
 ### Until an engine reads the four statuses
 

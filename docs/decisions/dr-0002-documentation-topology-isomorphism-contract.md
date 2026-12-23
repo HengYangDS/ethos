@@ -95,7 +95,7 @@ Adopt the Documentation Topology Isomorphism Contract:
 > Superseded by [DR-0004](dr-0004-native-documentation-topology-contract.md) on 2026-07-08. This
 > record no longer governs.
 
-the adopt command must create the common docs kernel for new adopters. Existing adopters such as
+The adopt command must create the common docs kernel for new adopters. Existing adopters such as
 reference-adopter can keep richer domain-specific documentation, but external ETHOS retirement
 readiness must prove that the common semantic kernel, decision-record surface, and forbidden-root
 checks are present and clean. Narrative assertions about docs organization are not enough.

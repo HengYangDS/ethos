@@ -4,7 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0007
 decision_status: superseded
-date: 2026-07-12
+date: 2026-07-11
 relations:
   current_owner: ../governance/docs-registry.md
   superseded_by: DR-0004
@@ -63,8 +63,8 @@ humans and agents recover the same lanes in any governed repository without rele
 its layout.
 
 The "empty adopter is blocked by required READMEs that have no artifacts yet" scenario
-does not occur: the adopt command scaffolds the whole kernel. Verified empirically — a fresh
-applied adopt command followed by the docs-topology quality command reports `state=clean`,
+does not occur: the adopt command scaffolds the whole kernel. Verified empirically — a freshly
+applied adopt command, followed by the docs-topology quality command, reports `state=clean`,
 `gaps=[]`. The one dimension that genuinely varies per adopter (legacy time-state roots /
 state-metadata form) is already handled by the profile-driven
 `_profile_docs_topology_policy`.
@@ -138,8 +138,8 @@ zero false negatives), and the adopter already carries its own
   `tracked_target_identity`).
 - `packages/ethos/src/ethos/repository/evidence/parity/core.py` (`parity_gaps_report`
   defaults to the generic adopter).
-- Empirical: fresh adopt command → `docs-topology` clean; the parity shadow command against a
-  real adopter matched with zero semantic diff.
+- Empirical: freshly applied adopt command → `docs-topology` clean; the parity shadow command
+  against a real adopter matched with zero semantic diff.
 
 ## Revisit Trigger
 

@@ -25,7 +25,6 @@ from ethos.repository.policy.projections import Projection
 from ethos.repository.policy.projections import projection_effect_gaps
 from ethos.repository.policy.projections import projection_relations
 from ethos.repository.policy.references.carriers import REFERENCE_CARRIERS
-from ethos.repository.policy.references.carriers import reference_carrier
 from ethos.repository.policy.references.closure import product_reference_gaps
 from ethos.repository.policy.references.closure import runner_provided_references
 from ethos.repository.policy.references.declarations import native_owned_references_from_files
@@ -39,6 +38,9 @@ from ethos.repository.profile import INVALID_PROFILE_ERROR
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
+
+
+_PAGE = next(carrier for carrier in REFERENCE_CARRIERS if carrier.name == "markdown")
 
 
 def patch_admission(
@@ -473,14 +475,15 @@ def _patch_references(
 def _held_pages(changes: list[dict[str, object]], baseline_files: dict[str, str]) -> dict[str, str]:
     """Return the baseline text of each changed page, a moved one under its new path.
 
-    A page shows a command and runs none, so what it showed before the patch is not the patch's.
+    A page shows a command and runs none, so what it showed before the patch is not the patch's;
+    a page that the patch turns into a script is no page any more.
     A pipeline, a script or a module runs what it names: a patch of one answers for all of it.
     """
     pairs = ((str(change["path"]), str(change["old_path"])) for change in changes)
     return {
         path: baseline_files[old]
         for path, old in pairs
-        if old in baseline_files and reference_carrier(old).name == "markdown"
+        if old in baseline_files and all(map(_PAGE.matches, (path, old)))
     }
 
 

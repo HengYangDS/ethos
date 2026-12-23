@@ -28,6 +28,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   blocks with `contradiction` and names a new commit as the way out.
 - Superseded lane retirement reports every reason for which proof admission refuses the HEAD, and a
   new commit as the way out of `contradiction`; it answered `proof_not_proven` for all of them.
+- A dependency-audit input that cannot be read is reported as `dependency_audit_input_unreadable`
+  with the operating system error's name; the reason held the file's absolute host path.
 
 ## [0.2.0] - 2026-12-23
 

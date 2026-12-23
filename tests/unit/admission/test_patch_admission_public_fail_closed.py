@@ -205,43 +205,33 @@ def test_a_patch_answers_for_the_references_that_it_adds(tmp_path: Path, change:
     assert (report["verdict"], report["required_gaps"]) == ("block" if gaps else "pass", gaps)
 
 
-def test_a_copied_page_answers_for_what_the_copy_shows(tmp_path: Path) -> None:
-    """The source stays where it is, so the copy is a new page that takes the command up."""
+@pytest.mark.parametrize(
+    ("target", "detect"),
+    [("docs/copy.md", "-C"), ("tools/run.sh", "-M20%")],
+    ids=["copy", "script"],
+)
+def test_a_page_compares_only_with_the_page_that_it_was(
+    tmp_path: Path, target: str, detect: str
+) -> None:
+    """A copy leaves its source, and a page that becomes a script runs what the page showed."""
     repo, _head = _repository(tmp_path)
-    source, copy = "docs/old.md", "docs/copy.md"
-    (repo / "docs").mkdir(exist_ok=True)
-    (repo / source).write_text("# Notes\n\n```bash\nfrobnicate now\n```\n")
+    page, made = repo / "docs/old.md", repo / target
+    for parent in (page.parent, made.parent):
+        parent.mkdir(exist_ok=True)
+    page.write_text("# Notes\n\n```bash\nfrobnicate now\n```\n")
     git(repo, "add", ".")
     git(repo, "commit", "-m", "show an unowned command")
     head = git(repo, "rev-parse", "HEAD")
-    (repo / copy).write_text((repo / source).read_text())
-    git(repo, "add", copy)
-    patch = git(repo, "diff", "HEAD", "-C", "--find-copies-harder", "--", source, copy) + "\n"
-    assert "copy from" in patch
+    made.write_text(page.read_text() if detect == "-C" else "#bash\nfrobnicate now\n#\n")
+    if detect != "-C":
+        page.unlink()
+    git(repo, "add", "-A")
+    patch = git(repo, "diff", "HEAD", detect, "--find-copies-harder") + "\n"
+    assert f"{'copy' if detect == '-C' else 'rename'} from" in patch
     git(repo, "reset", "-q", "--hard")
+    paths = (target,) if detect == "-C" else ("docs/old.md", target)
     report = admission.patch_admission(
-        root=repo, requested_paths=(copy,), baseline_head=head, patch=patch
-    )
-    assert report["reason"] == "product_reference_not_admitted_at_baseline:executable:frobnicate"
-
-
-def test_a_page_that_becomes_a_script_answers_for_all_that_it_runs(tmp_path: Path) -> None:
-    """The baseline showed the command on a page; the patch makes a script of it that runs it."""
-    repo, _head = _repository(tmp_path)
-    page, script = "docs/run.md", "tools/run.sh"
-    (repo / "docs").mkdir(exist_ok=True)
-    (repo / page).write_text("```bash\nfrobnicate now\n```\n")
-    git(repo, "add", ".")
-    git(repo, "commit", "-m", "show an unowned command")
-    head = git(repo, "rev-parse", "HEAD")
-    (repo / "tools").mkdir(exist_ok=True)
-    git(repo, "mv", page, script)
-    (repo / script).write_text("#bash\nfrobnicate now\n#\n")
-    patch = git(repo, "diff", "HEAD", "-M20%", "--", page, script) + "\n"
-    assert "rename from" in patch
-    git(repo, "reset", "-q", "--hard")
-    report = admission.patch_admission(
-        root=repo, requested_paths=(page, script), baseline_head=head, patch=patch
+        root=repo, requested_paths=paths, baseline_head=head, patch=patch
     )
     assert report["reason"] == "product_reference_not_admitted_at_baseline:executable:frobnicate"
 

@@ -228,6 +228,25 @@ def test_admission_judges_its_own_lane_by_default(tmp_path: Path) -> None:
         pytest.fail("no gate may run for a lane that can no longer land")
 
 
+def test_a_running_proof_is_refused_once_its_candidate_moves_on(tmp_path: Path) -> None:
+    """The guard reads the candidate at most once a poll interval, then refuses the run."""
+    repo = init_git_repo(tmp_path / "repo")
+    head = git(repo, "rev-parse", "HEAD")
+    git(repo, "switch", "--quiet", "-c", "work/lane")
+    git(repo, "branch", "candidate/dev")
+    clock = FakeClock()
+    guard = proof_slot.landing_guard(repo, head=head, clock=lambda: clock.now)
+    clock.sleep(60)
+    guard()
+    git(repo, "switch", "--quiet", "candidate/dev")
+    commit_fixture_file(repo, "landed.txt", "landed\n", "chore: land another lane")
+    git(repo, "switch", "--quiet", "work/lane")
+    guard()
+    clock.sleep(60)
+    with pytest.raises(ValueError, match=r"^candidate_base_stale$"):
+        guard()
+
+
 def test_a_proof_that_never_got_the_slot_leaves_the_running_proof_alone(tmp_path: Path) -> None:
     """Giving up while another proof runs neither frees its slot nor erases its holder."""
     repo = init_git_repo(tmp_path / "repo")

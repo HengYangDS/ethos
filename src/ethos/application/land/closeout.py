@@ -29,6 +29,7 @@ from ethos.adapters.repo.status.workspace import worktree_records
 from ethos.application.land.continuation import accepted_closeout_command
 from ethos.application.land.continuation import accepted_root_heads
 from ethos.application.land.continuation import closeout_continuation
+from ethos.application.proof.report import gap_remedy
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
 from ethos.contracts.branch.roles import load_branch_role_policy
@@ -392,10 +393,11 @@ def land_next_action(
         )
         for gap in gaps
     )
+    prove = gap_remedy(("contradiction",)) if "contradiction" in gaps else "ethos prove --json"
     return (
         "inspect and repair installed-runtime policy compatibility before landing"
         if predecessor_gap
-        else "ethos prove --json"
+        else prove
     )
 
 

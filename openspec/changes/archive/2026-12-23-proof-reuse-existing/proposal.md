@@ -14,11 +14,16 @@ repository transition at that HEAD until the HEAD moves. A governed repository m
 
 - An executed proof first asks proof admission for its exact HEAD. When a current admitted proof
   binds the same Commitment and policy as the plan this run compiled, the result reports that
-  Attestation as proven and runs no gate; no second proof is recorded.
+  Attestation as proven and runs no gate; no second proof is recorded. It asks again when it holds
+  the proof slot and before it records, and only while the worktree and the index equal the commit.
 - When admission reports the HEAD's current proofs as `contradiction`, an executed proof reports
-  that contradiction and records nothing.
-- A `repository-governance` spec delta states both behaviors.
-- The Unreleased entry gains a Fixed line.
+  that contradiction, names a new commit as the way out and records nothing.
+- The accepted rule on input keys now speaks of the gates whose results a run records, since an
+  admitted proof can answer a run before its gates or before it records them.
+- Superseded retirement from the accepted root reads the proof as publication does, since a run
+  there no longer records another. It refuses with every reason that admission gives. Since those
+  reasons are now printed whole, an unreadable dependency-audit input is named by its error and no
+  longer by its host path.
 
 ## Capabilities
 
@@ -30,8 +35,10 @@ None.
 
 - `repository-governance`: an executed proof reuses an admitted proof of its exact HEAD, and a
   HEAD whose current proofs contradict stops another proof.
+- `quality`: input keys belong to the gates whose results a run records.
 
 ## Impact
 
-`src/ethos/application/proof/operation.py`, `tests/unit/application/test_proof_operation.py`, the
-`repository-governance` spec delta and `CHANGELOG.md`.
+The proof operation, its reuse and report modules, the remedy of `contradiction`, superseded lane
+retirement, their tests, the
+command-plane and gate-runner documents and `CHANGELOG.md`.

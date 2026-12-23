@@ -116,6 +116,27 @@ def candidate_current(root: Path, *, head: str) -> Callable[[], bool]:
     return current
 
 
+def landing_guard(
+    root: Path, *, head: str, clock: Callable[[], float] = time.monotonic
+) -> Callable[[], None]:
+    """Refuse a running proof once its lane can no longer land.
+
+    Its caller may ask many times a second; the candidate is read once a poll interval.
+    """
+    current = candidate_current(root, head=head)
+    asked = clock()
+
+    def require_current() -> None:
+        nonlocal asked
+        if clock() - asked < _POLL_SECONDS:
+            return
+        asked = clock()
+        if not current():
+            raise ValueError(STALE)
+
+    return require_current
+
+
 def _holder(path: Path) -> dict[str, object] | None:
     """Read who holds the slot; a missing or half-written record is simply unknown."""
     with suppress(OSError, ValueError):

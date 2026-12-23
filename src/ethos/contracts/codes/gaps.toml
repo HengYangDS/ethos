@@ -262,6 +262,7 @@ deleted_input_observation_unknown = { owner = "repository.policy", detail = "the
 dependency_audit_head_mismatch = { owner = "adapters.repo" }
 dependency_audit_incomplete = { owner = "repository.policy" }
 dependency_audit_input_path_invalid = { owner = "adapters.repo" }
+dependency_audit_input_unreadable = { owner = "adapters.repo", detail = "the operating system error's name" }
 dependency_audit_inputs_changed = { owner = "ethos" }
 dependency_audit_inputs_missing = { owner = "adapters.repo" }
 dependency_audit_payload_invalid = { owner = "adapters.repo" }
@@ -612,6 +613,7 @@ host_work_unavailable = { owner = "adapters.gates", repair = "make build/runtime
 hosted_run_failed = { owner = "application.publication", detail = "the value that follows the colon", meaning = "A hosted run of the observed head failed on the CI peer.", repair = "read the failed run on the peer, then rerun it or repair the head and observe again" }
 hosted_run_missing = { owner = "application.publication", detail = "the value that follows the colon", meaning = "The CI peer holds no run of the observed head that ran.", repair = "publish the observed head to the peer, then observe again" }
 hosted_run_running = { owner = "application.publication", detail = "the value that follows the colon", meaning = "A hosted run of the observed head has not concluded on the CI peer.", repair = "observe again once the run concludes" }
+hosted_run_unacquired = { owner = "application.publication", detail = "the value that follows the colon", meaning = "No runner took a job of the observed head's run on the CI peer, so the run is no verdict yet.", repair = "rerun the failed jobs of the run that data.hosted_observation.peers names, then observe again" }
 hosted_run_unknown = { owner = "application.publication", detail = "the value that follows the colon", meaning = "The CI peer's forge gave no usable answer about the observed head.", repair = "sign in to the peer's forge CLI and observe again, or follow the peer's next_action under data.hosted_observation.peers" }
 housekeeping_candidate_stale = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 housekeeping_remove_failed = { owner = "adapters.mutation", detail = "the value that follows the colon" }
@@ -904,7 +906,7 @@ observer_wheel_source_invalid = { owner = "adapters.repo" }
 observer_wheel_unavailable = { owner = "adapters.repo" }
 open = { owner = "adapters.mutation" }
 openspec_acceptance_missing = { owner = "adapters.openspec", detail = "the value that follows the colon" }
-openspec_active_change_ambiguous = { owner = "adapters.openspec", detail = "the value that follows the colon" }
+openspec_active_change_ambiguous = { owner = "adapters.openspec", detail = "the value that follows the colon", repair = "name the Change that this work belongs to with --change, or in ETHOS_CHANGE where the command takes no --change, then repeat it" }
 openspec_active_change_identifier_invalid = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_active_change_identifier_is_archive_directory = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_active_change_missing = { owner = "ethos" }
@@ -1033,7 +1035,7 @@ predecessor_runtime_unavailable = { owner = "adapters.mutation" }
 prewrite_index_head_changed_during_admission = { owner = "adapters.admission" }
 prewrite_index_index_changed_during_admission = { owner = "adapters.admission" }
 prewrite_index_locked = { owner = "adapters.admission" }
-prewrite_index_prestate_unavailable = { owner = "adapters.admission" }
+prewrite_index_prestate_unavailable = { owner = "adapters.admission", repair = "while the index holds a conflict, ask with --target worktree for the same paths, then stage them; otherwise restore a readable HEAD and a readable, non-empty index, then repeat the command" }
 prewrite_index_split_index_unavailable = { owner = "adapters.admission" }
 prewrite_patch_binary_unsupported = { owner = "adapters.repo" }
 prewrite_patch_invalid = { owner = "adapters.repo" }
@@ -1048,7 +1050,7 @@ product_model_changed = { owner = "adapters.projections" }
 product_model_size_exceeded = { owner = "adapters.projections" }
 product_model_unsafe = { owner = "adapters.projections" }
 product_node_module_undeclared = { owner = "adapters.repo" }
-product_reference_not_admitted_at_baseline = { owner = "repository.policy", detail = "the value that follows the colon" }
+product_reference_not_admitted_at_baseline = { owner = "repository.policy", detail = "the value that follows the colon", repair = "correct the reference, or declare its owner; a command that the repository builds itself goes under [runtime] executables in system/surfaces.toml" }
 product_resource_integrity_invalid = { owner = "repository.release", detail = "the value that follows the colon" }
 product_resource_path_invalid = { owner = "repository.release" }
 product_version_invalid = { owner = "repository.release", detail = "the value that follows the colon" }

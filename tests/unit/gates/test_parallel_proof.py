@@ -16,6 +16,7 @@ import pytest
 import ethos.adapters.gates.runner as gate_runner
 import ethos.application.proof.operation as proof_operation
 from ethos.adapters.gates.runner import ActionRunResult
+from ethos.adapters.process import run_command
 from ethos.application.proof.report import summarize_checks
 from ethos.contracts.gates import Gate
 from ethos.contracts.plan import PlanNode
@@ -399,3 +400,34 @@ def test_an_interrupt_that_reaches_a_gate_thread_ends_the_run_within_a_bound(
 
     assert handled, "the caller did not take the interrupt"
     assert handled[0] < 1.5, f"the caller took the interrupt after {handled[0]:.2f} s"
+
+
+def test_a_run_that_is_no_longer_wanted_ends_its_running_gate(tmp_path: Path) -> None:
+    """The loop asks while a gate runs, and a refusal ends that gate's own process."""
+    repo = init_git_repo(tmp_path / "repo")
+    nodes, registry = _graph({"tests": ()}, execution_mode="subprocess", trust_bearing=True)
+    started = threading.Event()
+
+    class Runner:
+        def run(self, node, _gate, **_context):
+            started.set()
+            run_command(repo, ("sleep", "30"))
+            return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
+
+    def refuse_once_started() -> None:
+        if started.is_set():
+            message = "candidate_base_stale"
+            raise ValueError(message)
+
+    before = monotonic()
+    with pytest.raises(ValueError, match=r"^candidate_base_stale$"):
+        gate_runner.run_gate_graph(
+            Runner(),
+            nodes,
+            registry,
+            root=repo,
+            capacity=1,
+            parallel=True,
+            on_wait=refuse_once_started,
+        )
+    assert monotonic() - before < 15

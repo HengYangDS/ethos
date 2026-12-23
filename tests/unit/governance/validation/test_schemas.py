@@ -3,6 +3,7 @@
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -210,6 +211,19 @@ def test_gate_schema_matches_declared_native_tools_contract() -> None:
     assert validate_schema_instance("gate.schema.json", payload)["verdict"] == "pass"
     payload["tools"] = ["lychee", "lychee"]
     assert validate_schema_instance("gate.schema.json", payload)["verdict"] == "block"
+
+
+def test_the_gate_model_and_its_schema_refuse_the_same_empty_strings() -> None:
+    """A name that the published schema refuses when empty is refused by the model too."""
+
+    def floors(properties: dict[str, dict[str, Any]]) -> dict[str, tuple[object, object]]:
+        return {
+            name: (field.get("minLength"), field.get("items", {}).get("minLength"))
+            for name, field in properties.items()
+        }
+
+    published = load_schema("gate.schema.json")["properties"]
+    assert floors(Gate.model_json_schema()["properties"]) == floors(published)
 
 
 def test_gate_schema_matches_positive_cpu_reservation_contract() -> None:

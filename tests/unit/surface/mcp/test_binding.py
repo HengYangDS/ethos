@@ -9,6 +9,7 @@ import pytest
 from fastmcp import Client
 
 import ethos.adapters.mutation.lane_lifecycle.candidate_projection as candidate_projection
+import ethos.application.result_projection as result_projection
 from ethos.adapters.holder_identity import PROCESS_ABSENT
 from ethos.adapters.holder_identity import PROCESS_READ
 from ethos.adapters.holder_identity import PROCESS_UNREADABLE
@@ -88,6 +89,23 @@ def test_bound_tools_reject_spoofing_and_preserve_results(tmp_path, monkeypatch)
                 assert not (root / ".ethos").exists()
 
     asyncio.run(exercise())
+
+
+def test_a_served_refusal_names_the_registered_repair(tmp_path, monkeypatch) -> None:
+    """The server returns the same repair notes as the CLI, one for each listed code."""
+    root = init_git_repo(tmp_path / "bound")
+    monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
+    monkeypatch.setattr(result_projection, "repair_for", lambda _gap: "take this step")
+    server = create_server(root)
+
+    async def landing():
+        async with Client(server) as client:
+            return (await client.call_tool("land", raise_on_error=False)).structured_content
+
+    served = asyncio.run(landing())
+    codes = dict.fromkeys(gap.partition(":")[0] for gap in served["required_gaps"])
+    repairs = [item["code"] for item in served["diagnostics"] if item.get("kind") == "repair"]
+    assert repairs == list(codes) != []
 
 
 _ANCHOR_STARTED = OBSERVED_STARTED

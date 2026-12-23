@@ -16,6 +16,7 @@ from cyclopts import Parameter
 
 from ethos.application.console import resolved_root
 from ethos.application.result_projection import bounded_result
+from ethos.application.result_projection import with_repairs
 from ethos.contracts.operations.declaration import EXIT_CODES
 
 if TYPE_CHECKING:
@@ -32,6 +33,7 @@ def emit(
     artifact_root: Path | None = None,
 ) -> None:
     """Render CLI results without writing diagnostics into an MCP protocol stream."""
+    result = with_repairs(result)
     if json_output:
         # Every command's result is bounded, its detail kept in the store of the root it resolved.
         result = bounded_result(result, anchor=artifact_root or resolved_root())
@@ -52,9 +54,12 @@ def emit(
 
 
 def _human_frame(result: EthosResult) -> str:
-    """Render one result for a person: its state, every distinct reason and the next action."""
+    """Render one result for a person: its state, its reasons, their repairs and the next step."""
     lines = [f"{result.command}: {result.state}"]
     lines.extend(f"why: {reason}" for reason in _human_reasons(result))
+    lines.extend(
+        f"repair: {item['message']}" for item in result.diagnostics if item.get("kind") == "repair"
+    )
     if result.user_decision_required:
         lines.append("decision: human choice required")
     if result.next_action:

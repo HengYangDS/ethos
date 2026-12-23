@@ -17,4 +17,4 @@
 - [x] 2.1 Regenerate the command reference, and update the two pages and `CHANGELOG.md`. Verify that
       the projection check and the prose checks pass.
 - [x] 2.2 Measure the source budget before and after. Verify that both totals fall.
-- [ ] 2.3 Run the architecture tests and the full precheck on the lane. Verify that both pass.
+- [x] 2.3 Run the architecture tests and the full precheck on the lane. Verify that both pass.

@@ -12,6 +12,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- The paradigm report names, as `decision-record-form`, a number without a record file whose index
+  row says that its record returns with the engine that reads its status. Every release since
+  0.2.0-beta.16 is such an engine, but none reported the row. No verdict changes.
+- The seven decision records that were removed on 2026-08-15 are back in `docs/decisions/`: DR-0001
+  to DR-0005, DR-0007 and DR-0008. Each is marked as no longer in force; no ruling changes.
+
 ### Fixed
 
 - An executed proof consults proof admission for its exact HEAD before running any gate: a

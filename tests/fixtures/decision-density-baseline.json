@@ -92,7 +92,7 @@
   "src/ethos/adapters/openspec/governance.py::_openspec_governance_report": 34,
   "src/ethos/adapters/openspec/governance.py::artifact_output_paths": 17,
   "src/ethos/adapters/openspec/lifecycle/archive_binding.py::archive_material_scope": 18,
-  "src/ethos/adapters/openspec/lifecycle/archive_provenance.py::_repair_edges": 31,
+  "src/ethos/adapters/openspec/lifecycle/archive_provenance.py::_repair_edges": 26,
   "src/ethos/adapters/openspec/lifecycle/archive_provenance.py::resolve_archive_head": 36,
   "src/ethos/adapters/openspec/lifecycle/archive_transition.py::_attested_archive": 20,
   "src/ethos/adapters/openspec/lifecycle/bootstrap.py::_active_bootstrap_artifacts": 20,

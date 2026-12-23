@@ -11,9 +11,10 @@ from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.commit.history import restore_backup
 from ethos.adapters.repo.git import git_common_dir
-from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import run_git
+from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import require
+from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -41,11 +42,23 @@ def keep_originals(root: Path, identity: str, backup: Path, olds: Mapping[str, s
     return kept
 
 
+def return_originals(root: Path, identity: str, olds: Mapping[str, str]) -> None:
+    """Copy every old value and all that it reaches back into the repository; no ref is made."""
+    wanted = tuple(dict.fromkeys(olds.values()))
+    kept = side_repository(root, identity).as_posix()
+    options = ("--no-tags", "--no-write-fetch-head", "--no-auto-maintenance")
+    run_git(root, "fetch", *options, kept, *wanted, timeout=seconds("git_history"))
+
+
 def require_originals(root: Path, identity: str, olds: Mapping[str, str]) -> None:
     """Refuse a side repository that borrows objects, or that lost one of the old values."""
     kept = side_repository(root, identity)
     require(not (kept / "objects/info/alternates").exists(), "rebuild_originals_borrowed")
-    require(
-        kept.is_dir() and all(ref_head(kept, ref) == oid for ref, oid in olds.items()),
-        "rebuild_originals_missing",
+    listed = (
+        run_git(kept, "for-each-ref", "--format=%(refname) %(objectname)", check=False).stdout
+        if kept.is_dir()
+        else ""
     )
+    held = dict(line.split(" ") for line in listed.splitlines())
+    if any(held.get(ref) != oid for ref, oid in olds.items()):
+        refuse("rebuild_originals_missing", verdict="unknown")

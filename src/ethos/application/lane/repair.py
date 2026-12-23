@@ -9,6 +9,8 @@ import shlex
 from pathlib import Path
 from typing import cast
 
+from ethos.adapters.mutation.accepted.rebuild import rebuild_history
+from ethos.adapters.mutation.accepted.rebuild import undo_rebuild
 from ethos.adapters.mutation.accepted.restore import restore_accepted
 from ethos.adapters.mutation.accepted.signature import repair_signature
 from ethos.adapters.mutation.paradigm_repair import repair_paradigm
@@ -198,6 +200,31 @@ def judge_lane_rebuild(root: Path, request: RepairSignatureRequest) -> EthosResu
     key = standard_input() if request.key_stdin else ""
     report = rebuild_readiness(root, record=record, key=key)
     return lane_result("lane repair-signature", report, fields=("head", "counts", "retained"))
+
+
+def apply_lane_rebuild(root: Path, request: RepairSignatureRequest) -> EthosResult:
+    """Apply the rebuild that its record authorizes, or continue the one that it recorded."""
+    report = rebuild_history(
+        root,
+        record=str(request.rebuild or ""),
+        key=standard_input() if request.key_stdin else "",
+        expect_head=request.expect_head or "",
+        backup=request.backup.absolute() if request.backup else None,
+        authorized=request.authorize,
+    )
+    return lane_result("lane repair-signature", report, fields=("head", "previous_head"))
+
+
+def undo_lane_rebuild(root: Path, request: RepairSignatureRequest) -> EthosResult:
+    """Preview or apply the inverse of the rebuild that the record names; it needs no key."""
+    report = undo_rebuild(
+        root,
+        record=str(request.rebuild or ""),
+        expect_head=request.expect_head or "",
+        apply=request.apply,
+        authorized=request.authorize,
+    )
+    return lane_result("lane repair-signature", report, fields=("head", "previous_head"))
 
 
 def redact_lane_peers(root: Path, request: RedactRequest) -> EthosResult:

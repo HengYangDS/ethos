@@ -55,7 +55,7 @@ def write_rewrite(
             names[oid], named[oid] = writer.add(kind, data), text_sha256(text)
         else:
             closed = b"" if kind == "commit" or data.endswith(b"\n") else b"\n"
-            payload = _header(raw[oid], names) + b"\n\n" + data + closed
+            payload = renamed_header(raw[oid], names) + b"\n\n" + data + closed
             names[oid] = named[oid] = signed_once(root, payload, signed, kind=kind)
     writer.flush()
     return names
@@ -76,7 +76,7 @@ def _kind(history: History, oid: str) -> ObjectType:
     return "commit" if history.headers[oid].startswith("tree ") else "tag"
 
 
-def _header(raw: bytes, names: Mapping[str, str]) -> bytes:
+def renamed_header(raw: bytes, names: Mapping[str, str]) -> bytes:
     """Return a commit's or tag's header without its signature, each link renamed."""
     header = unsigned_commit_payload(raw).partition(b"\n\n")[0]
     fields = (line.partition(b" ") for line in header.split(b"\n"))

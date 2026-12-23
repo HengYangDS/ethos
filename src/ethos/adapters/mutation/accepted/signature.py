@@ -13,6 +13,7 @@ from filelock import Timeout
 
 from ethos.adapters.actor import process_actor
 from ethos.adapters.process import ProcessExecutionError
+from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestation_once
 from ethos.adapters.repo.attestation_set import record_attestations
@@ -39,14 +40,17 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 
-def _record(predicate: str, coordinates: dict[str, object], **result: object) -> Attestation:
+def repair_record(
+    predicate: str, coordinates: dict[str, object], *, subject: str = "", **result: object
+) -> Attestation:
+    """Issue one attempt or result over its coordinates; a rebuild names its own subject."""
     now = datetime.now(UTC)
     return Attestation.issue(
         {
             "schema_version": 2,
             "predicate": predicate,
             "verifier": str(coordinates["actor"]),
-            "subject": f"signature-repair:{canonical_json_digest(coordinates)}",
+            "subject": subject or f"signature-repair:{canonical_json_digest(coordinates)}",
             "issued_at": now,
             "valid_from": now,
             "valid_until": None,
@@ -69,7 +73,7 @@ def _records(root: Path, old: str, actor: str) -> tuple[Attestation | None, Atte
     _, values = read_attestation_set(root)
     selected = []
     for item in values:
-        if item.predicate not in {ATTEMPT, RESULT}:
+        if item.predicate not in {ATTEMPT, RESULT} or item.subject.startswith(REBUILD_KEY):
             continue
         coordinates = signature_record_coordinates(item)
         if coordinates["old"] != old:
@@ -103,7 +107,7 @@ def _apply(
     try:
         if result is None:
             if attempt is None:
-                record_attestation_once(root, _record(ATTEMPT, coordinates))
+                record_attestation_once(root, repair_record(ATTEMPT, coordinates))
                 validate_signature_coordinates(root, coordinates, actor)
             history = cast("Mapping[str, object]", coordinates["history"])
             prepared = prepare_history_repair(
@@ -115,7 +119,7 @@ def _apply(
             replacement = str(prepared["replacement"])
             validate_signature_coordinates(root, coordinates, actor, replacement)
             plan = signature_plan(root, coordinates, replacement)
-            result = _record(
+            result = repair_record(
                 RESULT,
                 coordinates,
                 replacement=replacement,

@@ -1,17 +1,27 @@
-"""Resolve completed repairs for every later reader, from their records and native objects."""
+"""Resolve completed repairs and rebuilds for every later reader, from their records and objects.
+
+Both answer with one relation: the pairs of rewritten objects and, for each ref, the value that it
+had. A rebuild gives every ref its own value and reaches tags off the accepted line, so an object is
+found by its pair. A rebuild that was rolled back is no relation.
+"""
 
 import hashlib
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from typing import cast
 
+from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.commit.history import validate_history_repair
+from ethos.adapters.repo.commit.rebuild.verification import UNDONE
+from ethos.adapters.repo.commit.rebuild.verification import recorded_rebuild
+from ethos.adapters.repo.commit.rebuild.verification import verified_rebuild
 from ethos.adapters.repo.commit.signature import RESULT
 from ethos.adapters.repo.commit.signature import signature_record_coordinates
 from ethos.adapters.repo.git import ancestry
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import is_ancestor
+from ethos.adapters.repo.git_effect_attestation import compensated
 from ethos.adapters.repo.git_effect_attestation import plan_from_attestation
 from ethos.adapters.repo.git_effect_attestation import validate_git_effect_attestation
 from ethos.adapters.repo.git_object import commit_payload
@@ -26,6 +36,7 @@ from ethos.contracts.value import mutable_json
 from ethos.repository.policy.commit import commit_policy_from_text
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
     from ethos.contracts.semantic import Attestation
@@ -43,7 +54,7 @@ def completed_signature_repair(
         if item.predicate == RESULT and item.payload.body.get("replacement") == new
     ]
     if not results:
-        return None
+        return _rebuilt_relation(root, new, attestations)
     require(len(results) == 1, "signature_repair_evidence_ambiguous")
     result = results[0]
     coordinates = signature_record_coordinates(result)
@@ -93,6 +104,52 @@ def completed_signature_repair(
     }
 
 
+def rewritten_tip(record: Attestation) -> str:
+    """Return the accepted head that a repair's or a rebuild's result put in place, if any."""
+    if record.predicate != RESULT or record.subject.endswith(UNDONE):
+        return ""
+    if record.subject.startswith(REBUILD_KEY):
+        rebuilt = recorded_rebuild(record)
+        return rebuilt.refs[str(rebuilt.coordinates["accepted_ref"])][1]
+    return str(record.payload.body.get("replacement") or "")
+
+
+def _applied_rebuilds(
+    root: Path, attestations: tuple[Attestation, ...]
+) -> Iterator[tuple[Attestation, Attestation]]:
+    """Yield each rebuild's result with its applied effect, unless a later effect reversed it."""
+    for result in attestations:
+        if not rewritten_tip(result) or not result.subject.startswith(REBUILD_KEY):
+            continue
+        applied = [
+            item
+            for item in attestations
+            if item.predicate == "effect:git-ref-update" and item.plan_digest == result.plan_digest
+        ]
+        if len(applied) == 1 and not compensated(root, applied[0], attestations):
+            yield result, applied[0]
+
+
+def _rebuilt_relation(
+    root: Path, new: str, attestations: tuple[Attestation, ...]
+) -> dict[str, object] | None:
+    """Return the relation of the applied rebuild that made this commit or tag."""
+    for result, applied in _applied_rebuilds(root, attestations):
+        pairs = recorded_rebuild(result).pairs
+        old = next((original for original, image in pairs.items() if image == new), "")
+        if old:
+            rebuilt = verified_rebuild(root, result)
+            return {
+                "old": old,
+                "new": new,
+                "mapping": rebuilt.pairs,
+                "refs": {ref: old for ref in rebuilt.refs if ref.startswith("refs/heads/")},
+                "attestation_id": applied.id,
+                "plan_digest": result.plan_digest,
+            }
+    return None
+
+
 def _validate_historical_source(root: Path, coordinates: Mapping[str, object]) -> None:
     """Re-derive immutable source obligations; historical records do not choose policy."""
     old = str(coordinates["old"])
@@ -130,7 +187,7 @@ def repaired_object_provenance(
     for item in attestations:
         if item.predicate != RESULT:
             continue
-        if ref is not None:
+        if ref is not None and not item.subject.startswith(REBUILD_KEY):
             coordinates = item.payload.body.get("coordinates")
             refs = coordinates.get("refs") if isinstance(coordinates, Mapping) else None
             if not isinstance(refs, Mapping) or ref not in refs:
@@ -162,8 +219,8 @@ def _repaired_object_path(
     require(head not in active, "signature_repair_evidence_ambiguous")
     matches = []
     for record in records:
-        replacement = record.payload.body.get("replacement")
-        if not isinstance(replacement, str) or not is_ancestor(root, replacement, head):
+        replacement = rewritten_tip(record)
+        if not replacement or not is_ancestor(root, replacement, head):
             continue
         if replacement not in validated:
             validated[replacement] = completed_signature_repair(
@@ -267,7 +324,9 @@ def superseded_history_gaps(
         mapping = completed.get("mapping") if completed is not None else None
         if isinstance(mapping, Mapping):
             superseded.update(commit for commit in mapping if isinstance(commit, str))
+    reachable = set(introduced)
+    for result, _applied in _applied_rebuilds(root, attestations):
+        superseded |= reachable & set(recorded_rebuild(result).pairs)
     if not superseded:
         return []
-    reachable = set(introduced)
     return sorted(f"commit_range_superseded_history:{commit}" for commit in superseded & reachable)

@@ -81,8 +81,20 @@ rebuild look applied.
 
 The check of the backup already restores the bundle into a temporary directory. The apply keeps
 that restore as the owner-only side repository. A reader attaches it to one read-only Git process,
-and one process verifies once. The verdict cache is keyed by the result record, the trust anchor
-and the runtime, since the result record binds the rest.
+and one process verifies once. A verdict is kept for
+the same result record, trust anchor and version of the rules, since the record binds the rest.
+
+### D7. Existing tools were compared, and none keeps what a rebuild must keep
+
+- `git filter-repo` 2.47.0 removes every signature and every extended header, and re-encodes
+  messages. It renames quoted commit IDs in messages only, neither in files nor for tag objects.
+- `git fast-import` in Git 2.98 can sign a commit whose signature became invalid. It signs no commit
+  that had none, drops the headers that it does not know, and takes a tree as changes to a parent.
+- The history repair of this repository rewrites commits, no files or tags. The rebuild reuses its
+  signing, recovery and restore.
+
+The rewrite therefore plans with `graphlib`, writes blobs and trees with `git hash-object` in
+batches, and signs with the repair's own signer.
 
 ## Risks / Trade-offs
 

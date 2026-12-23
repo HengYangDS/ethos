@@ -48,34 +48,43 @@ def _prove(root: Path, *plane: str) -> dict:
 
 
 def test_each_exact_source_run_is_recorded_and_compared_by_the_next(repository: Path) -> None:
-    """Three planes share one record; a planted block is a note of a proof that stands."""
-    runs = [_prove(repository, *plane) for plane in (("--readiness",), ("--host",), ())]
+    """The planes share one record; a planted block is a note of a proof that stands."""
+    runs = [_prove(repository, *plane) for plane in (("--readiness",), ("--host",))]
     store = local_state_root(repository)
     recorded = {path.name: path for path in (store / "gate-results").iterdir()}
-    record = recorded[runs[2]["data"]["gate_inputs"]["record"]]
+    record = recorded[runs[1]["data"]["gate_inputs"]["record"]]
     rows = json.loads(record.read_text(encoding="utf-8"))["results"]
     planted = [row | {"verdict": "block"} for row in rows]
     input_key.record_results(
         store, {"schema": 1, "head": "h", "tree": "f" * 40, "results": planted}
     )
     runs.append(_prove(repository))
-    artifact = (store / runs[3]["data"]["artifact_reference"]["path"]).read_text(encoding="utf-8")
+    artifact = (store / runs[2]["data"]["artifact_reference"]["path"]).read_text(encoding="utf-8")
 
     assert [run["data"]["gate_inputs"]["compared"] for run in runs] == [
-        {state: len(rows)} for state in ("none", "agree", "agree", "mismatch")
+        {state: len(rows)} for state in ("none", "agree", "mismatch")
     ]
-    assert set(recorded) == {run["data"]["gate_inputs"]["record"] for run in runs[:3]}
+    assert set(recorded) | {runs[2]["data"]["gate_inputs"]["record"]} == {
+        run["data"]["gate_inputs"]["record"] for run in runs
+    }
     assert {(row["statement"], *row["opened"]) for row in rows} == {("declared",), ("tree",)}
-    assert [(run["verdict"], run["required_gaps"]) for run in runs] == [("pass", [])] * 4
-    assert [len(run["diagnostics"]) for run in runs] == [0, 0, 0, len(rows)]
-    assert {(note["severity"], note["code"]) for note in runs[3]["diagnostics"]} == {
+    assert [(run["verdict"], run["required_gaps"]) for run in runs] == [("pass", [])] * 3
+    assert [len(run["diagnostics"]) for run in runs] == [0, 0, len(rows)]
+    assert {(note["severity"], note["code"]) for note in runs[2]["diagnostics"]} == {
         ("note", "gate_input_mismatch")
     }
-    assert "f" * 40 in runs[3]["diagnostics"][0]["message"]
+    assert "f" * 40 in runs[2]["diagnostics"][0]["message"]
     assert all(run["data"]["attestation"] for run in runs[2:])
     assert rows[0]["key"] not in artifact
     assert '"executable"' not in artifact
     assert "gate_input_mismatch" not in artifact
+
+    reused = _prove(repository)
+
+    assert (reused["verdict"], reused["state"]) == ("pass", "proven")
+    assert reused["data"]["reused_attestation"] == runs[2]["data"]["attestation"]["id"]
+    assert "gate_inputs" not in reused["data"]
+    assert reused["diagnostics"] == []
 
 
 def test_a_store_that_refuses_the_record_changes_no_proof(repository: Path) -> None:

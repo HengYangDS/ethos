@@ -45,6 +45,18 @@ The receipt fixes that selection; `--receipt` cannot take another `--peer` choic
 Results distinguish declared, selected and unselected peers without silently skipping
 unavailable peers or claiming delivery to unselected peers.
 
+The hidden group `ethos forge` answers for one declared peer at a time. `ethos forge target --peer
+<id>` returns its provider, web URL, repository path, API base and URL-encoded project, by the same
+resolution that review observation uses: a peer that only an SSH remote reaches stays unresolved
+until its local `remote.<name>.forgeRepository` key is set. `ethos forge job show --peer <id> --job
+<n>` reads one GitLab job through `glab`: its raw status word, what that word means, its commit and
+its pipeline. `ethos forge job retry` with `--expect-head <commit>` reports whether that job may be
+retried, and with `--apply --authorize` it posts the retry. It refuses a job of another commit, then
+a job that this repository already asked to retry, then one whose status word is not `failed` or
+`canceled`. The request is recorded as an Attestation before it is posted and its outcome after, so
+one job id is posted at most once; an answer that was lost is `unknown` and names a read of the
+pipeline. On a GitHub peer both job commands refuse with `forge_job_action_unsupported:github`.
+
 `ethos publish --observe-hosted` reads the runs of the worktree's head from every peer that declares
 `ci_cd`, through that provider's signed-in CLI (`gh` or `glab`), and lists each run with its
 conclusion under `data.hosted_observation`. A run's own conclusion decides it. A run that passed is

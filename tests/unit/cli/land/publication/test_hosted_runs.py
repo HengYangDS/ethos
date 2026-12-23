@@ -47,6 +47,12 @@ def job_row(provider: str, state: str) -> dict[str, object]:
     return row(provider, "failed", name="links", **mark)
 
 
+def annotations_read(job: dict[str, object]) -> tuple[str, ...]:
+    """Return the one command that reads a GitHub job's annotations."""
+    path = f"repos/team/repo/check-runs/{job['databaseId']}/annotations"
+    return ("gh", "api", "--hostname", "hub.test", path)
+
+
 def recorded_forge(
     monkeypatch: pytest.MonkeyPatch, answers: dict[str, object]
 ) -> list[tuple[str, ...]]:
@@ -64,8 +70,7 @@ def recorded_forge(
         # These preconditions establish that the recorded answer meets a bounded, promptless query.
         assert (kwargs["stdin"], kwargs["timeout"]) == ("", 60)
         assert kwargs["env"]["GH_PROMPT_DISABLED"] == kwargs["env"]["GLAB_NO_PROMPT"] == "1"
-        web = URLS[_TOOLS[command[0]]].removeprefix("https://")
-        assert web in "/".join(command).replace("/repos/", "/")
+        assert command[1] == "api" or URLS[_TOOLS[command[0]]] in command
         commands.append(command)
         answer = answers[_TOOLS[command[0]]]
         if isinstance(answer, Exception):
@@ -73,10 +78,10 @@ def recorded_forge(
         if isinstance(answer, subprocess.CompletedProcess):
             return answer
         runs, jobs = answer
-        if "api" in command:
-            asked = int(command[-1].split("/")[-2])
-            noted = next(job["annotations"] for job in jobs if job["databaseId"] == asked)
-            return subprocess.CompletedProcess(command, noted is None, json.dumps(noted), "")
+        if command[1] == "api":
+            noted = {annotations_read(job): job["annotations"] for job in jobs if "steps" in job}
+            rows = noted[command]
+            return subprocess.CompletedProcess(command, rows is None, json.dumps(rows), "")
         body = runs if "list" in command else {"jobs": jobs}
         return subprocess.CompletedProcess(command, 0, json.dumps(body), "")
 

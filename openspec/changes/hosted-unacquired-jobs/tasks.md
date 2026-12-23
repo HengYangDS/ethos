@@ -2,10 +2,10 @@
 
 ## 1. The state of a job that no runner took
 
-- [ ] 1.1 Read a cancelled job's annotation and tell an unacquired job, run and peer apart. Done
+- [x] 1.1 Read a cancelled job's annotation and tell an unacquired job, run and peer apart. Done
       when tests of the reader and of the command fail without it, and a cancelled job without the
       annotation still fails its run.
-- [ ] 1.2 Register `hosted_run_unacquired` with its meaning and repair, and name the state in
+- [x] 1.2 Register `hosted_run_unacquired` with its meaning and repair, and name the state in
       `docs/reference/command-plane.md` and under `[Unreleased]` in `CHANGELOG.md`. Done when the
       refused caller reads the rerun as the next action.
 

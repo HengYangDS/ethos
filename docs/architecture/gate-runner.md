@@ -143,8 +143,8 @@ files its wheel is built from are paths of every statement instead. No value of 
 variable enters a key.
 
 No gate is skipped for an earlier gate result. An admitted proof of the exact HEAD can answer an
-executed run before its gates, or a full proof after its readiness gates while it waits for its
-slot; such a run ends without a record. Otherwise every gate runs, and its decided verdict, pass or
+executed run before its gates, or a full proof once it holds the proof slot, after its readiness
+gates; such a run ends without a record. Otherwise every gate runs, and its decided verdict, pass or
 block, is compared with the earlier decided results of the same key. The run is then written as one content-addressed
 file under `gate-results/` in the Git-common store, with its head, its tree, its named inputs
 and a digest of the names of the launch environment. The command's result names the record and

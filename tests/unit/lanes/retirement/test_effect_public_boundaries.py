@@ -13,6 +13,7 @@ import ethos.adapters.mutation.lane_retirement.effects as effects
 import ethos.adapters.mutation.lane_retirement.linked_effect as linked_effect
 import ethos.adapters.mutation.lane_retirement.operation as operation
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
+from ethos.adapters.mutation.proof import persist_proof_attestation
 from ethos.adapters.repo.git_effects import admit_git_effect
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import observe_lease
@@ -26,6 +27,7 @@ from tests.support.governed_repository import write_test_profile
 from tests.support.lane_scenarios import superseded_work_lane
 from tests.support.lifecycle_cases import assert_public_decision
 from tests.support.lifecycle_cases import strict_lease
+from tests.support.proof import issue_conformant_proof
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
 from tests.support.semantic import commitment_fixture
 
@@ -401,6 +403,27 @@ def test_superseded_retirement_partial_recovery_rejects_stale_exact_bindings(
     assert gap in gaps
     assert git(repo, "rev-parse", BRANCH) == head
     assert observe_lease(database, BRANCH).state == "valid"
+
+
+def test_a_superseded_retirement_under_contradictory_proofs_asks_for_a_new_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The accepted HEAD's proofs disagree: the result says so, and what settles it."""
+    monkeypatch.setenv("ETHOS_ACTOR", ACTOR)
+    repo, _lane_root, head, accepted, _database = superseded_work_lane(tmp_path, holder_ref=ACTOR)
+    persist_proof_attestation(
+        repo,
+        issue_conformant_proof(
+            repo, accepted, issuer="agent:test:case:second", issued_at=datetime.now(UTC)
+        ),
+    )
+
+    report = retire_linked_work_lane(
+        root=repo, mode="superseded", request=_retirement_request(head, accepted)
+    )
+
+    assert report["required_gaps"] == ["contradiction"]
+    assert "new commit" in str(report["next_action"])
 
 
 def test_a_superseded_proof_without_a_commitment_is_refused(

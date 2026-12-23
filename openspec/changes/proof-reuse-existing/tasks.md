@@ -11,6 +11,8 @@
 - [x] 1.3 Add `tests/unit/application/test_proof_reuse.py` on real repositories and real admission:
       dirty sources, a retired lane and its retirement, a new Lease holder, a contradiction,
       narrower requests, another binding and a proof recorded meanwhile; the proof, admission and publication tests pass.
+- [x] 1.4 Have superseded retirement refuse with every reason that admission gives, on the accepted
+      root and under a successor lane, and name a new commit for `contradiction`; tests cover both.
 
 ## 2. Records
 

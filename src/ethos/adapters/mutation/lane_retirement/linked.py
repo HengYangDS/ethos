@@ -23,6 +23,7 @@ from ethos.adapters.mutation.lane_retirement.linked_admission import superseded_
 from ethos.adapters.mutation.lane_retirement.linked_effect import compile_retirement_operation
 from ethos.adapters.mutation.lane_retirement.operation import apply_operation
 from ethos.adapters.mutation.lane_retirement.operation import persist_operation
+from ethos.adapters.mutation.remediation.guidance import remediation_for_gaps
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.status.workspace import workspace_status
@@ -424,7 +425,9 @@ def _foreign_actor_step(
 
 
 def _missing_actor_or_status(repo: Path, gaps: tuple[str, ...]) -> str:
-    """Return the step of a refusal with no step of its own: the actor it lacks, else the status."""
+    """Return a refusal's step: the actor it lacks, what settles its proofs, else the status."""
     if any(gap.startswith("invocation_actor_missing:") for gap in gaps):
         return ACTOR_STEP
+    if "contradiction" in gaps:
+        return str(remediation_for_gaps(["contradiction"])[0]["next_action"])
     return f"ethos lane status --root {shlex.quote(repo.as_posix())} --json"

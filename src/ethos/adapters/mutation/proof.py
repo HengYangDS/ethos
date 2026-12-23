@@ -413,14 +413,6 @@ def proof_plan(
     )
 
 
-def proof_attestation(root: Path, head: str) -> Attestation | None:
-    """Return one resolved generic proof Attestation for one exact HEAD."""
-    attestation, gaps = ethos.adapters.mutation.proof_admission.proof_attestation(
-        root, head, store=local_state_root(root)
-    )
-    return attestation if not gaps else None
-
-
 def proof_for_repository_transition(
     root: Path,
     head: str,

@@ -14,6 +14,8 @@ from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.runtime.authority import committed_build_identity
 from ethos.adapters.repo.runtime.authority import invoking_build_identity
 from ethos.adapters.repo.runtime.selection import require_selected_runtime
+from ethos.contracts.codes.gaps import gap_code
+from ethos.contracts.codes.gaps import repair_for
 from ethos.result import EthosResult
 from ethos.result import apply_payload_budget
 
@@ -35,6 +37,17 @@ def with_runtime(result: EthosResult) -> EthosResult:
             "source_commit": identity.source_commit,
         }
     return result.replace(summary={**result.summary, "runtime": runtime})
+
+
+def with_repairs(result: EthosResult) -> EthosResult:
+    """Add the registered repair of each listed code, so a refusal also says what to do."""
+    repairs = dict.fromkeys((gap_code(gap), repair_for(gap)) for gap in result.required_gaps)
+    notes = tuple(
+        {"severity": "note", "kind": "repair", "code": code, "message": repair}
+        for code, repair in repairs
+        if repair and repair != result.next_action
+    )
+    return result.replace(diagnostics=(*result.diagnostics, *notes)) if notes else result
 
 
 def bounded_result(result: EthosResult, *, anchor: Path | None) -> EthosResult:

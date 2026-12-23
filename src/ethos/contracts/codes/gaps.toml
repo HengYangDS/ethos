@@ -904,7 +904,7 @@ observer_wheel_source_invalid = { owner = "adapters.repo" }
 observer_wheel_unavailable = { owner = "adapters.repo" }
 open = { owner = "adapters.mutation" }
 openspec_acceptance_missing = { owner = "adapters.openspec", detail = "the value that follows the colon" }
-openspec_active_change_ambiguous = { owner = "adapters.openspec", detail = "the value that follows the colon" }
+openspec_active_change_ambiguous = { owner = "adapters.openspec", detail = "the value that follows the colon", repair = "set ETHOS_CHANGE to the Change that this work belongs to, then repeat the command" }
 openspec_active_change_identifier_invalid = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_active_change_identifier_is_archive_directory = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_active_change_missing = { owner = "ethos" }
@@ -1033,7 +1033,7 @@ predecessor_runtime_unavailable = { owner = "adapters.mutation" }
 prewrite_index_head_changed_during_admission = { owner = "adapters.admission" }
 prewrite_index_index_changed_during_admission = { owner = "adapters.admission" }
 prewrite_index_locked = { owner = "adapters.admission" }
-prewrite_index_prestate_unavailable = { owner = "adapters.admission" }
+prewrite_index_prestate_unavailable = { owner = "adapters.admission", repair = "while the index holds a conflict, ask with --target worktree for the same paths, then stage them" }
 prewrite_index_split_index_unavailable = { owner = "adapters.admission" }
 prewrite_patch_binary_unsupported = { owner = "adapters.repo" }
 prewrite_patch_invalid = { owner = "adapters.repo" }
@@ -1048,7 +1048,7 @@ product_model_changed = { owner = "adapters.projections" }
 product_model_size_exceeded = { owner = "adapters.projections" }
 product_model_unsafe = { owner = "adapters.projections" }
 product_node_module_undeclared = { owner = "adapters.repo" }
-product_reference_not_admitted_at_baseline = { owner = "repository.policy", detail = "the value that follows the colon" }
+product_reference_not_admitted_at_baseline = { owner = "repository.policy", detail = "the value that follows the colon", repair = "correct the reference, or declare its owner; a command that the repository builds itself goes under [runtime] executables in system/surfaces.toml" }
 product_resource_integrity_invalid = { owner = "repository.release", detail = "the value that follows the colon" }
 product_resource_path_invalid = { owner = "repository.release" }
 product_version_invalid = { owner = "repository.release", detail = "the value that follows the colon" }

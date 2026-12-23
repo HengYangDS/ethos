@@ -585,16 +585,26 @@ def _marked_lines(sighting: Sighting, feed: Feed) -> list[str | None]:
     lines = [None if row.rstrip("\r\n") in declared else row for row in rows]
     if sighting.closing and sighting.closing in feed.paragraphs:
         size = len(sighting.closing.splitlines())
-        # Whole lines are compared: a kept trailer may cite the paragraph's text inside its own.
-        starts = (
-            at
-            for at in range(len(rows) - size, -1, -1)
-            if "".join(rows[at : at + size]).rstrip("\n") == sighting.closing
-        )
-        at = next(starts, None)
+        at = _closing_row(rows, size, sighting)
         if at is not None:
             lines[at : at + size] = [None]
     return lines
+
+
+def _closing_row(rows: list[str], size: int, sighting: Sighting) -> int | None:
+    """Return the row where the closing paragraph starts: the last match above the trailers.
+
+    Its text may also stand below it as a kept trailer. Whole lines are compared, since a kept
+    trailer may cite that text inside its own.
+    """
+    end = len(rows)
+    for blank in (True, False) if sighting.trailers else ():
+        while end and blank != bool(rows[end - 1].strip()):
+            end -= 1
+    for at in range(end - size, -1, -1):
+        if "".join(rows[at : at + size]).rstrip("\n") == sighting.closing:
+            return at
+    return None
 
 
 def _drop_blank_end(lines: list[str]) -> None:

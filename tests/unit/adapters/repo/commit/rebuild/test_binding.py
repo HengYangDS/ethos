@@ -128,19 +128,22 @@ def test_an_entry_that_does_not_bind_refuses_by_its_gap(
     assert list(refused.value.outcome.gaps) == gaps
 
 
-@pytest.mark.parametrize("case", ["unsigned", "scope", "refs", "marker", "glued", "public"])
+@pytest.mark.parametrize(
+    "case", ["unsigned", "scope", "refs", "marker", "before", "after", "public"]
+)
 def test_the_binding_refuses_what_its_originals_and_scope_cannot_carry(
     tmp_path: Path, case: str
 ) -> None:
     """What the originals and the scope cannot carry refuses, naming no value.
 
     An unsigned original named in clear, a base outside the Change, another ref set, a marker
-    of no entry or a declared one inside a longer run of labels in an original, and an
-    unresolvable public peer each name their gap.
+    of no entry or a declared one inside a longer name in an original, and an unresolvable
+    public peer each name their gap.
     """
     extra = {
         "marker": f"{_DECLARED} and {marker(KEY, 'host', 'other.example')}\n",
-        "glued": f"{_DECLARED} and ff{_DECLARED}\n",
+        "before": f"{_DECLARED} and ff{_DECLARED}\n",
+        "after": f"{_DECLARED} and {_DECLARED}x\n",
     }.get(case, "")
     repo, base = peer_history(tmp_path, signed=case != "unsigned", extra=extra)
     first = git(repo, "rev-list", "--max-parents=0", "HEAD")
@@ -157,7 +160,8 @@ def test_the_binding_refuses_what_its_originals_and_scope_cannot_carry(
         "scope": "rebuild_base_outside_change",
         "refs": "rebuild_ref_set_mismatch",
         "marker": "rebuild_original_marker",
-        "glued": "rebuild_original_marker",
+        "before": "rebuild_original_marker",
+        "after": "rebuild_original_marker",
         "public": "rebuild_public_peer_unresolved",
     }[case]
     assert expected in refused.value.outcome.gaps

@@ -10,6 +10,7 @@ is a fixed gap that names a ref, a field or an index, never a value, and nothing
 Readiness reads the whole binding, gaps included; an apply needs a binding without gaps.
 """
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Literal
@@ -57,8 +58,8 @@ if TYPE_CHECKING:
 
 _PUBLIC = "public_distribution"
 _REWRITTEN = frozenset({"rebuild", "retag"})
-# The characters of a marker's labels: one right before a marker continues its first label.
-_LABEL = frozenset("0123456789abcdefABCDEF.")
+# A marker that neither continues a longer run of labels nor runs on into another name.
+_WHOLE = re.compile(rf"(?<![0-9A-Fa-f.]){MARKER.pattern}(?![0-9A-Za-z])")
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,17 +134,13 @@ def bind(
 def _marker_gaps(record: RebuildRecord, texts: list[str]) -> list[str]:
     """An original may hold the marker of a declared item only, as an earlier redaction wrote it.
 
-    A marker that continues a longer run of labels is not one that a redaction wrote.
+    A marker that is part of a longer name is not one that a redaction wrote.
     """
     transform = record.transform
     declared = {item.digest for item in (*transform.spans, *transform.hosts, *transform.paths)}
-    found = {
-        (text[match.start() - 1 : match.start()], match.group())
-        for text in texts
-        for match in MARKER.finditer(text)
-    }
-    whole = all(before not in _LABEL for before, _marker in found)
-    written = {"".join(item.split(".")[:2]) for _before, item in found}
+    marked = [(found, _WHOLE.findall(text)) for text in texts if (found := MARKER.findall(text))]
+    written = {"".join(item.split(".")[:2]) for found, _whole in marked for item in found}
+    whole = all(found == bounded for found, bounded in marked)
     return [] if whole and written <= declared else ["rebuild_original_marker"]
 
 

@@ -40,8 +40,8 @@ A marker is the 64 hex digits of an entry's digest, split in two. The check comp
 with the digests of the record's spans, hosts and paths, the kinds that a marker stands for. The
 rebuilt text would hold exactly this marker for that item, so the original already reads as the
 image does. Accepting every well-formed marker was rejected: one that no entry keys may come from
-another key or name an item that the record forgot. A marker with a hexadecimal digit or a dot right
-before it still refuses, since a redaction writes a marker whole and what stands there is unknown.
+another key or name an item that the record forgot. A marker inside a longer name still refuses,
+since a redaction writes a marker whole.
 
 ### D4. The record keeps version 1
 

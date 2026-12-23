@@ -43,6 +43,7 @@ from ethos.application.proof.host import host_probe_boundary
 from ethos.application.proof.host import readiness_observation
 from ethos.application.proof.report import compact_proof_context
 from ethos.application.proof.report import gap_remedy
+from ethos.application.proof.report import name_unrun_gates
 from ethos.application.proof.report import plan_next_action
 from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
@@ -382,7 +383,7 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
         audit_gaps = tuple(string_sequence(audit.get("required_gaps"))) or (
             "repository_audit_not_passed",
         )
-        return EthosResult(
+        refused = EthosResult(
             command="prove",
             verdict=(
                 resolution.verdict if unresolved else audit_verdict if audit_failed else "block"
@@ -404,10 +405,11 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
             ),
             user_decision_required=resolution.user_decision_required if unresolved else False,
         )
+        return name_unrun_gates(refused, options)
     changed_paths = resolution.scope.paths
     admitted = _admitted_plan(repo, resolution, options)
     if isinstance(admitted, EthosResult):
-        return admitted
+        return name_unrun_gates(admitted, options)
     plan, start = admitted
     # A full proof runs its readiness gates first, then waits for its repository's slot and host
     # capacity before its test and package gates.

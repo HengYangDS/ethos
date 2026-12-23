@@ -198,4 +198,7 @@ def test_a_work_lane_repairs_only_its_drifted_design(
     unrelated = prewrite_guard(root=work, paths=[work / "README.md"], editor_root=work)
 
     assert repaired["verdict"] == "pass", repaired["required_gaps"]
-    assert unrelated["required_gaps"] == ["openspec_material_path_uncovered:README.md"]
+    assert unrelated["required_gaps"] == [
+        "openspec_material_path_uncovered:README.md",
+        "openspec_template_heading_missing:drifted:design:Risks / Trade-offs",
+    ]

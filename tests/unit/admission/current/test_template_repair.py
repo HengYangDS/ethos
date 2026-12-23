@@ -42,11 +42,11 @@ def _template_drift_report(root: Path, *gaps: str) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
-    ("requested_path", "admitted", "heading_beside_it"),
+    ("requested_path", "admitted"),
     [
-        (DRIFTED_DESIGN, True, False),
-        ("openspec/changes/repair-change/proposal.md", False, True),
-        ("README.md", False, False),
+        (DRIFTED_DESIGN, True),
+        ("openspec/changes/repair-change/proposal.md", False),
+        ("README.md", False),
     ],
 )
 def test_current_resolution_admits_only_the_template_drifted_artifact_as_a_repair(
@@ -55,7 +55,6 @@ def test_current_resolution_admits_only_the_template_drifted_artifact_as_a_repai
     requested_path: str,
     *,
     admitted: bool,
-    heading_beside_it: bool,
 ) -> None:
     report = _template_drift_report(tmp_path)
     resolution = resolve_report(monkeypatch, report, root=tmp_path, paths=(requested_path,))
@@ -65,12 +64,11 @@ def test_current_resolution_admits_only_the_template_drifted_artifact_as_a_repai
         assert (resolution.verdict, resolution.required_gaps) == ("pass", ())
     else:
         assert resolution.verdict == "block"
-        expected = [f"openspec_material_path_uncovered:{requested_path}"]
-        if heading_beside_it:
-            expected.append(
-                "openspec_template_heading_missing:repair-change:design:Risks / Trade-offs"
-            )
-        assert list(resolution.required_gaps) == expected
+        # Wherever the path lies, the drift is what closes it.
+        assert resolution.required_gaps == (
+            f"openspec_material_path_uncovered:{requested_path}",
+            "openspec_template_heading_missing:repair-change:design:Risks / Trade-offs",
+        )
 
 
 def test_another_drifted_change_does_not_hold_the_selected_template_repair(
@@ -90,18 +88,3 @@ def test_a_non_template_gap_keeps_the_template_repair_closed(tmp_path: Path, mon
     assert resolution.verdict == "block"
     assert resolution.scope.material_scope.get("state") != "official_template_conformance_repair"
     assert "openspec_official_cli_missing" in resolution.required_gaps
-
-
-def test_an_uncovered_path_inside_the_change_names_the_missing_heading_beside_it(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """The writer sees the drifted heading and the uncovered path in one report."""
-    report = _template_drift_report(tmp_path)
-    resolution = resolve_report(
-        monkeypatch, report, root=tmp_path, paths=("openspec/changes/repair-change/tasks.md",)
-    )
-    assert resolution.verdict == "block"
-    assert resolution.required_gaps == (
-        "openspec_material_path_uncovered:openspec/changes/repair-change/tasks.md",
-        "openspec_template_heading_missing:repair-change:design:Risks / Trade-offs",
-    )

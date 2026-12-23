@@ -101,7 +101,8 @@ def observe_gate_execution(
         gaps.append("expected_head_mismatch")
     policy = None
     admission: dict[str, object] | None = None
-    not_run: list[str] = []
+    # Until the gates start, a refusal leaves every gate that the caller asked for unrun.
+    not_run = list(gate_ids)
     inputs = GateInputs({})
     failure_observation: dict[str, object] = {}
 
@@ -124,6 +125,7 @@ def observe_gate_execution(
                 execution_source_gaps({"tree": tree, "values": {"execution_source": source}})
             )
         if not gaps and policy is not None:
+            not_run = []
             admission, results = _admitted_gates(root, policy, LocalGateRunner(candidate=not exact))
             checks = [asdict(result) for result in results]
             consequences = policy.result_gaps(checks, source_tree=tree)
@@ -140,7 +142,7 @@ def observe_gate_execution(
     except ValueError as error:
         failure = outcome_of(error)
         failure_observation = dict(getattr(error, "observation", {}))
-        checks, not_run = _kept(error, checks)
+        checks, not_run = _kept(error, checks, not_run)
     finally:
         forget_opened(root)
     observed = Outcome.of("pass", *gaps).combine(gate_outcome(checks), after, failure)
@@ -172,16 +174,17 @@ class _AdmissionRefusedError(OutcomeError):
 
 
 def _kept(
-    error: ValueError, checks: list[dict[str, Any]]
+    error: ValueError, checks: list[dict[str, Any]], not_run: list[str]
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Return the checks a failure keeps and the gates it names as not run.
 
     A refused admission keeps the readiness results that ran before it and names every other gate.
-    Any other failure keeps the checks it had and names none: what it ran is not known.
+    Any other failure keeps the checks it had and, once the gates started, names none: what it ran
+    is not known.
     """
     if isinstance(error, _AdmissionRefusedError):
         return [asdict(result) for result in error.ran], list(error.not_run)
-    return checks, []
+    return checks, not_run
 
 
 def _admitted_gates(

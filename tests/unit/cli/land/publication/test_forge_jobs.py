@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from filelock import FileLock
+from filelock import Timeout
 
 import ethos.adapters.process as process
 import ethos.application.forge as forge
@@ -131,7 +132,7 @@ def test_a_retry_that_never_gets_the_lock_is_refused_and_not_posted(
     """The holder may be recording the same job, so nothing is asked of the forge."""
     asked = _forge(monkeypatch, read=_job())
     monkeypatch.setattr(forge, "seconds", lambda _name: 0)
-    with FileLock(repo / ".git/ethos/forge-retry.lock"):
+    with FileLock(repo / ".git/ethos/forge-retry.lock", preserve_lock_file=True):
         assert _retry(repo, *APPLY)["required_gaps"] == ["forge_job_retry_busy"]
     assert asked == ["read"]
 
@@ -203,9 +204,29 @@ def test_one_job_is_retried_once(repo: Path, monkeypatch: pytest.MonkeyPatch, st
     assert not (repo / ".git/ethos").exists()
     applied = _retry(repo, *APPLY)
     assert (applied["state"], applied["data"]["job"]["id"]) == ("retried", 8)
+    assert (repo / ".git/ethos/forge-retry.lock").exists()
     for options in ((), APPLY):
         assert _retry(repo, *options)["required_gaps"] == ["forge_job_retry_recorded"]
     assert asked == ["read", "read", "retry", "read", "read"]
+
+
+def test_an_outcome_that_cannot_be_recorded_is_unknown_and_not_posted_again(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The forge took the retry and the record's lock stayed taken: the next step is a read."""
+    asked = _forge(monkeypatch, read=_job(), retry=_job("pending", job=8))
+    record, busy = forge.record_attestations, Timeout("custody")
+
+    def busy_after_the_request(root, attestations):
+        if attestations[0].payload.body["state"] != "requested":
+            raise busy
+        return record(root, attestations)
+
+    monkeypatch.setattr(forge, "record_attestations", busy_after_the_request)
+    lost = _retry(repo, *APPLY)
+    assert (lost["verdict"], lost["state"]) == ("unknown", "outcome_unknown")
+    assert _retry(repo, *APPLY)["required_gaps"] == ["forge_job_retry_recorded"]
+    assert asked == ["read", "retry", "read"]
 
 
 @pytest.mark.parametrize("answer", [None, "<html>", subprocess.TimeoutExpired("glab", 60)])

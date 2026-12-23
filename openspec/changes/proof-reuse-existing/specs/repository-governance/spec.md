@@ -54,6 +54,6 @@ Proofs that admission reports as `contradiction` SHALL block the run, and it SHA
 #### Scenario: Admission refuses the proofs that retirement reads
 
 - **WHEN** a superseded lane retires from the accepted root or under a successor lane, and
-  admission refuses the proofs of that HEAD
+  admission refuses the proofs of that root's HEAD
 - **THEN** retirement blocks with every reason that admission gives
-- **AND** for `contradiction` its next action is a new commit
+- **AND** for `contradiction` its next action is a new commit at the head that absorbs the lane

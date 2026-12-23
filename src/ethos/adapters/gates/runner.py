@@ -454,17 +454,17 @@ def run_gate_graph(
                     running[future] = node.id
             if selected:
                 continue
-            if running:
-                # Asked before the wait: the gates that the last wait returned are recorded.
+            completed, _pending = wait(
+                running, return_when=FIRST_COMPLETED, timeout=_INTERRUPT_POLL_SECONDS
+            )
+            for future in completed:
+                node_id = running.pop(future)
+                results[node_id] = future.result()
+                completed_event(results[node_id])
+                graph.done(node_id)
+            if running and not completed:
+                # Asked only when no gate has just finished, so each one is reported first.
                 on_wait()
-                completed, _pending = wait(
-                    running, return_when=FIRST_COMPLETED, timeout=_INTERRUPT_POLL_SECONDS
-                )
-                for future in completed:
-                    node_id = running.pop(future)
-                    results[node_id] = future.result()
-                    completed_event(results[node_id])
-                    graph.done(node_id)
     return tuple(results[node.id] for node in nodes)
 
 

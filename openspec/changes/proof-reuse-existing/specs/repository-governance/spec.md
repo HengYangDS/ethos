@@ -50,3 +50,4 @@ Proofs that admission reports as `contradiction` SHALL block the run, and it SHA
 - **WHEN** a superseded lane retires from the accepted root, whose HEAD was proven in a lane that
   has since retired
 - **THEN** retirement accepts that proof as publication does
+- **AND** when admission refuses the HEAD's proofs, retirement names admission's own reason

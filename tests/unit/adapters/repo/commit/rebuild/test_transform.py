@@ -1,14 +1,11 @@
 """What a rebuild rewrites and in which order, planned over synthetic originals."""
 
-from dataclasses import replace
-
 import pytest
 
 from ethos.adapters.repo.commit.rebuild.originals import History
 from ethos.adapters.repo.commit.rebuild.transform import Rewrite
 from ethos.adapters.repo.commit.rebuild.transform import plan_rewrite
 from ethos.adapters.repo.commit.rebuild.transform import quote_counts
-from ethos.adapters.repo.commit.rebuild.transform import quoting
 from ethos.adapters.repo.commit.rebuild.transform import transformed
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import OutcomeError
@@ -35,7 +32,8 @@ def _history(*objects: tuple[str, str, str, str]) -> History:
         if kind == "tree":
             built.entries[oid] = tuple(("100644", name, _oid(name)) for name in links.split())
         else:
-            path = "" if kind != "blob" else RECORD if name == "record" else f"{name}.md"
+            path = "" if kind != "blob" else RECORD if name == "record" else name
+            path = f"{path}.md" if path and "." not in path else path
             built.sightings.append(Sighting(oid, oid, path, text))
         if kind in {"commit", "tag"}:
             built.headers[oid] = ""
@@ -144,28 +142,44 @@ def test_a_tree_that_quotes_its_own_past_settles_which_quote_is_the_accident() -
     assert [quote.target for quote in rewrite.quotes[_oid("notes")]] == [_oid("c1")]
 
 
-def test_a_number_is_no_quote_and_every_spelling_of_an_id_is_one() -> None:
-    """Decimal digits alone stay and are counted; case and a percent-encoded byte do not hide."""
-    number = _oid("twin")[:7]
-    upper, plain = _oid("c1")[:9].upper(), _oid("c1")[:9]
+def test_every_spelling_of_an_id_is_mapped_and_a_number_outside_prose_stays() -> None:
+    """Case, an encoded byte and decimal digits hide no ID in prose; elsewhere digits stay."""
+    decimal, plain = _oid("twin")[:7], _oid("c1")[:9]
+    files = {
+        "notes": f"built at `{decimal}`\n{plain.upper()} a%2F{plain} a%252f{plain}\n"
+        f"\\u002f{plain} \\x2F{plain}\n",
+        "sizes.toml": f'size = {decimal}\nat = "{plain}"\n',
+        "named.toml": f'at = "{decimal}"\n',
+    }
     history = _history(
         ("blob", "host", f"see {H1}\n", ""),
         ("tree", "t1", "", "host"),
         ("commit", "twin", "docs: one\n", "t1"),
         ("commit", "c1", "docs: two\n", "t1 twin"),
-        ("blob", "notes", f"size = {number}\n{upper} tree%2F{plain} tree%2f{plain}\n", ""),
-        ("tree", "t2", "", "host notes"),
+        *(("blob", name, text, "") for name, text in files.items()),
+        ("tree", "t2", "", "host notes sizes.toml named.toml"),
         ("commit", "c2", "docs: note\n", "t2 c1"),
     )
 
     rewrite = _plan(history, "c2")
 
-    assert number.isdigit()
-    assert rewrite.decimal == {_oid("notes")}
-    notes = next(item for item in history.sightings if item.oid == _oid("notes"))
-    made = rewrite.text(notes, {_oid("c1"): "abcdef0123" * 4})
-    assert made == f"size = {number}\nABCDEF012 tree%2Fabcdef012 tree%2fabcdef012\n"
-    assert quoting([replace(notes, text=made)], [_oid("c1"), _oid("twin")]) == set()
+    assert decimal.isdigit()
+    assert {(item.text, item.kept) for item in rewrite.decimals} == {
+        (_oid("notes"), False),
+        (_oid("sizes.toml"), True),
+        (_oid("named.toml"), True),
+    }
+    named = {_oid("c1"): "abcdef0123" * 4, _oid("twin"): "fedcba9876" * 4}
+    made = {
+        item.path: rewrite.text(item, named)
+        for item in history.sightings
+        if item.oid in rewrite.quotes
+    }
+    assert made["notes.md"] == (
+        "built at `fedcba9`\nABCDEF012 a%2Fabcdef012 a%252fabcdef012\n"
+        "\\u002fabcdef012 \\x2Fabcdef012\n"
+    )
+    assert made["sizes.toml"] == f'size = {decimal}\nat = "abcdef012"\n'
 
 
 def test_a_quote_that_a_retired_object_shares_is_ambiguous() -> None:

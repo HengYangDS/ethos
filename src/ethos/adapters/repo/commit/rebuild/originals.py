@@ -6,12 +6,11 @@ reach it, and a merge adds only what its own tree first holds. An annotated tag,
 it targets, adds its own message without its signature. Each message also carries the trailers
 that `git interpret-trailers --parse` finds in it and its closing paragraph, the last one before
 those trailers. A gitlink has no bytes to read, and text keeps every byte through
-`surrogateescape`. A UTF-16 file is scanned as its text and stays binary. The same walk keeps how
-the objects link and what readiness judges beside the scanned bytes: each commit's and tag's header
-and each tree's entries, whose whole paths `tree_paths` reads.
+`surrogateescape`. What a binary file holds as UTF-16 or UTF-32 is scanned as well. The same walk
+keeps how the objects link and what readiness judges beside the scanned bytes: each commit's and
+tag's header and each tree's entries, whose whole paths `tree_paths` reads.
 """
 
-import codecs
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -34,6 +33,12 @@ if TYPE_CHECKING:
 
 # Paragraphs are separated by a line that holds nothing but blanks.
 _PARAGRAPH = re.compile(r"\n[ \t]*\n")
+# Text in UTF-16 or UTF-32, in either byte order: its zero bytes stand in step. To drop every zero
+# byte instead would join the strings that a program file keeps apart by one.
+_WIDE = re.compile(
+    rb"(?:[\t\n\r -~]\0){4,}|(?:\0[\t\n\r -~]){4,}"
+    rb"|(?:[\t\n\r -~]\0{3}){4,}|(?:\0{3}[\t\n\r -~]){4,}"
+)
 GITLINK = "160000"
 # The header fields that name a commit's tree and parents, or a tag's target, in that order.
 _LINKS = frozenset({"tree", "parent", "object"})
@@ -132,10 +137,11 @@ def _sighting(root: Path, row: tuple[str, ObjectType, str, str], payload: bytes)
 
 
 def _file_text(payload: bytes) -> str:
-    """Read a file's text; a UTF-16 one takes a final zero, so that it still counts as binary."""
-    if payload.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return payload.decode("utf-16", "replace") + "\0"
-    return payload.decode("utf-8", "surrogateescape")
+    """Read a file's text, with what a binary file holds as UTF-16 or UTF-32 on lines after it."""
+    if b"\0" not in payload:
+        return payload.decode("utf-8", "surrogateescape")
+    wide = (run.replace(b"\0", b"") for run in _WIDE.findall(payload))
+    return b"\n".join((payload, *wide)).decode("utf-8", "surrogateescape")
 
 
 def message_sighting(root: Path, oid: str, message: bytes) -> Sighting:

@@ -25,7 +25,6 @@ from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestation_once
-from ethos.adapters.repo.commit.rebuild.conservation import value_types_differ
 from ethos.adapters.repo.commit.rebuild.objects import write_rewrite
 from ethos.adapters.repo.commit.rebuild.originals import original_history
 from ethos.adapters.repo.commit.rebuild.readiness import EXPIRED
@@ -298,10 +297,6 @@ def _require_clean(root: Path, judged: Judged, names: dict[str, str], heads: lis
     left = quoting(texts, originals)
     kept_as_is = {names.get(oid, oid) for oid in judged.rewrite.accidental}
     require(left <= kept_as_is, "rebuild_quote_left")
-    made = {item.oid: item.text for item in history.sightings}
-    typed = [item for item in bound.history.sightings if item.path and item.oid in names]
-    changed = (value_types_differ(item.path, item.text, made[names[item.oid]]) for item in typed)
-    require(not any(changed), "rebuild_value_type_changed")
 
 
 def _moved(root: Path, result: Attestation, actor: str) -> dict[str, object]:

@@ -2,16 +2,15 @@
 
 A tree keeps every mode and name, and only a rewritten object takes another ID. A file keeps its
 lines: each is the same, or differs by markers and numbers over declared items, by the new ID of a
-quoted original or by the digest of a changed file. A message may also lose whole lines, where a
-declared trailer or closing paragraph stood. A file that parsed as TOML, YAML or JSON still does,
-with the same value types.
+quoted original or by the digest of a changed file. A message may also lose a whole trailer or its
+closing paragraph, and no other line. Whether a TOML, YAML or JSON file keeps its value types is
+asked apart, before the new IDs are known: one that is all digits may later be read as a number.
 """
 
 import json
 import re
 import tomllib
 from bisect import bisect_left
-from itertools import starmap
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -21,26 +20,49 @@ from ethos.adapters.repo.commit.rebuild.originals import GITLINK
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import require
 from ethos.repository.paradigm.peer_identity import aligned
+from ethos.repository.paradigm.peer_identity import trailer_line
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Mapping
 
     from ethos.adapters.repo.commit.rebuild.originals import History
+    from ethos.repository.paradigm.peer_identity import Sighting
 
-_TOKEN = re.compile(r"[0-9A-Fa-f]{7,64}")
+# A quoted ID or digest: at least 7 hex characters in either case, bounded by non-hex ones or by an
+# encoded or escaped character before them.
+QUOTE = re.compile(
+    r"(?:(?<![0-9A-Fa-f%])(?<!\\[ux])|(?<=%(?!25)[0-9A-Fa-f]{2})|(?<=%25[0-9A-Fa-f]{2})"
+    r"|(?<=\\x[0-9A-Fa-f]{2})|(?<=\\u[0-9A-Fa-f]{4}))[0-9A-Fa-f]{7,64}(?![0-9A-Fa-f])"
+)
+# Where decimal digits that begin an original's ID are read as one: a message, or one of these.
+_PROSE = frozenset({".md", ".markdown", ".rst"})
 _PARSERS: Mapping[str, Callable[[str], object]] = {
     ".json": json.loads,
     ".toml": tomllib.loads,
     ".yaml": lambda text: list(yaml.safe_load_all(text)),
     ".yml": lambda text: list(yaml.safe_load_all(text)),
 }
-_UNPARSED = (ValueError, RecursionError, yaml.YAMLError)
+# What the parsers raise over a file they cannot read, PyYAML's own constructors included.
+_UNPARSED = (
+    ValueError,
+    TypeError,
+    LookupError,
+    AttributeError,
+    OverflowError,
+    RecursionError,
+    yaml.YAMLError,
+)
+
+
+def numbers_stay(path: str) -> bool:
+    """Whether decimal digits alone are a number in this file: it is neither a message nor prose."""
+    return bool(path) and PurePosixPath(path).suffix.lower() not in _PROSE
 
 
 def value_types_differ(path: str, before: str, after: str) -> bool:
     """Whether a file that parsed no longer does, or holds other value types in its places."""
-    parse = _PARSERS.get(PurePosixPath(path).suffix)
+    parse = _PARSERS.get(PurePosixPath(path).suffix.lower())
     if parse is None:
         return False
     try:
@@ -73,11 +95,9 @@ def require_conserved(before: History, after: History, pairs: Mapping[str, str])
         for old, new in changed.items()
         if old not in before.headers
     }
-    mapping = _Mapping(sorted(pairs), pairs, digests)
-    for old, new in changed.items():
-        message = old in before.headers
-        kept = mapping.keeps(texts[old].text, made[new], message=message)
-        require(kept, "rebuild_text_not_conserved")
+    mapping = TextMapping(pairs, digests)
+    kept = all(mapping.keeps(texts[old], made[new]) for old, new in changed.items())
+    require(kept, "rebuild_text_not_conserved")
 
 
 def _images(before: History, after: History, pairs: Mapping[str, str]) -> dict[str, str]:
@@ -106,35 +126,48 @@ def _place(row: tuple[str, str, str]) -> tuple[str, ...]:
     return row if row[0] == GITLINK else row[:2]
 
 
-class _Mapping:
+class TextMapping:
     """Judge one text by the pairs of quoted originals and the digests of changed files."""
 
-    def __init__(
-        self, originals: list[str], pairs: Mapping[str, str], digests: Mapping[str, str]
-    ) -> None:
-        self._originals, self._pairs, self._digests = originals, pairs, digests
+    def __init__(self, pairs: Mapping[str, str], digests: Mapping[str, str]) -> None:
+        self._originals, self._pairs, self._digests = sorted(pairs), pairs, digests
 
-    def keeps(self, before: str, after: str, *, message: bool) -> bool:
-        """Whether every line that is left stood in the text before, in the same order."""
-        lines, made = before.splitlines(keepends=True), after.splitlines(keepends=True)
-        if not message:
-            paired = zip(lines, made, strict=False)
-            return len(lines) == len(made) and all(starmap(self._same, paired))
-        rest = iter([line.rstrip("\r\n") for line in lines if line.strip()])
-        left = [line.rstrip("\r\n") for line in made if line.strip()]
-        return all(any(self._same(line, now) for line in rest) for now in left)
+    def keeps(self, before: Sighting, after: str) -> bool:
+        """Whether a rebuild may have made this text of that file or message."""
+        return (self._keeps_file if before.path else self._keeps_message)(before, after)
 
-    def _same(self, before: str, after: str) -> bool:
+    def _keeps_file(self, before: Sighting, after: str) -> bool:
+        """Whether every line stands where it stood, its end included."""
+        lines, made = before.text.splitlines(keepends=True), after.splitlines(keepends=True)
+        numbers = numbers_stay(before.path)
+        return len(lines) == len(made) and all(
+            self._same(line, now, numbers=numbers) for line, now in zip(lines, made, strict=True)
+        )
+
+    def _keeps_message(self, before: Sighting, after: str) -> bool:
+        """Whether only trailers and the closing paragraph are gone, blank lines aside."""
+        may_go = {*before.trailers, *before.closing.splitlines()}
+        left = [line for line in after.splitlines() if line.strip()]
+        for line in filter(str.strip, before.text.splitlines()):
+            if left and self._same(line, left[0]):
+                left.pop(0)
+            elif not {line, trailer_line(line)} & may_go:
+                return False
+        return not left
+
+    def _same(self, before: str, after: str, *, numbers: bool = False) -> bool:
         if before == after:
             return True
 
         def renamed(match: re.Match[str]) -> str:
             token = match.group()
+            if numbers and token.isdigit():
+                return token
             name = self._name(token.lower())[: len(token)]
             name = name.upper() if token.isupper() else name
             return name if name and name in after else token
 
-        mapped = _TOKEN.sub(renamed, before)
+        mapped = QUOTE.sub(renamed, before)
         return mapped == after or aligned(mapped, after) is not None
 
     def _name(self, token: str) -> str:

@@ -44,6 +44,7 @@ from ethos.repository.rebuild_record import parse_record
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from collections.abc import Iterator
     from pathlib import Path
 
     from ethos.adapters.repo.git_object import ObjectType
@@ -129,8 +130,8 @@ def verified_rebuild(root: Path, result: Attestation) -> Rebuilt:
     head = rebuilt.refs[str(rebuilt.coordinates["accepted_ref"])][1]
     trust = verify_git_object_trust(root, head, "commit")
     require(trust["verdict"] == "pass", "rebuild_signature_untrusted")
-    anchor = trust["trust_anchor_sha256"]
-    stamp = canonical_json_digest({"result": result.id, "anchor": anchor, "rules": _RULES})
+    anchors = (trust["trust_anchor_sha256"], trust["revocation_sha256"])
+    stamp = canonical_json_digest({"result": result.id, "anchors": anchors, "rules": _RULES})
     verdict = side_repository(root, rebuilt.identity).with_name("verified.json")
     # A verdict that cannot be read is none, and the check runs again.
     with suppress(OSError, ValueError):
@@ -143,22 +144,28 @@ def verified_rebuild(root: Path, result: Attestation) -> Rebuilt:
     after = original_history(root, tuple(dict.fromkeys(_heads(rebuilt))))
     require_conserved(before, after, rebuilt.pairs)
     kept = [old for ref, old in rebuilt.olds.items() if ref not in rebuilt.refs]
-    private = names_private(after, after.headers) or names_private(before, kept)
+    private = (*private_places(after, after.headers), *private_places(before, kept))
     require(not private, "rebuild_private_address")
-    replace_durably(verdict, json.dumps(stamp).encode())
+    with suppress(OSError):
+        replace_durably(verdict, json.dumps(stamp).encode())
     return rebuilt
 
 
-def names_private(history: History, starts: Iterable[str]) -> bool:
-    """Whether a text, a header or a path that the starts reach names a private address."""
+def private_places(history: History, starts: Iterable[str]) -> Iterator[str]:
+    """Name each commit or tag whose text or header names a private address, then `path` for a path.
+
+    Everything that the starts reach is read; a path itself is not repeated.
+    """
     private = load_repository_paradigm().names_private_address
     live = reached_objects(history.links, starts)
-    texts = (item.text for item in history.sightings if item.oid in live)
-    headers = (header for oid, header in history.headers.items() if oid in live)
-    paths = tree_paths(history, [oid for oid in history.commits if oid in live])
-    # A suffix would join the address before it, as in `<address>.md`.
-    stems = (path.rpartition(".")[0] for path in paths)
-    return any(any(map(private, items)) for items in (texts, headers, paths, stems))
+    yield from (
+        item.object for item in history.sightings if item.oid in live and private(item.text)
+    )
+    yield from (oid for oid, text in history.headers.items() if oid in live and private(text))
+    for path in tree_paths(history, [oid for oid in history.commits if oid in live]):
+        # What follows a dot would join the address before it, as in `<address>.tar.gz`.
+        if any(private(path[:at]) for at, letter in enumerate(f"{path}.") if letter == "."):
+            yield "path"
 
 
 def admitted_rebuild_plan(root: Path, result: Attestation, actor: str) -> TransitionPlan:

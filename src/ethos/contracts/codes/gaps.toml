@@ -1261,6 +1261,7 @@ rebuild_disposition_refused = { owner = "adapters.repo", detail = "the value tha
 rebuild_evidence_invalid = { owner = "adapters.repo" }
 rebuild_feed_uncovered = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_gitlink_original = { owner = "adapters.repo" }
+rebuild_header_item = { owner = "adapters.repo", meaning = "A commit or tag header, such as an author or a tagger, holds a declared item, and the rebuild changes no name, address or date in a header." }
 rebuild_history_hidden = { owner = "adapters.repo" }
 rebuild_host_outside_pattern = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_id_context_missing = { owner = "repository", detail = "the value that follows the colon" }
@@ -1268,13 +1269,16 @@ rebuild_id_context_repeated = { owner = "repository", detail = "the value that f
 rebuild_id_context_unknown = { owner = "repository", detail = "the value that follows the colon" }
 rebuild_id_digest_mismatch = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_id_untied = { owner = "adapters.repo", detail = "the value that follows the colon" }
-rebuild_item_left = { owner = "adapters.mutation" }
+rebuild_item_left = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+rebuild_keep_affected = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This kept ref reaches an object that the rebuild replaces, so it cannot stay as it is.", repair = "declare the ref `rebuild`, `retag` or `retire`" }
+rebuild_keep_unpublishable = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "ETHOS publishes no ref of this name, so a kept one would be missing from the rebuilt peers.", repair = "declare the ref `retire`" }
 rebuild_key_generation_mismatch = { owner = "adapters.repo" }
 rebuild_main_not_dev = { owner = "adapters.repo" }
-rebuild_mergetag_embedded = { owner = "adapters.repo" }
+rebuild_mergetag_embedded = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_not_recorded = { owner = "adapters.mutation" }
 rebuild_object_ambiguous = { owner = "adapters.repo" }
 rebuild_object_name_mismatch = { owner = "adapters.repo" }
+rebuild_object_unwritable = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "Git would not write this commit or tag again: its message holds a zero byte, or the tag names no tagger." }
 rebuild_original_marker = { owner = "adapters.repo" }
 rebuild_original_unplaced = { owner = "adapters.repo" }
 rebuild_original_unresolved = { owner = "adapters.repo", detail = "the value that follows the colon" }
@@ -1291,7 +1295,7 @@ rebuild_peer_ref_undeclared = { owner = "adapters.repo", detail = "the value tha
 rebuild_peer_state = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_peer_unknown = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_peer_unread = { owner = "adapters.repo", detail = "the value that follows the colon" }
-rebuild_private_address = { owner = "adapters.repo", meaning = "A message, a file, a path or an identity that would publish names a private network address.", repair = "declare the text in the record, or correct an identity first with `ethos lane repair-signature --corrections`" }
+rebuild_private_address = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "A message, a file, a path or an identity that would publish names a private network address.", repair = "declare the text in the record, or correct an identity first with `ethos lane repair-signature --corrections`" }
 rebuild_public_peer_unresolved = { owner = "adapters.repo" }
 rebuild_quote_ambiguous = { owner = "adapters.repo" }
 rebuild_quote_cycle = { owner = "adapters.repo" }
@@ -1305,21 +1309,30 @@ rebuild_record_unread = { owner = "adapters.repo" }
 rebuild_record_unreadable = { owner = "repository" }
 rebuild_ref_left = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 rebuild_ref_set_mismatch = { owner = "adapters.repo" }
+rebuild_ref_state = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This ref no longer stands at the object that the record binds.", repair = "bind the record to the present refs again" }
 rebuild_ref_unaffected = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_ref_undeclared = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_retag_base_unmapped = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The release record of this maintenance tag names a base that the rebuild does not map.", repair = "declare the tag `retire`" }
+rebuild_retag_of_tag = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This tag points to another tag, and a re-tag creates one level on a commit.", repair = "declare the tag `retire`" }
+rebuild_retag_target_unaffected = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The commit of this tag is one that the rebuild leaves as it is, so there is nothing to tag again.", repair = "declare the tag `retire`" }
+rebuild_retag_unqualified = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The release record of this tag stands for another commit, or holds no proof." }
+rebuild_retag_unreleased = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This tag has no release record on the accepted line." }
 rebuild_retain_declared = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_retain_private = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_retain_segment = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_retain_unused = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_signature_untrusted = { owner = "adapters.repo" }
 rebuild_tag_message_private = { owner = "adapters.repo", detail = "the value that follows the colon" }
-rebuild_text_not_conserved = { owner = "adapters.repo" }
+rebuild_tag_name_quote = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The name of this tag holds the ID of a commit or tag that the rebuild replaces, and a name is never rewritten.", repair = "declare the tag `retire`" }
+rebuild_text_not_conserved = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_trailer_outside_block = { owner = "adapters.repo", meaning = "A declared trailer stands above the last block of a message, where Git does not read it as one, so the rebuild would leave it." }
 rebuild_tree_mode = { owner = "adapters.repo" }
+rebuild_tree_name_item = { owner = "adapters.repo", meaning = "The name of a file or directory holds a declared item, and the rebuild rewrites no name." }
 rebuild_tree_not_conserved = { owner = "adapters.repo" }
 rebuild_undeclared = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_undeclared_after_host = { owner = "adapters.repo" }
 rebuild_undone = { owner = "adapters.mutation" }
-rebuild_value_type_changed = { owner = "adapters.repo" }
+rebuild_value_type_changed = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_witness_misplaced = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_worktree_on_retired = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 record_marker_malformed = { owner = "adapters.repo" }

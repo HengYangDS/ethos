@@ -197,15 +197,19 @@ header.
 #### Scenario: What the transform keeps as it stands holds nothing to change
 
 - **WHEN** a commit or tag header, `author`, `committer`, `tagger` and `mergetag` included, or a
-  whole path in a tree holds a declared item; a path holds the ID of a rewritten commit or tag, or
-  a gitlink names one; or a tree to rewrite has a mode that Git no longer writes
+  whole path in a tree holds a declared item; a path or a tag's name holds the ID of a rewritten
+  commit or tag, or a gitlink names one; or an object to rewrite is one that Git no longer writes,
+  such as a tree with an old mode, a message with a zero byte or a tag without a tagger
 - **THEN** readiness refuses by a fixed gap, since the transform rewrites no header, renames
   nothing and maps no gitlink
+- **AND** the gap names the commit or tag where that repeats no value
 
 #### Scenario: Declared message items leave the message
 
 - **WHEN** a commit message carries a declared trailer or ends with a declared closing paragraph
 - **THEN** the rebuilt message drops that trailer or paragraph, and no undeclared byte of it changes
+- **AND** a declared trailer that stands above the last block of a message that stays, where Git
+  reads none, refuses by a fixed gap
 
 #### Scenario: One Go string gets one replacement
 
@@ -215,8 +219,10 @@ header.
 
 #### Scenario: A file the transform cannot keep refuses
 
-- **WHEN** a binary or UTF-16 blob holds a declared item, a TOML, YAML or JSON file that parsed no
-  longer would or would hold other value types in its places, or a planned text still holds an item
+- **WHEN** a blob with zero bytes holds a declared item, also as UTF-16 or UTF-32; a TOML, YAML or
+  JSON file that parsed no longer would, or would hold other value types in its places, with a
+  stand-in for each new ID; or a planned text still holds an item or changed by more than a rebuild
+  may
 - **THEN** the rebuild refuses by a fixed gap before any ref moves
 
 #### Scenario: Followed digests move with their file
@@ -228,12 +234,15 @@ header.
 #### Scenario: A quoted original ID is mapped to its image
 
 - **WHEN** a commit message, a tag message or a blob holds a hex token of 7 characters or more, in
-  either case and bounded by non-hex characters or by a percent-encoded byte before it, that
-  prefixes exactly one original commit's or tag's ID, and that object is rewritten
+  either case and bounded by non-hex characters or by an encoded or escaped character before it,
+  that prefixes exactly one original commit's or tag's ID, and that object is rewritten
 - **THEN** the transform replaces it with the rebuilt object's ID at the same length and case
 - **AND** a 64-character token that is a file's digest is followed as one
-- **AND** a token of decimal digits alone stays, since it is a number far more often than an ID, and
-  readiness reports how many texts hold one that begins like a rewritten object's ID
+- **AND** a token of decimal digits alone is mapped in a message and in a Markdown or
+  reStructuredText file, and stays in every other file and in a kept ref's files, where it may be a
+  number
+- **AND** readiness names each such token with a commit or tag that holds it, how many texts hold it
+  and whether it stays, since a person can tell an ID from a number
 
 #### Scenario: An ambiguous or early quote refuses
 

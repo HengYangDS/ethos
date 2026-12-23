@@ -47,6 +47,7 @@ _HEX = re.compile(r"[0-9a-f]")
 _SEPARATOR = re.compile(r"%2f", re.IGNORECASE)
 _CITATION = re.compile(r"!(\d+)")
 _CITED = re.compile(r"[^!]+/[^!]+!\d+")
+_TRAILER = re.compile(r"([A-Za-z0-9-]+)[ \t]*:[ \t]*(.*)")
 # Candidates for discovery: host-like tokens, the segments after them, path-like tokens written
 # or encoded, and bounded digit runs.
 _HOSTLIKE = re.compile(
@@ -83,7 +84,7 @@ CONTEXTS = {
 
 def normalized_path(path: str) -> str:
     """Return a namespace path without edge slashes, `.git`, query or fragment, in lower case."""
-    return path.partition("?")[0].partition("#")[0].strip("/").removesuffix(".git").lower()
+    return _lowered(path.partition("?")[0].partition("#")[0].strip("/").removesuffix(".git"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,13 +128,13 @@ class Feed:
         named = (*paths, *(item.partition("!")[0] for item in cited))
         whole = {path for path in map(normalized_path, named) if "/" in path}
         return cls(
-            hosts=frozenset(host.lower().strip("[]") for host in hosts if host),
+            hosts=frozenset(_lowered(host).strip("[]") for host in hosts if host),
             ports=frozenset(ports),
             paths=tuple(sorted(whole, key=len, reverse=True)),
             ids=frozenset(ids),
             citations=cited,
             retain=tuple(
-                sorted({item.strip("/").lower() for item in retain} - {""}, key=len, reverse=True)
+                sorted({_lowered(item.strip("/")) for item in retain} - {""}, key=len, reverse=True)
             ),
             trailers=frozenset(trailers),
             paragraphs=frozenset(paragraphs),
@@ -183,7 +184,7 @@ def generation(key: bytes) -> str:
 def marker_image(kind: str, host: str = "", port: str = "", path: str = "") -> bytes:
     """Return the canonical pre-image that a marker keys; scheme and userinfo are never in it."""
     return "\0".join(
-        (VERSION, kind, host.lower().strip("[]"), port, normalized_path(path))
+        (VERSION, kind, _lowered(host).strip("[]"), port, normalized_path(path))
     ).encode()
 
 
@@ -574,7 +575,13 @@ def scanned_lines(sighting: Sighting, feed: Feed) -> list[str]:
         text = head + tail
     declared = {trailer for trailer in sighting.trailers if trailer in feed.trailers}
     lines = text.splitlines(keepends=True)
-    return [line for line in lines if line.rstrip("\r\n") not in declared]
+    return [line for line in lines if trailer_line(line) not in declared]
+
+
+def trailer_line(line: str) -> str:
+    """Return a line as Git prints the trailer that it reads from it, or the line itself."""
+    match = _TRAILER.fullmatch(line.rstrip())
+    return f"{match.group(1)}: {match.group(2)}" if match else line
 
 
 def _host_candidates(line: str) -> list[Span]:
@@ -618,13 +625,17 @@ def _path_candidates(line: str) -> list[Span]:
 
 # Keyless verification: the shapes a marker may replace, and the hexadecimal runs that try to be
 # markers; a placeholder or the bare suffix only describes one.
+_BARE_ADDRESS = r"[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*"
 _SPAN = re.compile(
-    r"(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|\[[0-9A-Fa-f:]+\]|[A-Za-z0-9-]+(?=:\d))(?::\d+)?"
+    rf"(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|\[[0-9A-Fa-f:]+\]|{_BARE_ADDRESS}"
+    r"|[A-Za-z0-9-]+(?=:\d))(?::\d+)?"
     r"(?:/[A-Za-z0-9._~%-]+)*|[A-Za-z0-9._~%-]+(?:/[A-Za-z0-9._~%-]+)+(?:!\d+)?"
     r"|[A-Za-z0-9._~-]+(?:%2[Ff][A-Za-z0-9._~-]+)+"
 )
 _MARKER_LIKE = re.compile(r"[0-9A-Fa-f.]+\.private-peer\.invalid")
-_SPAN_PARTS = re.compile(r"(\[[^\]]+\]|[^:/]+)(?::(\d+))?(/.*)?")
+_SPAN_PARTS = re.compile(rf"(\[[^\]]+\]|{_BARE_ADDRESS}|[^:/]+)(?::(\d+))?(/.*)?")
+# No span holds any other character.
+_SPAN_RUN = re.compile(r"[A-Za-z0-9._~%:!/\[\]-]*")
 
 
 def malformed_markers(line: str) -> int:
@@ -647,23 +658,35 @@ def aligned(removed: str, added: str) -> tuple[str, ...] | None:
     """Return the same as `alignment`, also where only a number was replaced."""
     markers = [(Span(match.start(), match.end(), "marker"),) for match in MARKER.finditer(added)]
     gaps = _scan([*markers, *_numbers(added, _keyless_number)])
-    pattern, cursor = ["^"], 0
-    for gap in gaps:
-        shape = r"(\S+?)" if gap.form == "marker" else r"(\d+)"
-        pattern += [re.escape(added[cursor : gap.start]), shape]
-        cursor = gap.end
-    match = re.match("".join([*pattern, re.escape(added[cursor:]), "$"]), removed)
-    if match is None:
-        return None
-    spans: list[str] = []
-    for gap, original in zip(gaps, match.groups(), strict=True):
-        if gap.form == "marker":
-            if not _SPAN.fullmatch(original):
-                return None
-            spans.append(original)
-        elif original != gap.port and not _in_range(gap.kind, int(gap.port)):
-            return None
-    return tuple(spans)
+    # The line end closes the last piece, so nothing but the whole line fits.
+    removed, added = f"{removed}\n", f"{added}\n"
+    starts, ends = [gap.start for gap in gaps], [gap.end for gap in gaps]
+    pieces = [added[at:to] for at, to in zip([0, *ends], [*starts, len(added)], strict=True)]
+    # Where the pieces so far may end in the removed line, each place once with one way to it, so
+    # the work grows with the line and not with the number of ways.
+    reached: dict[int, tuple[str, ...]] = {}
+    if removed.startswith(pieces[0]):
+        reached[len(pieces[0])] = ()
+    for gap, piece in zip(gaps, pieces[1:], strict=True):
+        reached = {
+            end + len(piece): (*spans, removed[at:end]) if gap.form == "marker" else spans
+            for at, spans in reached.items()
+            for end in range(at + 1, _run_end(removed, at) + 1)
+            if removed.startswith(piece, end) and _replaces(gap, removed[at:end])
+        }
+    return reached.get(len(removed))
+
+
+def _run_end(line: str, start: int) -> int:
+    run = _SPAN_RUN.match(line, start)
+    return run.end() if run else start
+
+
+def _replaces(gap: Span, original: str) -> bool:
+    """Whether a marker, or a number in its range, may stand for this text."""
+    if gap.form == "marker":
+        return bool(_SPAN.fullmatch(original))
+    return original.isdecimal() and (original == gap.port or _in_range(gap.kind, int(gap.port)))
 
 
 def unkeyed(token: str, span: str) -> bool:

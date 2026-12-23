@@ -3,6 +3,7 @@
 The peer's host and namespace are reserved names, so no fixture holds a private-class literal.
 """
 
+from itertools import count
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.peer_identity import entry_digest
@@ -64,6 +65,17 @@ def peer_history(
     (repo / "docs").mkdir(exist_ok=True)
     (repo / "docs/peer.md").write_text(PEER + extra, encoding="utf-8")
     return repo, commit_fixture(repo, "docs: name a peer", signed=signed)
+
+
+def decimal_commit(repo: Path) -> str:
+    """Add commits beside HEAD until a short ID holds decimal digits alone, and move to that one."""
+    made = ""
+    for at in count():
+        made = git(repo, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", f"docs: {at}")
+        if made[:7].isdigit():
+            break
+    git(repo, "reset", "-q", "--hard", made)
+    return made
 
 
 def entry(

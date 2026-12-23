@@ -27,6 +27,7 @@ from tests.support.rebuild import H1
 from tests.support.rebuild import KEY_TEXT
 from tests.support.rebuild import MAIN
 from tests.support.rebuild import RECORD
+from tests.support.rebuild import decimal_commit
 from tests.support.rebuild import digest
 from tests.support.rebuild import land_record
 from tests.support.rebuild import peer_history
@@ -49,8 +50,13 @@ def _declared(repo: Path, ref: str, disposition: str) -> str:
     )
 
 
-def _ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, str, Path]:
-    """A repository whose record rebuilds dev and main, re-creates one tag and retires a branch."""
+def _ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, twice: bool = False
+) -> tuple[Path, str, Path]:
+    """A repository whose record rebuilds dev and main, re-creates one tag and retires a branch.
+
+    With `twice`, one file that holds a decimal ID is a table on the branch and prose on dev.
+    """
     repo, base = peer_history(tmp_path, bare=True)
     git(repo, "tag", "-s", "v1", "-m", "release one", base)
     git(repo, "branch", "old-line", base)
@@ -58,6 +64,12 @@ def _ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, str, 
     profile = 'profile_id = "rebuild-fixture"\n'
     start = commit_fixture_file(repo, ".ethos/profile.toml", profile, "chore: name the repository")
     commit_fixture_file(repo, NOTE, f"tag {git(repo, 'rev-parse', 'v1')}\n", "docs: quote the tag")
+    if twice:
+        row = f"{decimal_commit(repo)[:7]},1\n"
+        git(repo, "checkout", "-q", "old-line")
+        commit_fixture_file(repo, "sizes.csv", row, "docs: list")
+        git(repo, "checkout", "-q", "dev")
+        commit_fixture_file(repo, NOTE, row, "docs: keep the list")
     refs = MAIN + _declared(repo, "refs/tags/v1", "retag")
     refs += _declared(repo, "refs/heads/old-line", "retire")
     refs += _declared(repo, "refs/heads/proposal/kept", "keep")
@@ -119,6 +131,19 @@ def test_a_rebuild_moves_every_ref_at_once_and_verifies_after_collection(
     assert verified_rebuild(repo, result).pairs[tag] == renamed
     kept.with_name("verified.json").unlink()
     assert verified_rebuild(repo, result).refs["refs/heads/dev"] == (old, new)
+
+
+def test_a_number_that_the_plan_kept_stays_under_another_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The plan met the bytes first as a table, where digits are a number; on dev they are prose."""
+    repo, old, backup = _ready(tmp_path, monkeypatch, twice=True)
+    before = (repo / NOTE).read_text(encoding="utf-8")
+
+    report = _apply(repo, old, backup)
+
+    assert (report["verdict"], report["state"]) == ("pass", "rebuilt"), report
+    assert (repo / NOTE).read_text(encoding="utf-8") == before
 
 
 @pytest.mark.parametrize(

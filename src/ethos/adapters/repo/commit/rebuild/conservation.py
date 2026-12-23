@@ -139,10 +139,7 @@ class TextMapping:
     def _keeps_file(self, before: Sighting, after: str) -> bool:
         """Whether every line stands where it stood, its end included."""
         lines, made = before.text.splitlines(keepends=True), after.splitlines(keepends=True)
-        numbers = numbers_stay(before.path)
-        return len(lines) == len(made) and all(
-            self._same(line, now, numbers=numbers) for line, now in zip(lines, made, strict=True)
-        )
+        return len(lines) == len(made) and all(map(self._same, lines, made, strict=True))
 
     def _keeps_message(self, before: Sighting, after: str) -> bool:
         """Whether only trailers and the closing paragraph are gone, blank lines aside."""
@@ -155,10 +152,17 @@ class TextMapping:
                 return False
         return not left
 
-    def _same(self, before: str, after: str, *, numbers: bool = False) -> bool:
-        if before == after:
-            return True
+    def _same(self, before: str, after: str) -> bool:
+        """Whether one line may have become the other, its decimal digits read as IDs or as numbers.
 
+        One file may stand at two paths, of which one alone is prose, so its path does not tell.
+        """
+        return before == after or any(
+            mapped == after or aligned(mapped, after) is not None
+            for mapped in (self._mapped(before, after, numbers=stay) for stay in (False, True))
+        )
+
+    def _mapped(self, before: str, after: str, *, numbers: bool) -> str:
         def renamed(match: re.Match[str]) -> str:
             token = match.group()
             if numbers and token.isdigit():
@@ -167,8 +171,7 @@ class TextMapping:
             name = name.upper() if token.isupper() else name
             return name if name and name in after else token
 
-        mapped = QUOTE.sub(renamed, before)
-        return mapped == after or aligned(mapped, after) is not None
+        return QUOTE.sub(renamed, before)
 
     def _name(self, token: str) -> str:
         """Return the digest or the ID that took a token's place, or nothing."""

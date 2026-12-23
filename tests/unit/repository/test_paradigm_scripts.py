@@ -110,3 +110,12 @@ def test_a_recorded_output_that_cannot_be_read_is_regenerated(tmp_path: Path) ->
             _REGENERATE.replace("bin/mise", "bin/mise.sh"),
         )
     ]
+
+
+def test_a_record_without_a_digest_admits_no_script(tmp_path: Path) -> None:
+    """A script that cannot be read never equals a record that names no digest."""
+    record = _record(digest="").replace("bin/mise", "bin/mise.sh")
+    write_tree(tmp_path, {_RECORD: record})
+    tracked = frozenset({_RECORD, "bin/mise.sh"})
+    gaps = tracked_script_gaps(load_repository_paradigm(), tmp_path, tracked)
+    assert [gap.carrier for gap in gaps] == ["bin/mise.sh"]

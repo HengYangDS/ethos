@@ -7315,11 +7315,10 @@ patch SHALL name every path that Git changes, the source of a move among them.
 ### Requirement: Hosted runs of one head are read on every CI peer
 
 ETHOS SHALL read the hosted runs of one exact commit from each declared peer with the `ci_cd`
-capability through that provider's authenticated CLI. A run's own conclusion SHALL decide the run.
-The jobs of a run that failed or still runs SHALL be read and those that did not pass listed, a
-job that the pipeline lets fail told apart. An answer that cannot be used SHALL be `unknown`,
-never a pass. The observation SHALL be read each time, SHALL record nothing and SHALL mint no
-authority.
+capability through that provider's authenticated CLI. A run's own conclusion SHALL decide the run,
+except that a run that failed only through a job that no runner took SHALL be `unacquired`. The jobs
+of a run that failed or still runs SHALL be read. An answer that cannot be used SHALL be `unknown`,
+never a pass. The observation SHALL be read each time, record nothing and mint no authority.
 
 #### Scenario: A CI peer holds no run of the head
 
@@ -7345,10 +7344,29 @@ authority.
 
 #### Scenario: A job failed the run
 
-- **WHEN** a run of the head concluded as failed on a CI peer
+- **WHEN** a run of the head concluded as failed on a CI peer and none of its jobs is unacquired
 - **THEN** that peer's state is `failed` and the result carries `hosted_run_failed:<peer>`
 - **AND** the verdict is `block`, also when another run of that peer is still running
 - **AND** the run lists its jobs that failed or still run, and no job that passed or was skipped
+
+#### Scenario: No runner took a job of the run
+
+- **WHEN** a run of the head failed, the annotation of one of its cancelled jobs states that no
+  runner acquired the job, and every job that failed began after such a job had ended
+- **THEN** that job is listed as `unacquired`, and every other job that did not pass stays listed
+- **AND** the run and its peer are `unacquired`, the result carries `hosted_run_unacquired:<peer>`
+  and the verdict is `unknown` when no peer failed or holds no run
+- **AND** the next action is that gap's registered repair, which reruns the failed jobs
+
+#### Scenario: Another job had failed by itself
+
+- **WHEN** a job of that run failed and had begun before the unacquired job ended
+- **THEN** the run and its peer are `failed`, and both jobs are listed with their own states
+
+#### Scenario: A job was cancelled for another reason
+
+- **WHEN** a cancelled job carries no such annotation, or its annotations cannot be read
+- **THEN** the job and its run stay `failed`
 
 #### Scenario: A job is allowed to fail
 
@@ -7917,3 +7935,61 @@ other non-fast-forward move of an accepted ref SHALL remain refused.
 - **WHEN** an accepted ref moves to a head other than the candidate head without an
   accepted-restore record for that pair
 - **THEN** accepted-advance admission still refuses it with the existing accepted-ref gaps
+
+### Requirement: An executed proof reuses an admitted proof of its exact HEAD
+
+An executed proof of the repository scope SHALL consult proof admission for its exact HEAD before
+its gates, once it holds the proof slot, and before it records. A current proof that binds the
+plan's Commitment and policy SHALL be reported as proven, and no second proof SHALL be recorded.
+Proofs that admission reports as `contradiction` SHALL block the run, and it SHALL record nothing.
+
+#### Scenario: An admitted proof answers the run
+
+- **WHEN** `ethos prove --full --execute` runs for a HEAD whose admission selects a proof with
+  the plan's Commitment and policy
+- **THEN** the result is `state=proven` naming that proof's identity and its own objective
+- **AND** no gate runs and no second proof Attestation is recorded
+
+#### Scenario: The source differs from the proven commit
+
+- **WHEN** the worktree or the index of a proven HEAD holds an edited, staged or untracked change
+- **THEN** the run blocks with `proof_execution_source_mismatch` and names no earlier proof
+
+#### Scenario: The proof was made in a lane that has ended
+
+- **WHEN** a run outside a Work Lane meets a proof whose lane retired or whose Lease lapsed
+- **THEN** it is answered as publication reads that proof, and records no second one
+
+#### Scenario: Another run records its proof meanwhile
+
+- **WHEN** another run records a proof of the HEAD while this run waits for the proof slot or runs
+  its gates
+- **THEN** this run reports that proof and records none
+- **AND** the result says what this run did: a note that its readiness gates had passed, or the
+  checks and comparisons of the gates it ran
+
+#### Scenario: Contradictory current proofs stop another proof
+
+- **WHEN** `ethos prove --full --execute` runs for a HEAD whose current proofs admission reports
+  as `contradiction`
+- **THEN** the result is `block` with `contradiction`, and its next action is a new commit
+- **AND** no proof Attestation is recorded
+
+#### Scenario: The request is not the one that was proven
+
+- **WHEN** the admitted proof binds a different Commitment or policy than the plan, or the request
+  names another scope or selects gates
+- **THEN** the run goes on to its gates, and neither that proof nor a contradiction answers it
+
+#### Scenario: Retirement needs the proof that a run no longer repeats
+
+- **WHEN** a superseded lane retires from the accepted root, whose HEAD was proven in a lane that
+  has since retired
+- **THEN** retirement accepts that proof as publication does
+
+#### Scenario: Admission refuses the proofs that retirement reads
+
+- **WHEN** a superseded lane retires from the accepted root or under a successor lane, and
+  admission refuses the proofs of that root's HEAD
+- **THEN** retirement blocks with every reason that admission gives
+- **AND** for `contradiction` its next action is a new commit at the head that absorbs the lane

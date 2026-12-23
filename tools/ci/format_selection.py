@@ -27,7 +27,7 @@ def _load_config() -> dict[str, object]:
 
 
 def _matches_any(path: str, roots: list[str]) -> bool:
-    return any(path == root.rstrip("/") or path.startswith(root) for root in roots)
+    return any(path == root or (root.endswith("/") and path.startswith(root)) for root in roots)
 
 
 def _path_allowed_for_extension(path: str, suffix: str, policy: dict[str, object]) -> bool:

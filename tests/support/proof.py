@@ -9,11 +9,11 @@ from typing import TYPE_CHECKING
 
 import tomli_w
 
+import ethos.adapters.mutation.proof_admission as proof_admission
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
 from ethos.adapters.gates.formatting import prepare_source_format
 from ethos.adapters.mutation.proof import issue_proof_attestation
 from ethos.adapters.mutation.proof import persist_proof_attestation
-from ethos.adapters.mutation.proof import proof_attestation
 from ethos.adapters.mutation.proof import proof_gaps
 from ethos.adapters.mutation.proof import proof_plan
 from ethos.adapters.repo.attestation_set import record_attestations
@@ -148,6 +148,11 @@ def store_proof(root: Path, record: Attestation, *, selected: bool = True) -> No
     (store / f"{record.id}.json").write_text(record.canonical_json(), encoding="utf-8")
     if selected:
         record_attestations(root, (record,))
+
+
+def proof_attestation(root: Path, head: str) -> Attestation | None:
+    """Return the admitted proof of one exact HEAD, read as its own checkout reads it."""
+    return proof_admission.proof_attestation(root, head, store=local_state_root(root))[0]
 
 
 def assert_selected_proof(

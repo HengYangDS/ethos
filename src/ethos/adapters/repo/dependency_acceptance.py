@@ -16,6 +16,7 @@ from typing import Any
 from ethos.adapters.repo.gate_policy import resolve_committed_gate_declaration
 from ethos.adapters.repo.git import committed_file_bytes
 from ethos.adapters.repo.runtime.authority import invoking_build_identity
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refusal
 from ethos.repository.policy.quality.dependency_acceptance import AUDIT_INPUTS
@@ -157,7 +158,11 @@ def captured_dependency_acceptance(
             ci=bool(os.environ.get("CI")),
         )
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        gaps = outcome_of(error).gaps
+        gaps = (
+            (os_error_gap("dependency_audit_input_unreadable", error),)
+            if isinstance(error, OSError)
+            else outcome_of(error).gaps
+        )
         return {
             "scope": scope,
             "verdict": "unknown",

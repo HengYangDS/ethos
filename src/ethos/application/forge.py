@@ -141,11 +141,13 @@ def _claim(root: Path, request: RetryRequest, job: Mapping[str, object]) -> None
     """Judge the retry and record its request in one turn, so a second caller reads the record."""
     lock = FileLock(local_state_root(root) / "forge-retry.lock", mode=0o600)
     try:
-        with lock.acquire(timeout=seconds("lock")):
-            _judge(root, request, job)
-            _record(root, request, "unknown", {"state": "requested"})
+        held = lock.acquire(timeout=seconds("lock"))
     except Timeout:
         _refuse("forge_job_retry_busy")
+    # Outside the `try`: the record takes locks of its own, and their timeout is not this one.
+    with held:
+        _judge(root, request, job)
+        _record(root, request, "unknown", {"state": "requested"})
 
 
 def _judge(root: Path, request: RetryRequest, job: Mapping[str, object]) -> None:

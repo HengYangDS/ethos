@@ -200,6 +200,27 @@ def test_a_patch_answers_for_the_references_that_it_adds(tmp_path: Path, change:
     assert (report["verdict"], report["required_gaps"]) == ("block" if gaps else "pass", gaps)
 
 
+def test_a_page_that_becomes_a_script_answers_for_all_that_it_runs(tmp_path: Path) -> None:
+    """The baseline showed the command on a page; the patch makes a script of it that runs it."""
+    repo, _head = _repository(tmp_path)
+    page, script = "docs/run.md", "tools/run.sh"
+    (repo / "docs").mkdir(exist_ok=True)
+    (repo / page).write_text("```bash\nfrobnicate now\n```\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "show an unowned command")
+    head = git(repo, "rev-parse", "HEAD")
+    (repo / "tools").mkdir(exist_ok=True)
+    git(repo, "mv", page, script)
+    (repo / script).write_text("#bash\nfrobnicate now\n#\n")
+    patch = git(repo, "diff", "HEAD", "-M20%", "--", page, script) + "\n"
+    assert "rename from" in patch
+    git(repo, "reset", "-q", "--hard")
+    report = admission.patch_admission(
+        root=repo, requested_paths=(page, script), baseline_head=head, patch=patch
+    )
+    assert report["reason"] == "product_reference_not_admitted_at_baseline:executable:frobnicate"
+
+
 @pytest.mark.parametrize("change", ["body", "new-command", "prefix", "delete-app", "retire"])
 def test_patch_command_ownership_uses_exact_unchanged_context(tmp_path, change) -> None:
     """Changes retain imported namespaces but cannot inherit deleted or stale parents."""

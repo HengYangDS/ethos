@@ -149,6 +149,22 @@ def test_a_pixi_declared_package_admits_its_documented_command(tmp_path: Path) -
     assert "pip3" not in owned
 
 
+@pytest.mark.parametrize(("stood", "added"), [("notes", {"ethos bogus"}), ("guides", set())])
+def test_a_moved_page_is_compared_with_what_it_said_where_it_stood(
+    stood: str, added: set[str]
+) -> None:
+    """A guide's commands are held to the declared ones, a note's are not, so a move can add one."""
+    page, text = "docs/guides/old.md", "# Old\n\nRun `ethos bogus` first.\n"
+    observed = product_references_from_files(
+        {page: text},
+        context_files={},
+        held_pages={page: (f"docs/{stood}/old.md", text)},
+        declared_commands=("ethos status",),
+        include_declarations=False,
+    )
+    assert observed.references["command"] == added
+
+
 def test_package_roots_own_first_party_names() -> None:
     """A package below a directory without `__init__.py` is first-party, as deptry's names are."""
     files = {

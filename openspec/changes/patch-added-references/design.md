@@ -25,6 +25,11 @@ hands its patch to the same prewrite, and only there are references judged.
   so an old example is no act of the patch. A carrier that runs what it names keeps the old rule:
   whoever edits a pipeline that runs `npm` declares who owns `npm`. Alternative: every file. Tried
   first and rejected, because a patch could then change the very line that runs an undeclared tool.
+- **A line that the patch writes answers for what it names.** Leaving alone means the line, not the
+  page: whoever rewrites the line that runs `docker` on a page is asked who owns `docker`. A
+  reference counts as named once each of its words stands in the written lines, which errs on the
+  side of asking. Alternative: compare the page's sets of references alone. Written first, and
+  rejected after a review: an edited command passed unread.
 - **Each page is compared with itself at the baseline.** The observer reads the baseline text of
   the page with the same reader and takes its references out. Alternative: subtract what any
   patched page showed. Rejected, because a patch could then copy an unowned reference from one page

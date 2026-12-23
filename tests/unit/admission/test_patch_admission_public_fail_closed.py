@@ -167,7 +167,9 @@ def test_patch_admission_reads_the_postimage_with_its_temporary_directory_in_a_w
     assert (inside["verdict"], inside["reason"]) == ("block", refused)
 
 
-@pytest.mark.parametrize("change", ["old-file", "moved-file", "other-file", "same-file"])
+@pytest.mark.parametrize(
+    "change", ["old-file", "moved-file", "other-file", "same-file", "same-line"]
+)
 def test_a_patch_answers_for_the_references_that_it_adds(tmp_path: Path, change: str) -> None:
     """A page that showed an unowned command may change elsewhere; no other page may take it up."""
     repo, _head = _repository(tmp_path)
@@ -189,13 +191,16 @@ def test_a_patch_answers_for_the_references_that_it_adds(tmp_path: Path, change:
         (repo / other).write_text(page)
     else:
         added = "```bash\nunowned later\n```\n" if change == "same-file" else ""
-        (repo / shown).write_text(page.replace("active", "canonical") + added)
+        line = "frobnicate later" if change == "same-line" else "frobnicate now"
+        text = page.replace("active", "canonical").replace("frobnicate now", line)
+        (repo / shown).write_text(text + added)
     patch = git(repo, "diff", "HEAD", "-M", "--", *paths) + "\n"
     git(repo, "reset", "-q", "--hard")
     report = admission.patch_admission(
         root=repo, requested_paths=paths, baseline_head=head, patch=patch
     )
-    refused = {"other-file": ["frobnicate"], "same-file": ["unowned"]}.get(change, [])
+    named = {"other-file": "frobnicate", "same-file": "unowned", "same-line": "frobnicate"}
+    refused = [named[change]] if change in named else []
     gaps = [f"product_reference_not_admitted_at_baseline:executable:{name}" for name in refused]
     assert (report["verdict"], report["required_gaps"]) == ("block" if gaps else "pass", gaps)
 

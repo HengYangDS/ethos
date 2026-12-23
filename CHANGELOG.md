@@ -20,9 +20,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
-- Patch admission no longer refuses a reference that a documentation page showed at the baseline, so
-  a native apply that edits one line of a page is not refused for old text. A pipeline, a script or
-  a module still answers for everything that it names.
+- Patch admission no longer refuses a reference that a documentation page showed at the baseline in
+  a line that the patch leaves alone, so a native apply is not refused for old text. A line that it
+  writes, and a pipeline, a script or a module as a whole, still answer for what they name.
 
 ### Fixed
 

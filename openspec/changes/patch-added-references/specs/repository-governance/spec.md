@@ -4,7 +4,8 @@
 
 Patch admission SHALL report every product reference of a patch that its baseline does not own, in
 stable order, so that one admission names every declaration the repository lacks. A reference that a
-documentation page, or the source of a moved page, showed at the baseline is not the patch's.
+documentation page, or the source of a moved page, showed at the baseline is not the patch's unless
+a line that the patch writes names it.
 
 #### Scenario: A patch consumes two unowned references
 
@@ -15,8 +16,14 @@ documentation page, or the source of a moved page, showed at the baseline is not
 #### Scenario: A patched page already showed an unowned reference
 
 - **WHEN** a patch changes one line of a page that showed an unowned reference at the baseline
+- **AND** no line that the patch writes names the reference
 - **THEN** the admission does not refuse that reference
 - **AND** an adopter's full proof still lists it as a latent gap
+
+#### Scenario: A patch edits the line that shows the reference
+
+- **WHEN** a patch rewrites the line of a page that names an unowned reference
+- **THEN** the admission refuses it, also when the baseline held it
 
 #### Scenario: A patch brings an old reference to another page
 

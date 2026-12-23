@@ -15,8 +15,9 @@ a rule and not a repair.
 
 ## What Changes
 
-- For a documentation page, patch admission judges the references that the patch adds: those that
-  the page did not show at the baseline. A moved page is compared with its source.
+- For a documentation page, patch admission judges the references that are new to the page and
+  those that a line written by the patch names. A moved page is compared with its source, read
+  where it stood.
 - A reference that the patch brings to another page is judged there as before.
 - A pipeline, a script, a manifest or a module answers for everything that it names whenever a
   patch touches it, as today.

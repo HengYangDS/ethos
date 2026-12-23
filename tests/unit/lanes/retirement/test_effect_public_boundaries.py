@@ -83,7 +83,8 @@ def test_superseded_plan_preserves_proof_commitment_and_mode(
     commitment = commitment_fixture(id="change:successor")
 
     monkeypatch.setattr(Path, "is_dir", lambda path: path == Path("/successor"))
-    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_args: object())
+    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_a, **_k: (object(), []))
+    monkeypatch.setattr(linked_effect, "local_state_root", lambda root: root)
     monkeypatch.setattr(
         linked_effect,
         "plan_from_statement",
@@ -406,9 +407,8 @@ def test_a_superseded_proof_without_a_commitment_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A superseded retirement keeps the proof's commitment; a proof without one is refused."""
-    monkeypatch.setattr(
-        linked_effect, "proof_for_repository_transition", lambda *_a, **_k: (object(), [])
-    )
+    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_a, **_k: (object(), []))
+    monkeypatch.setattr(linked_effect, "local_state_root", lambda root: root)
     monkeypatch.setattr(
         linked_effect, "plan_from_statement", lambda *_a, **_k: SimpleNamespace(commitment=None)
     )

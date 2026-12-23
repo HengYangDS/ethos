@@ -455,7 +455,7 @@ def run_gate_graph(
             if selected:
                 continue
             if running:
-                # Every finished gate is recorded by now, so a refusal loses none of them.
+                # Asked before the wait: the gates that the last wait returned are recorded.
                 on_wait()
                 completed, _pending = wait(
                     running, return_when=FIRST_COMPLETED, timeout=_INTERRUPT_POLL_SECONDS

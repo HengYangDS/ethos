@@ -40,14 +40,15 @@ def with_runtime(result: EthosResult) -> EthosResult:
 
 
 def with_repairs(result: EthosResult) -> EthosResult:
-    """Add the registered repair of each listed code, so a refusal also says what to do."""
+    """Add the registered repair of each listed code, once however often a result is projected."""
     repairs = dict.fromkeys((gap_code(gap), repair_for(gap)) for gap in result.required_gaps)
-    notes = tuple(
+    notes = [
         {"severity": "note", "kind": "repair", "code": code, "message": repair}
         for code, repair in repairs
         if repair and repair != result.next_action
-    )
-    return result.replace(diagnostics=(*result.diagnostics, *notes)) if notes else result
+    ]
+    added = [note for note in notes if note not in result.diagnostics]
+    return result.replace(diagnostics=(*result.diagnostics, *added)) if added else result
 
 
 def bounded_result(result: EthosResult, *, anchor: Path | None) -> EthosResult:

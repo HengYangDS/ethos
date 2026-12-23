@@ -20,6 +20,7 @@ from ethos.application.adoption import adopt_repository
 from ethos.application.caller import IDENTITY_UNREADABLE
 from ethos.application.caller import BoundCaller
 from ethos.application.result_projection import with_runtime
+from ethos.contracts.codes.gaps import gap_code
 from ethos.surface.mcp.server import create_server
 from tests.support.fixture_signer import fixture_signer_inputs
 from tests.support.governed_repository import init_git_repo
@@ -103,9 +104,13 @@ def test_a_served_refusal_names_the_registered_repair(tmp_path, monkeypatch) -> 
             return (await client.call_tool("land", raise_on_error=False)).structured_content
 
     served = asyncio.run(landing())
-    codes = dict.fromkeys(gap.partition(":")[0] for gap in served["required_gaps"])
-    repairs = [item["code"] for item in served["diagnostics"] if item.get("kind") == "repair"]
-    assert repairs == list(codes) != []
+    codes = dict.fromkeys(gap_code(gap) for gap in served["required_gaps"])
+    notes = [item for item in served["diagnostics"] if item.get("kind") == "repair"]
+    assert codes
+    assert notes == [
+        {"severity": "note", "kind": "repair", "code": code, "message": "take this step"}
+        for code in codes
+    ]
 
 
 _ANCHOR_STARTED = OBSERVED_STARTED

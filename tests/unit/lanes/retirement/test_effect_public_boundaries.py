@@ -423,6 +423,7 @@ def test_a_superseded_retirement_under_contradictory_proofs_asks_for_a_new_commi
     )
 
     assert report["required_gaps"] == ["contradiction"]
+    assert str(report["next_action"]).startswith(f"at {accepted}, which absorbs this lane: ")
     assert "new commit" in str(report["next_action"])
 
 

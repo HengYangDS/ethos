@@ -21,7 +21,9 @@ repository transition at that HEAD until the HEAD moves. A governed repository m
 - The accepted rule on input keys now speaks of the gates whose results a run records, since an
   admitted proof can answer a run before its gates or before it records them.
 - Superseded retirement from the accepted root reads the proof as publication does, since a run
-  there no longer records another. It refuses with every reason that admission gives.
+  there no longer records another. It refuses with every reason that admission gives. Since those
+  reasons are now printed whole, an unreadable dependency-audit input is named by its error and no
+  longer by its host path.
 
 ## Capabilities
 

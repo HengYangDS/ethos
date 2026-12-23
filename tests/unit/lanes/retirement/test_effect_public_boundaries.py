@@ -168,7 +168,7 @@ def test_landed_plan_binds_and_admits_exact_git_and_lease_facts(
     monkeypatch.setattr(
         linked_effect,
         "proof_attestation",
-        lambda *_args: pytest.fail("landed retirement must not read proof"),
+        lambda *_a, **_k: pytest.fail("landed retirement must not read proof"),
     )
 
     transaction_root, plan = linked_effect.linked_retirement_plan(
@@ -462,6 +462,7 @@ def test_a_contradicted_successor_is_the_head_that_the_refusal_names(
     )
     assert "absorbed_by_not_current_authority_head" in other["required_gaps"]
     assert "contradiction" not in other["required_gaps"]
+    assert str(other["next_action"]).startswith("ethos lane status ")
 
 
 def test_a_superseded_proof_without_a_commitment_is_refused(

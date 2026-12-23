@@ -514,6 +514,22 @@ def test_captured_product_policy_is_bound_by_content_not_reading_build(
         assert decision["reason"] == "dependency_audit_product_policy_changed"
 
 
+def test_an_unreadable_audit_input_is_named_without_its_path(repository, monkeypatch):
+    """The decision's gap reaches results that print it whole, so it holds no host path."""
+    native_transport(monkeypatch, lambda _root, cmd, ecosystem: native_result(cmd, ecosystem))
+    payload = invoke_audit(repository)
+
+    decision = captured_dependency_acceptance(
+        json.dumps(payload),
+        head="a" * 40,
+        source=lambda name: (repository / "absent" / name).read_bytes(),
+        scope="production-release",
+    )
+
+    assert decision["verdict"] == "unknown"
+    assert decision["required_gaps"] == ["dependency_audit_input_unreadable:ENOENT"]
+
+
 @pytest.mark.parametrize("captured", ["own", "judging", "tampered"])
 def test_a_capture_composes_the_subjects_own_or_the_judging_products_policy(
     repository, monkeypatch, captured

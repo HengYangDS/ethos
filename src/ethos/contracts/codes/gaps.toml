@@ -262,6 +262,7 @@ deleted_input_observation_unknown = { owner = "repository.policy", detail = "the
 dependency_audit_head_mismatch = { owner = "adapters.repo" }
 dependency_audit_incomplete = { owner = "repository.policy" }
 dependency_audit_input_path_invalid = { owner = "adapters.repo" }
+dependency_audit_input_unreadable = { owner = "adapters.repo", detail = "the operating system error's name" }
 dependency_audit_inputs_changed = { owner = "ethos" }
 dependency_audit_inputs_missing = { owner = "adapters.repo" }
 dependency_audit_payload_invalid = { owner = "adapters.repo" }

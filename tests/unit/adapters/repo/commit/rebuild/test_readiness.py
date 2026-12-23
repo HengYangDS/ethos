@@ -153,8 +153,13 @@ def _case(repo: Path, base: str, case: str) -> dict[str, str]:
         commit_fixture_file(
             repo, f"openspec/changes/history-rebuild-map/{H1}/x.md", "x\n", "docs: x"
         )
+    if case == "binary":
+        commit_fixture_file(repo, NOTE, f"\0{H1}", "docs: hold bytes")
     if case in {"ref", "keep-unpublishable"}:
         git(repo, "branch", "topic", root)
+    if case == "keep-quotes":
+        quoted = git(repo, "commit-tree", EMPTY_TREE, "-p", root, "-m", f"docs: after {base[:10]}")
+        git(repo, "branch", "topic", quoted)
     if case in {"keep-affected", "retag-unreleased", "private", "untransformable"}:
         message = {"private": f"release {ipv4(10, 0, 0, 1)}", "untransformable": note["after-host"]}
         git(repo, "tag", "-a", "v0", "-m", message.get(case, "release"), base)
@@ -168,6 +173,7 @@ def _case(repo: Path, base: str, case: str) -> dict[str, str]:
     declared = {
         "tagger": ("refs/tags/v0", "retire"),
         "keep-unpublishable": ("refs/heads/topic", "keep"),
+        "keep-quotes": ("refs/heads/topic", "keep"),
         "keep-affected": ("refs/tags/v0", "keep"),
         "keep-own-message": ("refs/tags/v0", "keep"),
         "retag-target": ("refs/tags/v0", "retag"),
@@ -199,11 +205,13 @@ def _case(repo: Path, base: str, case: str) -> dict[str, str]:
         ("header", "rebuild_header_item"),
         ("tagger", "rebuild_header_item"),
         ("tree-name", "rebuild_tree_name_item"),
+        ("binary", "rebuild_binary_item"),
         ("ref", "rebuild_ref_undeclared:refs/heads/topic"),
         ("peer", "rebuild_peer_state:refs/heads/dev:gitlab"),
         ("main", "rebuild_main_not_dev"),
         ("keep-affected", "rebuild_keep_affected:refs/tags/v0"),
         ("keep-own-message", "rebuild_keep_affected:refs/tags/v0"),
+        ("keep-quotes", "rebuild_keep_affected:refs/heads/topic"),
         ("keep-unpublishable", "rebuild_keep_unpublishable:refs/heads/topic"),
         ("retag-target", "rebuild_retag_target_unaffected:refs/tags/v0:retire"),
         ("retag-of-tag", "rebuild_retag_of_tag:refs/tags/v0:retire"),
@@ -211,7 +219,7 @@ def _case(repo: Path, base: str, case: str) -> dict[str, str]:
         ("lightweight", "rebuild_disposition_refused:refs/tags/v0"),
         ("retag-unreleased", "rebuild_retag_unreleased:refs/tags/v0"),
         ("private", "rebuild_tag_message_private:refs/tags/v0"),
-        ("untransformable", "rebuild_tag_message_untransformable:refs/tags/v0"),
+        ("untransformable", "rebuild_undeclared_after_host"),
     ],
 )
 def test_readiness_refuses_what_an_apply_could_not_carry(

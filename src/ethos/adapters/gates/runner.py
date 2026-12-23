@@ -404,6 +404,7 @@ def run_gate_graph(
     parallel: bool,
     on_schedule: Callable[[str], None] | None = None,
     on_result: Callable[[ActionRunResult], None] | None = None,
+    on_wait: Callable[[], None] = lambda: None,
     settled: Mapping[str, ActionRunResult] | None = None,
     epoch: float | None = None,
 ) -> tuple[ActionRunResult, ...]:
@@ -412,6 +413,7 @@ def run_gate_graph(
     A settled result stands for its gate: it is neither run nor reported again, and its
     dependents judge it like any result of this run. An `epoch` shared across runs keeps
     every gate's start offset on one timeline.
+    `on_wait` is called while gates run; what it raises ends them and the run.
     """
     if capacity < 1:
         message = "proof_node_capacity_invalid"
@@ -456,6 +458,7 @@ def run_gate_graph(
                 completed, _pending = wait(
                     running, return_when=FIRST_COMPLETED, timeout=_INTERRUPT_POLL_SECONDS
                 )
+                on_wait()
                 for future in completed:
                     node_id = running.pop(future)
                     results[node_id] = future.result()

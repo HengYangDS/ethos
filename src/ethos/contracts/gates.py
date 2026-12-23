@@ -5,6 +5,7 @@ import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 from pathlib import PurePosixPath
+from typing import Annotated
 from typing import Literal
 from typing import Self
 
@@ -132,13 +133,17 @@ class NativeOutput(BaseModel):
         return self
 
 
+# A name that a gate declares; the published schema refuses an empty one too.
+_Name = Annotated[str, Field(min_length=1)]
+
+
 class Gate(BaseModel):
     """One immutable gate declaration and executable projection."""
 
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
 
-    id: str = Field(min_length=1)
-    kind: str = Field(min_length=1)
+    id: _Name
+    kind: _Name
     command: FrozenTuple[str] = ()
     providers: FrozenTuple[str] = ()
     verification_providers: FrozenTuple[str] = ()
@@ -149,17 +154,17 @@ class Gate(BaseModel):
     tools: FrozenTuple[str] = Field(
         default=(), exclude_if=lambda value: not value, json_schema_extra={"uniqueItems": True}
     )
-    policy: str = "required"
-    profile: str = "product"
-    toolchain: str = "quality-adapter"
+    policy: _Name = "required"
+    profile: _Name = "product"
+    toolchain: _Name = "quality-adapter"
     depends_on: FrozenTuple[str] = ()
-    asset_classes: FrozenTuple[str] = ()
+    asset_classes: FrozenTuple[_Name] = ()
     required_for_paths: FrozenTuple[str] = Field(default=(), exclude_if=lambda value: not value)
-    dimensions: FrozenTuple[str] = ()
-    execution_mode: str = "inprocess"
-    evidence_class: str = "contract"
+    dimensions: FrozenTuple[_Name] = ()
+    execution_mode: _Name = "inprocess"
+    evidence_class: _Name = "contract"
     trust_bearing: bool = False
-    tool_adapter: str = "ethos"
+    tool_adapter: _Name = "ethos"
     writes_files: bool = False
     timeout_seconds: int | None = Field(default=None, ge=1, exclude_if=lambda value: value is None)
     cpu_reservation: int = Field(default=1, ge=1, exclude_if=lambda value: value == 1)
@@ -167,8 +172,8 @@ class Gate(BaseModel):
         default=None,
         json_schema_extra={"propertyNames": {"pattern": _RESOURCE_NAME.pattern}},
     )
-    network_policy: str = "offline"
-    version_source: str = "product"
+    network_policy: _Name = "offline"
+    version_source: _Name = "product"
 
     @model_validator(mode="after")
     def validate_executor(self) -> Self:

@@ -14,10 +14,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
-- `ethos publish --observe-hosted` tells a run that failed only because no runner took a job, as
-  GitHub states in the job's annotation, apart from a failed one: the job, the run and the peer are
-  `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of `block`
-  with `hosted_run_failed:<peer>`.
+- `ethos publish --observe-hosted` tells a run whose failures can all come from a job that no runner
+  took, as GitHub states in the job's annotation, apart from a failed one: the job, the run and the
+  peer are `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of
+  `block` with `hosted_run_failed:<peer>`.
 
 ### Fixed
 

@@ -7,7 +7,7 @@
       it. Five cases of the CLI failed without it; the server case calls the public tool.
 - [x] 1.2 State the three known repairs in the registry. Done when each reaches a refused caller.
       The case names the step that each text has to state.
-- [ ] 1.3 Record the change under `[Unreleased]` in `CHANGELOG.md`.
+- [x] 1.3 Record the change under `[Unreleased]` in `CHANGELOG.md`. One entry.
 
 ## 2. Review
 

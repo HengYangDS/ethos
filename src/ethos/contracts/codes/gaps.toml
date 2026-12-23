@@ -904,7 +904,7 @@ observer_wheel_source_invalid = { owner = "adapters.repo" }
 observer_wheel_unavailable = { owner = "adapters.repo" }
 open = { owner = "adapters.mutation" }
 openspec_acceptance_missing = { owner = "adapters.openspec", detail = "the value that follows the colon" }
-openspec_active_change_ambiguous = { owner = "adapters.openspec", detail = "the value that follows the colon", repair = "set ETHOS_CHANGE to the Change that this work belongs to, then repeat the command" }
+openspec_active_change_ambiguous = { owner = "adapters.openspec", detail = "the value that follows the colon", repair = "name the Change that this work belongs to with --change, or in ETHOS_CHANGE where the command takes no --change, then repeat it" }
 openspec_active_change_identifier_invalid = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_active_change_identifier_is_archive_directory = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_active_change_missing = { owner = "ethos" }

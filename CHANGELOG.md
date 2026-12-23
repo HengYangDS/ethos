@@ -54,6 +54,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
   0.2.0-beta.18, 1 pins 0.2.0-beta.16, 3 pin 0.2.0-beta.15 and 1 selects 0.2.0-beta.18; none names
   an unlisted release, no consumer record went unread and none is unrecorded. The release binding
   records the three it upgrades from under `[release.upgrade_from]` as `attested-main`.
+- The copies run of 2026-12-23 proves the candidate on disposable clones of the 19 governed trees
+  the releasing host reads, one host ticket each. 14 of the 18 trees proved directly pass with
+  no gap; di-effect passes 18 gates with no gap, where it blocked at 0.2.0-beta.18;
+  architecture-publisher, `ethos-film` and filmkit block with the same gap lists as their controls
+  under the selected 0.2.0-beta.18 runtime; openai-responses-proxy blocks in its source-checkout
+  form (10 gates, 7 gaps) and passes in its installed-runtime form (10 gates, no gap);
+  web-ingestion-benchmark passes in both forms (16 gates, no gap). By gap code, across the 4
+  trees that block: `gate_failed` 11, `gate_execution_not_proven` 11,
+  `quality_obligation_unproven` 6, `gate_dependency_not_proven` 4. No tree reports a new
+  required gap or a new refusal. A session other than the run's author read the result before
+  the tag.
 
 ## [0.2.0-beta.18] - 2026-12-22
 

@@ -91,13 +91,11 @@ def retry_forge_job(root: Path, request: RetryRequest) -> EthosResult:
         _claim(root, request, job)
     except ValueError as error:
         return EthosResult.from_outcome("forge job retry", outcome_of(error))
-    new = post_retry(root, url, request.job)
+    new = _settle(root, request, post_retry(root, url, request.job))
     if new is None:
-        _record(root, request, "unknown", {"state": "outcome_unknown"})
         step = f"glab ci get --repo {shlex.quote(url)} --pipeline-id {job['pipeline']}"
         lost = Outcome.of("unknown", f"{_UNREAD}:{request.peer}", next_action=step)
         return EthosResult.from_outcome("forge job retry", lost, state="outcome_unknown")
-    _record(root, request, "pass", {"state": "retried", "job": new})
     return _answered("forge job retry", "retried", request.peer, new)
 
 
@@ -139,15 +137,30 @@ def _read(root: Path, url: str, request: JobRequest) -> dict[str, object]:
 
 def _claim(root: Path, request: RetryRequest, job: Mapping[str, object]) -> None:
     """Judge the retry and record its request in one turn, so a second caller reads the record."""
-    lock = FileLock(local_state_root(root) / "forge-retry.lock", mode=0o600)
+    # The file stays: a waiter on a removed one and a caller of its successor would both go on.
+    path = local_state_root(root) / "forge-retry.lock"
+    lock = FileLock(path, mode=0o600, fallback_to_soft=False, preserve_lock_file=True)
     try:
-        held = lock.acquire(timeout=seconds("lock"))
+        with lock.acquire(timeout=seconds("lock")):
+            _judge(root, request, job)
+            _record(root, request, "unknown", {"state": "requested"})
     except Timeout:
+        # This lock, or the one that every record of the repository takes: nothing was posted.
         _refuse("forge_job_retry_busy")
-    # Outside the `try`: the record takes locks of its own, and their timeout is not this one.
-    with held:
-        _judge(root, request, job)
-        _record(root, request, "unknown", {"state": "requested"})
+
+
+def _settle(
+    root: Path, request: RetryRequest, new: dict[str, object] | None
+) -> dict[str, object] | None:
+    """Record what the forge answered, and return the new job only where the record holds it."""
+    outcome: dict[str, object] = {"state": "retried", "job": new}
+    if new is None:
+        outcome = {"state": "outcome_unknown"}
+    try:
+        _record(root, request, "unknown" if new is None else "pass", outcome)
+    except Timeout:
+        return None
+    return new
 
 
 def _judge(root: Path, request: RetryRequest, job: Mapping[str, object]) -> None:

@@ -19,7 +19,8 @@ source on `dev` at `d98081605` and both met by governed repositories' sessions:
 - An executing host run binds the current tree, or refuses a focused run without an exact head by
   name. It never reports evidence as unproven that it did not bind.
 - A refusal before the gates states that nothing was executed and names the selected gates as not
-  run, and its next action names the form that runs them.
+  run: delivered by the Change `refusals-name-their-cause`. Its next action stays the full proof,
+  which an accepted requirement fixes.
 - Regressions for both cases.
 - The names of the gates that did not run go in `data.not_run`, the field that
   `host-ticket-release` gave a host proof whose admission is refused. Two cases that repair

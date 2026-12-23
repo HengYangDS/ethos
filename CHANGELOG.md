@@ -12,6 +12,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** `ethos lane repair-signature` re-signs an unsigned accepted commit only when
+  `--corrections` names it, as `{"<commit>": {"resign": true}}`, with a backup and a reason. The
+  option `--replacement` is gone. A recorded repair still continues without its request.
+
 ### Fixed
 
 - An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy

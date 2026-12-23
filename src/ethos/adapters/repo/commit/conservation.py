@@ -3,8 +3,8 @@
 from typing import TYPE_CHECKING
 from typing import cast
 
+from ethos.adapters.repo.commit.repaired import repaired_object_provenance
 from ethos.adapters.repo.commit.rewrite import refreshed_object_provenance
-from ethos.adapters.repo.commit.signature import repaired_object_provenance
 from ethos.adapters.repo.git import is_ancestor
 from ethos.contracts.verdict import report_verdict
 

@@ -17,8 +17,8 @@ from ethos.adapters.actor import process_issuer
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.commit.creation import create_signed_tag
+from ethos.adapters.repo.commit.repaired import repaired_object_provenance
 from ethos.adapters.repo.commit.signature import RESULT
-from ethos.adapters.repo.commit.signature import repaired_object_provenance
 from ethos.adapters.repo.commit.signature import signature_record_coordinates
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git import git_common_dir

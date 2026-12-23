@@ -902,7 +902,6 @@ Each operation runs when exactly its flags are given:
 **Parameters**:
 
 * `--expect-head STR`: The head the operation compares before it acts.
-* `--replacement STR`: The re-signed commit that replaces the accepted tip. *[default: ""]*
 * `--corrections PATH`: A JSON file of the identity corrections to make.
 * `--corrections-sha256 STR`: The SHA-256 of the corrections the preview read. *[default: ""]*
 * `--reason STR`: Why the operation is requested. *[default: ""]*

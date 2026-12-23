@@ -15,7 +15,7 @@ import ethos.adapters.repo.commit.history as history
 import ethos.adapters.repo.git_effects as effects
 from ethos.adapters.admission.publication import ref_update_admission_report
 from ethos.adapters.openspec.commitment import load_openspec_commitment
-from ethos.adapters.repo.commit.signature import completed_signature_repair
+from ethos.adapters.repo.commit.repaired import completed_signature_repair
 from ethos.adapters.repo.commit.signature import signature_coordinates
 from ethos.adapters.repo.commit.signature import signature_plan
 from ethos.adapters.repo.git_effect_attestation import issue
@@ -36,6 +36,7 @@ from tests.support.proof import seed_executed_proof
 from tests.support.semantic import attestation_fixture
 from tests.support.signature import killed_signature_repair
 from tests.support.signature import repair_fixture_history
+from tests.support.signature import resign
 from tests.support.signature import signature_repository
 
 
@@ -148,7 +149,7 @@ def test_completed_repair_provenance_requires_actual_ref_effect(tmp_path, monkey
 def test_repair_keeps_the_mirror_where_its_source_commit_declared_it(tmp_path):
     """DR-0013: a source that declared the mirror in the workspace binding keeps that meaning."""
     repo, old, _candidate = signature_repository(tmp_path, legacy_mirror=True)
-    result = repair.repair_signature(root=repo, expect_head=old, apply=True, authorized=True)
+    result = resign(repo, old, apply=True, authorized=True)
     assert result["verdict"] == "pass", result
     new = result["head"]
     assert isinstance(new, str)

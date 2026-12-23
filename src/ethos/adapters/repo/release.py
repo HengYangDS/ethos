@@ -13,7 +13,7 @@ from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.commit.integration import validate_replayed_commits
 from ethos.adapters.repo.commit.provenance import accepted_provenance
 from ethos.adapters.repo.commit.provenance import lane_creation_boundary
-from ethos.adapters.repo.commit.signature import repaired_object_provenance
+from ethos.adapters.repo.commit.repaired import repaired_object_provenance
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import current_tracked_head

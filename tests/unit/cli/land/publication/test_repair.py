@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-import ethos.adapters.repo.commit.signature as signature_observation
+import ethos.adapters.repo.commit.repaired as repaired
 from ethos.adapters.admission.publication import push_admission_report
 from ethos.adapters.admission.publication import ref_update_admission_report
 from ethos.adapters.mutation.lane_retirement.absorbed import retire_absorbed_ref
@@ -112,16 +112,14 @@ def test_completed_history_repair_resolves_proposal_objects_without_ref_rewrite(
         repo, tmp_path / "original.bundle", corrections={old: {"resign": True}}
     )
     assert git(repo, "rev-parse", "proposal/old-signature") == old
-    relation = signature_observation.repaired_object_provenance(repo, old=old, new=replacement)
+    relation = repaired.repaired_object_provenance(repo, old=old, new=replacement)
     assert relation is not None
     mapping = relation["mapping"]
     assert isinstance(mapping, dict)
     assert mapping[old] == replacement
     assert relation["attestation_id"]
     with _attestations_without(repo, "predicate", SIGNATURE_PREDICATE):
-        assert (
-            signature_observation.repaired_object_provenance(repo, old=old, new=replacement) is None
-        )
+        assert repaired.repaired_object_provenance(repo, old=old, new=replacement) is None
 
     write_publication_topology(repo)
     release = repo / ".ethos/release.toml"

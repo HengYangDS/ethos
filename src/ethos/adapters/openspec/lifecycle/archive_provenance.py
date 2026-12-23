@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from ethos.adapters.repo.commit.history import observe_history_repair_mapping
+from ethos.adapters.repo.commit.repaired import completed_signature_repair
 from ethos.adapters.repo.commit.rewrite import RewriteEdge
 from ethos.adapters.repo.commit.rewrite import validated_refresh_edge
 from ethos.adapters.repo.commit.signature import RESULT
-from ethos.adapters.repo.commit.signature import completed_signature_repair
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import run_git
@@ -126,20 +126,16 @@ def _repair_edges(
         if new not in cache:
             if new not in repair_mappings:
                 history = coordinates.get("history") if isinstance(coordinates, Mapping) else None
-                if isinstance(history, Mapping) and isinstance(
-                    corrections := history.get("corrections"), Mapping
+                corrections = history.get("corrections") if isinstance(history, Mapping) else None
+                if (
+                    not isinstance(corrections, Mapping)
+                    or not is_ancestor(root, previous, old)
+                    or not any(is_ancestor(root, str(oid), previous) for oid in corrections)
                 ):
-                    if not is_ancestor(root, previous, old) or not any(
-                        is_ancestor(root, str(oid), previous) for oid in corrections
-                    ):
-                        continue
-                    repair_mappings[new] = observe_history_repair_mapping(
-                        root, old, new, corrections=corrections
-                    )
-                else:
-                    if previous != old:
-                        continue
-                    repair_mappings[new] = {old: new}
+                    continue
+                repair_mappings[new] = observe_history_repair_mapping(
+                    root, old, new, corrections=corrections
+                )
             mapping = repair_mappings[new]
         else:
             mapping = (cache[new] or {}).get("mapping")

@@ -4,13 +4,12 @@ import subprocess
 
 import pytest
 
-import ethos.adapters.mutation.accepted.signature as repair
 import ethos.adapters.repo.git as git_adapter
 from ethos.adapters.repo.commit.history import observe_history_repair_mapping
 from ethos.adapters.repo.commit.history import prepare_history_repair
 from ethos.adapters.repo.commit.history import replacement_payload
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
-from ethos.adapters.repo.commit.signature import superseded_history_gaps
+from ethos.adapters.repo.commit.repaired import superseded_history_gaps
 from ethos.adapters.repo.git import ancestry
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import unsigned_commit_payload
@@ -18,6 +17,7 @@ from tests.support.fixture_signer import configure_fixture_signer
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.signature import repair_fixture_history
+from tests.support.signature import resign
 from tests.support.signature import signature_repository
 from tests.unit.adapters.repo.commit.support import commit_named
 
@@ -211,7 +211,7 @@ def test_superseded_history_blocks_a_descendant_of_a_corrected_object(tmp_path):
 def test_superseded_history_blocks_a_descendant_of_a_plain_replaced_object(tmp_path):
     """A merge re-importing plain identity-replaced history is refused the same way."""
     repo, old, _ = signature_repository(tmp_path)
-    applied = repair.repair_signature(root=repo, expect_head=old, apply=True, authorized=True)
+    applied = resign(repo, old, apply=True, authorized=True)
     assert applied["verdict"] == "pass", applied
     new = applied["head"]
     assert isinstance(new, str)

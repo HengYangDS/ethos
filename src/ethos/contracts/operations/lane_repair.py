@@ -73,10 +73,9 @@ class TrustCommitSignerRequest(CommandRequest):
 
 
 class RepairSignatureRequest(CommandRequest):
-    """Repair accepted signatures or historical identities, or judge a history rebuild."""
+    """Repair selected signatures or identities, or judge a history rebuild."""
 
     expect_head: ExpectHead = None
-    replacement: str = described("", "The re-signed commit that replaces the accepted tip.")
     corrections: Path | None = described(None, "A JSON file of the identity corrections to make.")
     corrections_sha256: str = described("", "The SHA-256 of the corrections the preview read.")
     reason: Reason = ""
@@ -184,7 +183,7 @@ REPAIR_SIGNATURE = Command(
             "Observe the repair, or recover a partial one, and name the request that applies it.",
             "Rewrite the accepted history as previewed, keeping the verified originals.",
             select="census=false rebuild=unset",
-            request="expect_head replacement corrections corrections_sha256 reason backup",
+            request="expect_head corrections corrections_sha256 reason backup",
             authorization="authorize",
         ),
     ),

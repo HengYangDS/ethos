@@ -8,7 +8,7 @@ from pathlib import Path
 
 import ethos.adapters.mutation.publication.observation as publication_observation
 import ethos.adapters.repo.git as git
-from ethos.adapters.repo.commit.signature import repaired_peer_ref_provenance
+from ethos.adapters.repo.commit.repaired import repaired_peer_ref_provenance
 from ethos.adapters.repo.git_object import GitObjectKind
 from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.repo.git_object import zero_oid

@@ -45,10 +45,19 @@
       reads a changed path. Done when none reports a finding on the committed head. Pre-check
       rsc-pc1 at `572df76df`: passed, 0 findings; 573 of 573 test files, 11,343 passed, 1 skipped,
       1 xfailed in 1,919 s (hardening/lane/proof/rsc-pc1.launch.out, ended 07:13:05).
-- [ ] 2.3 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
+- [x] 2.3 Run the copies run of DR-0029 at the candidate. Done when every governed tree the host
       reads was proved on a disposable clone, one ticket each, each blocked tree was proved again
       under its own runtime at the same head, no tree reports a gap its accepted runtime does not,
-      and the entry prints the count of each gap code.
+      and the entry prints the count of each gap code. Run `copies-20261223` (README.md sha256
+      `8cadfb03d174093b47034aa63f7982ad722f0dc79bcf37d024329d6e3cd38ea1`): 19 clones proved,
+      14 of 18 trees pass directly, di-effect passes 18/0, architecture-publisher 13/12,
+      `ethos-film` 13/8 and filmkit 13/5 block as their controls do, openai-responses-proxy
+      passes installed 10/0, web-ingestion-benchmark passes 16/0 in both forms; no new required
+      gap or refusal; gap codes 32: gate_failed 11, gate_execution_not_proven 11,
+      quality_obligation_unproven 6, gate_dependency_not_proven 4; read by session
+      `local_1a975ba8` (record sha256
+      `39ee13e3bacef99c69313f6b039f977e79e44f54dc8375a29da1a016b06aa6c7`), no blocking
+      finding.
 
 ## Workflow follow-up
 

@@ -559,14 +559,47 @@ def _classified(sighting: Sighting, feed: Feed) -> Iterator[tuple[str, bytes]]:
 
 
 def scanned_lines(sighting: Sighting, feed: Feed) -> list[str]:
-    """Return the lines the scan reads: all but a message's declared trailers and paragraph."""
-    text = sighting.text
-    if sighting.closing and sighting.closing in feed.paragraphs:
-        head, _closing, tail = text.rpartition(sighting.closing)
-        text = head + tail
+    """Return the lines the scan reads and a rebuild keeps: all but a message's declared items.
+
+    A removed run takes the blank lines above it when a blank line or the message's end follows. A
+    kept line directly below it still needs them: Git reads trailers only after a blank line.
+    """
+    lines = _marked_lines(sighting, feed)
+    kept: list[str] = []
+    ended = False
+    for before, line in zip(["", *lines], lines, strict=False):
+        blank = line is not None and not line.strip()
+        if before is None and blank:
+            _drop_blank_end(kept)
+        ended = line is None or (ended and blank)
+        kept += [] if line is None else [line]
+    if ended:
+        _drop_blank_end(kept)
+    return kept
+
+
+def _marked_lines(sighting: Sighting, feed: Feed) -> list[str | None]:
+    """Return a text's lines, with None where a declared trailer or closing paragraph stood."""
+    rows = sighting.text.splitlines(keepends=True)
     declared = {trailer for trailer in sighting.trailers if trailer in feed.trailers}
-    lines = text.splitlines(keepends=True)
-    return [line for line in lines if line.rstrip("\r\n") not in declared]
+    lines = [None if row.rstrip("\r\n") in declared else row for row in rows]
+    if sighting.closing and sighting.closing in feed.paragraphs:
+        size = len(sighting.closing.splitlines())
+        # Whole lines are compared: a kept trailer may cite the paragraph's text inside its own.
+        starts = (
+            at
+            for at in range(len(rows) - size, -1, -1)
+            if "".join(rows[at : at + size]).rstrip("\n") == sighting.closing
+        )
+        at = next(starts, None)
+        if at is not None:
+            lines[at : at + size] = [None]
+    return lines
+
+
+def _drop_blank_end(lines: list[str]) -> None:
+    while lines and not lines[-1].strip():
+        lines.pop()
 
 
 def _host_candidates(line: str) -> list[Span]:

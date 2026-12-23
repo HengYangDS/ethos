@@ -34,6 +34,10 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+# The marker of the span that the fixture's record declares.
+_DECLARED = marker(KEY, "prefix", H1, "", F1)
+
+
 def _bind(repo: Path, text: str, *, refs: tuple[str, ...] | None = None) -> object:
     bound = bind(repo, path=RECORD, old=land_record(repo, text), key=KEY, refs=refs)
     if bound.gaps:
@@ -124,16 +128,20 @@ def test_an_entry_that_does_not_bind_refuses_by_its_gap(
     assert list(refused.value.outcome.gaps) == gaps
 
 
-@pytest.mark.parametrize("case", ["unsigned", "scope", "refs", "marker", "public"])
+@pytest.mark.parametrize("case", ["unsigned", "scope", "refs", "marker", "glued", "public"])
 def test_the_binding_refuses_what_its_originals_and_scope_cannot_carry(
     tmp_path: Path, case: str
 ) -> None:
     """What the originals and the scope cannot carry refuses, naming no value.
 
     An unsigned original named in clear, a base outside the Change, another ref set, a marker
-    already in an original and an unresolvable public peer each name their gap.
+    of no entry or a declared one inside a longer run of labels in an original, and an
+    unresolvable public peer each name their gap.
     """
-    extra = f"already {marker(KEY, 'host', H1)}\n" if case == "marker" else ""
+    extra = {
+        "marker": f"{_DECLARED} and {marker(KEY, 'host', 'other.example')}\n",
+        "glued": f"{_DECLARED} and ff{_DECLARED}\n",
+    }.get(case, "")
     repo, base = peer_history(tmp_path, signed=case != "unsigned", extra=extra)
     first = git(repo, "rev-list", "--max-parents=0", "HEAD")
     text = record(first if case == "scope" else base)
@@ -149,9 +157,17 @@ def test_the_binding_refuses_what_its_originals_and_scope_cannot_carry(
         "scope": "rebuild_base_outside_change",
         "refs": "rebuild_ref_set_mismatch",
         "marker": "rebuild_original_marker",
+        "glued": "rebuild_original_marker",
         "public": "rebuild_public_peer_unresolved",
     }[case]
     assert expected in refused.value.outcome.gaps
+
+
+def test_an_original_may_hold_the_marker_of_a_declared_item(tmp_path: Path) -> None:
+    """An earlier redaction wrote it, and the rebuilt text would hold the same marker there."""
+    repo, base = peer_history(tmp_path, extra=f"already {_DECLARED}\n")
+
+    assert getattr(_bind(repo, record(base)), "id", "") == "fixture-rebuild"
 
 
 def test_a_former_go_module_host_is_admitted_only_where_an_import_path_ties_it() -> None:

@@ -239,11 +239,11 @@ def projection_preimages(root: Path, head: str) -> dict[str, str]:
 def _baseline_reference_files(
     root: Path, head: str, changes: list[dict[str, object]]
 ) -> dict[str, str]:
-    """Read declared carriers and the changed files in one object batch, with exact newlines."""
-    changed = frozenset(str(change["old_path"]) for change in changes)
+    """Read declared carriers and the changed pages in one object batch, with exact newlines."""
+    pages = frozenset(filter(_PAGE.matches, (str(change["old_path"]) for change in changes)))
     return {
         path: text
-        for path, text in _object_files(root, head, changed).items()
+        for path, text in _object_files(root, head, pages).items()
         if any(carrier.matches(path) for carrier in REFERENCE_CARRIERS)
     }
 
@@ -453,7 +453,7 @@ def _patch_references(
             product_references_from_files(
                 files,
                 context_files=context,
-                held_pages=_held_pages(changes, context_files),
+                held_pages=_held_pages(changes, effects, context_files),
                 declared_commands=declared_commands,
                 include_declarations=False,
                 retained_steps=retained_ci_steps(context_files),
@@ -473,19 +473,21 @@ def _patch_references(
 
 
 def _held_pages(
-    changes: list[dict[str, object]], baseline_files: dict[str, str]
+    changes: list[dict[str, object]], effects: dict[str, str], baseline_files: dict[str, str]
 ) -> dict[str, tuple[str, str]]:
     """Return the baseline path and text of each changed page, by the page's path after the patch.
 
     A page shows a command and runs none, so a line that the patch leaves alone is not the patch's;
-    a page that the patch turns into a script is no page any more.
+    a page that the patch turns into a script is no page any more, and a copy is a page of its own.
     A pipeline, a script or a module runs what it names: a patch of one answers for all of it.
     """
     pairs = ((str(change["path"]), str(change["old_path"])) for change in changes)
     return {
         path: (old, baseline_files[old])
         for path, old in pairs
-        if old in baseline_files and all(map(_PAGE.matches, (path, old)))
+        if old in baseline_files
+        and (old == path or effects.get(old) == "delete")
+        and all(map(_PAGE.matches, (path, old)))
     }
 
 

@@ -205,6 +205,26 @@ def test_a_patch_answers_for_the_references_that_it_adds(tmp_path: Path, change:
     assert (report["verdict"], report["required_gaps"]) == ("block" if gaps else "pass", gaps)
 
 
+def test_a_copied_page_answers_for_what_the_copy_shows(tmp_path: Path) -> None:
+    """The source stays where it is, so the copy is a new page that takes the command up."""
+    repo, _head = _repository(tmp_path)
+    source, copy = "docs/old.md", "docs/copy.md"
+    (repo / "docs").mkdir(exist_ok=True)
+    (repo / source).write_text("# Notes\n\n```bash\nfrobnicate now\n```\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "show an unowned command")
+    head = git(repo, "rev-parse", "HEAD")
+    (repo / copy).write_text((repo / source).read_text())
+    git(repo, "add", copy)
+    patch = git(repo, "diff", "HEAD", "-C", "--find-copies-harder", "--", source, copy) + "\n"
+    assert "copy from" in patch
+    git(repo, "reset", "-q", "--hard")
+    report = admission.patch_admission(
+        root=repo, requested_paths=(copy,), baseline_head=head, patch=patch
+    )
+    assert report["reason"] == "product_reference_not_admitted_at_baseline:executable:frobnicate"
+
+
 def test_a_page_that_becomes_a_script_answers_for_all_that_it_runs(tmp_path: Path) -> None:
     """The baseline showed the command on a page; the patch makes a script of it that runs it."""
     repo, _head = _repository(tmp_path)

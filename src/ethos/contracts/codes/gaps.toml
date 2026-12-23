@@ -1258,6 +1258,7 @@ rebuild_base_unresolved = { owner = "adapters.repo" }
 rebuild_binary_item = { owner = "adapters.repo" }
 rebuild_count_mismatch = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_disposition_refused = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_evidence_invalid = { owner = "adapters.repo" }
 rebuild_feed_uncovered = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_history_hidden = { owner = "adapters.repo" }
 rebuild_host_outside_pattern = { owner = "adapters.repo", detail = "the value that follows the colon" }
@@ -1266,8 +1267,10 @@ rebuild_id_context_repeated = { owner = "repository", detail = "the value that f
 rebuild_id_context_unknown = { owner = "repository", detail = "the value that follows the colon" }
 rebuild_id_digest_mismatch = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_id_untied = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_item_left = { owner = "adapters.mutation" }
 rebuild_key_generation_mismatch = { owner = "adapters.repo" }
 rebuild_main_not_dev = { owner = "adapters.repo" }
+rebuild_not_recorded = { owner = "adapters.mutation" }
 rebuild_object_name_mismatch = { owner = "adapters.repo" }
 rebuild_original_marker = { owner = "adapters.repo" }
 rebuild_original_unplaced = { owner = "adapters.repo" }
@@ -1275,6 +1278,7 @@ rebuild_original_unresolved = { owner = "adapters.repo", detail = "the value tha
 rebuild_original_unsigned = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_originals_borrowed = { owner = "adapters.repo" }
 rebuild_originals_missing = { owner = "adapters.repo" }
+rebuild_pair_not_conserved = { owner = "adapters.repo" }
 rebuild_path_public = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_path_segment = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_path_untied = { owner = "adapters.repo", detail = "the value that follows the colon" }
@@ -1283,15 +1287,18 @@ rebuild_peer_ref_undeclared = { owner = "adapters.repo", detail = "the value tha
 rebuild_peer_state = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_peer_unknown = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_peer_unread = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_private_address = { owner = "adapters.repo" }
 rebuild_public_peer_unresolved = { owner = "adapters.repo" }
 rebuild_quote_ambiguous = { owner = "adapters.repo" }
 rebuild_quote_cycle = { owner = "adapters.repo" }
+rebuild_quote_left = { owner = "adapters.mutation" }
 rebuild_record_changed_in_image = { owner = "adapters.repo" }
 rebuild_record_free_string = { owner = "repository" }
 rebuild_record_invalid = { owner = "repository", detail = "the value that follows the colon" }
 rebuild_record_path_invalid = { owner = "adapters.repo" }
 rebuild_record_unread = { owner = "adapters.repo" }
 rebuild_record_unreadable = { owner = "repository" }
+rebuild_ref_left = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 rebuild_ref_set_mismatch = { owner = "adapters.repo" }
 rebuild_ref_unaffected = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_ref_undeclared = { owner = "adapters.repo", detail = "the value that follows the colon" }
@@ -1299,10 +1306,13 @@ rebuild_retain_declared = { owner = "adapters.repo", detail = "the value that fo
 rebuild_retain_private = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_retain_segment = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_retain_unused = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_signature_untrusted = { owner = "adapters.repo" }
 rebuild_tag_message_private = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_undeclared = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_undeclared_after_host = { owner = "adapters.repo" }
+rebuild_undone = { owner = "adapters.mutation" }
 rebuild_witness_misplaced = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_worktree_on_retired = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 record_marker_malformed = { owner = "adapters.repo" }
 record_marker_unkeyed = { owner = "adapters.repo" }
 record_marker_unpaired = { owner = "adapters.repo" }

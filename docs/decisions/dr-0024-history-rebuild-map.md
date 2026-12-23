@@ -7,6 +7,8 @@ decision_status: accepted
 date: 2026-11-12
 relations:
   current_owner: ../../openspec/specs/repository-governance/spec.md
+  updated_by:
+    - DR-0055
 ---
 
 # DR-0024: History Is Rebuilt Once, Under One Change-Local Record, With Originals Held Locally
@@ -101,6 +103,10 @@ DR-0023's 105,000; landing 1 takes them to 79,737 and 101,764 at `f420780e8`.
   prefetch refs. A tag whose target is unaffected, or whose object targets another tag, cannot be
   re-tagged: readiness points it to retire, and the owner re-creates it by hand afterwards if it is
   wanted.
+
+  (By [DR-0055](dr-0055-a-rebuild-moves-its-tags.md) the apply moves each re-created tag itself,
+  and no tag is held.)
+
 - **Only readiness and the apply read the key.** Readiness recomputes the transform in memory, and
   the apply checks the key against every witness and every count before it writes anything. The
   apply transforms each re-tagged tag's message and keeps it in its signed result record; the re-tag
@@ -132,6 +138,9 @@ DR-0023's 105,000; landing 1 takes them to 79,737 and 101,764 at `f420780e8`.
   ETHOS's reports say "originals held locally", never "purged". Afterwards a reader that asks for a
   rebuild edge answers unknown, and the rebuilt commits remain ordinary signed history for every
   other reader.
+
+  (By [DR-0055](dr-0055-a-rebuild-moves-its-tags.md) no command ends them yet.)
+
 - **The records are permanent provenance.** The `rebuild:<id>` records, the attempt, the result, the
   applied ref update, each observed absence and the release, have no end condition, as DR-0018's
   historical artifact attestations have none, and record retirement plans no rebuild kind.
@@ -151,6 +160,10 @@ DR-0023's 105,000; landing 1 takes them to 79,737 and 101,764 at `f420780e8`.
   records its re-created tag, whatever the push check's mode. Under a record root, a rebuilt blob
   passes marker pairing only when it equals its original with exactly the declared items replaced,
   checked through the bijection while the originals are present.
+
+  (By [DR-0055](dr-0055-a-rebuild-moves-its-tags.md) tags publish before branches, and no refusal
+  text is read.)
+
 - **One observer reads every peer.** The publication observer extends from exact refs to namespaces;
   the rebuild, proposal absorption and the push check read through it, and none of its failure
   reports carries the remote's stderr, which can name a peer's address, while a local tool's failure
@@ -166,12 +179,20 @@ DR-0023's 105,000; landing 1 takes them to 79,737 and 101,764 at `f420780e8`.
   the peer, when a peer has left the record's declared state. The applies of the rebuild, the
   release and the rollback are destructive under ordinary authorization, each its own operation of
   the repair command, and a head is required only where an operation takes one.
+
+  (By [DR-0055](dr-0055-a-rebuild-moves-its-tags.md) there is no release command, and the
+  rollback inverts one transaction.)
+
 - **Two landings.** Landing 1 ships the record, the grammar's one scan and named contexts, the
   binding, the peer observer, the generation owner's read, the transform without writes, readiness
   with its publishability checks and keyless readiness; it is effect-free and releasable, and it
   ships in beta.9. Landing 2 ships the apply, verification, the readers, the push baselines, the
   strict marker pairing, release, rollback and the pack steps as one candidate with two review and
   proof slices, so no release ships an apply whose re-created tags cannot publish.
+
+  (By [DR-0055](dr-0055-a-rebuild-moves-its-tags.md) the second landing has no release command,
+  pack steps or rehearsal peer.)
+
 - **ETHOS's own R8 (e) run is keyless.** It is a read-only mode of the repair command, proposed as
   `--census`, with no record and no key: the local feed, F's grammar and the trailer rule are its
   inputs, and counts by form and ref class its output. It runs over ETHOS's local refs and so

@@ -41,6 +41,21 @@ HEAD = "a" * 40
         ),
         (f"--rebuild {RECORD}", "lane.repair-signature.rebuild.preview", ("read", "remote-read")),
         (
+            f"--rebuild {RECORD} --apply --authorize --expect-head {HEAD} --backup x --key-stdin",
+            "lane.repair-signature.rebuild.apply",
+            ("read", "remote-read", "local-evidence-write", "local-write"),
+        ),
+        (
+            f"--rebuild {RECORD} --rollback --expect-head {HEAD}",
+            "lane.repair-signature.rollback.preview",
+            ("read", "remote-read"),
+        ),
+        (
+            f"--rebuild {RECORD} --rollback --apply --authorize --expect-head {HEAD}",
+            "lane.repair-signature.rollback.apply",
+            ("read", "remote-read", "local-evidence-write", "local-write"),
+        ),
+        (
             f"--expect-head {HEAD}",
             "lane.repair-signature.preview",
             ("read", "local-evidence-write"),

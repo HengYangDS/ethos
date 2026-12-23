@@ -16,6 +16,7 @@ from os.path import relpath
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import NamedTuple
 
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.attestation_set import ATTESTATION_SET_REF
@@ -62,20 +63,19 @@ _ADMITTED = (
 _PRIVATE = ("refs/worktree/", "refs/bisect/", "refs/rewritten/")
 
 
-def rebuild_readiness(root: Path, *, record: str, key: str) -> dict[str, object]:
-    """Report the readiness of the rebuild that the record at `record` authorizes.
+class Judged(NamedTuple):
+    """A readiness report with what the apply needs of it: the binding and the planned rewrite."""
 
-    The record is read at the accepted head, given from the repository root or absolutely.
-    """
-    path = Path(record)
-    relative = Path(relpath(path.resolve(), root.resolve())) if path.is_absolute() else path
+    report: dict[str, object]
+    path: str
+    bound: Binding
+    rewrite: Rewrite
+
+
+def rebuild_readiness(root: Path, *, record: str, key: str) -> dict[str, object]:
+    """Report the readiness of the rebuild that the record at `record` authorizes."""
     try:
-        secret = read_key(key)
-        policy = load_branch_role_policy(root)
-        accepted = f"refs/heads/{policy.accepted_branch}"
-        old = run_git(root, "rev-parse", "--verify", accepted).stdout.strip()
-        bound = bind(root, path=relative.as_posix(), old=old, key=secret)
-        return _report(root, relative.as_posix(), secret, bound, policy=policy, old=old)
+        return judged_rebuild(root, record=record, key=key).report
     except ProcessExecutionError as error:
         gaps: tuple[str, ...] = (error.code,)
     except ValueError as error:
@@ -83,8 +83,39 @@ def rebuild_readiness(root: Path, *, record: str, key: str) -> dict[str, object]
     return {"verdict": "block", "state": "blocked", "required_gaps": list(gaps), "next_action": ""}
 
 
+def record_path(root: Path, record: str) -> str:
+    """Return the record's path from the repository root, whether it was given so or absolutely."""
+    path = Path(record)
+    if path.is_absolute():
+        path = Path(relpath(path.resolve(), root.resolve()))
+    return path.as_posix()
+
+
+def judged_rebuild(root: Path, *, record: str, key: str) -> Judged:
+    """Judge a rebuild; the record is read at the accepted head, by its path from the root.
+
+    An absolute path is taken as well. What cannot be read at all raises its fixed gap.
+    """
+    path = record_path(root, record)
+    secret = read_key(key)
+    policy = load_branch_role_policy(root)
+    accepted = f"refs/heads/{policy.accepted_branch}"
+    old = run_git(root, "rev-parse", "--verify", accepted).stdout.strip()
+    bound = bind(root, path=path, old=old, key=secret)
+    rewrite = _planned(bound, secret, path)
+    report = _report(root, path, secret, bound, rewrite, policy=policy, old=old)
+    return Judged(report, path, bound, rewrite)
+
+
 def _report(
-    root: Path, path: str, key: bytes, bound: Binding, *, policy: BranchRolePolicy, old: str
+    root: Path,
+    path: str,
+    key: bytes,
+    bound: Binding,
+    rewrite: Rewrite,
+    *,
+    policy: BranchRolePolicy,
+    old: str,
 ) -> dict[str, object]:
     config = release_config(root)
     known = local_feed(root)
@@ -94,7 +125,6 @@ def _report(
     )
     declared = {image for item in bound.resolved for image in item.images}
     discovered = discovered_gaps(bound.history, bound.feed, declared, known.feed)
-    rewrite = _planned(bound, key, path)
     gaps = [
         *bound.gaps,
         *known.gaps,
@@ -103,6 +133,7 @@ def _report(
         *peer_gaps,
         *sorted(discovered),
         *rewrite.gaps,
+        *_private_gaps(bound, rewrite),
         *_retag_gaps(root, bound, rewrite),
         *_hidden_gaps(root),
     ]
@@ -134,6 +165,19 @@ def _planned(bound: Binding, key: bytes, path: str) -> Rewrite:
     ]
     held = {item.oid for item in bound.found}
     return plan_rewrite(bound.history, bound.feed, key, starts=starts, held=held, record_path=path)
+
+
+def _private_gaps(bound: Binding, rewrite: Rewrite) -> Iterator[str]:
+    """No text of the rebuilt history may name a private address, declared by an entry or not."""
+    private = load_repository_paradigm().names_private_address
+    planned = set(rewrite.order)
+    texts = (
+        rewrite.contents.get(item.oid, item.text)
+        for item in bound.history.sightings
+        if item.oid in planned
+    )
+    if any(private(text) for text in texts):
+        yield "rebuild_private_address"
 
 
 def _reached(bound: Binding, rewrite: Rewrite, path: str) -> frozenset[str]:

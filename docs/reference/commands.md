@@ -896,6 +896,9 @@ Each operation runs when exactly its flags are given:
 
 - `lane.repair-signature.census` (`--census`): Count trailers and peer identity forms by ref class, with no record and no key.
 - `lane.repair-signature.rebuild.preview` (`--rebuild`): Report a history rebuild's readiness by count and fixed gap, writing nothing.
+- `lane.repair-signature.rebuild.apply` (`--rebuild --apply`): Rewrite the declared history, keep its originals and move every declared ref.
+- `lane.repair-signature.rollback.preview` (`--rebuild --rollback`): Report whether every ref and peer still stands where the rebuild can be undone.
+- `lane.repair-signature.rollback.apply` (`--rebuild --rollback --apply`): Move every declared ref back to its original in one recorded transaction.
 - `lane.repair-signature.preview`: Observe the repair, or recover a partial one, and name the request that applies it.
 - `lane.repair-signature.apply` (`--apply`): Rewrite the accepted history as previewed, keeping the verified originals.
 
@@ -908,6 +911,7 @@ Each operation runs when exactly its flags are given:
 * `--backup PATH`: Where the verified originals are kept.
 * `--rebuild PATH`: The `rebuild.toml` of the Change that authorizes it.
 * `--key-stdin`: Read the rebuild key from standard input. *[default: False]*
+* `--rollback`: Undo the applied rebuild that the record names. *[default: False]*
 * `--census`: Count trailers and identity forms by ref class, with no record or key. *[default: False]*
 * `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
 * `--authorize`: Authorize the selected operation. *[default: False]*

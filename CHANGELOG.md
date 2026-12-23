@@ -12,6 +12,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- `ethos lane repair-signature --rebuild <record> --apply` rewrites the history that a landed record
+  declares: it keeps the originals in an owner-only side repository, signs each rewritten commit and
+  tag once, maps every quoted ID and digest, verifies the result without the key and moves all
+  declared refs in one transaction. An interrupted run continues. With `--rollback` it moves them
+  back while every ref and peer still stands where the apply left it.
+
 ### Changed
 
 - Rebuild readiness plans the whole rewrite, up to the names that need a signature. It refuses an

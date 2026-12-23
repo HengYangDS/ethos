@@ -304,6 +304,15 @@ bypass failed admission. Local records do not establish independence from a writ
 operating-system identity; independent verification requires a separate operator-selected trust
 boundary.
 
+`ethos lane repair-signature --rebuild <record> --apply --authorize --expect-head <oid> --backup
+<absolute-bundle-path> --key-stdin --json` rewrites the history that a landed record declares. It
+runs readiness first, keeps the originals in an owner-only side repository under
+`<common>/ethos/rebuild/<id>/`, signs every rewritten commit and tag once, verifies the result and
+moves all declared refs in one transaction. A run that finds its own record continues it. The
+originals stay until their owner removes them, and nothing is published. The same request with
+`--rollback` in place of the backup and the key moves every ref back in one transaction, as long as
+each ref and each peer still stands where the apply left it; an undone rebuild is final.
+
 `ethos lane restore-accepted --root <accepted-worktree> --expect-head <oid> --json` returns an
 accepted ref that stands at an unattested local head to the latest accepted head that a validated
 closeout or a completed signature repair attested. Preview writes nothing and names the attested

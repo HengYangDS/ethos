@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.commit.repaired import completed_signature_repair
+from ethos.adapters.repo.commit.repaired import rewritten_tip
 from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git_effect_attestation import compensated
@@ -123,10 +124,8 @@ def _candidate_accepted_heads(
         coordinate = _accepted_head(attestation, accepted_ref, candidate_ref)
         if coordinate is not None:
             heads.add(coordinate)
-        elif attestation.predicate == "effect:commit-signature":
-            replacement = attestation.payload.body.get("replacement")
-            if isinstance(replacement, str) and replacement:
-                heads.add(replacement)
+        elif replacement := rewritten_tip(attestation):
+            heads.add(replacement)
     return heads
 
 

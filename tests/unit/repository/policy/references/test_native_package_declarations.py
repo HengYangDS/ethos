@@ -222,7 +222,7 @@ def test_product_console_patch_admission_uses_immutable_governed_binding(
     path = "docs/README.md"
     document = repo / path
     document.parent.mkdir()
-    before = "# Product entry\n"
+    before = "# Product entry\n\n```console\n$ ethos --help\n```\n"
     after = "# Product entry\n\n```console\n$ ethos --version\n```\n"
     document.write_text(before, encoding="utf-8")
     git(repo, "add", ".")

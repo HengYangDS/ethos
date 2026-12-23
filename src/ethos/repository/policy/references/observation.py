@@ -120,14 +120,15 @@ def product_references_from_files(
     files: dict[str, str],
     *,
     context_files: dict[str, str] | None = None,
-    held_pages: Mapping[str, str] | None = None,
+    held_pages: Mapping[str, tuple[str, str]] | None = None,
     declared_commands: Iterable[str] = (),
     include_declarations: bool = True,
     retained_steps: frozenset[tuple[str, str, str]] = frozenset(),
 ) -> ProductReferences:
     """Observe native references and keep malformed consumed carriers explicit.
 
-    A page named in `held_pages` answers only the references that its text there does not hold.
+    A page named in `held_pages`, with its earlier path and text, answers only the references that
+    are new to it or that a line which it gained names.
     """
     command_sources = dict(context_files or {})
     command_sources.update(files)
@@ -160,7 +161,7 @@ def product_references_from_files(
         path
         for path, text in files.items()
         if not (
-            _page_adds(read, path, text, held=pages[path], observed=observed)
+            _page_adds(read, path, text, earlier=pages[path], observed=observed)
             if path in pages
             else read(path, text, observed=observed, parsed_files=parsed_files)
         )
@@ -174,16 +175,26 @@ def _page_adds(
     path: str,
     text: str,
     *,
-    held: str,
+    earlier: tuple[str, str],
     observed: dict[str, set[str]],
 ) -> bool:
-    """Observe the references of a page that its earlier text did not show."""
+    """Observe the references that are new to a page or that a line which it gained names.
+
+    The earlier text is read under its own path, whose place decides what counts as a command. A
+    reference counts as named once every word of it stands in the gained lines.
+    """
     before, after = ({kind: set() for kind in REFERENCE_KINDS} for _text in range(2))
-    read(path, held, observed=before)
+    read(*earlier, observed=before)
     parsed = read(path, text, observed=after)
+    gained = _words("\n".join(set(text.splitlines()) - set(earlier[1].splitlines())))
     for kind, identities in after.items():
-        observed[kind].update(identities - before[kind])
+        untouched = {name for name in before[kind] if not _words(name) <= gained}
+        observed[kind].update(identities - untouched)
     return parsed
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text))
 
 
 def reference_consumer_sources_from_files(

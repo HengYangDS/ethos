@@ -472,16 +472,18 @@ def _patch_references(
         return observation, gaps, unknown, effects, outputs, profile, root_repair, relocation
 
 
-def _held_pages(changes: list[dict[str, object]], baseline_files: dict[str, str]) -> dict[str, str]:
-    """Return the baseline text of each changed page, a moved one under its new path.
+def _held_pages(
+    changes: list[dict[str, object]], baseline_files: dict[str, str]
+) -> dict[str, tuple[str, str]]:
+    """Return the baseline path and text of each changed page, by the page's path after the patch.
 
-    A page shows a command and runs none, so what it showed before the patch is not the patch's;
+    A page shows a command and runs none, so a line that the patch leaves alone is not the patch's;
     a page that the patch turns into a script is no page any more.
     A pipeline, a script or a module runs what it names: a patch of one answers for all of it.
     """
     pairs = ((str(change["path"]), str(change["old_path"])) for change in changes)
     return {
-        path: baseline_files[old]
+        path: (old, baseline_files[old])
         for path, old in pairs
         if old in baseline_files and all(map(_PAGE.matches, (path, old)))
     }

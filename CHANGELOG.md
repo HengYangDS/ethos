@@ -12,8 +12,24 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- The result of every command, in the CLI and from the MCP server, names the registered repair of
+  each gap code that it lists: a note of kind `repair` in `diagnostics` of the JSON result and a
+  `repair:` line in the human output. No verdict, gap, next action or exit status changes. Three
+  codes gain a repair: `openspec_active_change_ambiguous`, `prewrite_index_prestate_unavailable`
+  and `product_reference_not_admitted_at_baseline`.
+
 ### Fixed
 
+- A full proof of a Work Lane ends with `candidate_base_stale` soon after its candidate moves past
+  the lane's head. It used to ask only before its admission and then ran every gate for a head that
+  could no longer land.
+- A gate declaration with an empty policy, profile, toolchain, execution mode, evidence class, tool
+  adapter, network policy, version source, asset class or dimension is refused, as the published
+  gate schema already refuses it.
+- A generator record without a SHA-256 digest admits no tracked script. A script that could not be
+  read used to match a record whose digest was empty.
 - An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy
   reports that proof as `proven` instead of recording a second one, which publication read as
   `contradiction`. It asks before its gates, when it holds the proof slot and before it records, and

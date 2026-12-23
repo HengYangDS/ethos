@@ -19,4 +19,4 @@
 - [x] 3.2 Read DDWG's `dev` history with this source, read-only and without its key. Verify that
       every message that loses an item ends with a kept line and one line break and keeps all its
       other lines, that every other message is unchanged, and that no marker in it refuses.
-- [ ] 3.3 Run the architecture tests and the full precheck on the lane. Verify that both pass.
+- [x] 3.3 Run the architecture tests and the full precheck on the lane. Verify that both pass.

@@ -21,9 +21,13 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Measure the three gates on ETHOS's tree and on one governed checkout before and after,
+- [x] 2.1 Measure the three gates on ETHOS's tree and on one governed checkout before and after,
       in one load window. Done when every verdict is unchanged and the counts of commands are
       in the design's order.
+      (On 2026-12-23, `a7c484e05` against `ead858920`: every verdict passes on both sides. Commands
+      of `source-format`, `markdown-lint` and `config-quality` on ETHOS's tree, each version on its
+      own commit: 333, 660 and 95 before, 35, 21 and 31 after. On one copy of a governed checkout
+      with its own ignore file: 139, 48 and 37 before, 20, 19 and 29 after.)
 - [x] 2.2 Pass the precheck and readiness at the lane head. Done when each passes on the
       committed head and the hosted runs of that head pass on both forges.
       (At `7bd573ad9` on 2026-11-20 the pre-check passes with no finding and readiness passes with

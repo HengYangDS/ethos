@@ -284,7 +284,8 @@ def _coordinates(root: Path, judged: Judged, actor: str, backup: Path) -> dict[s
 def _require_clean(root: Path, judged: Judged, names: dict[str, str], heads: list[str]) -> None:
     """With the key's own values: nothing rebuilt or kept holds an item or an original's ID.
 
-    A match that the plan kept as an accident of digits stays in its text.
+    A match that the plan kept, as an accident or as a number, stays in its text. The plan read the
+    retired refs too, so a file that is prose here may have been met first under another name.
     """
     bound = judged.bound
     kept = [
@@ -295,7 +296,8 @@ def _require_clean(root: Path, judged: Judged, names: dict[str, str], heads: lis
     texts = [item for item in history.sightings if item.path != judged.path]
     originals = [oid for oid in names if oid in bound.history.headers]
     left = quoting(texts, originals)
-    kept_as_is = {names.get(oid, oid) for oid in judged.rewrite.accidental}
+    numbers = {item.text for item in judged.rewrite.decimals if item.kept}
+    kept_as_is = {names.get(oid, oid) for oid in judged.rewrite.accidental | numbers}
     require(left <= kept_as_is, "rebuild_quote_left")
 
 

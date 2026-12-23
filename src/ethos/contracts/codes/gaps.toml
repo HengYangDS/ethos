@@ -1262,7 +1262,7 @@ rebuild_evidence_invalid = { owner = "adapters.repo" }
 rebuild_feed_uncovered = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_gitlink_original = { owner = "adapters.repo" }
 rebuild_header_item = { owner = "adapters.repo", meaning = "A commit or tag header, such as an author or a tagger, holds a declared item, and the rebuild changes no name, address or date in a header." }
-rebuild_history_hidden = { owner = "adapters.repo" }
+rebuild_history_hidden = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_host_outside_pattern = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_id_context_missing = { owner = "repository", detail = "the value that follows the colon" }
 rebuild_id_context_repeated = { owner = "repository", detail = "the value that follows the colon" }
@@ -1325,7 +1325,7 @@ rebuild_signature_untrusted = { owner = "adapters.repo" }
 rebuild_tag_message_private = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_tag_name_quote = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The name of this tag holds the ID of a commit or tag that the rebuild replaces, and a name is never rewritten.", repair = "declare the tag `retire`" }
 rebuild_text_not_conserved = { owner = "adapters.repo", detail = "the value that follows the colon" }
-rebuild_trailer_outside_block = { owner = "adapters.repo", meaning = "A declared trailer stands above the last block of a message, where Git does not read it as one, so the rebuild would leave it." }
+rebuild_trailer_outside_block = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "A declared trailer stands above the last block of a message, where Git does not read it as one, so the rebuild would leave it." }
 rebuild_tree_mode = { owner = "adapters.repo" }
 rebuild_tree_name_item = { owner = "adapters.repo", meaning = "The name of a file or directory holds a declared item, and the rebuild rewrites no name." }
 rebuild_tree_not_conserved = { owner = "adapters.repo" }

@@ -3,7 +3,6 @@
 import json
 import os
 import subprocess
-from itertools import count
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -22,6 +21,7 @@ from tests.support.rebuild import H1
 from tests.support.rebuild import KEY_TEXT
 from tests.support.rebuild import MAIN
 from tests.support.rebuild import RECORD
+from tests.support.rebuild import decimal_commit
 from tests.support.rebuild import digest
 from tests.support.rebuild import entry
 from tests.support.rebuild import land_record
@@ -246,18 +246,6 @@ def test_readiness_refuses_what_an_apply_could_not_carry(
     assert not any(value in json.dumps(report) for value in (H1, F1, "123456789"))
 
 
-def _decimal_commit(repo: Path, parent: str) -> str:
-    """Commit until the short ID holds decimal digits alone, as about one in 27 does."""
-    made = ""
-    for at in count():
-        made = git(
-            repo, "commit-tree", "-S", f"{parent}^{{tree}}", "-p", parent, "-m", f"docs: {at}"
-        )
-        if made[:7].isdigit() and not made[7].isdigit():
-            break
-    return made
-
-
 def test_readiness_passes_what_only_resembles_a_hindrance(tmp_path: Path) -> None:
     """Nothing is refused, or named by its path, for a likeness.
 
@@ -266,8 +254,7 @@ def test_readiness_passes_what_only_resembles_a_hindrance(tmp_path: Path) -> Non
     trailer that goes with its retired branch needs no removal.
     """
     repo, base = peer_history(tmp_path, extra=RETAINED, bare=True)
-    named = _decimal_commit(repo, base)
-    git(repo, "reset", "-q", "--hard", named)
+    named = decimal_commit(repo)
     root, short = git(repo, "rev-list", "--max-parents=0", "HEAD"), named[:7]
     change, trailer = NOTE.rpartition("/")[0], "Co-authored-by: Bot <bot@example.com>"
     commit_fixture_file(repo, f"{change}/ids.json", json.dumps({base: 1, named: 2}), "docs: map")

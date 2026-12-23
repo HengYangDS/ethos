@@ -34,10 +34,12 @@ if TYPE_CHECKING:
 # Paragraphs are separated by a line that holds nothing but blanks.
 _PARAGRAPH = re.compile(r"\n[ \t]*\n")
 # Text in UTF-16 or UTF-32, in either byte order: its zero bytes stand in step. To drop every zero
-# byte instead would join the strings that a program file keeps apart by one.
-_WIDE = re.compile(
-    rb"(?:[\t\n\r -~]\0){4,}|(?:\0[\t\n\r -~]){4,}"
-    rb"|(?:[\t\n\r -~]\0{3}){4,}|(?:\0{3}[\t\n\r -~]){4,}"
+# byte instead would join the strings that a program file keeps apart by one. The shortest item, a
+# path such as `a/b`, has three characters. Each form is searched alone, since one may start a byte
+# early on the other's text.
+_WIDE = tuple(
+    re.compile(shape % rb"[\t\n\r -~]")
+    for shape in (rb"(?:%b\0){3,}", rb"(?:\0%b){3,}", rb"(?:%b\0{3}){3,}", rb"(?:\0{3}%b){3,}")
 )
 GITLINK = "160000"
 # The header fields that name a commit's tree and parents, or a tag's target, in that order.
@@ -140,7 +142,7 @@ def _file_text(payload: bytes) -> str:
     """Read a file's text, with what a binary file holds as UTF-16 or UTF-32 on lines after it."""
     if b"\0" not in payload:
         return payload.decode("utf-8", "surrogateescape")
-    wide = (run.replace(b"\0", b"") for run in _WIDE.findall(payload))
+    wide = (run.replace(b"\0", b"") for form in _WIDE for run in form.findall(payload))
     return b"\n".join((payload, *wide)).decode("utf-8", "surrogateescape")
 
 

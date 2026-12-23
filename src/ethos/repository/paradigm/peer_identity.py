@@ -15,6 +15,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from dataclasses import replace
+from ipaddress import IPv6Address
 from typing import TYPE_CHECKING
 
 from ethos.contracts.outcome import refusal
@@ -625,17 +626,14 @@ def _path_candidates(line: str) -> list[Span]:
 
 # Keyless verification: the shapes a marker may replace, and the hexadecimal runs that try to be
 # markers; a placeholder or the bare suffix only describes one.
-_BARE_ADDRESS = r"[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*"
 _SPAN = re.compile(
-    rf"(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|\[[0-9A-Fa-f:]+\]|{_BARE_ADDRESS}"
-    r"|[A-Za-z0-9-]+(?=:\d))(?::\d+)?"
+    r"(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|\[[0-9A-Fa-f:]+\]|[A-Za-z0-9-]+(?=:\d))(?::\d+)?"
     r"(?:/[A-Za-z0-9._~%-]+)*|[A-Za-z0-9._~%-]+(?:/[A-Za-z0-9._~%-]+)+(?:!\d+)?"
     r"|[A-Za-z0-9._~-]+(?:%2[Ff][A-Za-z0-9._~-]+)+"
 )
 _MARKER_LIKE = re.compile(r"[0-9A-Fa-f.]+\.private-peer\.invalid")
-_SPAN_PARTS = re.compile(rf"(\[[^\]]+\]|{_BARE_ADDRESS}|[^:/]+)(?::(\d+))?(/.*)?")
-# No span holds any other character.
-_SPAN_RUN = re.compile(r"[A-Za-z0-9._~%:!/\[\]-]*")
+# No span and no number holds any other character; a number may be written in full-width digits.
+_SPAN_RUN = re.compile(r"[\dA-Za-z._~%:!/\[\]-]*")
 
 
 def malformed_markers(line: str) -> int:
@@ -685,21 +683,34 @@ def _run_end(line: str, start: int) -> int:
 def _replaces(gap: Span, original: str) -> bool:
     """Whether a marker, or a number in its range, may stand for this text."""
     if gap.form == "marker":
-        return bool(_SPAN.fullmatch(original))
+        return bool(_SPAN.fullmatch(original)) or any(
+            _is_address(at[0]) for at in _readings(original)
+        )
     return original.isdecimal() and (original == gap.port or _in_range(gap.kind, int(gap.port)))
+
+
+def _readings(span: str) -> Iterator[tuple[str, str, str]]:
+    """Read a span as host, port and path; the last number of a bare IPv6 address may be a port."""
+    host, slash, path = span.partition("/")
+    yield host, "", slash + path
+    host, _colon, port = host.rpartition(":")
+    if port.isdecimal():
+        yield host, port, slash + path
+
+
+def _is_address(host: str) -> bool:
+    try:
+        IPv6Address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def unkeyed(token: str, span: str) -> bool:
     """Return whether a marker is the plain or empty-key digest of the span it replaced."""
-    parts = _SPAN_PARTS.fullmatch(span)
-    host, port, path = (
-        (parts.group(1), parts.group(2) or "", parts.group(3) or "") if parts else ("", "", "")
-    )
-    images = (
-        marker_image("prefix", host, port, path),
-        marker_image("host", host, port),
-        marker_image("path", path=_SEPARATOR.sub("/", span)),
-    )
+    images = [marker_image("path", path=_SEPARATOR.sub("/", span))]
+    for host, port, path in _readings(span):
+        images += [marker_image("prefix", host, port, path), marker_image("host", host, port)]
     return any(
         token == _marked(digest)
         for image in images

@@ -436,6 +436,41 @@ def test_a_run_that_is_no_longer_wanted_ends_its_running_gate(tmp_path: Path) ->
     assert monotonic() - before < 15
 
 
+def test_a_refused_run_still_reports_the_gate_that_finished_before(tmp_path: Path) -> None:
+    """A gate that ends before the first question is reported before the refusal."""
+    repo = init_git_repo(tmp_path / "repo")
+    nodes, registry = _graph(
+        {"lint": (), "tests": ()}, execution_mode="subprocess", trust_bearing=True
+    )
+    finished = threading.Event()
+    reported: list[str] = []
+
+    class Runner:
+        def run(self, node, _gate, **_context):
+            if node.id == "tests":
+                run_command(repo, ("sleep", "30"))
+            finished.set()
+            return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
+
+    def refuse_once_finished() -> None:
+        if finished.is_set():
+            message = "candidate_base_stale"
+            raise ValueError(message)
+
+    with pytest.raises(ValueError, match=r"^candidate_base_stale$"):
+        gate_runner.run_gate_graph(
+            Runner(),
+            nodes,
+            registry,
+            root=repo,
+            capacity=2,
+            parallel=True,
+            on_result=lambda result: reported.append(result.action_id),
+            on_wait=refuse_once_finished,
+        )
+    assert reported == ["lint"]
+
+
 def test_a_full_proof_stops_when_another_lane_lands(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

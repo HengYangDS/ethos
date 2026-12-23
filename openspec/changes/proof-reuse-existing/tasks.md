@@ -9,7 +9,7 @@
 - [x] 1.2 Add tests in `tests/unit/application/test_proof_operation.py`: an admitted proof of the
       same Commitment and policy is reported without running gates or recording a second proof;
       a contradicted HEAD blocks with `contradiction`; another Commitment's proof is not reused.
-- [ ] 1.3 Run the proof operation and proof admission tests, then the full proof on the lane head.
+- [x] 1.3 Run the proof operation and proof admission tests, then the full proof on the lane head.
 
 ## 2. Records
 

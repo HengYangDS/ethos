@@ -333,6 +333,7 @@ foreign_work_lane_retire_authority_required = { owner = "adapters.mutation" }
 forge_job_action_unsupported = { owner = "application", detail = "the peer's provider", meaning = "Jobs are read and retried on GitLab peers only.", repair = "use the peer's own CLI, as in `gh run rerun <run> --failed`" }
 forge_job_head_mismatch = { owner = "application", meaning = "The job belongs to another commit than --expect-head names.", repair = "read the job with `ethos forge job show` and name a job of the commit that you mean" }
 forge_job_not_retryable = { owner = "application", detail = "the job's status word", meaning = "Only a job whose status word is `failed` or `canceled` is retried.", repair = "wait until the job has ended, or start its pipeline again" }
+forge_job_retry_busy = { owner = "application", meaning = "Another retry of this repository held the lock for the whole wait.", repair = "repeat the command; the second caller reads what the first one recorded" }
 forge_job_retry_recorded = { owner = "application", meaning = "This repository already asked for a retry of this job.", repair = "read the job's pipeline, and retry the new job by its own id when that one failed" }
 format_selection_increment_invalid = { owner = "repository.policy", detail = "the value that follows the colon" }
 formation_attestation_failed = { owner = "adapters.repo" }

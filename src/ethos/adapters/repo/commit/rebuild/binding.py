@@ -57,6 +57,8 @@ if TYPE_CHECKING:
 
 _PUBLIC = "public_distribution"
 _REWRITTEN = frozenset({"rebuild", "retag"})
+# The characters of a marker's labels: one right before a marker continues its first label.
+_LABEL = frozenset("0123456789abcdefABCDEF.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,7 +112,7 @@ def bind(
         *_scope_gaps(root, record, path, old, key),
         *_ref_set_gaps(record, refs),
         *_unsigned_gaps(root, record),
-        *(["rebuild_original_marker"] if any(MARKER.search(item) for item in texts) else []),
+        *_marker_gaps(record, texts),
         *misplaced,
         *entry_gaps(resolved, feed, discovered_counts),
         *host_gaps(resolved, admitted),
@@ -126,6 +128,23 @@ def bind(
     ]
     found_gaps = tuple(dict.fromkeys(gaps))
     return Binding(record, olds, history, resolved, feed, found, affected, found_gaps)
+
+
+def _marker_gaps(record: RebuildRecord, texts: list[str]) -> list[str]:
+    """An original may hold the marker of a declared item only, as an earlier redaction wrote it.
+
+    A marker that continues a longer run of labels is not one that a redaction wrote.
+    """
+    transform = record.transform
+    declared = {item.digest for item in (*transform.spans, *transform.hosts, *transform.paths)}
+    found = {
+        (text[match.start() - 1 : match.start()], match.group())
+        for text in texts
+        for match in MARKER.finditer(text)
+    }
+    whole = all(before not in _LABEL for before, _marker in found)
+    written = {"".join(item.split(".")[:2]) for _before, item in found}
+    return [] if whole and written <= declared else ["rebuild_original_marker"]
 
 
 def _ref_set_gaps(record: RebuildRecord, refs: Collection[str] | None) -> list[str]:

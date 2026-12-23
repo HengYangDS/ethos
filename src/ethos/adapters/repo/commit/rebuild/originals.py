@@ -13,6 +13,7 @@ tag's header and each tree's entries, whose whole paths `tree_paths` reads.
 
 import re
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.git import run_git
@@ -42,6 +43,8 @@ _WIDE = tuple(
     for shape in (rb"(?:%b\0){3,}", rb"(?:\0%b){3,}", rb"(?:%b\0{3}){3,}", rb"(?:\0{3}%b){3,}")
 )
 GITLINK = "160000"
+# Where decimal digits that begin an original's ID are read as one: a message, or one of these.
+_PROSE = frozenset({".md", ".markdown", ".rst"})
 # The header fields that name a commit's tree and parents, or a tag's target, in that order.
 _LINKS = frozenset({"tree", "parent", "object"})
 
@@ -208,6 +211,14 @@ def tree_paths(history: History, commits: Collection[str]) -> set[str]:
             else:
                 paths.add(path)
     return paths
+
+
+def number_files(history: History) -> frozenset[str]:
+    """Return each file with a name that is not prose somewhere: its decimal digits are numbers."""
+    rows = (row for entries in history.entries.values() for row in entries)
+    return frozenset(
+        oid for _mode, name, oid in rows if PurePosixPath(name).suffix.lower() not in _PROSE
+    )
 
 
 def reaching(history: History, holders: Collection[str]) -> frozenset[str]:

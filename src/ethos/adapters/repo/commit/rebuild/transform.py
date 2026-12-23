@@ -7,7 +7,8 @@ trees, parents, targets, quotes and digests, and the apply writes each object af
 
 An object can quote only what existed before it: a token that prefixes the ID of an object which
 depends on the quoting one is an accident of digits, and stays. A token of decimal digits alone is
-an ID in a message or in prose, and a number that stays in any other file; each one is listed. The
+an ID in a message or in prose, and a number that stays in a file with any other name; each one is
+listed. The
 record states the old history and is never rewritten. A binary file's bytes are never read as
 quotes, and an item in one refuses.
 """
@@ -22,7 +23,7 @@ from typing import TYPE_CHECKING
 from typing import NamedTuple
 
 from ethos.adapters.repo.commit.rebuild.conservation import QUOTE
-from ethos.adapters.repo.commit.rebuild.conservation import numbers_stay
+from ethos.adapters.repo.commit.rebuild.originals import number_files
 from ethos.adapters.repo.commit.rebuild.originals import reached_objects
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import OutcomeError
@@ -201,12 +202,13 @@ def _quotes(
     """
     names = sorted(history.headers)
     files = {text_sha256(item.text): oid for oid, item in texts.items() if item.path}
+    numbers = number_files(history)
     found: dict[str, list[Quote]] = {}
     ambiguous: list[tuple[str, ...]] = []
     decimals: list[Decimal] = []
     for oid, sighting in texts.items():
         text = "" if _binary(sighting) else contents.get(oid, sighting.text)
-        tokens, written = _judged_tokens(sighting, text, names, files)
+        tokens, written = _judged_tokens(oid, text, names, files, stays=oid in numbers)
         decimals += written
         ambiguous += [hits for _match, hits in tokens if len(hits) > 1]
         quotes = [
@@ -220,13 +222,12 @@ def _quotes(
 
 
 def _judged_tokens(
-    sighting: Sighting, text: str, names: list[str], files: Mapping[str, str]
+    oid: str, text: str, names: list[str], files: Mapping[str, str], *, stays: bool
 ) -> tuple[list[tuple[re.Match[str], tuple[str, ...]]], list[Decimal]]:
-    """Return a text's tokens that name something, without decimal digits outside prose."""
+    """Return a text's tokens that name something, without decimal digits where they stay."""
     tokens = [(match, hits) for match, hits in _tokens(text, names, files) if hits]
-    stays = numbers_stay(sighting.path)
     written = [match.group() for match, _hits in tokens if match.group().isdigit()]
-    decimals = dict.fromkeys(Decimal(token, sighting.oid, stays) for token in written)
+    decimals = dict.fromkeys(Decimal(token, oid, stays) for token in written)
     kept = [pair for pair in tokens if not (stays and pair[0].group().isdigit())]
     return kept, list(decimals)
 
@@ -254,13 +255,18 @@ def names_original(text: str, ordered: list[str], *, numbers: bool) -> bool:
     return any(any(_prefixed(ordered, item)) for item in tokens if not (numbers and item.isdigit()))
 
 
-def quoting(texts: Iterable[Sighting], named: Collection[str]) -> set[str]:
-    """Return each text that quotes one of the named commits and tags."""
+def quoting(
+    texts: Iterable[Sighting], named: Collection[str], numbers: Collection[str]
+) -> set[str]:
+    """Return each text that quotes one of the named commits and tags.
+
+    In the files of `numbers`, decimal digits alone are no quote.
+    """
     names = sorted(named)
     return {
         item.oid
         for item in texts
-        if not _binary(item) and names_original(item.text, names, numbers=numbers_stay(item.path))
+        if not _binary(item) and names_original(item.text, names, numbers=item.oid in numbers)
     }
 
 

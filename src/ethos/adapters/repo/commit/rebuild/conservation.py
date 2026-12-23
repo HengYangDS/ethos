@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 import yaml
 
 from ethos.adapters.repo.commit.rebuild.originals import GITLINK
+from ethos.adapters.repo.commit.rebuild.originals import number_files
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import require
 from ethos.repository.paradigm.peer_identity import aligned
@@ -24,6 +25,7 @@ from ethos.repository.paradigm.peer_identity import trailer_line
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Collection
     from collections.abc import Mapping
 
     from ethos.adapters.repo.commit.rebuild.originals import History
@@ -35,8 +37,6 @@ QUOTE = re.compile(
     r"(?:(?<![0-9A-Fa-f%])(?<!\\[ux])|(?<=%(?!25)[0-9A-Fa-f]{2})|(?<=%25[0-9A-Fa-f]{2})"
     r"|(?<=\\x[0-9A-Fa-f]{2})|(?<=\\u[0-9A-Fa-f]{4}))[0-9A-Fa-f]{7,64}(?![0-9A-Fa-f])"
 )
-# Where decimal digits that begin an original's ID are read as one: a message, or one of these.
-_PROSE = frozenset({".md", ".markdown", ".rst"})
 _PARSERS: Mapping[str, Callable[[str], object]] = {
     ".json": json.loads,
     ".toml": tomllib.loads,
@@ -53,11 +53,6 @@ _UNPARSED = (
     RecursionError,
     yaml.YAMLError,
 )
-
-
-def numbers_stay(path: str) -> bool:
-    """Whether decimal digits alone are a number in this file: it is neither a message nor prose."""
-    return bool(path) and PurePosixPath(path).suffix.lower() not in _PROSE
 
 
 def value_types_differ(path: str, before: str, after: str) -> bool:
@@ -95,7 +90,7 @@ def require_conserved(before: History, after: History, pairs: Mapping[str, str])
         for old, new in changed.items()
         if old not in before.headers
     }
-    mapping = TextMapping(pairs, digests)
+    mapping = TextMapping(pairs, digests, number_files(before))
     kept = all(mapping.keeps(texts[old], made[new]) for old, new in changed.items())
     require(kept, "rebuild_text_not_conserved")
 
@@ -127,10 +122,16 @@ def _place(row: tuple[str, str, str]) -> tuple[str, ...]:
 
 
 class TextMapping:
-    """Judge one text by the pairs of quoted originals and the digests of changed files."""
+    """Judge one text by the pairs of quoted originals and the digests of changed files.
 
-    def __init__(self, pairs: Mapping[str, str], digests: Mapping[str, str]) -> None:
+    In the files of `numbers`, decimal digits alone are no quote.
+    """
+
+    def __init__(
+        self, pairs: Mapping[str, str], digests: Mapping[str, str], numbers: Collection[str]
+    ) -> None:
         self._originals, self._pairs, self._digests = sorted(pairs), pairs, digests
+        self._numbers = numbers
 
     def keeps(self, before: Sighting, after: str) -> bool:
         """Whether a rebuild may have made this text of that file or message."""
@@ -139,7 +140,10 @@ class TextMapping:
     def _keeps_file(self, before: Sighting, after: str) -> bool:
         """Whether every line stands where it stood, its end included."""
         lines, made = before.text.splitlines(keepends=True), after.splitlines(keepends=True)
-        return len(lines) == len(made) and all(map(self._same, lines, made, strict=True))
+        numbers = before.oid in self._numbers
+        return len(lines) == len(made) and all(
+            self._same(line, now, numbers=numbers) for line, now in zip(lines, made, strict=True)
+        )
 
     def _keeps_message(self, before: Sighting, after: str) -> bool:
         """Whether only trailers and the closing paragraph are gone, blank lines aside."""
@@ -152,17 +156,10 @@ class TextMapping:
                 return False
         return not left
 
-    def _same(self, before: str, after: str) -> bool:
-        """Whether one line may have become the other, its decimal digits read as IDs or as numbers.
+    def _same(self, before: str, after: str, *, numbers: bool = False) -> bool:
+        if before == after:
+            return True
 
-        One file may stand at two paths, of which one alone is prose, so its path does not tell.
-        """
-        return before == after or any(
-            mapped == after or aligned(mapped, after) is not None
-            for mapped in (self._mapped(before, after, numbers=stay) for stay in (False, True))
-        )
-
-    def _mapped(self, before: str, after: str, *, numbers: bool) -> str:
         def renamed(match: re.Match[str]) -> str:
             token = match.group()
             if numbers and token.isdigit():
@@ -171,7 +168,8 @@ class TextMapping:
             name = name.upper() if token.isupper() else name
             return name if name and name in after else token
 
-        return QUOTE.sub(renamed, before)
+        mapped = QUOTE.sub(renamed, before)
+        return mapped == after or aligned(mapped, after) is not None
 
     def _name(self, token: str) -> str:
         """Return the digest or the ID that took a token's place, or nothing."""

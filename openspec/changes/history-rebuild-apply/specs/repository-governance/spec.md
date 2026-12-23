@@ -238,9 +238,9 @@ header.
   that prefixes exactly one original commit's or tag's ID, and that object is rewritten
 - **THEN** the transform replaces it with the rebuilt object's ID at the same length and case
 - **AND** a 64-character token that is a file's digest is followed as one
-- **AND** a token of decimal digits alone is mapped in a message and in a Markdown or
-  reStructuredText file, and stays in every other file and in a kept ref's files, where it may be a
-  number
+- **AND** a token of decimal digits alone is mapped in a message and in a file whose names are all
+  Markdown or reStructuredText, and stays in every other file and in a kept ref's files, where it
+  may be a number
 - **AND** readiness names each such token with a commit or tag that holds it, how many texts hold it
   and whether it stays, since a person can tell an ID from a number
 

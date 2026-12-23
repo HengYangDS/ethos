@@ -18,8 +18,12 @@ repository transition at that HEAD until the HEAD moves. A governed repository m
   the proof slot and before it records, and only while the worktree and the index equal the commit.
 - When admission reports the HEAD's current proofs as `contradiction`, an executed proof reports
   that contradiction, names a new commit as the way out and records nothing.
-- The accepted rule that no gate is skipped for an earlier gate result now speaks of the gates that
-  a run reaches, since an admitted proof can answer a run before its gates.
+- The accepted rule on input keys now speaks of the gates whose results a run records, since an
+  admitted proof can answer a run before its gates or before it records them.
+- Superseded retirement from the accepted root reads the proof as publication does, since a run
+  there no longer records another. It refuses with every reason that admission gives. Since those
+  reasons are now printed whole, an unreadable dependency-audit input is named by its error and no
+  longer by its host path.
 
 ## Capabilities
 
@@ -31,9 +35,10 @@ None.
 
 - `repository-governance`: an executed proof reuses an admitted proof of its exact HEAD, and a
   HEAD whose current proofs contradict stops another proof.
-- `quality`: input keys belong to the gates that a run reaches.
+- `quality`: input keys belong to the gates whose results a run records.
 
 ## Impact
 
-The proof operation, its reuse and report modules, the remedy of `contradiction`, their tests, the
+The proof operation, its reuse and report modules, the remedy of `contradiction`, superseded lane
+retirement, their tests, the
 command-plane and gate-runner documents and `CHANGELOG.md`.

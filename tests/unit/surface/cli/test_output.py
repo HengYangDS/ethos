@@ -10,6 +10,7 @@ import pytest
 import ethos.application.result_projection as result_projection
 import ethos.surface.cli.output as output
 from ethos.adapters.process import ProcessExecutionError
+from ethos.contracts.codes.gaps import repair_for
 from ethos.repository.paradigm.parameters import seconds
 from ethos.result import EthosResult
 
@@ -51,9 +52,47 @@ def test_human_output_exposes_every_blocker_and_decision_boundary(capsys) -> Non
         "prove: gapped\n"
         "why: openspec active change ambiguous: greenfield-formation,installed-product\n"
         "why: required tool unavailable\n"
+        f"repair: {repair_for('openspec_active_change_ambiguous')}\n"
         "decision: human choice required\n"
         "next: openspec list --json\n"
     )
+
+
+def test_a_result_names_the_registered_repair_of_each_listed_code_once(capsys) -> None:
+    """A refused caller reads what to do; a code without a repair, and its next action, add none."""
+    drift, stale = repair_for("source_format_drift"), "candidate_base_stale"
+    result = EthosResult(
+        command="prove",
+        verdict="block",
+        state="gapped",
+        required_gaps=("source_format_drift:a.py", "source_format_drift:b.py", stale, "unlisted"),
+        next_action=repair_for(stale),
+    )
+
+    output.emit(result_projection.with_repairs(result), json_output=True, enforce=False)
+    payload = json.loads(capsys.readouterr().out)
+    output.emit(result, json_output=False, enforce=False)
+
+    note = {"severity": "note", "kind": "repair", "code": "source_format_drift", "message": drift}
+    assert payload["diagnostics"] == [note]
+    assert payload["required_gaps"] == list(result.required_gaps)
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        f"repair: {drift}",
+        f"next: {result.next_action}",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("code", "step"),
+    [
+        ("openspec_active_change_ambiguous", "ETHOS_CHANGE"),
+        ("prewrite_index_prestate_unavailable", "--target worktree"),
+        ("product_reference_not_admitted_at_baseline", "system/surfaces.toml"),
+    ],
+)
+def test_a_refusal_that_stopped_a_repository_states_its_step(code: str, step: str) -> None:
+    """Each of these refusals came back to ETHOS as a defect for want of its repair."""
+    assert step in repair_for(code)
 
 
 def test_human_output_uses_existing_diagnostic_message_for_a_block(capsys) -> None:

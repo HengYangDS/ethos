@@ -22,7 +22,9 @@ from ethos.adapters.repo.status.bindings import accepted_worktree_root
 from ethos.adapters.repo.status.bindings import has_changed_paths
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
+from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.repository.openspec.identifiers import OPEN_SPEC_ARCHIVE_ROOT
 from ethos.repository.openspec.identifiers import parse_archived_change_root
 
@@ -250,6 +252,13 @@ def _missing_identity_gaps(actor: str, branch: str) -> list[str]:
         return [f"lease_identity_unavailable:{branch}"]
 
 
+def _refused_effect(error: OSError | ValueError) -> tuple[str, ...]:
+    """Name every gap of a refusal whole; other errors can hold a path, so only their code."""
+    if isinstance(error, OutcomeError):
+        return refused_gaps(error)
+    return (str(error).partition(":")[0],)
+
+
 def effect_gaps(
     invocation_root: Path,
     control_root: Path,
@@ -297,7 +306,7 @@ def effect_gaps(
             )
             admit_git_effect(transaction_root, plan)
         except (OSError, ValueError) as error:
-            gaps.append(str(error).partition(":")[0])
+            gaps.extend(_refused_effect(error))
     return gaps
 
 

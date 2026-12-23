@@ -5,11 +5,12 @@ It conforms only as the output that a catalogued official generator recorded wit
 version and SHA-256, so every other script is replaced by native commands or tasks.
 """
 
-import hashlib
 import posixpath
 import tomllib
 from typing import TYPE_CHECKING
 
+from ethos.contracts.digest import file_sha256
+from ethos.contracts.digest import is_sha256_hex
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.gap import tracked_text
 
@@ -67,7 +68,7 @@ def _recorded_outputs(
                 and isinstance(output.get("path"), str)
                 and isinstance(output.get("version"), str)
                 and output["version"]
-                and isinstance(output.get("sha256"), str)
+                and is_sha256_hex(output.get("sha256"))
             ):
                 recorded[output["path"]] = (generator, output["sha256"])
     return recorded
@@ -92,6 +93,6 @@ def is_script(paradigm: RepositoryParadigm, root: Path, path: str) -> bool:
 
 def _digest(root: Path, path: str) -> str:
     try:
-        return hashlib.sha256((root / path).read_bytes()).hexdigest()
+        return file_sha256(root / path)
     except OSError:
         return ""

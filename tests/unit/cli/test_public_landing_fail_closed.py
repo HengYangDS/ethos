@@ -11,7 +11,6 @@ import pytest
 
 import ethos.adapters.mutation.landing as landing
 import ethos.adapters.mutation.proof_admission as proof_admission
-from ethos.adapters.mutation.proof import proof_attestation
 from ethos.adapters.mutation.proof_validation import plan_from_statement
 from ethos.adapters.process import ProcessExecutionError
 from ethos.contracts.admission import AdmissionDecision
@@ -25,6 +24,7 @@ from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.governed_repository import prepared_work_lane
+from tests.support.proof import proof_attestation
 from tests.support.proof import seed_executed_proof
 
 if TYPE_CHECKING:

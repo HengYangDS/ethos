@@ -47,13 +47,20 @@ def job_row(provider: str, state: str) -> dict[str, object]:
     return row(provider, "failed", name="links", **mark)
 
 
+def annotations_read(job: dict[str, object]) -> tuple[str, ...]:
+    """Return the one command that reads a GitHub job's annotations."""
+    path = f"repos/team/repo/check-runs/{job['databaseId']}/annotations"
+    return ("gh", "api", "--hostname", "hub.test", path)
+
+
 def recorded_forge(
     monkeypatch: pytest.MonkeyPatch, answers: dict[str, object]
 ) -> list[tuple[str, ...]]:
     """Answer `gh` and `glab` from recorded rows; return the provider commands that ran.
 
     A provider's answer is its run rows with every run's job rows, a process result to return as
-    it is, or an error to raise.
+    it is, or an error to raise. A job row holds the `annotations` that its own read answers, or
+    None for a read that is refused.
     """
     native, commands = process.run_command, []
 
@@ -63,7 +70,7 @@ def recorded_forge(
         # These preconditions establish that the recorded answer meets a bounded, promptless query.
         assert (kwargs["stdin"], kwargs["timeout"]) == ("", 60)
         assert kwargs["env"]["GH_PROMPT_DISABLED"] == kwargs["env"]["GLAB_NO_PROMPT"] == "1"
-        assert URLS[_TOOLS[command[0]]] in command
+        assert command[1] == "api" or URLS[_TOOLS[command[0]]] in command
         commands.append(command)
         answer = answers[_TOOLS[command[0]]]
         if isinstance(answer, Exception):
@@ -71,6 +78,10 @@ def recorded_forge(
         if isinstance(answer, subprocess.CompletedProcess):
             return answer
         runs, jobs = answer
+        if command[1] == "api":
+            noted = {annotations_read(job): job["annotations"] for job in jobs if "steps" in job}
+            rows = noted[command]
+            return subprocess.CompletedProcess(command, rows is None, json.dumps(rows), "")
         body = runs if "list" in command else {"jobs": jobs}
         return subprocess.CompletedProcess(command, 0, json.dumps(body), "")
 
@@ -126,6 +137,68 @@ def test_a_peers_runs_of_one_commit_are_read_with_the_jobs_that_did_not_pass(
     # One listing names the exact commit; one read follows for each run that did not conclude well.
     assert HEAD in commands[0]
     assert len(commands) == 1 + sum(state in {"failed", "running"} for state in runs)
+
+
+def cancelled_job(run: int, *notes: str, read: bool = True) -> dict[str, object]:
+    """Return a GitHub job that ended before it had a step, with the annotations it carries."""
+    annotations = [{"message": note} for note in notes] if read else None
+    fields = {"name": "macos", "databaseId": run, "steps": [], "annotations": annotations}
+    return row("github", "cancelled", completedAt=ENDED, **fields)
+
+
+ENDED = "2026-12-23T09:26:56Z"
+NOT_ACQUIRED = "The job was not acquired by Runner of type hosted even after multiple attempts"
+
+
+@pytest.mark.parametrize(
+    ("job", "state"),
+    [
+        (cancelled_job(11, "Longer queue times may occur.", NOT_ACQUIRED), "unacquired"),
+        (cancelled_job(11, "The run was canceled by @someone."), "failed"),
+        (cancelled_job(11), "failed"),
+        (cancelled_job(11, read=False), "failed"),
+    ],
+)
+def test_only_the_forges_own_statement_makes_a_cancelled_job_unacquired(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, job: dict[str, object], state: str
+) -> None:
+    """The aggregate job that failed with it stays listed; without the statement the run failed."""
+    aggregate = row("github", "failed", name="unit", startedAt=ENDED)
+    answer = ([run_row("github", "failed")], [job, aggregate])
+    commands = recorded_forge(monkeypatch, {"github": answer})
+    observed = observe_hosted_runs(_peer(tmp_path, "github"), "forge", "github", HEAD)
+    run = observed["runs"][0]
+    assert (observed["state"], run["state"], run["conclusion"]) == (state, state, "failure")
+    assert [(item["name"], item["state"]) for item in run["jobs"]] == [
+        ("macos", state),
+        ("unit", "failed"),
+    ]
+    # Only the job that ended before it ran costs a further read.
+    assert len(commands) == 3
+
+
+@pytest.mark.parametrize("began", ["2026-12-23T09:26:55Z", "", None])
+def test_a_job_that_did_not_wait_for_an_unacquired_one_fails_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, began: str | None
+) -> None:
+    """A job that needs another begins after it ended, so an earlier failure is its own."""
+    broken = row("github", "failed", name="unit", startedAt=began)
+    jobs = [cancelled_job(11, NOT_ACQUIRED), broken]
+    recorded_forge(monkeypatch, {"github": ([run_row("github", "failed")], jobs)})
+    observed = observe_hosted_runs(_peer(tmp_path, "github"), "forge", "github", HEAD)
+    assert observed["state"] == "failed"
+    assert [job["state"] for job in observed["runs"][0]["jobs"]] == ["unacquired", "failed"]
+
+
+def test_an_unacquired_run_decides_over_one_that_only_needs_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that still runs keeps its own state, also when no runner took one of its jobs."""
+    runs = [run_row("github", "running", run=1), run_row("github", "failed", run=2)]
+    recorded_forge(monkeypatch, {"github": (runs, [cancelled_job(11, NOT_ACQUIRED)])})
+    observed = observe_hosted_runs(_peer(tmp_path, "github"), "forge", "github", HEAD)
+    assert observed["state"] == "unacquired"
+    assert [run["state"] for run in observed["runs"]] == ["running", "unacquired"]
 
 
 def test_a_job_the_pipeline_marks_allowed_stays_apart_in_a_failed_run(

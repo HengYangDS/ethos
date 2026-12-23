@@ -7,8 +7,7 @@ from typing import cast
 
 from ethos.adapters.mutation.lane_retirement.content import reviewed_content
 from ethos.adapters.mutation.lane_retirement.manifest import compacted_content
-from ethos.adapters.mutation.proof import proof_attestation
-from ethos.adapters.mutation.proof import proof_for_repository_transition
+from ethos.adapters.mutation.proof_admission import proof_attestation
 from ethos.adapters.mutation.proof_validation import plan_from_statement
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_common_dir
@@ -17,6 +16,8 @@ from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.status.bindings import has_changed_paths
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import lease_generation_facts
+from ethos.adapters.store.state.schema import local_state_root
+from ethos.contracts.outcome import refusal
 from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.retirement import RetirementOperation
@@ -29,15 +30,21 @@ if TYPE_CHECKING:
     from ethos.contracts.semantic import Attestation
 
 
-def _intent_proof(control_root: Path, transaction_root: Path, head: str) -> Attestation | None:
-    """Return the proof whose Commitment a superseded retirement carries.
+def _intent_proof(control_root: Path, transaction_root: Path, head: str) -> Attestation:
+    """Return the proof whose Commitment a superseded retirement carries, or refuse as admission.
 
     The accepted root reads the proof as publication does: a run there reuses the proof of a lane
     that has since retired, and records no other.
     """
-    if transaction_root == control_root:
-        return proof_for_repository_transition(control_root, head)[0]
-    return proof_attestation(transaction_root, head)
+    proof, gaps = proof_attestation(
+        transaction_root,
+        head,
+        repository_transition=transaction_root == control_root,
+        store=local_state_root(transaction_root),
+    )
+    if proof is None:
+        raise refusal(*(gaps or ("proof_not_proven",)))
+    return proof
 
 
 def linked_retirement_plan(
@@ -83,9 +90,6 @@ def linked_retirement_plan(
     commitment = None
     if mode == "superseded" and not retained:
         proof = _intent_proof(control_root, transaction_root, execution_head)
-        if proof is None:
-            msg = "proof_not_proven"
-            raise ValueError(msg)
         commitment_payload = plan_from_statement(proof, transaction_root).commitment
         if commitment_payload is None:
             msg = "proof_commitment_missing"

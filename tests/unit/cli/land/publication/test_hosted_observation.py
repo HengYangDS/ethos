@@ -19,7 +19,9 @@ from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.unit.cli.land.publication.support import branch_publication
 from tests.unit.cli.land.publication.support import branch_publication_fixture
+from tests.unit.cli.land.publication.test_hosted_runs import NOT_ACQUIRED
 from tests.unit.cli.land.publication.test_hosted_runs import URLS
+from tests.unit.cli.land.publication.test_hosted_runs import cancelled_job
 from tests.unit.cli.land.publication.test_hosted_runs import job_row
 from tests.unit.cli.land.publication.test_hosted_runs import recorded_forge
 from tests.unit.cli.land.publication.test_hosted_runs import run_row
@@ -40,9 +42,12 @@ def _repository(tmp_path: Path, *, ci_peers: bool = True) -> tuple[Path, str]:
 def _forge(monkeypatch: pytest.MonkeyPatch, head: str, **runs: str) -> list[tuple[str, ...]]:
     """Record each peer's answer: one run of the head in a state, no run, or a refusal."""
     denied = subprocess.CompletedProcess((), 1, "", "authentication required")
+    unacquired = ([run_row("github", "failed", head=head)], [cancelled_job(11, NOT_ACQUIRED)])
     answers = {
         peer: denied
         if run == "denied"
+        else unacquired
+        if run == "unacquired"
         else ([run_row(peer, run, head=head)] if run != "none" else [], [job_row(peer, "passed")])
         for peer, run in runs.items()
     }
@@ -57,6 +62,14 @@ def _forge(monkeypatch: pytest.MonkeyPatch, head: str, **runs: str) -> list[tupl
         ("passed", "failed", "block", "failed", ["hosted_run_failed:github"]),
         ("running", "passed", "unknown", "running", ["hosted_run_running:gitlab"]),
         ("denied", "passed", "unknown", "unknown", ["hosted_run_unknown:gitlab"]),
+        ("passed", "unacquired", "unknown", "unacquired", ["hosted_run_unacquired:github"]),
+        (
+            "none",
+            "unacquired",
+            "block",
+            "no_run",
+            ["hosted_run_missing:gitlab", "hosted_run_unacquired:github"],
+        ),
         (
             "denied",
             "none",

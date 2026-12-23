@@ -14,18 +14,35 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
+- The result of every command, in the CLI and from the MCP server, names the registered repair of
+  each gap code that it lists: a note of kind `repair` in `diagnostics` of the JSON result and a
+  `repair:` line in the human output. No verdict, gap, next action or exit status changes. Three
+  codes gain a repair: `openspec_active_change_ambiguous`, `prewrite_index_prestate_unavailable`
+  and `product_reference_not_admitted_at_baseline`.
 - `ethos forge target`, `ethos forge job show` and `ethos forge job retry` answer for one declared
   peer: its web and API coordinates, one GitLab job by its id, and the one retry of a failed or
   canceled job of an expected commit. The group is hidden from `ethos --help`.
 
 ### Changed
 
+- `ethos publish --observe-hosted` tells a run whose failures can all come from a job that no runner
+  took, as GitHub states in the job's annotation, apart from a failed one: the job, the run and the
+  peer are `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of
+  `block` with `hosted_run_failed:<peer>`.
 - Patch admission no longer refuses a reference that a documentation page showed at the baseline in
   a line that the patch leaves alone, so a native apply is not refused for old text. A line that it
   writes, and a pipeline, a script or a module as a whole, still answer for what they name.
 
 ### Fixed
 
+- A full proof of a Work Lane ends with `candidate_base_stale` soon after its candidate moves past
+  the lane's head. It used to ask only before its admission and then ran every gate for a head that
+  could no longer land.
+- A gate declaration with an empty policy, profile, toolchain, execution mode, evidence class, tool
+  adapter, network policy, version source, asset class or dimension is refused, as the published
+  gate schema already refuses it.
+- A generator record without a SHA-256 digest admits no tracked script. A script that could not be
+  read used to match a record whose digest was empty.
 - `ethos lane repair-paradigm` states in its summary how many edits it plans, how many gaps
   they repair and how many are left to judgment, also when the plan itself is moved out of a
   bounded result.
@@ -34,6 +51,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `contradiction`. It asks before its gates, when it holds the proof slot and before it records, and
   only while the worktree and the index equal the commit. A HEAD whose proofs already contradict
   blocks with `contradiction` and names a new commit as the way out.
+- Superseded lane retirement reports every reason for which proof admission refuses the HEAD, and a
+  new commit as the way out of `contradiction`; it answered `proof_not_proven` for all of them.
+- A dependency-audit input that cannot be read is reported as `dependency_audit_input_unreadable`
+  with the operating system error's name; the reason held the file's absolute host path.
 
 ## [0.2.0] - 2026-12-23
 

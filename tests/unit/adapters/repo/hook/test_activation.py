@@ -1,6 +1,5 @@
 """Hook activation, compensation, generation reuse and live-consumer-safe cleanup."""
 
-import json
 import shutil
 import sqlite3
 import sys
@@ -18,6 +17,8 @@ from ethos.adapters.repo.hook.activation import install_hook_launchers
 from ethos.adapters.repo.runtime.authority import RuntimeBuild
 from ethos.adapters.repo.runtime.authority import expected_runtime_build
 from ethos.adapters.repo.runtime.authority import runtime_build_identity
+from ethos.adapters.store.state.schema import SCHEMA
+from ethos.adapters.store.state.schema import binding_table_state
 from ethos.application.catalog import invoke
 from ethos.repository.release.identity import BuildIdentity
 from tests.support.runtime_scenarios import REPOSITORY_ROOT
@@ -27,27 +28,16 @@ from tests.support.runtime_scenarios import materialize_runtime_case
 from tests.support.runtime_scenarios import materialized_activation_case
 from tests.support.runtime_scenarios import unreadable_declaration
 
+_LEASE = ("work/example", "agent:test:case:owner", 3, "2026-08-31T00:00:00+00:00")
 
-def _legacy_state(common: Path) -> Path:
+
+def _held_state(common: Path) -> Path:
+    """Write a store with one Lease and no binding table, which an install completes."""
     database = common / "ethos/state.sqlite"
     database.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "lane_ref": "work/example",
-        "holder_ref": "agent:test:case:owner",
-        "epoch": 3,
-        "expires_at": "2026-08-31T00:00:00+00:00",
-    }
     with closing(sqlite3.connect(database)) as connection:
-        connection.execute(
-            "create table leases ("
-            "id text primary key, subject text not null, owner text not null, "
-            "expires_at text not null, payload_json text not null)"
-        )
-        connection.execute("create unique index leases_subject_unique on leases(subject)")
-        connection.execute(
-            "insert into leases values (:id, :lane_ref, :holder_ref, :expires_at, :payload_json)",
-            payload | {"id": "lease:legacy", "payload_json": json.dumps(payload, sort_keys=True)},
-        )
+        connection.execute(SCHEMA[0])
+        connection.execute("insert into leases values (?, ?, ?, ?)", _LEASE)
         connection.commit()
     return database
 
@@ -70,11 +60,11 @@ def test_hook_install_rejects_invalid_admission_before_creating_state(
     assert frozenset(tmp_path.iterdir()) == before
 
 
-def test_hook_install_migrates_state_before_returning_current_runtime(
+def test_hook_install_completes_the_store_before_returning_the_current_runtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo, runtime, common = materialized_activation_case(tmp_path, monkeypatch)
-    database = _legacy_state(common)
+    database = _held_state(common)
     observed: list[Path] = []
     inventory = runtime_manifest.runtime_payload_inventory
 
@@ -89,25 +79,24 @@ def test_hook_install_migrates_state_before_returning_current_runtime(
     assert installed["required_gaps"] == []
 
     assert installed["state_transition"] == {
-        "before": "legacy",
+        "before": "current",
         "after": "current",
-        "state": "migrated",
+        "state": "binding-created",
         "row_count": 1,
         "bindings_dropped": 0,
     }
     with closing(sqlite3.connect(database)) as connection:
-        assert connection.execute(
-            "select lane_ref, holder_ref, generation, expires_at from leases"
-        ).fetchall() == [("work/example", "agent:test:case:owner", 3, "2026-08-31T00:00:00+00:00")]
+        assert connection.execute("select * from leases").fetchall() == [_LEASE]
+        assert binding_table_state(connection) == "readable"
 
 
-@pytest.mark.parametrize("before_state", ["legacy", "absent"])
+@pytest.mark.parametrize("before_state", ["held", "absent"])
 @pytest.mark.parametrize("failure", ["activation", "commit"])
 def test_hook_install_restores_state_and_activation_after_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before_state: str, failure: str
 ) -> None:
     repo, runtime, common = materialized_activation_case(tmp_path, monkeypatch)
-    database = _legacy_state(common) if before_state == "legacy" else common / "ethos/state.sqlite"
+    database = _held_state(common) if before_state == "held" else common / "ethos/state.sqlite"
     before = database.read_bytes() if database.exists() else None
     keys = (
         "extensions.worktreeConfig",
@@ -150,24 +139,19 @@ def test_hook_install_restores_state_and_activation_after_failure(
     assert not (common / "ethos/runtime/CURRENT").exists()
     assert hook_activation.config_effects.config_values(repo, keys, scope="local") == configured
     assert runtime.parent.is_dir()
-    if before_state == "legacy":
+    if before_state == "held":
         with closing(sqlite3.connect(database)) as connection:
-            assert tuple(row[1] for row in connection.execute("pragma table_xinfo(leases)")) == (
-                "id",
-                "subject",
-                "owner",
-                "expires_at",
-                "payload_json",
-            )
+            assert connection.execute("select * from leases").fetchall() == [_LEASE]
+            assert binding_table_state(connection) == "absent"
 
 
-@pytest.mark.parametrize("before_state", ["legacy", "absent"])
+@pytest.mark.parametrize("before_state", ["held", "absent"])
 def test_hook_install_unreadable_declaration_preserves_rollback_and_reports_its_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before_state: str
 ) -> None:
     """A selected data-read failure cannot leave partial activation behind."""
     repo, runtime, common = materialized_activation_case(tmp_path, monkeypatch)
-    database = _legacy_state(common) if before_state == "legacy" else common / "ethos/state.sqlite"
+    database = _held_state(common) if before_state == "held" else common / "ethos/state.sqlite"
     before = database.read_bytes() if database.exists() else None
     keys = ("extensions.worktreeConfig", "gc.packRefs", "core.hooksPath")
     configured = hook_activation.config_effects.config_values(repo, keys, scope="local")
@@ -330,36 +314,6 @@ def test_hook_runtime_rejects_a_symlinked_ethos_root_before_writing(tmp_path: Pa
         )
 
     assert not tuple(external.iterdir())
-
-
-@pytest.mark.parametrize("kind", ["file", "symlink", "directory"])
-def test_hook_install_retires_the_legacy_runtime_python_locator(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
-) -> None:
-    repo, _runtime, common = materialized_activation_case(tmp_path, monkeypatch)
-    legacy = common / "ethos-runtime-python"
-    if kind == "symlink":
-        legacy.symlink_to(tmp_path / "retired-python")
-    elif kind == "directory":
-        legacy.mkdir()
-    else:
-        legacy.write_text("/retired/runtime/bin/python\n", encoding="utf-8")
-
-    report = install_hook_launchers(repo)
-
-    if kind == "directory":
-        assert legacy.is_dir()
-        assert report["legacy_runtime_locator"]["state"] == "retained"
-        assert report["required_gaps"] == ["hook_runtime_cleanup_deferred"]
-        assert report["next_action"] == ""
-        return
-    assert not legacy.exists()
-    assert not legacy.is_symlink()
-    assert report["legacy_runtime_locator"] == {
-        "path": legacy.as_posix(),
-        "state": "retired",
-        "removed": True,
-    }
 
 
 @pytest.mark.parametrize("boundary", ["selection", "config"])

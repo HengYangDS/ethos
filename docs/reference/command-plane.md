@@ -196,18 +196,16 @@ supplied bytes may repair it without guessing a predecessor location; the result
 rollback selection, and a failed cutover restores the exact damaged selector bytes through
 compare-and-swap. Package-manager upgrade/uninstall qualification is separate.
 
-`ethos hook retire-supply --scan <root> --json` previews host installations pinned before consumer
-records; only `--expect-plan <digest> --apply --authorize` retires that plan. With
-`--release-absent` it previews the consumer records whose repository path is absent, and the same
-three words release exactly that plan's records; it removes no installation. With
-`--release-absent` the grace period is not read. A release that fails in the middle is blocked,
-and its result still names the records it released; a planned record whose path was not read
-absent again stays, named in `data.not_released` with the reason `present` or `unknown`. A record
-whose consumer path is neither a directory nor absent is never planned; the preview names it in
-`data.unread` with the reason `unanswered` (the host does not let it look), `dangling_link` or
-`not_a_directory`, and the cleanup that ends `ethos hook install` names its consumer in `unread`,
-where `selection_unread` marks a repository whose selection could not be read. A store that the
-host cannot look at is a required gap, not an empty plan.
+`ethos hook retire-supply --scan <root> --json` previews the consumer records whose repository path
+is absent; only `--expect-plan <digest> --apply --authorize` releases exactly that plan's records,
+and it removes no installation. A release that fails in the middle is blocked, and its result still
+names the records it released; a planned record whose path was not read absent again stays, named
+in `data.not_released` with the reason `present` or `unknown`. A record whose consumer path is
+neither a directory nor absent is never planned; the preview names it in `data.unread` with the
+reason `unanswered` (the host does not let it look), `dangling_link` or `not_a_directory`, and the
+cleanup that ends `ethos hook install` names its consumer in `unread`, where `selection_unread`
+marks a repository whose selection could not be read. A store that the host cannot look at is a
+required gap, not an empty plan.
 
 `ethos hook retire-records --json` previews which Git-common store records may retire and writes the
 plan of every owned, unnamed record older than its floor; the selected runtime alone runs it, and

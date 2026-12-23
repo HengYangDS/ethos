@@ -201,7 +201,7 @@ def _unnamed_store_error(_database: Path, _branch: str) -> LeaseObservation:
         (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
         (_unknown_lease, "handoff_import_lease_unknown"),
         (_unnamed_store_error, "handoff_import_lease_unknown"),
-        (migration_required, "state_schema_migration_required"),
+        (migration_required, "state_schema_lease_index_present"),
         (None, "handoff_import_lease_unknown"),
     ],
 )

@@ -26,6 +26,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `contradiction`. It asks before its gates, when it holds the proof slot and before it records, and
   only while the worktree and the index equal the commit. A HEAD whose proofs already contradict
   blocks with `contradiction` and names a new commit as the way out.
+- Superseded lane retirement reports every reason for which proof admission refuses the HEAD, and a
+  new commit as the way out of `contradiction`; it answered `proof_not_proven` for all of them.
 
 ## [0.2.0] - 2026-12-23
 

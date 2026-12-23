@@ -443,6 +443,9 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
         checks=checks,
         kept=options.execute,
     )
+    # A repository that moves to ETHOS may keep the scope and host flags its commands pass. They
+    # only describe the run: an unknown scope blocks, and neither a narrower scope nor a host run
+    # is repository proof.
     scope_binding, host_probe = (
         proof_scope_binding(options.scope),
         host_probe_boundary(host=options.host, probe=options.probe),

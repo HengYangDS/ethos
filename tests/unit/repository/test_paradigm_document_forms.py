@@ -387,6 +387,45 @@ def test_a_declared_record_keeps_its_fields_though_its_name_is_the_rename_s_work
     assert not [gap for gap in report["gaps"] if "metadata_keys" in gap["obligation"]]
 
 
+_DUE = (
+    "| DR-0002: Cache | Removed on 2026-01-03; it returns with the engine that reads its status |\n"
+)
+
+
+@pytest.mark.parametrize("case", ["one-record", "no-record", "second-row"])
+def test_a_removed_record_whose_row_says_it_returns_is_due(tmp_path: Path, case: str) -> None:
+    """The engine that reports reads the statuses, so the row's own condition is met."""
+    files = {**CONFORMING, _INDEX: CONFORMING[_INDEX] + _DUE}
+    if case == "second-row":
+        files[_INDEX] += "| DR-0002: Cache | |\n"
+    if case == "no-record":
+        files[_INDEX] = files[_INDEX].replace("[DR-0001: Layout](dr-0001-layout.md)", "DR-0001: x")
+        del files["docs/decisions/dr-0001-layout.md"]
+    report = paradigm_report(tmp_path, files)
+    [gap] = [gap for gap in report["gaps"] if gap["carrier"] == _INDEX]
+    assert gap["repair"].startswith("return DR-0002 to docs/decisions/ as last held,")
+    assert report["required_gaps"] == []
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {**CONFORMING, _INDEX: CONFORMING[_INDEX] + "| DR-0002: reserved | |\n"},
+        {**_record(f"{_FIELDS}date: 2026-01-02\n"), _INDEX: CONFORMING[_INDEX] + _DUE},
+        {
+            **CONFORMING,
+            _INDEX: CONFORMING[_INDEX] + _DUE,
+            "docs/decisions/DR-0002-Cache.md": f"---\n{_FIELDS}date: 2026-01-02\n---\n",
+        },
+    ],
+    ids=["never-written", "returned", "returned-off-grammar"],
+)
+def test_a_number_without_a_due_return_is_not_named(tmp_path: Path, files: dict[str, str]) -> None:
+    """A row that says why no record was written owes none, and a file under any name is held."""
+    report = paradigm_report(tmp_path, files)
+    assert [gap for gap in report["gaps"] if gap["carrier"] == _INDEX] == []
+
+
 def test_a_missing_index_names_the_table_to_create(tmp_path: Path) -> None:
     """A decisions directory with no README is asked for one, naming the rows its table needs."""
     files = {

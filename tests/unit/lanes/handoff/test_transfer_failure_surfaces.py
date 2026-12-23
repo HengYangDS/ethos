@@ -21,8 +21,8 @@ from tests.support.governed_repository import SOURCE_HOLDER
 from tests.support.governed_repository import git
 from tests.support.governed_repository import start_adopted_candidate
 from tests.support.lifecycle_cases import bound_observation
-from tests.support.lifecycle_cases import migration_required
 from tests.support.lifecycle_cases import observe_session
+from tests.support.lifecycle_cases import schema_refused
 from tests.unit.lanes.handoff.support import refuse_import_ref_update
 
 if TYPE_CHECKING:
@@ -201,7 +201,7 @@ def _unnamed_store_error(_database: Path, _branch: str) -> LeaseObservation:
         (_foreign_bound_lease, "lease_binding_mismatch:work/example"),
         (_unknown_lease, "handoff_import_lease_unknown"),
         (_unnamed_store_error, "handoff_import_lease_unknown"),
-        (migration_required, "state_schema_migration_required"),
+        (schema_refused, "state_schema_lease_index_present"),
         (None, "handoff_import_lease_unknown"),
     ],
 )

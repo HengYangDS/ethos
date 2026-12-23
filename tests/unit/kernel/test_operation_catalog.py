@@ -72,7 +72,6 @@ _ACTIVATIONS: dict[str, dict[str, object] | Exception] = {
     "current": _BOUND,
     "deferred": _GAPPED | {"generation_cleanup": {"state": "deferred"}},
     "deferred-ungapped": _BOUND | {"generation_cleanup": {"state": "deferred"}},
-    "locator-retained": _GAPPED | {"legacy_runtime_locator": {"state": "retained"}},
     "io": OSError("readonly"),
     "worktrees": ValueError("hook_runtime_worktrees_unreadable"),
     "state-busy": ValueError("state_activation_failed:locked"),

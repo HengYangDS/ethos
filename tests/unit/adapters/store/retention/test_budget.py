@@ -195,11 +195,8 @@ def test_a_row_that_is_over_changes_nothing_else_in_the_preview(repo: Path) -> N
     assert over.data["store"]["names"]["artifacts"] == {"files": 1, "bytes": held, "unread": 0}
 
 
-@pytest.mark.parametrize("switch", [(), ("--release-absent",)])
-def test_the_supply_preview_reports_the_host_installations(
-    tmp_path: Path, switch: tuple[str, ...]
-) -> None:
-    """With and without the switch the summary holds the row; a lower declared value is over.
+def test_the_supply_preview_reports_the_host_installations(tmp_path: Path) -> None:
+    """The summary holds the row; a lower declared value is over.
 
     The lowered case runs the console in a fresh process, which binds the parameters of the
     repository that `--root` names.
@@ -208,7 +205,7 @@ def test_the_supply_preview_reports_the_host_installations(
     (installation / "runtime").mkdir(parents=True)
     (installation / "runtime/payload").write_bytes(b"x" * 2048)
     repository = init_git_repo(tmp_path / "projects/repository")
-    words = ("hook", "retire-supply", "--scan", str(tmp_path / "projects"), *switch)
+    words = ("hook", "retire-supply", "--scan", str(tmp_path / "projects"))
 
     default = run_ethos(*words, "--root", str(repository), "--json")
     (repository / ".ethos").mkdir(exist_ok=True)

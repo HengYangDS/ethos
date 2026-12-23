@@ -9,7 +9,6 @@ A rollback is the inverse of that transaction, with a record of its own. It is o
 stands at its rebuilt value and every peer at the state that the apply saw, and it is final.
 """
 
-import hashlib
 import shlex
 import subprocess
 from pathlib import Path
@@ -26,11 +25,14 @@ from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestation_once
+from ethos.adapters.repo.commit.rebuild.conservation import value_types_differ
 from ethos.adapters.repo.commit.rebuild.objects import write_rewrite
 from ethos.adapters.repo.commit.rebuild.originals import original_history
+from ethos.adapters.repo.commit.rebuild.readiness import EXPIRED
 from ethos.adapters.repo.commit.rebuild.readiness import judged_rebuild
 from ethos.adapters.repo.commit.rebuild.readiness import record_path
 from ethos.adapters.repo.commit.rebuild.side_store import keep_originals
+from ethos.adapters.repo.commit.rebuild.side_store import require_originals
 from ethos.adapters.repo.commit.rebuild.side_store import return_originals
 from ethos.adapters.repo.commit.rebuild.transform import quoting
 from ethos.adapters.repo.commit.rebuild.verification import UNDONE
@@ -52,8 +54,11 @@ from ethos.adapters.repo.git_ref_worktrees import worktree_sync_gap
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.digest import file_sha256
+from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import present
+from ethos.contracts.outcome import refuse
 from ethos.contracts.outcome import require
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import git_effect_from_plan
@@ -71,6 +76,10 @@ if TYPE_CHECKING:
     from ethos.contracts.semantic import Attestation
 
 
+# The refusals of the shared signing that carry a program's own words.
+_PRINTED = frozenset({"signature_repair_signing_failed", "signature_repair_object_failed"})
+
+
 def rebuild_history(
     root: Path, *, record: str, key: str, expect_head: str, backup: Path | None, authorized: bool
 ) -> dict[str, object]:
@@ -83,10 +92,12 @@ def rebuild_history(
         require(undone is None, "rebuild_undone")
         if result is None:
             judged = judged_rebuild(root, record=record, key=key)
-            if judged.report["required_gaps"]:
+            going_on = {EXPIRED} if attempt is not None else set[str]()
+            if set(cast("list[str]", judged.report["required_gaps"])) - going_on:
                 return judged.report
             require(judged.report["head"] == expect_head, "expect_head_mismatch")
             bundle = present(backup, "history_repair_backup_required")
+            require(bundle.is_file(), "history_repair_backup_required")
             result = _written(root, judged, actor, bundle, recover=attempt is not None)
         return _moved(root, result, actor)
 
@@ -104,6 +115,7 @@ def undo_rebuild(
         _attempt, result, undone = _recorded(root, record, expect_head)
         rebuilt = verified_rebuild(root, present(result, "rebuild_not_recorded"))
         if undone is None:
+            require_originals(root, rebuilt.identity, rebuilt.olds, whole=True)
             _require_undoable(root, rebuilt)
         if not apply:
             old = rebuilt.refs[str(rebuilt.coordinates["accepted_ref"])][0]
@@ -135,7 +147,7 @@ def _guarded(root: Path, head: str, run: Callable[[str], dict[str, object]]) -> 
         gaps, verdict = (type(error).__name__,), "unknown"
     except ValueError as error:
         outcome = outcome_of(error)
-        gaps, verdict = outcome.gaps, outcome.verdict
+        gaps, verdict = tuple(map(_named_alone, outcome.gaps)), outcome.verdict
     return {
         "verdict": verdict,
         "state": "partial_transition" if verdict == "unknown" else "blocked",
@@ -144,6 +156,12 @@ def _guarded(root: Path, head: str, run: Callable[[str], dict[str, object]]) -> 
         "required_gaps": list(gaps),
         "next_action": "",
     }
+
+
+def _named_alone(gap: str) -> str:
+    """Drop what a signer or Git printed; it may name what the rebuild removes."""
+    code = gap.partition(":")[0]
+    return code if code in _PRINTED else gap
 
 
 def _recorded(
@@ -183,7 +201,7 @@ def _require_undoable(root: Path, rebuilt: Rebuilt) -> None:
         require(live == new, f"rebuild_ref_left:{ref}")
     seen = cast("dict[str, dict[str, str]]", rebuilt.coordinates["peers"])
     for (peer, ref), held in _peers(root, rebuilt.olds).items():
-        require(held == seen[peer][ref], f"rebuild_peer_state:{ref}:{peer}")
+        require(held == seen.get(peer, {}).get(ref), f"rebuild_peer_state:{ref}:{peer}")
     for item in cast("list[dict[str, str]]", rebuilt.coordinates["worktrees"]):
         new = rebuilt.refs[item["ref"]][1]
         gap = _worktree_gap(root, item, new, new)
@@ -232,7 +250,8 @@ def _coordinates(root: Path, judged: Judged, actor: str, backup: Path) -> dict[s
     worktrees = [
         {"path": Path(item["worktree"]).resolve().as_posix(), "ref": item["branch"]}
         for item in raw_worktree_records(root)
-        if item.get("branch") in bound.record.refs
+        if (declared := bound.record.refs.get(item.get("branch", "")))
+        and declared.disposition != "keep"
     ]
     for item in worktrees:
         declared = bound.record.refs[item["ref"]].disposition
@@ -253,10 +272,10 @@ def _coordinates(root: Path, judged: Judged, actor: str, backup: Path) -> dict[s
         "old": old,
         "olds": bound.olds,
         "accepted_ref": f"refs/heads/{policy.accepted_branch}",
-        "policy_sha256": hashlib.sha256(policy_text.encode()).hexdigest(),
+        "policy_sha256": text_sha256(policy_text),
         "backup": {
             "path": str(backup),
-            "sha256": hashlib.sha256(backup.read_bytes()).hexdigest(),
+            "sha256": file_sha256(backup),
         },
         "worktrees": worktrees,
         "peers": peers,
@@ -277,7 +296,12 @@ def _require_clean(root: Path, judged: Judged, names: dict[str, str], heads: lis
     texts = [item for item in history.sightings if item.path != judged.path]
     originals = [oid for oid in names if oid in bound.history.headers]
     left = quoting(texts, originals)
-    require(len(left) <= judged.rewrite.accidental, "rebuild_quote_left")
+    kept_as_is = {names.get(oid, oid) for oid in judged.rewrite.accidental}
+    require(left <= kept_as_is, "rebuild_quote_left")
+    made = {item.oid: item.text for item in history.sightings}
+    typed = [item for item in bound.history.sightings if item.path and item.oid in names]
+    changed = (value_types_differ(item.path, item.text, made[names[item.oid]]) for item in typed)
+    require(not any(changed), "rebuild_value_type_changed")
 
 
 def _moved(root: Path, result: Attestation, actor: str) -> dict[str, object]:
@@ -291,8 +315,7 @@ def _moved(root: Path, result: Attestation, actor: str) -> dict[str, object]:
         place = (Path(item["path"]),)
         observed = sync_ref_worktrees(root, place, branch, move.desired, move.expected)
         if observed["worktree_sync"] != "synced":
-            message = f"signature_repair_worktree_sync_failed:{item['path']}"
-            raise OSError(message)
+            refuse(f"signature_repair_worktree_sync_failed:{item['path']}", verdict="unknown")
     head = moves[str(rebuilt.coordinates["accepted_ref"])]
     proof = f"--execute --expect-head {head.desired} --json"
     return {

@@ -6,10 +6,12 @@ reach it, and a merge adds only what its own tree first holds. An annotated tag,
 it targets, adds its own message without its signature. Each message also carries the trailers
 that `git interpret-trailers --parse` finds in it and its closing paragraph, the last one before
 those trailers. A gitlink has no bytes to read, and text keeps every byte through
-`surrogateescape`. The same walk keeps how the objects link and what readiness judges beside the
-scanned bytes: each commit's and tag's header and each tree's entry names.
+`surrogateescape`. A UTF-16 file is scanned as its text and stays binary. The same walk keeps how
+the objects link and what readiness judges beside the scanned bytes: each commit's and tag's header
+and each tree's entries, whose whole paths `tree_paths` reads.
 """
 
+import codecs
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -23,14 +25,16 @@ from ethos.repository.paradigm.peer_identity import Sighting
 
 if TYPE_CHECKING:
     from collections.abc import Collection
+    from collections.abc import Iterable
     from collections.abc import Iterator
+    from collections.abc import Mapping
     from pathlib import Path
 
     from ethos.adapters.repo.git_object import ObjectType
 
 # Paragraphs are separated by a line that holds nothing but blanks.
 _PARAGRAPH = re.compile(r"\n[ \t]*\n")
-_GITLINK = b"160000"
+GITLINK = "160000"
 # The header fields that name a commit's tree and parents, or a tag's target, in that order.
 _LINKS = frozenset({"tree", "parent", "object"})
 
@@ -41,14 +45,14 @@ class History:
 
     `links` maps a commit to its tree and then its parents, a tree to its entries' objects without
     gitlinks, and a tag to its target; `commits` lists the commits oldest first; `headers` holds
-    each commit's and tag's header, and `names` each tree's entry names.
+    each commit's and tag's header, and `entries` each tree's modes, names and objects.
     """
 
     sightings: list[Sighting]
     commits: list[str]
     links: dict[str, tuple[str, ...]]
     headers: dict[str, str]
-    names: dict[str, tuple[str, ...]]
+    entries: dict[str, tuple[tuple[str, str, str], ...]]
 
 
 def original_sightings(root: Path, revisions: tuple[str, ...]) -> list[Sighting]:
@@ -93,9 +97,9 @@ def _keep(
     """Keep a tree's links and names, a header and its links, and every scanned text."""
     oid, kind = row[:2]
     if kind == "tree":
-        entries = list(tree_entries(payload, len(oid) // 2))
-        history.links[oid] = tuple(item for mode, _name, item in entries if mode != _GITLINK)
-        history.names[oid] = tuple(name for _mode, name, _item in entries)
+        entries = tuple(tree_entries(payload, len(oid) // 2))
+        history.links[oid] = tuple(item for mode, _name, item in entries if mode != GITLINK)
+        history.entries[oid] = entries
         return
     if kind != "blob":
         header = payload.partition(b"\n\n")[0].decode("utf-8", "surrogateescape")
@@ -106,14 +110,15 @@ def _keep(
     history.sightings.append(_sighting(root, row, payload))
 
 
-def tree_entries(payload: bytes, width: int) -> Iterator[tuple[bytes, str, str]]:
+def tree_entries(payload: bytes, width: int) -> Iterator[tuple[str, str, str]]:
     """Each tree entry's mode, name and object, read from Git's binary tree format."""
     offset = 0
     while offset < len(payload):
         space = payload.index(b" ", offset)
         end = payload.index(b"\0", space)
         name = payload[space + 1 : end].decode("utf-8", "surrogateescape")
-        yield payload[offset:space], name, payload[end + 1 : end + 1 + width].hex()
+        mode = payload[offset:space].decode("ascii")
+        yield mode, name, payload[end + 1 : end + 1 + width].hex()
         offset = end + 1 + width
 
 
@@ -121,8 +126,20 @@ def _sighting(root: Path, row: tuple[str, ObjectType, str, str], payload: bytes)
     """Read a blob whole; a message also with Git's own trailers and its closing paragraph."""
     oid, kind, holder, path = row
     if kind == "blob":
-        return Sighting(oid, holder, path, payload.decode("utf-8", "surrogateescape"))
+        return Sighting(oid, holder, path, _file_text(payload))
     message = payload.partition(b"\n\n")[2] if kind == "commit" else tag_message(payload)
+    return message_sighting(root, oid, message)
+
+
+def _file_text(payload: bytes) -> str:
+    """Read a file's text; a UTF-16 one takes a final zero, so that it still counts as binary."""
+    if payload.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return payload.decode("utf-16", "replace") + "\0"
+    return payload.decode("utf-8", "surrogateescape")
+
+
+def message_sighting(root: Path, oid: str, message: bytes) -> Sighting:
+    """Read a commit's or tag's message with Git's own trailers and its closing paragraph."""
     parsed = run_git(
         root, "interpret-trailers", "--parse", "--no-divider", stdin=message, text=False
     ).stdout.decode("utf-8", "surrogateescape")
@@ -130,7 +147,7 @@ def _sighting(root: Path, row: tuple[str, ObjectType, str, str], payload: bytes)
     text = message.decode("utf-8", "surrogateescape")
     paragraphs = [part.strip("\n") for part in _PARAGRAPH.split(text) if part.strip()]
     closing = paragraphs[-1 - bool(trailers)] if len(paragraphs) > bool(trailers) else ""
-    return Sighting(oid, holder, path, text, trailers, closing)
+    return Sighting(oid, oid, "", text, trailers, closing)
 
 
 def _placed(
@@ -156,6 +173,35 @@ def _placed(
             yield oid, "tree", oid, ""
 
 
+def reached_objects(links: Mapping[str, tuple[str, ...]], starts: Iterable[str]) -> set[str]:
+    """Return every object that the starts reach by Git's own links, themselves included."""
+    pending, reached = list(starts), set[str]()
+    while pending:
+        oid = pending.pop()
+        if oid not in reached:
+            reached.add(oid)
+            pending.extend(links.get(oid, ()))
+    return reached
+
+
+def tree_paths(history: History, commits: Collection[str]) -> set[str]:
+    """Return every whole path in these commits' trees, reading each tree once at each place."""
+    pending = [(history.links[commit][0], "") for commit in commits]
+    read: set[tuple[str, str]] = set()
+    paths: set[str] = set()
+    while pending:
+        if (at := pending.pop()) in read:
+            continue
+        read.add(at)
+        for _mode, name, oid in history.entries[at[0]]:
+            path = at[1] + name
+            if oid in history.entries:
+                pending.append((oid, f"{path}/"))
+            else:
+                paths.add(path)
+    return paths
+
+
 def reaching(history: History, holders: Collection[str]) -> frozenset[str]:
     """Every walked commit and tag that reaches an object in `holders`, its own message included.
 
@@ -167,7 +213,7 @@ def reaching(history: History, holders: Collection[str]) -> frozenset[str]:
     def tree(oid: str) -> bool:
         if oid not in trees:
             trees[oid] = any(
-                item in holders or (item in history.names and tree(item))
+                item in holders or (item in history.entries and tree(item))
                 for item in history.links.get(oid, ())
             )
         return trees[oid]

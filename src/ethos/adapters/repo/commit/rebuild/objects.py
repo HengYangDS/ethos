@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.commit.history import signed_once
 from ethos.adapters.repo.commit.history import signed_payloads
-from ethos.adapters.repo.commit.rebuild.originals import tree_entries
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import read_objects
@@ -24,6 +23,7 @@ from ethos.contracts.outcome import require
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from collections.abc import Mapping
 
     from ethos.adapters.repo.commit.rebuild.originals import History
@@ -47,7 +47,7 @@ def write_rewrite(
     named: dict[str, str] = {}
     for oid, kind in kinds.items():
         if kind == "tree":
-            names[oid] = writer.add(kind, _tree(raw[oid], names))
+            names[oid] = writer.add(kind, _tree(history.entries[oid], names))
             continue
         text = rewrite.text(sightings[oid], named)
         data = text.encode("utf-8", "surrogateescape")
@@ -62,14 +62,14 @@ def write_rewrite(
 
 
 def _framed(root: Path, kinds: Mapping[str, ObjectType]) -> dict[str, bytes]:
-    """Read each changed tree, commit and tag as Git keeps it; the walk already holds the texts."""
-    framed = {oid: kind for oid, kind in kinds.items() if kind != "blob"}
+    """Read each changed commit and tag as Git keeps it; the walk already holds all the rest."""
+    framed = {oid: kind for oid, kind in kinds.items() if kind in {"commit", "tag"}}
     payloads = read_objects(root, tuple(framed), kind=tuple(framed.values()))
     return dict(zip(framed, payloads, strict=True))
 
 
 def _kind(history: History, oid: str) -> ObjectType:
-    if oid in history.names:
+    if oid in history.entries:
         return "tree"
     if oid not in history.headers:
         return "blob"
@@ -88,13 +88,11 @@ def renamed_header(raw: bytes, names: Mapping[str, str]) -> bytes:
     )
 
 
-def _tree(raw: bytes, names: Mapping[str, str]) -> bytes:
+def _tree(entries: Iterable[tuple[str, str, str]], names: Mapping[str, str]) -> bytes:
     """Return a tree with each rewritten entry's new object; modes, names and order stay."""
-    width = len(next(iter(names))) // 2
     return b"".join(
-        b"%b %b\0%b"
-        % (mode, name.encode("utf-8", "surrogateescape"), bytes.fromhex(names.get(oid, oid)))
-        for mode, name, oid in tree_entries(raw, width)
+        f"{mode} {name}\0".encode("utf-8", "surrogateescape") + bytes.fromhex(names.get(oid, oid))
+        for mode, name, oid in entries
     )
 
 

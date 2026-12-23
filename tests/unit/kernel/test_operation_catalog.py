@@ -51,7 +51,6 @@ _UNMATCHED = {
     "adopt": 23,
     "lane candidate": 2,
     "lane redact private-addresses": 1,
-    "lane repair-signature": 1,
 }
 # The one write without an authorization token, a named exemption that A8 retires.
 _TOKENLESS = "hook.install"

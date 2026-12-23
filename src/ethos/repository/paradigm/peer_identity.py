@@ -292,9 +292,17 @@ def _scan(candidates: Iterable[tuple[Span, ...]]) -> list[Span]:
     return found
 
 
+def _lowered(line: str) -> str:
+    """Lower a line and keep every offset: one character, as `İ` does, may lower to two."""
+    lowered = line.lower()
+    if len(lowered) == len(line):
+        return lowered
+    return "".join(low if len(low := char.lower()) == 1 else char for char in line)
+
+
 def _hosts(line: str, feed: Feed) -> list[tuple[Span, ...]]:
     """Return each bounded fed host occurrence, classified with what follows it."""
-    lowered = line.lower()
+    lowered = _lowered(line)
     return [
         _host_spans(line, match.start(), match.end(), host, feed)
         for host in feed.hosts
@@ -305,7 +313,7 @@ def _hosts(line: str, feed: Feed) -> list[tuple[Span, ...]]:
 
 def _paths(line: str, feed: Feed) -> list[tuple[Span, ...]]:
     """Return the longest fed path at each segment-bounded start, written or percent-encoded."""
-    lowered = line.lower()
+    lowered = _lowered(line)
     starts = {
         match.start()
         for path in feed.paths
@@ -354,7 +362,7 @@ def _fed_path(line: str, start: int, feed: Feed) -> tuple[int, str] | None:
 
     The path may be written or percent-encoded; its value is the decoded, normalized path.
     """
-    lowered = line.lower()
+    lowered = _lowered(line)
     for path in feed.paths:
         for spelled in (path, path.replace("/", "%2f")):
             if lowered.startswith(spelled, start) and (
@@ -426,7 +434,7 @@ def _spanned(line: str, bare: Span, feed: Feed) -> tuple[Span, ...]:
 
 def _retained(line: str, at: int, feed: Feed) -> bool:
     """Return whether a declared public prefix of whole segments starts at `at`."""
-    lowered = line.lower()
+    lowered = _lowered(line)
     return any(
         lowered.startswith(prefix, at)
         and _path_end(line, at + len(prefix), encoded=False) is not None
@@ -632,9 +640,12 @@ def alignment(removed: str, added: str) -> tuple[str, ...] | None:
     which may differ only by a number in its range. The one scan finds both, so neither may stand
     inside the other. No key and no identity is needed.
     """
+    return aligned(removed, added) if MARKER.search(added) else None
+
+
+def aligned(removed: str, added: str) -> tuple[str, ...] | None:
+    """Return the same as `alignment`, also where only a number was replaced."""
     markers = [(Span(match.start(), match.end(), "marker"),) for match in MARKER.finditer(added)]
-    if not markers:
-        return None
     gaps = _scan([*markers, *_numbers(added, _keyless_number)])
     pattern, cursor = ["^"], 0
     for gap in gaps:

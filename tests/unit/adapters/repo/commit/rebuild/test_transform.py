@@ -1,11 +1,14 @@
 """What a rebuild rewrites and in which order, planned over synthetic originals."""
 
+from dataclasses import replace
+
 import pytest
 
 from ethos.adapters.repo.commit.rebuild.originals import History
 from ethos.adapters.repo.commit.rebuild.transform import Rewrite
 from ethos.adapters.repo.commit.rebuild.transform import plan_rewrite
 from ethos.adapters.repo.commit.rebuild.transform import quote_counts
+from ethos.adapters.repo.commit.rebuild.transform import quoting
 from ethos.adapters.repo.commit.rebuild.transform import transformed
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import OutcomeError
@@ -30,7 +33,7 @@ def _history(*objects: tuple[str, str, str, str]) -> History:
     for kind, name, text, links in objects:
         oid, targets = _oid(name), tuple(_oid(item) for item in links.split())
         if kind == "tree":
-            built.names[oid] = tuple(links.split())
+            built.entries[oid] = tuple(("100644", name, _oid(name)) for name in links.split())
         else:
             path = "" if kind != "blob" else RECORD if name == "record" else f"{name}.md"
             built.sightings.append(Sighting(oid, oid, path, text))
@@ -119,9 +122,65 @@ def test_a_token_that_matches_a_later_dependent_is_an_accident_and_stays() -> No
 
     rewrite = _plan(history, "c2")
 
-    assert rewrite.accidental == 1
+    assert len(rewrite.accidental) == 1
     assert rewrite.quotes == {}
     assert _named(rewrite) == {"host", "t1", "c1", "c2"}
+
+
+def test_a_tree_that_quotes_its_own_past_settles_which_quote_is_the_accident() -> None:
+    """The later commit was made from the earlier one, so only its own quote can be meant."""
+    history = _history(
+        ("blob", "host", f"see {H1}\n", ""),
+        ("tree", "t1", "", "host"),
+        ("commit", "c1", f"docs: build {_oid('c2')[:7]}\n", "t1"),
+        ("blob", "notes", f"after {_oid('c1')[:9]}\n", ""),
+        ("tree", "t2", "", "host notes"),
+        ("commit", "c2", "docs: follow\n", "t2 c1"),
+    )
+
+    rewrite = _plan(history, "c2")
+
+    assert rewrite.accidental == {_oid("c1")}
+    assert [quote.target for quote in rewrite.quotes[_oid("notes")]] == [_oid("c1")]
+
+
+def test_a_number_is_no_quote_and_every_spelling_of_an_id_is_one() -> None:
+    """Decimal digits alone stay and are counted; case and a percent-encoded byte do not hide."""
+    number = _oid("twin")[:7]
+    upper, plain = _oid("c1")[:9].upper(), _oid("c1")[:9]
+    history = _history(
+        ("blob", "host", f"see {H1}\n", ""),
+        ("tree", "t1", "", "host"),
+        ("commit", "twin", "docs: one\n", "t1"),
+        ("commit", "c1", "docs: two\n", "t1 twin"),
+        ("blob", "notes", f"size = {number}\n{upper} tree%2F{plain} tree%2f{plain}\n", ""),
+        ("tree", "t2", "", "host notes"),
+        ("commit", "c2", "docs: note\n", "t2 c1"),
+    )
+
+    rewrite = _plan(history, "c2")
+
+    assert number.isdigit()
+    assert rewrite.decimal == {_oid("notes")}
+    notes = next(item for item in history.sightings if item.oid == _oid("notes"))
+    made = rewrite.text(notes, {_oid("c1"): "abcdef0123" * 4})
+    assert made == f"size = {number}\nABCDEF012 tree%2Fabcdef012 tree%2fabcdef012\n"
+    assert quoting([replace(notes, text=made)], [_oid("c1"), _oid("twin")]) == set()
+
+
+def test_a_quote_that_a_retired_object_shares_is_ambiguous() -> None:
+    """The second object need not be rewritten itself."""
+    history = _history(
+        ("blob", "host", f"see {H1} and {_oid('twin')[:8]}\n", ""),
+        ("tree", "t1", "", "host"),
+        ("commit", "twin", "docs: one\n", "t1"),
+        ("commit", "twin2", "docs: retired\n", "t1"),
+        ("blob", "notes", f"after {_oid('twin')[:8]}\n", ""),
+        ("tree", "t2", "", "notes"),
+        ("commit", "c1", "docs: note\n", "t2 twin"),
+    )
+
+    assert "rebuild_quote_ambiguous" in _plan(history, "c1").gaps
 
 
 def test_two_quotes_in_one_cycle_refuse() -> None:
@@ -139,7 +198,7 @@ def test_two_quotes_in_one_cycle_refuse() -> None:
     ("text", "gap"),
     [
         (f"\0{H1}", "rebuild_binary_item"),
-        (f"see {H1} and {_oid('twin')[:7]}\n", "rebuild_quote_ambiguous"),
+        (f"see {H1} and {_oid('twin')[:8]}\n", "rebuild_quote_ambiguous"),
     ],
 )
 def test_what_a_rewrite_cannot_tell_refuses(text: str, gap: str) -> None:

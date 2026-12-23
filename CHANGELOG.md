@@ -23,9 +23,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 ### Changed
 
 - Rebuild readiness plans the whole rewrite, up to the names that need a signature. It refuses an
-  item in a binary file, a token that names two originals of which one is rewritten, two quotes that
-  close one cycle, and a kept ref whose text quotes a rewritten object. An unclassified result in a
-  tag message refuses by the scan's gap alone; `rebuild_tag_message_untransformable` is gone.
+  expired record, an item in a binary or UTF-16 file, an item that the plan would leave, a file
+  whose value types would change, a token that names two originals of which one is rewritten, two
+  quotes that close one cycle, and a kept ref whose text quotes a rewritten object. It also
+  refuses what a rewrite never touches: a declared item or a private address in a header or a
+  whole path, an original's ID in a path or a gitlink, a merge that embeds a signed tag, and a
+  tree mode that Git no longer writes. A number of decimal digits alone is never read as a quoted
+  ID, and readiness counts the texts that hold one like it. An unclassified result in a tag
+  message refuses by the scan's gap alone; `rebuild_tag_message_untransformable` is gone.
 
 ### Removed
 
@@ -35,6 +40,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- The scan for a private peer's identity finds an item on a line with a letter that grows in lower
+  case, such as `İ`. The redaction, the push check and the rebuild share it.
 - An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy
   reports that proof as `proven` instead of recording a second one, which publication read as
   `contradiction`. It asks before its gates, when it holds the proof slot and before it records, and

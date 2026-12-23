@@ -8,6 +8,7 @@ import pytest
 import ethos.adapters.mutation.accepted.rebuild as rebuild
 import ethos.adapters.repo.commit.history as history_repair
 import ethos.adapters.repo.commit.rebuild.readiness as readiness
+import ethos.adapters.repo.commit.rebuild.verification as verification
 from ethos.adapters.openspec.lifecycle.archive_provenance import resolve_archive_head
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.commit.rebuild.side_store import side_repository
@@ -52,11 +53,13 @@ def _ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, str, 
     repo, base = peer_history(tmp_path, bare=True)
     git(repo, "tag", "-s", "v1", "-m", "release one", base)
     git(repo, "branch", "old-line", base)
+    git(repo, "worktree", "add", "-q", "-b", "proposal/kept", str(tmp_path / "kept"), f"{base}~1")
     profile = 'profile_id = "rebuild-fixture"\n'
     start = commit_fixture_file(repo, ".ethos/profile.toml", profile, "chore: name the repository")
     commit_fixture_file(repo, NOTE, f"tag {git(repo, 'rev-parse', 'v1')}\n", "docs: quote the tag")
     refs = MAIN + _declared(repo, "refs/tags/v1", "retag")
     refs += _declared(repo, "refs/heads/old-line", "retire")
+    refs += _declared(repo, "refs/heads/proposal/kept", "keep")
     peers = '{ gitlab = "old", github = "absent" }'
     old = land_record(repo, record(base, base=f'"{start}"', refs=refs, dev=peers))
     git(repo, "branch", "-f", "main", old)
@@ -101,7 +104,7 @@ def test_a_rebuild_moves_every_ref_at_once_and_verifies_after_collection(
     assert new == report["head"] == git(repo, "rev-parse", "main") != old
     assert git(repo, "status", "--porcelain") == ""
     branches = git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()
-    assert branches == ["dev", "main"]
+    assert branches == ["dev", "main", "proposal/kept"]
     assert (repo / NOTE).read_text(encoding="utf-8") == f"tag {renamed}\n" != f"tag {tag}\n"
     assert H1 not in git(repo, "log", "-p", "dev", "v1", "--", "docs")
     assert not any(value in json.dumps(report) for value in (H1, F1))
@@ -119,7 +122,7 @@ def test_a_rebuild_moves_every_ref_at_once_and_verifies_after_collection(
 
 @pytest.mark.parametrize(
     "step",
-    ["write_rewrite", "admitted_rebuild_plan", "execute_git_effect", "sync_ref_worktrees"],
+    ["write_rewrite", "admitted_rebuild_plan", "execute_git_effect", "sync_ref_worktrees", ""],
 )
 def test_an_interrupted_rebuild_continues_without_signing_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str
@@ -127,8 +130,14 @@ def test_an_interrupted_rebuild_continues_without_signing_again(
     """A lost acknowledgement after each step leaves a run that finishes the same rebuild."""
     repo, old, backup = _ready(tmp_path, monkeypatch)
     with monkeypatch.context() as scope:
-        _lose(scope, step)
+        if step:
+            _lose(scope, step)
+        else:
+            stale = {"worktree_sync": "blocked"}
+            scope.setattr(rebuild, "sync_ref_worktrees", lambda *_a: stale)
         first = _apply(repo, old, backup)
+        gaps = str(first["required_gaps"])
+        assert ("signature_repair_worktree_sync_failed" in gaps) == (not step), first
     assert (first["verdict"], first["state"]) == ("unknown", "partial_transition"), first
     monkeypatch.setattr(
         history_repair, "create_signed_payload", lambda *_a, **_k: pytest.fail("signed again")
@@ -147,6 +156,7 @@ def test_an_interrupted_rebuild_continues_without_signing_again(
         ("unauthorized", "authorization_required"),
         ("wrong-key", "rebuild_key_generation_mismatch"),
         ("no-backup", "history_repair_backup_required"),
+        ("lost-backup", "history_repair_backup_required"),
     ],
 )
 def test_a_refused_rebuild_leaves_nothing_behind(
@@ -159,7 +169,7 @@ def test_a_refused_rebuild_leaves_nothing_behind(
     report = _apply(
         repo,
         old,
-        None if case == "no-backup" else backup,
+        {"no-backup": None, "lost-backup": tmp_path / "none"}.get(case, backup),
         key="cd" * 32 + "\n" if case == "wrong-key" else KEY_TEXT,
         authorized=case != "unauthorized",
     )
@@ -175,6 +185,8 @@ def test_a_refused_rebuild_leaves_nothing_behind(
         ("author", "rebuild_pair_not_conserved"),
         ("parent", "rebuild_pair_not_conserved"),
         ("unsigned", "rebuild_signature_untrusted"),
+        ("tree", "rebuild_tree_not_conserved"),
+        ("message", "rebuild_text_not_conserved"),
         ("refs", "rebuild_ref_set_mismatch"),
         ("originals", "rebuild_originals_missing"),
     ],
@@ -192,14 +204,18 @@ def test_verification_takes_no_result_on_its_word(
     tip = body["pairs"][old]
     fields = git(repo, "log", "-1", "--format=%T%n%P%n%an%n%ae%n%ad%n%cd", "--date=raw", tip)
     tree, parent, name, email, authored, committed = fields.splitlines()
-    if case in {"author", "parent", "unsigned"}:
+    if case == "tree":
+        git(repo, "rm", "-q", "--cached", "docs/peer.md")
+        tree = git(repo, "write-tree")
+    message = "feat: another message" if case == "message" else "docs: declare the rebuild"
+    if case in {"author", "parent", "unsigned", "tree", "message"}:
         author = {"GIT_AUTHOR_NAME": "Else" if case == "author" else name}
         author |= {"GIT_AUTHOR_EMAIL": email, "GIT_AUTHOR_DATE": authored}
         for variable, text in (author | {"GIT_COMMITTER_DATE": committed}).items():
             monkeypatch.setenv(variable, text)
         above = git(repo, "rev-parse", f"{parent}~1") if case == "parent" else parent
         sign = "--no-gpg-sign" if case == "unsigned" else "-S"
-        made = git(repo, "commit-tree", sign, tree, "-p", above, "-m", "docs: declare the rebuild")
+        made = git(repo, "commit-tree", sign, tree, "-p", above, "-m", message)
         body["pairs"][old] = made
         body["refs"] = {
             ref: [before, made if after == tip else after]
@@ -215,6 +231,45 @@ def test_verification_takes_no_result_on_its_word(
 
     unknown = case == "originals"
     assert refused.value.outcome.verdict == ("unknown" if unknown else "block")
+
+
+def test_a_kept_verdict_stands_only_for_a_trusted_head_and_whole_originals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cut-off verdict is made again; a signer no longer trusted and lost objects are seen."""
+    repo, old, backup = _ready(tmp_path, monkeypatch)
+    new = str(_apply(repo, old, backup)["head"])
+    result = next(i for i in read_attestation_set(repo)[1] if i.payload.body.get("pairs"))
+    kept = side_repository(repo, IDENTITY)
+    verdict = kept.with_name("verified.json")
+    whole = verdict.read_bytes()
+    verdict.write_bytes(b"")
+    assert verified_rebuild(repo, result).identity == IDENTITY
+    assert verdict.read_bytes() == whole
+
+    with monkeypatch.context() as scope:
+        revoked = {"verdict": "block", "trust_anchor_sha256": ""}
+        scope.setattr(verification, "verify_git_object_trust", lambda *_a: revoked)
+        with pytest.raises(OutcomeError, match="rebuild_signature_untrusted"):
+            verified_rebuild(repo, result)
+    for pack in kept.glob("objects/pack/*"):
+        pack.chmod(0o600)
+        pack.unlink()
+    assert _undo(repo, new, apply=False)["required_gaps"] == ["rebuild_originals_missing"]
+
+
+def test_a_signers_own_words_stay_out_of_the_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A signer may print an address or a name that the rebuild removes."""
+    repo, old, backup = _ready(tmp_path, monkeypatch)
+
+    def fails(*_args: object, **_kwargs: object) -> None:
+        message = "signature_repair_signing_failed:agent of someone at some.host refused"
+        raise ValueError(message)
+
+    monkeypatch.setattr(rebuild, "write_rewrite", fails)
+    assert _apply(repo, old, backup)["required_gaps"] == ["signature_repair_signing_failed"]
 
 
 def _undo(repo: Path, head: str, *, apply: bool = True) -> dict[str, object]:
@@ -254,6 +309,7 @@ def test_a_rollback_restores_every_ref_and_is_final(
     [
         ("work", "rebuild_ref_left:refs/heads/dev"),
         ("peer", "rebuild_peer_state:refs/heads/dev:gitlab"),
+        ("new-peer", "rebuild_peer_state:refs/heads/dev:mirror"),
         ("dirty", "signature_repair_worktree"),
         ("unrecorded", "rebuild_not_recorded"),
     ],
@@ -268,6 +324,8 @@ def test_a_rollback_refuses_once_its_way_back_is_closed(
         commit_fixture_file(repo, NOTE, "later\n", "docs: go on")
     if case == "peer":
         git(tmp_path / "gitlab.git", "update-ref", "-d", "refs/heads/dev")
+    if case == "new-peer":
+        monkeypatch.setattr(rebuild, "topology_remotes", lambda _topology: {"mirror": "gitlab"})
     if case == "dirty":
         (repo / NOTE).write_text("unaccepted\n", encoding="utf-8")
     refs = git(repo, "for-each-ref", "refs/heads", "refs/tags")
@@ -296,9 +354,13 @@ def test_every_reader_of_a_repair_follows_a_rebuild_until_it_is_undone(
     mapping = relation["mapping"]
     assert isinstance(mapping, dict)
     assert (mapping[below], mapping[tag], mapping[old]) == (image, renamed, new)
+    assert relation["new"] == new
     made = completed_signature_repair(repo, new=image)
     assert made is not None
     assert (made["old"], made["new"]) == (below, image)
+    assert made["refs"] == dict.fromkeys(("refs/heads/dev", "refs/heads/main"), old) | {
+        "refs/heads/old-line": below
+    }
     refused = [f"commit_range_superseded_history:{below}"]
     assert superseded_history_gaps(repo, later, introduced=(below, later)) == refused
     _set, members = read_attestation_set(repo)

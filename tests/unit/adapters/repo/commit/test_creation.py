@@ -9,6 +9,7 @@ import pytest
 
 import ethos.adapters.repo.commit.creation as creation
 from ethos.adapters.repo.git_object import commit_payload
+from ethos.adapters.repo.git_object import tag_message
 from ethos.adapters.repo.trust_anchor.verification import verify_commit_trust
 from ethos.contracts.outcome import OutcomeError
 from ethos.repository.policy.commit import CommitPolicy
@@ -284,6 +285,19 @@ def test_a_signed_payload_keeps_its_bytes_and_moves_no_ref(
     assert commit_payload(repo, new) == payload
     assert verify_commit_trust(repo, new)["verdict"] == "pass"
     assert (git(repo, "show-ref"), (repo / ".git/index").read_bytes()) == before
+
+
+def test_a_signed_tag_is_not_signed_again(tmp_path):
+    """A tag carries its signature in its message, where the header shows nothing."""
+    repo = _signature_repository(tmp_path, "sha1")
+    git(repo, "tag", "-s", "v1", "-m", "release one")
+    signed = creation.run_git(repo, "cat-file", "tag", "v1", text=False).stdout
+    message = tag_message(signed)
+    unsigned = signed.partition(b"\n\n")[0] + b"\n\n" + message
+
+    assert creation.create_signed_payload(repo, unsigned, kind="tag")
+    with pytest.raises(ValueError, match="signature_repair_payload_invalid"):
+        creation.create_signed_payload(repo, signed, kind="tag")
 
 
 @pytest.mark.parametrize("failure", ["missing-key", "signer", "object-write"])

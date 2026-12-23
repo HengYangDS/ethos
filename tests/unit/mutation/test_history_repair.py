@@ -349,11 +349,11 @@ def test_killed_history_repair_recovers_without_repeating_completed_effects(
     native = history.create_signed_payload
     signed_payloads = []
 
-    def resume(root, payload):
+    def resume(root, payload, **kind):
         assert payload != completed_payload, "completed object must not be signed again"
         assert payload not in signed_payloads, "completed object must not be signed again"
         signed_payloads.append(payload)
-        return native(root, payload)
+        return native(root, payload, **kind)
 
     monkeypatch.setattr(history, "create_signed_payload", resume)
     if boundary != "signed-object":

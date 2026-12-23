@@ -38,7 +38,7 @@ def keep_originals(root: Path, identity: str, backup: Path, olds: Mapping[str, s
             created = "".join(f"create {ref} {oid}\n" for ref, oid in olds.items())
             run_git(restored, "update-ref", "--stdin", stdin=created)
             restored.rename(kept)
-    require_originals(root, identity, olds)
+    require_originals(root, identity, olds, whole=True)
     return kept
 
 
@@ -50,15 +50,25 @@ def return_originals(root: Path, identity: str, olds: Mapping[str, str]) -> None
     run_git(root, "fetch", *options, kept, *wanted, timeout=seconds("git_history"))
 
 
-def require_originals(root: Path, identity: str, olds: Mapping[str, str]) -> None:
-    """Refuse a side repository that borrows objects, or that lost one of the old values."""
+def require_originals(
+    root: Path, identity: str, olds: Mapping[str, str], *, whole: bool = False
+) -> None:
+    """Refuse a side repository that borrows objects, or that lost one of the old values.
+
+    Naming the Git directory keeps an empty or broken one from answering for the repository around
+    it, and naming each type reads each object. `whole` also walks all that they reach.
+    """
     kept = side_repository(root, identity)
     require(not (kept / "objects/info/alternates").exists(), "rebuild_originals_borrowed")
-    listed = (
-        run_git(kept, "for-each-ref", "--format=%(refname) %(objectname)", check=False).stdout
-        if kept.is_dir()
-        else ""
-    )
-    held = dict(line.split(" ") for line in listed.splitlines())
-    if any(held.get(ref) != oid for ref, oid in olds.items()):
+    listing = ("for-each-ref", "--format=%(refname) %(objectname) %(objecttype)")
+    own = "--git-dir=."
+    listed = run_git(kept, own, *listing, check=False) if kept.is_dir() else None
+    rows = listed.stdout.splitlines() if listed and not listed.returncode else []
+    held = dict(row.split(" ")[:2] for row in rows)
+    missing = any(held.get(ref) != oid for ref, oid in olds.items())
+    if whole and not missing:
+        walk = ("fsck", "--connectivity-only", "--no-dangling", *dict.fromkeys(olds.values()))
+        checked = run_git(kept, own, *walk, check=False, timeout=seconds("git_history"))
+        missing = checked.returncode != 0
+    if missing:
         refuse("rebuild_originals_missing", verdict="unknown")

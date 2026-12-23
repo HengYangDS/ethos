@@ -35,6 +35,7 @@ def _forms(line: str) -> list[tuple[str, str]]:
         (f"git@{H1}:{F1}.git", [("scp", H1), ("path", f"{F1}.git")]),
         (f"{H1}:8443/{F1}", [("authority", f"{H1}:8443/{F1}")]),
         (f"ssh git@{H1} now", [("host", H1)]),
+        (f"\u0130stanbul mirror {H1.upper()} of {F1}", [("host", H1.upper()), ("path", F1)]),
         (f"see {H1}: next", [("manual", f"{H1}:")]),
         (f"https://{H1}/unknown/path", [("manual", H1)]),
         ("moved from old/team last year", [("path", "old/team")]),

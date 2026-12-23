@@ -308,7 +308,9 @@ def _continuation(
         }
     if gaps:
         return {
-            "next_action": _missing_actor_or_status(repo, gaps, absorbed_by=request.absorbed_by),
+            "next_action": _missing_actor_or_status(
+                repo, gaps, absorbed_by=request.absorbed_by.strip()
+            ),
             "user_decision_required": "authorization_required" in gaps,
         }
     if request.apply:
@@ -424,14 +426,13 @@ def _foreign_actor_step(
     }
 
 
-def _missing_actor_or_status(
-    repo: Path, gaps: tuple[str, ...], *, absorbed_by: str | None = None
-) -> str:
+def _missing_actor_or_status(repo: Path, gaps: tuple[str, ...], *, absorbed_by: str = "") -> str:
     """Return a refusal's step: the actor it lacks, what settles its proofs, else the status."""
     if any(gap.startswith("invocation_actor_missing:") for gap in gaps):
         return ACTOR_STEP
     if absorbed_by and "contradiction" in gaps:
-        # The proofs are those of the head that absorbs the lane, not of the lane that retires.
+        # The proofs read are those of the absorbing head: the accepted head, or the head of the
+        # successor lane that runs this. Any other name is refused before a proof is read.
         remedy = remediation_for_gaps(["contradiction"])[0]["next_action"]
         return f"at {absorbed_by}, which absorbs this lane: {remedy}"
     return f"ethos lane status --root {shlex.quote(repo.as_posix())} --json"

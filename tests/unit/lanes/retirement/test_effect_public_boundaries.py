@@ -21,6 +21,8 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.retirement import LinkedRetirementRequest
 from ethos.contracts.retirement import RetirementOperation
+from tests.support.governed_repository import commit_fixture_file
+from tests.support.governed_repository import exact_lease
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_test_profile
@@ -425,6 +427,41 @@ def test_a_superseded_retirement_under_contradictory_proofs_asks_for_a_new_commi
     assert report["required_gaps"] == ["contradiction"]
     assert str(report["next_action"]).startswith(f"at {accepted}, which absorbs this lane: ")
     assert "new commit" in str(report["next_action"])
+
+
+def test_a_contradicted_successor_is_the_head_that_the_refusal_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under a successor lane the proofs read are its own; the accepted HEAD's proof is sound."""
+    monkeypatch.setenv("ETHOS_ACTOR", ACTOR)
+    repo, _lane_root, head, _accepted, database = superseded_work_lane(
+        tmp_path, absorbed=False, leased=False
+    )
+    successor = tmp_path / "repo-work-successor"
+    git(repo, "worktree", "add", "-b", "work/successor", successor.as_posix(), head)
+    absorbing = commit_fixture_file(successor, "next.md", "# Next\n", "docs: go on after the lane")
+    acquire_lease(database, lease=exact_lease(branch="work/successor", holder_ref=ACTOR))
+    for issuer in ("agent:test:case:first", "agent:test:case:second"):
+        persist_proof_attestation(
+            successor,
+            issue_conformant_proof(
+                successor, absorbing, issuer=issuer, issued_at=datetime.now(UTC)
+            ),
+        )
+
+    report = retire_linked_work_lane(
+        root=successor, mode="superseded", request=_retirement_request(head, f" {absorbing} ")
+    )
+
+    assert report["required_gaps"] == ["contradiction"]
+    assert str(report["next_action"]).startswith(f"at {absorbing}, which absorbs this lane: ")
+
+    # A name that is neither head is refused by itself: no proof is read for it.
+    other = retire_linked_work_lane(
+        root=successor, mode="superseded", request=_retirement_request(head, "a" * 40)
+    )
+    assert "absorbed_by_not_current_authority_head" in other["required_gaps"]
+    assert "contradiction" not in other["required_gaps"]
 
 
 def test_a_superseded_proof_without_a_commitment_is_refused(

@@ -263,26 +263,24 @@ without an input it binds nothing and reports the state `unbound`. It never crea
 identities or downloads trust from the candidate. Omitting the binding does not disable required
 verification; the common validator rejects a missing required anchor.
 
-`ethos lane repair-signature --root <accepted-worktree> --expect-head <old-oid>
---json` observes one exact unsigned accepted commit without creating a Git
-object, moving a ref, changing a worktree or writing an Attestation. Applying requires both
-`--apply` and `--authorize`, plus the current actor.
+`ethos lane repair-signature --root <accepted-worktree> --expect-head <old-oid> --corrections <json>
+--reason <text> --backup <absolute-bundle-path> --json` observes a repair of selected accepted
+commits without creating a Git object, moving a ref, changing a worktree or writing an Attestation.
+Applying requires both `--apply` and `--authorize`, plus the current actor. A request without
+`--corrections` continues a recorded repair of that head; without a record it refuses with
+`history_repair_corrections_required` and names the correction that signs one unsigned commit.
 
-The signed replacement preserves every non-signature payload byte. Current policy determines
-selected local refs; unrelated candidates, independent release refs and remotes remain untouched.
-CLI recovery and reference-transaction admission share trusted-source, signer, plan and
-linked-worktree validation.
+Current policy determines selected local refs; unrelated candidates, independent release refs and
+remotes remain untouched. CLI recovery and reference-transaction admission share trusted-source,
+signer, plan and linked-worktree validation.
 
-Attestations preserve attempted and observed effects, not permission. An interrupted signing attempt
-without a durable result remains unknown and cannot be restarted under another actor. If its exact
-object has been recovered, `--replacement <oid>` binds that object for fresh validation without
-signing again. Failure JSON retains a known replacement and observes each selected ref/worktree
-outcome; lock contention is waiting, not a claimed partial effect.
+Attestations preserve attempted and observed effects, not permission. An interrupted attempt cannot
+be continued under another actor. Failure JSON retains a known replacement and observes each
+selected ref/worktree outcome; lock contention is waiting, not a claimed partial effect.
 
 A successful result gives the exact replacement-bound `ethos prove` command. It does not prove the
-replacement, activate a runtime or publish anything. For historical corrections, supply
-`--corrections <json> --reason <text>
---backup <absolute-bundle-path>`. Each exact old OID selects expected and replacement
+replacement, activate a runtime or publish anything. In the corrections, each exact old OID selects
+expected and replacement
 author/committer fields, `resign: true`, or `remove_attribution_trailers` containing exact
 owner-confirmed false `Co-authored-by: Name <email>` trailer lines. Native Git determines trailer
 semantics; missing, duplicate or non-attribution selections reject, and real contributors remain

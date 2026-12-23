@@ -215,7 +215,7 @@ def _prove_retirement_recovery(
 
 
 def _history_request(repo: Path, old: str) -> tuple[str, ...]:
-    """Prepare the exact optional history request and independently recoverable originals."""
+    """Prepare the exact history request and independently recoverable originals."""
     request = repo.parent / "repair-corrections.json"
     bundle = repo.parent / "repair-original.bundle"
     request.write_text(json.dumps({old: {"resign": True}}), encoding="utf-8")
@@ -233,7 +233,7 @@ def _history_request(repo: Path, old: str) -> tuple[str, ...]:
 
 
 def prove_signature_repair(
-    python: Path, repo: Path, *, environment: Mapping[str, str], historical: bool = False
+    python: Path, repo: Path, *, environment: Mapping[str, str]
 ) -> dict[str, object]:
     """Exercise installed repair, exact reproof continuation and replay without publication."""
     old = run_git(repo, "rev-parse", "HEAD").stdout.strip()
@@ -249,7 +249,7 @@ def prove_signature_repair(
         "--expect-head",
         old,
         "--json",
-        *(_history_request(repo, old) if historical else ()),
+        *_history_request(repo, old),
     )
     env = {**environment, "ETHOS_ACTOR": "agent:test:package-only:signature"}
     code, ready, diagnostic = invoke(repo, command, environment=env)
@@ -330,5 +330,4 @@ def prove_signature_repair(
         "proof_subject": attestation["subject"],
         "proof_attestation": attestation["id"],
         "publication_readiness": publication["state"],
-        "historical_selection": historical,
     }

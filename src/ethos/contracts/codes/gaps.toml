@@ -1553,22 +1553,16 @@ signature_repair_evidence_ambiguous = { owner = "ethos" }
 signature_repair_evidence_invalid = { owner = "ethos" }
 signature_repair_in_progress = { owner = "adapters.mutation" }
 signature_repair_object_failed = { owner = "adapters.repo", detail = "the value that follows the colon" }
-signature_repair_payload_changed = { owner = "adapters.repo" }
 signature_repair_payload_invalid = { owner = "adapters.repo" }
 signature_repair_payload_unavailable = { owner = "adapters.repo" }
 signature_repair_plan_mismatch = { owner = "adapters.repo" }
 signature_repair_record_invalid = { owner = "adapters.repo" }
 signature_repair_ref_drift = { owner = "adapters.repo" }
 signature_repair_release_head_stale = { owner = "adapters.repo" }
-signature_repair_replacement_mismatch = { owner = "adapters.mutation" }
-signature_repair_replacement_without_attempt = { owner = "adapters.mutation" }
 signature_repair_root_mismatch = { owner = "adapters.mutation" }
-signature_repair_signature_untrusted = { owner = "adapters.repo" }
 signature_repair_signing_failed = { owner = "adapters.repo", detail = "the value that follows the colon" }
-signature_repair_signing_outcome_unknown = { owner = "adapters.mutation" }
 signature_repair_source_coordinates_mismatch = { owner = "adapters.repo" }
 signature_repair_source_not_exact = { owner = "adapters.repo" }
-signature_repair_source_not_unsigned = { owner = "adapters.repo" }
 signature_repair_source_unavailable = { owner = "adapters.repo" }
 signature_repair_worktree_sync_failed = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 skill_activation_dependency_cycle = { owner = "contracts.skill" }

@@ -10,29 +10,20 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import cast
 
-from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.process import run_command
 from ethos.adapters.repo.commit.admission import commit_message_gaps
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
-from ethos.adapters.repo.commit.admission import commit_subject_gap
 from ethos.adapters.repo.commit.admission import effective_identity
 from ethos.adapters.repo.commit.admission import prospective_identity_gaps
-from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
-from ethos.adapters.repo.git_object import commit_payload
-from ethos.adapters.repo.git_object import observe_commit
 from ethos.contracts.outcome import refusal
-from ethos.contracts.paradigm.declaration import binding_path
 from ethos.repository.paradigm.parameters import seconds
-from ethos.repository.policy.commit import commit_policy_from_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Mapping
-
-    from ethos.contracts.verdict import Verdict
 
 
 def _config(root: Path, name: str) -> str:
@@ -189,52 +180,6 @@ def create_git_commit(
     if gaps:
         raise refusal(*gaps)
     return completed
-
-
-def create_signed_replacement(root: Path, revision: str) -> str:
-    """Create a trusted signature-only object without moving any repository ref."""
-    source = observe_commit(root, revision)
-    signature = source.get("signature")
-    if source["verdict"] != "pass" or not isinstance(signature, dict) or signature["present"]:
-        error = "signature_repair_source_not_unsigned"
-        raise ValueError(error)
-    policy = commit_policy_from_text(committed_file_text(root, revision, binding_path("workspace")))
-    if gap := commit_subject_gap(policy, str(source["subject"]), revision=revision):
-        raise ValueError(gap)
-    payload = commit_payload(root, revision)
-    _header, separator, _message = payload.partition(b"\n\n")
-    if not separator:
-        error = "signature_repair_payload_unavailable"
-        raise ValueError(error)
-    replacement = create_signed_payload(root, payload)
-    validation_verdict: Verdict = "block"
-    try:
-        gaps = (
-            cast(
-                "list[str]",
-                commit_policy_report(root, policy, replacement, verify_trust=True)["required_gaps"],
-            )
-            if commit_payload(root, replacement) == payload
-            else ["signature_repair_payload_changed"]
-        )
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        gaps = [str(error)]
-        validation_verdict = "unknown"
-    if gaps:
-        raise ProcessExecutionError(
-            gaps[0],
-            reason="signature_repair_object_validation_failed",
-            cwd=str(root),
-            cause=gaps[0],
-            observation={
-                "replacement": replacement,
-                "refs_changed": False,
-                "validation_verdict": validation_verdict,
-                "required_gaps": list(gaps),
-            },
-            verdict=validation_verdict,
-        )
-    return replacement
 
 
 def create_signed_payload(root: Path, payload: bytes) -> str:

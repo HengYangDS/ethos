@@ -1,0 +1,100 @@
+## Context
+
+See the proposal for the motivation. DR-0024 decided how a history is rebuilt, and 0.2.0 ships its
+first landing: the record, its binding, the shared scan, the peer listing and readiness. Facts
+that shape this Change:
+
+- Apart from the record, files in the three waiting repositories quote the object IDs of their own
+  tags. A new tag's ID must exist before the commit that quotes it is written.
+- Old tags hold profiles that today's reader refuses: 15 of aigw-cli's 119 and 28 of
+  openai-responses-proxy's 135. The effect executor reads an identity from every old and new
+  value.
+- The 20 governed repositories record 11 repairs, all with `--corrections`, the last three days
+  before this Change. A recorded repair is verified by computing it again.
+- `commit/signature.py` measures 489 of the 500 effective lines that a module may hold.
+
+## Goals / Non-Goals
+
+Goals:
+
+- One engine carries out a repair and a rebuild, and one relation answers every reader of either.
+- A rebuild can be undone by one command until new work lands on it.
+
+Non-goals:
+
+- Publishing a rebuilt history, the push baselines, the archive transition and marker pairing.
+  They are the next Change, and no release ships this one without it.
+- Deleting the originals. That needs readers that accept the result record as attested, and is
+  designed after the first rebuild has published.
+- Writing an author or a committer. A rebuild keeps both.
+
+## Decisions
+
+### D1. The corrections repair stays and the repair of the tip alone goes
+
+`--corrections` changes identities, which a rebuild refuses by DR-0024, and its reader needs its
+writer's code. The mode without it has no recorded use, and a `resign` correction does the same
+with verified originals.
+
+Replacing the whole path was rejected: the record would need identity entries, and the guarantee
+that authors are byte-equal would go. Keeping both modes was rejected: every reader would keep a
+branch that nothing uses.
+
+### D2. The apply signs the tags and moves everything at once
+
+The apply writes commits, tags, trees and blobs in one order over parents, targets and quotes. It
+signs each new tag object before the commits that quote it. One ref transaction then moves the
+branches and tags and removes the retired refs, and its inverse is the rollback.
+
+DR-0024 held each tag's rebuilt commit under a ref and left the tag to a later re-tag. That was
+rejected, since the quote of a tag could then not be mapped, and since a rollback would need
+several effects. `land --retag` stays for repairs.
+
+An object can quote only what existed before it. A token that matches an object which depends on
+the quoting one is therefore an accident of digits, and it is kept.
+
+### D3. Readiness transforms what the apply will write
+
+Readiness computes the content of every affected object with the apply's own transform, up to the
+quotes, whose new values depend on signatures. What the transform refuses is refused before
+anything is written.
+
+### D4. An effect of a rebuild reads the identity once
+
+For a rebuild's effect, its inverse and every later validation of either, the repository's
+identity is read from the resulting accepted head and from no other value. The record binds the
+other values by name. Reading each value and exempting some was rejected: a retirement, a move and
+a rollback each need another exemption.
+
+### D5. One relation for repairs and rebuilds
+
+A completed repair and a completed rebuild both give the pairs of rewritten objects and an old and
+a new value for each ref. The mapping walk takes a judge of one pair: a repair's computes the
+expected payload, a rebuild's compares what must be conserved and needs no key. Readers ignore an
+application that a later recorded effect reversed.
+
+Records of a rebuild and of its rollback share the lifetime key `rebuild:<id>`, which has no end.
+The `repair:` key ends with the old objects, and a rollback's record that ended so would make the
+rebuild look applied.
+
+### D6. The side repository is the bundle's restore
+
+The check of the backup already restores the bundle into a temporary directory. The apply keeps
+that restore as the owner-only side repository. A reader attaches it to one read-only Git process,
+and one process verifies once. The verdict cache is keyed by the result record, the trust anchor
+and the runtime, since the result record binds the rest.
+
+## Risks / Trade-offs
+
+- [Time: one signature for each rewritten commit and tag, up to 4,387 in aigw-cli] → measured on a
+  copy before the first real run; an interrupted run continues.
+- [The tests may not fit their budget] → measured when the slice is complete. Tests that it made
+  redundant go first; `land --retag`, which has no recorded use, is the next candidate.
+- [The side repository holds what the rebuild removes from history] → owner-only, never a remote,
+  and reports say that originals are held locally.
+
+## Migration Plan
+
+A caller that repairs an unsigned tip names it in a corrections file with `{"resign": true}`, a
+bundle and a reason. No recorded repair changes. A runtime without this Change reads no rebuild,
+so a repository rebuilds only after its pin has moved to the release that carries both Changes.

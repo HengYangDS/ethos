@@ -2,16 +2,16 @@
 
 import pytest
 
-import ethos.adapters.repo.commit.signature as signature
+import ethos.adapters.repo.commit.repaired as repaired
 from ethos.adapters.mutation.publication.request import observe_remote_publication_effect
 from ethos.adapters.repo.attestation_set import ATTESTATION_SET_REF
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.commit.conservation import accepted_contribution
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
+from ethos.adapters.repo.commit.repaired import repaired_object_provenance
+from ethos.adapters.repo.commit.repaired import repaired_peer_ref_provenance
 from ethos.adapters.repo.commit.signature import RESULT
-from ethos.adapters.repo.commit.signature import repaired_object_provenance
-from ethos.adapters.repo.commit.signature import repaired_peer_ref_provenance
 from ethos.adapters.repo.git import is_ancestor
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
@@ -343,7 +343,7 @@ def test_repair_chain_requires_each_completed_predecessor(tmp_path, monkeypatch,
     else:
         (tmp_path / "trust/allowed-signers").write_text("")
     if case != "missing_result":
-        monkeypatch.setattr(signature, "read_attestation_set", lambda _root: (selected, records))
+        monkeypatch.setattr(repaired, "read_attestation_set", lambda _root: (selected, records))
     before = git(repo, "show-ref")
     if case in {"missing_result", "missing_effect"}:
         assert (
@@ -377,7 +377,7 @@ def test_unrepaired_peer_ref_does_not_validate_unrelated_history(tmp_path, monke
     def unrelated_history(*_args, **_kwargs):
         pytest.fail("An unrepaired ref selected unrelated historical validation")
 
-    monkeypatch.setattr(signature, "completed_signature_repair", unrelated_history)
+    monkeypatch.setattr(repaired, "completed_signature_repair", unrelated_history)
     before = git(repo, "show-ref")
     assert (
         repaired_peer_ref_provenance(

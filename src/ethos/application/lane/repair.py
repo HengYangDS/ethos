@@ -139,7 +139,6 @@ def repair_lane_signature(root: Path, request: RepairSignatureRequest) -> EthosR
         report = repair_signature(
             root=root,
             expect_head=request.expect_head or "",
-            replacement=request.replacement,
             apply=request.apply,
             authorized=request.authorize,
             corrections=corrections,

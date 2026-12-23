@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from typing import NamedTuple
 
 from ethos.adapters.repo.attestation_set import read_attestation_set
-from ethos.adapters.repo.commit.signature import completed_signature_repair
+from ethos.adapters.repo.commit.repaired import completed_signature_repair
 from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git_effect_attestation import compensated

@@ -31,6 +31,7 @@ from ethos.adapters.repo.commit.rebuild.discovery import discovered_gaps
 from ethos.adapters.repo.commit.rebuild.entries import retained_totals
 from ethos.adapters.repo.commit.rebuild.originals import GITLINK
 from ethos.adapters.repo.commit.rebuild.originals import message_sighting
+from ethos.adapters.repo.commit.rebuild.originals import number_files
 from ethos.adapters.repo.commit.rebuild.originals import reached_objects
 from ethos.adapters.repo.commit.rebuild.originals import reaching
 from ethos.adapters.repo.commit.rebuild.originals import tree_paths
@@ -310,7 +311,7 @@ def _change_gaps(bound: Binding, rewrite: Rewrite) -> Iterator[str]:
     named = {oid: f"f{at:06x}".ljust(64, "f") for at, oid in enumerate(sorted(rewrite.changed))}
     digests = {text_sha256(item.text): named[item.oid] for item in texts if item.path}
     pairs = {oid: name for oid, name in named.items() if oid in bound.history.headers}
-    mapping = TextMapping(pairs, digests)
+    mapping = TextMapping(pairs, digests, number_files(bound.history))
     for item in texts:
         text = rewrite.text(item, named)
         if not mapping.keeps(item, text):
@@ -337,7 +338,8 @@ def _reached(bound: Binding, rewrite: Rewrite, path: str) -> frozenset[str]:
     others = (
         item for item in bound.history.sightings if item.oid not in planned and item.path != path
     )
-    return bound.affected | reaching(bound.history, rewrite.changed | quoting(others, named))
+    quotes = quoting(others, named, number_files(bound.history))
+    return bound.affected | reaching(bound.history, rewrite.changed | quotes)
 
 
 def _ref_gaps(

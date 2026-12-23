@@ -51,11 +51,11 @@ def _declared(repo: Path, ref: str, disposition: str) -> str:
 
 
 def _ready(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, twice: bool = False
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, twice: tuple[str, ...] = ()
 ) -> tuple[Path, str, Path]:
     """A repository whose record rebuilds dev and main, re-creates one tag and retires a branch.
 
-    With `twice`, one file that holds a decimal ID is a table on the branch and prose on dev.
+    With `twice`, one file that holds a decimal ID has the first name on the branch, then on dev.
     """
     repo, base = peer_history(tmp_path, bare=True)
     git(repo, "tag", "-s", "v1", "-m", "release one", base)
@@ -67,9 +67,9 @@ def _ready(
     if twice:
         row = f"{decimal_commit(repo)[:7]},1\n"
         git(repo, "checkout", "-q", "old-line")
-        commit_fixture_file(repo, "sizes.csv", row, "docs: list")
+        commit_fixture_file(repo, twice[0], row, "docs: list")
         git(repo, "checkout", "-q", "dev")
-        commit_fixture_file(repo, NOTE, row, "docs: keep the list")
+        commit_fixture_file(repo, twice[1], row, "docs: keep the list")
     refs = MAIN + _declared(repo, "refs/tags/v1", "retag")
     refs += _declared(repo, "refs/heads/old-line", "retire")
     refs += _declared(repo, "refs/heads/proposal/kept", "keep")
@@ -133,17 +133,18 @@ def test_a_rebuild_moves_every_ref_at_once_and_verifies_after_collection(
     assert verified_rebuild(repo, result).refs["refs/heads/dev"] == (old, new)
 
 
-def test_a_number_that_the_plan_kept_stays_under_another_name(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("names", [("sizes.csv", NOTE), ("sizes.md", f"{NOTE}.csv")])
+def test_digits_stay_in_a_file_that_is_a_table_under_one_of_its_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, names: tuple[str, str]
 ) -> None:
-    """The plan met the bytes first as a table, where digits are a number; on dev they are prose."""
-    repo, old, backup = _ready(tmp_path, monkeypatch, twice=True)
-    before = (repo / NOTE).read_text(encoding="utf-8")
+    """The name on the retired branch counts as much as the one on dev, whichever comes first."""
+    repo, old, backup = _ready(tmp_path, monkeypatch, twice=names)
+    before = (repo / names[1]).read_text(encoding="utf-8")
 
     report = _apply(repo, old, backup)
 
     assert (report["verdict"], report["state"]) == ("pass", "rebuilt"), report
-    assert (repo / NOTE).read_text(encoding="utf-8") == before
+    assert (repo / names[1]).read_text(encoding="utf-8") == before
 
 
 @pytest.mark.parametrize(

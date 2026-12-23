@@ -24,17 +24,20 @@ def _oid(name: str) -> str:
     return name.encode().hex().ljust(40, "e")
 
 
+def _path(name: str) -> str:
+    """The record's own path, or a note's name unless it has a suffix of its own."""
+    return RECORD if name == "record" else name if "." in name else f"{name}.md"
+
+
 def _history(*objects: tuple[str, str, str, str]) -> History:
     """Build a history from (kind, name, text or tree entries, links), commits oldest first."""
     built = History([], [], {}, {}, {})
     for kind, name, text, links in objects:
         oid, targets = _oid(name), tuple(_oid(item) for item in links.split())
         if kind == "tree":
-            built.entries[oid] = tuple(("100644", name, _oid(name)) for name in links.split())
+            built.entries[oid] = tuple(("100644", _path(at), _oid(at)) for at in links.split())
         else:
-            path = "" if kind != "blob" else RECORD if name == "record" else name
-            path = f"{path}.md" if path and "." not in path else path
-            built.sightings.append(Sighting(oid, oid, path, text))
+            built.sightings.append(Sighting(oid, oid, _path(name) if kind == "blob" else "", text))
         if kind in {"commit", "tag"}:
             built.headers[oid] = ""
         if kind == "commit":

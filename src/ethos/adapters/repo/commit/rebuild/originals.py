@@ -93,7 +93,7 @@ def _keep(
     """Keep a tree's links and names, a header and its links, and every scanned text."""
     oid, kind = row[:2]
     if kind == "tree":
-        entries = list(_entries(payload, len(oid) // 2))
+        entries = list(tree_entries(payload, len(oid) // 2))
         history.links[oid] = tuple(item for mode, _name, item in entries if mode != _GITLINK)
         history.names[oid] = tuple(name for _mode, name, _item in entries)
         return
@@ -106,7 +106,7 @@ def _keep(
     history.sightings.append(_sighting(root, row, payload))
 
 
-def _entries(payload: bytes, width: int) -> Iterator[tuple[bytes, str, str]]:
+def tree_entries(payload: bytes, width: int) -> Iterator[tuple[bytes, str, str]]:
     """Each tree entry's mode, name and object, read from Git's binary tree format."""
     offset = 0
     while offset < len(payload):

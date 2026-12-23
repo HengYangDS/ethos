@@ -392,11 +392,13 @@ _DUE = (
 )
 
 
-@pytest.mark.parametrize("records", ["one-record", "no-record"])
-def test_a_removed_record_whose_row_says_it_returns_is_due(tmp_path: Path, records: str) -> None:
+@pytest.mark.parametrize("case", ["one-record", "no-record", "second-row"])
+def test_a_removed_record_whose_row_says_it_returns_is_due(tmp_path: Path, case: str) -> None:
     """The engine that reports reads the statuses, so the row's own condition is met."""
     files = {**CONFORMING, _INDEX: CONFORMING[_INDEX] + _DUE}
-    if records == "no-record":
+    if case == "second-row":
+        files[_INDEX] += "| DR-0002: Cache | |\n"
+    if case == "no-record":
         files[_INDEX] = files[_INDEX].replace("[DR-0001: Layout](dr-0001-layout.md)", "DR-0001: x")
         del files["docs/decisions/dr-0001-layout.md"]
     report = paradigm_report(tmp_path, files)
@@ -405,13 +407,21 @@ def test_a_removed_record_whose_row_says_it_returns_is_due(tmp_path: Path, recor
     assert report["required_gaps"] == []
 
 
-@pytest.mark.parametrize("case", ["never-written", "returned"])
-def test_a_number_without_a_due_return_is_not_named(tmp_path: Path, case: str) -> None:
-    """A row that says why no record was written owes none, and a returned record is there."""
-    files = {
-        "never-written": {**CONFORMING, _INDEX: CONFORMING[_INDEX] + "| DR-0002: reserved | |\n"},
-        "returned": _record(f"{_FIELDS}decision_status: accepted\ndate: 2026-01-02\n"),
-    }[case]
+@pytest.mark.parametrize(
+    "files",
+    [
+        {**CONFORMING, _INDEX: CONFORMING[_INDEX] + "| DR-0002: reserved | |\n"},
+        {**_record(f"{_FIELDS}date: 2026-01-02\n"), _INDEX: CONFORMING[_INDEX] + _DUE},
+        {
+            **CONFORMING,
+            _INDEX: CONFORMING[_INDEX] + _DUE,
+            "docs/decisions/DR-0002-Cache.md": f"---\n{_FIELDS}date: 2026-01-02\n---\n",
+        },
+    ],
+    ids=["never-written", "returned", "returned-off-grammar"],
+)
+def test_a_number_without_a_due_return_is_not_named(tmp_path: Path, files: dict[str, str]) -> None:
+    """A row that says why no record was written owes none, and a file under any name is held."""
     report = paradigm_report(tmp_path, files)
     assert [gap for gap in report["gaps"] if gap["carrier"] == _INDEX] == []
 

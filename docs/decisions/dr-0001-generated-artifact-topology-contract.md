@@ -13,8 +13,8 @@ relations:
 # DR-0001: Generated Artifact Topology Contract
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 Purpose: record the durable ruling that generated artifact placement is an ETHOS product
 contract, not housekeeping, while governed repositories preserve evidence boundaries.
@@ -22,8 +22,8 @@ contract, not housekeeping, while governed repositories preserve evidence bounda
 ## Record
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 | Field                | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -51,8 +51,8 @@ decision index (`dbf01234fa195b84088aa6c3d4ec9d53f8c197c0:docs/decisions/decisio
 ## Context
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 ETHOS is a generic governance product. Its product repository must not accumulate
 adopter-private roots such as `adopters/<adopter-id>`,
@@ -70,8 +70,8 @@ and pollute closeout, proof, and judgment decisions.
 ## Decision
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 Adopt the Generated Artifact Topology Contract:
 
@@ -116,8 +116,8 @@ Adopt the Generated Artifact Topology Contract:
 ## Consequences
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 Future ETHOS work must route generated artifacts through the contract or update
 this Decision Record with evidence. A governed transition requires current
@@ -132,8 +132,8 @@ making ETHOS's physical layout a mandatory adopter lane.
 ## Proof Or Evidence
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 - [Generated Artifact Topology](../reference/generated-artifact-topology.md)
 - The former decision index
@@ -147,8 +147,8 @@ making ETHOS's physical layout a mandatory adopter lane.
 ## Revisit Trigger
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 Revisit only if a real adopter cannot keep adopter-specific configuration in its
 own declarative interface while preserving proof, rollback, and generated output
@@ -162,8 +162,8 @@ See also
 ## Invariants
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 - Every generated carrier has one lifecycle owner and one semantic home.
 - Producers write to that home directly; cleanup cannot legitimize a wrong producer path.
@@ -173,8 +173,8 @@ See also
 ## Alternatives Considered
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 | Option                                                      | Verdict  | Pros                                                                             | Cons                                                                         | Decision basis                                                                            |
 | ----------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -185,8 +185,8 @@ See also
 ## Selected Approach And Rationale
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 Use semantic lifecycle paths and admit producer entrypoints before they write.
 The topology is part of behavior because it determines authority and retention.
@@ -194,8 +194,8 @@ The topology is part of behavior because it determines authority and retention.
 ## Decision Change Ledger
 
 > Deprecated on 2026-08-15: the [generated artifact topology
-> reference](../reference/generated-artifact-topology.md) carries the ruling. This record no longer
-> governs.
+> reference](../reference/generated-artifact-topology.md) carries the ruling, and the Change
+> `model-promotion` replaced its Attestation carrier. This record no longer governs.
 
 | Version | Date       | Change                                            | Reason                                   | Evidence                                        |
 | ------- | ---------- | ------------------------------------------------- | ---------------------------------------- | ----------------------------------------------- |

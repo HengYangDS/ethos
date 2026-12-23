@@ -38,6 +38,7 @@ None.
 ## Impact
 
 - `src/ethos/repository/paradigm/documents.py`: the index check reads each row's text.
+- `src/ethos/application/proof/operation.py`: a comment states the reason that DR-0003 carried.
 - `docs/governance/docs-registry.md`: the list of what the paradigm reports.
 - `docs/decisions/`: seven returned records and the index.
 - `tests/unit/repository/test_paradigm_document_forms.py` and `CHANGELOG.md`.

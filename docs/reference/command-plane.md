@@ -426,11 +426,13 @@ names the gate, the key and the earlier result's tree, and changes no verdict; `
 names the error when the record could not be read or written.
 
 An executed proof of the repository scope whose exact HEAD already has an admitted proof of the
-same Commitment and policy ends without running its gates again: `state` is `proven`,
-`data.reused_attestation` names that proof, and the result has no `data.gate_inputs`. The worktree
-and the index must equal the commit. The run asks before its gates, when it holds the proof slot and
-before it records. A HEAD whose proofs disagree blocks with `contradiction`; make a new commit and
-prove that. `ethos prove --host --execute --full` still runs every gate, without an Attestation.
+same Commitment and policy reports that proof and records no second one: `state` is `proven` and
+`data.reused_attestation` names it. The worktree and the index must equal the commit, and a request
+that selects gates is never answered this way. The run asks before its gates, when it holds the
+proof slot and before it records. Only the last answer comes after all gates ran, and its result
+keeps their `checks` and `data.gate_inputs`. A HEAD whose proofs disagree blocks with
+`contradiction`; make a new commit and prove that. `ethos prove --host --execute --full` still runs
+every gate, without an Attestation.
 
 ## Hidden Operational Roots
 

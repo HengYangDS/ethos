@@ -243,9 +243,8 @@ def _admitted_plan(
         else ProofStart()
     )
     refusal = start.refusal()
-    settled = settled_proof(repo, options, plan) if options.execute and refusal is None else None
-    if settled is not None:
-        return settled.replace(diagnostics=start.notes)
+    if options.execute and refusal is None:
+        refusal = settled_proof(repo, options, plan, start.notes)
     return refusal or (plan, start)
 
 
@@ -257,7 +256,9 @@ def _with_footprint(
 
 
 def _proof_gap(error: ValueError, *, head: str = "") -> EthosResult:
-    """Project one proof failure with its carried verdict, causes and evidence, and no claim."""
+    """Project what ended a run: another run's settled answer, or a failure that claims nothing."""
+    if isinstance(error, SettledProofError):
+        return error.result
     outcome = outcome_of(error)
     refresh = f"ethos lane refresh-base --apply --authorize --expect-head {head} --json"
     observation = dict(getattr(error, "observation", {}) or {})
@@ -410,7 +411,7 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
     def admission() -> Generator[None]:
         with admitted_full_proof(repo, head=current_head, earlier=sampled) as slot:
             granted.append(slot)
-            end_when_settled(repo, options, plan)
+            end_when_settled(repo, options, plan, start.notes)
             yield
 
     observed = lane_before(repo, execute=options.execute)
@@ -422,10 +423,8 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
                 execute=options.execute,
                 admission=admission if options.execute and options.full else None,
             )
-    except (SettledProofError, ValueError) as exc:
-        settled = isinstance(exc, SettledProofError)
-        ended = exc.result if settled else _proof_gap(exc, head=current_head)
-        return _with_footprint(ended, repo, observed)
+    except ValueError as exc:
+        return _with_footprint(_proof_gap(exc, head=current_head), repo, observed)
     inputs = gate_inputs(
         repo,
         head=current_head,
@@ -474,13 +473,17 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
     if stop is not None:
         return _with_footprint(
             stop.replace(
+                summary={**stop.summary, "gate_count": len(checks)},
+                diagnostics=(*stop.diagnostics, *inputs.notes, *start.notes),
                 data={
                     **stop.data,
+                    **inputs.data,
+                    "checks": summarize_checks(checks),
                     "openspec_lifecycle": openspec_lifecycle,
                     # `changed_paths` is the resolved scope; `executed` says whether the gates ran.
                     "changed_paths": list(changed_paths),
                     "executed": options.execute,
-                }
+                },
             ),
             repo,
             observed,

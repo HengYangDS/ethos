@@ -8,6 +8,7 @@ from typing import cast
 from ethos.adapters.mutation.lane_retirement.content import reviewed_content
 from ethos.adapters.mutation.lane_retirement.manifest import compacted_content
 from ethos.adapters.mutation.proof import proof_attestation
+from ethos.adapters.mutation.proof import proof_for_repository_transition
 from ethos.adapters.mutation.proof_validation import plan_from_statement
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_common_dir
@@ -25,6 +26,18 @@ from ethos.contracts.value import mutable_json
 if TYPE_CHECKING:
     from ethos.contracts.branch.roles import BranchRolePolicy
     from ethos.contracts.plan import TransitionPlan
+    from ethos.contracts.semantic import Attestation
+
+
+def _intent_proof(control_root: Path, transaction_root: Path, head: str) -> Attestation | None:
+    """Return the proof whose Commitment a superseded retirement carries.
+
+    The accepted root reads the proof as publication does: a run there reuses the proof of a lane
+    that has since retired, and records no other.
+    """
+    if transaction_root == control_root:
+        return proof_for_repository_transition(control_root, head)[0]
+    return proof_attestation(transaction_root, head)
 
 
 def linked_retirement_plan(
@@ -69,7 +82,7 @@ def linked_retirement_plan(
     )
     commitment = None
     if mode == "superseded" and not retained:
-        proof = proof_attestation(transaction_root, execution_head)
+        proof = _intent_proof(control_root, transaction_root, execution_head)
         if proof is None:
             msg = "proof_not_proven"
             raise ValueError(msg)

@@ -49,13 +49,16 @@ HEAD is selected, and `ethos attestation release` refuses them with
 3. **A proof answers only for the commit's own content.**
    - The run asks admission only while the worktree and the index equal the commit, by the same
      fence that guards the gates. Otherwise the gate run is reached and refuses the source.
-   - A scope other than `repository` is not answered either; the gate run judges it.
+   - A scope other than `repository` or a selection of gates is not answered either; the gate run
+     judges it.
 4. **Outside a Work Lane, reuse reads the proof as publication does.**
    - Publication, closeout and reference moves admit a proof after its lane retired. Reuse asks the
      same question there; asking the lane's question would run the gates again and record the second
      proof that publication then reads as `contradiction`.
    - In a Work Lane it asks the lane's question, so a new Lease holder can still supersede the
      proofs of the earlier one.
+   - Superseded retirement from the accepted root asks the same question as reuse. It asked the
+     lane's, and a run there would now report the retired lane's proof and record none for it.
 5. **The question is asked again when the answer may have changed.**
    - A full proof can wait an hour for the slot and then run its gates for longer. It asks once more
      when it holds the slot, and once more before it records.
@@ -73,7 +76,8 @@ HEAD is selected, and `ethos attestation release` refuses them with
   every gate remains available without an Attestation as `ethos prove --host --execute --full`.
 - Two runs that both pass the last question before either records still leave two proofs. The proof
   slot lets one full proof of a repository run at a time, so the second asks after the first has
-  recorded, unless the first takes longer to record than the second takes to run its gates.
+  recorded, unless the first takes longer to record than the second takes to run its gates. A run
+  without `--full` takes no slot, so two of them can meet in that window more easily.
 - A second live Work Lane at the same HEAD still needs its own proof, and that pair contradicts.
 - Two proofs that were admitted before this change still contradict; this change prevents new
   pairs and names the state, and does not add a release verb.

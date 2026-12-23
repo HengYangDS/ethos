@@ -459,6 +459,30 @@ def proof_gaps(
     return gaps
 
 
+def _missing_proof_action(root: Path, head: str, gaps: list[str]) -> str:
+    """Name what admits a proof of `head`; a runtime that cannot name it joins `gaps`."""
+    if "contradiction" in gaps:
+        # Another proof of this HEAD cannot settle the ones that disagree.
+        return str(remediation_for_gaps(["contradiction"])[0]["next_action"])
+    try:
+        return runtime_command(
+            root,
+            "prove",
+            "--root",
+            root.resolve().as_posix(),
+            "--full",
+            "--execute",
+            "--expect-head",
+            head,
+            "--json",
+        )
+    except ValueError as error:
+        runtime_gap = str(error) or error.__class__.__name__
+        if runtime_gap not in gaps:
+            gaps.append(runtime_gap)
+        return str(hook_runtime_binding(root)["next_action"])
+
+
 def proof_admission_report(
     root: Path,
     head: str,
@@ -480,28 +504,7 @@ def proof_admission_report(
             attestation_id=attestation_id,
         )
     )
-    next_action = ""
-    if "contradiction" in gaps:
-        # Another proof of this HEAD cannot settle the ones that disagree.
-        next_action = str(remediation_for_gaps(["contradiction"])[0]["next_action"])
-    elif gaps:
-        try:
-            next_action = runtime_command(
-                root,
-                "prove",
-                "--root",
-                root.resolve().as_posix(),
-                "--full",
-                "--execute",
-                "--expect-head",
-                head,
-                "--json",
-            )
-        except ValueError as error:
-            runtime_gap = str(error) or error.__class__.__name__
-            if runtime_gap not in gaps:
-                gaps.append(runtime_gap)
-            next_action = hook_runtime_binding(root)["next_action"]
+    next_action = _missing_proof_action(root, head, gaps) if gaps else ""
     if attestation is None:
         return {
             "verdict": "block",

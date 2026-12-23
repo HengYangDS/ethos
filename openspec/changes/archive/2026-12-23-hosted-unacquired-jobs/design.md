@@ -4,7 +4,7 @@
 
 See [the proposal](proposal.md). `hosted_runs.py` reads one listing of a commit's runs and, for a
 run that failed or still runs, its jobs. This is the first slice of the decisions in
-[the landing sequence](../landing-sequence/design.md).
+[the landing sequence](../../landing-sequence/design.md).
 
 Read from GitHub on 2026-12-23: a job that waited 16 minutes for a macOS arm64 runner is
 `completed` and `cancelled` and has no step and no runner. Its annotation says "The job was not

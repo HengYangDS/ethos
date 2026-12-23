@@ -1268,10 +1268,13 @@ rebuild_id_digest_mismatch = { owner = "adapters.repo", detail = "the value that
 rebuild_id_untied = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_key_generation_mismatch = { owner = "adapters.repo" }
 rebuild_main_not_dev = { owner = "adapters.repo" }
+rebuild_object_name_mismatch = { owner = "adapters.repo" }
 rebuild_original_marker = { owner = "adapters.repo" }
 rebuild_original_unplaced = { owner = "adapters.repo" }
 rebuild_original_unresolved = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_original_unsigned = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_originals_borrowed = { owner = "adapters.repo" }
+rebuild_originals_missing = { owner = "adapters.repo" }
 rebuild_path_public = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_path_segment = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_path_untied = { owner = "adapters.repo", detail = "the value that follows the colon" }

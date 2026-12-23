@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Literal
 from typing import cast
 
 from ethos.adapters.process import run_command
@@ -182,32 +183,31 @@ def create_git_commit(
     return completed
 
 
-def create_signed_payload(root: Path, payload: bytes) -> str:
-    """Sign exact validated commit payload bytes without moving a reference."""
+def create_signed_payload(
+    root: Path, payload: bytes, *, kind: Literal["commit", "tag"] = "commit"
+) -> str:
+    """Sign the exact validated bytes of one commit or tag without moving a reference."""
     header, separator, message = payload.partition(b"\n\n")
-    if not separator or any(
+    signed_already = any(
         line.startswith((b"gpgsig ", b"gpgsig-sha256 ")) for line in header.split(b"\n")
-    ):
+    )
+    # Git appends a tag's signature to its message, on a line of its own.
+    if not separator or signed_already or (kind == "tag" and not payload.endswith(b"\n")):
         error = "signature_repair_payload_invalid"
         raise ValueError(error)
-    armor = _sign_payload(root, payload)
-    object_format = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
-    signature_header = b"gpgsig-sha256" if object_format == "sha256" else b"gpgsig"
-    signed = (
-        header
-        + b"\n"
-        + signature_header
-        + b" "
-        + armor.replace(b"\n", b"\n ")
-        + separator
-        + message
-    )
+    if kind == "tag":
+        signed = payload + _sign_payload(root, payload) + b"\n"
+    else:
+        armor = _sign_payload(root, payload).replace(b"\n", b"\n ")
+        object_format = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
+        field = b"gpgsig-sha256" if object_format == "sha256" else b"gpgsig"
+        signed = b"%b\n%b %b\n\n%b" % (header, field, armor, message)
     created = run_git(
         root,
         "hash-object",
         "-w",
         "-t",
-        "commit",
+        kind,
         "--stdin",
         stdin=signed,
         text=False,

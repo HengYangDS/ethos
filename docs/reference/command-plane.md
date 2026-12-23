@@ -49,26 +49,27 @@ unavailable peers or claiming delivery to unselected peers.
 `ci_cd`, through that provider's signed-in CLI (`gh` or `glab`), and lists each run with its
 conclusion under `data.hosted_observation`. A run's own conclusion decides it. A run that passed is
 one row; a run that failed or still runs also lists its jobs that did not pass, and a failed job
-that the provider marks as allowed to fail is `allowed_failure`. The result passes when every CI
-peer's runs passed. It blocks with `hosted_run_failed:<peer>` or `hosted_run_missing:<peer>`, and
-it is `unknown` with `hosted_run_running:<peer>` or `hosted_run_unknown:<peer>`: a forge that
-cannot be read is never a pass. The gaps come in the order that decides the verdict, so the
+that the provider marks as allowed to fail is `allowed_failure`. A job that no runner took, as
+GitHub states in the job's annotation, is `unacquired`, and so is its run, unless another job failed
+that had begun before. The result passes when every CI peer's runs passed. It blocks with
+`hosted_run_failed:<peer>` or `hosted_run_missing:<peer>`, and it is `unknown` with
+`hosted_run_running:<peer>`, `hosted_run_unacquired:<peer>` or `hosted_run_unknown:<peer>`: a forge
+that cannot be read is never a pass. The gaps come in the order that decides the verdict, so the
 first names the peer that decided, and the next action is its repair. An unknown peer carries its
-own next action under `data.hosted_observation.peers`: the query that failed, or a step by hand.
-A repository that declares no CI peer has no hosted plane: the result passes in the state
-`no_ci_peer`, and `summary.ci_peers` is 0. The observation is read each time and recorded nowhere.
-A release binding that names a rehearsal peer under `[release.rehearsal]` states that peer's
-rehearsal of the same head under `data.hosted_observation.rehearsal`, at the explicit observation
-and at the probe of a release tag: the newest dispatched run of the commit that ran the release
-rehearsal's verdict job, its state (`passed`, `failed`, `running`, `missing` or `unknown`), its run
-and attempt, and the gap `release_rehearsal_unproven:<state>` for every state but `passed`. An
-`unknown` rehearsal that the forge did not answer carries its reason and its own next action, as an
-unknown peer does. A binding that names none costs no forge read, and the landing preview, the
-probe of the release branch and an apply carry no member. The member is a report: no verdict,
-required gap or next action of the observation changes with it.
-`ethos land --json` states the same observation of the lane head under `data.hosted_observation`,
-and so does the probe of the release branch or a release tag for its proof head. Neither refuses
-anything for it; an apply does not read it.
+own next action under `data.hosted_observation.peers`: the query that failed, or a step by hand. A
+repository that declares no CI peer has no hosted plane: the result passes in the state
+`no_ci_peer`, and `summary.ci_peers` is 0. The observation is read each time and recorded nowhere. A
+release binding that names a rehearsal peer under `[release.rehearsal]` states that peer's rehearsal
+of the same head under `data.hosted_observation.rehearsal`, at the explicit observation and at the
+probe of a release tag: the newest dispatched run of the commit that ran the release rehearsal's
+verdict job, its state (`passed`, `failed`, `running`, `missing` or `unknown`), its run and attempt,
+and the gap `release_rehearsal_unproven:<state>` for every state but `passed`. An `unknown`
+rehearsal that the forge did not answer carries its reason and its own next action, as an unknown
+peer does. A binding that names none costs no forge read, and the landing preview, the probe of the
+release branch and an apply carry no member. The member is a report: no verdict, required gap or
+next action of the observation changes with it. `ethos land --json` states the same observation of
+the lane head under `data.hosted_observation`, and so does the probe of the release branch or a
+release tag for its proof head. Neither refuses anything for it; an apply does not read it.
 
 `status`, `plan`, `prove`, `land`, `publish`, `adopt` are workflow roots; `mcp` is transport.
 MCP projects status, planning, adoption, integration and publication; proof stays a CLI root.
@@ -417,10 +418,20 @@ count of effective lines in the Git directory's local attributes file. The recor
 run's named inputs, where `product` is `tree` when the running product was built from the
 proved tree, and for each gate that executed its input `key`, its `statement` (`declared`, `tree`
 or `open`), the `comparison` of its verdict with the earlier results of that key and the
-committed files that a stated provider `opened` outside its statement. Every gate still runs. A
+committed files that a stated provider `opened` outside its statement. Every gate the run reaches
+still runs. A
 differing earlier result adds the diagnostic `gate_input_mismatch` at severity `note`, which
 names the gate, the key and the earlier result's tree, and changes no verdict; `unavailable`
 names the error when the record could not be read or written.
+
+An executed proof of the repository scope whose exact HEAD already has an admitted proof of the
+same Commitment and policy reports that proof and records no second one: `state` is `proven` and
+`data.reused_attestation` names it. The worktree and the index must equal the commit, and a request
+that selects gates is never answered this way. The run asks before its gates, when it holds the
+proof slot and before it records. Only the last answer comes after all gates ran, and its result
+keeps their `checks` and `data.gate_inputs`. A HEAD whose proofs disagree blocks with
+`contradiction`; make a new commit and prove that. `ethos prove --host --execute --full` still runs
+every gate, without an Attestation.
 
 ## Hidden Operational Roots
 

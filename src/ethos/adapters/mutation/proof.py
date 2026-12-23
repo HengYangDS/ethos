@@ -16,6 +16,7 @@ from ethos.adapters.mutation.proof_artifacts import write_proof_artifact
 from ethos.adapters.mutation.proof_validation import plan_from_statement
 from ethos.adapters.mutation.proof_validation import proof_statement_gaps
 from ethos.adapters.mutation.proof_validation import refuse_quality_obligation
+from ethos.adapters.mutation.remediation.guidance import remediation_for_gaps
 from ethos.adapters.openspec.archive_readiness import archive_readiness_gaps
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.attestation_set import record_attestations
@@ -412,14 +413,6 @@ def proof_plan(
     )
 
 
-def proof_attestation(root: Path, head: str) -> Attestation | None:
-    """Return one resolved generic proof Attestation for one exact HEAD."""
-    attestation, gaps = ethos.adapters.mutation.proof_admission.proof_attestation(
-        root, head, store=local_state_root(root)
-    )
-    return attestation if not gaps else None
-
-
 def proof_for_repository_transition(
     root: Path,
     head: str,
@@ -458,6 +451,30 @@ def proof_gaps(
     return gaps
 
 
+def _missing_proof_action(root: Path, head: str, gaps: list[str]) -> str:
+    """Name what admits a proof of `head`; a runtime that cannot name it joins `gaps`."""
+    if "contradiction" in gaps:
+        # Another proof of this HEAD cannot settle the ones that disagree.
+        return str(remediation_for_gaps(["contradiction"])[0]["next_action"])
+    try:
+        return runtime_command(
+            root,
+            "prove",
+            "--root",
+            root.resolve().as_posix(),
+            "--full",
+            "--execute",
+            "--expect-head",
+            head,
+            "--json",
+        )
+    except ValueError as error:
+        runtime_gap = str(error) or error.__class__.__name__
+        if runtime_gap not in gaps:
+            gaps.append(runtime_gap)
+        return str(hook_runtime_binding(root)["next_action"])
+
+
 def proof_admission_report(
     root: Path,
     head: str,
@@ -479,25 +496,7 @@ def proof_admission_report(
             attestation_id=attestation_id,
         )
     )
-    next_action = ""
-    if gaps:
-        try:
-            next_action = runtime_command(
-                root,
-                "prove",
-                "--root",
-                root.resolve().as_posix(),
-                "--full",
-                "--execute",
-                "--expect-head",
-                head,
-                "--json",
-            )
-        except ValueError as error:
-            runtime_gap = str(error) or error.__class__.__name__
-            if runtime_gap not in gaps:
-                gaps.append(runtime_gap)
-            next_action = hook_runtime_binding(root)["next_action"]
+    next_action = _missing_proof_action(root, head, gaps) if gaps else ""
     if attestation is None:
         return {
             "verdict": "block",

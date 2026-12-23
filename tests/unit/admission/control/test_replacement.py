@@ -9,11 +9,11 @@ from typing import cast
 import pytest
 
 import ethos.adapters.admission.control.replacement as replacement
-from ethos.adapters.mutation.proof import proof_attestation
 from ethos.contracts.semantic import canonical_json_digest
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.literal_cases import literal_case
+from tests.support.proof import proof_attestation
 from tests.support.proof import seed_executed_proof
 from tests.unit.admission.control.support import control_change
 from tests.unit.admission.control.support import control_report

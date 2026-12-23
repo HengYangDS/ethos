@@ -387,13 +387,16 @@ def test_a_policy_root_that_holds_no_tracked_file_is_a_failure(
     config.write_text(
         "[[format]]\nextensions = ['.toml', '.yml']\n"
         "[policy]\njsonl_allowed_roots = []\n"
-        "yaml_allowed_roots = ['.config/', 'retired/']\n",
+        "yaml_allowed_roots = ['.config/', '.gitlab-ci.yml', 'retired/']\n",
         encoding="utf-8",
     )
     (root / ".config/ci.yml").write_text("on: push\n", encoding="utf-8")
     (root / "retired").mkdir()
     (root / "retired/notes.toml").write_text("a = 1\n", encoding="utf-8")
-    git(root, "add", relative, ".config/ci.yml", "retired/notes.toml")
+    # A root without a slash names one file, so a longer name beside it is outside every root.
+    for name in (".gitlab-ci.yml", ".gitlab-ci.yml.bak.yml"):
+        (root / name).write_text("stages: []\n", encoding="utf-8")
+    git(root, "add", ".")
     monkeypatch.setattr(format_selection, "ROOT", root)
     monkeypatch.setattr(format_selection, "CONFIG_PATH", config)
     monkeypatch.setattr(format_selection, "audit", lambda _root, **_kwargs: _OWNERSHIP)
@@ -401,7 +404,8 @@ def test_a_policy_root_that_holds_no_tracked_file_is_a_failure(
     assert format_selection.main() == 1
     report = json.loads(capsys.readouterr().out)
     assert report["failures"] == [
-        {"path": "retired/", "reason": "policy root admits no tracked file: yaml_allowed_roots"}
+        {"path": "retired/", "reason": "policy root admits no tracked file: yaml_allowed_roots"},
+        {"path": ".gitlab-ci.yml.bak.yml", "reason": "YAML outside ecosystem-native roots"},
     ]
 
 

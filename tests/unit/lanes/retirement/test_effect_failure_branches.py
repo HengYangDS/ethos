@@ -3,11 +3,13 @@
 import subprocess
 from typing import TYPE_CHECKING
 from typing import Literal
+from unittest.mock import Mock
 
 import pytest
 
 import ethos.adapters.mutation.lane_retirement.effects as effects
 from ethos.contracts.branch.roles import BranchRolePolicy
+from ethos.contracts.outcome import refusal
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import init_git_repo
 
@@ -105,8 +107,19 @@ def _lane(branch: str = "work/source") -> dict[str, object]:
     }
 
 
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (ValueError("git_effect_plan_invalid: stale"), ["git_effect_plan_invalid"]),
+        (
+            refusal("proof_lane_mismatch", "gate_runtime_missing:other"),
+            ["proof_lane_mismatch", "gate_runtime_missing:other"],
+        ),
+    ],
+    ids=["message", "refusal"],
+)
 def test_archive_absorption_and_effect_admission_cover_terminal_git_facts(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: ValueError, expected: list[str]
 ) -> None:
     source = "openspec/changes/change/proposal.md"
     archive = "openspec/changes/archive/2026-08-29-change"
@@ -143,18 +156,21 @@ def test_archive_absorption_and_effect_admission_cover_terminal_git_facts(
     monkeypatch.setattr(
         effects,
         "admit_git_effect",
-        lambda *_args: (_ for _ in ()).throw(ValueError("git_effect_plan_invalid: stale")),
+        Mock(side_effect=error),
     )
 
-    assert effects.effect_gaps(
-        tmp_path / "successor",
-        tmp_path,
-        mode="superseded",
-        policy=BranchRolePolicy(),
-        lane=lane,
-        authority_lane=authority,
-        accepted_head="b" * 40,
-    ) == ["git_effect_plan_invalid"]
+    assert (
+        effects.effect_gaps(
+            tmp_path / "successor",
+            tmp_path,
+            mode="superseded",
+            policy=BranchRolePolicy(),
+            lane=lane,
+            authority_lane=authority,
+            accepted_head="b" * 40,
+        )
+        == expected
+    )
 
 
 @pytest.mark.parametrize(

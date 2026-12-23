@@ -69,7 +69,7 @@
   "src/ethos/adapters/mutation/lane_retirement/linked.py::_continuation": 17,
   "src/ethos/adapters/mutation/lane_retirement/linked.py::retire_linked_work_lane": 19,
   "src/ethos/adapters/mutation/lane_retirement/linked_admission.py::retirement_target": 16,
-  "src/ethos/adapters/mutation/lane_retirement/linked_effect.py::linked_retirement_plan": 20,
+  "src/ethos/adapters/mutation/lane_retirement/linked_effect.py::linked_retirement_plan": 18,
   "src/ethos/adapters/mutation/lane_retirement/operation.py::_worktree_outcome": 18,
   "src/ethos/adapters/mutation/lane_retirement/operation.py::preflight_operation": 19,
   "src/ethos/adapters/mutation/paradigm_repair.py::repair_paradigm": 18,

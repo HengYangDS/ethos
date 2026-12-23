@@ -13,6 +13,7 @@ import ethos.adapters.mutation.lane_retirement.effects as effects
 import ethos.adapters.mutation.lane_retirement.linked_effect as linked_effect
 import ethos.adapters.mutation.lane_retirement.operation as operation
 from ethos.adapters.mutation.lane_retirement.linked import retire_linked_work_lane
+from ethos.adapters.mutation.proof import persist_proof_attestation
 from ethos.adapters.repo.git_effects import admit_git_effect
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import observe_lease
@@ -20,12 +21,15 @@ from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.branch.roles import BranchRolePolicy
 from ethos.contracts.retirement import LinkedRetirementRequest
 from ethos.contracts.retirement import RetirementOperation
+from tests.support.governed_repository import commit_fixture_file
+from tests.support.governed_repository import exact_lease
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_test_profile
 from tests.support.lane_scenarios import superseded_work_lane
 from tests.support.lifecycle_cases import assert_public_decision
 from tests.support.lifecycle_cases import strict_lease
+from tests.support.proof import issue_conformant_proof
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
 from tests.support.semantic import commitment_fixture
 
@@ -83,7 +87,8 @@ def test_superseded_plan_preserves_proof_commitment_and_mode(
     commitment = commitment_fixture(id="change:successor")
 
     monkeypatch.setattr(Path, "is_dir", lambda path: path == Path("/successor"))
-    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_args: object())
+    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_a, **_k: (object(), []))
+    monkeypatch.setattr(linked_effect, "local_state_root", lambda root: root)
     monkeypatch.setattr(
         linked_effect,
         "plan_from_statement",
@@ -163,7 +168,7 @@ def test_landed_plan_binds_and_admits_exact_git_and_lease_facts(
     monkeypatch.setattr(
         linked_effect,
         "proof_attestation",
-        lambda *_args: pytest.fail("landed retirement must not read proof"),
+        lambda *_a, **_k: pytest.fail("landed retirement must not read proof"),
     )
 
     transaction_root, plan = linked_effect.linked_retirement_plan(
@@ -402,11 +407,70 @@ def test_superseded_retirement_partial_recovery_rejects_stale_exact_bindings(
     assert observe_lease(database, BRANCH).state == "valid"
 
 
+def test_a_superseded_retirement_under_contradictory_proofs_asks_for_a_new_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The accepted HEAD's proofs disagree: the result says so, and what settles it."""
+    monkeypatch.setenv("ETHOS_ACTOR", ACTOR)
+    repo, _lane_root, head, accepted, _database = superseded_work_lane(tmp_path, holder_ref=ACTOR)
+    persist_proof_attestation(
+        repo,
+        issue_conformant_proof(
+            repo, accepted, issuer="agent:test:case:second", issued_at=datetime.now(UTC)
+        ),
+    )
+
+    report = retire_linked_work_lane(
+        root=repo, mode="superseded", request=_retirement_request(head, accepted)
+    )
+
+    assert report["required_gaps"] == ["contradiction"]
+    assert str(report["next_action"]).startswith(f"at {accepted}, which absorbs this lane: ")
+    assert "new commit" in str(report["next_action"])
+
+
+def test_a_contradicted_successor_is_the_head_that_the_refusal_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under a successor lane the proofs read are its own; the accepted HEAD's proof is sound."""
+    monkeypatch.setenv("ETHOS_ACTOR", ACTOR)
+    repo, _lane_root, head, _accepted, database = superseded_work_lane(
+        tmp_path, absorbed=False, leased=False
+    )
+    successor = tmp_path / "repo-work-successor"
+    git(repo, "worktree", "add", "-b", "work/successor", successor.as_posix(), head)
+    absorbing = commit_fixture_file(successor, "next.md", "# Next\n", "docs: go on after the lane")
+    acquire_lease(database, lease=exact_lease(branch="work/successor", holder_ref=ACTOR))
+    for issuer in ("agent:test:case:first", "agent:test:case:second"):
+        persist_proof_attestation(
+            successor,
+            issue_conformant_proof(
+                successor, absorbing, issuer=issuer, issued_at=datetime.now(UTC)
+            ),
+        )
+
+    report = retire_linked_work_lane(
+        root=successor, mode="superseded", request=_retirement_request(head, f" {absorbing} ")
+    )
+
+    assert report["required_gaps"] == ["contradiction"]
+    assert str(report["next_action"]).startswith(f"at {absorbing}, which absorbs this lane: ")
+
+    # A name that is neither head is refused by itself: no proof is read for it.
+    other = retire_linked_work_lane(
+        root=successor, mode="superseded", request=_retirement_request(head, "a" * 40)
+    )
+    assert "absorbed_by_not_current_authority_head" in other["required_gaps"]
+    assert "contradiction" not in other["required_gaps"]
+    assert str(other["next_action"]).startswith("ethos lane status ")
+
+
 def test_a_superseded_proof_without_a_commitment_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A superseded retirement keeps the proof's commitment; a proof without one is refused."""
-    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_a, **_k: object())
+    monkeypatch.setattr(linked_effect, "proof_attestation", lambda *_a, **_k: (object(), []))
+    monkeypatch.setattr(linked_effect, "local_state_root", lambda root: root)
     monkeypatch.setattr(
         linked_effect, "plan_from_statement", lambda *_a, **_k: SimpleNamespace(commitment=None)
     )

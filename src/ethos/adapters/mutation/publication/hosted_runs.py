@@ -3,15 +3,17 @@
 The provider's own authenticated CLI answers one listing of the commit's runs; this module reads
 no token. A run's own conclusion decides the run, so a run that passed is one row and its jobs are
 not read. A run that failed or still runs costs one more read and lists only its jobs that did not
-pass, with a failed job told apart as allowed when the provider marks it so. An answer that is
-refused, late, malformed or about another commit is `unknown`, never a pass, and carries no
-stderr. An unknown peer names what a person can do: the query that failed, so that its own
-refusal can be read, or a step by hand where no query of the reader answers. A read returns
-states and records nothing.
+pass, with a failed job told apart as allowed when the provider marks it so, and as unacquired
+when the provider states that no runner took it; a run that failed only through such a job is no
+verdict yet. An answer that is refused, late, malformed or about another commit is `unknown`,
+never a pass, and carries no stderr. An unknown peer names what a person can do: the query that
+failed, so that its own refusal can be read, or a step by hand where no query of the reader
+answers. A read returns states and records nothing.
 """
 
 import shlex
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from ethos.adapters.mutation.publication.forge import forge_web_repository
 from ethos.adapters.mutation.publication.forge import provider_rows
@@ -50,9 +52,12 @@ _WORDS = {
     " waiting_for_resource preparing manual scheduled",
 }
 _STATES = {word: state for state, words in _WORDS.items() for word in words.split()}
+# How GitHub's annotation of a job begins when no runner took the job. The job itself is only
+# `cancelled`, as it also is when a person or a failed sibling of its matrix cancelled it.
+_UNACQUIRED = "The job was not acquired by Runner"
 # A peer's state is the first of these that one of its runs holds; a peer whose runs were all
 # skipped holds no run that ran.
-_ORDER = ("failed", "running", "passed")
+_ORDER = ("failed", "unacquired", "running", "passed")
 # The states of a run whose jobs are read, and the states of a job that a run's row leaves out.
 _OPEN = frozenset({"failed", "running"})
 _QUIET = frozenset({"passed", "skipped"})
@@ -123,7 +128,11 @@ def _run(
         jobs = provider_rows(root, provider, command, url, key="jobs")
     if jobs is None:
         return "provider_query_failed", command
-    listed = [job for job in map(_job, jobs) if job["state"] not in _QUIET]
+    untaken = [job for job in jobs if provider == "github" and _unacquired(root, url, job)]
+    projected = [_job(job, unacquired=job in untaken) for job in jobs]
+    listed = [job for job in projected if job["state"] not in _QUIET]
+    if state == "failed" and _only_untaken(jobs, untaken):
+        state = "unacquired"
     return {"id": run, "state": state, "conclusion": run_word(row), "jobs": listed}
 
 
@@ -137,9 +146,30 @@ def run_state(row: dict[str, object]) -> str:
     return _STATES.get(run_word(row), "unknown")
 
 
-def _job(job: dict[str, object]) -> dict[str, object]:
-    """Project one job; a failed job that the provider marks as allowed to fail is told apart."""
-    state = run_state(job)
+def _unacquired(root: Path, url: str, job: dict[str, object]) -> bool:
+    """Whether GitHub states that no runner took a job; a statement that is not read is no."""
+    if run_word(job) != "cancelled" or job.get("steps"):
+        return False
+    web, run = urlsplit(url), f"check-runs/{job.get('databaseId')}/annotations"
+    path = f"repos/{web.path.strip('/')}/{run}"
+    rows = provider_rows(root, "github", ("gh", "api", "--hostname", str(web.hostname), path), url)
+    return any(str(row.get("message")).startswith(_UNACQUIRED) for row in rows or ())
+
+
+def _only_untaken(jobs: list[dict[str, object]], untaken: list[dict[str, object]]) -> bool:
+    """Whether each failed job may have failed only because one that it needs was not taken.
+
+    A job begins after every job that it needs has ended. One that began earlier, or whose time is
+    not read, failed by itself.
+    """
+    ended = min((str(job.get("completedAt") or "~") for job in untaken), default="~")
+    failed = [job for job in jobs if run_state(job) == "failed" and job not in untaken]
+    return bool(untaken) and all(str(job.get("startedAt") or "") >= ended for job in failed)
+
+
+def _job(job: dict[str, object], *, unacquired: bool) -> dict[str, object]:
+    """Project one job; one that may fail or that no runner took is told apart from a failure."""
+    state = "unacquired" if unacquired else run_state(job)
     if state == "failed" and job.get("allow_failure") is True:
         state = "allowed_failure"
     return {"name": str(job.get("name") or ""), "state": state, "conclusion": run_word(job)}

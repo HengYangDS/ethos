@@ -1,8 +1,6 @@
 """Plan, run and attest one repository proof as an application operation."""
 
-import json
 import os
-import sys
 import time
 from collections.abc import Mapping
 from contextlib import contextmanager
@@ -25,6 +23,7 @@ from ethos.adapters.gates.input_key import gate_inputs
 from ethos.adapters.gates.proof_slot import STALE
 from ethos.adapters.gates.proof_slot import admitted_full_proof
 from ethos.adapters.gates.proof_slot import host_load
+from ethos.adapters.gates.proof_slot import landing_guard
 from ethos.adapters.gates.runner import DryRunRunner
 from ethos.adapters.gates.runner import LocalGateRunner
 from ethos.adapters.gates.runner import readiness_tier
@@ -47,7 +46,10 @@ from ethos.application.proof.report import gap_remedy
 from ethos.application.proof.report import plan_next_action
 from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
+from ethos.application.proof.report import report_gate_progress
 from ethos.application.proof.report import summarize_checks
+from ethos.application.proof.reuse import SettledProofError
+from ethos.application.proof.reuse import end_when_settled
 from ethos.application.proof.reuse import settled_proof
 from ethos.application.proof.start import ProofStart
 from ethos.application.proof.start import full_proof_start
@@ -114,33 +116,6 @@ def _proof_context(
     return current_head, audit, resolution, openspec_lifecycle
 
 
-def _gate_progress(
-    plan: TransitionPlan, action_id: str, result: ActionRunResult | None = None
-) -> None:
-    """Flush diagnostic execution events without turning them into proof evidence."""
-    event: dict[str, object] = {
-        "event": "gate_scheduled" if result is None else "gate_completed",
-        "head": plan.facts["head"],
-        "plan_digest": plan.digest,
-        "action_id": action_id,
-        "satisfies_repository_proof": False,
-    }
-    if result is not None:
-        event.update(
-            verdict=result.verdict,
-            exit_code=result.exit_code,
-            started_after_seconds=result.started_after_seconds,
-            duration_seconds=result.duration_seconds,
-            timeout_seconds=result.timeout_seconds,
-            timeout_source=result.timeout_source,
-            diagnostics=list(result.diagnostics),
-        )
-        if result.verdict != "pass":
-            event.update(stdout=result.stdout, stderr=result.stderr)
-    sys.stderr.write(json.dumps(event, sort_keys=True, default=str) + "\n")
-    sys.stderr.flush()
-
-
 def run_plan_checks(
     *,
     repo: Path,
@@ -174,6 +149,7 @@ def run_plan_checks(
     def graph(
         nodes: tuple[PlanNode, ...],
         settled: Mapping[str, ActionRunResult] | None = None,
+        on_wait: Callable[[], None] = lambda: None,
     ) -> tuple[ActionRunResult, ...]:
         return run_gate_graph(
             runner,
@@ -182,10 +158,13 @@ def run_plan_checks(
             root=repo,
             capacity=node_capacity,
             parallel=execute,
-            on_schedule=(lambda action_id: _gate_progress(plan, action_id)) if execute else None,
-            on_result=(lambda result: _gate_progress(plan, result.action_id, result))
+            on_schedule=(lambda action_id: report_gate_progress(plan, action_id))
             if execute
             else None,
+            on_result=(lambda result: report_gate_progress(plan, result.action_id, result))
+            if execute
+            else None,
+            on_wait=on_wait,
             settled=settled,
             epoch=epoch,
         )
@@ -199,7 +178,12 @@ def run_plan_checks(
         # Admission protects the gates that follow readiness; a plan without any never waits.
         remaining = any(node.id not in tier for node in plan.nodes)
         with admission() if ready and remaining else nullcontext():
-            results = graph(plan.nodes, {result.action_id: result for result in readiness})
+            results = graph(
+                plan.nodes,
+                {result.action_id: result for result in readiness},
+                # The long gates follow; a lane that can no longer land stops there.
+                landing_guard(repo, head=plan_head),
+            )
     checks: list[dict[str, object]] = []
     for run_result in results:
         gate = registry[run_result.action_id]
@@ -267,8 +251,9 @@ def _admitted_plan(
         else ProofStart()
     )
     refusal = start.refusal()
-    settled = settled_proof(repo, options, plan) if options.execute and refusal is None else None
-    return refusal or settled or (plan, start)
+    if options.execute and refusal is None:
+        refusal = settled_proof(repo, options, plan, start.notes)
+    return refusal or (plan, start)
 
 
 def _with_footprint(
@@ -279,7 +264,9 @@ def _with_footprint(
 
 
 def _proof_gap(error: ValueError, *, head: str = "") -> EthosResult:
-    """Project one proof failure with its carried verdict, causes and evidence, and no claim."""
+    """Project what ended a run: another run's settled answer, or a failure that claims nothing."""
+    if isinstance(error, SettledProofError):
+        return error.result
     outcome = outcome_of(error)
     refresh = f"ethos lane refresh-base --apply --authorize --expect-head {head} --json"
     observation = dict(getattr(error, "observation", {}) or {})
@@ -300,13 +287,17 @@ def _apply_proof_effect(
     repo: Path,
     payload: Mapping[str, object],
     *,
-    execute: bool,
+    options: ProofRequest,
+    plan: TransitionPlan,
     verdict: Verdict,
     required_gaps: tuple[str, ...],
 ) -> tuple[Attestation | None, Verdict, tuple[str, ...], EthosResult | None]:
-    """Issue and select one proof, or return the single failed effect boundary."""
-    if not execute:
+    """Issue and select one proof, or return the result that ends the run without one."""
+    if not options.execute:
         return None, verdict, required_gaps, None
+    # Another run may have recorded its proof while these gates ran; a second would contradict it.
+    if verdict == "pass" and (settled := settled_proof(repo, options, plan)) is not None:
+        return None, verdict, required_gaps, settled
     try:
         attestation = issue_proof_attestation(repo, payload)
         if attestation.verdict == "pass":
@@ -428,6 +419,7 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
     def admission() -> Generator[None]:
         with admitted_full_proof(repo, head=current_head, earlier=sampled) as slot:
             granted.append(slot)
+            end_when_settled(repo, options, plan, start.notes)
             yield
 
     observed = lane_before(repo, execute=options.execute)
@@ -484,20 +476,25 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
     attestation, verdict, required_gaps, stop = _apply_proof_effect(
         repo,
         payload,
-        execute=options.execute,
+        options=options,
+        plan=plan,
         verdict=verdict,
         required_gaps=required_gaps,
     )
     if stop is not None:
         return _with_footprint(
             stop.replace(
+                summary={**stop.summary, "gate_count": len(checks)},
+                diagnostics=(*stop.diagnostics, *inputs.notes, *start.notes),
                 data={
                     **stop.data,
+                    **inputs.data,
+                    "checks": summarize_checks(checks),
                     "openspec_lifecycle": openspec_lifecycle,
                     # `changed_paths` is the resolved scope; `executed` says whether the gates ran.
                     "changed_paths": list(changed_paths),
                     "executed": options.execute,
-                }
+                },
             ),
             repo,
             observed,

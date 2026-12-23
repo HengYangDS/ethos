@@ -26,15 +26,16 @@ if TYPE_CHECKING:
     from ethos.result import EthosResult
 
 # The gap that names each peer state other than a pass, in the order that decides the whole
-# observation: a peer that failed or holds no run decides it, and one that is not readable or
-# still running leaves it open.
+# observation: a peer that failed or holds no run decides it, and one that is not readable, holds
+# a job that no runner took or still runs leaves it open.
 HOSTED_GAPS = {
     "failed": "hosted_run_failed",
     "no_run": "hosted_run_missing",
     "unknown": "hosted_run_unknown",
+    "unacquired": "hosted_run_unacquired",
     "running": "hosted_run_running",
 }
-OPEN_HOSTED_GAPS = frozenset({"hosted_run_unknown", "hosted_run_running"})
+OPEN_HOSTED_GAPS = frozenset({"hosted_run_unknown", "hosted_run_unacquired", "hosted_run_running"})
 # The step for a publication declaration that cannot be observed and names no repair.
 _DECLARATION = "repair the publication declaration, then observe again"
 # The rule that names a rehearsal whose state is not a pass, and the obligation that arms it.

@@ -45,9 +45,13 @@ def absorb_obsolete_delta_in_accepted(repo: Path) -> str:
 
 
 def superseded_work_lane(
-    tmp_path: Path, *, absorbed: bool = True, holder_ref: str = "agent:test:case:agent-a"
+    tmp_path: Path,
+    *,
+    absorbed: bool = True,
+    leased: bool = True,
+    holder_ref: str = "agent:test:case:agent-a",
 ) -> tuple[Path, Path, str, str, Path]:
-    """Create an owned obsolete lane and optionally absorb its change on dev."""
+    """Create an obsolete lane, owned unless `leased` is false, and optionally absorb it on dev."""
     repo, _head = adopted_repository(tmp_path)
     commit_active_change(repo)
     add_candidate_worktree(repo, tmp_path / "repo-candidate-dev")
@@ -61,10 +65,11 @@ def superseded_work_lane(
         absorb_obsolete_delta_in_accepted(repo) if absorbed else git(repo, "rev-parse", "dev")
     )
     database = state_database(repo)
-    acquire_lease(
-        database,
-        lease=exact_lease(branch="work/superseded", holder_ref=holder_ref, ttl_seconds=3600),
-    )
+    if leased:
+        acquire_lease(
+            database,
+            lease=exact_lease(branch="work/superseded", holder_ref=holder_ref, ttl_seconds=3600),
+        )
     seed_executed_proof(repo, accepted)
     return repo, lane, head, accepted, database
 

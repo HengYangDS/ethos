@@ -6,7 +6,6 @@ import pytest
 
 import ethos.adapters.mutation.lane_lifecycle.start as lane_start
 from ethos.adapters.mutation.lane_lifecycle.archive.command import archive_change
-from ethos.adapters.mutation.proof import proof_attestation
 from ethos.adapters.mutation.proof import proof_for_repository_transition
 from ethos.adapters.mutation.proof import proof_gaps
 from ethos.adapters.mutation.proof_admission import proof_attestation as query_proof
@@ -39,6 +38,7 @@ from tests.support.governed_repository import start_adopted_candidate
 from tests.support.governed_repository import write_active_commitment
 from tests.support.governed_repository import write_test_profile
 from tests.support.proof import declare_native_proof_checks
+from tests.support.proof import proof_attestation
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
 from tests.support.semantic import reissue_attestation
 

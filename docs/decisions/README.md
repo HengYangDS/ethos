@@ -68,6 +68,7 @@ See also: [Documentation Root](../README.md) and the form and rules of a record 
 | [DR-0051: One New Required Gap of di-effect Is Waived for 0.2.0-beta.18](dr-0051-copies-run-waiver-di-effect-beta-18.md)                      | Accepted, updates DR-0029                                                          | 2026-12-21 |
 | [DR-0052: The Tag Day of 0.2.0-beta.18 Is the Day Its Acceptance Chain Completes](dr-0052-beta-18-tag-day.md)                                 | Accepted, updates DR-0048                                                          | 2026-12-21 |
 | [DR-0053: The 0.2.0 Stable Release Is Cut on the Day Its Chain Completes, Without a Release Candidate](dr-0053-0-2-0-stable-release.md)       | Accepted, updates DR-0048                                                          | 2026-12-23 |
+| [DR-0054: The 0.2.0 Budget Review Keeps the Ceilings and Brings the Reviewed Version Along](dr-0054-budget-review-0-2-0.md)                   | Accepted, updates DR-0047                                                          | 2026-12-23 |
 
 Accepted: in force. Superseded: a later record replaced it whole. Deprecated: no longer in force,
 with no successor. Rejected: a ruling not to adopt, in force. A record that updates another

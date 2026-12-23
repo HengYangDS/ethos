@@ -114,16 +114,12 @@ def test_an_undeclared_peer_and_a_job_of_a_github_peer_are_refused(
     unknown = _run(repo, "target", "--peer", "elsewhere")
     assert unknown["required_gaps"] == ["publication_peer_unknown:elsewhere"]
     assert unknown["next_action"].endswith("declared here: github, gitlab")
+    # A GitHub remote is usually SSH; its missing local key is no reason to name here.
+    git(repo, "remote", "set-url", "github", "git@example.test:team/repo.git")
     shown = _run(repo, "job", "show", "--peer", "github", "--job", "7")
     for refused in (shown, _retry(repo, peer="github"), _retry(repo, *APPLY, peer="github")):
         assert refused["required_gaps"] == ["forge_job_action_unsupported:github"]
     assert asked == []
-
-
-def test_a_github_peer_is_refused_for_what_it_is_before_its_address_is_asked(repo: Path) -> None:
-    """A GitHub remote is usually SSH; its missing local key is no reason to name here."""
-    git(repo, "remote", "set-url", "github", "git@example.test:team/repo.git")
-    assert _retry(repo, peer="github")["required_gaps"] == ["forge_job_action_unsupported:github"]
 
 
 def test_a_retry_that_never_gets_the_lock_is_refused_and_not_posted(

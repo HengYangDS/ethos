@@ -12,6 +12,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Changed
+
+- `ethos publish --observe-hosted` tells a run of which GitHub states that no runner took a job
+  apart from a failed one: the job, the run and the peer are `unacquired`, and the result is
+  `unknown` with `hosted_run_unacquired:<peer>` instead of `block` with `hosted_run_failed:<peer>`.
+
 ### Fixed
 
 - An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy

@@ -100,7 +100,7 @@
   "src/ethos/adapters/openspec/lifecycle/intent.py::_document_context": 21,
   "src/ethos/adapters/openspec/lifecycle/intent.py::_sources": 17,
   "src/ethos/adapters/openspec/lifecycle/scope.py::_archived_canonical_repair_paths": 16,
-  "src/ethos/adapters/openspec/lifecycle/scope.py::official_validation_repair_scope_report": 18,
+  "src/ethos/adapters/openspec/lifecycle/scope.py::official_validation_repair_scope_report": 17,
   "src/ethos/adapters/openspec/lifecycle/validation.py::_valid_summary": 18,
   "src/ethos/adapters/openspec/lifecycle/validation.py::valid_canonical_info_capabilities": 16,
   "src/ethos/adapters/openspec/profile.py::active_change_progress_report": 21,

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from ethos.adapters.openspec.template_conformance import TEMPLATE_HEADING_GAP
 from ethos.normalization.coercion import string_sequence
+from ethos.repository.openspec.identifiers import inside_active_change
 
 
 def _template_drifted_artifacts(official: dict[str, object], *, change: str) -> set[str]:
@@ -31,12 +32,18 @@ def other_change_template_drift(gap: str, change: str) -> bool:
     return gap.startswith(TEMPLATE_HEADING_GAP) and len(parts) == 4 and parts[1] != change
 
 
-def template_heading_gaps(official: dict[str, object], change: str) -> list[str]:
+def template_heading_gaps(
+    official: dict[str, object], change: str, uncovered: tuple[str, ...]
+) -> list[str]:
     """Return the selected Change's template-heading gaps that status already computed.
 
-    Prewrite names them beside the uncovered path, so a writer repairs headings and
-    coverage in one pass; this module stays the one owner of the rule.
+    Prewrite names them beside an uncovered path of the Change, and beside any uncovered path
+    when the drift alone closes it, so a writer repairs headings and coverage in one pass; this
+    module stays the one owner of the rule.
     """
+    closing = uncovered and _template_drifted_artifacts(official, change=change)
+    if not (closing or inside_active_change(uncovered, change)):
+        return []
     return [
         gap
         for gap in string_sequence(official.get("required_gaps"))

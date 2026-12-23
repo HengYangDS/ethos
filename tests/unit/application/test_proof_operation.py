@@ -96,4 +96,12 @@ def test_a_plan_that_blocks_without_naming_a_gap_is_refused_by_name(
     monkeypatch.setattr(proof_operation.status_domain, "audit_for_root", lambda *_a, **_k: audit)
     monkeypatch.setattr(proof_operation, "proof_plan", lambda *_args, **_kwargs: plan)
     result = prove_repository(tmp_path, ProofRequest())
-    assert result.required_gaps == ("plan_not_admitted",)
+    assert (result.required_gaps, result.data) == (("plan_not_admitted",), {})
+    # An executing proof refused before its gates names them, by its plan and by its repository.
+    executing = ProofRequest(execute=True, gate=("gate",))
+    unrun = {"executed": False, "not_run": ("gate",)}
+    refused = prove_repository(tmp_path, executing)
+    assert (refused.required_gaps, refused.data) == (("plan_not_admitted",), unrun)
+    audit.update(verdict="block", required_gaps=["repository_gap"])
+    refused = prove_repository(tmp_path, executing)
+    assert (refused.required_gaps, refused.data) == (("repository_gap",), unrun)

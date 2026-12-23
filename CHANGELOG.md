@@ -22,6 +22,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - `ethos forge target`, `ethos forge job show` and `ethos forge job retry` answer for one declared
   peer: its web and API coordinates, one GitLab job by its id, and the one retry of a failed or
   canceled job of an expected commit. The group is hidden from `ethos --help`.
+- A proof that is refused before its first gate names the gates it was asked for under
+  `data.not_run`, and the human output prints every result's gates that did not run on a `not run:`
+  line. Nine codes gain a repair, among them `openspec_material_path_uncovered`,
+  `prewrite_patch_invalid` and `editor_root_missing`.
 
 ### Changed
 
@@ -43,6 +47,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   gate schema already refuses it.
 - A generator record without a SHA-256 digest admits no tracked script. A script that could not be
   read used to match a record whose digest was empty.
+- `ethos lane prewrite` names the missing template heading beside every path that it closes; it
+  named the path alone, and only `ethos status` told the heading.
 - `ethos lane repair-paradigm` states in its summary how many edits it plans, how many gaps
   they repair and how many are left to judgment, also when the plan itself is moved out of a
   bounded result.

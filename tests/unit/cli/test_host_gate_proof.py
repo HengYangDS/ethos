@@ -155,7 +155,7 @@ def test_host_admission_requires_committed_executable_source(tmp_path: Path, *, 
     report = json.loads(result.stdout)
     assert (report["verdict"], result.returncode) == ("block", 1)
     assert report["data"]["checks"] == []
-    assert report["data"]["executed"] is False
+    assert (report["data"]["executed"], report["data"]["not_run"]) == (False, ["check"])
     assert "environment" not in report["summary"]
     if missing:
         assert report["required_gaps"] == ["gate_policy_source_missing:check:tools/check.sh"]

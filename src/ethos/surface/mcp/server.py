@@ -27,6 +27,7 @@ from ethos.application.inspection import inspect_repository
 from ethos.application.land.operation import land_repository
 from ethos.application.plan import plan_repository
 from ethos.application.publication.operation import publish_repository
+from ethos.application.result_projection import with_repairs
 from ethos.application.result_projection import with_runtime
 from ethos.repository.paradigm.parameters import seconds
 from ethos.result import EthosResult
@@ -91,11 +92,11 @@ class _BoundCalls(Middleware):
 
 
 def _naming_runtime(operation: Callable[..., EthosResult]) -> Callable[..., EthosResult]:
-    """Return the operation's result naming the build that produced it, as the CLI does."""
+    """Return the operation's result with its build and its gaps' repairs, as the CLI does."""
 
     @wraps(operation)
     def named(*args: Any, **kwargs: Any) -> EthosResult:
-        return with_runtime(operation(*args, **kwargs))
+        return with_runtime(with_repairs(operation(*args, **kwargs)))
 
     return named
 

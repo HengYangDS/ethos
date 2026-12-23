@@ -1,6 +1,5 @@
-"""Preserve canonical state schema and fail closed on contradictory legacy data."""
+"""Preserve canonical state schema and refuse every other shape."""
 
-import json
 import sqlite3
 from contextlib import closing
 from typing import TYPE_CHECKING
@@ -28,25 +27,16 @@ def _canonical_connection(path: Path) -> sqlite3.Connection:
     return connection
 
 
-def _legacy_connection(path: Path, *, payload: dict[str, object]) -> sqlite3.Connection:
+def _earlier_connection(path: Path) -> sqlite3.Connection:
+    """Write the first release's Lease table, which this one no longer reads."""
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
     connection.execute(
-        "create table leases ("
-        "id text primary key, subject text not null, owner text not null, "
+        "create table leases (id text primary key, subject text not null, owner text not null, "
         "expires_at text not null, payload_json text not null)"
     )
     connection.execute("create unique index leases_subject_unique on leases(subject)")
-    connection.execute(
-        "insert into leases(id, subject, owner, expires_at, payload_json) values (?, ?, ?, ?, ?)",
-        (
-            "lease:legacy",
-            "work/example",
-            "agent:test:case:owner",
-            "2026-08-31T00:00:00+00:00",
-            json.dumps(payload, sort_keys=True),
-        ),
-    )
+    connection.execute("insert into leases values ('lease:1', 'work/example', 'owner', '', '{}')")
     connection.commit()
     return connection
 
@@ -69,20 +59,13 @@ def test_state_schema_report_exposes_observed_and_expected_shape(
     common = tmp_path / ".git"
     common.mkdir()
     monkeypatch.setattr(schema, "git_common_dir", lambda _root: common.as_posix())
-    payload = {
-        "lane_ref": "work/example",
-        "holder_ref": "agent:test:case:owner",
-        "epoch": 3,
-        "expires_at": "2026-08-31T00:00:00+00:00",
-    }
-    connection = _legacy_connection(schema.state_database(tmp_path), payload=payload)
-    connection.close()
+    _earlier_connection(schema.state_database(tmp_path)).close()
 
     assert schema.state_schema_report(tmp_path) == {
         "path": (common / "ethos/state.sqlite").as_posix(),
         "expected_state": "current",
         "expected_columns": ["lane_ref", "holder_ref", "generation", "expires_at"],
-        "observed_state": "legacy",
+        "observed_state": "incompatible",
         "observed_columns": ["id", "subject", "owner", "expires_at", "payload_json"],
         "row_count": 1,
         "binding_state": "absent",
@@ -167,53 +150,9 @@ def test_state_schema_rejects_a_generated_column_behind_the_canonical_four() -> 
             schema.validate_current_lease_schema(connection)
 
 
-def test_state_transition_projects_the_exact_previous_lease_relation(tmp_path: Path) -> None:
-    payload = {
-        "lane_incarnation_id": "lane:legacy",
-        "lease_id": "lease:legacy",
-        "lane_ref": "work/example",
-        "holder_ref": "agent:test:case:owner",
-        "epoch": 7,
-        "issued_at": "2026-08-29T00:00:00+00:00",
-        "renewed_at": "2026-08-29T00:00:00+00:00",
-        "expires_at": "2026-08-31T00:00:00+00:00",
-        "expected_head": "a" * 40,
-        "expected_tree": "b" * 40,
-        "base_commitment_path": "openspec/changes/example/commitment.toml",
-        "base_commitment_bytes_sha256": "c" * 64,
-        "base_commitment_digest": "d" * 64,
-        "path_scope": ["src/**"],
-        "handoff": None,
-    }
-    with closing(_legacy_connection(tmp_path / "state.sqlite", payload=payload)) as connection:
-        connection.execute("begin immediate")
-
-        transition = schema.prepare_state_transition(connection)
-
-        assert transition == {
-            "before": "legacy",
-            "after": "current",
-            "state": "migrated",
-            "row_count": 1,
-            "bindings_dropped": 0,
-        }
-        assert connection.execute(
-            "select lane_ref, holder_ref, generation, expires_at from leases"
-        ).fetchall() == [("work/example", "agent:test:case:owner", 7, "2026-08-31T00:00:00+00:00")]
-        assert schema.validate_current_lease_schema(connection) is True
-
-
-def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
-    tmp_path: Path,
-) -> None:
-    payload = {
-        "lane_ref": "work/other",
-        "holder_ref": "agent:test:case:owner",
-        "epoch": 7,
-        "expires_at": "2026-08-31T00:00:00+00:00",
-    }
+def test_a_lease_table_of_an_earlier_release_needs_the_authorized_reset(tmp_path: Path) -> None:
     database = tmp_path / "state.sqlite"
-    with closing(_legacy_connection(database, payload=payload)) as connection:
+    with closing(_earlier_connection(database)) as connection:
         connection.execute("begin immediate")
         with pytest.raises(RuntimeError, match="state_schema_migration_requires_reset"):
             schema.prepare_state_transition(connection)
@@ -223,7 +162,7 @@ def test_state_transition_requires_explicit_reset_for_contradictory_legacy_row(
         connection.execute("begin immediate")
         transition = schema.prepare_state_transition(connection, reset=True)
         assert transition == {
-            "before": "legacy",
+            "before": "incompatible",
             "after": "current",
             "state": "reset",
             "row_count": 0,

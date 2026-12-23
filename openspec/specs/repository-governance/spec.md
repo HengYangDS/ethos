@@ -6894,7 +6894,7 @@ header.
   without a context or with an unknown or twice-named context, or an entry whose `count` differs
   from the count readiness discovers; a witness is misplaced, its object reached by no declared old
   value or its result's HMAC under the supplied key unequal to its entry's digest; or an original
-  already holds a marker
+  already holds a marker that no declared span, host or path entry keys
 - **THEN** readiness and the apply refuse by a fixed gap that repeats no value, and nothing is
   written
 
@@ -6966,10 +6966,27 @@ header.
 - **THEN** readiness refuses by a fixed gap, since the transform rewrites no header and renames
   nothing
 
+#### Scenario: An original holds a declared item's marker
+
+- **WHEN** an original holds the marker that a declared span, host or path entry keys
+- **THEN** readiness accepts it, and the rebuilt text keeps it as it stands
+
 #### Scenario: Declared message items leave the message
 
 - **WHEN** a commit message carries a declared trailer or ends with a declared closing paragraph
-- **THEN** the rebuilt message drops that trailer or paragraph, and no undeclared byte of it changes
+- **THEN** the rebuilt message drops that trailer or paragraph with its line break, and with the
+  blank lines above it when a blank line or the message's end follows
+- **AND** no other undeclared byte of it changes
+
+#### Scenario: A message ended with a declared item
+
+- **WHEN** nothing but blank lines follows the last declared item that the rebuild removes
+- **THEN** the rebuilt message ends with its last kept line and one line break
+
+#### Scenario: A kept trailer follows a removed one
+
+- **WHEN** a removed trailer is the first of its block and a kept trailer follows it
+- **THEN** the blank line above the block stays, so Git still reads the kept trailer as one
 
 #### Scenario: One Go string gets one replacement
 

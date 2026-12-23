@@ -1684,7 +1684,6 @@ state_schema_binding_table_incompatible = { owner = "adapters.store" }
 state_schema_lease_index_present = { owner = "adapters.store" }
 state_schema_lease_table_definition_mismatch = { owner = "adapters.store" }
 state_schema_lease_trigger_present = { owner = "adapters.store" }
-state_schema_migration_required = { owner = "adapters.store" }
 state_schema_migration_requires_reset = { owner = "adapters.store" }
 state_schema_transaction_required = { owner = "adapters.store" }
 superseded_lane_not_absorbed_by_accepted = { owner = "adapters.mutation" }

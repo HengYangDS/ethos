@@ -14,6 +14,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
+- The paradigm report names, as `decision-record-form`, a number without a record file whose index
+  row says that its record returns with the engine that reads its status. Every release since
+  0.2.0-beta.16 is such an engine, but none reported the row. No verdict changes.
+- The seven decision records that were removed on 2026-08-15 are back in `docs/decisions/`: DR-0001
+  to DR-0005, DR-0007 and DR-0008. Each is marked as no longer in force; no ruling changes.
 - The result of every command, in the CLI and from the MCP server, names the registered repair of
   each gap code that it lists: a note of kind `repair` in `diagnostics` of the JSON result and a
   `repair:` line in the human output. No verdict, gap, next action or exit status changes. Three
@@ -29,6 +34,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- **Breaking:** `ethos hook retire-supply` plans and releases only the consumer records whose
+  repository path is absent. The options `--release-absent` and `--grace-days` are gone.
 - `ethos publish --observe-hosted` tells a run whose failures can all come from a job that no runner
   took, as GitHub states in the job's annotation, apart from a failed one: the job, the run and the
   peer are `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of
@@ -37,8 +44,24 @@ historical bindings are governed by the [distribution specification](openspec/sp
   a line that the patch leaves alone, so a native apply is not refused for old text. A line that it
   writes, and a pipeline, a script or a module as a whole, still answer for what they name.
 
+### Removed
+
+- **Breaking:** four migrations of local state that every governed repository has passed. An install
+  no longer removes `ethos-runtime-python` or reports `legacy_runtime_locator`; it no longer
+  migrates the first Lease table, which now reads as `incompatible` and needs the authorized reset;
+  a version 2 runtime manifest no longer names its source; and host installations pinned before
+  consumers were recorded are no longer planned for removal. A repository that still holds one of
+  these installs 0.2.0 first.
+
 ### Fixed
 
+- The history rebuild's transform removes a declared trailer or closing paragraph with its line
+  break, and with the blank lines above it when a blank line or the message's end follows. Before,
+  every such message ended in blank lines. A kept trailer directly below a removed one keeps its
+  separation, and a kept trailer that cites the paragraph's text stays whole.
+- Rebuild readiness accepts an original that holds the marker of a declared span, host or path, as
+  an earlier redaction writes it. A marker that no entry keys still refuses with
+  `rebuild_original_marker`. Counts, witnesses and the record's version do not change.
 - A full proof of a Work Lane ends with `candidate_base_stale` soon after its candidate moves past
   the lane's head. It used to ask only before its admission and then ran every gate for a head that
   could no longer land.

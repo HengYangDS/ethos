@@ -1033,7 +1033,7 @@ predecessor_runtime_unavailable = { owner = "adapters.mutation" }
 prewrite_index_head_changed_during_admission = { owner = "adapters.admission" }
 prewrite_index_index_changed_during_admission = { owner = "adapters.admission" }
 prewrite_index_locked = { owner = "adapters.admission" }
-prewrite_index_prestate_unavailable = { owner = "adapters.admission", repair = "while the index holds a conflict, ask with --target worktree for the same paths, then stage them" }
+prewrite_index_prestate_unavailable = { owner = "adapters.admission", repair = "while the index holds a conflict, ask with --target worktree for the same paths, then stage them; otherwise make the index and HEAD readable, then repeat the command" }
 prewrite_index_split_index_unavailable = { owner = "adapters.admission" }
 prewrite_patch_binary_unsupported = { owner = "adapters.repo" }
 prewrite_patch_invalid = { owner = "adapters.repo" }

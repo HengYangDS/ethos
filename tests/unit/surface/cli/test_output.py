@@ -69,7 +69,7 @@ def test_a_result_names_the_registered_repair_of_each_listed_code_once(capsys) -
         next_action=repair_for(stale),
     )
 
-    output.emit(result, json_output=True, enforce=False)
+    output.emit(result_projection.with_repairs(result), json_output=True, enforce=False)
     payload = json.loads(capsys.readouterr().out)
     output.emit(result, json_output=False, enforce=False)
 

@@ -23,14 +23,15 @@ historical bindings are governed by the [distribution specification](openspec/sp
 ### Changed
 
 - Rebuild readiness plans the whole rewrite, up to the names that need a signature. It refuses an
-  expired record, an item in a binary or UTF-16 file, an item that the plan would leave, a file
-  whose value types would change, a token that names two originals of which one is rewritten, two
-  quotes that close one cycle, and a kept ref whose text quotes a rewritten object. It also
-  refuses what a rewrite never touches: a declared item or a private address in a header or a
-  whole path, an original's ID in a path or a gitlink, a merge that embeds a signed tag, and a
-  tree mode that Git no longer writes. A number of decimal digits alone is never read as a quoted
-  ID, and readiness counts the texts that hold one like it. An unclassified result in a tag
-  message refuses by the scan's gap alone; `rebuild_tag_message_untransformable` is gone.
+  expired record, an item in a file with zero bytes, an item that the plan would leave, a declared
+  trailer above a message's last block, a file whose value types would change, a token that names
+  two originals of which one is rewritten, two quotes that close one cycle, and a kept ref whose
+  text quotes a rewritten object. It also refuses what a rewrite never touches: a declared item or
+  a private address in a header or a whole path, an original's ID in a path, a tag's name or a
+  gitlink, a merge that embeds a signed tag, and an object that Git no longer writes. It names
+  each quoted ID of decimal digits alone with a commit or tag that holds it; such a token is mapped
+  in messages and prose and stays in any other file. An unclassified result in a tag message refuses
+  by the scan's gap alone; `rebuild_tag_message_untransformable` is gone.
 
 ### Removed
 

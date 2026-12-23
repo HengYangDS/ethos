@@ -53,10 +53,13 @@ several effects. `land --retag` stays for repairs.
 An object can quote only what existed before it. A token that matches an object which Git's own
 links make from the quoting one is therefore an accident of digits, and it is kept.
 
-A token of decimal digits alone is kept too. About one abbreviated ID in 27 looks like that, and a
-number that begins like one of some thousand IDs is common: 4 such numbers stand in 40 texts of
-data-department-work-guidelines. A stale abbreviation names nothing afterwards, while a changed
-number breaks the file that holds it. Readiness reports how many texts hold one.
+A token of decimal digits alone is an ID like any other. About one abbreviated ID in 27 looks like
+that, while a given number of 7 digits begins like one of some thousand IDs about once in 60,000
+times. All 41 such tokens in the three waiting repositories are real IDs, read in their context on
+2026-12-24. They are mapped in messages and prose. In any other file such a token stays, since a
+lock file or a table holds thousands of numbers, one hit would break it, and nothing would notice.
+Readiness lists each one with a commit or tag that holds it and whether it stays, so that the owner
+can judge both. It names no path, since a path could itself hold a declared item.
 
 ### D3. Readiness transforms what the apply will write
 
@@ -85,7 +88,11 @@ application that a later recorded effect reversed.
 `conservation.py` follows each pair through its trees. Every entry keeps its mode and name, and
 every line of a file is the same but for markers, numbers, mapped IDs and followed digests. A
 message may also lose lines. Which lines it had to lose, only the key can tell, and the apply proves
-that before it records the result.
+that before it records the result. Readiness asks the same of each planned text, with letters for
+the new IDs, so a change that no reader would accept refuses before the attempt is recorded.
+
+Value types are compared with those letters alone. About one new abbreviation in 27 is all digits,
+as it was before the rebuild, and a YAML reader then sees a number; that refuses nothing.
 
 Records of a rebuild and of its rollback share the lifetime key `rebuild:<id>`, which has no end.
 The `repair:` key ends with the old objects, and a rollback's record that ended so would make the

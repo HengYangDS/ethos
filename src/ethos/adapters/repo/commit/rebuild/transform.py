@@ -6,20 +6,23 @@ its digests of rewritten files change only once those objects have new names, so
 trees, parents, targets, quotes and digests, and the apply writes each object after all it names.
 
 An object can quote only what existed before it: a token that prefixes the ID of an object which
-depends on the quoting one is an accident of digits, and stays. So does a token of decimal digits
-alone, which is a number far more often than an ID. The record states the old history and is never
-rewritten. A binary file's bytes are never read as quotes, and an item in one refuses.
+depends on the quoting one is an accident of digits, and stays. A token of decimal digits alone is
+an ID in a message or in prose, and a number that stays in any other file; each one is listed. The
+record states the old history and is never rewritten. A binary file's bytes are never read as
+quotes, and an item in one refuses.
 """
 
-import re
 from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass
 from graphlib import CycleError
 from graphlib import TopologicalSorter
+from itertools import pairwise
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 
+from ethos.adapters.repo.commit.rebuild.conservation import QUOTE
+from ethos.adapters.repo.commit.rebuild.conservation import numbers_stay
 from ethos.adapters.repo.commit.rebuild.originals import reached_objects
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import OutcomeError
@@ -29,18 +32,16 @@ from ethos.repository.paradigm.peer_identity import redact_text
 from ethos.repository.paradigm.peer_identity import scanned_lines
 
 if TYPE_CHECKING:
+    import re
     from collections.abc import Collection
     from collections.abc import Iterable
     from collections.abc import Iterator
     from collections.abc import Mapping
+    from collections.abc import Sequence
 
     from ethos.adapters.repo.commit.rebuild.originals import History
     from ethos.repository.paradigm.peer_identity import Feed
     from ethos.repository.paradigm.peer_identity import Sighting
-
-# A quoted ID or digest: at least 7 hex characters in either case, bounded by non-hex ones or by a
-# percent-encoded byte before them.
-_QUOTE = re.compile(r"(?:(?<![0-9A-Fa-f%])|(?<=%[0-9A-Fa-f]{2}))[0-9A-Fa-f]{7,64}(?![0-9A-Fa-f])")
 
 
 class Quote(NamedTuple):
@@ -51,6 +52,14 @@ class Quote(NamedTuple):
     target: str
 
 
+class Decimal(NamedTuple):
+    """A quoted ID of decimal digits alone, its text, and whether it stays as a number."""
+
+    token: str
+    text: str
+    kept: bool
+
+
 @dataclass(frozen=True, slots=True)
 class Rewrite:
     """What a rebuild rewrites, computed without a signature.
@@ -58,8 +67,8 @@ class Rewrite:
     `order` lists every object that the rewritten refs reach after all that it depends on;
     `changed` holds those that get a new name; `contents` maps each text that loses an item to
     what is left of it; `quotes` holds the tokens of each text that names a changed object;
-    `accidental` holds each text whose quote names an object made from it, and `decimal` each text
-    with a number that begins like the ID of a changed object. Both stay as they are.
+    `accidental` holds each text whose quote names an object made from it, which stays; `decimals`
+    lists each quote of a changed object that is made of decimal digits alone.
     """
 
     order: tuple[str, ...]
@@ -67,7 +76,7 @@ class Rewrite:
     contents: Mapping[str, str]
     quotes: Mapping[str, tuple[Quote, ...]]
     accidental: frozenset[str]
-    decimal: frozenset[str]
+    decimals: tuple[Decimal, ...]
     gaps: tuple[str, ...]
 
     def text(self, sighting: Sighting, named: Mapping[str, str]) -> str:
@@ -111,7 +120,7 @@ def plan_rewrite(
         if item.oid in reached and item.path != record_path
     }
     contents, gaps = _contents(history, texts, feed, key, held)
-    found, ambiguous = _quotes(history, texts, contents, reached)
+    found, ambiguous, decimals = _quotes(history, texts, contents, reached)
     hard = {oid: history.links.get(oid, ()) for oid in sorted(reached)}
     soft = {oid: {quote.target for quote in quotes} for oid, quotes in found.items()}
     graph, accidental = _acyclic(hard, soft)
@@ -124,25 +133,14 @@ def plan_rewrite(
         oid: tuple(quote for quote in found[oid] if quote.target in targets)
         for oid, targets in renamed.items()
     }
-    decimal = _decimal(texts.values(), sorted(changed & history.headers.keys()))
     return Rewrite(
         order,
         frozenset(changed),
         contents,
         quotes,
         frozenset(accidental),
-        decimal,
+        _of_changed(decimals, sorted(changed & history.headers.keys())),
         tuple(gaps),
-    )
-
-
-def _decimal(texts: Iterable[Sighting], named: list[str]) -> frozenset[str]:
-    """Return each text with a number that begins like the ID of a rewritten commit or tag."""
-    return frozenset(
-        item.oid
-        for item in texts
-        if not _binary(item)
-        and any(token.isdigit() and any(_prefixed(named, token)) for token in _found(item.text))
     )
 
 
@@ -186,42 +184,60 @@ def _binary(sighting: Sighting) -> bool:
     return bool(sighting.path) and "\0" in sighting.text
 
 
+def _of_changed(decimals: Iterable[Decimal], named: list[str]) -> tuple[Decimal, ...]:
+    return tuple(item for item in decimals if any(_prefixed(named, item.token)))
+
+
 def _quotes(
     history: History,
     texts: Mapping[str, Sighting],
     contents: Mapping[str, str],
     reached: Collection[str],
-) -> tuple[dict[str, list[Quote]], list[tuple[str, ...]]]:
+) -> tuple[dict[str, list[Quote]], list[tuple[str, ...]], list[Decimal]]:
     """Find every token that names one reached commit, tag or file, and those that name two.
 
-    A retired or kept object counts as the second one, though no quote of it alone is mapped.
+    A retired or kept object counts as the second one, though no quote of it alone is mapped. The
+    third answer lists the tokens of decimal digits alone, with those that stay as numbers.
     """
     names = sorted(history.headers)
     files = {text_sha256(item.text): oid for oid, item in texts.items() if item.path}
     found: dict[str, list[Quote]] = {}
     ambiguous: list[tuple[str, ...]] = []
+    decimals: list[Decimal] = []
     for oid, sighting in texts.items():
         text = "" if _binary(sighting) else contents.get(oid, sighting.text)
-        for match, hits in _tokens(text, names, files):
-            if len(hits) == 1 and hits[0] in reached:
-                found.setdefault(oid, []).append(Quote(match.start(), match.end(), hits[0]))
-            elif len(hits) > 1:
-                ambiguous.append(hits)
-    return found, ambiguous
+        tokens, written = _judged_tokens(sighting, text, names, files)
+        decimals += written
+        ambiguous += [hits for _match, hits in tokens if len(hits) > 1]
+        quotes = [
+            Quote(match.start(), match.end(), hits[0])
+            for match, hits in tokens
+            if len(hits) == 1 and hits[0] in reached
+        ]
+        if quotes:
+            found[oid] = quotes
+    return found, ambiguous, decimals
+
+
+def _judged_tokens(
+    sighting: Sighting, text: str, names: list[str], files: Mapping[str, str]
+) -> tuple[list[tuple[re.Match[str], tuple[str, ...]]], list[Decimal]]:
+    """Return a text's tokens that name something, without decimal digits outside prose."""
+    tokens = [(match, hits) for match, hits in _tokens(text, names, files) if hits]
+    stays = numbers_stay(sighting.path)
+    written = [match.group() for match, _hits in tokens if match.group().isdigit()]
+    decimals = dict.fromkeys(Decimal(token, sighting.oid, stays) for token in written)
+    kept = [pair for pair in tokens if not (stays and pair[0].group().isdigit())]
+    return kept, list(decimals)
 
 
 def _tokens(
     text: str, names: list[str], files: Mapping[str, str]
 ) -> Iterator[tuple[re.Match[str], tuple[str, ...]]]:
     """Yield each hex token with the file that it digests, or the objects that it prefixes."""
-    for match in _QUOTE.finditer(text):
+    for match in QUOTE.finditer(text):
         token = match.group().lower()
-        if not token.isdigit():
-            yield match, (files[token],) if token in files else tuple(_prefixed(names, token))
-
-
-def _found(text: str) -> Iterator[str]:
-    return (match.group().lower() for match in _QUOTE.finditer(text))
+        yield match, (files[token],) if token in files else tuple(_prefixed(names, token))
 
 
 def _prefixed(ordered: list[str], token: str) -> Iterator[str]:
@@ -232,15 +248,20 @@ def _prefixed(ordered: list[str], token: str) -> Iterator[str]:
         at += 1
 
 
-def names_original(text: str, ordered: list[str]) -> bool:
-    """Whether a text quotes one of these sorted IDs, a number aside."""
-    return any(any(_prefixed(ordered, token)) for token in _found(text) if not token.isdigit())
+def names_original(text: str, ordered: list[str], *, numbers: bool) -> bool:
+    """Whether a text quotes one of these sorted IDs; with `numbers`, digits alone are none."""
+    tokens = (match.group().lower() for match in QUOTE.finditer(text))
+    return any(any(_prefixed(ordered, item)) for item in tokens if not (numbers and item.isdigit()))
 
 
 def quoting(texts: Iterable[Sighting], named: Collection[str]) -> set[str]:
     """Return each text that quotes one of the named commits and tags."""
     names = sorted(named)
-    return {item.oid for item in texts if not _binary(item) and names_original(item.text, names)}
+    return {
+        item.oid
+        for item in texts
+        if not _binary(item) and names_original(item.text, names, numbers=numbers_stay(item.path))
+    }
 
 
 def _acyclic(
@@ -248,23 +269,34 @@ def _acyclic(
 ) -> tuple[dict[str, tuple[str, ...]], set[str]]:
     """Return what each object depends on, and the texts whose accidental quote is dropped.
 
-    Git's own links settle most accidents: what was made from a text cannot be quoted by it. Of two
-    quotes that still close a cycle, which one is the accident cannot be told.
+    Git's own links settle most accidents: what was made from a text cannot be quoted by it. Of the
+    quotes that close a cycle otherwise, which one is the accident cannot be told.
     """
-    place = {oid: at for at, oid in enumerate(TopologicalSorter(hard).static_order())}
     accidental: set[str] = set()
-    for oid, targets in soft.items():
-        later = {target for target in targets if place[target] > place[oid]}
-        made = {target for target in later if oid in reached_objects(hard, (target,))}
-        if made:
-            soft[oid].difference_update(made)
-            accidental.add(oid)
-    graph = {oid: (*links, *sorted(soft.get(oid, ()))) for oid, links in hard.items()}
-    try:
-        TopologicalSorter(graph).prepare()
-    except CycleError as error:
-        refuse("rebuild_quote_cycle", cause=error)
-    return graph, accidental
+    while True:
+        graph = {oid: (*links, *sorted(soft.get(oid, ()))) for oid, links in hard.items()}
+        try:
+            TopologicalSorter(graph).prepare()
+        except CycleError as error:
+            made = _made_later(error.args[1], hard, soft)
+            if not made:
+                refuse("rebuild_quote_cycle", cause=error)
+            for quoting, quoted in made:
+                soft[quoting].discard(quoted)
+                accidental.add(quoting)
+        else:
+            return graph, accidental
+
+
+def _made_later(
+    cycle: Sequence[str], hard: Mapping[str, tuple[str, ...]], soft: Mapping[str, set[str]]
+) -> list[tuple[str, str]]:
+    """Return each quote in a cycle whose quoted object Git's own links make from the quoting."""
+    return [
+        (quoting, quoted)
+        for quoted, quoting in pairwise(cycle)
+        if quoted in soft.get(quoting, ()) and quoting in reached_objects(hard, (quoted,))
+    ]
 
 
 def quote_counts(history: History, rewrite: Rewrite) -> dict[str, dict[str, int]]:

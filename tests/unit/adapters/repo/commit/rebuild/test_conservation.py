@@ -16,7 +16,7 @@ OLD, NEW = "c1" * 20, "d2" * 20
 NAMED = marker(KEY, "host", H1)
 TRAILER = "Co-authored-by: Bot <bot@example.com>"
 MESSAGE = f"docs: start\n\nWhy.\n\n{TRAILER}\n"
-NOTES = "port 2222 stays\nsee {} at {}\nof {}\n"
+NOTES = "port 2222 stays\nsee {} at tree%2F{}\nof {}\n"
 BEFORE = {
     "message": MESSAGE,
     "peer.md": f"see {H1}\n",
@@ -36,7 +36,7 @@ def _history(commit: str, texts: dict[str, str], prefix: str, mode: str = "10064
     tree = f"{prefix}f" * 20
     return History(
         [
-            Sighting(commit, commit, "", texts["message"]),
+            Sighting(commit, commit, "", texts["message"], (TRAILER,)),
             *(Sighting(oids[name], commit, name, texts[name]) for name in files),
         ],
         [commit],
@@ -62,6 +62,8 @@ def test_a_marker_a_mapped_id_a_followed_digest_and_a_dropped_trailer_conserve()
     [
         ({"message": "feat: another message\n"}, "rebuild_text_not_conserved"),
         ({"message": "docs: start\n\nWhy not.\n"}, "rebuild_text_not_conserved"),
+        ({"message": f"docs: start\n\n{TRAILER}\n"}, "rebuild_text_not_conserved"),
+        ({"message": "\n"}, "rebuild_text_not_conserved"),
         ({"peer.md": f"saw {NAMED}\n"}, "rebuild_text_not_conserved"),
         ({"peer.md": f"see {NAMED}\nmore\n"}, "rebuild_text_not_conserved"),
         ({"peer.md": f"see {NAMED}"}, "rebuild_text_not_conserved"),
@@ -77,6 +79,33 @@ def test_any_other_change_refuses(change: dict[str, str], gap: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("cache/{path}/{host}\n", "cache/{p}/{h}\n"),
+        ("git@{host}:2222:{path}\n", "git@{a}:{p}\n"),
+        ("open http://[{six}]/ now\n", "open http://[{x}]/ now\n"),
+        ("rev: {old}\n", "rev: {new}\n"),
+    ],
+)
+def test_items_that_touch_each_other_and_an_id_of_digits_conserve(before: str, after: str) -> None:
+    """Which part of a line each marker covers is tried until the whole line fits."""
+    six, digits = "2001:db8::12", "12" * 20
+    host, path = "forge.example.invalid", "team/infra/tools"
+    held = before.format(host=host, path=path, six=six, old=OLD[:9])
+    keyed = {
+        "h": marker(KEY, "host", host),
+        "a": marker(KEY, "host", host, "2222"),
+        "p": marker(KEY, "path", path=path),
+        "x": marker(KEY, "host", six),
+        "new": digits[:9],
+    }
+    made = _history(digits, {"message": "docs: x\n", "a.yaml": after.format(**keyed)}, "b")
+    require_conserved(
+        _history(OLD, {"message": "docs: x\n", "a.yaml": held}, "a"), made, {OLD: digits}
+    )
+
+
+@pytest.mark.parametrize(
     ("path", "before", "after", "differs"),
     [
         ("a.toml", "size = 12e45678\n", "size = ab345678\n", True),
@@ -85,6 +114,8 @@ def test_any_other_change_refuses(change: dict[str, str], gap: str) -> None:
         ("a.json", '{"12ab345": [1, "x"]}', '{"98cd765": [2, "y"]}', False),
         ("a.toml", "broken = \n", "also broken = \n", False),
         ("a.md", "size = 1\n", "size = x\n", False),
+        ("a.yaml", "at: !!bool maybe\n", "at: x\n", False),
+        ("a.YML", "at: x\n", "at: !!int ''\n", True),
     ],
 )
 def test_a_file_that_parsed_keeps_its_value_types(

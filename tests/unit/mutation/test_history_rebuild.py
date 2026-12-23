@@ -11,6 +11,7 @@ import ethos.adapters.repo.commit.rebuild.readiness as readiness
 import ethos.adapters.repo.commit.rebuild.verification as verification
 from ethos.adapters.openspec.lifecycle.archive_provenance import resolve_archive_head
 from ethos.adapters.repo.attestation_set import read_attestation_set
+from ethos.adapters.repo.commit.provenance import accepted_provenance
 from ethos.adapters.repo.commit.rebuild.side_store import side_repository
 from ethos.adapters.repo.commit.rebuild.verification import verified_rebuild
 from ethos.adapters.repo.commit.repaired import completed_signature_repair
@@ -142,6 +143,7 @@ def test_an_interrupted_rebuild_continues_without_signing_again(
     monkeypatch.setattr(
         history_repair, "create_signed_payload", lambda *_a, **_k: pytest.fail("signed again")
     )
+    monkeypatch.setattr(readiness, "_expiry_gaps", lambda _bound: (readiness.EXPIRED,))
 
     report = _apply(repo, old, backup)
 
@@ -355,6 +357,8 @@ def test_every_reader_of_a_repair_follows_a_rebuild_until_it_is_undone(
     assert isinstance(mapping, dict)
     assert (mapping[below], mapping[tag], mapping[old]) == (image, renamed, new)
     assert relation["new"] == new
+    line = {"accepted_ref": "refs/heads/dev", "candidate_ref": "refs/heads/candidate/dev"}
+    assert accepted_provenance(repo, **line, head=image) is None
     made = completed_signature_repair(repo, new=image)
     assert made is not None
     assert (made["old"], made["new"]) == (below, image)

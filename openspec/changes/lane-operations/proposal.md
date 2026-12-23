@@ -38,13 +38,22 @@ that the row's design places them:
   `ethos lane archive-change` passed while three repository files still linked the Change's old
   directory, and the proof's link gate failed after the archive.
 
+Two more were met on 2026-12-23, on 0.2.0. A landed lane that lost its worktree cannot retire:
+
+- `ethos lane retire absorbed-ref` refuses a topic ref that accepted truth contains with
+  `absorbed_ref_lease_expired`, and its next action, `ethos lane status`, removes nothing. The
+  other modes need a worktree. The ref is `work/20261204-test-budget-step-120`, whose Lease ended
+  on 2026-12-06.
+- Relayed by the session that looks after the governed repositories and not measured here: five
+  expired Lease records of two repositories outlived their branches, and no command clears them.
+
 ## What Changes
 
 - The first gap of a refusal is its cause, and its next action is the step that removes it: the
   handoff, the missing heading or artifact, the accepted form of the runtime argument, the commit
   that the projection waits for, the landing that admits the peer.
 - A regression for each of the six.
-- The design says where the two further gaps go: into this row, or into rows of their own.
+- The design says where the four further gaps go: into this row, or into rows of their own.
 - Carried from `environment-entry`: no continuation renders `--holder-ref`, because a lane verb
   takes its holder from the invocation's actor, and the flag stays accepted for one support window.
 

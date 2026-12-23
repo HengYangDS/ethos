@@ -124,12 +124,12 @@ def test_a_pixi_declared_package_admits_its_documented_command(tmp_path: Path) -
     """A guide that runs the declared `pip` is admitted; an undeclared `pip3` stays refused."""
     repo = tmp_path / "adopter"
     guide = "docs/guides/setup.md"
-    before = "# Setup\n\n```bash\npip install -e packages/core\n```\n"
+    before = "# Setup\n"
     write_tree(repo, {"pixi.toml": PIXI, guide: before})
     git(repo, "init", "-b", "dev")
     git(repo, "add", ".")
     baseline = git(repo, "write-tree")
-    after = before.replace("# Setup", "# Set up the host")
+    after = f"{before}\n```bash\npip install -e packages/core\n```\n"
     patch = f"diff --git a/{guide} b/{guide}\n" + "".join(
         difflib.unified_diff(
             before.splitlines(keepends=True),

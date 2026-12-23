@@ -18,8 +18,17 @@ historical bindings are governed by the [distribution specification](openspec/sp
   peer: its web and API coordinates, one GitLab job by its id, and the one retry of a failed or
   canceled job of an expected commit. The group is hidden from `ethos --help`.
 
+### Changed
+
+- Patch admission no longer refuses a reference that a documentation page showed at the baseline, so
+  a native apply that edits one line of a page is not refused for old text. A pipeline, a script or
+  a module still answers for everything that it names.
+
 ### Fixed
 
+- `ethos lane repair-paradigm` states in its summary how many edits it plans, how many gaps
+  they repair and how many are left to judgment, also when the plan itself is moved out of a
+  bounded result.
 - An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy
   reports that proof as `proven` instead of recording a second one, which publication read as
   `contradiction`. It asks before its gates, when it holds the proof slot and before it records, and

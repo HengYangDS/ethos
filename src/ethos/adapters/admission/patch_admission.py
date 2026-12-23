@@ -25,6 +25,7 @@ from ethos.repository.policy.projections import Projection
 from ethos.repository.policy.projections import projection_effect_gaps
 from ethos.repository.policy.projections import projection_relations
 from ethos.repository.policy.references.carriers import REFERENCE_CARRIERS
+from ethos.repository.policy.references.carriers import reference_carrier
 from ethos.repository.policy.references.closure import product_reference_gaps
 from ethos.repository.policy.references.closure import runner_provided_references
 from ethos.repository.policy.references.declarations import native_owned_references_from_files
@@ -79,7 +80,7 @@ def patch_admission(
     gaps: list[str] = []
     if not reason:
         try:
-            baseline_files = _baseline_reference_files(root, baseline_head)
+            baseline_files = _baseline_reference_files(root, baseline_head, changes)
             baseline_references = native_owned_references_from_files(
                 baseline_files, distribution_modules=installed_distribution_modules(root)
             )
@@ -233,11 +234,14 @@ def projection_preimages(root: Path, head: str) -> dict[str, str]:
     }
 
 
-def _baseline_reference_files(root: Path, head: str) -> dict[str, str]:
-    """Read declared carrier inputs in one object batch, preserving exact newlines."""
+def _baseline_reference_files(
+    root: Path, head: str, changes: list[dict[str, object]]
+) -> dict[str, str]:
+    """Read declared carriers and the changed files in one object batch, with exact newlines."""
+    changed = frozenset(str(change["old_path"]) for change in changes)
     return {
         path: text
-        for path, text in _object_files(root, head).items()
+        for path, text in _object_files(root, head, changed).items()
         if any(carrier.matches(path) for carrier in REFERENCE_CARRIERS)
     }
 
@@ -447,6 +451,7 @@ def _patch_references(
             product_references_from_files(
                 files,
                 context_files=context,
+                held_pages=_held_pages(changes, context_files),
                 declared_commands=declared_commands,
                 include_declarations=False,
                 retained_steps=retained_ci_steps(context_files),
@@ -463,6 +468,20 @@ def _patch_references(
         root_repair = supporting_file_relocation(root, postimages, postimage_root=workspace)
         relocation = active_change_relocation(root, workspace, effects, baseline=baseline)
         return observation, gaps, unknown, effects, outputs, profile, root_repair, relocation
+
+
+def _held_pages(changes: list[dict[str, object]], baseline_files: dict[str, str]) -> dict[str, str]:
+    """Return the baseline text of each changed page, a moved one under its new path.
+
+    A page shows a command and runs none, so what it showed before the patch is not the patch's.
+    A pipeline, a script or a module runs what it names: a patch of one answers for all of it.
+    """
+    pairs = ((str(change["path"]), str(change["old_path"])) for change in changes)
+    return {
+        path: baseline_files[old]
+        for path, old in pairs
+        if old in baseline_files and reference_carrier(old).name == "markdown"
+    }
 
 
 def _source_effect_gaps(

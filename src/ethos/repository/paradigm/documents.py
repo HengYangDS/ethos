@@ -4,6 +4,7 @@ Documents under the profile docs root begin with plain YAML front matter, and a
 repository that keeps decision records names each with the shared grammar.
 """
 
+import itertools
 import posixpath
 import re
 from datetime import date
@@ -25,6 +26,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
+    from markdown_it.token import Token
+
     from ethos.contracts.paradigm.declaration import RepositoryParadigm
 
 _RECORD = re.compile(r"(?i)a?dr[-_ ]?(\d+)[-_ ]*(.*)\.md")
@@ -35,6 +38,8 @@ _BODY_LABEL = re.compile(
 )
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _INDEX_ROW = re.compile(r"(?i)\[?dr-(\d{4})(?![0-9])")
+# What the docs registry has a removed record's row say until an engine reads the four statuses.
+_RETURNS = "returns with the engine that reads its status"
 
 
 def document_gaps(
@@ -184,8 +189,7 @@ def _decision_form_gaps(
                 records.append((path, int(record.group(1))))
     for path in forms:
         yield from _record_form_gaps(root, path, tracked)
-    if records:
-        yield from _index_gaps(root, readme, tracked, records)
+    yield from _index_gaps(root, readme, tracked, records)
 
 
 def _outside_repair(path: str, directory: str, record: re.Match[str] | None) -> str:
@@ -261,23 +265,33 @@ def _is_day(value: object) -> bool:
 def _index_gaps(
     root: Path, readme: str, tracked: frozenset[str], records: list[tuple[str, int]]
 ) -> Iterator[ParadigmGap]:
-    """Name each number from 1 to the highest record that has no row in the README's table.
+    """Name each number that has no row in the README's table, or whose removed record is due.
 
-    A row is a body row whose first cell begins with the number's identity, linked or not.
+    A row is a body row whose first cell begins with the number's identity, linked or not. This
+    engine reads the four statuses, so a record that returns with such an engine is due now.
     """
     text = tracked_text(root, readme, tracked)
     body = _body(text) if text is not None else ""
     tokens = markdown_tokens(body) or ()
     rows = {
-        int(match[1])
+        int(match[1]): _row_text(tokens[index:])
         for index, token in enumerate(tokens)
         if token.type == "tr_open"
         and tokens[index + 1].type == "td_open"
         and (match := _INDEX_ROW.match(tokens[index + 2].content.lstrip("*`_ ")))
     }
-    highest = max(number for _, number in records)
+    held = {number for _, number in records}
+    due = [number for number in sorted(rows) if number not in held and _RETURNS in rows[number]]
+    if due:
+        yield ParadigmGap(
+            "decision-record-form",
+            readme,
+            f"return {_identities(due)} to {posixpath.dirname(readme)}/ as last held, with the"
+            f" form's front matter, restored_from and banner, and link each in {readme}'s table",
+        )
+    highest = max(held, default=0)
     if missing := [number for number in range(1, highest + 1) if number not in rows]:
-        numbers = ", ".join(f"DR-{n:04d}" for n in missing)
+        numbers = _identities(missing)
         if text is None:
             yield ParadigmGap(
                 "decision-record-form",
@@ -290,3 +304,13 @@ def _index_gaps(
                 readme,
                 f"add a row to {readme}'s table for {numbers}; a number without a record says why",
             )
+
+
+def _row_text(tokens: tuple[Token, ...]) -> str:
+    """Return the text of the table row that the first token opens."""
+    row = itertools.takewhile(lambda token: token.type != "tr_close", tokens)
+    return " ".join(token.content for token in row if token.type == "inline")
+
+
+def _identities(numbers: list[int]) -> str:
+    return ", ".join(f"DR-{number:04d}" for number in numbers)

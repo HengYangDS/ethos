@@ -419,10 +419,18 @@ count of effective lines in the Git directory's local attributes file. The recor
 run's named inputs, where `product` is `tree` when the running product was built from the
 proved tree, and for each gate that executed its input `key`, its `statement` (`declared`, `tree`
 or `open`), the `comparison` of its verdict with the earlier results of that key and the
-committed files that a stated provider `opened` outside its statement. Every gate still runs. A
+committed files that a stated provider `opened` outside its statement. Every gate the run reaches
+still runs. A
 differing earlier result adds the diagnostic `gate_input_mismatch` at severity `note`, which
 names the gate, the key and the earlier result's tree, and changes no verdict; `unavailable`
 names the error when the record could not be read or written.
+
+An executed proof of the repository scope whose exact HEAD already has an admitted proof of the
+same Commitment and policy ends without running its gates again: `state` is `proven`,
+`data.reused_attestation` names that proof, and the result has no `data.gate_inputs`. The worktree
+and the index must equal the commit. The run asks before its gates, when it holds the proof slot and
+before it records. A HEAD whose proofs disagree blocks with `contradiction`; make a new commit and
+prove that. `ethos prove --host --execute --full` still runs every gate, without an Attestation.
 
 ## Hidden Operational Roots
 

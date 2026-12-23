@@ -1,8 +1,6 @@
 """Plan, run and attest one repository proof as an application operation."""
 
-import json
 import os
-import sys
 import time
 from collections.abc import Mapping
 from contextlib import contextmanager
@@ -47,7 +45,10 @@ from ethos.application.proof.report import gap_remedy
 from ethos.application.proof.report import plan_next_action
 from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
+from ethos.application.proof.report import report_gate_progress
 from ethos.application.proof.report import summarize_checks
+from ethos.application.proof.reuse import SettledProofError
+from ethos.application.proof.reuse import end_when_settled
 from ethos.application.proof.reuse import settled_proof
 from ethos.application.proof.start import ProofStart
 from ethos.application.proof.start import full_proof_start
@@ -114,33 +115,6 @@ def _proof_context(
     return current_head, audit, resolution, openspec_lifecycle
 
 
-def _gate_progress(
-    plan: TransitionPlan, action_id: str, result: ActionRunResult | None = None
-) -> None:
-    """Flush diagnostic execution events without turning them into proof evidence."""
-    event: dict[str, object] = {
-        "event": "gate_scheduled" if result is None else "gate_completed",
-        "head": plan.facts["head"],
-        "plan_digest": plan.digest,
-        "action_id": action_id,
-        "satisfies_repository_proof": False,
-    }
-    if result is not None:
-        event.update(
-            verdict=result.verdict,
-            exit_code=result.exit_code,
-            started_after_seconds=result.started_after_seconds,
-            duration_seconds=result.duration_seconds,
-            timeout_seconds=result.timeout_seconds,
-            timeout_source=result.timeout_source,
-            diagnostics=list(result.diagnostics),
-        )
-        if result.verdict != "pass":
-            event.update(stdout=result.stdout, stderr=result.stderr)
-    sys.stderr.write(json.dumps(event, sort_keys=True, default=str) + "\n")
-    sys.stderr.flush()
-
-
 def run_plan_checks(
     *,
     repo: Path,
@@ -182,8 +156,10 @@ def run_plan_checks(
             root=repo,
             capacity=node_capacity,
             parallel=execute,
-            on_schedule=(lambda action_id: _gate_progress(plan, action_id)) if execute else None,
-            on_result=(lambda result: _gate_progress(plan, result.action_id, result))
+            on_schedule=(lambda action_id: report_gate_progress(plan, action_id))
+            if execute
+            else None,
+            on_result=(lambda result: report_gate_progress(plan, result.action_id, result))
             if execute
             else None,
             settled=settled,
@@ -268,7 +244,9 @@ def _admitted_plan(
     )
     refusal = start.refusal()
     settled = settled_proof(repo, options, plan) if options.execute and refusal is None else None
-    return refusal or settled or (plan, start)
+    if settled is not None:
+        return settled.replace(diagnostics=start.notes)
+    return refusal or (plan, start)
 
 
 def _with_footprint(
@@ -300,13 +278,17 @@ def _apply_proof_effect(
     repo: Path,
     payload: Mapping[str, object],
     *,
-    execute: bool,
+    options: ProofRequest,
+    plan: TransitionPlan,
     verdict: Verdict,
     required_gaps: tuple[str, ...],
 ) -> tuple[Attestation | None, Verdict, tuple[str, ...], EthosResult | None]:
-    """Issue and select one proof, or return the single failed effect boundary."""
-    if not execute:
+    """Issue and select one proof, or return the result that ends the run without one."""
+    if not options.execute:
         return None, verdict, required_gaps, None
+    # Another run may have recorded its proof while these gates ran; a second would contradict it.
+    if verdict == "pass" and (settled := settled_proof(repo, options, plan)) is not None:
+        return None, verdict, required_gaps, settled
     try:
         attestation = issue_proof_attestation(repo, payload)
         if attestation.verdict == "pass":
@@ -428,6 +410,7 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
     def admission() -> Generator[None]:
         with admitted_full_proof(repo, head=current_head, earlier=sampled) as slot:
             granted.append(slot)
+            end_when_settled(repo, options, plan)
             yield
 
     observed = lane_before(repo, execute=options.execute)
@@ -439,8 +422,10 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
                 execute=options.execute,
                 admission=admission if options.execute and options.full else None,
             )
-    except ValueError as exc:
-        return _with_footprint(_proof_gap(exc, head=current_head), repo, observed)
+    except (SettledProofError, ValueError) as exc:
+        settled = isinstance(exc, SettledProofError)
+        ended = exc.result if settled else _proof_gap(exc, head=current_head)
+        return _with_footprint(ended, repo, observed)
     inputs = gate_inputs(
         repo,
         head=current_head,
@@ -481,7 +466,8 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
     attestation, verdict, required_gaps, stop = _apply_proof_effect(
         repo,
         payload,
-        execute=options.execute,
+        options=options,
+        plan=plan,
         verdict=verdict,
         required_gaps=required_gaps,
     )

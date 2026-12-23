@@ -16,6 +16,7 @@ from ethos.adapters.mutation.proof_artifacts import write_proof_artifact
 from ethos.adapters.mutation.proof_validation import plan_from_statement
 from ethos.adapters.mutation.proof_validation import proof_statement_gaps
 from ethos.adapters.mutation.proof_validation import refuse_quality_obligation
+from ethos.adapters.mutation.remediation.guidance import remediation_for_gaps
 from ethos.adapters.openspec.archive_readiness import archive_readiness_gaps
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.attestation_set import record_attestations
@@ -480,7 +481,10 @@ def proof_admission_report(
         )
     )
     next_action = ""
-    if gaps:
+    if "contradiction" in gaps:
+        # Another proof of this HEAD cannot settle the ones that disagree.
+        next_action = str(remediation_for_gaps(["contradiction"])[0]["next_action"])
+    elif gaps:
         try:
             next_action = runtime_command(
                 root,

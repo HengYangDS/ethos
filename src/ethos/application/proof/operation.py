@@ -48,6 +48,7 @@ from ethos.application.proof.report import plan_next_action
 from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
 from ethos.application.proof.report import summarize_checks
+from ethos.application.proof.reuse import settled_proof
 from ethos.application.proof.start import ProofStart
 from ethos.application.proof.start import full_proof_start
 from ethos.contracts.operations.prove import ProofRequest
@@ -171,7 +172,8 @@ def run_plan_checks(
     epoch = monotonic()
 
     def graph(
-        nodes: tuple[PlanNode, ...], settled: Mapping[str, ActionRunResult] | None = None
+        nodes: tuple[PlanNode, ...],
+        settled: Mapping[str, ActionRunResult] | None = None,
     ) -> tuple[ActionRunResult, ...]:
         return run_gate_graph(
             runner,
@@ -264,7 +266,9 @@ def _admitted_plan(
         if options.full
         else ProofStart()
     )
-    return start.refusal() or (plan, start)
+    refusal = start.refusal()
+    settled = settled_proof(repo, options, plan) if options.execute and refusal is None else None
+    return refusal or settled or (plan, start)
 
 
 def _with_footprint(

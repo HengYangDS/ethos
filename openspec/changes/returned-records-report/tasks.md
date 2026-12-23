@@ -20,4 +20,4 @@
 
 - [x] 3.1 Record the Change under `Unreleased` in `CHANGELOG.md`. Verify that the changelog check
       passes.
-- [ ] 3.2 Run the architecture tests and the full precheck on the lane. Verify that both pass.
+- [x] 3.2 Run the architecture tests and the full precheck on the lane. Verify that both pass.

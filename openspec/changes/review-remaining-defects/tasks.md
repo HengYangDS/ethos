@@ -25,7 +25,7 @@
 
 ## 3. Review
 
-- [ ] 3.1 One independent review of the whole Change, its findings answered in code or in the
+- [x] 3.1 One independent review of the whole Change, its findings answered in code or in the
       design.
 
 ## Workflow follow-up

@@ -23,6 +23,7 @@ from ethos.adapters.gates.input_key import gate_inputs
 from ethos.adapters.gates.proof_slot import STALE
 from ethos.adapters.gates.proof_slot import admitted_full_proof
 from ethos.adapters.gates.proof_slot import host_load
+from ethos.adapters.gates.proof_slot import landing_guard
 from ethos.adapters.gates.runner import DryRunRunner
 from ethos.adapters.gates.runner import LocalGateRunner
 from ethos.adapters.gates.runner import readiness_tier
@@ -148,6 +149,7 @@ def run_plan_checks(
     def graph(
         nodes: tuple[PlanNode, ...],
         settled: Mapping[str, ActionRunResult] | None = None,
+        on_wait: Callable[[], None] = lambda: None,
     ) -> tuple[ActionRunResult, ...]:
         return run_gate_graph(
             runner,
@@ -162,6 +164,7 @@ def run_plan_checks(
             on_result=(lambda result: report_gate_progress(plan, result.action_id, result))
             if execute
             else None,
+            on_wait=on_wait,
             settled=settled,
             epoch=epoch,
         )
@@ -175,7 +178,12 @@ def run_plan_checks(
         # Admission protects the gates that follow readiness; a plan without any never waits.
         remaining = any(node.id not in tier for node in plan.nodes)
         with admission() if ready and remaining else nullcontext():
-            results = graph(plan.nodes, {result.action_id: result for result in readiness})
+            results = graph(
+                plan.nodes,
+                {result.action_id: result for result in readiness},
+                # The long gates follow; a lane that can no longer land stops there.
+                landing_guard(repo, head=plan_head),
+            )
     checks: list[dict[str, object]] = []
     for run_result in results:
         gate = registry[run_result.action_id]

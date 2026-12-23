@@ -5,6 +5,7 @@ import signal
 import threading
 import time
 from contextlib import contextmanager
+from contextlib import nullcontext
 from datetime import UTC
 from datetime import datetime
 from time import monotonic
@@ -13,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.gates.proof_slot as proof_slot
 import ethos.adapters.gates.runner as gate_runner
 import ethos.application.proof.operation as proof_operation
 from ethos.adapters.gates.runner import ActionRunResult
@@ -23,6 +25,7 @@ from ethos.contracts.plan import PlanNode
 from ethos.contracts.plan import compile_plan
 from ethos.contracts.semantic import Facts
 from ethos.repository.policy.gates import ResolvedGatePolicy
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.registries import repository_registry
@@ -429,5 +432,38 @@ def test_a_run_that_is_no_longer_wanted_ends_its_running_gate(tmp_path: Path) ->
             capacity=1,
             parallel=True,
             on_wait=refuse_once_started,
+        )
+    assert monotonic() - before < 15
+
+
+def test_a_full_proof_stops_when_another_lane_lands(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The gates after admission end once the candidate moves past the lane's head."""
+    repo = init_git_repo(tmp_path / "repo")
+    head = git(repo, "rev-parse", "HEAD")
+    git(repo, "switch", "--quiet", "-c", "candidate/dev")
+    commit_fixture_file(repo, "landed.txt", "landed\n", "chore: land another lane")
+    landed = git(repo, "rev-parse", "HEAD")
+    git(repo, "switch", "--quiet", "-c", "work/lane", head)
+    git(repo, "update-ref", "refs/heads/candidate/dev", head)
+    nodes, registry = _graph({"tests": ()}, execution_mode="subprocess", trust_bearing=True)
+    plan = _proof_plan(repo, nodes)
+
+    class Runner:
+        def run(self, node, _gate, **_context):
+            git(repo, "update-ref", "refs/heads/candidate/dev", landed)
+            run_command(repo, ("sleep", "30"))
+            return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
+
+    monkeypatch.setattr(
+        proof_operation, "resolve_gate_policy", lambda *_a, **_k: SimpleNamespace(registry=registry)
+    )
+    monkeypatch.setattr(proof_operation, "LocalGateRunner", Runner)
+    monkeypatch.setattr(proof_slot, "_POLL_SECONDS", 0.0)
+    before = monotonic()
+    with pytest.raises(ValueError, match=r"^candidate_base_stale$"):
+        proof_operation.run_plan_checks(
+            repo=repo, plan=plan, execute=True, capacity=1, admission=nullcontext
         )
     assert monotonic() - before < 15

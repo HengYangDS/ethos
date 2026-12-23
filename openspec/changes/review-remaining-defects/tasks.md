@@ -17,10 +17,11 @@
 - [x] 2.1 Ask in the gate graph's loop whether the run is still wanted, and end the running gates
       when it is not. Done when a test with a running gate ends within its bound. The case ends a
       30-second child process about a second after it starts; it failed without the callback.
-- [ ] 2.2 Pass the lane's candidate question from the proof slot's admission to the graph. Done
-      when a full proof whose candidate moves reports `candidate_base_stale`, records nothing and
-      leaves the slot free.
-- [ ] 2.3 Record the user-visible fixes under `[Unreleased]` in `CHANGELOG.md`.
+- [x] 2.2 Pass the lane's candidate question from the proof slot's admission to the graph. Done when
+      a full proof whose candidate moves reports `candidate_base_stale`, records nothing and leaves
+      the slot free. The case moves the candidate while a gate runs: it ends in seconds, and ran to
+      its end without the change.
+- [x] 2.3 Record the user-visible fixes under `[Unreleased]` in `CHANGELOG.md`. Three entries.
 
 ## 3. Review
 

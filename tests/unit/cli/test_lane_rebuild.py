@@ -13,6 +13,7 @@ from ethos.application.catalog import select_operation
 from ethos.contracts.operations.catalog import COMMANDS
 from ethos.contracts.operations.catalog import select_argv
 from tests.support.ethos_cli_runner import run_ethos_raw
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.rebuild import F1
 from tests.support.rebuild import H1
@@ -22,6 +23,7 @@ from tests.support.rebuild import RECORD
 from tests.support.rebuild import land_record
 from tests.support.rebuild import peer_history
 from tests.support.rebuild import record
+from tests.support.runtime_scenarios import install_fixture_hook_runtime
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -146,56 +148,61 @@ def test_readiness_without_the_key_flag_reads_no_key_and_refuses(
     assert list(offered.required_gaps) == gaps
 
 
-@pytest.mark.parametrize(
-    ("fields", "owner", "applies"),
-    [
-        (
-            {"rebuild": RECORD, "key_stdin": True, "apply": True, "authorize": True},
-            "rebuild_history",
-            True,
-        ),
-        ({"rebuild": RECORD, "rollback": True}, "undo_rebuild", False),
-        (
-            {"rebuild": RECORD, "rollback": True, "apply": True, "authorize": True},
-            "undo_rebuild",
-            True,
-        ),
-    ],
-)
-def test_the_apply_and_the_rollback_reach_their_owners(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    fields: dict[str, object],
-    owner: str,
-    applies: bool,
+def _rebuildable(tmp_path: Path) -> Path:
+    """A repository with a named profile whose record rebuilds dev."""
+    repo, _base = peer_history(tmp_path, bare=True)
+    start = commit_fixture_file(
+        repo, ".ethos/profile.toml", 'profile_id = "rebuild-fixture"\n', "chore: name it"
+    )
+    old = land_record(repo, record(start, dev='{ gitlab = "old", github = "absent" }', refs=MAIN))
+    git(repo, "branch", "-f", "main", old)
+    git(repo, "push", "-q", "--no-verify", "gitlab", "dev", "main")
+    return repo
+
+
+def test_the_apply_and_the_rollback_run_through_the_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each mode runs through its application entry, which hands its owner the bound request."""
-    calls: list[dict[str, object]] = []
+    """Apply moves the declared refs and rollback restores them, both through their entries."""
+    repo = _rebuildable(tmp_path)
+    install_fixture_hook_runtime(repo)
+    old = git(repo, "rev-parse", "dev")
+    backup = tmp_path / "originals.bundle"
+    git(repo, "bundle", "create", str(backup), "--all")
 
-    def capture(root: Path, **kwargs: object) -> dict[str, object]:
-        calls.append(kwargs | {"root": root})
-        return {
-            "verdict": "pass",
-            "state": "ready",
-            "required_gaps": [],
-            "head": HEAD,
-            "previous_head": "",
-        }
+    applied = _run(
+        repo,
+        monkeypatch,
+        "--rebuild",
+        RECORD,
+        "--key-stdin",
+        "--apply",
+        "--authorize",
+        "--expect-head",
+        old,
+        "--backup",
+        str(backup),
+    )
 
-    monkeypatch.setattr(f"ethos.application.lane.repair.{owner}", capture)
-    result = invoke(COMMAND, tmp_path, fields, stdin=KEY_TEXT)
-
-    assert result.verdict == "pass"
-    assert len(calls) == 1
-    call = calls[0]
-    assert call["root"] == tmp_path
-    assert call["record"] == RECORD
-    assert call["expect_head"] == ""
-    if owner == "rebuild_history":
-        assert call["key"] == KEY_TEXT
-        assert call["authorized"] is True
-        assert call["backup"] is None
-    else:
-        assert call["apply"] is applies
-        assert call["authorized"] is applies
+    new = str(applied["summary"]["head"])
+    assert (applied["verdict"], applied["state"]) == ("pass", "rebuilt"), applied
+    assert new == git(repo, "rev-parse", "dev") != old
+    preview = _run(repo, monkeypatch, "--rebuild", RECORD, "--rollback", "--expect-head", new)
+    assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_undo"), preview
+    undone = _run(
+        repo,
+        monkeypatch,
+        "--rebuild",
+        RECORD,
+        "--rollback",
+        "--apply",
+        "--authorize",
+        "--expect-head",
+        new,
+    )
+    assert (undone["verdict"], undone["state"], undone["summary"]["head"]) == (
+        "pass",
+        "undone",
+        old,
+    ), undone
+    assert git(repo, "rev-parse", "dev") == old

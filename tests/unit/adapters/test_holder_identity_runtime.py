@@ -1,6 +1,7 @@
 """A holder ref names a runtime; an observed caller acts only under the runtime it runs under."""
 
 import os
+import shlex
 from typing import TYPE_CHECKING
 
 from ethos.adapters.holder_identity import AGENT_RUNTIMES
@@ -17,6 +18,8 @@ from tests.support.lifecycle_cases import OBSERVED_STARTED
 from tests.support.lifecycle_cases import observe_session
 
 if TYPE_CHECKING:
+    import pathlib
+
     import pytest
 
 _MARKER = "CLAUDE_CODE_HOST_SESSION_ID"
@@ -89,6 +92,41 @@ def test_a_codex_caller_under_a_claude_ref_is_refused(
     assert declared_identity_gap(own["holder_ref"]) == ""
     assert holder_gaps(own, actor=own["holder_ref"], identity=observed) == ()
     assert holder_gaps(lease, actor=claude_ref, identity=_UNDERIVED) == ()
+
+
+def test_a_codex_caller_with_its_own_ref_on_a_claude_lane_gets_the_handoff(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A foreign holder gets the mismatch and its handoff, not the stored ref's runtime."""
+    observed = HolderIdentity("codex", "", 90, OBSERVED_STARTED)
+    own = "agent:codex:session:local_c1"
+    lease = {**_LEASE, "lane_ref": "work/example"}
+    gap = "lease_holder_mismatch:work/example"
+    assert holder_gaps(lease, actor=own, identity=observed) == (gap,)
+    expected = shlex.join(
+        (
+            "ethos",
+            "lane",
+            "handoff",
+            "transfer",
+            "--generation",
+            "3",
+            "--expires-at",
+            "2026-12-13T00:00:00Z",
+            "--branch",
+            "work/example",
+            "--holder-ref",
+            _OWN,
+            "--target-holder-ref",
+            own,
+            "--root",
+            tmp_path.resolve().as_posix(),
+            "--json",
+        )
+    )
+    assert identity_step(
+        (gap,), root=tmp_path, branch="work/example", lease=lease, actor=own, identity=observed
+    ) == (expected)
 
 
 def test_a_derived_caller_under_another_runtimes_ref_is_told_its_own(

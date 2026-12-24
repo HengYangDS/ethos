@@ -340,7 +340,9 @@ def holder_gaps(
     declared = process_actor() if actor is None else actor
     matched = bool(declared) and declared == lease.get("holder_ref")
     gaps = [] if matched else [f"lease_holder_mismatch:{branch}"]
-    if gap := _another_runtime_gap(str(lease.get("holder_ref") or ""), observed):
+    # Only a caller claiming the Lease's own ref is refused for that ref's runtime: a foreign
+    # holder is refused by the mismatch and its handoff, which it can act on.
+    if matched and (gap := _another_runtime_gap(str(lease.get("holder_ref") or ""), observed)):
         gaps.append(gap)
     binding = lease.get("holder_binding")
     if not observed.derived:

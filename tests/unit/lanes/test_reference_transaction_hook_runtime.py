@@ -171,48 +171,34 @@ def test_rejected_ref_effect_preserves_head_index_and_worktree(
     assert _checkout_state(tmp_path, g) == before
 
 
-def test_checkout_compensation_refuses_non_exact_index_overlay(tmp_path: Path) -> None:
-    """Compensation never guesses how to reconstruct a pre-existing staged overlay."""
+@pytest.mark.parametrize("held", ["overlay", "unreferenced-commit"])
+def test_checkout_compensation_keeps_what_the_caller_holds(tmp_path: Path, held: str) -> None:
+    """Compensation never guesses how to reconstruct a pre-existing staged overlay.
+
+    A commit that only the refused operation created holds the caller's own content too.
+    """
     g, _hooks, _no_binary = _unavailable_runtime_repo(tmp_path)
     g("config", "core.hooksPath", "")
-    assert g("checkout", "work/x").returncode == 0
+    if held == "overlay":
+        assert g("checkout", "work/x").returncode == 0
     (tmp_path / "a").write_text("2", encoding="utf-8")
     assert g("add", "a").returncode == 0
-    assert g("commit", "-m", "work change").returncode == 0
-    target = g("rev-parse", "HEAD").stdout.strip()
-    assert g("checkout", "dev").returncode == 0
-    (tmp_path / "staged-overlay").write_text("owned by caller\n", encoding="utf-8")
-    assert g("add", "staged-overlay").returncode == 0
-    before = {
-        "index_tree": g("write-tree").stdout,
-        "status": g("status", "--porcelain=v1", "-z").stdout,
-    }
+    if held == "overlay":
+        assert g("commit", "-m", "work change").returncode == 0
+        target = g("rev-parse", "HEAD").stdout.strip()
+        assert g("checkout", "dev").returncode == 0
+        (tmp_path / "staged-overlay").write_text("owned by caller\n", encoding="utf-8")
+        assert g("add", "staged-overlay").returncode == 0
+    else:
+        staged = g("write-tree").stdout.strip()
+        target = g("commit-tree", staged, "-p", "HEAD", "-m", "refused").stdout.strip()
 
+    def projection() -> tuple[str, str]:
+        return g("write-tree").stdout, g("status", "--porcelain=v1", "-z").stdout
+
+    before = projection()
     assert not restore_rejected_checkout_projection(tmp_path, target_head=target)
-    assert {
-        "index_tree": g("write-tree").stdout,
-        "status": g("status", "--porcelain=v1", "-z").stdout,
-    } == before
-
-
-def test_checkout_compensation_keeps_a_commit_no_ref_contains(tmp_path: Path) -> None:
-    """A commit that only the refused operation created holds the caller's own content."""
-    g, _hooks, _no_binary = _unavailable_runtime_repo(tmp_path)
-    g("config", "core.hooksPath", "")
-    (tmp_path / "a").write_text("2", encoding="utf-8")
-    assert g("add", "a").returncode == 0
-    staged = g("write-tree").stdout.strip()
-    target = g("commit-tree", staged, "-p", "HEAD", "-m", "refused").stdout.strip()
-    before = {
-        "index_tree": g("write-tree").stdout,
-        "status": g("status", "--porcelain=v1", "-z").stdout,
-    }
-
-    assert not restore_rejected_checkout_projection(tmp_path, target_head=target)
-    assert {
-        "index_tree": g("write-tree").stdout,
-        "status": g("status", "--porcelain=v1", "-z").stdout,
-    } == before
+    assert projection() == before
 
 
 def test_refused_direct_commit_keeps_its_staged_change_and_names_it(tmp_path: Path) -> None:

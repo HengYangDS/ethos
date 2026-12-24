@@ -31,5 +31,5 @@ def file_sha256(path: Path) -> str:
 
 
 def text_sha256(text: str) -> str:
-    """Return the SHA-256 digest of one text's UTF-8 bytes."""
-    return hashlib.sha256(text.encode()).hexdigest()
+    """Return the SHA-256 digest of one text's UTF-8 bytes; an escaped byte counts as itself."""
+    return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()

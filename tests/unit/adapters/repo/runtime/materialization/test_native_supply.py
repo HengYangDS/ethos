@@ -192,6 +192,20 @@ supply.project(Path({str(archive)!r}), Path({str(destination)!r}))
     assert (destination / "LICENSE").read_bytes() == b"Publisher license\n"
 
 
+def _bytes_below(root: Path) -> dict[Path, bytes]:
+    return {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+
+def _cached(owner, root: Path, archive: Path, tmp_path: Path):
+    """Place the locked archive in the declared supply cache; return its supply and directory."""
+    selected = owner.NativeSupply.read(root, "vale")
+    cache = selected.cache(root)
+    assert cache == tmp_path / "supply-cache/vale/3.24.0/Darwin_arm64"
+    cache.mkdir(parents=True)
+    shutil.copyfile(archive, cache / selected.archive)
+    return selected, cache
+
+
 def test_product_materializer_consumes_complete_cached_supply_without_download(
     locked_vale, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -202,11 +216,7 @@ def test_product_materializer_consumes_complete_cached_supply_without_download(
     owner = import_module("ethos.adapters.repo.runtime.materialization.native_supply")
     monkeypatch.setenv("ETHOS_CI_TOOL_CACHE_DIR", str(tmp_path / "supply-cache"))
     monkeypatch.setenv("ETHOS_CI_SUPPLY_MANIFEST", "fixture:offline")
-    selected = owner.NativeSupply.read(root, "vale")
-    cache = selected.cache(root)
-    assert cache == tmp_path / "supply-cache/vale/3.24.0/Darwin_arm64"
-    cache.mkdir(parents=True)
-    shutil.copyfile(archive, cache / selected.archive)
+    selected, cache = _cached(owner, root, archive, tmp_path)
     monkeypatch.setattr(owner.NativeSupply, "verify", lambda _self, _executable: None)
     assert owner.prepared_tool_directories(root) == ()
 
@@ -238,11 +248,7 @@ def test_source_consumer_resolves_locked_payload_without_ambient_tool(
         lambda relative="": tmp_path / "shipped" / relative,
         raising=False,
     )
-    selected = owner.NativeSupply.read(root, "vale")
-    cache = selected.cache(root)
-    assert cache == tmp_path / "supply-cache/vale/3.24.0/Darwin_arm64"
-    cache.mkdir(parents=True)
-    shutil.copyfile(archive, cache / selected.archive)
+    selected, cache = _cached(owner, root, archive, tmp_path)
     payload = selected.project(archive, tmp_path / "prepared")
     for member in payload.iterdir():
         member.replace(cache / member.name)
@@ -300,40 +306,46 @@ def test_installed_consumer_resolves_record_bound_payload_without_source_cache(i
     """The loaded package, not the adopter or an ambient installation, owns execution."""
     shipped, native, body = installed_vale
     owner = import_module("ethos.adapters.repo.runtime.materialization.native_supply")
-    original = {path: path.read_bytes() for path in shipped.rglob("*") if path.is_file()}
+    original = _bytes_below(shipped)
 
     executable = owner.resolve_native_tool("vale")
 
     assert executable == native / "vale"
     assert executable.read_bytes() == body
-    assert {path: path.read_bytes() for path in shipped.rglob("*") if path.is_file()} == original
+    assert _bytes_below(shipped) == original
 
 
 @pytest.mark.parametrize(
-    ("relative", "effect"),
+    ("relative", "effect", "gap"),
     [
-        ("native/vale/vale", "tamper"),
-        ("native/vale/LICENSE", "remove"),
-        (".config/mise/mise.lock", "tamper"),
+        ("native/vale/vale", "tamper", "product_resource_integrity_invalid"),
+        ("native/vale/LICENSE", "remove", "product_resource_integrity_invalid"),
+        (".config/mise/mise.lock", "tamper", "product_resource_integrity_invalid"),
+        ("native/vale/vale", "forbid", "native_tool_runtime_executable_unavailable:vale"),
     ],
 )
 def test_installed_consumer_refuses_changed_supply_without_repair(
-    installed_vale, relative: str, effect: str
+    installed_vale, monkeypatch, relative: str, effect: str, gap: str
 ) -> None:
-    """An installed file outside its original RECORD is not an accepted substitute."""
+    """An installed file outside its original RECORD is not an accepted substitute.
+
+    RECORD integrity does not waive the installed executable's native permission either.
+    """
     shipped, _native, _body = installed_vale
     path = shipped / relative
+    owner = import_module("ethos.adapters.repo.runtime.materialization.native_supply")
     if effect == "tamper":
         path.write_bytes(path.read_bytes() + b"\n# changed\n")
-    else:
+    elif effect == "remove":
         path.unlink()
-    owner = import_module("ethos.adapters.repo.runtime.materialization.native_supply")
-    original = {path: path.read_bytes() for path in shipped.rglob("*") if path.is_file()}
+    else:
+        monkeypatch.setattr(owner.os, "access", lambda _path, _mode: False)
+    original = _bytes_below(shipped)
 
-    with pytest.raises(ValueError, match="product_resource_integrity_invalid"):
+    with pytest.raises(ValueError, match=gap):
         owner.resolve_native_tool("vale")
 
-    assert {path: path.read_bytes() for path in shipped.rglob("*") if path.is_file()} == original
+    assert _bytes_below(shipped) == original
 
 
 def test_native_archive_consumes_the_verified_descriptor(locked_vale, monkeypatch) -> None:
@@ -435,17 +447,6 @@ def test_prepared_native_supply_rejects_drift_without_repair(
     with pytest.raises(ValueError, match=reason):
         owner.resolve_native_tool("vale")
     assert {path: path.read_bytes() for path in cache.iterdir()} == original
-
-
-def test_installed_native_supply_requires_execution_permission(installed_vale, monkeypatch):
-    """RECORD integrity does not waive the installed executable's native permission."""
-    shipped, _native, _body = installed_vale
-    owner = import_module("ethos.adapters.repo.runtime.materialization.native_supply")
-    monkeypatch.setattr(owner.os, "access", lambda _path, _mode: False)
-    original = {path: path.read_bytes() for path in shipped.rglob("*") if path.is_file()}
-    with pytest.raises(ValueError, match="native_tool_runtime_executable_unavailable:vale"):
-        owner.resolve_native_tool("vale")
-    assert {path: path.read_bytes() for path in shipped.rglob("*") if path.is_file()} == original
 
 
 @pytest.mark.parametrize("boundary", ["lock", "download"])

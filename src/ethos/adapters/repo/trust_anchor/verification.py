@@ -175,6 +175,7 @@ def verify_git_object_trust(
         "revision": revision,
         "anchor": "",
         "trust_anchor_sha256": "",
+        "revocation_sha256": "",
         "verifier": f"git {verifier}",
         "verifier_version": run_git(root, "version", check=False).stdout.strip(),
         "required_gaps": [],
@@ -190,6 +191,7 @@ def verify_git_object_trust(
         report.update(
             anchor=str(inputs.anchor),
             trust_anchor_sha256=hashlib.sha256(inputs.anchor_bytes).hexdigest(),
+            revocation_sha256=hashlib.sha256(inputs.revocation_bytes).hexdigest(),
         )
         with tempfile.TemporaryDirectory(prefix="ethos-trust-") as directory:
             arguments = inputs.arguments(Path(directory))

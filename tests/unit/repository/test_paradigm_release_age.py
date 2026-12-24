@@ -380,18 +380,6 @@ def test_a_tracked_policy_gone_from_the_tree_is_named_unread(tmp_path: Path) -> 
     ]
 
 
-def test_a_repository_that_declares_zero_hours_owes_no_line(tmp_path: Path) -> None:
-    """A repository that chose no age is not asked for lines that say so."""
-    files = {
-        _MISE: '[settings]\nminimum_release_age = "0h"\n',
-        "pyproject.toml": '[project]\nname = "sample"\n',
-        "uv.lock": "",
-        "package-lock.json": "{}\n",
-        _RENOVATE: "{}\n",
-    }
-    assert _gaps(tmp_path, files) == []
-
-
 def test_a_carrier_present_but_untracked_is_named_and_never_read(tmp_path: Path) -> None:
     """A file the tree holds and the index does not is not absent: nothing reads its text."""
     for carrier in (_MISE, _UV):
@@ -465,6 +453,8 @@ def test_a_repository_that_declares_no_age_owes_no_line(tmp_path: Path, declared
         _MISE: f'[settings]\nminimum_release_age = "{declared}"\n',
         "pyproject.toml": "",
         "uv.lock": "",
+        "package-lock.json": "{}\n",
+        _RENOVATE: "{}\n",
     }
     assert _gaps(tmp_path, files) == []
 

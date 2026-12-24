@@ -16,6 +16,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
+- `ethos lane repair-signature --rebuild <record> --apply` rewrites the history that a landed record
+  declares: it keeps the originals in an owner-only side repository, signs each rewritten commit and
+  tag once, maps every quoted ID and digest, verifies the result without the key and moves all
+  declared refs in one transaction. An interrupted run continues. With `--rollback` it moves them
+  back while every ref and peer still stands where the apply left it.
+- `ethos publish --rebuild <record>` reports what each peer lacks of a rebuilt history and, with
+  `--apply`, sends its tags, the oldest first, and then its accepted and release branches. A stopped
+  run continues. A moved tag publishes on its original's qualification. A peer that holds anything
+  else refuses with `rebuild_peer_not_empty`, and no push replaces an original of a rebuild. Records
+  from before a rebuild stay readable after Git collected the originals.
 - A holder ref or actor that names any runtime other than the one observed in the process lineage
   is refused with `lease_holder_ref_names_another_runtime:<ref>`; a Codex session writes under its
   own `agent:codex:session:<id>` ref. The observed runtimes are one declared table, so a new
@@ -41,6 +51,16 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- Rebuild readiness plans the whole rewrite, up to the names that need a signature. It refuses an
+  expired record, an item in a file with zero bytes, an item that the plan would leave, a declared
+  trailer above a message's last block, a file whose value types would change, a token that names
+  two originals of which one is rewritten, two quotes that close one cycle, and a kept ref whose
+  text quotes a rewritten object. It also refuses what a rewrite never touches: a declared item or
+  a private address in a header or a whole path, an original's ID in a path, a tag's name or a
+  gitlink, a merge that embeds a signed tag, and an object that Git no longer writes. It names
+  each quoted ID of decimal digits alone with a commit or tag that holds it; such a token is mapped
+  in messages and prose and stays in any other file. An unclassified result in a tag message refuses
+  by the scan's gap alone; `rebuild_tag_message_untransformable` is gone.
 - **Breaking:** `ethos hook retire-supply` plans and releases only the consumer records whose
   repository path is absent. The options `--release-absent` and `--grace-days` are gone; call it
   without them, as the one mode left takes neither.
@@ -71,6 +91,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Removed
 
+- **Breaking:** `ethos lane repair-signature` re-signs an unsigned accepted commit only when
+  `--corrections` names it, as `{"<commit>": {"resign": true}}`, with a backup and a reason. The
+  option `--replacement` is gone. A recorded repair still continues without its request.
 - **Breaking:** four migrations of local state that every governed repository has passed. An install
   no longer removes `ethos-runtime-python` or reports `legacy_runtime_locator`; it no longer
   migrates the first Lease table, which now reads as `incompatible` and needs the authorized reset;
@@ -80,6 +103,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- The scan for a private peer's identity finds an item on a line with a letter that grows in lower
+  case, such as `İ`. The redaction, the push check and the rebuild share it.
 - The history rebuild's transform removes a declared trailer or closing paragraph with its line
   break, and with the blank lines above it when a blank line or the message's end follows. Before,
   every such message ended in blank lines. A kept trailer directly below a removed one keeps its

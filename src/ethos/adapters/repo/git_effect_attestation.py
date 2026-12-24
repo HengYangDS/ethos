@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
+from ethos.adapters.repo.commit.rebuild.side_store import attached_originals
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git_effect_observation import resolve_git_effect_repository
 from ethos.adapters.repo.git_object import resolve_revisions
@@ -128,6 +129,33 @@ def issue(
     )
 
 
+def _effect_repository(
+    root: Path,
+    effect: GitEffect,
+    before: dict[str, object],
+    plan: TransitionPlan,
+    *,
+    environment: Mapping[str, str] | None,
+    recorded: bool,
+) -> str:
+    """Resolve an effect's repository, reading a recorded effect among the originals it may need.
+
+    An effect recorded before a rebuild names commits that this repository may have collected, so a
+    recorded effect reads with every rebuild's originals attached from its first attempt.
+    """
+    attached = attached_originals(root) if recorded and environment is None else None
+    return resolve_git_effect_repository(
+        root,
+        effect,
+        before,
+        environment=environment if attached is None else attached,
+        allow_absent_prestate=plan.policy.get("repository_prestate") == "absent",
+        plan=plan,
+        current_scope=not recorded,
+        historical_identity=recorded,
+    )
+
+
 def validate_git_effect_attestation(
     root: Path,
     effect: GitEffect,
@@ -185,15 +213,8 @@ def validate_git_effect_attestation(
     repository = (
         str(plan.facts.get("repository") or "")
         if state == "recovered" and "repository_identity_transitions" not in plan.policy
-        else resolve_git_effect_repository(
-            root,
-            effect,
-            before,
-            environment=environment,
-            allow_absent_prestate=plan.policy.get("repository_prestate") == "absent",
-            plan=plan,
-            current_scope=current_postconditions,
-            historical_identity=not current_postconditions,
+        else _effect_repository(
+            root, effect, before, plan, environment=environment, recorded=not current_postconditions
         )
     )
     evidence = (

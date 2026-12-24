@@ -1,7 +1,6 @@
 """Exact supporting-template relocation repairs its own OpenSpec admission gap."""
 
 import shutil
-from difflib import unified_diff
 from pathlib import Path
 
 import pytest
@@ -15,6 +14,7 @@ from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import prepared_work_lane
+from tests.support.patch_admission import unified_patch
 
 SOURCE = "openspec/specs/template.md"
 TARGET = "openspec/schemas/local-spec-driven/templates/canonical-spec.md"
@@ -39,21 +39,6 @@ def _root_repair_repository(tmp_path: Path) -> Path:
     return root
 
 
-def _patch(postimages: dict[str, tuple[str, str]]) -> str:
-    return "".join(
-        f"diff --git a/{path} b/{path}\n"
-        + "".join(
-            unified_diff(
-                before.splitlines(keepends=True),
-                after.splitlines(keepends=True),
-                fromfile=f"a/{path}" if before else "/dev/null",
-                tofile=f"b/{path}" if after else "/dev/null",
-            )
-        )
-        for path, (before, after) in postimages.items()
-    )
-
-
 def _relocation(root: Path, *, target: str = TARGET) -> dict[str, tuple[str, str]]:
     guide = (root / GUIDE).read_text()
     return {
@@ -66,7 +51,7 @@ def _relocation(root: Path, *, target: str = TARGET) -> dict[str, tuple[str, str
 def _prewrite(
     root: Path, postimages: dict[str, tuple[str, str]], patch_file: Path, patch: str = ""
 ):
-    patch_file.write_text(patch or _patch(postimages), encoding="utf-8")
+    patch_file.write_text(patch or unified_patch(postimages), encoding="utf-8")
     result = run_ethos_raw(
         "lane",
         "prewrite",
@@ -110,7 +95,7 @@ def test_a_supporting_template_moved_by_a_rename_is_the_same_repair(tmp_path: Pa
     postimages = _relocation(root)
     patch = (
         f"diff --git a/{SOURCE} b/{TARGET}\nsimilarity index 100%\n"
-        f"rename from {SOURCE}\nrename to {TARGET}\n" + _patch({GUIDE: postimages[GUIDE]})
+        f"rename from {SOURCE}\nrename to {TARGET}\n" + unified_patch({GUIDE: postimages[GUIDE]})
     )
     report = _prewrite(root, postimages, tmp_path / "moved.patch", patch)
 
@@ -163,7 +148,7 @@ def test_exact_patch_report_binds_native_root_gap_reduction(tmp_path: Path):
         root=root,
         requested_paths=tuple(postimages),
         baseline_head=git(root, "rev-parse", "HEAD"),
-        patch=_patch(postimages),
+        patch=unified_patch(postimages),
     )
     assert report["verdict"] == "pass", report
     repair = report["openspec_root_repair"]
@@ -245,7 +230,7 @@ def test_supporting_move_rejects_unrelated_permission_changes(tmp_path: Path):
     postimages = _relocation(root)
     patch_file = tmp_path / "mode-change.patch"
     patch_file.write_text(
-        _patch(postimages).replace(
+        unified_patch(postimages).replace(
             f"diff --git a/{GUIDE} b/{GUIDE}\n",
             f"diff --git a/{GUIDE} b/{GUIDE}\nold mode 100644\nnew mode 100755\n",
         )

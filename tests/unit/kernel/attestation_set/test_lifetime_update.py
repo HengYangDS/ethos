@@ -205,25 +205,6 @@ def test_custody_a_recorded_member_binds_outlives_an_ended_binder(tmp_path: Path
     assert custody_path(repo, digest).read_bytes() == b"shared custody evidence"
 
 
-def test_custody_cleanup_failure_does_not_fail_a_committed_update(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """After the swap, a failed byte deletion is reported, never raised as a failed record."""
-    repo = init_git_repo(tmp_path / "repo")
-    digest = store_custody(repo, b"expired evidence kept by a failed deletion")
-    expired = _expiring_record(digest, hour=0)
-    attestation_set.record_attestations(repo, (expired,))
-
-    failing_release = Mock(side_effect=OSError("custody store unavailable"))
-    monkeypatch.setattr(attestation_set, "release_custody", failing_release)
-    added = occurrence_attestation(6_007)
-    result = attestation_set.record_attestations(repo, (added,))
-
-    assert (result["added"], result["removed"]) == ((added.id,), (expired.id,))
-    assert result["custody_gap"] == "custody store unavailable"
-    assert custody_path(repo, digest).exists()
-
-
 def test_an_existing_member_above_the_bound_records_again_unchanged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

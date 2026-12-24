@@ -203,18 +203,20 @@ effect.run(SimpleNamespace(log=lambda _: None))
     assert not (root / "smoke.json").exists()
 
 
+def _bind_effect(monkeypatch, root, work):
+    """Run the acceptance effect over one scratch root whose head and artifact are current."""
+    monkeypatch.setattr(effect, "ROOT", root)
+    monkeypatch.setattr(effect, "WORK", work)
+    monkeypatch.setattr(effect, "current_tracked_head", lambda _: "a" * 40)
+    monkeypatch.setattr(effect, "require_artifact_current", lambda *_args, **_kwargs: None)
+
+
 @pytest.mark.parametrize("failed_write", [1, 2])
 def test_terminal_refresh_preserves_complete_failure(monkeypatch, tmp_path, failed_write):
     work, output = tmp_path / "work", tmp_path / "smoke.json"
     terminal, events, writes = output.with_suffix(".terminal.json"), [], []
     write, cleanup, cancel = (Path.write_text, effect.remove_generated_tree, CommandScope.cancel)
-    for name, value in {
-        "ROOT": tmp_path,
-        "WORK": work,
-        "current_tracked_head": lambda _: "a" * 40,
-        "require_artifact_current": lambda *_args, **_kwargs: None,
-    }.items():
-        monkeypatch.setattr(effect, name, value)
+    _bind_effect(monkeypatch, tmp_path, work)
 
     def fail(*_args, **_kwargs):
         (work / "partial-supply").mkdir()
@@ -292,13 +294,7 @@ def test_failed_stage_observation_cannot_skip_owned_cleanup(monkeypatch, tmp_pat
     work, output = tmp_path / "work", tmp_path / "smoke.json"
     events = output.with_suffix(".events.jsonl")
     original, refusing = Path.open, []
-    for name, value in {
-        "ROOT": tmp_path,
-        "WORK": work,
-        "current_tracked_head": lambda _: "a" * 40,
-        "require_artifact_current": lambda *_args, **_kwargs: None,
-    }.items():
-        monkeypatch.setattr(effect, name, value)
+    _bind_effect(monkeypatch, tmp_path, work)
 
     def fail(*_args, **_kwargs):
         (work / "partial-supply").mkdir()
@@ -357,13 +353,7 @@ def test_predecessor_preflight_preserves_existing_work_and_evidence(
     for path in retained[1:]:
         path.write_bytes(b"previous attempt")
     before = {path: path.read_bytes() for path in retained}
-    for name, value in {
-        "ROOT": tmp_path,
-        "WORK": work,
-        "current_tracked_head": lambda _: "a" * 40,
-        "require_artifact_current": lambda *_args, **_kwargs: None,
-    }.items():
-        monkeypatch.setattr(effect, name, value)
+    _bind_effect(monkeypatch, tmp_path, work)
     artifact = cast("PackageArtifact", SimpleNamespace(build=build, sha256="b" * 64))
     with pytest.raises(ValueError, match=expected):
         effect.run(SessionDouble(), artifact=artifact, evidence=output, predecessor=previous)

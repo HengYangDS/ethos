@@ -61,6 +61,24 @@ def repair_fixture_history(
     return head
 
 
+def resign(
+    repo: Path, old: str, *, apply: bool = False, authorized: bool = False
+) -> dict[str, object]:
+    """Ask for the repair that re-signs `old`, with one verified bundle of its history."""
+    backup = repo.parent / "resign.bundle"
+    if not backup.exists():
+        git(repo, "bundle", "create", str(backup), "refs/heads/dev")
+    return repair.repair_signature(
+        root=repo,
+        expect_head=old,
+        corrections={old: {"resign": True}},
+        reason="Sign the accepted head",
+        backup=backup,
+        apply=apply,
+        authorized=authorized,
+    )
+
+
 def signature_repository(
     tmp_path: Path, *, coupled: bool = False, legacy_mirror: bool = False
 ) -> tuple[Path, str, Path]:
@@ -92,7 +110,7 @@ def interrupted_signature(repo, old, monkeypatch):
 
     with monkeypatch.context() as scope:
         scope.setattr(repair, "execute_git_effect", interrupt)
-        observed = repair.repair_signature(root=repo, expect_head=old, apply=True, authorized=True)
+        observed = resign(repo, old, apply=True, authorized=True)
     assert observed["verdict"] != "pass"
     _, records = read_attestation_set(repo)
     return records

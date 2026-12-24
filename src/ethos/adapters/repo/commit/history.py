@@ -4,6 +4,8 @@ import hashlib
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
+from typing import Literal
 from typing import TypedDict
 
 from ethos.adapters.repo.commit.creation import configured_signer_fingerprint
@@ -11,12 +13,18 @@ from ethos.adapters.repo.commit.creation import create_signed_payload
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import read_objects
+from ethos.adapters.repo.git_object import tag_message
 from ethos.adapters.repo.git_object import unsigned_commit_payload
 from ethos.adapters.repo.trust_anchor.verification import verify_commit_trust
 from ethos.adapters.repo.trust_anchor.verification import verify_git_object_trust
 from ethos.contracts.outcome import instance
 from ethos.contracts.outcome import require
 from ethos.repository.paradigm.parameters import seconds
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from ethos.adapters.repo.git_object import ObjectType
 
 
 class PreparedHistoryRepair(TypedDict):
@@ -206,7 +214,7 @@ def prepare_history_repair(
     affected = history_repair_scope(root, old, corrections=corrections)
     mapping: dict[str, str] = {}
     payloads = read_objects(root, affected, kind="commit")
-    existing = _existing_signed_payloads(root) if recover else {}
+    existing = signed_payloads(root) if recover else {}
     for oid, raw in zip(affected, payloads, strict=True):
         payload = unsigned_commit_payload(raw)
         replacement = replacement_payload(
@@ -215,21 +223,33 @@ def prepare_history_repair(
             parents=tuple(mapping.get(parent, parent) for parent in _parents(payload)),
             correction=_correction(corrections[oid]) if oid in corrections else None,
         )
-        matches = [
-            revision
-            for revision in existing.get(replacement, ())
-            if verify_commit_trust(root, revision)["verdict"] == "pass"
-        ]
-        require(len(matches) <= 1, "history_repair_recovery_ambiguous")
-        mapping[oid] = matches[0] if matches else create_signed_payload(root, replacement)
+        mapping[oid] = signed_once(root, replacement, existing)
     replacement = mapping[old]
     observed = validate_history_repair(root, old, replacement, corrections=corrections)
     require(observed == mapping, "history_repair_mapping_mismatch")
     return {"replacement": replacement, "mapping": mapping}
 
 
-def _existing_signed_payloads(root: Path) -> dict[bytes, list[str]]:
-    """Recover immutable signed objects, including those created before a lost ACK."""
+def signed_once(
+    root: Path,
+    payload: bytes,
+    existing: Mapping[bytes, Sequence[str]],
+    *,
+    kind: Literal["commit", "tag"] = "commit",
+) -> str:
+    """Return the trusted object already signed over these bytes, or sign them now."""
+    trusted = "annotated-tag" if kind == "tag" else "commit"
+    matches = [
+        oid
+        for oid in existing.get(payload, ())
+        if verify_git_object_trust(root, oid, trusted)["verdict"] == "pass"
+    ]
+    require(len(matches) <= 1, "history_repair_recovery_ambiguous")
+    return matches[0] if matches else create_signed_payload(root, payload, kind=kind)
+
+
+def signed_payloads(root: Path) -> dict[bytes, list[str]]:
+    """Find every signed commit and tag by its unsigned bytes, those of a lost ACK included."""
     inventory = run_git(
         root,
         "cat-file",
@@ -238,12 +258,20 @@ def _existing_signed_payloads(root: Path) -> dict[bytes, list[str]]:
         "--batch-check=%(objectname) %(objecttype)",
         timeout=seconds("git_history"),
     )
-    commits = tuple(
-        line.split()[0] for line in inventory.stdout.splitlines() if line.endswith(" commit")
-    )
+    kinds: dict[str, ObjectType] = {
+        oid: kind
+        for oid, kind in (line.split() for line in inventory.stdout.splitlines())
+        if kind in {"commit", "tag"}
+    }
     existing: dict[bytes, list[str]] = {}
-    for oid, raw in zip(commits, read_objects(root, commits, kind="commit"), strict=True):
-        payload = unsigned_commit_payload(raw)
+    raws = read_objects(root, tuple(kinds), kind=tuple(kinds.values()))
+    for (oid, kind), raw in zip(kinds.items(), raws, strict=True):
+        header = raw.partition(b"\n\n")[0]
+        payload = (
+            unsigned_commit_payload(raw)
+            if kind == "commit"
+            else b"%b\n\n%b" % (header, tag_message(raw))
+        )
         if payload and payload != raw:
             existing.setdefault(payload, []).append(oid)
     return existing
@@ -330,7 +358,10 @@ def history_repair_coordinates(
     require(
         any(line.split(" ", 1)[0] == old for line in heads), "history_repair_backup_missing_head"
     )
-    _verify_backup_recovery(root, old, backup)
+    with tempfile.TemporaryDirectory(
+        prefix="ethos-history-restore-", dir=git_common_dir(root)
+    ) as temporary:
+        restore_backup(root, backup, Path(temporary), (old,))
     require(
         hashlib.sha256(backup.read_bytes()).hexdigest() == digest, "history_repair_backup_changed"
     )
@@ -343,17 +374,16 @@ def history_repair_coordinates(
     }
 
 
-def _verify_backup_recovery(root: Path, old: str, backup: Path) -> None:
-    """Restore and validate the complete object closure without repository alternates."""
+def restore_backup(root: Path, backup: Path, target: Path, revisions: tuple[str, ...]) -> None:
+    """Restore a bundle into a bare repository and check each revision's whole closure there.
+
+    The target has no alternates, so an object that only the source repository holds is missing.
+    """
     object_format = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
-    with tempfile.TemporaryDirectory(
-        prefix="ethos-history-restore-", dir=git_common_dir(root)
-    ) as temporary:
-        recovery = Path(temporary)
-        for command in (
-            ("init", "--bare", "--template=", f"--object-format={object_format}"),
-            ("bundle", "unbundle", str(backup)),
-            ("fsck", "--full", "--no-dangling", old),
-        ):
-            restored = run_git(recovery, *command, check=False, timeout=seconds("git_history"))
-            require(restored.returncode == 0, "history_repair_backup_not_recoverable")
+    for command in (
+        ("init", "--bare", "--template=", f"--object-format={object_format}"),
+        ("bundle", "unbundle", str(backup)),
+        ("fsck", "--full", "--no-dangling", *revisions),
+    ):
+        restored = run_git(target, *command, check=False, timeout=seconds("git_history"))
+        require(restored.returncode == 0, "history_repair_backup_not_recoverable")

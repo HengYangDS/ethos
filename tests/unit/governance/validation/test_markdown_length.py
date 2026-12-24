@@ -1,6 +1,7 @@
 """Current Markdown length observes source ownership instead of file suffix alone."""
 
 import json
+from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 import pytest
@@ -32,6 +33,7 @@ from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_file
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
     from pathlib import Path
 
 _CEILING = load_repository_paradigm().parameter_defaults("size")["document_nonblank_lines"]
@@ -272,6 +274,14 @@ def test_public_docs_gate_enforces_current_boundary(tmp_path: Path, nonblank_lin
     )
 
 
+@contextmanager
+def _unchanged(original: Path) -> Generator[None]:
+    """Fail when the block rewrites the original or changes its mode."""
+    before = original.read_bytes(), original.stat().st_mode
+    yield
+    assert (original.read_bytes(), original.stat().st_mode) == before
+
+
 def _retained_original(tmp_path: Path, role: str = "evidence") -> tuple[Path, Path]:
     root = init_git_repo(tmp_path / "repo")
     original = root / "docs/observation.md"
@@ -310,14 +320,13 @@ def _retained_original(tmp_path: Path, role: str = "evidence") -> tuple[Path, Pa
 @pytest.mark.parametrize("role", ["evidence", "history"])
 def test_retained_origin_projects_observation_without_rewriting_original(tmp_path, role):
     root, original = _retained_original(tmp_path, role)
-    before = original.read_bytes(), original.stat().st_mode
-    report = docs_registry_report(root)
-    schema = json.loads(
-        canonical_resource("system/schemas/kernel/docs-registry.schema.json").read_text()
-    )
-    Draft202012Validator(schema).validate(report)
-    assert report["verdict"] == "pass", report["required_gaps"]
-    assert (original.read_bytes(), original.stat().st_mode) == before
+    with _unchanged(original):
+        report = docs_registry_report(root)
+        schema = json.loads(
+            canonical_resource("system/schemas/kernel/docs-registry.schema.json").read_text()
+        )
+        Draft202012Validator(schema).validate(report)
+        assert report["verdict"] == "pass", report["required_gaps"]
     entry = next(x for x in report["registry"] if x["path"] == "docs/observation.md")
     assert (entry["role"], entry["state"]) == (role, "archived")
 
@@ -329,13 +338,12 @@ def test_retained_origin_refuses_changed_native_member(tmp_path, change):
         original.write_text(original.read_text() + "Changed.\n")
     else:
         original.chmod(0o755)
-    before = original.read_bytes(), original.stat().st_mode
-    report = docs_registry_report(root)
-    assert report["verdict"] == "block"
-    assert report["required_gaps"] == [
-        "docs_metadata_invalid:docs/_meta/taxonomy.toml:retained_origin"
-    ]
-    assert (original.read_bytes(), original.stat().st_mode) == before
+    with _unchanged(original):
+        report = docs_registry_report(root)
+        assert report["verdict"] == "block"
+        assert report["required_gaps"] == [
+            "docs_metadata_invalid:docs/_meta/taxonomy.toml:retained_origin"
+        ]
 
 
 def test_retained_origin_cannot_relabel_current_reference_as_observation(tmp_path):
@@ -377,33 +385,30 @@ def test_retained_origin_requires_a_live_independent_reader(tmp_path, owner):
 def test_retained_origin_is_one_native_authored_input_boundary(tmp_path):
     """Prose and the native formatter share one authored set without the original."""
     root, original = _retained_original(tmp_path)
-    before = original.read_bytes(), original.stat().st_mode
-    git(root, "add", "docs")
+    with _unchanged(original):
+        git(root, "add", "docs")
 
-    current = quality_tools.prose_report(root)["native"][0]["command"]
-    formatted = {item.path for item in source_formatting.prepare_source_format(root)}
+        current = quality_tools.prose_report(root)["native"][0]["command"]
+        formatted = {item.path for item in source_formatting.prepare_source_format(root)}
 
-    assert "docs/observation.md" not in current
-    assert "docs/owner.md" in current
-    assert "docs/observation.md" not in formatted
-    assert "docs/owner.md" in formatted
-    with pytest.raises(ValueError, match=r"source_format_other_owner:docs/observation\.md"):
-        source_formatting.prepare_source_format(root, paths=("docs/observation.md",))
-    assert (original.read_bytes(), original.stat().st_mode) == before
+        assert "docs/observation.md" not in current
+        assert "docs/owner.md" in current
+        assert "docs/observation.md" not in formatted
+        assert "docs/owner.md" in formatted
+        with pytest.raises(ValueError, match=r"source_format_other_owner:docs/observation\.md"):
+            source_formatting.prepare_source_format(root, paths=("docs/observation.md",))
 
 
 def test_retained_origin_cannot_be_projected_by_an_unobserved_repository_reader(tmp_path):
 
     root, original = _retained_original(tmp_path)
-    before = original.read_bytes(), original.stat().st_mode
+    with _unchanged(original):
+        report = docs_health_report(root)
 
-    report = docs_health_report(root)
-
-    assert report["verdict"] == "block"
-    assert report["required_gaps"] == [
-        "docs_metadata_invalid:docs/_meta/taxonomy.toml:retained_origin_unobserved"
-    ]
-    assert (original.read_bytes(), original.stat().st_mode) == before
+        assert report["verdict"] == "block"
+        assert report["required_gaps"] == [
+            "docs_metadata_invalid:docs/_meta/taxonomy.toml:retained_origin_unobserved"
+        ]
 
 
 def test_document_origins_preserve_an_immutable_snapshot(tmp_path):
@@ -452,21 +457,20 @@ def test_retained_bytes_and_mode_belong_to_one_native_snapshot(tmp_path, monkeyp
 def test_native_retained_observation_reaches_existing_semantic_consumers(tmp_path):
 
     root, original = _retained_original(tmp_path)
-    before = original.read_bytes(), original.stat().st_mode
-    origins = observed_document_origins(root)
+    with _unchanged(original):
+        origins = observed_document_origins(root)
 
-    report = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
-    assert report["docs"]["verdict"] == "pass", report
-    assert report["docs"]["required_gaps"] == []
-    for consumer in (design_integrity_report, repository_semantic_closure):
-        result = consumer(root, retained_origins=origins)
-        assert not any("retained_origin" in gap for gap in result["required_gaps"]), result
-    reports, verdict, diagnostics = provider_reports(
-        "docs-registry", ("provider.docs-registry", "provider.schemas"), root
-    )
-    assert verdict == "pass", diagnostics
-    assert all(entry["report"]["verdict"] == "pass" for entry in reports)
-    assert (original.read_bytes(), original.stat().st_mode) == before
+        report = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
+        assert report["docs"]["verdict"] == "pass", report
+        assert report["docs"]["required_gaps"] == []
+        for consumer in (design_integrity_report, repository_semantic_closure):
+            result = consumer(root, retained_origins=origins)
+            assert not any("retained_origin" in gap for gap in result["required_gaps"]), result
+        reports, verdict, diagnostics = provider_reports(
+            "docs-registry", ("provider.docs-registry", "provider.schemas"), root
+        )
+        assert verdict == "pass", diagnostics
+        assert all(entry["report"]["verdict"] == "pass" for entry in reports)
 
 
 def test_authored_selection_does_not_exempt_metadata_state(tmp_path):
@@ -504,19 +508,18 @@ def test_retained_original_is_excluded_by_actual_native_quality_consumers(tmp_pa
         )
     )
     commit_fixture(root, "bind current retained observation owner")
-    before = original.read_bytes(), original.stat().st_mode
-    for consumer in (
-        quality_tools.markdown_lint_report,
-        quality_tools.prose_report,
-        quality_tools.markdown_links_report,
-    ):
-        report = consumer(root)
-        assert report["verdict"] == "pass", report
-        selections = [
-            json.dumps(item.get("command", item.get("files", []))) for item in report["native"]
-        ]
-        assert all("docs/observation.md" not in selection for selection in selections), report
-    assert (original.read_bytes(), original.stat().st_mode) == before
+    with _unchanged(original):
+        for consumer in (
+            quality_tools.markdown_lint_report,
+            quality_tools.prose_report,
+            quality_tools.markdown_links_report,
+        ):
+            report = consumer(root)
+            assert report["verdict"] == "pass", report
+            selections = [
+                json.dumps(item.get("command", item.get("files", []))) for item in report["native"]
+            ]
+            assert all("docs/observation.md" not in selection for selection in selections), report
 
 
 @pytest.mark.parametrize(
@@ -531,37 +534,35 @@ def test_retained_original_is_excluded_by_actual_native_quality_consumers(tmp_pa
 def test_retained_original_native_git_failure_remains_unknown(tmp_path, monkeypatch, consumer):
     """An unavailable native reader is not a false configuration-invalid result."""
     root, original = _retained_original(tmp_path)
-    before = original.read_bytes(), original.stat().st_mode
-    failure = GitExecutionError(
-        "git_spawn_failed",
-        reason="permission_denied",
-        command=("git", "cat-file", "--batch"),
-        cwd=str(root),
-    )
+    with _unchanged(original):
+        failure = GitExecutionError(
+            "git_spawn_failed",
+            reason="permission_denied",
+            command=("git", "cat-file", "--batch"),
+            cwd=str(root),
+        )
 
-    def refuse(*_args, **_kwargs):
-        raise failure
+        def refuse(*_args, **_kwargs):
+            raise failure
 
-    monkeypatch.setattr(original_observation, "read_objects", refuse)
-    report = consumer(root)
+        monkeypatch.setattr(original_observation, "read_objects", refuse)
+        report = consumer(root)
 
-    assert report["verdict"] == "unknown"
-    assert report["state"] == "inventory_unavailable"
-    assert report["errors"] == [failure.evidence()]
-    assert (original.read_bytes(), original.stat().st_mode) == before
+        assert report["verdict"] == "unknown"
+        assert report["state"] == "inventory_unavailable"
+        assert report["errors"] == [failure.evidence()]
 
 
 def test_invalid_retained_origin_is_data_at_existing_audit_composition(tmp_path):
     """Native refusal must reach the existing docs result rather than escape as an exception."""
     root, original = _retained_original(tmp_path)
     original.write_text(original.read_text() + "Changed.\n")
-    before = original.read_bytes(), original.stat().st_mode
-    report = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
-    assert report["docs"]["verdict"] == "block"
-    assert report["docs"]["required_gaps"] == [
-        "docs_metadata_invalid:docs/_meta/taxonomy.toml:retained_origin"
-    ]
-    assert (original.read_bytes(), original.stat().st_mode) == before
+    with _unchanged(original):
+        report = audit_for_root(root, openspec={"verdict": "pass", "required_gaps": []})
+        assert report["docs"]["verdict"] == "block"
+        assert report["docs"]["required_gaps"] == [
+            "docs_metadata_invalid:docs/_meta/taxonomy.toml:retained_origin"
+        ]
 
 
 @pytest.mark.parametrize(("role", "state"), [("evidence", "canonical"), ("history", "active")])
@@ -581,11 +582,10 @@ def test_retained_observations_preserve_existing_native_state(tmp_path, role, st
             old, f'origin = "{revision}:docs/observation.md"'
         )
     )
-    before = original.read_bytes(), original.stat().st_mode
-    report = docs_registry_report(root)
-    assert report["verdict"] == "pass", report["required_gaps"]
-    assert "docs/observation.md" not in quality_tools.prose_report(root)["native"][0]["command"]
-    assert (original.read_bytes(), original.stat().st_mode) == before
+    with _unchanged(original):
+        report = docs_registry_report(root)
+        assert report["verdict"] == "pass", report["required_gaps"]
+        assert "docs/observation.md" not in quality_tools.prose_report(root)["native"][0]["command"]
 
 
 @pytest.mark.parametrize("current_children", [False, True])
@@ -608,10 +608,11 @@ def test_verified_historical_readme_remains_an_observation(tmp_path, current_chi
                 "Purpose: explain the current reference.\n"
             )
     commit_fixture(root, "record current navigation inputs")
-    before = historical.read_bytes(), historical.stat().st_mode
-    report = docs_registry_report(root)
-    expected = ["docs_readme_missing:docs/closed/README.md"] if current_children else []
-    assert report["required_gaps"] == expected
-    assert report["verdict"] == ("block" if expected else "pass")
-    assert "docs/closed/README.md" not in quality_tools.prose_report(root)["native"][0]["command"]
-    assert (historical.read_bytes(), historical.stat().st_mode) == before
+    with _unchanged(historical):
+        report = docs_registry_report(root)
+        expected = ["docs_readme_missing:docs/closed/README.md"] if current_children else []
+        assert report["required_gaps"] == expected
+        assert report["verdict"] == ("block" if expected else "pass")
+        assert (
+            "docs/closed/README.md" not in quality_tools.prose_report(root)["native"][0]["command"]
+        )

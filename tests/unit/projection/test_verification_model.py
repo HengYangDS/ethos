@@ -239,6 +239,12 @@ def test_product_common_verification_binds_source_supply_and_trust_partitions(tm
     assert review["resource_group"] == protected["resource_group"] == "macos-verification"
     assert "CI_COMMIT_REF_PROTECTED" in str(protected["rules"])
     assert "merge_request_event" in str(review["rules"])
+    # A person can start the accepted and release branches: none of their rules asks for a source.
+    rules = [rule["if"] for rule in (*gitlab["workflow"]["rules"], *protected["rules"])]
+    online = [rule for rule in rules if "OFFLINE" not in rule and '"dev"' in rule]
+    assert len(online) == 2
+    assert all('"main"' in rule and "CI_PIPELINE_SOURCE" not in rule for rule in online)
+    assert "if" not in github_jobs["verify"]
     assert not any(key.startswith("offline:") for key in gitlab)
     macos_steps = [
         step

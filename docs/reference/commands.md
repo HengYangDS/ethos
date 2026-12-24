@@ -241,6 +241,8 @@ Each operation runs when exactly its flags are given:
 - `publish.apply` (`--receipt --apply`): Apply a derived publication request to its peers.
 - `publish.retire.probe` (`--retire --ref`): Derive the exact retirement request of each ref from the live peers.
 - `publish.retire.apply` (`--retire --receipt --apply`): Retire the refs a derived retirement request names from its peers.
+- `publish.rebuild.probe` (`--rebuild`): Report what each peer still lacks of a rebuilt history.
+- `publish.rebuild.apply` (`--rebuild --apply`): Publish a rebuilt history into empty peers, its tags first.
 
 **Parameters**:
 
@@ -254,6 +256,7 @@ Each operation runs when exactly its flags are given:
 * `--receipt-sha256 STR`: The SHA-256 of that request.
 * `--retire`: Retire the refs from the peers instead of publishing them. *[default: False]*
 * `--observe-hosted`: Read the hosted runs of the head on every CI peer. *[default: False]*
+* `--rebuild STR`: Publish what this applied rebuild record rewrote.
 * `--root PATH`:
 * `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
 * `--json`: *[default: False]*
@@ -975,19 +978,22 @@ Each operation runs when exactly its flags are given:
 
 - `lane.repair-signature.census` (`--census`): Count trailers and peer identity forms by ref class, with no record and no key.
 - `lane.repair-signature.rebuild.preview` (`--rebuild`): Report a history rebuild's readiness by count and fixed gap, writing nothing.
+- `lane.repair-signature.rebuild.apply` (`--rebuild --apply`): Rewrite the declared history, keep its originals and move every declared ref.
+- `lane.repair-signature.rollback.preview` (`--rebuild --rollback`): Report whether every ref and peer still stands where the rebuild can be undone.
+- `lane.repair-signature.rollback.apply` (`--rebuild --rollback --apply`): Move every declared ref back to its original in one recorded transaction.
 - `lane.repair-signature.preview`: Observe the repair, or recover a partial one, and name the request that applies it.
 - `lane.repair-signature.apply` (`--apply`): Rewrite the accepted history as previewed, keeping the verified originals.
 
 **Parameters**:
 
 * `--expect-head STR`: The head the operation compares before it acts.
-* `--replacement STR`: The re-signed commit that replaces the accepted tip. *[default: ""]*
 * `--corrections PATH`: A JSON file of the identity corrections to make.
 * `--corrections-sha256 STR`: The SHA-256 of the corrections the preview read. *[default: ""]*
 * `--reason STR`: Why the operation is requested. *[default: ""]*
 * `--backup PATH`: Where the verified originals are kept.
 * `--rebuild PATH`: The `rebuild.toml` of the Change that authorizes it.
 * `--key-stdin`: Read the rebuild key from standard input. *[default: False]*
+* `--rollback`: Undo the applied rebuild that the record names. *[default: False]*
 * `--census`: Count trailers and identity forms by ref class, with no record or key. *[default: False]*
 * `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
 * `--authorize`: Authorize the selected operation. *[default: False]*

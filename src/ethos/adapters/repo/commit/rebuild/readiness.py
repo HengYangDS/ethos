@@ -2,37 +2,58 @@
 
 Readiness and the apply are the only readers of the key. Readiness binds the record to its
 originals, walking every declared ref once, reads every declared peer through the one namespace
-listing and computes in memory the rebuilt tag messages it must judge. It reports each entry's
-discovered count and each retained prefix's occurrence total by index, the quotes of rewritten
-objects by kind and each peer's review heads, and it refuses what an apply could not carry: an
-undeclared span, feed value or local ref, an item in a header or a tree entry name, a ref or a peer
-in another state, a disposition the ref cannot take, a `keep` or a `retag` that could not publish,
-and history that the walk cannot see. It records nothing, not even an observed absence, and its
-report names refs, lists and indices, never a value; a Git failure reports its fixed code alone.
+listing and plans in memory what the apply would write, up to the names that need a signature. It
+reports each entry's discovered count and each retained prefix's occurrence total by index, the
+quotes of rewritten objects by kind and each peer's review heads, and it refuses what an apply could
+not carry: an undeclared span, feed value or local ref, an item in a header, a tree entry name or a
+binary file, a quote that names two objects, a ref or a peer in another state, a disposition the ref
+cannot take, a `keep` or a `retag` that could not publish, and history that the walk cannot see.
+It records nothing, not even an observed absence, and its report names refs, lists and indices,
+never a value; a Git failure reports its fixed code alone.
 """
 
+from dataclasses import replace
+from datetime import UTC
+from datetime import datetime
+from itertools import islice
 from os.path import relpath
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import NamedTuple
 
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.attestation_set import ATTESTATION_SET_REF
 from ethos.adapters.repo.commit.rebuild.binding import bind
+from ethos.adapters.repo.commit.rebuild.conservation import TextMapping
+from ethos.adapters.repo.commit.rebuild.conservation import value_types_differ
 from ethos.adapters.repo.commit.rebuild.discovery import discovered_gaps
-from ethos.adapters.repo.commit.rebuild.discovery import quoted_ids
-from ethos.adapters.repo.commit.rebuild.discovery import transformed
 from ethos.adapters.repo.commit.rebuild.entries import retained_totals
+from ethos.adapters.repo.commit.rebuild.originals import GITLINK
+from ethos.adapters.repo.commit.rebuild.originals import message_sighting
+from ethos.adapters.repo.commit.rebuild.originals import number_files
+from ethos.adapters.repo.commit.rebuild.originals import reached_objects
+from ethos.adapters.repo.commit.rebuild.originals import reaching
+from ethos.adapters.repo.commit.rebuild.originals import tree_paths
 from ethos.adapters.repo.commit.rebuild.peers import peer_states
+from ethos.adapters.repo.commit.rebuild.transform import names_original
+from ethos.adapters.repo.commit.rebuild.transform import plan_rewrite
+from ethos.adapters.repo.commit.rebuild.transform import quote_counts
+from ethos.adapters.repo.commit.rebuild.transform import quoting
+from ethos.adapters.repo.commit.rebuild.verification import private_places
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.peer_feed import local_feed
 from ethos.adapters.repo.release import release_provenance
 from ethos.adapters.repo.release import release_qualification
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.message_items import scanned_lines
+from ethos.repository.paradigm.message_items import trailer_line
 from ethos.repository.paradigm.peer_identity import counts
+from ethos.repository.paradigm.peer_identity import occurrences
 from ethos.repository.paradigm.peer_identity import read_key
 from ethos.repository.rebuild_record import ENTRY_KINDS
 from ethos.repository.release.configuration import release_config
@@ -43,12 +64,21 @@ from ethos.repository.release.publication import topology_remotes
 
 if TYPE_CHECKING:
     from collections.abc import Collection
+    from collections.abc import Iterable
     from collections.abc import Iterator
 
     from ethos.adapters.repo.commit.rebuild.binding import Binding
+    from ethos.adapters.repo.commit.rebuild.transform import Rewrite
     from ethos.contracts.branch.roles import BranchRolePolicy
+    from ethos.repository.paradigm.peer_identity import Sighting
 
+# The one gap that a recorded attempt passes.
+EXPIRED = "rebuild_record_expired"
 _REWRITTEN = frozenset({"rebuild", "retag"})
+# The modes that Git writes; an older one is read but not written again.
+_MODES = frozenset({"100644", "100755", "120000", "40000", GITLINK})
+# How many places one gap names; more of them would say no more to its reader.
+_NAMED = 5
 # The dispositions each kind of ref admits; any other ref can only retire.
 _ADMITTED = (
     ("refs/heads/", {"rebuild", "retire", "keep"}),
@@ -58,20 +88,19 @@ _ADMITTED = (
 _PRIVATE = ("refs/worktree/", "refs/bisect/", "refs/rewritten/")
 
 
-def rebuild_readiness(root: Path, *, record: str, key: str) -> dict[str, object]:
-    """Report the readiness of the rebuild that the record at `record` authorizes.
+class Judged(NamedTuple):
+    """A readiness report with what the apply needs of it: the binding and the planned rewrite."""
 
-    The record is read at the accepted head, given from the repository root or absolutely.
-    """
-    path = Path(record)
-    relative = Path(relpath(path.resolve(), root.resolve())) if path.is_absolute() else path
+    report: dict[str, object]
+    path: str
+    bound: Binding
+    rewrite: Rewrite
+
+
+def rebuild_readiness(root: Path, *, record: str, key: str) -> dict[str, object]:
+    """Report the readiness of the rebuild that the record at `record` authorizes."""
     try:
-        secret = read_key(key)
-        policy = load_branch_role_policy(root)
-        accepted = f"refs/heads/{policy.accepted_branch}"
-        old = run_git(root, "rev-parse", "--verify", accepted).stdout.strip()
-        bound = bind(root, path=relative.as_posix(), old=old, key=secret)
-        return _report(root, relative.as_posix(), secret, bound, policy=policy, old=old)
+        return judged_rebuild(root, record=record, key=key).report
     except ProcessExecutionError as error:
         gaps: tuple[str, ...] = (error.code,)
     except ValueError as error:
@@ -79,8 +108,39 @@ def rebuild_readiness(root: Path, *, record: str, key: str) -> dict[str, object]
     return {"verdict": "block", "state": "blocked", "required_gaps": list(gaps), "next_action": ""}
 
 
+def record_path(root: Path, record: str) -> str:
+    """Return the record's path from the repository root, whether it was given so or absolutely."""
+    path = Path(record)
+    if path.is_absolute():
+        path = Path(relpath(path.resolve(), root.resolve()))
+    return path.as_posix()
+
+
+def judged_rebuild(root: Path, *, record: str, key: str) -> Judged:
+    """Judge a rebuild; the record is read at the accepted head, by its path from the root.
+
+    An absolute path is taken as well. What cannot be read at all raises its fixed gap.
+    """
+    path = record_path(root, record)
+    secret = read_key(key)
+    policy = load_branch_role_policy(root)
+    accepted = f"refs/heads/{policy.accepted_branch}"
+    old = run_git(root, "rev-parse", "--verify", accepted).stdout.strip()
+    bound = bind(root, path=path, old=old, key=secret)
+    rewrite = _planned(bound, secret, path)
+    report = _report(root, path, secret, bound, rewrite, policy=policy, old=old)
+    return Judged(report, path, bound, rewrite)
+
+
 def _report(
-    root: Path, path: str, key: bytes, bound: Binding, *, policy: BranchRolePolicy, old: str
+    root: Path,
+    path: str,
+    key: bytes,
+    bound: Binding,
+    rewrite: Rewrite,
+    *,
+    policy: BranchRolePolicy,
+    old: str,
 ) -> dict[str, object]:
     config = release_config(root)
     known = local_feed(root)
@@ -90,17 +150,21 @@ def _report(
     )
     declared = {image for item in bound.resolved for image in item.images}
     discovered = discovered_gaps(bound.history, bound.feed, declared, known.feed)
-    rewritten, walked = _rewritten(bound)
-    quotes, ambiguous = quoted_ids(bound.history, rewritten, path)
     gaps = [
         *bound.gaps,
         *known.gaps,
         *_ref_gaps(root, bound, policy, remotes),
-        *_disposition_gaps(bound, policy, config),
+        *_disposition_gaps(bound, policy, config, _reached(bound, rewrite, path)),
         *peer_gaps,
         *sorted(discovered),
-        *(["rebuild_quote_ambiguous"] if ambiguous else []),
-        *_retag_gaps(root, bound, key, walked),
+        *rewrite.gaps,
+        *_expiry_gaps(bound),
+        *_private_gaps(bound, rewrite),
+        *_unwritable_gaps(bound, rewrite),
+        *_trailer_gaps(bound),
+        *_left_gaps(root, bound, rewrite, path),
+        *_change_gaps(bound, rewrite),
+        *_retag_gaps(root, bound, rewrite),
         *_hidden_gaps(root),
     ]
     found = counts(bound.found)
@@ -114,7 +178,9 @@ def _report(
         "head": old,
         "counts": {kind: values for kind, values in listed.items() if values},
         "retained": retained_totals(bound.record.transform.retain, bound.feed, texts),
-        "quoted_ids": quotes,
+        "quoted_ids": quote_counts(bound.history, rewrite),
+        "accidental_quotes": len(rewrite.accidental),
+        "decimal_ids": _decimal_ids(bound, rewrite),
         "discovered": dict(sorted(discovered.items())),
         "review_refs": reviews,
         "required_gaps": list(dict.fromkeys(gaps)),
@@ -122,22 +188,158 @@ def _report(
     }
 
 
-def _rewritten(bound: Binding) -> tuple[dict[str, str], set[str]]:
-    """Return what a `rebuild` or `retag` ref reaches that is affected, and all it reaches."""
-    links, commits = bound.history.links, set(bound.history.commits)
-    pending = [
+def _decimal_ids(bound: Binding, rewrite: Rewrite) -> list[dict[str, object]]:
+    """Name each ID of decimal digits alone, a commit or tag that holds it and in how many texts.
+
+    A person can tell such an ID from a number, so the owner reads them before the apply:
+    `git grep <id> <object>` finds the line. A path could itself hold a declared item.
+    """
+    places = {item.oid: item for item in bound.history.sightings}
+    found: dict[tuple[str, bool], list[Sighting]] = {}
+    for token, text, stays in rewrite.decimals:
+        found.setdefault((token, stays), []).append(places[text])
+    return [
+        {"id": token, "kept": stays, "texts": len(texts), "object": texts[0].object}
+        for (token, stays), texts in found.items()
+    ]
+
+
+def _planned(bound: Binding, key: bytes, path: str) -> Rewrite:
+    """Plan what the apply would write for every `rebuild` and `retag` ref."""
+    starts = [
         bound.olds[ref]
         for ref, item in bound.record.refs.items()
         if item.disposition in _REWRITTEN and ref in bound.olds
     ]
-    walked: set[str] = set()
-    while pending:
-        oid = pending.pop()
-        if oid not in walked:
-            walked.add(oid)
-            pending.extend(links.get(oid, ())[1:] if oid in commits else links.get(oid, ())[:1])
-    kinds = {oid: "commit" if oid in commits else "tag" for oid in walked & bound.affected}
-    return kinds, walked
+    held = {item.oid for item in bound.found}
+    return plan_rewrite(bound.history, bound.feed, key, starts=starts, held=held, record_path=path)
+
+
+def _expiry_gaps(bound: Binding) -> Iterator[str]:
+    """An expired record starts no apply; a recorded attempt still goes on."""
+    if bound.record.expires <= datetime.now(UTC):
+        yield EXPIRED
+
+
+def _private_gaps(bound: Binding, rewrite: Rewrite) -> Iterator[str]:
+    """Nothing that publishes may name a private address, declared by an entry or not."""
+    kept = [
+        bound.olds[ref]
+        for ref, item in bound.record.refs.items()
+        if item.disposition == "keep" and ref in bound.olds
+    ]
+    contents = rewrite.contents
+    planned = [
+        replace(item, text=contents.get(item.oid, item.text)) for item in bound.history.sightings
+    ]
+    places = private_places(replace(bound.history, sightings=planned), (*rewrite.order, *kept))
+    yield from (f"rebuild_private_address:{place}" for place in islice(places, _NAMED))
+
+
+def _unwritable_gaps(bound: Binding, rewrite: Rewrite) -> Iterator[str]:
+    """What the writer keeps as it stands may name no original and must be what Git writes today.
+
+    A path, a tag's name, a gitlink and a merge that embeds a signed tag are never mapped. Git
+    writes no tree with an old mode, no message with a zero byte and no tag without a tagger.
+    """
+    history, changed = bound.history, rewrite.changed
+    names, planned = sorted(changed & history.headers.keys()), set(rewrite.order)
+    paths = tree_paths(history, [oid for oid in history.commits if oid in planned])
+    if any(names_original(path, names, numbers=True) for path in paths):
+        yield "rebuild_path_quote"
+    for oid in names:
+        yield from _header_gaps(oid, history.headers[oid], names)
+    messages = (item for item in history.sightings if item.oid in changed and not item.path)
+    yield from (f"rebuild_object_unwritable:{item.oid}" for item in messages if "\0" in item.text)
+    for oid in rewrite.order:
+        yield from _tree_gaps(history.entries.get(oid, ()), changed, rewritten=oid in changed)
+
+
+def _header_gaps(oid: str, header: str, names: list[str]) -> Iterator[str]:
+    tag = header.partition("\ntag ")[2].partition("\n")[0]
+    if names_original(tag, names, numbers=False):
+        yield f"rebuild_tag_name_quote:{tag}"
+    if "\nmergetag " in header:
+        yield f"rebuild_mergetag_embedded:{oid}"
+    if tag and "\ntagger " not in header:
+        yield f"rebuild_object_unwritable:{oid}"
+
+
+def _tree_gaps(
+    rows: Iterable[tuple[str, str, str]], changed: Collection[str], *, rewritten: bool
+) -> Iterator[str]:
+    if any(mode == GITLINK and oid in changed for mode, _name, oid in rows):
+        yield "rebuild_gitlink_original"
+    if rewritten and any(mode not in _MODES for mode, _name, _oid in rows):
+        yield "rebuild_tree_mode"
+
+
+def _trailer_gaps(bound: Binding) -> Iterator[str]:
+    """Git reads trailers in a message's last block alone, so a declared one above it would stay."""
+    trailers = bound.feed.trailers
+    refs = bound.record.refs.items()
+    starts = [
+        bound.olds[ref] for ref, item in refs if item.disposition != "retire" and ref in bound.olds
+    ]
+    stays = reached_objects(bound.history.links, starts) if trailers else set()
+    messages = (item for item in bound.history.sightings if not item.path and item.oid in stays)
+    places = (
+        item.oid
+        for item in messages
+        if any(trailer_line(line) in trailers for line in scanned_lines(item, bound.feed))
+    )
+    yield from (f"rebuild_trailer_outside_block:{place}" for place in islice(places, _NAMED))
+
+
+def _left_gaps(root: Path, bound: Binding, rewrite: Rewrite, path: str) -> Iterator[str]:
+    """No planned text may still hold a declared item, such as a trailer that Git unfolds."""
+    held = {item.oid for item in bound.found} & set(rewrite.order)
+    texts = [item for item in bound.history.sightings if item.oid in held]
+    objects = {item.oid: item.object for item in texts}
+    left = occurrences((_planned_text(root, item, rewrite, path) for item in texts), bound.feed)
+    places = dict.fromkeys(objects[item.oid] for item in left)
+    yield from (f"rebuild_item_left:{place}" for place in islice(places, _NAMED))
+
+
+def _change_gaps(bound: Binding, rewrite: Rewrite) -> Iterator[str]:
+    """Judge each planned change as the apply and every later reader will judge the written one.
+
+    A final ID or digest is not known yet. A name of its own stands for each one here, which begins
+    with a letter and differs from the others in its first 7 characters, the shortest quote.
+    """
+    texts = [item for item in bound.history.sightings if item.oid in rewrite.changed]
+    named = {oid: f"f{at:06x}".ljust(64, "f") for at, oid in enumerate(sorted(rewrite.changed))}
+    digests = {text_sha256(item.text): named[item.oid] for item in texts if item.path}
+    pairs = {oid: name for oid, name in named.items() if oid in bound.history.headers}
+    mapping = TextMapping(pairs, digests, number_files(bound.history))
+    for item in texts:
+        text = rewrite.text(item, named)
+        if not mapping.keeps(item, text):
+            yield f"rebuild_text_not_conserved:{item.object}"
+        if value_types_differ(item.path, item.text, text):
+            yield f"rebuild_value_type_changed:{item.object}"
+
+
+def _planned_text(root: Path, item: Sighting, rewrite: Rewrite, path: str) -> Sighting:
+    """Return a text as the rewrite leaves it, a message with the trailers that Git finds then.
+
+    The record keeps its bytes at every commit, and a binary file has a refusal of its own.
+    """
+    text = item.text if item.path == path else rewrite.contents.get(item.oid, item.text)
+    if item.path:
+        return replace(item, text="" if "\0" in text else text)
+    return message_sighting(root, item.oid, text.encode("utf-8", "surrogateescape"))
+
+
+def _reached(bound: Binding, rewrite: Rewrite, path: str) -> frozenset[str]:
+    """Every commit and tag that holds a declared item, a rewritten object or a quote of one."""
+    planned = set(rewrite.order)
+    named = [oid for oid in rewrite.changed if oid in bound.history.headers]
+    others = (
+        item for item in bound.history.sightings if item.oid not in planned and item.path != path
+    )
+    quotes = quoting(others, named, number_files(bound.history))
+    return bound.affected | reaching(bound.history, rewrite.changed | quotes)
 
 
 def _ref_gaps(
@@ -190,7 +392,7 @@ def _ref_gaps(
 
 
 def _disposition_gaps(
-    bound: Binding, policy: BranchRolePolicy, config: dict[str, Any]
+    bound: Binding, policy: BranchRolePolicy, config: dict[str, Any], reached: Collection[str]
 ) -> Iterator[str]:
     """A ref takes only the dispositions its kind admits; a kept ref is unaffected and published.
 
@@ -208,7 +410,7 @@ def _disposition_gaps(
         if item.disposition == "keep":
             lightweight = ref.startswith("refs/tags/") and not annotated
             published = publication_ref_role(policy, ref, tags, transport)[2] and not lightweight
-            yield from _kept(ref, affected=oid in bound.affected, published=published)
+            yield from _kept(ref, affected=oid in reached, published=published)
         if item.disposition == "retag" and annotated:
             yield from _retagged(ref, bound.history.links[oid][0], bound.affected, commits)
 
@@ -220,7 +422,7 @@ def _admits(ref: str, disposition: str, *, annotated: bool) -> bool:
 
 
 def _kept(ref: str, *, affected: bool, published: bool) -> Iterator[str]:
-    """A kept ref reaches no declared item, and ETHOS can publish it."""
+    """A kept ref reaches nothing that the rebuild rewrites or removes, and ETHOS can publish it."""
     if affected:
         yield f"rebuild_keep_affected:{ref}"
     if not published:
@@ -237,11 +439,10 @@ def _retagged(
         yield f"rebuild_retag_target_unaffected:{ref}:retire"
 
 
-def _retag_gaps(root: Path, bound: Binding, key: bytes, walked: set[str]) -> Iterator[str]:
+def _retag_gaps(root: Path, bound: Binding, rewrite: Rewrite) -> Iterator[str]:
     """A re-tag publishes on its original release record and qualification, never re-judged.
 
-    The message the rebuild prepares for it may name no private address, and a message that the
-    transform refuses is never judged, so it refuses too.
+    The message the rebuild prepares for it may name no private address.
     """
     paradigm = load_repository_paradigm()
     messages = {sighting.oid: sighting for sighting in bound.history.sightings if not sighting.path}
@@ -253,19 +454,16 @@ def _retag_gaps(root: Path, bound: Binding, key: bytes, walked: set[str]) -> Ite
         target = oid
         while target in bound.history.headers and target not in commits:
             target = bound.history.links[target][0]
-        yield from _released(root, ref, oid, target, walked)
-        text = transformed(messages[oid], bound.feed, key)
-        if text is None:
-            yield f"rebuild_tag_message_untransformable:{ref}"
-        elif paradigm.names_private_address(text):
+        yield from _released(root, ref, oid, target)
+        if paradigm.names_private_address(rewrite.contents.get(oid, messages[oid].text)):
             yield f"rebuild_tag_message_private:{ref}"
 
 
-def _released(root: Path, ref: str, oid: str, target: str, walked: set[str]) -> Iterator[str]:
-    """The original tag's release record qualifies its target, and maps a maintenance base.
+def _released(root: Path, ref: str, oid: str, target: str) -> Iterator[str]:
+    """The original tag's release record qualifies its target, on the accepted line.
 
     Its qualification is the proof that record embeds for its own commit; today's CHANGELOG grammar
-    is never read.
+    is never read. A maintenance release stands on its base's acceptance, which no reader maps.
     """
     try:
         plan = release_provenance(root, ref=ref, oid=oid)
@@ -274,21 +472,22 @@ def _released(root: Path, ref: str, oid: str, target: str, walked: set[str]) -> 
     if plan is None:
         yield f"rebuild_retag_unreleased:{ref}"
         return
-    base = str(plan.facts.get("values", {}).get("release_request", {}).get("base") or "")
-    if base and base not in walked:
-        yield f"rebuild_retag_base_unmapped:{ref}"
+    if plan.facts.get("values", {}).get("release_request", {}).get("base"):
+        yield f"rebuild_retag_maintenance:{ref}:retire"
     proof = release_qualification(plan)["proof_attestation_id"]
     if plan.facts.get("head") != target or not proof:
         yield f"rebuild_retag_unqualified:{ref}"
 
 
 def _hidden_gaps(root: Path) -> Iterator[str]:
-    """History the walk cannot see: a shallow or grafted store, or a linked worktree's own refs."""
+    """History the walk cannot see, or objects that another store holds for this one."""
     if run_git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
         yield "rebuild_history_hidden:shallow"
     common = run_git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout
     if (Path(common.strip()) / "info" / "grafts").exists():
         yield "rebuild_history_hidden:grafts"
+    if (Path(common.strip()) / "objects" / "info" / "alternates").exists():
+        yield "rebuild_history_hidden:alternates"
     for record in raw_worktree_records(root)[1:]:
         tree = Path(record["worktree"])
         private = (

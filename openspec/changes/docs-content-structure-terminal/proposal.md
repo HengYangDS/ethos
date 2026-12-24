@@ -36,6 +36,10 @@ Two layers, as the owner set them:
 - A written convention, not machine-checked: a suggested section order for each documentation
   role, cited as a writing contract.
 
+The README requirement MODIFIES the accepted requirement "A directory README is its index"
+(it extends that requirement's navigation to every page of the directory); it is not a parallel
+second rule.
+
 Migration of the governed repositories follows the gate as a report first, then refusal, as the
 existing documentation rules do.
 

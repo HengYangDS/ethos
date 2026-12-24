@@ -42,10 +42,8 @@ Purpose: define how agents load repository truth and avoid stale context.
 - Use official external skills as method packs; do not vendor their runtime
   instructions into repository truth.
 - For a qualitative obligation carried by a derived countable threshold or gate, apply
-  [Derived Measures And Protected Outcomes](../docs/governance/product-design-contract.md#derived-measures-and-protected-outcomes):
-  name the protected outcome, how the measure can diverge from it, and the direct
-  observation; argue acceptance, review, and verdict from both, and never remove, shorten,
-  or reshape the content or behavior carrying the outcome to pass the count.
+  [Derived Measures And Protected Outcomes](../docs/governance/product-design-contract.md#derived-measures-and-protected-outcomes)
+  in the design, acceptance, and review.
 - Apply the feedback closure below to repeated failures and accepted guidance.
   A bounded implementation does not narrow a global requirement.
 - Before prose writes, select the existing semantic owner and lifetime from the

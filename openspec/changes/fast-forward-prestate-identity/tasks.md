@@ -22,8 +22,9 @@
 
 ## 2. Requirement texts and records
 
-- [ ] 2.1 Carry the three texts into the spec delta of `repository-governance`: one added
+- [x] 2.1 Carry the three texts into the spec delta of `repository-governance`: one added
       requirement, two modified ones whole. Done when strict validation accepts the Change.
+      The delta matches the decided texts and `openspec validate --strict` passes on the Change.
 - [ ] 2.2 Put the English texts and their Chinese meaning to the owner. Done when the owner
       has decided them, before the lane lands. Which release ships them is not decided here.
 - [ ] 2.3 Enter two known defects, the closeout refusal that this Change repairs, closed, and

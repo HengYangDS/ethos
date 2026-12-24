@@ -21,7 +21,7 @@ Attestations).
   Changes goes through the native command with its authorization and Attestation.
 - Reviews are held outside the tree as semantic-assurance Attestations.
 - Each governed repository cleans its own tree from ETHOS's report; this Change lands the rule
-  text first, and the check and rewrite are product code for the base research role.
+  text first, and the check and rewrite are product code for the base development role.
 
 ## Capabilities
 

@@ -183,7 +183,7 @@ share, ideas included. Three layers keep three clocks. The law changes by promul
 reports, then refuses new cases, then arms on stock. The kernel that makes an effect wait for a
 verdict changes least; from the release candidate to the stable release it takes defect fixes
 only. Delivery brings both into force through one tracked pin; its operation surface changes only
-in a named batch. Three authorities act on the one law. Legislation is a role's act and is itself
+in a named batch. Three powers act on the one law. Legislation is a role's act and is itself
 a change under the law. Enforcement is the mechanism's act and has no holder. Adjudication is a
 verdict, read as recorded, or a ruling on a rule, which ends in a recorded change. Of their eight
 checks one exists, four are partial and three are absent. Legislator, author, verifier and

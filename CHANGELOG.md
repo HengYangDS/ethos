@@ -12,6 +12,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.3.0-beta.1] - 2026-12-24
+
 ### Added
 
 - The paradigm report names, as `decision-record-form`, a number without a record file whose index
@@ -28,7 +30,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 ### Changed
 
 - **Breaking:** `ethos hook retire-supply` plans and releases only the consumer records whose
-  repository path is absent. The options `--release-absent` and `--grace-days` are gone.
+  repository path is absent. The options `--release-absent` and `--grace-days` are gone; call it
+  without them, as the one mode left takes neither.
 - `ethos publish --observe-hosted` tells a run whose failures can all come from a job that no runner
   took, as GitHub states in the job's annotation, apart from a failed one: the job, the run and the
   peer are `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of
@@ -40,8 +43,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   no longer removes `ethos-runtime-python` or reports `legacy_runtime_locator`; it no longer
   migrates the first Lease table, which now reads as `incompatible` and needs the authorized reset;
   a version 2 runtime manifest no longer names its source; and host installations pinned before
-  consumers were recorded are no longer planned for removal. A repository that still holds one of
-  these installs 0.2.0 first.
+  consumers were recorded are no longer planned for removal. Migration: a repository that still
+  holds one of these shapes installs 0.2.0 first.
 
 ### Fixed
 

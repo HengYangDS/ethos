@@ -5,7 +5,7 @@
 A countable threshold derived from a qualitative obligation can drift into being the goal
 itself: a Change edits or deletes the protected result to make the count pass, and
 acceptance and review check the count rather than the result. A read-only survey on
-2026-12-24 of the 20 repositories bound to ETHOS on this host (each carrying
+2026-12-24 of the repositories bound to ETHOS on this host (each carrying
 `.ethos/profile.toml`) found four repositories, in two domains, where this happened:
 
 - `filmkit` made caption-and-label word overlap a refusal gate
@@ -21,9 +21,10 @@ acceptance and review check the count rather than the result. A read-only survey
   owner withdrew the fill on 2026-11-30 and restored the plain card on 2026-12-01.
 
 The shared governance sources that every governed repository reads — the Product Design
-Contract, `rules/README.md`, `rules/agents.md`, `system/README.md`, `docs/governance/docs-registry.md`,
-`docs/governance/writing-standard.md`, the adoption and recovery contracts, `rules/release.md`,
-`docs/reference/command-plane.md`, and the projected repository-work Skill — contain adjacent
+Contract, `rules/README.md`, `rules/agents.md`, `system/README.md`,
+`docs/governance/docs-registry.md`, `docs/governance/writing-standard.md`, the adoption and
+recovery contracts, `rules/release.md`, `docs/reference/command-plane.md`, and the projected
+repository-work Skill — contain adjacent
 limits (no substitution of development metrics, no silent relaxation to make a result pass)
 but not this rule; the shared OpenSpec authoring rules in `paradigm.toml` carry none of it
 either. The defect is therefore common to the shared method and authoring layer, not one

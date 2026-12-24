@@ -2,11 +2,12 @@
 
 ## 1. Shared rule
 
-- [ ] 1.1 Add the protected-outcome section and invariant 16 to
+- [x] 1.1 Add the protected-outcome section and invariant 16 to
       `docs/governance/product-design-contract.md`. Done when the contract defines protected
       outcome, derived measure, and direct observation; states the design statement, the
-      acceptance and review check, the conflict boundary, and the failure rule; and
-      `ethos prove --execute --gate docs-registry --json` reports no documentation gap.
+      acceptance and review check, the conflict boundary, and the failure rule; and the
+      docs-registry provider report over the repository root returns `verdict: pass` with no
+      required gaps.
 - [x] 1.2 Add the agent duty to `rules/agents.md`. Done when the Rules section links the
       contract section for a qualitative obligation carried by a derived countable threshold
       or gate, names the protected outcome, divergence, and direct observation, and forbids

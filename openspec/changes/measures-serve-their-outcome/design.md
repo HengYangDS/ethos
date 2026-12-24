@@ -33,7 +33,7 @@ in other repositories in this Change.
 The Product Design Contract owns the invariant and its definitions. `rules/agents.md` states
 only the agent's action and links the contract section. The projected `ethos-repository-work`
 Skill routes intent alignment and verification to the `product-meaning` rule.
-`paradigm.toml` `[openspec.rules].design` states the authoring duty every governed repository
+`paradigm.toml` `[openspec.rules].design` states the design-stage duty every governed repository
 inherits in the common prefix of its `openspec/config.yaml`; ETHOS's own configuration keeps
 that shared prefix. `rules/evidence.md` is not changed: it is not in the projected reader
 sources, and the contract section already states the verdict and failure rule.

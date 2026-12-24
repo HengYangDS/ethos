@@ -296,12 +296,13 @@ A derived countable threshold or gate is evidence for a protected outcome, never
 protected outcome is the qualitative result an obligation exists to protect; a derived measure is
 a count computed from artifacts to approximate it; a direct observation is evidence of the outcome
 judged by its consumer's own standard, not by that count. When a qualitative accepted obligation
-is carried by a derived measure, the Change design names the protected outcome, how the measure
-can diverge from it, and the direct observation; acceptance and review check both. A passing
-measure whose direct observation shows the outcome degraded fails the obligation, and a passing
-measure does not override a required gate or exact proof. An authorized revision of the obligation
-itself is a new intent, not a conflict. Removing, shortening, or reshaping the content or behavior
-carrying the protected outcome to meet the count fails the obligation rather than satisfying it.
+is carried by a derived countable threshold or gate, the Change design names the protected
+outcome, how the measure can diverge from it, and the direct observation; acceptance and review
+check both. A passing measure whose direct observation shows the outcome degraded fails the
+obligation, and a passing measure does not override a required gate or exact proof. An
+authorized revision of the obligation itself is a new intent, not a conflict. Removing,
+shortening, or reshaping the content or behavior carrying the protected outcome to meet the count
+fails the obligation rather than satisfying it.
 
 ## Invalid-State Taxonomy
 

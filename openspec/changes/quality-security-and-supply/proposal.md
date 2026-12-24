@@ -15,8 +15,10 @@ has no `.config/checks` at all.
 Priority (5) of the follow-up list in `quality-dead-code-and-size`; draft only.
 
 - C-46: security and supply become ETHOS gate adapters (secret scan, dependency audit,
-  vulnerability audit, supply scan); repositories declare only policy in
-  `.config/checks/<tool>/`.
+  vulnerability audit, supply scan, Semgrep baseline runner); repositories declare only
+  language, policy and thresholds in `.config/checks/<tool>/` and write no tool-invocation
+  script; the proof enforces the baseline through the ETHOS adapters. Per-repository
+  table is in `design.md`.
 - C3 security scanning: GitHub-hosted repositories enable CodeQL default setup (zero
   maintenance); repositories with GitLab or local-only remotes add Semgrep CE with a
   baseline that reports new findings only; gitleaks extends to every repository.
@@ -40,5 +42,5 @@ None.
 ## Impact
 
 Per-repository `.config/checks` and CI workflows; ETHOS packaged gate adapters. Precondition:
-budget review before implementation; lands after `v0.3.0-beta.1`; fleet rollout by each
+DR-0010/DR-0047/DR-0054/DR-0056 budget review before implementation; lands after `v0.3.0-beta.1`; fleet rollout by each
 repository's session.

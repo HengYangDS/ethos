@@ -58,8 +58,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   - GitLab-hosted CI and GitLab publication, which the target does not declare, and the Homebrew
     channel, which it does not qualify;
   - Windows x64, which the target does not declare.
-- 0.3.0-beta.1 upgrades from 0.2.0. The command `ethos lane upgrade-from` reads 16 subjects on the
-  releasing host at `ce3dc6af2`: all 16 pin 0.2.0; none names an unlisted release, no consumer
+- 0.3.0-beta.1 upgrades from 0.2.0. The command `ethos lane upgrade-from` reads 17 subjects on the
+  releasing host at `a5f50b678`: all 17 pin 0.2.0; none names an unlisted release, no consumer
   record went unread and none is unrecorded. The release binding records `0.2.0` under
   `[release.upgrade_from]` as `attested-main` and keeps the earlier 0.2.0-beta.14 to
   0.2.0-beta.18 entries.

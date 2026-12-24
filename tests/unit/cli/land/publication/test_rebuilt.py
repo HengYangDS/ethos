@@ -1,18 +1,22 @@
 """A rebuilt history publishes into empty peers, its tags first, and is not judged again."""
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import Any
 
 import pytest
 
 import ethos.adapters.mutation.accepted.rebuild as rebuild
+import ethos.adapters.repo.release as release
 import ethos.application.publication.rebuilt as rebuilt
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.commit.rebuild.side_store import side_repository
 from ethos.adapters.repo.git import current_tree
 from ethos.contracts.operations.publish import PublishRequest
+from ethos.contracts.outcome import OutcomeError
 from ethos.repository.paradigm.peer_identity import marker_image
 from ethos.repository.paradigm.peer_identity import rebuild_image
+from ethos.result import EthosResult
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import commit_fixture
@@ -36,8 +40,6 @@ from tests.unit.cli.land.publication.support import release_cli
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    from ethos.result import EthosResult
 
 RECORD = "openspec/changes/fixture-change/rebuild.toml"
 BRANCHES = ("refs/heads/dev", "refs/heads/main")
@@ -177,3 +179,48 @@ def test_a_git_failure_while_the_steps_are_read_is_a_blocked_result(
         "blocked",
         ["git_executable_unavailable"],
     )
+
+
+def test_an_unknown_readiness_stays_unknown_with_its_gaps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A gap beside an unconfirmed observation never turns the unknown into a known refusal."""
+    repo, _peers, _before, new = _released_and_rebuilt(tmp_path)
+    unobserved = EthosResult(
+        command="publish", verdict="unknown", state="unknown", required_gaps=("peer_unobserved",)
+    )
+    monkeypatch.setattr(rebuilt, "project_publication", lambda *_args, **_kwargs: unobserved)
+    request = PublishRequest.model_validate({"rebuild": RECORD, "apply": True, "expect_head": new})
+
+    result = rebuilt.publish_rebuilt(repo, request)
+
+    assert (result.verdict, result.state) == ("unknown", "unknown")
+    assert "authorization_required" in result.required_gaps
+
+
+def test_a_deletion_push_cannot_remove_an_original_of_the_rebuild(
+    tmp_path: Path,
+) -> None:
+    """A zero new value is a retirement, and it still may not delete an original ref."""
+    repo, _peers, before, _new = _released_and_rebuilt(tmp_path)
+    main = "refs/heads/main"
+
+    _code, report = pre_push_report(repo, "0" * 40, before[main], ref=main)
+
+    assert report["decision"] == {"action": "block", "reason": "rebuild_peer_not_empty"}
+    assert "rebuild_peer_not_empty" in report["required_gaps"]
+
+
+def test_two_retag_receipts_are_refused_as_ambiguous(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the absence of a receipt falls through to the rebuild's pairs; duplicates refuse."""
+    repo, _peers, before, _new = _released_and_rebuilt(tmp_path)
+    oid = before[TAG_REF]
+    receipt = SimpleNamespace(predicate="release:mapped-retag", subject=f"git:annotated-tag:{oid}")
+    monkeypatch.setattr(release, "read_attestation_set", lambda _root: ("", (receipt, receipt)))
+
+    with pytest.raises(OutcomeError) as refused:
+        release.mapped_release_provenance(repo, ref=TAG_REF, oid=oid)
+
+    assert "release_retag_receipt_ambiguous" in str(refused.value)

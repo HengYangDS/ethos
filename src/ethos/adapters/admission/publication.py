@@ -15,6 +15,7 @@ from ethos.adapters.mutation.publication.retirement import proposal_retirement_r
 from ethos.adapters.mutation.remediation.guidance import closeout_apply_command
 from ethos.adapters.openspec.observation import active_change_names_in_ref
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
+from ethos.adapters.repo.commit.repaired import rebuilt_retirement_report
 from ethos.adapters.repo.commit.repaired import replaced_original_gaps
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import is_ancestor
@@ -363,9 +364,10 @@ def push_admission_report(
         return {**issue, "hook": "pre-push"}
     advertised = "tracking" if options.get("advertisement") == "tracking" else "network"
     if pushed_head in _ZERO_OIDS:
-        return proposal_retirement_report(
+        retired = proposal_retirement_report(
             repo, target_ref=target_ref, old=remote_head, remote=remote_name
         )
+        return rebuilt_retirement_report(repo, retired, remote_head)
     current_policy = load_branch_role_policy(repo)
     config = release_config(repo)
     topology = publication_topology(repo, config)

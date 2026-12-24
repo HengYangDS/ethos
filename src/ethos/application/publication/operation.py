@@ -49,7 +49,7 @@ from ethos.application.publication.request_gaps import publication_request_gaps
 from ethos.contracts.semantic import model_digest
 from ethos.repository.profile import load_repository_profile
 
-# One publish operation's body, which `_publishing` runs on the resolved root.
+# One publish operation's body, which `publishing` runs on the resolved root.
 type PublishImplementation = Callable[[Path, PublishRequest], EthosResult]
 
 
@@ -105,7 +105,7 @@ def _publication_effect_observation(
     return (effect, observations, reports, admission_gaps, verdict)
 
 
-def _publishing(implementation: PublishImplementation) -> PublishImplementation:
+def publishing(implementation: PublishImplementation) -> PublishImplementation:
     """Run a publish implementation on the resolved root, past the profile guard."""
 
     @wraps(implementation)
@@ -118,7 +118,7 @@ def _publishing(implementation: PublishImplementation) -> PublishImplementation:
     return publishing
 
 
-@_publishing
+@publishing
 def report_readiness(root: Path, request: PublishRequest) -> EthosResult:
     """Run `publish.readiness`; only `invoke` calls it."""
     context = observe_publication(
@@ -129,7 +129,7 @@ def report_readiness(root: Path, request: PublishRequest) -> EthosResult:
     )
 
 
-@_publishing
+@publishing
 def observe_hosted(root: Path, request: PublishRequest) -> EthosResult:
     """Run `publish.hosted.observe`; only `invoke` calls it.
 
@@ -169,7 +169,7 @@ def observe_hosted(root: Path, request: PublishRequest) -> EthosResult:
     )
 
 
-@_publishing
+@publishing
 def project_publication(root: Path, request: PublishRequest) -> EthosResult:
     """Run the probe, apply and retirement operations through the sole execution path.
 

@@ -35,6 +35,8 @@ from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import TransitionPlan
 from ethos.contracts.plan import git_effect_from_plan
 from ethos.contracts.value import mutable_json
+from ethos.contracts.verdict import report_verdict
+from ethos.normalization.coercion import string_sequence
 from ethos.repository.policy.commit import commit_policy_from_text
 
 if TYPE_CHECKING:
@@ -146,6 +148,27 @@ def replaced_original_gaps(root: Path, held: str) -> list[str]:
     applied = _applied_rebuilds(root, attestations)
     replaced = any(held in recorded_rebuild(result).pairs for result, _applied in applied)
     return ["rebuild_peer_not_empty"] if replaced else []
+
+
+def rebuilt_retirement_report(
+    root: Path, report: dict[str, object], held: str
+) -> dict[str, object]:
+    """Refuse a retirement report that would delete an original of an applied rebuild."""
+    rebuild_gaps = replaced_original_gaps(root, held)
+    if not rebuild_gaps:
+        return report
+    gaps = list(dict.fromkeys((*string_sequence(report.get("required_gaps")), *rebuild_gaps)))
+    verdict = "unknown" if report_verdict(report) == "unknown" else "block"
+    return {
+        **report,
+        "verdict": verdict,
+        "state": "unknown" if verdict == "unknown" else "blocked",
+        "required_gaps": gaps,
+        "decision": {
+            "action": "block",
+            "reason": "rebuild_peer_not_empty",
+        },
+    }
 
 
 def _rebuilt_relation(

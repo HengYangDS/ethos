@@ -2,7 +2,7 @@
 
 import json
 import subprocess
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
@@ -19,11 +19,9 @@ from ethos.repository.release.pin import bare_entry
 from ethos.repository.release.pin import pin_line
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
+from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import write_tree
 from tests.support.paradigm import CONFORMING
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 _WRAPPED = "<!--\n---\nsubject: sample:guide\n---\n-->\n\n# Guide\n"
 _RELEASE = (
@@ -137,6 +135,23 @@ def test_preview_names_each_repair_and_writes_nothing(
     assert calls == []
     assert not (repo / ".editorconfig").exists()
     assert (repo / "docs/guide.md").read_text(encoding="utf-8") == _WRAPPED
+
+
+def test_a_plan_over_the_results_bound_still_states_its_size(tmp_path: Path) -> None:
+    """The edits move to the detail file; the summary on the screen counts them."""
+    page = "---\nsubject: sample:p\nrole: explanation\nstate: active\nrelations: {}\n---\n\n# P\n"
+    pages = {
+        f"docs/architecture/p{n}.md": page.replace("sample:p", f"sample:p{n}") for n in range(80)
+    }
+    repo = _repository(tmp_path, pages)
+    argv = ("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")
+    shown = json.loads(run_ethos_raw(*argv).stdout)
+    assert "edits" in shown["bound"]["moved"]
+    assert "edits" not in shown["data"]
+    moved = json.loads(Path(shown["bound"]["detail"]["path"]).read_text(encoding="utf-8"))["data"]
+    counts = {name: len(moved[name]) for name in ("edits", "repaired_gaps", "report_only")}
+    assert counts.items() <= shown["summary"].items()
+    assert counts["edits"] == len(pages)
 
 
 def test_apply_writes_admitted_repairs_and_reports_what_remains(

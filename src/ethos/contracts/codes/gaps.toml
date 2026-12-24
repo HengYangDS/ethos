@@ -316,6 +316,8 @@ docs_visible_state_conflict = { owner = "repository.registry", detail = "the val
 docs_visible_status_empty = { owner = "repository.registry", detail = "the value that follows the colon" }
 docs_visible_title_missing = { owner = "repository.registry", detail = "the value that follows the colon" }
 duplicate_node_id = { owner = "contracts", detail = "the value that follows the colon" }
+editor_root_mismatch = { owner = "adapters.admission", repair = "name the worktree that the editor writes in with --editor-root, and the same one with --root" }
+editor_root_missing = { owner = "adapters.admission", repair = "repeat the same command with --editor-root <the worktree that the editor writes in>; a request for a tracked path needs it" }
 ethos_result_verdict_missing_or_invalid = { owner = "adapters.gates" }
 ethos_result_warning = { owner = "adapters.gates", detail = "the value that follows the colon" }
 expect_head_mismatch = { owner = "ethos" }
@@ -331,6 +333,11 @@ file_observation_scope_unavailable = { owner = "adapters" }
 file_observation_unreadable = { owner = "adapters", detail = "the value that follows the colon" }
 foreign_work_lane_present = { owner = "adapters.repo" }
 foreign_work_lane_retire_authority_required = { owner = "adapters.mutation" }
+forge_job_action_unsupported = { owner = "application", detail = "the peer's provider", meaning = "Jobs are read and retried on GitLab peers only.", repair = "use the peer's own CLI, as in `gh run rerun <run> --failed`" }
+forge_job_head_mismatch = { owner = "application", meaning = "The job belongs to another commit than --expect-head names.", repair = "read the job with `ethos forge job show` and name a job of the commit that you mean" }
+forge_job_not_retryable = { owner = "application", detail = "the job's status word", meaning = "Only a job whose status word is `failed` or `canceled` is retried.", repair = "wait until the job has ended, or start its pipeline again" }
+forge_job_retry_busy = { owner = "application", meaning = "A local lock that the retry needs stayed taken for the whole wait, and nothing was posted.", repair = "repeat the command; it reads what another caller recorded meanwhile" }
+forge_job_retry_recorded = { owner = "application", meaning = "This repository already asked for a retry of this job.", repair = "read the job's pipeline, and retry the new job by its own id when that one failed" }
 format_selection_increment_invalid = { owner = "repository.policy", detail = "the value that follows the colon" }
 formation_attestation_failed = { owner = "adapters.repo" }
 formation_commit_signer_missing = { owner = "ethos" }
@@ -715,7 +722,7 @@ lcov_line_invalid = { owner = "repository.policy" }
 lcov_record_unterminated = { owner = "repository.policy" }
 lease_apply_required = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_binding_mismatch = { owner = "adapters", detail = "the value that follows the colon" }
-lease_binding_missing = { owner = "adapters", detail = "the value that follows the colon" }
+lease_binding_missing = { owner = "adapters", detail = "the value that follows the colon", repair = "the session that the holder ref names binds the Lease with `ethos lane lease rebind`; any other caller needs `ethos lane lease takeover` with an accepted authorization" }
 lease_binding_unavailable = { owner = "adapters", detail = "the value that follows the colon" }
 lease_binding_unreadable = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_commit_uncertain = { owner = "adapters.store", detail = "the value that follows the colon" }
@@ -741,7 +748,7 @@ lease_reacquire_worktree_locked = { owner = "adapters.mutation" }
 lease_reacquire_worktree_not_linked = { owner = "adapters.mutation" }
 lease_rebind_generation_drift = { owner = "adapters.mutation" }
 lease_rebind_raced = { owner = "adapters.store", detail = "the value that follows the colon" }
-lease_rebind_ref_not_own_session = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+lease_rebind_ref_not_own_session = { owner = "adapters.mutation", detail = "the value that follows the colon", repair = "a rebind binds only the session that the holder ref names; a Lease held under any other ref moves with `ethos lane lease takeover` and an accepted authorization" }
 lease_reissue_identity_mismatch = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_resume_blocked_by_decision = { owner = "adapters.mutation" }
 lease_store_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
@@ -939,9 +946,9 @@ openspec_batch_invalid = { owner = "adapters.openspec" }
 openspec_batch_read_only_required = { owner = "adapters.openspec" }
 openspec_branch_unavailable = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_capability_metadata_invalid = { owner = "repository.openspec", detail = "the value that follows the colon" }
-openspec_change_incomplete = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+openspec_change_incomplete = { owner = "adapters.mutation", detail = "the value that follows the colon", repair = "finish or withdraw each open task and complete each artifact that `openspec status --change <change>` lists; a step that can only follow the archive is a plain bullet under Workflow follow-up" }
 openspec_change_metadata_prewrite_required = { owner = "adapters.openspec", detail = "the value that follows the colon" }
-openspec_change_path_mismatch = { owner = "adapters.openspec", detail = "the value that follows the colon" }
+openspec_change_path_mismatch = { owner = "adapters.openspec", detail = "the value that follows the colon", repair = "ask for the paths of each Change in a request of its own that names that Change with --change or ETHOS_CHANGE" }
 openspec_change_required = { owner = "adapters.openspec" }
 openspec_change_root_invalid = { owner = "repository.openspec" }
 openspec_command_timeout = { owner = "adapters.openspec" }
@@ -961,7 +968,7 @@ openspec_effective_version_mismatch = { owner = "adapters.openspec" }
 openspec_incoming_change_modified = { owner = "adapters.openspec", detail = "the value that follows the colon" }
 openspec_incoming_change_observation_unavailable = { owner = "adapters.openspec" }
 openspec_list_unreadable = { owner = "adapters.openspec" }
-openspec_material_path_uncovered = { owner = "ethos", detail = "the value that follows the colon" }
+openspec_material_path_uncovered = { owner = "ethos", detail = "the value that follows the colon", repair = "the selected Change does not admit this path now; repair first what `ethos status --json` reports for the Change, such as a missing artifact or heading, then repeat the request" }
 openspec_metadata_authority_unavailable = { owner = "repository.openspec", detail = "the value that follows the colon" }
 openspec_official_cli_missing = { owner = "adapters.openspec" }
 openspec_profile_not_enabled = { owner = "adapters.openspec" }
@@ -1038,7 +1045,7 @@ prewrite_index_locked = { owner = "adapters.admission" }
 prewrite_index_prestate_unavailable = { owner = "adapters.admission", repair = "while the index holds a conflict, ask with --target worktree for the same paths, then stage them; otherwise restore a readable HEAD and a readable, non-empty index, then repeat the command" }
 prewrite_index_split_index_unavailable = { owner = "adapters.admission" }
 prewrite_patch_binary_unsupported = { owner = "adapters.repo" }
-prewrite_patch_invalid = { owner = "adapters.repo" }
+prewrite_patch_invalid = { owner = "adapters.repo", repair = "pass the unchanged output of `git diff`, with its `diff --git` lines and its last newline; `git apply --numstat <file>` says what Git cannot read in it" }
 prewrite_patch_path_invalid = { owner = "adapters.repo" }
 prewrite_patch_preimage_mismatch = { owner = "adapters.admission" }
 prewrite_path_invalid_control_character = { owner = "adapters.admission" }
@@ -1170,6 +1177,7 @@ protected_branches_policy_missing = { owner = "repository.release" }
 protected_lane_prewrite_blocked = { owner = "adapters.admission", guards = ["Prewrite Admission"] }
 protected_root_mutation = { owner = "ethos", guards = ["Prewrite Admission", "Protected roots are observe-only by default", "Work Lane writes are exact lease-generation bound"] }
 protected_tags_policy_missing = { owner = "repository.release" }
+provider_query_failed = { owner = "application", detail = "the peer", meaning = "The peer's forge gave no usable answer.", repair = "sign in to the peer's forge CLI, then ask again" }
 public_command_contract_failure = { owner = "application" }
 publication_commit_peel_mismatch = { owner = "contracts", guards = ["Exact local Git object projection"] }
 publication_declaration_field_retired = { owner = "repository.release", detail = "the value that follows the colon" }
@@ -1755,7 +1763,7 @@ worktree_effect_sync_failed = { owner = "adapters.repo" }
 worktree_ignored_path_conflict = { owner = "adapters.repo" }
 worktree_index_mismatch = { owner = "adapters.repo" }
 worktree_status_unreadable = { owner = "adapters.repo" }
-write_admission_not_armed = { owner = "adapters.repo", detail = "the value that follows the colon" }
+write_admission_not_armed = { owner = "adapters.repo", detail = "the value that follows the colon", repair = "install the repository's hook runtime again with `ethos hook install --root <repository> --json`, then repeat the command" }
 
 [family]
 absorbed_ref_lease_ = "names a code assembled from parts at the site"

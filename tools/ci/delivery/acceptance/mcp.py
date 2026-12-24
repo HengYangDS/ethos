@@ -22,8 +22,10 @@ from ethos.application.inspection import inspect_repository
 from ethos.application.land.operation import land_repository
 from ethos.application.plan import plan_repository
 from ethos.application.publication.operation import publish_repository
+from ethos.application.result_projection import with_repairs
 from ethos.application.result_projection import with_runtime
 from ethos.repository.release.identity import is_release_build
+from ethos.result import EthosResult
 from ethos.result import expand_result
 
 
@@ -102,6 +104,11 @@ def _initialize(root: Path, git: str, env: dict[str, str]) -> None:
     _git(root, git, env, "commit", "--allow-empty", "--quiet", "-m", "initialize conformance")
 
 
+def _projected(result: EthosResult) -> dict[str, Any]:
+    """Return an SDK result as every surface answers it: with its repairs and its build."""
+    return with_runtime(with_repairs(result)).to_dict()
+
+
 async def _call(
     surface: str,
     *,
@@ -125,8 +132,7 @@ async def _call(
             "land": land_repository,
             "publish": publish_repository,
         }[name]
-        # Every surface names the build that answered, so the SDK call does the same.
-        return with_runtime(operation(root, **arguments)).to_dict()
+        return _projected(operation(root, **arguments))
     options: list[str] = []
     for key, value in arguments.items():
         if value is not False:
@@ -261,7 +267,7 @@ async def _adoption(
         assert before == {path: (path.stat().st_ino, path.stat().st_mtime_ns) for path in retained}
     async with Client(transport, timeout=30) as client:
         observed = (await client.call_tool("status")).structured_content
-        expected = with_runtime(inspect_repository(root)).to_dict()
+        expected = _projected(inspect_repository(root))
         assert observed == expected, {
             "different_fields": sorted(
                 key
@@ -344,7 +350,7 @@ async def _observations(
     client: Client[StdioTransport], command: tuple[str, ...], root: Path, env: dict[str, str]
 ) -> None:
     """Compare successful planning and live profile failure once across all transports."""
-    planning = with_runtime(plan_repository(root, changed=True)).to_dict()
+    planning = _projected(plan_repository(root, changed=True))
     assert (planning["verdict"], planning["state"]) == ("pass", "no_changes"), planning
     for caller in ("cli", "mcp"):
         assert (

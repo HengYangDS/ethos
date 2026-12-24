@@ -15,6 +15,7 @@ from ethos.contracts.operations.attestation import ATTESTATION
 from ethos.contracts.operations.declaration import Command
 from ethos.contracts.operations.declaration import Group
 from ethos.contracts.operations.declaration import Operation
+from ethos.contracts.operations.forge import FORGE
 from ethos.contracts.operations.handoff import HANDOFF
 from ethos.contracts.operations.hook import HOOK
 from ethos.contracts.operations.host import HOST
@@ -30,12 +31,25 @@ from ethos.contracts.operations.retire import RETIRE
 from ethos.contracts.operations.status import STATUS
 
 _ROOTS = (STATUS, PLAN, PROVE, LAND, PUBLISH, ADOPT)
-_LEAVES = (*ATTESTATION, *HOST, *HOOK, *LANE, *LANE_REPAIR, *RETIRE, *LEASE, *HANDOFF, ACCEPT)
+_LEAVES = (
+    *ATTESTATION,
+    *FORGE,
+    *HOST,
+    *HOOK,
+    *LANE,
+    *LANE_REPAIR,
+    *RETIRE,
+    *LEASE,
+    *HANDOFF,
+    ACCEPT,
+)
 COMMANDS: dict[str, Command] = {command.name: command for command in (*_ROOTS, *_LEAVES)}
 GROUPS: dict[str, Group] = {
     group.name: group
     for group in (
         Group(name="attestation", help="Record or query the sole Git-native Attestation set."),
+        Group(name="forge", help="Coordinates and jobs of the declared peers.", hidden=True),
+        Group(name="forge job", help="Read or retry one job of a declared GitLab peer."),
         Group(name="host", help="Admit heavy local work through the host's one queue."),
         Group(name="hook", help="Hook admission and guard reports.", hidden=True),
         Group(name="lane", help="Work Lane lifecycle and write admission.", hidden=True),

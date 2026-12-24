@@ -26,6 +26,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `repair:` line in the human output. No verdict, gap, next action or exit status changes. Three
   codes gain a repair: `openspec_active_change_ambiguous`, `prewrite_index_prestate_unavailable`
   and `product_reference_not_admitted_at_baseline`.
+- `ethos forge target`, `ethos forge job show` and `ethos forge job retry` answer for one declared
+  peer: its web and API coordinates, one GitLab job by its id, and the one retry of a failed or
+  canceled job of an expected commit. The group is hidden from `ethos --help`.
+- A proof that is refused before its first gate names the gates it was asked for under
+  `data.not_run`, and the human output prints every result's gates that did not run on a `not run:`
+  line. Nine codes gain a repair, among them `openspec_material_path_uncovered`,
+  `prewrite_patch_invalid` and `editor_root_missing`.
 
 ### Changed
 
@@ -40,6 +47,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   per report and ask Prettier's ignore file once, and `markdown-lint` takes its format verdict from
   the format gate's bulk path. No verdict changes; when a formatter refuses a file,
   `markdown-lint` reports the refusal alone instead of listing the drift found before it.
+- Patch admission no longer refuses a reference that a documentation page showed at the baseline in
+  a line that the patch leaves alone, so a native apply is not refused for old text. A line that it
+  writes, and a pipeline, a script or a module as a whole, still answer for what they name.
 - Not qualified by this release:
   - a receipted rollback from a declared pin and a pin followed across landings, each reported by
     the journey as `not_qualified`;
@@ -80,6 +90,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   gate schema already refuses it.
 - A generator record without a SHA-256 digest admits no tracked script. A script that could not be
   read used to match a record whose digest was empty.
+- `ethos lane prewrite` names the missing template heading beside every path that it closes; it
+  named the path alone, and only `ethos status` told the heading.
+- `ethos lane repair-paradigm` states in its summary how many edits it plans, how many gaps
+  they repair and how many are left to judgment, also when the plan itself is moved out of a
+  bounded result.
 - An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy
   reports that proof as `proven` instead of recording a second one, which publication read as
   `contradiction`. It asks before its gates, when it holds the proof slot and before it records, and

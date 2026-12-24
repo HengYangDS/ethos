@@ -36,6 +36,7 @@ from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.outcome import require
 from ethos.contracts.semantic import parse_semantic_json
+from ethos.normalization.coercion import object_sequence
 from ethos.repository.release.identity import is_release_build
 from ethos.result import EthosResult
 
@@ -75,7 +76,10 @@ def repair_lane_paradigm(root: Path, request: RepairParadigmRequest) -> EthosRes
         build = invoking_build_identity()
         release = build.product_version if is_release_build(build) else ""
     report = repair_paradigm(root=root, apply=request.apply, release=release, fill=request.fill)
-    return lane_result("lane repair-paradigm", report)
+    # The bound of a result moves these lists out of it and leaves the summary.
+    lists = ("edits", "repaired_gaps", "report_only")
+    counts = {name: len(object_sequence(report.get(name))) for name in lists}
+    return lane_result("lane repair-paradigm", report, summary=counts)
 
 
 def derive_lane_upgrade_from(root: Path, _request: UpgradeFromRequest) -> EthosResult:

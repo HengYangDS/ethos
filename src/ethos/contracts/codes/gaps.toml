@@ -322,7 +322,7 @@ ethos_result_verdict_missing_or_invalid = { owner = "adapters.gates" }
 ethos_result_warning = { owner = "adapters.gates", detail = "the value that follows the colon" }
 expect_head_mismatch = { owner = "ethos" }
 expect_head_required = { owner = "ethos" }
-expected_head_mismatch = { owner = "ethos" }
+expected_head_mismatch = { owner = "ethos", repair = "rerun the proof with --expect-head naming the current HEAD" }
 file_observation_deadline_exhausted = { owner = "adapters" }
 file_observation_duplicate_field = { owner = "adapters" }
 file_observation_empty = { owner = "adapters" }
@@ -358,7 +358,7 @@ formation_starter_unavailable = { owner = "adapters.repo" }
 formation_target_exists = { owner = "ethos" }
 frozen_tuple_invalid = { owner = "contracts" }
 full_proof_required = { owner = "adapters.mutation" }
-full_proof_requires_execute = { owner = "adapters.mutation" }
+full_proof_requires_execute = { owner = "adapters.mutation", repair = "rerun the proof with --execute so its gates run and its evidence is recorded" }
 gate_dependency_not_proven = { owner = "adapters.gates", detail = "the value that follows the colon" }
 gate_duplicate = { owner = "repository.policy", detail = "the value that follows the colon" }
 gate_execution_identity_mismatch = { owner = "adapters.gates", detail = "the value that follows the colon" }
@@ -366,15 +366,15 @@ gate_execution_not_proven = { owner = "repository.policy", detail = "the value t
 gate_failed = { owner = "contracts", detail = "the value that follows the colon" }
 gate_identity_mismatch = { owner = "repository.policy", detail = "the value that follows the colon" }
 gate_missing = { owner = "repository.policy", detail = "the value that follows the colon" }
-gate_policy_source_invalid = { owner = "repository.policy", detail = "the value that follows the colon" }
-gate_policy_source_missing = { owner = "repository.policy", detail = "the value that follows the colon" }
+gate_policy_source_invalid = { owner = "repository.policy", detail = "the value that follows the colon", repair = "fix the gate or its source in .ethos/profile.toml, or in the gate registry that [proof] gate_registry names, then rerun the proof" }
+gate_policy_source_missing = { owner = "repository.policy", detail = "the value that follows the colon", repair = "commit the source file that the gate declaration names, or fix its path in .ethos/profile.toml, then rerun the proof" }
 gate_provider_blocked = { owner = "adapters.gates", detail = "the value that follows the colon" }
 gate_provider_error = { owner = "adapters.gates", detail = "the value that follows the colon" }
 gate_provider_source_mismatch = { owner = "adapters.gates", detail = "the value that follows the colon" }
 gate_provider_unknown = { owner = "adapters.gates", detail = "the value that follows the colon" }
-gate_provider_unresolved = { owner = "adapters.gates", detail = "the value that follows the colon" }
+gate_provider_unresolved = { owner = "adapters.gates", detail = "the value that follows the colon", repair = "name a provider id from the gate provider registry in the gate's providers or verification_providers in .ethos/profile.toml, then rerun the proof" }
 gate_provider_warning = { owner = "adapters.gates", detail = "the value that follows the colon" }
-gate_registry_invalid = { owner = "repository.policy", detail = "the value that follows the colon" }
+gate_registry_invalid = { owner = "repository.policy", detail = "the value that follows the colon", repair = "fix the gate registry that [proof] gate_registry names in .ethos/profile.toml, then rerun the proof" }
 gate_results_empty = { owner = "repository.policy" }
 gate_results_invalid = { owner = "repository.policy" }
 gate_runner_error = { owner = "adapters.gates", detail = "the value that follows the colon" }
@@ -1147,7 +1147,7 @@ proof_execution_source_binding_missing = { owner = "contracts.proof" }
 proof_execution_source_changed = { owner = "ethos", guards = ["Exact commit proof binds observed execution source"] }
 proof_execution_source_mismatch = { owner = "contracts.proof" }
 proof_execution_source_unavailable = { owner = "adapters.repo", detail = "the value that follows the colon" }
-proof_floor_empty = { owner = "repository.policy", guards = ["Every repository shares the obligations ETHOS owns"] }
+proof_floor_empty = { owner = "repository.policy", guards = ["Every repository shares the obligations ETHOS owns"], repair = "declare at least one gate under [[proof.gates]] in .ethos/profile.toml, or remove the empty [proof] section" }
 proof_gate_not_importable = { owner = "repository.policy", detail = "the value that follows the colon" }
 proof_gate_not_policy_conformant = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 proof_head_missing = { owner = "application.proof" }
@@ -1256,7 +1256,8 @@ quality_carrier_role_observation_invalid = { owner = "adapters.repo" }
 quality_carrier_role_observation_unknown = { owner = "adapters.repo" }
 quality_floor_version_unsupported = { owner = "repository.policy", detail = "the value that follows the colon" }
 quality_gate_failed = { owner = "adapters.gates", detail = "the value that follows the colon" }
-quality_gate_verifier_missing = { owner = "repository.policy", detail = "the value that follows the colon" }
+quality_gate_verifier_missing = { owner = "repository.policy", detail = "the value that follows the colon", repair = "give the mapped gate a provider that verifies its axis in .ethos/profile.toml: provider.python-static for static-analysis, provider.python-behavior for behavior" }
+quality_gate_undeclared = { owner = "repository.policy", detail = "the value that follows the colon", repair = "declare a gate for this quality axis in .ethos/profile.toml: list it in [proof] code_correctness_gates, map the axis to it under [proof.code_correctness_map], give the gate providers for the axis (provider.python-static for static-analysis, provider.python-behavior for behavior), then rerun the proof" }
 quality_input_inventory_unavailable = { owner = "adapters.gates", detail = "the value that follows the colon" }
 quality_obligation_unproven = { owner = "repository.policy", detail = "the value that follows the colon" }
 quality_script_discovery_invalid = { owner = "adapters.repo" }

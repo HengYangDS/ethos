@@ -12,6 +12,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- A proof refused at the plan names the repair of its gaps: its next action takes the remediation
+  hint, then the registered repair, then the generic sentence, and a gapped proof result carries
+  `data.remediation` as `land` does. An axis of the code correctness map that the profile maps to
+  no gate is refused as `quality_gate_undeclared:<axis>`; the registry states the repairs of the
+  proof-policy family, and the configuration reference states the `[proof]` declaration.
+
 ## [0.3.0-beta.1] - 2026-12-24
 
 ### Added

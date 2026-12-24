@@ -13,9 +13,9 @@ from collections import Counter
 from typing import TYPE_CHECKING
 
 from ethos.adapters.repo.commit.rebuild.originals import tree_paths
+from ethos.repository.paradigm.message_items import scanned_lines
 from ethos.repository.paradigm.peer_identity import attributed
 from ethos.repository.paradigm.peer_identity import replacement_spans
-from ethos.repository.paradigm.peer_identity import scanned_lines
 
 if TYPE_CHECKING:
     from collections.abc import Collection

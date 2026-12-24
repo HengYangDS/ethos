@@ -152,34 +152,35 @@ def _introduced(repo, head, *excluded):
     return tuple(walk.stdout.splitlines())
 
 
+def _reimported(repo, original, repaired):
+    """Merge a lane that still descends from the replaced object into the repaired history."""
+    tree = git(repo, "rev-parse", f"{original}^{{tree}}")
+    lane = git(repo, "commit-tree", "-S", tree, "-p", original, "-m", "fix: lane on old history")
+    parents = ("-p", lane, "-p", repaired)
+    return git(repo, "commit-tree", "-S", tree, *parents, "-m", "chore: merge old lane into dev")
+
+
+def _admission(repo, proposed, peer, **options):
+    """Judge one push of the proposed head to the peer's accepted branch."""
+    return commit_range_admission_report(
+        repo,
+        target_ref="refs/heads/dev",
+        proposed_head=proposed,
+        remote_head=peer,
+        remote_name="origin",
+        **options,
+    )
+
+
 def test_superseded_history_blocks_a_descendant_of_a_corrected_object(tmp_path):
     """A merge re-importing pre-repair lane history is refused once the peer has the repair."""
     repo, original, repaired = _history_repair(tmp_path)
-    tree = git(repo, "rev-parse", f"{original}^{{tree}}")
-    lane = git(repo, "commit-tree", "-S", tree, "-p", original, "-m", "fix: lane on old history")
-    merge = git(
-        repo,
-        "commit-tree",
-        "-S",
-        tree,
-        "-p",
-        lane,
-        "-p",
-        repaired,
-        "-m",
-        "chore: merge old lane into repaired dev",
-    )
+    merge = _reimported(repo, original, repaired)
     introduced = _introduced(repo, merge, repaired)
     assert superseded_history_gaps(repo, merge, introduced=introduced) == [
         f"commit_range_superseded_history:{original}"
     ]
-    report = commit_range_admission_report(
-        repo,
-        target_ref="refs/heads/dev",
-        proposed_head=merge,
-        remote_head=repaired,
-        remote_name="origin",
-    )
+    report = _admission(repo, merge, repaired)
     assert report["verdict"] == "block", report
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
@@ -198,13 +199,7 @@ def test_superseded_history_blocks_a_descendant_of_a_corrected_object(tmp_path):
     )
     assert superseded_history_gaps(repo, clean, introduced=_introduced(repo, clean)) == []
     assert superseded_history_gaps(repo, clean, introduced=_introduced(repo, clean, repaired)) == []
-    admitted = commit_range_admission_report(
-        repo,
-        target_ref="refs/heads/dev",
-        proposed_head=clean,
-        remote_head=repaired,
-        remote_name="origin",
-    )
+    admitted = _admission(repo, clean, repaired)
     assert admitted["verdict"] == "pass", admitted
 
 
@@ -216,30 +211,11 @@ def test_superseded_history_blocks_a_descendant_of_a_plain_replaced_object(tmp_p
     new = applied["head"]
     assert isinstance(new, str)
     assert new != old
-    tree = git(repo, "rev-parse", f"{old}^{{tree}}")
-    lane = git(repo, "commit-tree", "-S", tree, "-p", old, "-m", "fix: lane on old identity")
-    merge = git(
-        repo,
-        "commit-tree",
-        "-S",
-        tree,
-        "-p",
-        lane,
-        "-p",
-        new,
-        "-m",
-        "chore: merge old lane into repaired dev",
-    )
+    merge = _reimported(repo, old, new)
     assert superseded_history_gaps(repo, merge, introduced=_introduced(repo, merge, new)) == [
         f"commit_range_superseded_history:{old}"
     ]
-    report = commit_range_admission_report(
-        repo,
-        target_ref="refs/heads/dev",
-        proposed_head=merge,
-        remote_head=new,
-        remote_name="origin",
-    )
+    report = _admission(repo, merge, new)
     assert report["verdict"] == "block", report
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
@@ -249,28 +225,11 @@ def test_superseded_history_blocks_a_descendant_of_a_plain_replaced_object(tmp_p
 def test_superseded_history_keeps_the_other_range_gaps(tmp_path):
     """A superseded-history refusal still names the range's signature gap."""
     repo, original, repaired = _history_repair(tmp_path)
-    tree = git(repo, "rev-parse", f"{original}^{{tree}}")
-    lane = git(repo, "commit-tree", "-S", tree, "-p", original, "-m", "fix: lane on old history")
-    merge = git(
-        repo,
-        "commit-tree",
-        "-S",
-        tree,
-        "-p",
-        lane,
-        "-p",
-        repaired,
-        "-m",
-        "chore: merge old lane into repaired dev",
+    merge = _reimported(repo, original, repaired)
+    unsigned = git(
+        repo, "commit-tree", f"{merge}^{{tree}}", "-p", merge, "-m", "fix: unsigned after merge"
     )
-    unsigned = git(repo, "commit-tree", tree, "-p", merge, "-m", "fix: unsigned after merge")
-    report = commit_range_admission_report(
-        repo,
-        target_ref="refs/heads/dev",
-        proposed_head=unsigned,
-        remote_head=repaired,
-        remote_name="origin",
-    )
+    report = _admission(repo, unsigned, repaired)
     assert report["verdict"] == "block", report
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
@@ -281,22 +240,9 @@ def test_superseded_history_keeps_the_other_range_gaps(tmp_path):
 def test_unreadable_range_blocks_the_repaired_history_shortcut(tmp_path):
     """A failed range walk refuses the repaired-history shortcut instead of admitting it."""
     repo, original, repaired = _history_repair(tmp_path)
-    admitted = commit_range_admission_report(
-        repo,
-        target_ref="refs/heads/dev",
-        proposed_head=repaired,
-        remote_head=original,
-        remote_name="origin",
-    )
+    admitted = _admission(repo, repaired, original)
     assert admitted["state"] == "repaired_history", admitted
-    report = commit_range_admission_report(
-        repo,
-        target_ref="refs/heads/dev",
-        proposed_head=repaired,
-        remote_head=original,
-        remote_name="origin",
-        accepted_history=("missing-accepted-revision",),
-    )
+    report = _admission(repo, repaired, original, accepted_history=("missing-accepted-revision",))
     assert report["verdict"] == "block", report
     assert report["required_gaps"] == [f"commit_range_unreadable:{original}:{repaired}"]
 
@@ -306,14 +252,7 @@ def test_unreadable_range_keeps_the_policy_gap(tmp_path):
     repo = init_git_repo(tmp_path / "repo")
     baseline = git(repo, "rev-parse", "HEAD")
     proposed = commit_named(repo, "fix: policy", "policy", policy="[commit_policy\n")
-    report = commit_range_admission_report(
-        repo,
-        target_ref="refs/heads/dev",
-        proposed_head=proposed,
-        remote_head=baseline,
-        remote_name="origin",
-        accepted_history=("missing-accepted-revision",),
-    )
+    report = _admission(repo, proposed, baseline, accepted_history=("missing-accepted-revision",))
     assert report["verdict"] == "block", report
     gaps = report["required_gaps"]
     assert isinstance(gaps, list)
@@ -324,20 +263,7 @@ def test_unreadable_range_keeps_the_policy_gap(tmp_path):
 def test_inconclusive_ancestry_probe_keeps_the_repair_suspected(tmp_path, monkeypatch):
     """An unanswered merge-base probe validates the repair instead of skipping it."""
     repo, original, repaired = _history_repair(tmp_path)
-    tree = git(repo, "rev-parse", f"{original}^{{tree}}")
-    lane = git(repo, "commit-tree", "-S", tree, "-p", original, "-m", "fix: lane on old history")
-    merge = git(
-        repo,
-        "commit-tree",
-        "-S",
-        tree,
-        "-p",
-        lane,
-        "-p",
-        repaired,
-        "-m",
-        "chore: merge old lane into repaired dev",
-    )
+    merge = _reimported(repo, original, repaired)
     introduced = _introduced(repo, merge, repaired)
     original_run_git = git_adapter.run_git
 

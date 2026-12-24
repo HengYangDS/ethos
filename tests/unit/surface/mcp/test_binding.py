@@ -162,43 +162,33 @@ def test_bound_tools_reject_a_changed_lineage(tmp_path, monkeypatch):
     asyncio.run(exercise())
 
 
-def test_bound_tools_name_an_unreadable_anchor_without_prescribing_a_restart(tmp_path, monkeypatch):
-    """A read that failed refuses the call and says a restart does not change the read."""
+@pytest.mark.parametrize(
+    ("state", "named", "advice"),
+    [
+        (PROCESS_UNREADABLE, "identity unreadable", "restart does not change"),
+        (PROCESS_ABSENT, "identity changed", "restart"),
+    ],
+)
+def test_bound_tools_name_a_lost_anchor_and_what_a_restart_does(
+    tmp_path, monkeypatch, state, named, advice
+):
+    """A failed read says that a restart does not change it; an exited anchor needs a restart."""
     root = init_git_repo(tmp_path / "bound")
     monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
     anchor = HolderIdentity("claude", "local_bound", 4242, _ANCHOR_STARTED)
     monkeypatch.setattr("ethos.application.caller.holder_identity", lambda: anchor)
-    _anchor_read(monkeypatch, ProcessRead(PROCESS_UNREADABLE))
+    _anchor_read(monkeypatch, ProcessRead(state))
     server = create_server(root)
 
     async def exercise():
         async with Client(server) as client:
             rejected = await client.call_tool("adopt", raise_on_error=False)
             assert rejected.is_error
-            assert "identity unreadable" in str(rejected.content)
-            assert "restart does not change" in str(rejected.content)
+            assert named in str(rejected.content)
+            assert advice in str(rejected.content)
+            assert ("does not change" in str(rejected.content)) == (state == PROCESS_UNREADABLE)
             # A refusal is answered before dispatch, so it creates nothing either.
             assert not (root / ".ethos").exists()
-
-    asyncio.run(exercise())
-
-
-def test_bound_tools_name_a_dead_anchor_with_the_restart_that_repairs_it(tmp_path, monkeypatch):
-    """A session whose anchor process exited is a changed anchor, which a restart repairs."""
-    root = init_git_repo(tmp_path / "bound")
-    monkeypatch.setenv("ETHOS_ACTOR", "bound-actor")
-    anchor = HolderIdentity("claude", "local_bound", 4242, _ANCHOR_STARTED)
-    monkeypatch.setattr("ethos.application.caller.holder_identity", lambda: anchor)
-    _anchor_read(monkeypatch, ProcessRead(PROCESS_ABSENT))
-    server = create_server(root)
-
-    async def exercise():
-        async with Client(server) as client:
-            rejected = await client.call_tool("adopt", raise_on_error=False)
-            assert rejected.is_error
-            assert "identity changed" in str(rejected.content)
-            assert "restart" in str(rejected.content)
-            assert "does not change" not in str(rejected.content)
 
     asyncio.run(exercise())
 

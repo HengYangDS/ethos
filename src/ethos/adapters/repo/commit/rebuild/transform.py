@@ -28,9 +28,9 @@ from ethos.adapters.repo.commit.rebuild.originals import reached_objects
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import refuse
+from ethos.repository.paradigm.message_items import scanned_lines
 from ethos.repository.paradigm.peer_identity import numbering
 from ethos.repository.paradigm.peer_identity import redact_text
-from ethos.repository.paradigm.peer_identity import scanned_lines
 
 if TYPE_CHECKING:
     import re

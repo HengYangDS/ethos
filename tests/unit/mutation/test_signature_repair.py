@@ -36,6 +36,28 @@ from tests.support.signature import resign
 from tests.support.signature import signature_repository
 
 
+def _apply(repo, old, **selected):
+    """Apply the authorized repair of one head."""
+    return resign(repo, old, apply=True, authorized=True, **selected)
+
+
+def _observe_at(boundary, repo, old, records):
+    """Judge the recorded evidence at the public repair or at the ref transaction hook."""
+    if boundary == "public":
+        return _apply(repo, old)
+    result = next(item for item in records if item.predicate == "effect:commit-signature")
+    new = result.payload.body["replacement"]
+    assert result.plan_digest is not None
+    write_ref_intent(
+        root=repo,
+        ref_name="refs/heads/dev",
+        update=GitRefUpdate(expected=old, desired=new),
+        operation="commit.identity-replace",
+        plan_digest=result.plan_digest,
+    )
+    return signature_repair_ref_report(repo, "refs/heads/dev", old, new)
+
+
 @pytest.mark.parametrize("coupled", [False, True])
 def test_repair_has_readonly_readiness_and_exact_selected_effects(tmp_path, monkeypatch, coupled):
     repo, old, candidate = signature_repository(tmp_path, coupled=coupled)
@@ -51,7 +73,7 @@ def test_repair_has_readonly_readiness_and_exact_selected_effects(tmp_path, monk
         (repo / ".git/index").read_bytes(),
     ) == before
 
-    applied = resign(repo, old, apply=True, authorized=True)
+    applied = _apply(repo, old)
 
     assert (applied["verdict"], applied["state"]) == ("pass", "signature_repaired")
     new = applied["head"]
@@ -65,7 +87,7 @@ def test_repair_has_readonly_readiness_and_exact_selected_effects(tmp_path, monk
     monkeypatch.setattr(
         repair, "prepare_history_repair", lambda *_a, **_k: pytest.fail("must not repeat signing")
     )
-    replay = resign(repo, old, apply=True, authorized=True)
+    replay = _apply(repo, old)
     assert replay["state"] == "signature_repaired"
     assert replay["head"] == new
 
@@ -87,7 +109,7 @@ def test_repair_rejects_before_signing(tmp_path, monkeypatch, case):
 def test_repair_passes_installed_hooks_without_candidate_at_replacement(tmp_path):
     repo, old, candidate = signature_repository(tmp_path, coupled=True)
     install_fixture_hook_runtime(repo)
-    result = resign(repo, old, apply=True, authorized=True)
+    result = _apply(repo, old)
     assert (result["verdict"], result["state"]) == ("pass", "signature_repaired"), result
     assert git(repo, "rev-parse", "dev") == git(candidate, "rev-parse", "HEAD") == result["head"]
 
@@ -98,7 +120,7 @@ def test_repair_keeps_unrelated_candidate_and_independent_release(tmp_path):
     git(candidate, "add", "README.md")
     git(candidate, "commit", "-m", "fix: independent candidate")
     other = git(candidate, "rev-parse", "HEAD")
-    result = resign(repo, old, apply=True, authorized=True)
+    result = _apply(repo, old)
     assert result["state"] == "signature_repaired"
     assert git(candidate, "rev-parse", "HEAD") == other
     assert git(repo, "rev-parse", "main") == old
@@ -108,7 +130,7 @@ def test_repair_supports_local_only_without_candidate_or_release_refs(tmp_path):
     repo, old, candidate = signature_repository(tmp_path)
     git(repo, "worktree", "remove", str(candidate))
     git(repo, "branch", "-D", "candidate/dev", "main")
-    result = resign(repo, old, apply=True, authorized=True)
+    result = _apply(repo, old)
     assert result["state"] == "signature_repaired", result
     assert git(repo, "for-each-ref", "--format=%(refname)", "refs/heads") == "refs/heads/dev"
     assert git(repo, "remote") == ""
@@ -144,7 +166,7 @@ def test_repair_recovers_observed_results_without_repeating_effects(tmp_path, mo
         raise OSError(error)
 
     monkeypatch.setattr(repair, target, interrupt)
-    first = resign(repo, old, apply=True, authorized=True)
+    first = _apply(repo, old)
     assert first["verdict"] != "pass"
     assert len(signed) == 1
     assert first["replacement"] == signed[0]
@@ -157,7 +179,7 @@ def test_repair_recovers_observed_results_without_repeating_effects(tmp_path, mo
         for item in effects["worktrees"]
     )
     monkeypatch.setattr(repair, target, native)
-    result = resign(repo, old, apply=True, authorized=True)
+    result = _apply(repo, old)
     assert (result["verdict"], result["state"]) == ("pass", "signature_repaired")
     assert signed == [result["head"]]
 
@@ -182,7 +204,7 @@ def test_repair_rejects_relocated_git_common_directory_before_recovery(tmp_path,
     git(repo, "init", "--separate-git-dir", str(moved), str(repo))
     assert read_attestation_set(repo)[1] == records
     before = git(repo, "show-ref")
-    result = resign(repo, old, apply=True, authorized=True)
+    result = _apply(repo, old)
     assert result["verdict"] == "block", result
     assert result["required_gaps"] == ["signature_repair_coordinates_mismatch"]
     assert git(repo, "show-ref") == before
@@ -246,20 +268,7 @@ def test_repair_rejects_reissued_evidence_at_both_effect_boundaries(
     git(repo, "update-ref", "-d", ATTESTATION_SET_REF)
     record_attestations(repo, tuple(altered))
     before = git(repo, "show-ref"), (repo / ".git/index").read_bytes()
-    if boundary == "public":
-        observed = resign(repo, old, apply=True, authorized=True)
-    else:
-        result = next(item for item in altered if item.predicate == "effect:commit-signature")
-        new = result.payload.body["replacement"]
-        assert result.plan_digest is not None
-        write_ref_intent(
-            root=repo,
-            ref_name="refs/heads/dev",
-            update=GitRefUpdate(expected=old, desired=new),
-            operation="commit.identity-replace",
-            plan_digest=result.plan_digest,
-        )
-        observed = signature_repair_ref_report(repo, "refs/heads/dev", old, new)
+    observed = _observe_at(boundary, repo, old, tuple(altered))
     assert observed is not None
     assert observed["verdict"] == "block", observed
     assert (git(repo, "show-ref"), (repo / ".git/index").read_bytes()) == before
@@ -319,20 +328,7 @@ def test_repair_rejects_fresh_worktree_or_recompiled_scope_drift(
         record_attestations(repo, tuple(altered))
         records = tuple(altered)
     before = git(repo, "show-ref"), (candidate / "README.md").read_bytes()
-    if boundary == "public":
-        observed = resign(repo, old, apply=True, authorized=True)
-    else:
-        result = next(item for item in records if item.predicate == "effect:commit-signature")
-        assert result.plan_digest is not None
-        new = result.payload.body["replacement"]
-        write_ref_intent(
-            root=repo,
-            ref_name="refs/heads/dev",
-            update=GitRefUpdate(expected=old, desired=new),
-            operation="commit.identity-replace",
-            plan_digest=result.plan_digest,
-        )
-        observed = signature_repair_ref_report(repo, "refs/heads/dev", old, new)
+    observed = _observe_at(boundary, repo, old, records)
     assert observed is not None
     assert observed["verdict"] == "block", observed
     assert (git(repo, "show-ref"), (candidate / "README.md").read_bytes()) == before
@@ -344,7 +340,7 @@ def test_repair_lock_contention_is_waiting_not_an_unknown_effect(tmp_path):
     lock.parent.mkdir(parents=True, exist_ok=True)
     before = git(repo, "show-ref")
     with FileLock(str(lock)):
-        result = resign(repo, old, apply=True, authorized=True)
+        result = _apply(repo, old)
     assert result["verdict"] == "block"
     assert result["state"] == "waiting"
     assert result["required_gaps"] == ["signature_repair_in_progress"]
@@ -386,7 +382,7 @@ def test_signature_hook_rejects_intent_without_recorded_result(tmp_path):
 def test_an_untrusted_signer_moves_no_ref(tmp_path):
     repo, old, _candidate = signature_repository(tmp_path)
     (tmp_path / "trust/allowed-signers").write_text("")
-    result = resign(repo, old, apply=True, authorized=True)
+    result = _apply(repo, old)
     assert result["required_gaps"] == ["history_repair_signature_untrusted"], result
     effects = result["effects"]
     assert isinstance(effects, dict)
@@ -403,16 +399,16 @@ def test_an_interrupted_signing_continues_only_for_its_actor(tmp_path, monkeypat
 
     with monkeypatch.context() as scope:
         scope.setattr(repair, "prepare_history_repair", interrupt)
-        assert resign(repo, old, apply=True, authorized=True)["verdict"] == "unknown"
+        assert _apply(repo, old)["verdict"] == "unknown"
     with monkeypatch.context() as scope:
         scope.setenv("ETHOS_ACTOR", "another-authorized-maintainer")
-        denied = resign(repo, old, apply=True, authorized=True)
+        denied = _apply(repo, old)
     assert (denied["verdict"], denied["required_gaps"]) == (
         "block",
         ["signature_repair_actor_mismatch"],
     )
     assert git(repo, "rev-parse", "HEAD") == old
-    assert resign(repo, old, apply=True, authorized=True)["state"] == "signature_repaired"
+    assert _apply(repo, old)["state"] == "signature_repaired"
 
 
 def test_a_repair_without_a_record_names_its_corrections(tmp_path):

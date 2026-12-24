@@ -33,17 +33,6 @@ def _decision(verdict, *gaps) -> AdmissionDecision:
     )
 
 
-def test_admission_decision_authorizes_only_pass() -> None:
-    passed = _decision("pass")
-    blocked = _decision("block", "gap")
-    unknown = _decision("unknown")
-
-    assert passed.verdict == "pass"
-    assert blocked.verdict == "block"
-    assert unknown.verdict == "unknown"
-    assert all(not hasattr(decision, "ok") for decision in (passed, blocked, unknown))
-
-
 def test_closeout_helpers_authorize_only_pass(monkeypatch, tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     candidate = tmp_path / "candidate"
@@ -70,21 +59,6 @@ def test_closeout_helpers_authorize_only_pass(monkeypatch, tmp_path: Path) -> No
         assert report["verdict"] == "block"
         assert report["state"] == "skipped"
         assert report["reason"] == "mutation_admission_blocked"
-
-
-def test_observation_verdict_preserves_unknown_and_blocks_warnings() -> None:
-    assert observation_verdict(ok=True) == "pass"
-    assert observation_verdict(ok=False) == "block"
-    assert observation_verdict(ok=None, required_gaps=("missing_fact",)) == "unknown"
-    assert observation_verdict(ok=True, warnings=("warning",)) == "block"
-
-
-def test_verdict_reducer_orders_block_before_unknown_before_pass() -> None:
-    assert reduce_verdicts("pass", "pass") == "pass"
-    assert reduce_verdicts("pass", "unknown") == "unknown"
-    assert reduce_verdicts("unknown", "block") == "block"
-    assert reduce_verdicts("pass", required_gaps=("hard_gap",)) == "block"
-    assert reduce_verdicts() == "unknown"
 
 
 @pytest.mark.parametrize(

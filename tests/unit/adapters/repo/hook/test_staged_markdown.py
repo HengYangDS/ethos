@@ -1,12 +1,10 @@
 """The Markdown list rule that `pre-commit` admits on staged index blobs."""
 
-from io import StringIO
 from typing import TYPE_CHECKING
 
 import pytest
 
-from ethos.adapters.repo.hook.protocol import execute_hook
-from tests.support.runtime_scenarios import git_process
+from tests.unit.adapters.repo.hook.staged import assert_staged
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -39,12 +37,4 @@ def test_pre_commit_admits_the_list_rule_on_staged_markdown(
 
     A staged file under a record root that a profile declares is new or changed, so it is judged.
     """
-    for name, text in staged.items():
-        (repo / name).parent.mkdir(parents=True, exist_ok=True)
-        (repo / name).write_text(text, encoding="utf-8")
-    assert git_process(repo, "add", *staged).returncode == 0
-    for name, text in unstaged.items():
-        (repo / name).write_text(text, encoding="utf-8")
-    assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == int(bool(gap))
-    error = capsys.readouterr().err
-    assert (f"pre_commit_markdown_spacing:{gap}" in error) if gap else not error
+    assert_staged(repo, capsys, staged, unstaged, gap and f"pre_commit_markdown_spacing:{gap}")

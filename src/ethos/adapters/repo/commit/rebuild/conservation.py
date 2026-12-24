@@ -20,8 +20,8 @@ from ethos.adapters.repo.commit.rebuild.originals import GITLINK
 from ethos.adapters.repo.commit.rebuild.originals import number_files
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import require
+from ethos.repository.paradigm.message_items import trailer_line
 from ethos.repository.paradigm.peer_identity import aligned
-from ethos.repository.paradigm.peer_identity import trailer_line
 
 if TYPE_CHECKING:
     from collections.abc import Callable

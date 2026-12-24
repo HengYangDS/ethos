@@ -52,6 +52,8 @@ class _Mise:
         self.rows = rows
         self.which = which
         self.bin_paths = bin_paths
+        # A query's own exit code, output and error, where a case replaces its answer.
+        self.failures: dict[str, tuple[int, str, str]] = {}
 
     def __call__(
         self,
@@ -64,6 +66,8 @@ class _Mise:
     ) -> subprocess.CompletedProcess[str]:
         del files, executable
         assert offline is True
+        if failure := self.failures.get(arguments[0]):
+            return subprocess.CompletedProcess(arguments, *failure)
         answers = {
             ("ls", "--current", "--json"): json.dumps(self.rows),
             ("env", "--json"): "{}",
@@ -84,6 +88,14 @@ def supply(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     monkeypatch.setattr(mise, "_root_trusted", lambda _root, _executable: True)
     monkeypatch.setattr(mise, "mise_version", lambda _executable: (2026, 10, 25), raising=False)
     return {"node": node, "npm": npm}
+
+
+def _without_npm(supply: dict[str, Path]) -> dict[str, object]:
+    """List node as installed and the locked npm as missing."""
+    return {
+        "node": _row(supply["node"], "26.13.0"),
+        "npm": _row(supply["npm"], "12.2.1", installed=False),
+    }
 
 
 def _files(lock: str = "lock") -> dict[str, str]:
@@ -189,10 +201,7 @@ def test_the_refusal_names_the_action_that_can_help(
     absent: str,
 ) -> None:
     """The regression, trust and installation each fix a different missing supply."""
-    rows = {
-        "node": _row(supply["node"], "26.13.0"),
-        "npm": _row(supply["npm"], "12.2.1", installed=False),
-    }
+    rows = _without_npm(supply)
     monkeypatch.setattr(mise, "run_mise", _Mise(rows, supply["node"] / "bin/npm", ()))
     monkeypatch.setattr(mise, "_root_trusted", lambda _root, _executable: trusted)
     monkeypatch.setattr(mise, "mise_version", lambda _executable: version, raising=False)
@@ -225,25 +234,11 @@ def test_an_environment_warning_names_the_missing_tool(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, supply: dict[str, Path]
 ) -> None:
     """Mise's warning about a missing locked tool becomes that tool's gap and remedy."""
-    rows = {
-        "node": _row(supply["node"], "26.13.0"),
-        "npm": _row(supply["npm"], "12.2.1", installed=False),
-    }
+    rows = _without_npm(supply)
     answers = _Mise(rows, supply["node"] / "bin/npm", (supply["node"] / "bin",))
 
-    def warn(
-        root: Path,
-        arguments: tuple[str, ...],
-        *,
-        files: object = None,
-        offline: bool,
-        executable: Path | None = None,
-    ) -> subprocess.CompletedProcess[str]:
-        if arguments == ("env", "--json"):
-            return subprocess.CompletedProcess(arguments, 0, "{}", "mise WARN  missing: npm@12.2.1")
-        return answers(root, arguments, files=files, offline=offline, executable=executable)
-
-    monkeypatch.setattr(mise, "run_mise", warn)
+    answers.failures["env"] = (0, "{}", "mise WARN  missing: npm@12.2.1")
+    monkeypatch.setattr(mise, "run_mise", answers)
     monkeypatch.setattr(mise, "mise_version", lambda _executable: (2026, 11, 0))
 
     with pytest.raises(ValueError, match=r"mise_supply_incomplete:npm@12\.2\.1; cause:") as refused:
@@ -272,19 +267,8 @@ def test_an_unreadable_supply_report_is_refused(
     """A failed or malformed `mise ls` answer never stands in for a complete supply."""
     answers = _Mise({}, supply["node"] / "bin/npm", (supply["node"] / "bin",))
 
-    def report(
-        root: Path,
-        arguments: tuple[str, ...],
-        *,
-        files: object = None,
-        offline: bool,
-        executable: Path | None = None,
-    ) -> subprocess.CompletedProcess[str]:
-        if arguments[0] == "ls":
-            return subprocess.CompletedProcess(arguments, returncode, listed, "failed")
-        return answers(root, arguments, files=files, offline=offline, executable=executable)
-
-    monkeypatch.setattr(mise, "run_mise", report)
+    answers.failures["ls"] = (returncode, listed, "failed")
+    monkeypatch.setattr(mise, "run_mise", answers)
 
     with pytest.raises(ValueError, match=f"^{gap}"):
         _resolve(tmp_path, environment=False)
@@ -295,10 +279,7 @@ def test_a_regression_needs_a_readable_version_and_a_graph_lock(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, supply: dict[str, Path], version_output: str
 ) -> None:
     """Without a readable 2026.11 version and a graph lock entry, the remedy is installation."""
-    rows = {
-        "node": _row(supply["node"], "26.13.0"),
-        "npm": _row(supply["npm"], "12.2.1", installed=False),
-    }
+    rows = _without_npm(supply)
     # The fixture stubs the version reader; this case reads the version from a real executable.
     monkeypatch.undo()
     monkeypatch.setattr(mise, "run_mise", _Mise(rows, supply["node"] / "bin/npm", ()))

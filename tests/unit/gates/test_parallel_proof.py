@@ -75,6 +75,13 @@ def _graph(dependencies, *, writer="", resource_locks=None, **attributes):
     }
 
 
+def _run_with(monkeypatch: pytest.MonkeyPatch, registry: object, runner: type) -> None:
+    """Resolve one gate registry and run its gates with one runner."""
+    policy = SimpleNamespace(registry=registry)
+    monkeypatch.setattr(proof_operation, "resolve_gate_policy", lambda *_a, **_k: policy)
+    monkeypatch.setattr(proof_operation, "LocalGateRunner", runner)
+
+
 @pytest.mark.parametrize("mode", ["parallel", "interrupted", "dry-run"])
 def test_run_plan_checks_executes_ready_checks_concurrently_in_plan_order(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys, mode: str
@@ -98,10 +105,7 @@ def test_run_plan_checks_executes_ready_checks_concurrently_in_plan_order(
                 raise KeyboardInterrupt(message)
             return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
 
-    monkeypatch.setattr(
-        proof_operation, "resolve_gate_policy", lambda *_a, **_k: SimpleNamespace(registry=registry)
-    )
-    monkeypatch.setattr(proof_operation, "LocalGateRunner", Runner)
+    _run_with(monkeypatch, registry, Runner)
 
     if mode == "interrupted":
         with pytest.raises(KeyboardInterrupt, match="late gate"):
@@ -321,10 +325,7 @@ def test_full_proof_waits_for_admission_only_after_readiness(
         order.append("admission")
         yield
 
-    monkeypatch.setattr(
-        proof_operation, "resolve_gate_policy", lambda *_a, **_k: SimpleNamespace(registry=registry)
-    )
-    monkeypatch.setattr(proof_operation, "LocalGateRunner", Runner)
+    _run_with(monkeypatch, registry, Runner)
     checks, passed = proof_operation.run_plan_checks(
         repo=repo, plan=plan, execute=True, capacity=2, admission=admission
     )
@@ -363,10 +364,7 @@ def test_an_interrupt_that_reaches_a_gate_thread_ends_the_run_within_a_bound(
             time.sleep(gate_seconds)
             return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
 
-    monkeypatch.setattr(
-        proof_operation, "resolve_gate_policy", lambda *_a, **_k: SimpleNamespace(registry=registry)
-    )
-    monkeypatch.setattr(proof_operation, "LocalGateRunner", Runner)
+    _run_with(monkeypatch, registry, Runner)
 
     # The handler runs when the caller's own thread takes the signal, before any cleanup joins
     # workers that do not answer a cancellation; the exception alone would report the join.
@@ -491,10 +489,7 @@ def test_a_full_proof_stops_when_another_lane_lands(
             run_command(repo, ("sleep", "30"))
             return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
 
-    monkeypatch.setattr(
-        proof_operation, "resolve_gate_policy", lambda *_a, **_k: SimpleNamespace(registry=registry)
-    )
-    monkeypatch.setattr(proof_operation, "LocalGateRunner", Runner)
+    _run_with(monkeypatch, registry, Runner)
     monkeypatch.setattr(proof_slot, "_POLL_SECONDS", 0.0)
     before = monotonic()
     with pytest.raises(ValueError, match=r"^candidate_base_stale$"):

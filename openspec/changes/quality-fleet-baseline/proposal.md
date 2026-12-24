@@ -2,28 +2,33 @@
 
 ## Why
 
-The owner asked on 2026-12-25 (G-20) for one declaration across ETHOS and the governed
-repositories (C-12). The fleet inventory (`fleet-checks-inventory-20261225.md`) found the
-per-language baseline missing or thin in many repositories: memory-ops has no `.config/checks`,
-agent-rules, architecture-publications, openai-responses-proxy-rust and symphron have few
-gates, and coverage/eight other checks exist only in some.
+G-20 (2026-12-25), C-12 (strong paradigm consistency across governed repositories) and
+C-46 (common parts sink into ETHOS) require the whole fleet to move onto the ETHOS
+adapters and default baseline. The fleet inventory
+(`build/runtime/work/plan-team-20261224/notes/fleet-checks-inventory-20261225.md`) shows
+the per-language baseline missing or thin in many repositories: memory-ops has no
+`.config/checks`, agent-rules, architecture-publications, openai-responses-proxy-rust and
+symphron have few gates, and repository-private scripts run tools that ETHOS should own
+(openai-responses-proxy `tools/quality/governance.py`, aigw-cli `tools/ci/size.go`,
+architecture-publisher's knip script, ETHOS's own `.config/checks` wrappers).
 
 ## What Changes
 
-Proposal only; not implemented:
+This Change is the fleet migration and retirement part of the C-46 architecture; draft
+only. The 19-repository coverage matrix, migration order and retirement list are in
+`quality-dead-code-and-size/design.md`.
 
-- C6 by-language baseline set, declared once in the paradigm; each repository may add gates
-  but not remove a baseline gate, and a waiver is a dated declaration. Baseline sketch:
-  Python (ruff, ty, pytest, coverage, deptry or pip-audit, gitleaks, vulture, import-linter,
-  scc size), JavaScript/TypeScript (eslint and tsc in strict mode, knip, c8, prettier,
-  markdownlint, secret scan, scc), Go (golangci-lint full linter set with tightened
-  thresholds, gosec, govulncheck, scc), Rust (rustfmt, clippy, cargo-audit or deny,
-  cargo-machete, scc), documentation-only repositories (prettier, markdownlint-cli2, vale,
-  lychee, gitleaks).
-- C5 import-linter allowlist entries get expiry dates; C7 pytest opt-in markers and the
-  23 skipped tests: the proof command has no `-m` filter (measured 2026-12-25), so the
-  proof already runs every marker; decide whether the marker names still mean opt-in for
-  local lanes.
+- Each governed repository migrates to the ETHOS adapters: `.config/checks/<tool>/`
+  declares only language, policy and thresholds; the profile names the baseline gates
+  `required`.
+- Repository-private implementations retire in the same batch that switches the profile
+  gate to the adapter (C-11); no dual track.
+- C6 one by-language baseline set in the paradigm; a repository may add gates but not
+  remove a baseline gate; a waiver is a dated declaration.
+- C5 import-linter allowlist entries carry expiry dates.
+- C7 pytest marker names and the 23 skip/xfail: the proof command has no `-m` filter
+  (measured 2026-12-25), so the proof already runs every marker; decide whether
+  `integration`/`slow`/`benchmark` stay as local-run names.
 - Dead-code and scc gates are carried by `quality-dead-code-and-size`.
 
 ## Capabilities
@@ -34,10 +39,11 @@ None.
 
 ### Modified Capabilities
 
-`repository-paradigm` (by-language baseline set). `skip_specs: true`.
+`repository-paradigm` (by-language baseline set and migration order). `skip_specs: true`.
 
 ## Impact
 
-Paradigm text and each governed repository's `.config/checks`, profile gate declarations
-and tool locks. Product gate adapters if the baseline is enforced by one (base development
-role). Fleet rollout stays with each repository's session.
+Each governed repository's `.config/checks`, profile gate declarations, `mise` lock and
+retired scripts; owned by 纳管回流 and each repository's session. Precondition: each
+repository's active worktree yields its lane before migration; ETHOS adapters accepted
+first (`quality-dead-code-and-size`).

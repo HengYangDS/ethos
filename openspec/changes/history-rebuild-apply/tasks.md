@@ -40,5 +40,5 @@
 ## 5. Close
 
 - [x] 5.1 Record the decision that refines DR-0024 and update the command reference.
-- [ ] 5.2 Pass the precheck and the impacted tests at the committed head, and measure the budget
+- [x] 5.2 Pass the precheck and the impacted tests at the committed head, and measure the budget
       that is left for the next Change.

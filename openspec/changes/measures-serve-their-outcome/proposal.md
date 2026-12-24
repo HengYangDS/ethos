@@ -9,9 +9,10 @@ acceptance and review check the count rather than the result. A read-only survey
 where this happened:
 
 - `filmkit` made caption-and-label word overlap a refusal gate (`2026-11-04-gate-picture-continuity`);
-  `ethos-film` cut or reshaped 30 picture names to pass it (`2026-12-17-ethos-film-december-edition`
-  decision 9), and dimmed a card below the seat count (`2026-11-13-tell-ethos-from-its-essence`).
-  The owner withdrew the gate on 2026-11-29.
+  the cuts and reshaping of 30 picture names made to pass it are recorded and restored in
+  `ethos-film`'s `2026-12-17-ethos-film-december-edition` decision 9, and another `ethos-film`
+  Change dimmed a card below the seat count (`2026-11-13-tell-ethos-from-its-essence`). The
+  owner withdrew the gate on 2026-11-29.
 - `ddwg-film` made "at most four names and one accent colour per frame" a per-frame count
   acceptance; the picture lost phrases and names to reach zero.
 - `architecture-publisher` amended "cards as large as their text" and "no stretched cards"

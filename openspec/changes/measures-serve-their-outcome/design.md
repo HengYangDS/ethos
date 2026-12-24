@@ -51,8 +51,8 @@ fails the obligation instead of satisfying it.
 
 Considered: naming only "do not game metrics" without the required statement — refused,
 because a later reviewer cannot see whether the outcome was ever identified. Chosen
-because the four surveyed cases each show a threshold whose divergence from the outcome was
-invisible to the acceptance check.
+because the cases in the four surveyed repositories each show a threshold whose divergence
+from the outcome was invisible to the acceptance check.
 
 ### Decision 3: No mechanical gate and no new Skill
 

@@ -171,6 +171,7 @@ def accepted_release_fixture(
     native_version: str = "VERSION",
     retired_source: bool = False,
     release_mirror: str = "independent",
+    peer_text: str = "",
 ):
     repo = init_git_repo(tmp_path / "repo", object_format=object_format)
     adopt_and_commit(repo, release_mirror=release_mirror)
@@ -193,6 +194,9 @@ def accepted_release_fixture(
     )
     (repo / "LICENSE").write_text(MIT_GRANT, encoding="utf-8")
     (repo / "README.md").write_text(LINKED_README, encoding="utf-8")
+    if peer_text:
+        (repo / "notes").mkdir(exist_ok=True)
+        (repo / "notes/peer.txt").write_text(peer_text, encoding="utf-8")
     if retired_source:
         write_active_commitment(repo)
     head = commit_fixture(repo, "fix: accept native release source")

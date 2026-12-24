@@ -446,7 +446,7 @@ def _retag_gaps(root: Path, bound: Binding, rewrite: Rewrite) -> Iterator[str]:
     """
     paradigm = load_repository_paradigm()
     messages = {sighting.oid: sighting for sighting in bound.history.sightings if not sighting.path}
-    commits, planned = set(bound.history.commits), set(rewrite.order)
+    commits = set(bound.history.commits)
     for ref, item in bound.record.refs.items():
         oid = bound.olds.get(ref, "")
         if item.disposition != "retag" or oid in commits or oid not in messages:
@@ -454,16 +454,16 @@ def _retag_gaps(root: Path, bound: Binding, rewrite: Rewrite) -> Iterator[str]:
         target = oid
         while target in bound.history.headers and target not in commits:
             target = bound.history.links[target][0]
-        yield from _released(root, ref, oid, target, planned)
+        yield from _released(root, ref, oid, target)
         if paradigm.names_private_address(rewrite.contents.get(oid, messages[oid].text)):
             yield f"rebuild_tag_message_private:{ref}"
 
 
-def _released(root: Path, ref: str, oid: str, target: str, walked: set[str]) -> Iterator[str]:
-    """The original tag's release record qualifies its target, and maps a maintenance base.
+def _released(root: Path, ref: str, oid: str, target: str) -> Iterator[str]:
+    """The original tag's release record qualifies its target, on the accepted line.
 
     Its qualification is the proof that record embeds for its own commit; today's CHANGELOG grammar
-    is never read.
+    is never read. A maintenance release stands on its base's acceptance, which no reader maps.
     """
     try:
         plan = release_provenance(root, ref=ref, oid=oid)
@@ -472,9 +472,8 @@ def _released(root: Path, ref: str, oid: str, target: str, walked: set[str]) -> 
     if plan is None:
         yield f"rebuild_retag_unreleased:{ref}"
         return
-    base = str(plan.facts.get("values", {}).get("release_request", {}).get("base") or "")
-    if base and base not in walked:
-        yield f"rebuild_retag_base_unmapped:{ref}"
+    if plan.facts.get("values", {}).get("release_request", {}).get("base"):
+        yield f"rebuild_retag_maintenance:{ref}:retire"
     proof = release_qualification(plan)["proof_attestation_id"]
     if plan.facts.get("head") != target or not proof:
         yield f"rebuild_retag_unqualified:{ref}"

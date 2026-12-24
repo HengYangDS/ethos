@@ -39,6 +39,13 @@ def digest(image: bytes) -> str:
     return entry_digest(KEY, image)
 
 
+def identify_peers(repo: Path) -> None:
+    """Keep the identity of two local bare peers in the local configuration."""
+    git(repo, "config", "remote.gitlab.forgePrivate", "true")
+    git(repo, "config", "remote.gitlab.forgeRepository", f"https://{H1}/{F1}")
+    git(repo, "config", "remote.github.forgeRepository", "https://github.com/acme/tools")
+
+
 def peer_history(
     tmp_path: Path, *, signed: bool = True, extra: str = "", bare: bool = False
 ) -> tuple[Path, str]:
@@ -58,10 +65,9 @@ def peer_history(
         if bare:
             git(tmp_path, "init", "--bare", "-q", str(peer))
         git(repo, "remote", "add", name, str(peer) if bare else url)
-    git(repo, "config", "remote.gitlab.forgePrivate", "true")
     if bare:
-        git(repo, "config", "remote.gitlab.forgeRepository", f"https://{H1}/{F1}")
-        git(repo, "config", "remote.github.forgeRepository", "https://github.com/acme/tools")
+        identify_peers(repo)
+    git(repo, "config", "remote.gitlab.forgePrivate", "true")
     (repo / "docs").mkdir(exist_ok=True)
     (repo / "docs/peer.md").write_text(PEER + extra, encoding="utf-8")
     return repo, commit_fixture(repo, "docs: name a peer", signed=signed)

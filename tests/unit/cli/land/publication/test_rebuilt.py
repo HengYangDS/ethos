@@ -1,0 +1,152 @@
+"""A rebuilt history publishes into empty peers, its tags first, and is not judged again."""
+
+from typing import TYPE_CHECKING
+from typing import Any
+
+import pytest
+
+import ethos.adapters.mutation.accepted.rebuild as rebuild
+import ethos.application.publication.rebuilt as rebuilt
+from ethos.adapters.repo.commit.rebuild.side_store import side_repository
+from ethos.adapters.repo.git import current_tree
+from ethos.contracts.operations.publish import PublishRequest
+from ethos.repository.paradigm.peer_identity import marker_image
+from ethos.repository.paradigm.peer_identity import rebuild_image
+from tests.support.ethos_cli_runner import run_ethos
+from tests.support.ethos_cli_runner import run_ethos_blocked
+from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import git
+from tests.support.governed_repository import write_active_commitment
+from tests.support.proof import seed_executed_proof
+from tests.support.rebuild import F1
+from tests.support.rebuild import H1
+from tests.support.rebuild import KEY_TEXT
+from tests.support.rebuild import PEER
+from tests.support.rebuild import digest
+from tests.support.rebuild import entry
+from tests.support.rebuild import identify_peers
+from tests.support.rebuild import record
+from tests.unit.cli.land.publication.support import TAG_REF
+from tests.unit.cli.land.publication.support import accepted_release_fixture
+from tests.unit.cli.land.publication.support import pre_push
+from tests.unit.cli.land.publication.support import publication_peers
+from tests.unit.cli.land.publication.support import release_cli
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from ethos.result import EthosResult
+
+RECORD = "openspec/changes/fixture-change/rebuild.toml"
+BRANCHES = ("refs/heads/dev", "refs/heads/main")
+IMAGES = {
+    "spans": marker_image("prefix", H1, "", F1),
+    "hosts": marker_image("host", H1),
+    "paths": marker_image("path", path=F1),
+}
+
+
+def _released_and_rebuilt(tmp_path: Path) -> tuple[Path, dict[str, Path], dict[str, str], str]:
+    """One release and an accepted record, rebuilt; returns the old values and the new head."""
+    repo, _main, _old, head = accepted_release_fixture(
+        tmp_path, release_mirror="accepted_ff", peer_text=PEER
+    )
+    assert release_cli(repo, head, head, "--apply", "--authorize")["verdict"] == "pass"
+    peers = publication_peers(repo, tmp_path)
+    identify_peers(repo)
+    absent = '{ gitlab = "absent", github = "absent" }'
+    tag = digest(rebuild_image("oid", git(repo, "rev-parse", TAG_REF)))
+    declared = {
+        "refs/heads/main": ("rebuild", '"old"'),
+        "refs/heads/candidate/dev": ("rebuild", '"old"'),
+        TAG_REF: ("retag", f'{{ digest = "{tag}" }}'),
+    }
+    refs = "".join(
+        f'\n[refs."{ref}"]\ndisposition = "{disposition}"\nold = {value}\npeers = {absent}\n'
+        for ref, (disposition, value) in declared.items()
+    )
+    entries = {kind: entry(image, head, path="notes/peer.txt") for kind, image in IMAGES.items()}
+    candidate = tmp_path / "repo"
+    write_active_commitment(candidate)
+    (candidate / RECORD).write_text(record(head, dev=absent, refs=refs, **entries))
+    old = commit_fixture(candidate, "docs: declare the rebuild")
+    seed_executed_proof(candidate, old)
+    closeout = ("land", "--closeout", "--apply", "--authorize", "--expect-head", head)
+    run_ethos(*closeout, "--candidate-head", old, "--json", cwd=repo)
+    before = {ref: git(repo, "rev-parse", ref) for ref in (TAG_REF, *BRANCHES)}
+    backup = tmp_path / "originals.bundle"
+    git(repo, "bundle", "create", str(backup), "--all")
+    report = rebuild.rebuild_history(
+        repo, record=RECORD, key=KEY_TEXT, expect_head=old, backup=backup, authorized=True
+    )
+    assert report["verdict"] == "pass", report
+    new = str(report["head"])
+    seed_executed_proof(repo, new)
+    return repo, peers, before, new
+
+
+def _publish(repo: Path, head: str, *args: str, blocked: bool = False) -> dict[str, Any]:
+    runner = run_ethos_blocked if blocked else run_ethos
+    return runner("publish", "--rebuild", RECORD, "--expect-head", head, *args, "--json", cwd=repo)
+
+
+def _replaced(refs: tuple[str, ...]) -> set[str]:
+    return {f"rebuild_peer_not_empty:gitlab:{ref}" for ref in refs}
+
+
+def _held(peer: Path) -> dict[str, str]:
+    rows = git(peer, "for-each-ref", "--format=%(refname) %(objectname)").splitlines()
+    return dict(row.split(" ") for row in rows)
+
+
+def test_a_rebuilt_history_reaches_only_empty_peers_and_continues(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old project refuses, a stopped run continues, and collected originals change nothing."""
+    repo, peers, before, new = _released_and_rebuilt(tmp_path)
+    after = {ref: git(repo, "rev-parse", ref) for ref in before}
+    assert not set(before.values()) & set(after.values())
+    for path in (repo, tmp_path / "repo"):
+        git(path, "reflog", "expire", "--expire=now", "--all")
+    git(repo, "gc", "-q", "--prune=now")
+    assert not any(current_tree(repo, original) for original in before.values())
+    originals = str(side_repository(repo, "fixture-rebuild"))
+    git(peers["gitlab"], "fetch", "-q", originals, *(f"{ref}:{ref}" for ref in before))
+
+    refused = _publish(repo, new, "--apply", blocked=True)["required_gaps"]
+    assert "authorization_required" in refused
+    assert {"rebuild_peer_not_empty:gitlab", *_replaced(BRANCHES)} <= set(refused)
+    assert "rebuild_peer_not_empty" in pre_push(repo, after[TAG_REF], before[TAG_REF])[1]
+    assert (_held(peers["gitlab"]), _held(peers["github"])) == (before, {})
+
+    for ref in before:
+        git(peers["gitlab"], "update-ref", "-d", ref)
+    sent: list[tuple[str, ...]] = []
+    judged: list[tuple[object, object]] = []
+    stops = [True]
+    project = rebuilt.project_publication
+
+    def observed(root: Path, request: PublishRequest) -> EthosResult:
+        if request.apply and sent and stops:
+            stops.clear()
+            raise KeyboardInterrupt
+        result = project(root, request)
+        sent.extend([result.summary["target_refs"]] if request.apply else [])
+        for report in result.data["push_admission"].values():
+            commits = report["commit_policy_admission"]
+            judged.append((commits["state"], tuple(commits["revisions"])))
+        return result
+
+    monkeypatch.setattr(rebuilt, "project_publication", observed)
+    chosen = {"apply": True, "authorize": True, "expect_head": new, "peer_ids": ("github",)}
+    with pytest.raises(KeyboardInterrupt):
+        rebuilt.publish_rebuilt(repo, PublishRequest.model_validate({"rebuild": RECORD} | chosen))
+    assert (_held(peers["gitlab"]), _held(peers["github"])) == ({}, {TAG_REF: after[TAG_REF]})
+    preview = _publish(repo, new)
+    assert preview["summary"]["missing_refs"] == {"gitlab": 3, "github": 2}
+
+    done = _publish(repo, new, "--apply", "--authorize")
+    assert (done["verdict"], done["state"], done["next_action"]) == ("pass", "published", "")
+    assert [_held(peer) for peer in peers.values()] == [after] * 2
+    assert sent == [(TAG_REF,), (TAG_REF,), BRANCHES]
+    assert set(judged) == {("accepted_content", ())}

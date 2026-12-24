@@ -1291,6 +1291,7 @@ rebuild_path_quote = { owner = "adapters.repo" }
 rebuild_path_segment = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_path_untied = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_peer_ethos_ref = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_peer_not_empty = { owner = "adapters.mutation", detail = "the value that follows the colon", meaning = "The address still leads to a project with other refs, such as the one from before the rebuild.", repair = "rename the old project, create an empty one under the old name, then publish again" }
 rebuild_peer_ref_undeclared = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_peer_state = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_peer_unknown = { owner = "adapters.repo", detail = "the value that follows the colon" }
@@ -1312,7 +1313,7 @@ rebuild_ref_set_mismatch = { owner = "adapters.repo" }
 rebuild_ref_state = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This ref no longer stands at the object that the record binds.", repair = "bind the record to the present refs again" }
 rebuild_ref_unaffected = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_ref_undeclared = { owner = "adapters.repo", detail = "the value that follows the colon" }
-rebuild_retag_base_unmapped = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The release record of this maintenance tag names a base that the rebuild does not map.", repair = "declare the tag `retire`" }
+rebuild_retag_maintenance = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This tag is a maintenance release, whose record stands on another release's base, and a re-tag carries only a record of its own.", repair = "declare the tag `retire`" }
 rebuild_retag_of_tag = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This tag points to another tag, and a re-tag creates one level on a commit.", repair = "declare the tag `retire`" }
 rebuild_retag_target_unaffected = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The commit of this tag is one that the rebuild leaves as it is, so there is nothing to tag again.", repair = "declare the tag `retire`" }
 rebuild_retag_unqualified = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The release record of this tag stands for another commit, or holds no proof." }

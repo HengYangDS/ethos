@@ -17,6 +17,7 @@ from ethos.adapters.repo.commit.rebuild.verification import verified_rebuild
 from ethos.adapters.repo.commit.repaired import completed_signature_repair
 from ethos.adapters.repo.commit.repaired import repaired_object_provenance
 from ethos.adapters.repo.commit.repaired import superseded_history_gaps
+from ethos.adapters.repo.git import current_tree
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.semantic import Attestation
 from ethos.repository.paradigm.peer_identity import rebuild_image
@@ -394,17 +395,24 @@ def test_every_reader_of_a_repair_follows_a_rebuild_until_it_is_undone(
     refused = [f"commit_range_superseded_history:{below}"]
     assert superseded_history_gaps(repo, later, introduced=(below, later)) == refused
     _set, members = read_attestation_set(repo)
-    resolved = resolve_archive_head(
-        repo,
-        archived_head=below,
-        current_head=later,
-        branch="dev",
-        archive_path="docs",
-        attestations=members,
-        repairs={},
-    )
-    assert resolved is not None
-    assert (resolved[0], [edge.kind for edge in resolved[2]]) == (image, ["rebuild"])
+    for collected in (False, True):
+        if collected:
+            for branch in ("dev", "main"):
+                git(repo, "update-ref", "-d", f"refs/remotes/gitlab/{branch}")
+            git(repo, "reflog", "expire", "--expire=now", "--all")
+            git(repo, "gc", "-q", "--prune=now")
+            assert not current_tree(repo, below)
+        resolved = resolve_archive_head(
+            repo,
+            archived_head=below,
+            current_head=later,
+            branch="dev",
+            archive_path="docs",
+            attestations=members,
+            repairs={},
+        )
+        assert resolved is not None
+        assert (resolved[0], [edge.kind for edge in resolved[2]]) == (image, ["rebuild"])
     assert resign(repo, later)["required_gaps"] == ["history_repair_no_effect"]
 
     git(repo, "reset", "-q", "--hard", new)

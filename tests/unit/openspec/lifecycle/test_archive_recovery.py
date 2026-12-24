@@ -90,11 +90,11 @@ def archive_graph(tmp_path, monkeypatch):
         monkeypatch.setattr(module, "git_effect_from_plan", lambda plan: effects[plan.digest])
         monkeypatch.setattr(module, "validate_git_effect_attestation", validate)
     monkeypatch.setattr(archive, "read_attestation_set", lambda _root: ({}, tuple(items)))
-    monkeypatch.setattr(archive, "current_tree", lambda *_args: "commit-tree")
+    monkeypatch.setattr(archive, "original_object", lambda *_args: "commit-tree")
     monkeypatch.setattr(rewrite, "repository_identity", lambda *_args, **_kwargs: "repository:test")
     monkeypatch.setattr(provenance, "run_git", ancestry)
     monkeypatch.setattr(provenance, "is_ancestor", lambda _root, old, _new: old in distances)
-    monkeypatch.setattr(provenance, "ref_head", lambda _root, spec: objects.get(spec, ""))
+    monkeypatch.setattr(provenance, "original_object", lambda _root, spec: objects.get(spec, ""))
     return SimpleNamespace(
         archive=archive_effect,
         refresh=refresh_effect,
@@ -214,7 +214,7 @@ def test_archive_recovery_rejects_incomplete_or_invalid_evidence(archive_graph, 
     elif flaw in {"paths", "facts"}:
         plan.facts["values"] = {"changed_paths": []} if flaw == "paths" else None
     elif flaw == "tree":
-        monkeypatch.setattr(archive, "current_tree", lambda *_args: "")
+        monkeypatch.setattr(archive, "original_object", lambda *_args: "")
     elif flaw == "acceptance":
         plan.commitment["acceptance"] = []
     else:

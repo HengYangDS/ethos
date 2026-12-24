@@ -292,7 +292,8 @@ def _release_observation(
 ) -> EthosResult:
     """State a release ref's hosted runs at its admitted probe, and refuse nothing for them."""
     roles = {str(admission["role"]) for admission in context.ref_admissions.values()}
-    if not request.probe_remote or request.retire or refused or not RELEASE_REF_ROLES & roles:
+    skipped = not request.probe_remote or request.retire or request.rebuild or refused
+    if skipped or not RELEASE_REF_ROLES & roles:
         return result
     rehearsal = ROLE_RELEASE_PUBLICATION in roles
     observed = hosted_observation(root, context.proof_head, rehearsal=rehearsal)
@@ -524,6 +525,7 @@ def publish_repository(
     receipt_sha256: str | None = None,
     retire: bool = False,
     observe_hosted: bool = False,
+    rebuild: str | None = None,
 ) -> EthosResult:
     """Observe or apply exact peer publication without owning local-ref retirement effects."""
     return invoke("publish", root, locals())

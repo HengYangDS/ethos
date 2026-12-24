@@ -6,13 +6,13 @@ from typing import Any
 
 from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.commit.history import observe_history_repair_mapping
+from ethos.adapters.repo.commit.rebuild.side_store import original_object
 from ethos.adapters.repo.commit.rebuild.verification import recorded_rebuild
 from ethos.adapters.repo.commit.repaired import completed_signature_repair
 from ethos.adapters.repo.commit.repaired import rewritten_tip
 from ethos.adapters.repo.commit.rewrite import RewriteEdge
 from ethos.adapters.repo.commit.rewrite import validated_refresh_edge
 from ethos.adapters.repo.git import is_ancestor
-from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import run_git
 
 if TYPE_CHECKING:
@@ -34,7 +34,7 @@ def resolve_archive_head(
     direct = _ancestor_distance(root, archived_head, current_head)
     if direct is not None:
         return archived_head, direct, ()
-    archive_tree = ref_head(root, f"{archived_head}:{archive_path}") if archive_path else ""
+    archive_tree = original_object(root, f"{archived_head}:{archive_path}") if archive_path else ""
     if not archive_tree:
         return None
     repair_mappings = {} if repair_mappings is None else repair_mappings
@@ -92,7 +92,7 @@ def _kept_tree(root: Path, chain: tuple[RewriteEdge, ...], place: str, tree: str
 
     A rebuild may rewrite the archive's own text; its verified pair stands for it from there on.
     """
-    held = ref_head(root, place)
+    held = original_object(root, place)
     return held if held == tree or (chain and chain[-1].kind == "rebuild") else ""
 
 

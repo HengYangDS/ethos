@@ -1,0 +1,59 @@
+"""Expired Lease row handling for absorbed-ref retirement."""
+
+import sqlite3
+from typing import TYPE_CHECKING
+
+from ethos.adapters.repo.status.bindings import leases_by_branch
+from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.store.state.schema import state_database
+from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.normalization.coercion import integer_value
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def absorbed_lease(repo: Path, branch: str) -> tuple[dict[str, object], str, str]:
+    """Return the observed row, its state and the gap a row in another state leaves."""
+    lease = leases_by_branch(repo).get(branch, {}) if branch else {}
+    state = str(lease.get("lease_state") or "missing")
+    gap = "" if state in {"missing", "expired"} else f"absorbed_ref_lease_{state}"
+    return lease, state, gap
+
+
+def lease_drift_gap(repo: Path, branch: str, lease_state: str, lease: dict[str, object]) -> str:
+    """Require the observed row to match the state and coordinates the preview admitted."""
+    observed = leases_by_branch(repo).get(branch, {})
+    observed_state = str(observed.get("lease_state") or "missing")
+    if lease_state == "missing":
+        return "" if observed_state == "missing" else "absorbed_ref_lease_appeared"
+    same = (
+        observed_state == "expired"
+        and str(observed.get("holder_ref") or "") == str(lease.get("holder_ref") or "")
+        and str(observed.get("expires_at") or "") == str(lease.get("expires_at") or "")
+        and integer_value(observed.get("generation")) == integer_value(lease.get("generation"))
+    )
+    return "" if same else "absorbed_ref_lease_drift"
+
+
+def revoke_expired_lease(
+    repo: Path, branch: str, lease: dict[str, object]
+) -> tuple[str, OSError | ValueError | None]:
+    """Revoke the exact expired row after the ref deletion; return a gap and its failure."""
+    try:
+        revoke_lease(
+            state_database(repo),
+            request=LeaseOperationRequest(
+                operation="revoke",
+                branch=branch,
+                holder_ref=str(lease.get("holder_ref") or ""),
+                generation=integer_value(lease.get("generation")),
+                expires_at=str(lease.get("expires_at") or ""),
+                apply=True,
+            ),
+        )
+    except (OSError, ValueError) as error:
+        return "absorbed_ref_lease_revoke_failed", error
+    except sqlite3.Error:
+        return "absorbed_ref_lease_revoke_failed", None
+    return "", None

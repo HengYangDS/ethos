@@ -44,6 +44,7 @@ def test_human_output_exposes_every_blocker_and_decision_boundary(capsys) -> Non
         ),
         next_action="openspec list --json",
         user_decision_required=True,
+        data={"executed": False, "not_run": ["native-static", "tests"]},
     )
 
     output.emit(result, json_output=False, enforce=False)
@@ -52,6 +53,7 @@ def test_human_output_exposes_every_blocker_and_decision_boundary(capsys) -> Non
         "prove: gapped\n"
         "why: openspec active change ambiguous: greenfield-formation,installed-product\n"
         "why: required tool unavailable\n"
+        "not run: native-static, tests\n"
         f"repair: {repair_for('openspec_active_change_ambiguous')}\n"
         "decision: human choice required\n"
         "next: openspec list --json\n"

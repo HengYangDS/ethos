@@ -124,12 +124,12 @@ def test_a_pixi_declared_package_admits_its_documented_command(tmp_path: Path) -
     """A guide that runs the declared `pip` is admitted; an undeclared `pip3` stays refused."""
     repo = tmp_path / "adopter"
     guide = "docs/guides/setup.md"
-    before = "# Setup\n\n```bash\npip install -e packages/core\n```\n"
+    before = "# Setup\n"
     write_tree(repo, {"pixi.toml": PIXI, guide: before})
     git(repo, "init", "-b", "dev")
     git(repo, "add", ".")
     baseline = git(repo, "write-tree")
-    after = before.replace("# Setup", "# Set up the host")
+    after = f"{before}\n```bash\npip install -e packages/core\n```\n"
     patch = f"diff --git a/{guide} b/{guide}\n" + "".join(
         difflib.unified_diff(
             before.splitlines(keepends=True),
@@ -147,6 +147,22 @@ def test_a_pixi_declared_package_admits_its_documented_command(tmp_path: Path) -
     assert (report["verdict"], report["reason"]) == ("pass", "baseline_product_closure_matched")
     owned = native_owned_references_from_files({"pixi.toml": PIXI})["executable"]
     assert "pip3" not in owned
+
+
+@pytest.mark.parametrize(("stood", "added"), [("notes", {"ethos bogus"}), ("guides", set())])
+def test_a_moved_page_is_compared_with_what_it_said_where_it_stood(
+    stood: str, added: set[str]
+) -> None:
+    """A guide's commands are held to the declared ones, a note's are not, so a move can add one."""
+    page, text = "docs/guides/old.md", "# Old\n\nRun `ethos bogus` first.\n"
+    observed = product_references_from_files(
+        {page: text},
+        context_files={},
+        held_pages={page: (f"docs/{stood}/old.md", text)},
+        declared_commands=("ethos status",),
+        include_declarations=False,
+    )
+    assert observed.references["command"] == added
 
 
 def test_package_roots_own_first_party_names() -> None:

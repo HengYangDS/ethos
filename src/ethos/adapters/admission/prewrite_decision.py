@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING
 
+from ethos.adapters.openspec.template_conformance import TEMPLATE_HEADING_GAP
 from ethos.contracts.admission import AdmissionDecision
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
@@ -126,11 +127,13 @@ def prewrite_gaps(
         str(patch_admission["reason"]) if report_verdict(patch_admission) != "pass" else "",
         str(scope_gaps[0]) if isinstance(scope_gaps, list) and scope_gaps else "",
     )
-    repair_gaps = (
-        scope_gaps[1:]
-        if material_scope.get("state") == "profile_repair" and isinstance(scope_gaps, list)
-        else []
-    )
+    profile = material_scope.get("state") == "profile_repair"
+    # A path that template drift closes is refused with the drift, or its reader repairs the path.
+    repair_gaps = [
+        gap
+        for gap in (scope_gaps[1:] if isinstance(scope_gaps, list) else ())
+        if profile or str(gap).startswith(TEMPLATE_HEADING_GAP)
+    ]
     refusals = patch_admission.get("required_gaps")
     refused = (
         refusals if report_verdict(patch_admission) != "pass" and isinstance(refusals, list) else []

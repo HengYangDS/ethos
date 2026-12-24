@@ -54,9 +54,11 @@ def emit(
 
 
 def _human_frame(result: EthosResult) -> str:
-    """Render one result for a person: its state, its reasons, their repairs and the next step."""
+    """Render one result for a person: its state, reasons, unrun gates, repairs and next step."""
     lines = [f"{result.command}: {result.state}"]
     lines.extend(f"why: {reason}" for reason in _human_reasons(result))
+    if unrun := result.data.get("not_run"):
+        lines.append(f"not run: {', '.join(unrun)}")
     lines.extend(
         f"repair: {message}"
         for item in result.diagnostics

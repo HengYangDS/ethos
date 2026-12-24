@@ -14,6 +14,7 @@ from ethos.result import output_excerpt
 if TYPE_CHECKING:
     from ethos.adapters.gates.runner import ActionRunResult
     from ethos.contracts.plan import TransitionPlan
+    from ethos.result import EthosResult
 
 KNOWN_PROOF_SCOPES = frozenset(
     {"repository", "change", "proof-kernel", "code", "docs", "openspec", "quality"}
@@ -117,6 +118,14 @@ def compact_proof_context(
             "required_gaps": list(string_sequence(lifecycle.get("required_gaps"))),
         },
     }
+
+
+def name_unrun_gates(result: EthosResult, options: ProofRequest) -> EthosResult:
+    """Name the selected gates that a refusal before the first gate left unrun."""
+    if result.verdict == "pass" or not (options.execute and options.gate):
+        return result
+    unrun = {"executed": False, "not_run": list(options.gate)}
+    return result.replace(data={**result.data, **unrun})
 
 
 def plan_next_action(gate: tuple[str, ...], gaps: tuple[str, ...]) -> str:

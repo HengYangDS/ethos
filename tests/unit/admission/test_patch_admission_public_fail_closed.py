@@ -167,6 +167,75 @@ def test_patch_admission_reads_the_postimage_with_its_temporary_directory_in_a_w
     assert (inside["verdict"], inside["reason"]) == ("block", refused)
 
 
+@pytest.mark.parametrize(
+    "change", ["old-file", "moved-file", "other-file", "same-file", "same-line"]
+)
+def test_a_patch_answers_for_the_references_that_it_adds(tmp_path: Path, change: str) -> None:
+    """A page that showed an unowned command may change elsewhere; no other page may take it up."""
+    repo, _head = _repository(tmp_path)
+    shown, other = "docs/old.md", "docs/other.md"
+    page = "# Notes\n\nState: active\n\n```bash\nfrobnicate now\n```\n"
+    for path, text in ((shown, page), (other, "# Other\n\nState: active\n")):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "show an unowned command")
+    head, moved = git(repo, "rev-parse", "HEAD"), "docs/moved.md"
+    paths = (
+        (shown, moved) if change == "moved-file" else (other if change == "other-file" else shown,)
+    )
+    if change == "moved-file":
+        git(repo, "mv", shown, moved)
+        (repo / moved).write_text(page.replace("active", "canonical"))
+    elif change == "other-file":
+        (repo / other).write_text(page)
+    else:
+        added = "```bash\nunowned later\n```\n" if change == "same-file" else ""
+        line = "frobnicate later" if change == "same-line" else "frobnicate now"
+        text = page.replace("active", "canonical").replace("frobnicate now", line)
+        (repo / shown).write_text(text + added)
+    patch = git(repo, "diff", "HEAD", "-M", "--", *paths) + "\n"
+    git(repo, "reset", "-q", "--hard")
+    report = admission.patch_admission(
+        root=repo, requested_paths=paths, baseline_head=head, patch=patch
+    )
+    named = {"other-file": "frobnicate", "same-file": "unowned", "same-line": "frobnicate"}
+    refused = [named[change]] if change in named else []
+    gaps = [f"product_reference_not_admitted_at_baseline:executable:{name}" for name in refused]
+    assert (report["verdict"], report["required_gaps"]) == ("block" if gaps else "pass", gaps)
+
+
+@pytest.mark.parametrize(
+    ("target", "detect"),
+    [("docs/copy.md", "-C"), ("tools/run.sh", "-M20%")],
+    ids=["copy", "script"],
+)
+def test_a_page_compares_only_with_the_page_that_it_was(
+    tmp_path: Path, target: str, detect: str
+) -> None:
+    """A copy leaves its source, and a page that becomes a script runs what the page showed."""
+    repo, _head = _repository(tmp_path)
+    page, made = repo / "docs/old.md", repo / target
+    for parent in (page.parent, made.parent):
+        parent.mkdir(exist_ok=True)
+    page.write_text("# Notes\n\n```bash\nfrobnicate now\n```\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "show an unowned command")
+    head = git(repo, "rev-parse", "HEAD")
+    made.write_text(page.read_text() if detect == "-C" else "#bash\nfrobnicate now\n#\n")
+    if detect != "-C":
+        page.unlink()
+    git(repo, "add", "-A")
+    patch = git(repo, "diff", "HEAD", detect, "--find-copies-harder") + "\n"
+    assert f"{'copy' if detect == '-C' else 'rename'} from" in patch
+    git(repo, "reset", "-q", "--hard")
+    paths = (target,) if detect == "-C" else ("docs/old.md", target)
+    report = admission.patch_admission(
+        root=repo, requested_paths=paths, baseline_head=head, patch=patch
+    )
+    assert report["reason"] == "product_reference_not_admitted_at_baseline:executable:frobnicate"
+
+
 @pytest.mark.parametrize("change", ["body", "new-command", "prefix", "delete-app", "retire"])
 def test_patch_command_ownership_uses_exact_unchanged_context(tmp_path, change) -> None:
     """Changes retain imported namespaces but cannot inherit deleted or stale parents."""

@@ -1,8 +1,9 @@
 ## Context
 
 See the proposal for the motivation. DR-0024 decided how a history is rebuilt, and 0.2.0 ships its
-first landing: the record, its binding, the shared scan, the peer listing and readiness. Facts
-that shape this Change:
+first landing: the record, its binding, the shared scan, the peer listing and readiness. DR-0055
+(`docs/decisions/dr-0055-a-rebuild-moves-its-tags.md`) refines it for this landing's tag moves and
+held originals. Facts that shape this Change:
 
 - Apart from the record, files in the three waiting repositories quote the object IDs of their own
   tags. A new tag's ID must exist before the commit that quotes it is written.

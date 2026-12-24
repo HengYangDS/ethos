@@ -12,7 +12,9 @@ Goals: staged removal of ETHOS ruff and ty ignores, and strict settings for inst
 ## Measured readings
 
 These readings were taken at dev `03961ef13`; the current head is `86f6eeae4`. Re-measure
-them before implementation.
+them at the current head (`86f6eeae4` or later) before implementation. ty's current
+`include` excludes `tests/unit`; first bring `tests/unit` into the ty measurement and
+staging, then measure and set the staging targets.
 
 - ruff without global ignores: 1,782 (D103 1,475; S603 123; D102 73; S607 59; D101 30;
   D107 21; D105 1). Docstring rules (D101–D107) are the bulk; the S603/S607 subprocess
@@ -22,9 +24,10 @@ them before implementation.
 
 ## Staging
 
-1. Report each group in the proof without refusing.
-2. Fix the smallest group first (D105 1, D107 21, D101 30), then the rest.
-3. Each repository's strict setting is a paradigm default with a repo policy override.
+1. Bring `tests/unit` into the ty measurement and staging (the current `include` excludes it); measure before setting any target.
+2. Report each group in the proof without refusing.
+3. Fix the smallest group first (D105 1, D107 21, D101 30), then the rest.
+4. Each repository's strict setting is a paradigm default with a repo policy override.
 
 ## Decisions
 

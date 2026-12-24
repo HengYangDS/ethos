@@ -12,351 +12,164 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.parametrize(
-    ("files", "modules", "received", "expected"),
+    ("path", "source", "declared", "obligation"),
     [
         (
-            {"cmd/app/main.go": "package main\n\nfunc main() {\n\tfmt.Println(result)\n}\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:cmd/app/main.go"],
+            "cmd/app/main.go",
+            "package main\n\nfunc main() {\n\tfmt.Println(result)\n}\n",
+            False,
+            SCREEN,
+        ),
+        ("src/report.mjs", "console.log(JSON.stringify(result));\n", False, SCREEN),
+        ("src/app/notes.go", "package main\n\n// fmt.Println(x)\n", False, ""),
+        ("tools/setup.sh", "echo done\n", False, ""),
+        (
+            "src/report.mjs",
+            "".join(f"const value{index} = {index};\r\n" for index in range(13))
+            + 'const label = "log console.log(";\r\n',
+            False,
+            "",
         ),
         (
-            {"src/report.mjs": "console.log(JSON.stringify(result));\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
+            "src/report.mjs",
+            "".join(f"const value{index} = {index};\r\n" for index in range(13))
+            + "console.log(result);\r\n",
+            False,
+            SCREEN,
         ),
-        ({"src/app/notes.go": "package main\n\n// fmt.Println(x)\n"}, (), frozenset(), []),
-        ({"tools/setup.sh": "echo done\n"}, (), frozenset(), []),
+        ("src/report.mjs", "console.log(\n  JSON.stringify(result),\n);\n", True, SCREEN),
+        ("src/report.mjs", "console.log(\n  JSON.stringify(result, null, 2),\n);\n", True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(result, undefined, 2));\n", True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(result, replacer, 2));\n", True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(result, null, '\\t'));\n", True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(result, null, 0));\n", True, SCREEN),
         (
-            {
-                "src/report.mjs": "".join(
-                    f"const value{index} = {index};\r\n" for index in range(13)
-                )
-                + 'const label = "log console.log(";\r\n'
-            },
-            (),
-            frozenset(),
-            [],
-        ),
-        (
-            {
-                "src/report.mjs": "".join(
-                    f"const value{index} = {index};\r\n" for index in range(13)
-                )
-                + "console.log(result);\r\n"
-            },
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
+            "cmd/app/report.go",
+            (
+                'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
+                "func write(v any) error {\n\tenc := json.NewEncoder(os.Stdout)\n"
+                "\treturn enc.Encode(v)\n}\n"
+            ),
+            True,
+            SCREEN,
         ),
         (
-            {"src/report.mjs": "console.log(\n  JSON.stringify(result),\n);\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
+            "cmd/app/report.go",
+            (
+                'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
+                "func write(v any) error {\n"
+                '\treturn json.NewEncoder(os.Stdout).SetIndent("", "  ").Encode(v)\n}\n'
+            ),
+            True,
+            "",
         ),
         (
-            {"src/report.mjs": "console.log(\n  JSON.stringify(result, null, 2),\n);\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
+            "cmd/app/report.go",
+            "package main\n\nfunc main() {\n\tp := fmt.Print; json.Marshal(v)\n\t_ = p\n}\n",
+            True,
+            "",
         ),
         (
-            {"src/report.mjs": "console.log(JSON.stringify(result, undefined, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
+            "cmd/app/report.go",
+            "package main\n\nfunc main() {\n\tfmt.Println(\n\t\tstring(json.Marshal(v)),\n\t)\n}\n",
+            True,
+            SCREEN,
         ),
         (
-            {"src/report.mjs": "console.log(JSON.stringify(result, replacer, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
+            "src/main.rs",
+            "fn main() {\n    println!(\n        serde_json::to_string(&value)?\n    );\n}\n",
+            True,
+            SCREEN,
+        ),
+        ("src/report.mjs", "console.log(JSON.stringify([a, b, c]));\n", True, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(f(a, b, c)));\n", True, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(f(a, b), null, 2));\n", True, ""),
+        (
+            "src/report.mjs",
+            (
+                "run(() => {\n  console.log(JSON.stringify(x));\n"
+                "  const y = JSON.stringify(z, null, 2);\n});\n"
+            ),
+            True,
+            SCREEN,
         ),
         (
-            {"src/report.mjs": "console.log(JSON.stringify(result, null, '\\t'));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
+            "src/report.mjs",
+            "run(() => {\n  console.log(JSON.stringify(\n    x\n  ));\n});\n",
+            True,
+            SCREEN,
         ),
         (
-            {"src/report.mjs": "console.log(JSON.stringify(result, null, 0));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
+            "cmd/app/report.go",
+            (
+                'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
+                "func write(v any) error {\n\tenc := json.NewEncoder(os.Stdout)\n"
+                '\tenc.SetIndent("", "  ")\n\treturn enc.Encode(v)\n}\n'
+            ),
+            True,
+            SCREEN,
+        ),
+        ("src/report.mjs", 'console.log(JSON.stringify(result, ["id", "name"], 2));\n', True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(result, (k, v) => v, 2));\n", True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(result, opts.replacer, 2));\n", True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify({ a: { b: 1 } }, null, 2));\n", True, ""),
+        (
+            "src/report.mjs",
+            "console.log(JSON.stringify({ a: { b: { c: 1 } } }, null, 2));\n",
+            True,
+            "",
         ),
         (
-            {
-                "cmd/app/report.go": (
-                    'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
-                    "func write(v any) error {\n\tenc := json.NewEncoder(os.Stdout)\n"
-                    "\treturn enc.Encode(v)\n}\n"
-                )
-            },
-            ("cmd/app/report.go",),
-            frozenset(),
-            [f"{SCREEN}:cmd/app/report.go"],
+            "src/report.mjs",
+            "console.log(JSON.stringify({ a: { b: { c: 1 } } }, null, 0));\n",
+            True,
+            SCREEN,
+        ),
+        ("src/report.mjs", "console.log(JSON.stringify(f(g(h(x))), null, 2));\n", True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(x, 1, 2));\n", True, ""),
+        ("src/report.mjs", 'console.log(JSON.stringify(x, ["id"], space));\n', True, ""),
+        (
+            "src/report.mjs",
+            "console.log(JSON.stringify({ name, status, code }, null, 2));\n",
+            True,
+            "",
         ),
         (
-            {
-                "cmd/app/report.go": (
-                    'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
-                    "func write(v any) error {\n"
-                    '\treturn json.NewEncoder(os.Stdout).SetIndent("", "  ").Encode(v)\n}\n'
-                )
-            },
-            ("cmd/app/report.go",),
-            frozenset(),
-            [],
+            "src/report.mjs",
+            "run({ a: 1 }, () => {\n  console.log(JSON.stringify(x));\n});\n",
+            True,
+            SCREEN,
         ),
         (
-            {
-                "cmd/app/report.go": (
-                    "package main\n\nfunc main() {\n\tp := fmt.Print; json.Marshal(v)\n\t_ = p\n}\n"
-                )
-            },
-            ("cmd/app/report.go",),
-            frozenset(),
-            [],
+            "cmd/app/report.go",
+            (
+                'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
+                "func write(v any) error {\n\treturn json.NewEncoder(\n"
+                "\t\tos.Stdout,\n\t).Encode(v)\n}\n"
+            ),
+            True,
+            SCREEN,
         ),
         (
-            {
-                "cmd/app/report.go": (
-                    "package main\n\nfunc main() {\n"
-                    "\tfmt.Println(\n\t\tstring(json.Marshal(v)),\n\t)\n}\n"
-                )
-            },
-            ("cmd/app/report.go",),
-            frozenset(),
-            [f"{SCREEN}:cmd/app/report.go"],
+            "src/main.rs",
+            'fn main() {\n    println!["{}", serde_json::to_string(&v)?];\n}\n',
+            True,
+            SCREEN,
         ),
-        (
-            {
-                "src/main.rs": (
-                    "fn main() {\n    println!(\n"
-                    "        serde_json::to_string(&value)?\n    );\n}\n"
-                )
-            },
-            ("src/main.rs",),
-            frozenset(),
-            [f"{SCREEN}:src/main.rs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify([a, b, c]));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(f(a, b, c)));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(f(a, b), null, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {
-                "src/report.mjs": (
-                    "run(() => {\n  console.log(JSON.stringify(x));\n"
-                    "  const y = JSON.stringify(z, null, 2);\n});\n"
-                )
-            },
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": ("run(() => {\n  console.log(JSON.stringify(\n    x\n  ));\n});\n")},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {
-                "cmd/app/report.go": (
-                    'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
-                    "func write(v any) error {\n\tenc := json.NewEncoder(os.Stdout)\n"
-                    '\tenc.SetIndent("", "  ")\n\treturn enc.Encode(v)\n}\n'
-                )
-            },
-            ("cmd/app/report.go",),
-            frozenset(),
-            [f"{SCREEN}:cmd/app/report.go"],
-        ),
-        (
-            {"src/report.mjs": 'console.log(JSON.stringify(result, ["id", "name"], 2));\n'},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(result, (k, v) => v, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(result, opts.replacer, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify({ a: { b: 1 } }, null, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify({ a: { b: { c: 1 } } }, null, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify({ a: { b: { c: 1 } } }, null, 0));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(f(g(h(x))), null, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, 1, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": 'console.log(JSON.stringify(x, ["id"], space));\n'},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify({ name, status, code }, null, 2));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": ("run({ a: 1 }, () => {\n  console.log(JSON.stringify(x));\n});\n")},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {
-                "cmd/app/report.go": (
-                    'package main\n\nimport (\n\t"encoding/json"\n\t"os"\n)\n\n'
-                    "func write(v any) error {\n\treturn json.NewEncoder(\n"
-                    "\t\tos.Stdout,\n\t).Encode(v)\n}\n"
-                )
-            },
-            ("cmd/app/report.go",),
-            frozenset(),
-            [f"{SCREEN}:cmd/app/report.go"],
-        ),
-        (
-            {"src/main.rs": 'fn main() {\n    println!["{}", serde_json::to_string(&v)?];\n}\n'},
-            ("src/main.rs",),
-            frozenset(),
-            [f"{SCREEN}:src/main.rs"],
-        ),
-        (
-            {"src/main.rs": 'fn main() {\n    println!{"{}", v};\n}\n'},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/main.rs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, null, 0,));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": ("console.log(JSON.stringify(\n  x,\n  null,\n  0,\n));\n")},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, null, 2,));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, null, 0, extra));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, null,));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, null, ));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": 'console.log(JSON.stringify(x, null, ""));\n'},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, null, ''));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, null, ``));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [f"{SCREEN}:src/report.mjs"],
-        ),
-        (
-            {"src/report.mjs": 'console.log(JSON.stringify(x, null, " "));\n'},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": 'console.log(JSON.stringify(x, null, "0"));\n'},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": "console.log(JSON.stringify(x, null, `\\t`));\n"},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/report.mjs": 'const probe = "console.log(JSON.stringify(x, null, 0))";\n'},
-            ("src/report.mjs",),
-            frozenset(),
-            [],
-        ),
+        ("src/main.rs", 'fn main() {\n    println!{"{}", v};\n}\n', False, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(x, null, 0,));\n", True, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(\n  x,\n  null,\n  0,\n));\n", True, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(x, null, 2,));\n", True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(x, null, 0, extra));\n", True, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(x, null,));\n", True, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(x, null, ));\n", True, SCREEN),
+        ("src/report.mjs", 'console.log(JSON.stringify(x, null, ""));\n', True, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(x, null, ''));\n", True, SCREEN),
+        ("src/report.mjs", "console.log(JSON.stringify(x, null, ``));\n", True, SCREEN),
+        ("src/report.mjs", 'console.log(JSON.stringify(x, null, " "));\n', True, ""),
+        ("src/report.mjs", 'console.log(JSON.stringify(x, null, "0"));\n', True, ""),
+        ("src/report.mjs", "console.log(JSON.stringify(x, null, `\\t`));\n", True, ""),
+        ("src/report.mjs", 'const probe = "console.log(JSON.stringify(x, null, 0))";\n', True, ""),
     ],
     ids=[
         "go-print",
@@ -411,13 +224,9 @@ if TYPE_CHECKING:
         "js-string-probe-compact",
     ],
 )
-def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(
-    tmp_path: Path,
-    *,
-    files: dict[str, str],
-    modules: tuple[str, ...],
-    received: frozenset[str],
-    expected: list[str],
+def test_a_write_or_compact_json_is_reported_unless_its_module_is_declared(
+    tmp_path: Path, *, path: str, source: str, declared: bool, obligation: str
 ) -> None:
     """Only declared modules write the screen; compact JSON reports even inside one."""
-    assert sorted(screen_gaps(tmp_path, files, modules=modules, received=received)) == expected
+    gaps = screen_gaps(tmp_path, {path: source}, modules=(path,) if declared else ())
+    assert list(gaps) == ([f"{obligation}:{path}"] if obligation else [])

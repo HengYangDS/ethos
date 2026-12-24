@@ -149,7 +149,8 @@ def test_the_next_custody_update_deletes_bytes_a_failed_cleanup_left(
 
     failing_release = Mock(side_effect=OSError("custody store unavailable"))
     monkeypatch.setattr(attestation_set, "release_custody", failing_release)
-    first = attestation_set.record_attestations(repo, (occurrence_attestation(7_001),))
+    added = occurrence_attestation(7_001)
+    first = attestation_set.record_attestations(repo, (added,))
     monkeypatch.setattr(attestation_set, "release_custody", original)
     kept = b"bytes the next record binds"
     attestation_set.record_attestations(
@@ -157,6 +158,7 @@ def test_the_next_custody_update_deletes_bytes_a_failed_cleanup_left(
     )
 
     store = Path(git_common_dir(repo)) / "ethos/custody/sha256"
+    assert (first["added"], first["removed"]) == ((added.id,), (ended_binder.id,))
     assert first["custody_gap"] == "custody store unavailable"
     assert sorted(path.read_bytes() for path in store.iterdir()) == [kept]
 

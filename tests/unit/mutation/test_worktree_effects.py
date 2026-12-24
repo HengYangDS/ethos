@@ -126,21 +126,17 @@ def test_worktree_preimage_uses_content_not_index_stat_cache(tmp_path: Path) -> 
     path.write_bytes(original)
     index = repo / git(repo, "rev-parse", "--git-path", "index")
     before = index.read_bytes()
-    assert run_git(repo, "diff-files", "--quiet", check=False).returncode == 1
-    assert (
-        worktree_sync_gap(
+
+    def gap() -> str:
+        return worktree_sync_gap(
             repo, paths=(repo,), branch="dev", ref_head=head, previous=head, head=head
         )
-        == ""
-    )
+
+    assert run_git(repo, "diff-files", "--quiet", check=False).returncode == 1
+    assert gap() == ""
     assert index.read_bytes() == before
     path.write_text("real user change\n")
-    assert (
-        worktree_sync_gap(
-            repo, paths=(repo,), branch="dev", ref_head=head, previous=head, head=head
-        )
-        == "worktree_dirty"
-    )
+    assert gap() == "worktree_dirty"
     assert index.read_bytes() == before
 
 
@@ -167,22 +163,27 @@ def test_worktree_creation_and_attachment_recognize_exact_terminal_state(tmp_pat
     assert git(target, "branch", "--show-current") == "linked"
 
 
-def test_add_worktree_rejects_path_bound_to_other_head(tmp_path) -> None:
+def _linked(tmp_path: Path) -> tuple[Path, str, Path]:
+    """Add the worktree `linked`, on its own branch, to an adopted repository."""
     repo, head = adopted_repository(tmp_path)
     target = tmp_path / "linked"
     git(repo, "branch", "linked", head)
     add_worktree(repo, target, head=head, branch="linked")
+    return repo, head, target
 
+
+def test_worktree_effects_reject_a_path_bound_otherwise(tmp_path) -> None:
+    """Neither effect accepts a path whose worktree holds another head or branch."""
+    repo, head, target = _linked(tmp_path)
     with pytest.raises(ValueError, match="worktree_effect_binding_stale"):
         add_worktree(repo, target, head="0" * len(head), branch="linked")
+    with pytest.raises(ValueError, match="worktree_effect_binding_stale"):
+        remove_worktree(repo, target, head=head, branch="other")
 
 
 @pytest.mark.parametrize("content_absent", [False, True])
 def test_remove_worktree_recognizes_absent_terminal_state(tmp_path, content_absent) -> None:
-    repo, head = adopted_repository(tmp_path)
-    target = tmp_path / "linked"
-    git(repo, "branch", "linked", head)
-    add_worktree(repo, target, head=head, branch="linked")
+    repo, head, target = _linked(tmp_path)
     admin = Path(git(target, "rev-parse", "--absolute-git-dir"))
     if content_absent:
         shutil.rmtree(target)
@@ -255,16 +256,6 @@ def test_remove_historical_worktree_uses_control_repository_identity(tmp_path) -
     assert applied.payload.body["input"]["head"] == historical
     assert recognized.payload.body["result"]["state"] == "recognized"
     assert not target.exists()
-
-
-def test_remove_worktree_rejects_inexact_binding(tmp_path) -> None:
-    repo, head = adopted_repository(tmp_path)
-    target = tmp_path / "linked"
-    git(repo, "branch", "linked", head)
-    add_worktree(repo, target, head=head, branch="linked")
-
-    with pytest.raises(ValueError, match="worktree_effect_binding_stale"):
-        remove_worktree(repo, target, head=head, branch="other")
 
 
 @pytest.mark.parametrize("dangling", [False, True])

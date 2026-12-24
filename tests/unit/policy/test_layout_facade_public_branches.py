@@ -68,28 +68,6 @@ def test_alias_audit_reports_renames_that_no_collision_or_module_namespace_needs
 
 
 @pytest.mark.parametrize(
-    ("source", "reasons"),
-    [
-        ('"""package"""\nfrom .api import Result\n', ["import"]),
-        ('"""package"""\nfrom .api import Result\nfrom .other import Value\n', ["import"]),
-        ('"""package"""\nVALUE = 1\n', ["runtime_code"]),
-        ("from .api import Result\nVALUE = 1\n", ["import", "runtime_code"]),
-        ('"""package"""\npass\n', []),
-    ],
-)
-def test_package_init_audit_classifies_public_runtime_facades(
-    tmp_path: Path, source: str, reasons: list[str]
-) -> None:
-    carrier = write_file(tmp_path / "src/ethos/sample/__init__.py", source)
-
-    findings = facade_findings(tmp_path, _SRC, files=(carrier,))["package_init_facade_findings"]
-
-    assert ([item["reasons"] for item in findings] if findings else []) == (
-        [reasons] if reasons else []
-    )
-
-
-@pytest.mark.parametrize(
     ("source", "expected_count"),
     [
         (
@@ -118,26 +96,32 @@ def test_module_facade_audit_distinguishes_import_shells_from_owned_runtime(
 
 
 @pytest.mark.parametrize(
-    ("source", "reasons"),
+    ("carrier", "source", "reasons"),
     [
-        ("def __getattr__(name):\n    return name\n", ["dynamic_export"]),
+        ("init", '"""package"""\nfrom .api import Result\n', ["import"]),
+        ("init", '"""package"""\nfrom .api import Result\nfrom .other import Value\n', ["import"]),
+        ("init", '"""package"""\nVALUE = 1\n', ["runtime_code"]),
+        ("init", "from .api import Result\nVALUE = 1\n", ["import", "runtime_code"]),
+        ("init", '"""package"""\npass\n', []),
+        ("module", "def __getattr__(name):\n    return name\n", ["dynamic_export"]),
         (
+            "module",
             "async def __getattr__(name):\n    from ethos import api\n    return api\n",
             ["dynamic_export", "lazy_import"],
         ),
-        ("def ordinary(name):\n    return name\nVALUE = 1\n", []),
+        ("module", "def ordinary(name):\n    return name\nVALUE = 1\n", []),
     ],
 )
-def test_dynamic_compatibility_audit_exposes_lazy_module_exports(
-    tmp_path: Path, source: str, reasons: list[str]
+def test_facade_audits_classify_package_runtime_and_lazy_module_exports(
+    tmp_path: Path, carrier: str, source: str, reasons: list[str]
 ) -> None:
-    carrier = write_file(tmp_path / "src/ethos/sample.py", source)
-
-    findings = facade_findings(tmp_path, _SRC, files=(carrier,))["dynamic_compat_facade_findings"]
-
-    assert ([item["reasons"] for item in findings] if findings else []) == (
-        [reasons] if reasons else []
-    )
+    relative, kind = {
+        "init": ("sample/__init__.py", "package_init_facade_findings"),
+        "module": ("sample.py", "dynamic_compat_facade_findings"),
+    }[carrier]
+    written = write_file(tmp_path / "src/ethos" / relative, source)
+    findings = facade_findings(tmp_path, _SRC, files=(written,))[kind]
+    assert [item["reasons"] for item in findings] == ([reasons] if reasons else [])
 
 
 def test_ordinary_module_audits_skip_package_initializers(tmp_path: Path) -> None:

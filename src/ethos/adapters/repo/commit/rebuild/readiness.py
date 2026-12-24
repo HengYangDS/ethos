@@ -50,11 +50,11 @@ from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.message_items import scanned_lines
+from ethos.repository.paradigm.message_items import trailer_line
 from ethos.repository.paradigm.peer_identity import counts
 from ethos.repository.paradigm.peer_identity import occurrences
 from ethos.repository.paradigm.peer_identity import read_key
-from ethos.repository.paradigm.peer_identity import scanned_lines
-from ethos.repository.paradigm.peer_identity import trailer_line
 from ethos.repository.rebuild_record import ENTRY_KINDS
 from ethos.repository.release.configuration import release_config
 from ethos.repository.release.publication import publication_ref_role

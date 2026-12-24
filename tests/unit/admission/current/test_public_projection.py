@@ -4,6 +4,7 @@ import shlex
 import sqlite3
 from contextlib import closing
 from typing import TYPE_CHECKING
+from typing import Any
 
 import pytest
 
@@ -36,6 +37,22 @@ _STEPS = {
     "work_lane_missing_lease": ("decision", "lane.lease.reacquire.preview", []),
     "lease_holder_mismatch": ("decision", "lane.handoff.transfer.preview", []),
 }
+
+
+def _surfaces(lane: Path) -> tuple[dict[str, Any], ...]:
+    """Return what each public surface answers in a lane: two reads, then three refused writes."""
+    editor_root = lane.resolve().as_posix()
+    path_arguments = ("README.md", "--editor-root", editor_root, "--require-editor-root", "--json")
+    return tuple(
+        runner(*arguments, cwd=lane)
+        for runner, arguments in (
+            (run_ethos, ("status", "--json")),
+            (run_ethos, ("plan", "--changed", "--json")),
+            (run_ethos_blocked, ("lane", "prewrite", *path_arguments)),
+            (run_ethos_blocked, ("hook", "admit", "pre-tool", *path_arguments)),
+            (run_ethos_blocked, ("prove", "--json")),
+        )
+    )
 
 
 @pytest.mark.parametrize("policy_declared", [False, True])
@@ -81,20 +98,7 @@ def test_public_surfaces_preserve_one_current_authority_recovery(
                 }
             ),
         )
-    path = "README.md"
-    editor_root = lane.resolve().as_posix()
-
-    path_arguments = (path, "--editor-root", editor_root, "--require-editor-root", "--json")
-    results = tuple(
-        runner(*arguments, cwd=lane)
-        for runner, arguments in (
-            (run_ethos, ("status", "--json")),
-            (run_ethos, ("plan", "--changed", "--json")),
-            (run_ethos_blocked, ("lane", "prewrite", *path_arguments)),
-            (run_ethos_blocked, ("hook", "admit", "pre-tool", *path_arguments)),
-            (run_ethos_blocked, ("prove", "--json")),
-        )
-    )
+    results = _surfaces(lane)
 
     assert {result["required_gaps"][0] for result in results} == {gap}
     assert "write_admission_not_armed:runtime_current" in results[0]["required_gaps"]
@@ -138,19 +142,7 @@ def test_an_expired_lease_is_refused_first_on_every_write_surface(
     # The binding row names the Lease's expiry, and the store's own swap moves both together.
     with closing(sqlite3.connect(state_database(lane))) as connection, connection:
         expire_lease(connection, "work/feature")
-    path = "README.md"
-    editor_root = lane.resolve().as_posix()
-    path_arguments = (path, "--editor-root", editor_root, "--require-editor-root", "--json")
-    results = tuple(
-        runner(*arguments, cwd=lane)
-        for runner, arguments in (
-            (run_ethos, ("status", "--json")),
-            (run_ethos, ("plan", "--changed", "--json")),
-            (run_ethos_blocked, ("lane", "prewrite", *path_arguments)),
-            (run_ethos_blocked, ("hook", "admit", "pre-tool", *path_arguments)),
-            (run_ethos_blocked, ("prove", "--json")),
-        )
-    )
+    results = _surfaces(lane)
 
     assert {result["required_gaps"][0] for result in results} == {
         "work_lane_lease_expired:work/feature"

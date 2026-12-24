@@ -292,14 +292,13 @@ selected ref/worktree outcome; lock contention is waiting, not a claimed partial
 
 A successful result gives the exact replacement-bound `ethos prove` command. It does not prove the
 replacement, activate a runtime or publish anything. In the corrections, each exact old OID selects
-expected and replacement
-author/committer fields, `resign: true`, or `remove_attribution_trailers` containing exact
-owner-confirmed false `Co-authored-by: Name <email>` trailer lines. Native Git determines trailer
-semantics; missing, duplicate or non-attribution selections reject, and real contributors remain
-unchanged. Readiness derives affected descendants; apply also requires the returned
-`--corrections-sha256`. Duplicate request fields, symlinked backups and changed requests reject.
-Recovery validation extracts the self-contained bundle into an isolated native repository and checks
-its complete object closure. Header validation alone does not establish recoverability.
+expected and replacement author/committer fields, `resign: true`, or `remove_attribution_trailers`
+containing exact owner-confirmed false `Co-authored-by: Name <email>` trailer lines. Native Git
+determines trailer semantics; missing, duplicate or non-attribution selections reject, and real
+contributors remain unchanged. Readiness derives affected descendants; apply also requires the
+returned `--corrections-sha256`. Duplicate request fields, symlinked backups and changed requests
+reject. Recovery validation extracts the self-contained bundle into an isolated native repository
+and checks its complete object closure. Header validation alone does not establish recoverability.
 
 History replacement preserves trees, all unselected message bytes, times, identities and ordered
 parent relationships. New signatures attest the repair, not original authorship. Already-valid
@@ -317,25 +316,18 @@ operating-system identity; independent verification requires a separate operator
 boundary.
 
 `ethos lane repair-signature --rebuild <record> --apply --authorize --expect-head <oid> --backup
-<absolute-bundle-path> --key-stdin --json` rewrites the history that a landed record declares. It
-runs readiness first, keeps the originals in an owner-only side repository under
-`<common>/ethos/rebuild/<id>/`, signs every rewritten commit and tag once, verifies the result and
-moves all declared refs in one transaction. A run that finds its own record continues it. The
-originals stay until their owner removes them, and nothing is published. The same request with
-`--rollback` in place of the backup and the key moves every ref back in one transaction, as long as
-each ref and each peer still stands where the apply left it; an undone rebuild is final.
+<absolute-bundle-path> --key-stdin --json` rewrites the declared history: readiness first, originals
+kept in an owner-only side repository under `<common>/ethos/rebuild/<id>/`, each rewritten commit
+and tag signed once, the result verified, all declared refs moved in one transaction. A run that
+finds its own record continues; originals stay until their owner removes them. `--rollback` in place
+of the backup and the key moves every ref back while each ref and peer stands where the apply left
+it; an undone rebuild is final.
 
-`ethos publish --rebuild <record> --apply --authorize --expect-head <oid> --json` then sends the
-rebuilt history: each tag by itself, the oldest first, and then the accepted and release branches.
-A stopped run continues with the same command. A peer that still lacks a ref must otherwise be
-empty, or the run refuses with `rebuild_peer_not_empty:<peer>`. On each forge the order is:
-
-1. Rename the old project, close it to readers and turn off its CI. It is the way back, so delete it
-   last.
-2. Create an empty project under the old name, with CI off, and publish.
-3. Restore the releases, settings and branch protection, and read every ref back.
-4. Turn CI on and start the jobs of the accepted and release branches by hand. Refs that were
-   already pushed start nothing.
+`ethos publish --rebuild <record> --apply --authorize --expect-head <oid> --json` sends each tag by
+itself, oldest first, then the accepted and release branches; a stopped run continues. A peer that
+still lacks a ref must otherwise be empty, or it refuses with `rebuild_peer_not_empty:<peer>`. On
+each forge: rename and close the old project, create an empty one under that name, publish, restore
+releases, settings and branches, read every ref back, turn CI on, then delete the old project last.
 
 `ethos lane restore-accepted --root <accepted-worktree> --expect-head <oid> --json` returns an
 accepted ref that stands at an unattested local head to the latest accepted head that a validated

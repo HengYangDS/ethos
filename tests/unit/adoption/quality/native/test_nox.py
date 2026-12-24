@@ -24,11 +24,18 @@ if TYPE_CHECKING:
     from ethos.adapters.gates.verification import NativeExecution
 
 
+def _run(tmp_path: Path, outcome: str | None = None):
+    """Run the native quality gate over a repository whose producer has one outcome."""
+    gate = (
+        native_quality_gate(tmp_path) if outcome is None else native_quality_gate(tmp_path, outcome)
+    )
+    node = PlanNode(id=gate.id, kind="check", command=gate_execution_identity(gate))
+    return LocalGateRunner().run(node, gate, root=tmp_path / "repo")
+
+
 def test_native_nox_reports_qualify_the_original_attempt(tmp_path: Path) -> None:
     """The session child's observer binds one complete, interpreter-bound observation."""
-    gate = native_quality_gate(tmp_path)
-    node = PlanNode(id=gate.id, kind="check", command=gate_execution_identity(gate))
-    result = LocalGateRunner().run(node, gate, root=tmp_path / "repo")
+    result = _run(tmp_path)
     assert result.verdict == "pass", (result.stdout, result.stderr, result.verification)
     assert result.exit_code == 0
     assert result.verification is not None
@@ -72,9 +79,7 @@ def test_native_nox_reports_refuse_incomplete_producer_outputs(
     tmp_path: Path, outcome: str
 ) -> None:
     """Successful session text cannot repair missing evidence or another interpreter."""
-    gate = native_quality_gate(tmp_path, outcome)
-    node = PlanNode(id=gate.id, kind="check", command=gate_execution_identity(gate))
-    result = LocalGateRunner().run(node, gate, root=tmp_path / "repo")
+    result = _run(tmp_path, outcome)
     assert result.verdict == "block"
     assert result.verification is not None or result.diagnostics
     if outcome == "toolchain":
@@ -98,32 +103,19 @@ def test_native_nox_reports_refuse_incomplete_producer_outputs(
         ]
 
 
-@pytest.mark.parametrize("outcome", ["runtime-detached", "runtime-config"])
-def test_native_behavior_requires_same_run_configuration(tmp_path: Path, outcome: str) -> None:
-    """A separate interpreter print cannot qualify the actual pytest invocation."""
-    gate = native_quality_gate(tmp_path, outcome)
-    node = PlanNode(id=gate.id, kind="check", command=gate_execution_identity(gate))
-    result = LocalGateRunner().run(node, gate, root=tmp_path / "repo")
-    assert result.verdict == "block", result.verification
-    assert result.verification is not None
-    assert "python_native_pytest_invocation_unbound" in json.dumps(result.verification)
-
-
 @pytest.mark.parametrize(
     ("outcome", "gap"),
     [
+        ("runtime-detached", "python_native_pytest_invocation_unbound"),
+        ("runtime-config", "python_native_pytest_invocation_unbound"),
         ("static-detached", "python_native_static_invocation_unbound"),
         ("static-config", "python_native_static_invocation_unbound"),
         ("static-scope", "python_native_static_scope_incomplete"),
     ],
 )
-def test_native_static_requires_the_actual_checker_launch(
-    tmp_path: Path, outcome: str, gap: str
-) -> None:
-    """A different environment or config cannot reuse another Ruff runtime print."""
-    gate = native_quality_gate(tmp_path, outcome)
-    node = PlanNode(id=gate.id, kind="check", command=gate_execution_identity(gate))
-    result = LocalGateRunner().run(node, gate, root=tmp_path / "repo")
+def test_native_reports_require_the_actual_launch(tmp_path: Path, outcome: str, gap: str) -> None:
+    """A separate interpreter or Ruff print cannot qualify the invocation that was observed."""
+    result = _run(tmp_path, outcome)
     assert result.verdict == "block", result.verification
     assert gap in json.dumps(result.verification)
 
@@ -202,9 +194,7 @@ def test_native_session_cannot_borrow_another_runtime_qualification(tmp_path: Pa
 
 def test_native_timeout_preserves_partial_output_and_owned_cleanup(tmp_path: Path) -> None:
     """A timed-out original command retains its partial reports before scratch disposal."""
-    gate = native_quality_gate(tmp_path, "timeout")
-    node = PlanNode(id=gate.id, kind="check", command=gate_execution_identity(gate))
-    result = LocalGateRunner().run(node, gate, root=tmp_path / "repo")
+    result = _run(tmp_path, "timeout")
     assert result.verdict == "unknown"
     assert result.exit_code == 124
     assert result.verification is not None

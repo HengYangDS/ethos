@@ -1,7 +1,6 @@
 """Profile repair is admitted through one exact owned public mutation boundary."""
 
 import json
-from difflib import unified_diff
 from typing import TYPE_CHECKING
 
 import pytest
@@ -17,6 +16,7 @@ from tests.support.ethos_cli_runner import run_ethos_raw
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import prepared_work_lane
+from tests.support.patch_admission import unified_patch
 
 if TYPE_CHECKING:
     import subprocess
@@ -72,17 +72,7 @@ def test_exact_metadata_profile_repair_preserves_other_policy(
         (root / "openspec/specs/template.md").write_text("# Supporting template\n")
     replacement = render_repository_profile(RepositoryProfileDeclaration.model_validate(parsed))
     patch = tmp_path / "metadata-binding.patch"
-    patch.write_text(
-        "diff --git a/.ethos/profile.toml b/.ethos/profile.toml\n"
-        + "".join(
-            unified_diff(
-                original.splitlines(keepends=True),
-                replacement.splitlines(keepends=True),
-                fromfile="a/.ethos/profile.toml",
-                tofile="b/.ethos/profile.toml",
-            )
-        )
-    )
+    patch.write_text(unified_patch({".ethos/profile.toml": (original, replacement)}))
 
     completed, report = _profile_prewrite(root, patch=patch)
 

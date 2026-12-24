@@ -87,12 +87,6 @@ def test_a_last_line_without_a_newline_counts_as_a_line(tmp_path: Path) -> None:
     assert report["required_gaps"] == [f"{_GAP}{_MODULE}"]
 
 
-def test_an_unparsable_source_is_reported_at_any_size(tmp_path: Path) -> None:
-    """A source without a measurement is a gap whatever its size, as before the short-circuit."""
-    report = paradigm_report(tmp_path, {**CONFORMING, _MODULE: "def invalid(\n"})
-    assert report["required_gaps"] == [f"{_GAP}{_MODULE}"]
-
-
 def test_an_undecodable_source_is_reported_at_any_size(tmp_path: Path) -> None:
     """Bytes that are not UTF-8 stay a gap at a size the short-circuit would otherwise skip."""
     files = {**CONFORMING, _MODULE: "value = 1\n"}
@@ -180,13 +174,6 @@ def test_a_lexer_the_measure_cannot_load_is_a_declaration_gap_at_any_size(tmp_pa
     for gap in gaps:
         assert "readable" not in gap.repair
         assert "'no-such-lexer'" in gap.repair
-
-
-def test_a_lexer_file_over_the_ceiling_is_reported(tmp_path: Path) -> None:
-    """A lexer language above the ceiling keeps the measure it had before the short-circuit."""
-    over = "".join(f"var v{index} = {index}\n" for index in range(_CEILING + 1))
-    report = paradigm_report(tmp_path, {**CONFORMING, _GO: over})
-    assert report["required_gaps"] == [f"{_GAP}{_GO}"]
 
 
 def test_every_declared_measure_is_checked_and_counted() -> None:

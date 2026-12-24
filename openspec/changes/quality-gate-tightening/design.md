@@ -2,62 +2,44 @@
 
 ## Context
 
-Source: owner instruction G-20 (2026-12-25 06:05, "要求进一步全面优化补充质量体系，并且要收紧提高要求"), the verification audit
-(`build/runtime/work/plan-team-20261224/notes/quality-gate-audit-20261225.md`) and the one-pager
-(`.../quality-tightening-onepager-20261225.md`). Status: draft for the coordinator to put to the owner; nothing is implemented yet.
+Owner instruction G-20 (2026-12-25 06:05), C-46 (common parts sink into ETHOS), and the
+verification audit (`build/runtime/work/plan-team-20261224/notes/quality-gate-audit-20261225.md`).
+Priority (1) of the follow-up list in `quality-dead-code-and-size`; draft, not implemented.
 
-## Ownership split for group A (zero-cost items)
+## Goals / Non-Goals
 
-| Item | Contract-document role (this Change) | Base development role (product gate wiring) | Other repositories |
-| --- | --- | --- | --- |
-| A1 | `.ethos/rules.toml`: `quality-gate-governance` and `skill-portfolio-governance` move from advisory to required; the reason `local-state-boundary` stays advisory goes into the rule text | none | none |
-| A2 | none | `local-install-smoke` policy `None` to `required` | none |
-| A3 | none | `schemas` into a proof set, or remove the registered gate | none |
-| A4 | none | `mutmut` into proof as an independent gate, single file first | none |
-| A5 | paradigm/reference text: full proof excludes `external-links`, which is hosted-only | none | none |
-| A6 | none | `repository-hygiene` into the default proof set | none |
-| A7 | none | gate efficacy ledger: add `secrets`, `dependency-vulnerabilities`, `repository-hygiene`, `python-types` to `CREDITED` with marked tests | none |
-| A8 | none | pre-commit: add `ty` and `secrets` | none |
-| A9 | rule text: strict settings for installed tools (vulture 100 to 80 with whitelist; di-effect `ty all = "error"`; aigw-cli thresholds) | none | each repository's session applies its own config |
-| A10 | scc complexity output as a report item (rule text) | open complexity output in the product gate as a report | aigw-cli adds its scc complexity threshold |
+Goals: turn on gates ETHOS already has (A2, A3, A4, A5, A6, A7, A8, A10 report). Non-goals: new tools, strictness changes (priority 2), rule state changes (priority 4).
 
-## Measured readings (2026-12-25, this lane's worktree at dev `03961ef13`)
+## Architecture (C-46)
 
-- ruff with the global ignores removed (`/tmp/ruff-noignore.toml`, `ignore = []`),
-  `ruff check --statistics src tests tools`: 1,782 errors. D103 1,475; S603 123; D102 73;
-  S607 59; D101 30; D107 21; D105 1. Consequence: removing the ignores wholesale is a
-  multi-day docstring and subprocess change, so it is a B-group item with a staged target, not
-  an A-group item.
-- ty with the four ignores set to `error` (`/tmp/ty-noignore.toml`,
-  `ty check --project . --config-file /tmp/ty-noignore.toml --output-format concise`):
-  368 diagnostics. truthiness-test-of-none-union 179; unsound-return 170;
-  unsound-assignment 16; unsound-yield 3. Consequence: same, B group.
-- pytest in the proof: `src/ethos/adapters/gates/python_quality.py`
-  `_native_configuration` passes `-c pytest.toml --rootdir` and `--cov --cov-config`, with no
-  `-m` filter, and `pytest.toml` `addopts` has no `-m`. So the proof runs every marker; the
-  `integration`/`slow`/`benchmark` marker names only affect local runs. Four marker uses in
-  `tests/`. This moves C7's marker question to a naming question, not a coverage gap.
-- Rust repository `openai-responses-proxy-rust`: `.config/checks` holds only `ci-projection`;
-  profile gates `rust-format`, `rust-lint` (`cargo clippy --workspace --all-targets --locked
-  -- -D warnings`), `rust-test`, `rust-layout`; `Cargo.toml` workspace lints only
-  `unsafe_code = "forbid"` (edition 2024, rust-version 1.100); no cargo-audit, cargo-deny,
-  cargo-machete or clippy.toml configuration. Consequence: the Rust baseline in
-  `quality-fleet-baseline` starts from a thin gate set.
-- ETHOS total coverage: not measured. The coverage data files in the worktree reference
-  another worktree's source paths, so `coverage report` cannot read a total. Still unproved;
-  measuring it needs a fresh full pytest run with coverage, which is heavy work and goes
-  through host admission.
+ETHOS provides the gate adapters and the proof set; a repository declares only policy in
+`.config/checks/<tool>/` and its profile's `[[proof.gates]]` names the baseline gates as
+required. Activation is an ETHOS profile change, not a repository script.
+
+## Items and ownership
+
+| Item                   | Contract-document role (this Change)                           | Base development role (product wiring)                                                                            |
+| ---------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| A5 external-links      | paradigm/reference text: hosted-only, excluded from full proof | none                                                                                                              |
+| A2 local-install-smoke | none                                                           | policy `None` to `required`                                                                                       |
+| A3 schemas             | none                                                           | into a proof set, or remove                                                                                       |
+| A4 mutmut              | none                                                           | into proof as an independent gate, single file first                                                              |
+| A6 repository-hygiene  | none                                                           | into the default proof set                                                                                        |
+| A7 efficacy ledger     | none                                                           | add `secrets`, `dependency-vulnerabilities`, `repository-hygiene`, `python-types` to `CREDITED` with marked tests |
+| A8 pre-commit          | none                                                           | add `ty` and `secrets`                                                                                            |
+| A10 scc report         | rule text: complexity output is a report item                  | none (gate in `quality-dead-code-and-size`)                                                                       |
 
 ## Decisions
 
-- Keep `quality-dead-code-and-size` separate from this Change: it is already reviewed and
-  waiting for the release window. This Change carries group A only.
-- Report before refuse: every item starts as a report, and moves to a refusal after the
-  measured baseline is clean.
+- Each item is an ETHOS profile or pre-commit change; no repository script.
+- Report first, then refuse.
 
-## Risks
+## Preconditions
 
-- Making two of the three ETHOS rules required can turn an existing warning into a failed
-  full proof; the first run on the landing candidate will show whether any repository trips
-  it.
-- A9 and A10 touch other repositories, so they land through those repositories' sessions.
+- Budget: DR-0010/DR-0047/DR-0054 review before implementation; no overrun carried.
+- Release window: lands after `v0.3.0-beta.1`.
+
+## Risks / Trade-offs
+
+- Making these gates required can fail an existing full proof on first run; the landing
+  candidate shows which.

@@ -1,0 +1,38 @@
+# Proposal
+
+## Why
+
+The owner asked on 2026-11-24 (R-25) whether a change that splits checks between the two Forges
+satisfies the principle that the remotes stand independent of each other, and said every
+governed repository has the same question. He confirmed on 2026-11-25 that neither Forge's
+verdict may rest on a check that ran only on the other, that one verification per Forge holds,
+and that the only allowed asymmetry is x86 Linux on GitHub beside arm on GitLab.
+
+The rule is stated nowhere: no accepted requirement or paradigm rule says that each Forge runs
+its own required checks and that no verdict borrows the other's proof. One governed repository
+runs a different selection matrix on each Forge today.
+
+## What Changes
+
+- The paradigm states the peer-independence rule: each declared Forge peer runs its own
+  required checks on its own native platforms; no peer's conclusion rests on a check that ran
+  only on the other peer; the x86 Linux allowance on GitHub is the one named asymmetry.
+- The rule text names what a product check reads to report or refuse an asymmetry, and leaves
+  that check, its report and its refusal to a separate product Change for the base research
+  role to implement after the active lanes.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+`repository-paradigm` (the CI paradigm's peer rule) and `distribution` where the accepted
+verification requirements meet it. `skip_specs: true` while this is a draft.
+
+## Impact
+
+The paradigm rule text and the CI model's declaration. The asymmetry check, its report and its
+refusal are product code and belong to a product Change; this Change carries the rule only.

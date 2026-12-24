@@ -16,35 +16,42 @@ if TYPE_CHECKING:
     from ethos.adapters.holder_identity import ProcessEntry
 
 
-def runtime_ancestor_pids(entries: Mapping[int, ProcessEntry], start: int) -> frozenset[int]:
-    """Return the pids of agent runtimes on the ancestor chain of `start`."""
+def harness_runtime_entries(
+    entries: Mapping[int, ProcessEntry], start: int
+) -> dict[int, ProcessEntry]:
+    """Return the agent runtimes on the ancestor chain of `start`, by pid."""
     seen: set[int] = set()
-    pids: set[int] = set()
+    found: dict[int, ProcessEntry] = {}
     pid = start
     while (entry := entries.get(pid)) is not None and pid not in seen:
         seen.add(pid)
         if entry.name in holder_identity.AGENT_RUNTIMES:
-            pids.add(pid)
+            found[pid] = entry
         pid = entry.parent
-    return frozenset(pids)
+    return found
 
 
 def hermetic_lineage(
     real: Callable[..., Mapping[int, ProcessEntry]],
-    pids: frozenset[int],
+    harness: Mapping[int, ProcessEntry],
     start: int | None = None,
     *,
     proc_root: object = None,
 ) -> dict[int, ProcessEntry]:
     """Read the lineage a case sees: the host's own agent runtime ancestors are not runtimes.
 
-    A table a case stubs carries none of these pids, so it passes through unchanged; the real
-    table has the harness's runtime ancestors renamed to a name no runtime table declares.
+    Only the host harness's own process is renamed: a table a case stubs keeps its runtime
+    entries even when one reuses a harness pid.
     """
     entries = dict(real(start, proc_root=proc_root))
-    for pid in pids & entries.keys():
-        if entries[pid].name in holder_identity.AGENT_RUNTIMES:
-            entries[pid] = replace(entries[pid], name="harness", markers={})
+    for pid, host in harness.items():
+        entry = entries.get(pid)
+        if entry is not None and (entry.name, entry.parent, entry.started) == (
+            host.name,
+            host.parent,
+            host.started,
+        ):
+            entries[pid] = replace(entry, name="harness", markers={})
     return entries
 
 
@@ -56,11 +63,11 @@ def install_hermetic_lineage() -> None:
     Installing twice wraps the already masked lineage, which leaves it unchanged.
     """
     current = holder_identity.native_lineage
-    pids = runtime_ancestor_pids(current(), os.getpid())
+    harness = harness_runtime_entries(current(), os.getpid())
 
     def native_lineage(
         start: int | None = None, *, proc_root: pathlib.Path | None = None
     ) -> Mapping[int, ProcessEntry]:
-        return hermetic_lineage(current, pids, start, proc_root=proc_root)
+        return hermetic_lineage(current, harness, start, proc_root=proc_root)
 
     holder_identity.native_lineage = cast("Any", native_lineage)

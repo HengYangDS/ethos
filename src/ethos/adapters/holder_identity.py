@@ -288,7 +288,7 @@ def declared_identity_gap(holder_ref: str) -> str:
     A runtime that names sessions must be named by the session its ancestor carries: the ref's
     session segment has to equal the observed id exactly. Any other ref shape is left to the
     caller's own validation, and a platform without a derived identity has nothing to contradict.
-    A ref that names another declared runtime than the one observed is refused whether or not a
+    A ref that names any runtime other than the one observed is refused whether or not a
     session was derived.
     """
     identity = holder_identity()
@@ -325,15 +325,14 @@ def holder_gaps(
     where the caller's lineage carries a derived identity, the Lease must record a binding and
     that binding must name the caller's own session. A Lease without one is refused outright;
     recovery is the holder's `lane lease rebind --authorize --apply` or an authorized takeover.
-    A caller whose lineage carries no identity keeps only the declared comparison, and every
-    decision says so through its identity basis: a platform without an ancestry source, a
-    runtime without a declared marker, and the holder's own detached runs (a proof or a landing
-    that outlives the session's process tree) are all such callers. A bound Lease is never
-    decided on the label because its reader failed: when the identity could not be read, a Lease
-    that records a binding, readable or not, is refused until it can. A binding row this release
-    cannot read names no session either, and its own gap says the row exists unread: the repair is
-    the same rebind, and a surface that reports the store neither hides that a row exists nor
-    calls the lane unbound.
+    A caller with no agent runtime above it keeps only the declared comparison, and every
+    decision says so through its identity basis: a platform without an ancestry source and the
+    holder's own detached runs (a proof or a landing that outlives the session's process tree)
+    are such callers. A bound Lease is never decided on the label because its reader failed:
+    when the identity could not be read, a Lease that records a binding, readable or not, is
+    refused until it can. A binding row this release cannot read names no session either, and
+    its own gap says the row exists unread: the repair is the same rebind, and a surface that
+    reports the store neither hides that a row exists nor calls the lane unbound.
     """
     observed = holder_identity() if identity is None else identity
     branch = branch or str(lease.get("lane_ref") or "")

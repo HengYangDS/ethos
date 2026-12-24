@@ -11,6 +11,7 @@ from ethos.adapters.repo.commit.rebuild.readiness import record_path
 from ethos.adapters.repo.commit.repaired import applied_rebuild
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import run_git
+from ethos.adapters.repo.git_object import zero_oid
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.outcome import require
 
@@ -33,9 +34,11 @@ def rebuilt_steps(root: Path, record: str) -> list[Step]:
     tags = run_git(root, *_ORDER).stdout.split()
     branches = [f"refs/heads/{name}" for name in (policy.accepted_branch, policy.release_branch)]
     given = {ref: rebuilt.refs.get(ref, (old, old))[1] for ref, old in rebuilt.olds.items()}
+    zero = zero_oid(root)
     values: dict[str, tuple[str, str]] = {}
     for ref in dict.fromkeys((*tags, *branches, *given)):
-        if ref in given:
+        # A retired ref was removed by the apply; it is not published and not here to read.
+        if ref in given and given[ref] != zero:
             here = ref_head(root, ref)
             require(here, "rebuild_ref_state")
             values[ref] = (here, given[ref])

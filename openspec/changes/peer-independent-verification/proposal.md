@@ -16,9 +16,10 @@ across check classes, or the one allowed asymmetry. ETHOS declares two publicati
 
 ## What Changes
 
-- The paradigm states the peer-independence rule: each declared Forge peer runs its own
-  required checks on its own native platforms; no peer's conclusion rests on a check that ran
-  only on the other peer; the x86 Linux allowance on GitHub is the one named asymmetry.
+- The paradigm states the peer-independence rule: no peer's conclusion rests on a check that
+  ran only on the other peer; the x86 Linux allowance on GitHub is the one named exception.
+  This Change does not decide which matrix each peer owes, nor whether a repository may declare
+  less on one peer (some do today); it only forbids borrowing the other peer's checks.
 - The rule text names what a product check reads to report or refuse an asymmetry, and leaves
   that check, its report and its refusal to a separate product Change for the base development
   role (product code) to implement after the active lanes.

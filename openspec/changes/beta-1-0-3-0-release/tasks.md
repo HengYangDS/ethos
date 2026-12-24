@@ -29,16 +29,16 @@
       has not seen the lane covers every changed path and each of its comments has a verdict.
 - [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
       reads a changed path. Done when none reports a finding on the committed head.
-- [ ] 2.3 Archive and prove. Done when the Change is archived, `ethos prove --execute --full
-  --expect-head <HEAD> --json` passes on the archived head, the head lands, closeout passes and
-      the accepted root is bootstrapped.
+- [ ] 2.3 Archive and prove. Done when the Change is archived, a full proof at the archived
+      head (`ethos prove --execute --full --expect-head <HEAD>`) passes, the head lands,
+      closeout passes and the accepted root is bootstrapped.
 - [ ] 2.4 Rehearse the release build on GitHub before the landing: publish the lane's proposal ref
       and dispatch `ETHOS CI` with `rehearse_head`. Done when the `release rehearsal` job passes.
 - [ ] 2.5 Publish `dev`, then `main`, to each declared peer with `ethos publish --probe-remote`.
       Done when both peers match the accepted head.
-- [ ] 2.6 Qualify the release head on both Forges, create the signed annotated tag with `ethos land
-  --release`, and publish the tag. Done when both qualifications pass and the tag is on both
-      peers.
+- [ ] 2.6 Qualify the release head on both Forges, create the signed annotated tag with
+      `ethos land --release` and publish the tag. Done when both qualifications pass and the tag
+      is on both peers.
 - [ ] 2.7 Build the published release on `main`, run the hosted journey, accept the release on the
       releasing host and install it as the host's global `ethos`. Done when the release assets
       are published and verified, the journey passes, the acceptance is recorded and the global

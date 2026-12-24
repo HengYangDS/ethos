@@ -1731,10 +1731,10 @@ SHALL write nothing and record nothing.
 
 ### Requirement: Group commands are catalog operations
 
-Every `lane`, `hook`, `attestation` and `host` leaf SHALL be a catalog entry selected by its
-command path and flags, with a kernel half in `ethos.contracts.operations` and an application half
-in `ethos.application`; the surfaces SHALL hold no leaf body. `ethos mcp` SHALL remain a transport
-launcher outside the catalog.
+Every `lane`, `hook`, `attestation`, `host` and `forge` leaf SHALL be a catalog entry selected by
+its command path and flags, with a kernel half in `ethos.contracts.operations` and an application
+half in `ethos.application`; the surfaces SHALL hold no leaf body. `ethos mcp` SHALL remain a
+transport launcher outside the catalog.
 
 #### Scenario: A group request names a field its operation does not take
 

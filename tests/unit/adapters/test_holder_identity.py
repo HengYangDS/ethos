@@ -94,7 +94,7 @@ def test_a_runtime_without_its_marker_ends_the_walk() -> None:
         80: entry(80, 1, "disclaimer"),
     }
     # The nearest runtime is the caller's; a session further up is never borrowed.
-    assert holder_identity(100, lineage=lineage) == HolderIdentity()
+    assert holder_identity(100, lineage=lineage) == HolderIdentity(runtime="claude")
     unread = {
         **lineage,
         90: ProcessEntry(pid=90, parent=85, started=_STARTED, name="claude", markers=None),
@@ -149,8 +149,11 @@ def test_a_process_without_an_observed_session_mints_no_binding(
 
 @pytest.mark.usefixtures("observed_session")
 def test_a_ref_naming_another_session_contradicts_the_observed_one() -> None:
+    # A ref of another declared runtime names no session of this one, and is refused as that.
+    assert declared_identity_gap("agent:codex:session:local_other") == (
+        "lease_holder_ref_names_another_runtime:agent:codex:session:local_other"
+    )
     # The `agent:claude` form is asserted through self_identity_gaps below.
-    assert declared_identity_gap("agent:codex:session:local_other") == ""
     # A runtime may name its sessions as the ref's kind as well as its namespace.
     desktop = "claude:desktop:session:local_other"
     assert declared_identity_gap(desktop) == (
@@ -205,6 +208,56 @@ def test_a_lease_admits_only_the_holder_its_binding_names(identity, actor, sessi
     binding = None if session is None else {"runtime": "claude", "session_id": session}
     lease = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding": binding}
     assert holder_gaps(lease, actor=actor, identity=identity) == expected
+
+
+def _codex_lineage() -> dict[int, ProcessEntry]:
+    """This process under a Codex runtime that is itself under a Claude session."""
+    me = os.getpid()
+    return {
+        me: entry(me, 90, "zsh"),
+        90: entry(90, 85, "codex"),
+        85: entry(85, 1, "claude", **{_MARKER: "local_outer"}),
+    }
+
+
+def test_a_codex_caller_under_a_claude_ref_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Codex names no session, but its runtime is observed: a Claude session's ref is refused."""
+    lineage = _codex_lineage()
+    monkeypatch.setattr(
+        "ethos.adapters.holder_identity.native_lineage", lambda _start=None, **_o: lineage
+    )
+    claude_ref = "agent:claude:session:local_358ac825"
+    gap = f"lease_holder_ref_names_another_runtime:{claude_ref}"
+    observed = holder_identity(os.getpid(), lineage=lineage)
+    monkeypatch.setenv("ETHOS_ACTOR", claude_ref)
+    lease = {"lane_ref": "work/example", "holder_ref": claude_ref, "holder_binding": None}
+    assert declared_identity_gap(claude_ref) == gap
+    assert self_identity_gaps(claude_ref, "work/example") == (gap,)
+    assert holder_gaps(lease, actor=claude_ref, identity=observed) == (gap,)
+    assert identity_step(
+        (gap,), root=None, branch="work/example", lease=lease, actor=claude_ref, identity=observed
+    ) == (
+        "the declared ref names another runtime: this command runs under codex; "
+        "declare the ref of the session it runs in"
+    )
+    # Its own runtime's ref is decided on the label, as before, and a detached caller keeps it too.
+    own = {**lease, "holder_ref": "agent:codex:session:local_c1"}
+    assert declared_identity_gap(own["holder_ref"]) == ""
+    assert holder_gaps(own, actor=own["holder_ref"], identity=observed) == ()
+    assert holder_gaps(lease, actor=claude_ref, identity=_UNDERIVED) == ()
+
+
+@pytest.mark.usefixtures("observed_session")
+def test_a_derived_caller_under_another_runtimes_ref_is_told_its_own() -> None:
+    gap = "lease_holder_ref_names_another_runtime:agent:codex:session:local_x"
+    assert declared_identity_gap("agent:codex:session:local_x") == gap
+    step = identity_step(
+        (gap,), root=None, branch="work/example", lease=_LEASE, actor=_HOLDER, identity=_DERIVED
+    )
+    assert step == (
+        "the declared ref names another runtime: this caller runs under claude; "
+        "its own ref is agent:claude:session:local_real"
+    )
 
 
 @pytest.mark.usefixtures("observed_session")
@@ -407,7 +460,8 @@ def test_a_runtime_without_a_declared_marker_ends_the_walk(
         85: entry(85, 1, "claude", **{_MARKER: "local_outer"}),
     }
     # A Codex session nested in a Claude one is Codex's caller, not Claude's.
-    assert not holder_identity(100, lineage=lineage).derived
+    observed = holder_identity(100, lineage=lineage)
+    assert (observed.derived, observed.runtime) == (False, "codex")
     assert identity_basis(100, lineage=lineage) == "declared"
     read = _darwin_reads(monkeypatch, _NESTED)
     assert not holder_identity().derived
@@ -482,6 +536,14 @@ _LEASE = {"generation": 3, "expires_at": "2026-12-13T00:00:00Z", "holder_ref": _
             (
                 "the declared ref names another session: this caller's own ref is "
                 "agent:claude:session:local_real"
+            ),
+        ),
+        (
+            ("lease_holder_ref_names_another_runtime:agent:codex:session:local_x",),
+            _OWN,
+            (
+                "the declared ref names another runtime: this caller runs under claude; "
+                "its own ref is agent:claude:session:local_real"
             ),
         ),
         (("lease_binding_mismatch:work/example",), _OWN, TAKEOVER_STEP),

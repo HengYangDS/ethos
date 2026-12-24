@@ -2,14 +2,15 @@
 
 ## 1. Continue the release record
 
-- [x] 1.1 Bind this Change as the continuation and merge `candidate/dev` with `ethos lane
-      refresh-base --strategy merge`. Done when the head has parents `5de3f71d4` and `403dbbd9a`.
-      Done at `a5f50b678`: parents `72a2cb57d` (with `5de3f71d4` as ancestor) and `403dbbd9a`.
+- [x] 1.1 Bind this Change as the continuation and merge `candidate/dev` with
+      `ethos lane refresh-base --strategy merge`. Done when the head has parents `5de3f71d4` and
+      `403dbbd9a`. Done at `a5f50b678`: parents `72a2cb57d` (with `5de3f71d4` as ancestor) and
+      `403dbbd9a`.
 - [x] 1.2 Resolve the `CHANGELOG.md` conflict: keep `candidate/dev`'s new entries in the
       `0.3.0-beta.1` section and leave `## [Unreleased]` empty. Done when every bullet of
-      `candidate/dev`'s Unreleased section appears in the entry and `changelog_errors(target=
-      "0.3.0-beta.1")` returns `()`. Done at `06b403486`: all 19 bullets present,
-      `changelog_errors` returned `()`.
+      `candidate/dev`'s Unreleased section appears in the entry and
+      `changelog_errors(target="0.3.0-beta.1")` returns `()`. Done at `06b403486`: all 19 bullets
+      present, `changelog_errors` returned `()`.
 - [x] 1.3 Update the `upgrade-from` line of the entry to the read at the merged head: 17 subjects
       pin 0.2.0, none unlisted, none unread, none unrecorded. Done when the line names 17 subjects
       and the head it was read at. Read at `a5f50b678`: pass, 17 subjects pin 0.2.0, 0 unread, 0
@@ -17,8 +18,8 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Pass the full pre-check at the pre-archive head: static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
+- [ ] 2.1 Pass the full pre-check at the pre-archive head: static checks and every test that reads
+      a changed path. Done when none reports a finding on the committed head.
 - [ ] 2.2 Archive with `archive-all.zsh`. Done when the archive commit exists and is the head.
 
 ## Workflow follow-up

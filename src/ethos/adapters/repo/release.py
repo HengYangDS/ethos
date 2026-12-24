@@ -429,7 +429,8 @@ def mapped_release_provenance(
         for item in members
         if item.predicate == "release:mapped-retag" and item.subject == f"git:annotated-tag:{oid}"
     ]
-    if len(receipts) != 1:
+    require(len(receipts) <= 1, "release_retag_receipt_ambiguous")
+    if not receipts:
         return _rebuilt_release(root, ref, oid)
     body = receipts[0].payload.body
     original = str(body.get("original_tag") or "")

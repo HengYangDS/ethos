@@ -1429,6 +1429,7 @@ release_request_unsafe = { owner = "adapters.mutation" }
 release_retag_mapping_unverified = { owner = "adapters.repo" }
 release_retag_original_tag_invalid = { owner = "application.land" }
 release_retag_plan_digest_mismatch = { owner = "adapters.mutation" }
+release_retag_receipt_ambiguous = { owner = "adapters.repo" }
 release_retag_receipt_mismatch = { owner = "adapters.repo" }
 release_retag_refused = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 release_runtime_identity_conflict = { owner = "adapters.repo" }

@@ -8,6 +8,7 @@ from ethos.adapters.mutation.publication.rebuilt import rebuilt_steps
 from ethos.adapters.mutation.publication.rebuilt import unpublished
 from ethos.adapters.repo.git import current_head
 from ethos.application.publication.operation import project_publication
+from ethos.application.publication.operation import publishing
 from ethos.contracts.operations.publish import PublishRequest
 from ethos.contracts.outcome import outcome_of
 from ethos.normalization.coercion import string_mapping
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Collection
 
 
+@publishing
 def publish_rebuilt(root: Path, request: PublishRequest) -> EthosResult:
     """Run `publish.rebuild.probe` and `publish.rebuild.apply`; only `invoke` calls it.
 
@@ -70,7 +72,9 @@ def _refused(ready: EthosResult, gaps: tuple[str, ...]) -> EthosResult | None:
     if not gaps:
         return None if ready.verdict == "pass" else ready
     named = tuple(dict.fromkeys(gaps))
-    return ready.replace(verdict="block", state="blocked", required_gaps=named)
+    verdict = "unknown" if ready.verdict == "unknown" else "block"
+    state = "unknown" if verdict == "unknown" else "blocked"
+    return ready.replace(verdict=verdict, state=state, required_gaps=named)
 
 
 def _published(

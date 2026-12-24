@@ -12,10 +12,15 @@ identity (owner record D-239).
 
 ## What Changes
 
-- The observed identity keeps the name of the nearest agent runtime when that runtime declares no
-  session marker.
-- A holder ref or actor that names a declared agent runtime other than the observed one is refused
-  with `lease_holder_ref_names_another_runtime:<ref>`, at lane start and at every lane write. The
+- The agent runtimes ETHOS observes are declared in one table: the accounting name the process
+  table reports, and the variable that runtime sets for its own session (none when it declares
+  none). Adding a runtime is one row; no rule names a runtime.
+- The observed identity keeps the name of the nearest agent runtime, whether or not that runtime
+  declares a session marker.
+- A holder ref or actor that names any runtime other than the one observed is refused with
+  `lease_holder_ref_names_another_runtime:<ref>`, at lane start and at every lane write. There is
+  no exemption for a runtime outside the table or for a test label: a ref names a runtime in one
+  fixed position of its shape, and an observed caller acts only under refs of its own runtime. The
   step names the runtime the caller runs under, and for a derived caller its own ref.
 - A caller with no agent runtime above it, a detached proof or landing, is decided as before.
 
@@ -27,12 +32,13 @@ None.
 
 ### Modified Capabilities
 
-- `repository-governance`: the declared identity basis refuses a label that names another runtime
-  than the one observed.
+- `repository-governance`: a declared or derived caller acts only under a ref that names the
+  runtime observed in its lineage.
 
 ## Impact
 
 `src/ethos/adapters/holder_identity.py`, `src/ethos/contracts/coordination.py`,
-`src/ethos/contracts/codes/gaps.toml`, their tests, the `repository-governance` delta and
-`CHANGELOG.md`. No gap or verdict changes for a caller whose label names its own runtime or no
-runtime. A Codex session writes under an `agent:codex:session:<id>` ref of its own.
+`src/ethos/contracts/codes/gaps.toml`, their tests and test fixtures, the `repository-governance`
+delta and `CHANGELOG.md`. No gap or verdict changes for a caller whose label names its own runtime
+or for a caller with no runtime above it. A Codex session writes under an
+`agent:codex:session:<id>` ref of its own.

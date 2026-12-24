@@ -44,7 +44,9 @@ def test_failed_start_only_compensates_resources_created_by_this_invocation(
 
     monkeypatch.setattr(lane_start_compensate, "remove_worktree", remove)
     if failure_at == "holder":
-        result = start(apply=True, holder_ref="agent:test:case:foreign" if existing else "invalid")
+        result = start(
+            apply=True, holder_ref="agent:claude:case:foreign" if existing else "invalid"
+        )
     else:
         monkeypatch.setattr(lane_start, failure_at, refuse_start)
         result = start(apply=True)

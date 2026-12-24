@@ -293,7 +293,7 @@ def init_repo_with_candidate(tmp_path: Path) -> tuple[Path, Path]:
 
 # The holder every lease fixture names as the source session; the tests that read a binding
 # compare the recorded holder with it, so it has one owner here.
-SOURCE_HOLDER = "agent:test:case:source"
+SOURCE_HOLDER = "agent:claude:session:local_test"
 
 
 def create_change_source_lane(

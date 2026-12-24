@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 _HOLDER = "agent:test:case:agent-a"
+_CLAUDE_HOLDER = "agent:claude:case:agent-a"
 _ACTOR_STEP = "rerun the command with --actor <your own identity>"
 # What each gap continues to: the step's kind, its operation and the values it leaves to the agent.
 _STEPS = {
@@ -184,7 +185,11 @@ def test_a_foreign_unidentified_lease_carries_both_gaps(
     # The caller's lineage carries a session, so the missing binding is one of its gaps; a
     # derived identity is never assumed from whatever process tree happens to run the test.
     observe_session(monkeypatch, "local_real")
-    lease: dict[str, object] = {"lease_state": "valid", "holder_ref": _HOLDER, "generation": 0}
+    lease: dict[str, object] = {
+        "lease_state": "valid",
+        "holder_ref": _CLAUDE_HOLDER,
+        "generation": 0,
+    }
     lease |= {"expires_at": "2099-01-01T00:00:00Z"}
     authority = resolve_current_authority(
         root=tmp_path, branch="work/feature", lease=lease, actor="agent:a:b:c", current_head=""
@@ -238,7 +243,7 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     # A label that names another holder is that holder's to hand off, whatever else is refused.
     # The takeover cases are the identity step's own (`test_holder_identity.py`); the lane prewrite
     # of `test_lane_write_lease_holder.py` names that step through this authority end to end.
-    lease["holder_ref"] = _HOLDER
+    lease["holder_ref"] = _CLAUDE_HOLDER
     lease["holder_binding"] = {"runtime": "claude", "session_id": "local_other"}
     authority = resolve_current_authority(
         root=tmp_path,
@@ -254,7 +259,7 @@ def test_an_unbound_lease_continues_to_its_rebind_preview(
     )
     handoff = ("ethos", "lane", "handoff", "transfer", "--generation", "2")
     handoff += ("--expires-at", "2099-01-01T00:00:00Z", "--branch", "work/feature")
-    handoff += ("--holder-ref", _HOLDER, "--target-holder-ref", "agent:test:case:other")
+    handoff += ("--holder-ref", _CLAUDE_HOLDER, "--target-holder-ref", "agent:test:case:other")
     handoff += ("--root", str(tmp_path), "--json")
     assert authority.recovery(tmp_path) == (shlex.join(handoff), True)
 
@@ -264,7 +269,9 @@ def test_a_refused_merge_carries_every_identity_gap(
 ) -> None:
     """A lane another session holds under another label refuses a merge on both, with one step."""
     observe_session(monkeypatch, "local_real")
-    lane = leased_worktree(init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature")
+    lane = leased_worktree(
+        init_git_repo(tmp_path / "repo"), tmp_path / "repo-work-feature", holder_ref=_CLAUDE_HOLDER
+    )
     lease = leases_by_branch(lane)["work/feature"]
     monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:other")
     observe_session(monkeypatch, "local_other")
@@ -275,7 +282,7 @@ def test_a_refused_merge_carries_every_identity_gap(
     assert (merged["verdict"], merged["required_gaps"]) == ("block", gaps)
     handoff = ("ethos", "lane", "handoff", "transfer", "--generation", str(lease["generation"]))
     handoff += ("--expires-at", str(lease["expires_at"]), "--branch", "work/feature")
-    handoff += ("--holder-ref", _HOLDER, "--target-holder-ref", "agent:test:case:other")
+    handoff += ("--holder-ref", _CLAUDE_HOLDER, "--target-holder-ref", "agent:test:case:other")
     handoff += ("--root", str(lane), "--json")
     assert merged["next_action"] == shlex.join(handoff)
 

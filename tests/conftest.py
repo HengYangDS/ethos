@@ -29,9 +29,11 @@ from hypothesis import settings
 from hypothesis.configuration import set_hypothesis_home_dir
 
 import ethos.adapters.gates.host_admission as host_admission
+import ethos.adapters.holder_identity as holder_identity
 import ethos.adapters.mutation.publication.observation as publication_observation
 import ethos.adapters.repo.runtime.retirement as retirement_runtime
 import tests.support.gate_marks as gate_marks
+import tests.support.hermetic_lineage as hermetic_lineage
 import tests.support.runtime_scenarios as runtime_scenarios
 import tests.support.tier_guard as tier_guard
 from ethos.adapters.repo.runtime.materialization.node_package_supply import (
@@ -68,6 +70,23 @@ def _no_command_output(
     if command != _NO_LISTING:
         pytest.fail(f"an unbound command ran in retirement: {command!r}")
     return subprocess.CompletedProcess((), 0, "", "")
+
+
+_REAL_NATIVE_LINEAGE = holder_identity.native_lineage
+
+
+# The host's agent runtime is not the test's: a case starts below no runtime, on the declared
+# basis, and a case that needs an observed runtime fixes its own lineage through `observe_session`.
+_HARNESS_RUNTIME_PIDS = hermetic_lineage.runtime_ancestor_pids(_REAL_NATIVE_LINEAGE(), os.getpid())
+
+
+def _hermetic_native_lineage(
+    start: int | None = None, *, proc_root: object = None
+) -> dict[int, object]:
+    """Read the lineage a case sees: the host's own agent runtime ancestors are not runtimes."""
+    return hermetic_lineage.hermetic_lineage(
+        _REAL_NATIVE_LINEAGE, _HARNESS_RUNTIME_PIDS, start, proc_root=proc_root
+    )
 
 
 # What every case and its children inherit, set once before xdist starts its workers: hidden Git
@@ -202,6 +221,7 @@ def _hermetic_process_environment(
     monkeypatch.setenv("OPENSPEC_TELEMETRY", "0")
     monkeypatch.setenv("OPENSPEC_NO_UPDATE_CHECK", "1")
     monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:agent-test")
+    monkeypatch.setattr(holder_identity, "native_lineage", _hermetic_native_lineage)
     # Runtimes that product code pins during a test stay in that test's own host store, while
     # Mise keeps the data directory, and so the installed tool supply, it resolved before.
     if not os.environ.get("MISE_DATA_DIR"):
@@ -227,7 +247,9 @@ def _hermetic_process_environment(
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _temporary_root_outside_repositories(tmp_path_factory: pytest.TempPathFactory) -> None:
+def _temporary_root_outside_repositories(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """Stop the session before any test when its temporary root sits inside a repository."""
     if refusal := work_tree_refusal(tmp_path_factory.getbasetemp()):
         pytest.exit(refusal, returncode=pytest.ExitCode.USAGE_ERROR)

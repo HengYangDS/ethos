@@ -344,8 +344,17 @@ def test_a_session_the_binding_does_not_name_is_refused_and_learns_its_step(tmp_
     repo = init_git_repo(tmp_path / "repo")
     write_test_profile(repo)
     head = commit_fixture(repo, "declare identity")
-    request = retirement_request(repo).model_copy(update={"accepted_head": head})
-    actor = request.authority["actor"]
+    # The caller runs under a Claude session, so its refs name that runtime.
+    base = retirement_request(repo)
+    holder = "agent:claude:case:holder"
+    request = base.model_copy(
+        update={
+            "accepted_head": head,
+            "lease": {**base.lease, "holder_ref": holder},
+            "authority": {**base.authority, "actor": holder},
+        }
+    )
+    actor = holder
     monkeypatch.setenv("ETHOS_ACTOR", actor)
     observe_session(monkeypatch, "local_other")
     # The request's fixture records a fixed expiry; the preflight reads the Lease before it.

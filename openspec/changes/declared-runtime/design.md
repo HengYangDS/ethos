@@ -10,13 +10,13 @@ only at a derived caller, and `holder_gaps` compares a declared caller with the 
 
 **Goals:**
 
-- A process observed under one declared agent runtime cannot act under another's ref.
+- A process observed under any agent runtime cannot act under a ref that names another runtime.
+- The runtimes ETHOS observes are one declared table; adding a runtime is one row.
 - The refusal names the runtime it runs under, and its own ref when one is derived.
 
 **Non-Goals:**
 
 - A session marker for Codex, or a session id derived without one.
-- Refusing a ref that names no declared runtime, such as a test actor `agent:test:case:...`.
 - Detached runs of a session, whose lineage carries no agent runtime.
 
 ## Decisions
@@ -25,10 +25,17 @@ only at a derived caller, and `holder_gaps` compares a declared caller with the 
   `_another_runtime_gap` serves `declared_identity_gap`, which lane start, handoff and takeover
   ask, and `holder_gaps`, which every lane write asks. Alternative: one more check in each of the
   five callers, which drift apart.
-- **Only a runtime that is declared in `AGENT_RUNTIMES` is named by a ref.** A ref whose kind or
-  namespace is anything else names no runtime this boundary knows, and keeps the declared
-  comparison. Alternative: every namespace is a runtime, which would refuse the test actors that
-  the suite and governed repositories use under a real session.
+- **Every ref names a runtime; an observed caller acts only under its own.** `_another_runtime_gap`
+  compares the ref's runtime with the observed one for every observed caller, with no membership
+  test on a runtime list. Alternative: refuse only runtimes the table declares, which would leave
+  any other label, a test actor `agent:test:case:...` included, admitted under a real session on
+  its label. The suite and its fixtures are changed to name the runtime they observe, not the
+  rule.
+- **One table declares the runtimes.** `RUNTIME_MARKERS` maps each runtime's accounting name to
+  the variable it sets for its own session, empty when it declares none; `AGENT_RUNTIMES` and
+  `SESSION_MARKERS` are derived from it. Adding a runtime is one row, and no rule below names a
+  runtime. Alternative: one set of runtimes and a separate marker map, which lets the two disagree
+  and makes a new runtime a change in two places.
 - **The ref's runtime is read by the owner of that rule.** `ref_runtime` in `coordination.py`
   shares the position rule with `session_ref`, the kind for a non-`agent` ref and the namespace
   for an `agent` ref, for any instance kind, so an old task-form ref of another runtime is
@@ -42,5 +49,7 @@ only at a derived caller, and `holder_gaps` compares a declared caller with the 
 
 - [A Claude session that sends Codex to write in its lane] → it is refused and hands the lane over
   first; no role or rule on this host does that today.
-- [A ref of a runtime not declared here under a declared session] → decided as before, on its
-  label; it cannot equal a Lease holder ref that names a declared runtime, so it is a mismatch.
+- [A ref whose runtime segment names something that is not a runtime, such as a test actor
+  `agent:test:case:...`] → refused when a runtime is observed; a caller with no runtime above it
+  keeps the declared comparison. Tests that observe a runtime name it in their refs, and the suite
+  observes no runtime unless a case fixes one.

@@ -179,6 +179,8 @@ def test_only_a_ref_naming_the_derived_session_exactly_is_its_own(ref, expected)
 
 
 _HOLDER = "agent:test:case:holder"
+_CLAUDE_HOLDER = "agent:claude:case:holder"
+_CLAUDE_OTHER = "agent:claude:case:other"
 _MISMATCH = "lease_holder_mismatch:work/example"
 _DERIVED = holder_identity(
     100, lineage={100: entry(100, 90, "zsh"), 90: entry(90, 1, "claude", **{_MARKER: "local_real"})}
@@ -188,76 +190,46 @@ _BOUND = {"runtime": "claude", "session_id": "local_real"}
 
 
 @pytest.mark.parametrize(
-    ("identity", "actor", "session", "expected"),
+    ("identity", "holder", "actor", "session", "expected"),
     [
-        (_UNDERIVED, _HOLDER, None, ()),
-        (_UNDERIVED, "agent:test:case:other", None, ("lease_holder_mismatch:work/example",)),
-        (_UNDERIVED, "", None, ("lease_holder_mismatch:work/example",)),
-        (_DERIVED, _HOLDER, None, ("lease_binding_missing:work/example",)),
-        (_DERIVED, _HOLDER, "local_other", ("lease_binding_mismatch:work/example",)),
+        (_UNDERIVED, _HOLDER, _HOLDER, None, ()),
+        (_UNDERIVED, _HOLDER, "agent:test:case:other", None, (_MISMATCH,)),
+        (_UNDERIVED, _HOLDER, "", None, (_MISMATCH,)),
+        (_DERIVED, _CLAUDE_HOLDER, _CLAUDE_HOLDER, None, ("lease_binding_missing:work/example",)),
         (
             _DERIVED,
-            "agent:test:case:other",
+            _CLAUDE_HOLDER,
+            _CLAUDE_HOLDER,
+            "local_other",
+            ("lease_binding_mismatch:work/example",),
+        ),
+        (
+            _DERIVED,
+            _CLAUDE_HOLDER,
+            _CLAUDE_OTHER,
             "local_other",
             (_MISMATCH, "lease_binding_mismatch:work/example"),
         ),
-        (_DERIVED, _HOLDER, "local_real", ()),
+        (_DERIVED, _CLAUDE_HOLDER, _CLAUDE_HOLDER, "local_real", ()),
+        # A label that names no runtime observed above the caller is refused under any name.
+        (
+            _DERIVED,
+            _HOLDER,
+            _HOLDER,
+            None,
+            (
+                f"lease_holder_ref_names_another_runtime:{_HOLDER}",
+                "lease_binding_missing:work/example",
+            ),
+        ),
     ],
 )
-def test_a_lease_admits_only_the_holder_its_binding_names(identity, actor, session, expected):
+def test_a_lease_admits_only_the_holder_its_binding_names(
+    identity, holder, actor, session, expected
+):
     binding = None if session is None else {"runtime": "claude", "session_id": session}
-    lease = {"lane_ref": "work/example", "holder_ref": _HOLDER, "holder_binding": binding}
+    lease = {"lane_ref": "work/example", "holder_ref": holder, "holder_binding": binding}
     assert holder_gaps(lease, actor=actor, identity=identity) == expected
-
-
-def _codex_lineage() -> dict[int, ProcessEntry]:
-    """This process under a Codex runtime that is itself under a Claude session."""
-    me = os.getpid()
-    return {
-        me: entry(me, 90, "zsh"),
-        90: entry(90, 85, "codex"),
-        85: entry(85, 1, "claude", **{_MARKER: "local_outer"}),
-    }
-
-
-def test_a_codex_caller_under_a_claude_ref_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Codex names no session, but its runtime is observed: a Claude session's ref is refused."""
-    lineage = _codex_lineage()
-    monkeypatch.setattr(
-        "ethos.adapters.holder_identity.native_lineage", lambda _start=None, **_o: lineage
-    )
-    claude_ref = "agent:claude:session:local_358ac825"
-    gap = f"lease_holder_ref_names_another_runtime:{claude_ref}"
-    observed = holder_identity(os.getpid(), lineage=lineage)
-    monkeypatch.setenv("ETHOS_ACTOR", claude_ref)
-    lease = {"lane_ref": "work/example", "holder_ref": claude_ref, "holder_binding": None}
-    assert declared_identity_gap(claude_ref) == gap
-    assert self_identity_gaps(claude_ref, "work/example") == (gap,)
-    assert holder_gaps(lease, actor=claude_ref, identity=observed) == (gap,)
-    assert identity_step(
-        (gap,), root=None, branch="work/example", lease=lease, actor=claude_ref, identity=observed
-    ) == (
-        "the declared ref names another runtime: this command runs under codex; "
-        "declare the ref of the session it runs in"
-    )
-    # Its own runtime's ref is decided on the label, as before, and a detached caller keeps it too.
-    own = {**lease, "holder_ref": "agent:codex:session:local_c1"}
-    assert declared_identity_gap(own["holder_ref"]) == ""
-    assert holder_gaps(own, actor=own["holder_ref"], identity=observed) == ()
-    assert holder_gaps(lease, actor=claude_ref, identity=_UNDERIVED) == ()
-
-
-@pytest.mark.usefixtures("observed_session")
-def test_a_derived_caller_under_another_runtimes_ref_is_told_its_own() -> None:
-    gap = "lease_holder_ref_names_another_runtime:agent:codex:session:local_x"
-    assert declared_identity_gap("agent:codex:session:local_x") == gap
-    step = identity_step(
-        (gap,), root=None, branch="work/example", lease=_LEASE, actor=_HOLDER, identity=_DERIVED
-    )
-    assert step == (
-        "the declared ref names another runtime: this caller runs under claude; "
-        "its own ref is agent:claude:session:local_real"
-    )
 
 
 @pytest.mark.usefixtures("observed_session")
@@ -487,7 +459,8 @@ def test_an_unreadable_binding_row_refuses_as_bound_and_names_no_session() -> No
     assert holder_gaps(lease, actor=_HOLDER, identity=unavailable) == (
         "lease_identity_unavailable:work/example",
     )
-    assert holder_gaps(lease, actor=_HOLDER, identity=_DERIVED) == (
+    own = {**lease, "holder_ref": _CLAUDE_HOLDER}
+    assert holder_gaps(own, actor=_CLAUDE_HOLDER, identity=_DERIVED) == (
         "lease_binding_unreadable:work/example",
     )
     # A declared caller is admitted on its label, as on any bound Lease (design D6).

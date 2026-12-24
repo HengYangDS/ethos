@@ -12,6 +12,7 @@ from ethos.adapters.openspec.lifecycle.archive_binding import archived_change_fr
 from ethos.adapters.openspec.lifecycle.archive_binding import collision_preservation_path
 from ethos.adapters.openspec.lifecycle.archive_provenance import resolve_archive_head
 from ethos.adapters.repo.attestation_set import read_attestation_set
+from ethos.adapters.repo.commit.rebuild.side_store import original_object
 from ethos.adapters.repo.git import current_tree
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import run_git
@@ -135,7 +136,7 @@ def _attested_archive(
             not branch
             or update is None
             or resolved is None
-            or current_tree(root, desired) == ""
+            or original_object(root, f"{desired}^{{tree}}") == ""
             or not paths
         ):
             return None

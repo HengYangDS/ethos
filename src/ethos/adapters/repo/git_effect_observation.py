@@ -175,6 +175,28 @@ def _effect_identities(
         return identities | dict.fromkeys(lent, identities[anchor])
 
 
+def _retained(
+    root: Path,
+    effect: GitEffect,
+    head: str,
+    expected: set[str],
+    environment: Mapping[str, str] | None,
+) -> set[str]:
+    """Return each asserted revision, but the checkout's own, that holds a deleted one."""
+    return {
+        revision
+        for revision in effect.assertions.values()
+        if revision != head
+        and any(
+            run_git(
+                root, "merge-base", "--is-ancestor", old, revision, check=False, env=environment
+            ).returncode
+            == 0
+            for old in expected
+        )
+    }
+
+
 def resolve_git_effect_repository(
     root: Path,
     effect: GitEffect,
@@ -190,6 +212,12 @@ def resolve_git_effect_repository(
     if historical_identity and plan is None:
         message = "git_effect_historical_identity_plan_required"
         raise ValueError(message)
+    if plan is not None and str(plan.policy.get("subject") or "").startswith("rebuild:"):
+        # A rebuild moves refs of every age, whose own profiles may no longer be read or may name
+        # an earlier identity; its record names each value, so the resulting head speaks for all.
+        reader = historical_repository_identity if historical_identity else repository_identity
+        head = effect.updates[str(plan.policy["accepted_ref"])].desired
+        return reader(root, tree_ref=head, environment=environment)
     revisions = {
         str(before["head"]),
         *(update.expected for update in effect.updates.values()),
@@ -201,19 +229,7 @@ def resolve_git_effect_repository(
         update.desired in _ZERO_OIDS for update in effect.updates.values()
     )
     if deletion:
-        retained = {
-            revision
-            for revision in effect.assertions.values()
-            if revision != str(before["head"])
-            and any(
-                run_git(
-                    root, "merge-base", "--is-ancestor", old, revision, check=False, env=environment
-                ).returncode
-                == 0
-                for old in expected
-            )
-        }
-        expected |= retained
+        expected |= _retained(root, effect, str(before["head"]), expected, environment)
     produced = set() if historical_identity else revisions & _produced(effect)
     identities = _effect_identities(
         root,

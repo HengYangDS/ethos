@@ -15,10 +15,12 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from dataclasses import replace
+from ipaddress import IPv6Address
 from typing import TYPE_CHECKING
 
 from ethos.contracts.outcome import refusal
 from ethos.contracts.outcome import refuse
+from ethos.repository.paradigm.message_items import scanned_lines
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -83,7 +85,7 @@ CONTEXTS = {
 
 def normalized_path(path: str) -> str:
     """Return a namespace path without edge slashes, `.git`, query or fragment, in lower case."""
-    return path.partition("?")[0].partition("#")[0].strip("/").removesuffix(".git").lower()
+    return _lowered(path.partition("?")[0].partition("#")[0].strip("/").removesuffix(".git"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,13 +129,13 @@ class Feed:
         named = (*paths, *(item.partition("!")[0] for item in cited))
         whole = {path for path in map(normalized_path, named) if "/" in path}
         return cls(
-            hosts=frozenset(host.lower().strip("[]") for host in hosts if host),
+            hosts=frozenset(_lowered(host).strip("[]") for host in hosts if host),
             ports=frozenset(ports),
             paths=tuple(sorted(whole, key=len, reverse=True)),
             ids=frozenset(ids),
             citations=cited,
             retain=tuple(
-                sorted({item.strip("/").lower() for item in retain} - {""}, key=len, reverse=True)
+                sorted({_lowered(item.strip("/")) for item in retain} - {""}, key=len, reverse=True)
             ),
             trailers=frozenset(trailers),
             paragraphs=frozenset(paragraphs),
@@ -183,7 +185,7 @@ def generation(key: bytes) -> str:
 def marker_image(kind: str, host: str = "", port: str = "", path: str = "") -> bytes:
     """Return the canonical pre-image that a marker keys; scheme and userinfo are never in it."""
     return "\0".join(
-        (VERSION, kind, host.lower().strip("[]"), port, normalized_path(path))
+        (VERSION, kind, _lowered(host).strip("[]"), port, normalized_path(path))
     ).encode()
 
 
@@ -292,9 +294,17 @@ def _scan(candidates: Iterable[tuple[Span, ...]]) -> list[Span]:
     return found
 
 
+def _lowered(line: str) -> str:
+    """Lower a line and keep every offset: one character, as `İ` does, may lower to two."""
+    lowered = line.lower()
+    if len(lowered) == len(line):
+        return lowered
+    return "".join(low if len(low := char.lower()) == 1 else char for char in line)
+
+
 def _hosts(line: str, feed: Feed) -> list[tuple[Span, ...]]:
     """Return each bounded fed host occurrence, classified with what follows it."""
-    lowered = line.lower()
+    lowered = _lowered(line)
     return [
         _host_spans(line, match.start(), match.end(), host, feed)
         for host in feed.hosts
@@ -305,7 +315,7 @@ def _hosts(line: str, feed: Feed) -> list[tuple[Span, ...]]:
 
 def _paths(line: str, feed: Feed) -> list[tuple[Span, ...]]:
     """Return the longest fed path at each segment-bounded start, written or percent-encoded."""
-    lowered = line.lower()
+    lowered = _lowered(line)
     starts = {
         match.start()
         for path in feed.paths
@@ -354,7 +364,7 @@ def _fed_path(line: str, start: int, feed: Feed) -> tuple[int, str] | None:
 
     The path may be written or percent-encoded; its value is the decoded, normalized path.
     """
-    lowered = line.lower()
+    lowered = _lowered(line)
     for path in feed.paths:
         for spelled in (path, path.replace("/", "%2f")):
             if lowered.startswith(spelled, start) and (
@@ -426,7 +436,7 @@ def _spanned(line: str, bare: Span, feed: Feed) -> tuple[Span, ...]:
 
 def _retained(line: str, at: int, feed: Feed) -> bool:
     """Return whether a declared public prefix of whole segments starts at `at`."""
-    lowered = line.lower()
+    lowered = _lowered(line)
     return any(
         lowered.startswith(prefix, at)
         and _path_end(line, at + len(prefix), encoded=False) is not None
@@ -558,60 +568,6 @@ def _classified(sighting: Sighting, feed: Feed) -> Iterator[tuple[str, bytes]]:
                 yield attributed(span)
 
 
-def scanned_lines(sighting: Sighting, feed: Feed) -> list[str]:
-    """Return the lines the scan reads and a rebuild keeps: all but a message's declared items.
-
-    A removed run takes the blank lines above it when a blank line or the message's end follows. A
-    kept line directly below it still needs them: Git reads trailers only after a blank line.
-    """
-    lines = _marked_lines(sighting, feed)
-    kept: list[str] = []
-    ended = False
-    for before, line in zip(["", *lines], lines, strict=False):
-        blank = line is not None and not line.strip()
-        if before is None and blank:
-            _drop_blank_end(kept)
-        ended = line is None or (ended and blank)
-        kept += [] if line is None else [line]
-    if ended:
-        _drop_blank_end(kept)
-    return kept
-
-
-def _marked_lines(sighting: Sighting, feed: Feed) -> list[str | None]:
-    """Return a text's lines, with None where a declared trailer or closing paragraph stood."""
-    rows = sighting.text.splitlines(keepends=True)
-    declared = {trailer for trailer in sighting.trailers if trailer in feed.trailers}
-    lines = [None if row.rstrip("\r\n") in declared else row for row in rows]
-    if sighting.closing and sighting.closing in feed.paragraphs:
-        size = len(sighting.closing.splitlines())
-        at = _closing_row(rows, size, sighting)
-        if at is not None:
-            lines[at : at + size] = [None]
-    return lines
-
-
-def _closing_row(rows: list[str], size: int, sighting: Sighting) -> int | None:
-    """Return the row where the closing paragraph starts: the last match above the trailers.
-
-    Its text may also stand below it as a kept trailer. Whole lines are compared, since a kept
-    trailer may cite that text inside its own.
-    """
-    end = len(rows)
-    for blank in (True, False) if sighting.trailers else ():
-        while end and blank != bool(rows[end - 1].strip()):
-            end -= 1
-    for at in range(end - size, -1, -1):
-        if "".join(rows[at : at + size]).rstrip("\n") == sighting.closing:
-            return at
-    return None
-
-
-def _drop_blank_end(lines: list[str]) -> None:
-    while lines and not lines[-1].strip():
-        lines.pop()
-
-
 def _host_candidates(line: str) -> list[Span]:
     """Each host-like token alone, with its port, and with each count of leading segments."""
     found: list[Span] = []
@@ -659,7 +615,8 @@ _SPAN = re.compile(
     r"|[A-Za-z0-9._~-]+(?:%2[Ff][A-Za-z0-9._~-]+)+"
 )
 _MARKER_LIKE = re.compile(r"[0-9A-Fa-f.]+\.private-peer\.invalid")
-_SPAN_PARTS = re.compile(r"(\[[^\]]+\]|[^:/]+)(?::(\d+))?(/.*)?")
+# No span and no number holds any other character; a number may be written in full-width digits.
+_SPAN_RUN = re.compile(r"[\dA-Za-z._~%:!/\[\]-]*")
 
 
 def malformed_markers(line: str) -> int:
@@ -675,40 +632,68 @@ def alignment(removed: str, added: str) -> tuple[str, ...] | None:
     which may differ only by a number in its range. The one scan finds both, so neither may stand
     inside the other. No key and no identity is needed.
     """
+    return aligned(removed, added) if MARKER.search(added) else None
+
+
+def aligned(removed: str, added: str) -> tuple[str, ...] | None:
+    """Return the same as `alignment`, also where only a number was replaced."""
     markers = [(Span(match.start(), match.end(), "marker"),) for match in MARKER.finditer(added)]
-    if not markers:
-        return None
     gaps = _scan([*markers, *_numbers(added, _keyless_number)])
-    pattern, cursor = ["^"], 0
-    for gap in gaps:
-        shape = r"(\S+?)" if gap.form == "marker" else r"(\d+)"
-        pattern += [re.escape(added[cursor : gap.start]), shape]
-        cursor = gap.end
-    match = re.match("".join([*pattern, re.escape(added[cursor:]), "$"]), removed)
-    if match is None:
-        return None
-    spans: list[str] = []
-    for gap, original in zip(gaps, match.groups(), strict=True):
-        if gap.form == "marker":
-            if not _SPAN.fullmatch(original):
-                return None
-            spans.append(original)
-        elif original != gap.port and not _in_range(gap.kind, int(gap.port)):
-            return None
-    return tuple(spans)
+    # The line end closes the last piece, so nothing but the whole line fits.
+    removed, added = f"{removed}\n", f"{added}\n"
+    starts, ends = [gap.start for gap in gaps], [gap.end for gap in gaps]
+    pieces = [added[at:to] for at, to in zip([0, *ends], [*starts, len(added)], strict=True)]
+    # Where the pieces so far may end in the removed line, each place once with one way to it, so
+    # the work grows with the line and not with the number of ways.
+    reached: dict[int, tuple[str, ...]] = {}
+    if removed.startswith(pieces[0]):
+        reached[len(pieces[0])] = ()
+    for gap, piece in zip(gaps, pieces[1:], strict=True):
+        reached = {
+            end + len(piece): (*spans, removed[at:end]) if gap.form == "marker" else spans
+            for at, spans in reached.items()
+            for end in range(at + 1, _run_end(removed, at) + 1)
+            if removed.startswith(piece, end) and _replaces(gap, removed[at:end])
+        }
+    return reached.get(len(removed))
+
+
+def _run_end(line: str, start: int) -> int:
+    run = _SPAN_RUN.match(line, start)
+    return run.end() if run else start
+
+
+def _replaces(gap: Span, original: str) -> bool:
+    """Whether a marker, or a number in its range, may stand for this text."""
+    if gap.form == "marker":
+        return bool(_SPAN.fullmatch(original)) or any(
+            _is_address(at[0]) for at in _readings(original)
+        )
+    return original.isdecimal() and (original == gap.port or _in_range(gap.kind, int(gap.port)))
+
+
+def _readings(span: str) -> Iterator[tuple[str, str, str]]:
+    """Read a span as host, port and path; the last number of a bare IPv6 address may be a port."""
+    host, slash, path = span.partition("/")
+    yield host, "", slash + path
+    host, _colon, port = host.rpartition(":")
+    if port.isdecimal():
+        yield host, port, slash + path
+
+
+def _is_address(host: str) -> bool:
+    try:
+        IPv6Address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def unkeyed(token: str, span: str) -> bool:
     """Return whether a marker is the plain or empty-key digest of the span it replaced."""
-    parts = _SPAN_PARTS.fullmatch(span)
-    host, port, path = (
-        (parts.group(1), parts.group(2) or "", parts.group(3) or "") if parts else ("", "", "")
-    )
-    images = (
-        marker_image("prefix", host, port, path),
-        marker_image("host", host, port),
-        marker_image("path", path=_SEPARATOR.sub("/", span)),
-    )
+    images = [marker_image("path", path=_SEPARATOR.sub("/", span))]
+    for host, port, path in _readings(span):
+        images += [marker_image("prefix", host, port, path), marker_image("host", host, port)]
     return any(
         token == _marked(digest)
         for image in images

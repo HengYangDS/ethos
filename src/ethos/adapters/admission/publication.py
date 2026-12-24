@@ -15,6 +15,8 @@ from ethos.adapters.mutation.publication.retirement import proposal_retirement_r
 from ethos.adapters.mutation.remediation.guidance import closeout_apply_command
 from ethos.adapters.openspec.observation import active_change_names_in_ref
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
+from ethos.adapters.repo.commit.repaired import rebuilt_retirement_report
+from ethos.adapters.repo.commit.repaired import replaced_original_gaps
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git
@@ -362,9 +364,10 @@ def push_admission_report(
         return {**issue, "hook": "pre-push"}
     advertised = "tracking" if options.get("advertisement") == "tracking" else "network"
     if pushed_head in _ZERO_OIDS:
-        return proposal_retirement_report(
+        retired = proposal_retirement_report(
             repo, target_ref=target_ref, old=remote_head, remote=remote_name
         )
+        return rebuilt_retirement_report(repo, retired, remote_head)
     current_policy = load_branch_role_policy(repo)
     config = release_config(repo)
     topology = publication_topology(repo, config)
@@ -481,24 +484,22 @@ def push_admission_report(
         trusted=str(baseline or remote_head or ""),
         advertisement=advertised,
     )
-    ref_gaps = list(string_sequence(ref_admission.get("enforcement_gaps")))
+    unavailable = string_sequence(ref_admission.get("enforcement_gaps"))
+    rebuild_gaps = replaced_original_gaps(repo, remote_head)
+    ref_gaps = [*unavailable, *rebuild_gaps]
     # Each of these blocks the push by itself; the observed intent's own gaps reduce the verdict.
     blocking = (*ref_gaps, *proof_gaps, *topology_gaps, *closeout_gaps, *identity_gaps)
     observed_gaps = string_sequence(observed.get("required_gaps"))
     gaps = list(dict.fromkeys((*ref_gaps, *observed_gaps, *blocking)))
-    reason = (
-        "publication_ref_unavailable"
-        if ref_gaps
-        else "peer_identity_refused"
-        if identity_gaps
-        else "push_to_protected_role_not_proven"
-        if proof_gaps or topology_gaps or closeout_gaps
-        else "pushed_commit_policy_not_allowed"
-        if commits.get("required_gaps")
-        else "publication_intent_not_admitted"
-        if observed.get("required_gaps")
-        else "push_admitted"
+    named = (
+        ("publication_ref_unavailable", unavailable),
+        ("rebuild_peer_not_empty", rebuild_gaps),
+        ("peer_identity_refused", identity_gaps),
+        ("push_to_protected_role_not_proven", proof_gaps or topology_gaps or closeout_gaps),
+        ("pushed_commit_policy_not_allowed", commits.get("required_gaps")),
+        ("publication_intent_not_admitted", observed.get("required_gaps")),
     )
+    reason = next((name for name, blocked in named if blocked), "push_admitted")
     verdict = reduce_verdicts(
         report_verdict(observed), "block" if blocking else "pass", required_gaps=tuple(gaps)
     )

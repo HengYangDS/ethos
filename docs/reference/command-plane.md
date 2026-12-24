@@ -28,6 +28,7 @@ The daily workflow and transport operations are:
 | `ethos publish --receipt <path> --receipt-sha256 <digest> --apply --authorize --expect-head <head> --json` | Apply a previously derived full-ref publication request to its declared peers.                                                                             | Rechecks local trust, target obligations and refs before each peer effect; returns attested partial or unknown outcomes rather than implying cross-peer atomicity. |
 | `ethos publish --retire --ref <full-ref> --probe-remote --expect-head <head> --json`                       | Derive an exact retirement request for one proposal or legacy role ref whose content an accepted peer branch contains.                                     | Read-only; the returned receipt action applies it after each peer is re-observed.                                                                                  |
 | `ethos publish --observe-hosted --expect-head <head> --json`                                               | Read the hosted runs of the worktree's head on every CI peer, with the jobs that kept a run from passing.                                                  | Read-only; asks each provider's signed-in CLI, records nothing and exits 1 unless every CI peer's runs passed.                                                     |
+| `ethos publish --rebuild <record> [--apply --authorize] --expect-head <head> --json`                       | Report what each peer lacks of a rebuilt history; with `--apply`, send its tags and then its branches.                                                     | Applied rebuild, empty peers and a proof of the rebuilt head.                                                                                                      |
 | `ethos adopt --root <repo> --json`                                                                         | Plan adoption for one repository.                                                                                                                          | Applying requires explicit authorization and an expected head.                                                                                                     |
 | `ethos adopt --exit --root <repo> --json`                                                                  | Preview one repository's exit: each key after it, the keys it keeps or leaves, the selectors and generations it removes, its blockers and one digest.      | Read-only; its next action is the exact apply request.                                                                                                             |
 | `ethos adopt --exit --apply --authorize --expect-head <head> --expect-plan-digest <digest> --json`         | Apply exactly the previewed exit, or resume an interrupted one: restore the keys ETHOS still owns, then remove the record and the selectors.               | Holds the selection lock and the state transaction, writes a durable receipt first and attempts every compensation step; consumer records stay.                    |
@@ -274,33 +275,30 @@ without an input it binds nothing and reports the state `unbound`. It never crea
 identities or downloads trust from the candidate. Omitting the binding does not disable required
 verification; the common validator rejects a missing required anchor.
 
-`ethos lane repair-signature --root <accepted-worktree> --expect-head <old-oid>
---json` observes one exact unsigned accepted commit without creating a Git
-object, moving a ref, changing a worktree or writing an Attestation. Applying requires both
-`--apply` and `--authorize`, plus the current actor.
+`ethos lane repair-signature --root <accepted-worktree> --expect-head <old-oid> --corrections <json>
+--reason <text> --backup <absolute-bundle-path> --json` observes a repair of selected accepted
+commits without creating a Git object, moving a ref, changing a worktree or writing an Attestation.
+Applying requires both `--apply` and `--authorize`, plus the current actor. A request without
+`--corrections` continues a recorded repair of that head; without a record it refuses with
+`history_repair_corrections_required` and names the correction that signs one unsigned commit.
 
-The signed replacement preserves every non-signature payload byte. Current policy determines
-selected local refs; unrelated candidates, independent release refs and remotes remain untouched.
-CLI recovery and reference-transaction admission share trusted-source, signer, plan and
-linked-worktree validation.
+Current policy determines selected local refs; unrelated candidates, independent release refs and
+remotes remain untouched. CLI recovery and reference-transaction admission share trusted-source,
+signer, plan and linked-worktree validation.
 
-Attestations preserve attempted and observed effects, not permission. An interrupted signing attempt
-without a durable result remains unknown and cannot be restarted under another actor. If its exact
-object has been recovered, `--replacement <oid>` binds that object for fresh validation without
-signing again. Failure JSON retains a known replacement and observes each selected ref/worktree
-outcome; lock contention is waiting, not a claimed partial effect.
+Attestations preserve attempted and observed effects, not permission. An interrupted attempt cannot
+be continued under another actor. Failure JSON retains a known replacement and observes each
+selected ref/worktree outcome; lock contention is waiting, not a claimed partial effect.
 
 A successful result gives the exact replacement-bound `ethos prove` command. It does not prove the
-replacement, activate a runtime or publish anything. For historical corrections, supply
-`--corrections <json> --reason <text>
---backup <absolute-bundle-path>`. Each exact old OID selects expected and replacement
-author/committer fields, `resign: true`, or `remove_attribution_trailers` containing exact
-owner-confirmed false `Co-authored-by: Name <email>` trailer lines. Native Git determines trailer
-semantics; missing, duplicate or non-attribution selections reject, and real contributors remain
-unchanged. Readiness derives affected descendants; apply also requires the returned
-`--corrections-sha256`. Duplicate request fields, symlinked backups and changed requests reject.
-Recovery validation extracts the self-contained bundle into an isolated native repository and checks
-its complete object closure. Header validation alone does not establish recoverability.
+replacement, activate a runtime or publish anything. In the corrections, each exact old OID selects
+expected and replacement author/committer fields, `resign: true`, or `remove_attribution_trailers`
+containing exact owner-confirmed false `Co-authored-by: Name <email>` trailer lines. Native Git
+determines trailer semantics; missing, duplicate or non-attribution selections reject, and real
+contributors remain unchanged. Readiness derives affected descendants; apply also requires the
+returned `--corrections-sha256`. Duplicate request fields, symlinked backups and changed requests
+reject. Recovery validation extracts the self-contained bundle into an isolated native repository
+and checks its complete object closure. Header validation alone does not establish recoverability.
 
 History replacement preserves trees, all unselected message bytes, times, identities and ordered
 parent relationships. New signatures attest the repair, not original authorship. Already-valid
@@ -316,6 +314,20 @@ replace fresh proof. This is a bounded metadata repair, not permission to change
 bypass failed admission. Local records do not establish independence from a writer with the same
 operating-system identity; independent verification requires a separate operator-selected trust
 boundary.
+
+`ethos lane repair-signature --rebuild <record> --apply --authorize --expect-head <oid> --backup
+<absolute-bundle-path> --key-stdin --json` rewrites the declared history: readiness first, originals
+kept in an owner-only side repository under `<common>/ethos/rebuild/<id>/`, each rewritten commit
+and tag signed once, the result verified, all declared refs moved in one transaction. A run that
+finds its own record continues; originals stay until their owner removes them. `--rollback` in place
+of the backup and the key moves every ref back while each ref and peer stands where the apply left
+it; an undone rebuild is final.
+
+`ethos publish --rebuild <record> --apply --authorize --expect-head <oid> --json` sends each tag by
+itself, oldest first, then the accepted and release branches; a stopped run continues. A peer that
+still lacks a ref must otherwise be empty, or it refuses with `rebuild_peer_not_empty:<peer>`. On
+each forge: rename and close the old project, create an empty one under that name, publish, restore
+releases, settings and branches, read every ref back, turn CI on, then delete the old project last.
 
 `ethos lane restore-accepted --root <accepted-worktree> --expect-head <oid> --json` returns an
 accepted ref that stands at an unattested local head to the latest accepted head that a validated

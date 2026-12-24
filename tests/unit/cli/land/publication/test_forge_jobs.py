@@ -206,23 +206,48 @@ def test_one_job_is_retried_once(repo: Path, monkeypatch: pytest.MonkeyPatch, st
     assert asked == ["read", "read", "retry", "read", "read"]
 
 
+@pytest.mark.parametrize(
+    "refusal", [Timeout("custody"), ValueError("attestation_set_cas_retry_exhausted")]
+)
 def test_an_outcome_that_cannot_be_recorded_is_unknown_and_not_posted_again(
-    repo: Path, monkeypatch: pytest.MonkeyPatch
+    repo: Path, monkeypatch: pytest.MonkeyPatch, refusal: Exception
 ) -> None:
-    """The forge took the retry and the record's lock stayed taken: the next step is a read."""
+    """The forge took the retry and the record refused it: the next step is a read."""
     asked = _forge(monkeypatch, read=_job(), retry=_job("pending", job=8))
-    record, busy = forge.record_attestations, Timeout("custody")
+    record = forge.record_attestations
 
-    def busy_after_the_request(root, attestations):
+    def refuse_after_the_request(root, attestations):
         if attestations[0].payload.body["state"] != "requested":
-            raise busy
+            raise refusal
         return record(root, attestations)
 
-    monkeypatch.setattr(forge, "record_attestations", busy_after_the_request)
+    monkeypatch.setattr(forge, "record_attestations", refuse_after_the_request)
     lost = _retry(repo, *APPLY)
     assert (lost["verdict"], lost["state"]) == ("unknown", "outcome_unknown")
     assert _retry(repo, *APPLY)["required_gaps"] == ["forge_job_retry_recorded"]
     assert asked == ["read", "retry", "read"]
+
+
+def test_a_member_that_cannot_be_built_is_never_a_lost_outcome(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the record write is forgiven after the post; a construction defect surfaces."""
+    _forge(monkeypatch, read=_job(), retry=_job("pending", job=8))
+    real = forge.Attestation
+
+    class Failing:
+        @staticmethod
+        def issue(fields: dict[str, object]) -> object:
+            body = fields["payload"]
+            assert isinstance(body, dict)
+            if body["body"]["state"] != "requested":
+                message = "bad construction"
+                raise ValueError(message)
+            return real.issue(fields)
+
+    monkeypatch.setattr(forge, "Attestation", Failing)
+    with pytest.raises(ValueError, match="bad construction"):
+        _retry(repo, *APPLY)
 
 
 @pytest.mark.parametrize("answer", [None, "<html>", subprocess.TimeoutExpired("glab", 60)])

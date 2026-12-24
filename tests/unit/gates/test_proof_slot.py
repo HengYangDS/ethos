@@ -35,6 +35,12 @@ class _Host(FakeClock):
         super().__init__()
         self.loads = loads
         self.events: list[dict[str, object]] = []
+        # What a case does once each wait has passed, such as ending the run that holds the slot.
+        self.after_sleep: Callable[[], None] = lambda: None
+
+    def sleep(self, seconds: float) -> None:
+        super().sleep(seconds)
+        self.after_sleep()
 
     def load(self) -> float | None:
         return self.loads.pop(0) if len(self.loads) > 1 else self.loads[0]
@@ -66,6 +72,35 @@ class _Host(FakeClock):
 def _slot(repo: Path) -> tuple[Path, Path]:
     state = local_state_root(repo)
     return state / "proof-slot.lock", state / "proof-slot.json"
+
+
+def _assert_freed(repo: Path) -> None:
+    """The next proof can take the slot, and no record names a holder."""
+    lock_path, holder_path = _slot(repo)
+    assert FileLock(lock_path).acquire(timeout=0)
+    assert not holder_path.exists()
+
+
+def _held_slot(repo: Path) -> tuple[FileLock, Path]:
+    """Hold the slot as a running proof does; return its lock and where its record goes."""
+    lock_path, holder_path = _slot(repo)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    running = FileLock(lock_path)
+    running.acquire()
+    return running, holder_path
+
+
+def _render_ahead(root: Path) -> tuple[host_admission.HostQueue, str]:
+    """Put another heavy run ahead in the host's queue."""
+    queue = host_admission.host_queue()[0]
+    return queue, queue.enter(root / "work", "renderer", operation="host.run")
+
+
+def _land_another(repo: Path, back: str) -> None:
+    """Move the candidate on, as another lane's landing does, and return to a branch."""
+    git(repo, "switch", "--quiet", "candidate/dev")
+    commit_fixture_file(repo, "landed.txt", "landed\n", "chore: land another lane")
+    git(repo, "switch", "--quiet", back)
 
 
 def test_an_uncontended_full_proof_starts_without_waiting(tmp_path: Path) -> None:
@@ -108,21 +143,18 @@ def test_a_second_full_proof_waits_for_the_running_one(
 ) -> None:
     """A held slot delays admission, names a readable holder, and frees on its release."""
     repo = init_git_repo(tmp_path / "repo")
-    lock_path, holder_path = _slot(repo)
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    running = FileLock(lock_path)
-    running.acquire()
+    running, holder_path = _held_slot(repo)
     if record is not None:
         holder_path.write_text(record, encoding="utf-8")
 
-    class _RunningProofEnds(_Host):
-        def sleep(self, seconds: float) -> None:
-            super().sleep(seconds)
-            if len(self.sleeps) == 2:
-                holder_path.unlink(missing_ok=True)
-                running.release()
+    host = _Host([1.0])
 
-    host = _RunningProofEnds([1.0])
+    def ends() -> None:
+        if len(host.sleeps) == 2:
+            holder_path.unlink(missing_ok=True)
+            running.release()
+
+    host.after_sleep = ends
     with host.admit(repo) as admission:
         assert json.loads(holder_path.read_text(encoding="utf-8"))["head"] == _HEAD
 
@@ -144,11 +176,9 @@ def test_contention_that_outlasts_admission_runs_nothing_and_frees_the_slot(tmp_
         pytest.fail("no gate may run under contention")
 
     assert sum(host.sleeps) == pytest.approx(60.0)
-    lock_path, holder_path = _slot(repo)
     # The failed admission's frame is still referenced, so only an explicit release frees it.
     assert contended.value.args == (f"{proof_slot.CONTENDED}:load=30.0:limit=8.0:source=test",)
-    assert FileLock(lock_path).acquire(timeout=0)
-    assert not holder_path.exists()
+    _assert_freed(repo)
 
 
 @pytest.mark.parametrize(("observations", "sleeps"), [([False], 0), ([True, True, False], 2)])
@@ -167,11 +197,9 @@ def test_a_lane_whose_candidate_moves_on_runs_nothing_and_frees_the_slot(
         pytest.fail("no gate may run for a lane that can no longer land")
 
     assert len(host.sleeps) == sleeps
-    lock_path, holder_path = _slot(repo)
     # The failed admission's frame is still referenced, so only an explicit release frees it.
     assert stale.value.args == (proof_slot.STALE,)
-    assert FileLock(lock_path).acquire(timeout=0)
-    assert not holder_path.exists()
+    _assert_freed(repo)
 
 
 def test_only_a_work_lane_behind_its_candidate_is_stale(tmp_path: Path) -> None:
@@ -184,9 +212,7 @@ def test_only_a_work_lane_behind_its_candidate_is_stale(tmp_path: Path) -> None:
     git(repo, "branch", "candidate/dev")
     with_candidate = lane()
 
-    git(repo, "switch", "--quiet", "candidate/dev")
-    commit_fixture_file(repo, "landed.txt", "landed\n", "chore: land another lane")
-    git(repo, "switch", "--quiet", "dev")
+    _land_another(repo, "dev")
 
     assert (without_candidate, with_candidate, lane()) == (True, True, False)
     assert proof_slot.candidate_current(repo, head=head)()
@@ -203,9 +229,7 @@ def test_a_waiting_proof_sees_its_candidate_move_inside_an_invocation_scope(
     with invocation_scope():
         lane = proof_slot.candidate_current(repo, head=head)
         before = lane()
-        git(repo, "switch", "--quiet", "candidate/dev")
-        commit_fixture_file(repo, "landed.txt", "landed\n", "chore: land another lane")
-        git(repo, "switch", "--quiet", "dev")
+        _land_another(repo, "dev")
         after = lane()
 
     assert (before, after) == (True, False)
@@ -238,9 +262,7 @@ def test_a_running_proof_is_refused_once_its_candidate_moves_on(tmp_path: Path) 
     guard = proof_slot.landing_guard(repo, head=head, clock=lambda: clock.now)
     clock.sleep(60)
     guard()
-    git(repo, "switch", "--quiet", "candidate/dev")
-    commit_fixture_file(repo, "landed.txt", "landed\n", "chore: land another lane")
-    git(repo, "switch", "--quiet", "work/lane")
+    _land_another(repo, "work/lane")
     guard()
     clock.sleep(60)
     with pytest.raises(ValueError, match=r"^candidate_base_stale$"):
@@ -250,10 +272,7 @@ def test_a_running_proof_is_refused_once_its_candidate_moves_on(tmp_path: Path) 
 def test_a_proof_that_never_got_the_slot_leaves_the_running_proof_alone(tmp_path: Path) -> None:
     """Giving up while another proof runs neither frees its slot nor erases its holder."""
     repo = init_git_repo(tmp_path / "repo")
-    lock_path, holder_path = _slot(repo)
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    running = FileLock(lock_path)
-    running.acquire()
+    _running, holder_path = _held_slot(repo)
     holder_path.write_text(json.dumps(_RUNNING), encoding="utf-8")
     host = _Host([1.0])
 
@@ -264,7 +283,7 @@ def test_a_proof_that_never_got_the_slot_leaves_the_running_proof_alone(tmp_path
         pytest.fail("no gate may run while another proof holds the slot")
 
     with pytest.raises(Timeout):
-        FileLock(lock_path).acquire(timeout=0)
+        FileLock(_slot(repo)[0]).acquire(timeout=0)
     assert json.loads(holder_path.read_text(encoding="utf-8")) == _RUNNING
 
 
@@ -281,6 +300,7 @@ def test_unobservable_load_or_a_disabled_limit_admits_on_the_slot_alone(
 
     assert host.sleeps == []
     assert (admission.load, admission.limit) == ((None, 8.0) if limit else (None, None))
+    assert host.events[-1]["load_measured"] is False
 
 
 @pytest.mark.parametrize(
@@ -356,16 +376,15 @@ def test_admission_reports_its_grant_on_stderr(
 def test_a_full_proof_takes_the_host_slot_between_its_slot_and_load(tmp_path: Path) -> None:
     """Another heavy run that holds the host delays the proof after its repository slot is held."""
     repo = init_git_repo(tmp_path / "repo")
-    queue = host_admission.host_queue()[0]
-    render = queue.enter(tmp_path / "film", "renderer", operation="host.run")
+    queue, render = _render_ahead(tmp_path)
 
-    class _RenderEnds(_Host):
-        def sleep(self, seconds: float) -> None:
-            super().sleep(seconds)
-            if len(self.sleeps) == 1:
-                queue.leave(render)
+    host = _Host([20.0, 4.0])
 
-    host = _RenderEnds([20.0, 4.0])
+    def ends() -> None:
+        if len(host.sleeps) == 1:
+            queue.leave(render)
+
+    host.after_sleep = ends
     with host.admit(repo) as admission:
         token = os.environ[host_admission.ADMISSION_ENV]
         assert queue.holds(token)
@@ -386,16 +405,16 @@ def test_a_full_proof_takes_the_host_slot_between_its_slot_and_load(tmp_path: Pa
 def test_a_full_proof_keeps_its_place_behind_a_live_holder(tmp_path: Path) -> None:
     """A render that alone outlasts the bound ends no wait, and the load wait has the bound."""
     repo = init_git_repo(tmp_path / "repo")
-    queue = host_admission.host_queue()[0]
-    renders = [queue.enter(tmp_path / "work", "renderer", operation="host.run")]
+    queue, render = _render_ahead(tmp_path)
+    renders = [render]
 
-    class _RenderEnds(_Host):
-        def sleep(self, seconds: float) -> None:
-            super().sleep(seconds)
-            if self.now >= 6400 and renders:
-                queue.leave(renders.pop())
+    host = _Host([20.0, 4.0])
 
-    host = _RenderEnds([20.0, 4.0])
+    def ends() -> None:
+        if host.now >= 6400 and renders:
+            queue.leave(renders.pop())
+
+    host.after_sleep = ends
     with host.admit(repo, seconds=3600.0) as admission:
         pass
 
@@ -417,21 +436,17 @@ def test_the_slot_wait_and_the_load_wait_share_one_bound(
 ) -> None:
     """Only the time behind a live holder of the host slot is left out of a full proof's bound."""
     repo = init_git_repo(tmp_path / "repo")
-    lock_path, _record = _slot(repo)
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    running = FileLock(lock_path)
-    running.acquire()
-    queue = host_admission.host_queue()[0]
-    render = queue.enter(tmp_path / "work", "renderer", operation="host.run")
+    running, _record = _held_slot(repo)
+    queue, render = _render_ahead(tmp_path)
     releases = [(slot_free, running.release), (render_gone, lambda: queue.leave(render))]
 
-    class _HoldersEnd(_Host):
-        def sleep(self, seconds: float) -> None:
-            super().sleep(seconds)
-            while releases and self.now >= releases[0][0]:
-                releases.pop(0)[1]()
+    host = _Host([30.0])
 
-    host = _HoldersEnd([30.0])
+    def ends() -> None:
+        while releases and host.now >= releases[0][0]:
+            releases.pop(0)[1]()
+
+    host.after_sleep = ends
     with (
         pytest.raises(ValueError, match=r"^proof_admission_contended:load=30\.0:"),
         host.admit(repo, seconds=seconds),
@@ -452,15 +467,14 @@ def test_a_full_proofs_whole_wait_ends_at_the_declared_ceiling(
     monkeypatch.setattr(proof_slot, "_POLL_SECONDS", 600.0)
     ceiling = load_repository_paradigm().parameter_row("timeout", "admission_seconds").bound
     repo = init_git_repo(tmp_path / "repo")
-    queue = host_admission.host_queue()[0]
-    render = queue.enter(tmp_path / "work", "renderer", operation="host.run")
+    queue, render = _render_ahead(tmp_path)
 
-    class _Guarded(_Host):
-        def sleep(self, seconds: float) -> None:
-            super().sleep(seconds)
-            assert self.now <= ceiling, "the wait outlasted the ceiling"
+    host = _Host([1.0])
 
-    host = _Guarded([1.0])
+    def ends() -> None:
+        assert host.now <= ceiling, "the wait outlasted the ceiling"
+
+    host.after_sleep = ends
     with (
         pytest.raises(ValueError, match=r"^host_admission_contended:host\.run:"),
         host.admit(repo, seconds=3600.0),
@@ -514,10 +528,8 @@ def test_a_host_place_that_cannot_be_given_up_still_frees_the_repositorys_slot(
     assert re.search(message, str(ended.value)) is not None
     assert isinstance(ended.value.__cause__, cause)
     assert getattr(ended.value, "__notes__", []) == notes
-    lock_path, holder_path = _slot(repo)
     # The ended admission's frame is still referenced, so only an explicit release frees the slot.
-    assert FileLock(lock_path).acquire(timeout=0)
-    assert not holder_path.exists()
+    _assert_freed(repo)
     # The mock kept the proof's own ticket; the real release then empties the queue.
     for call in refused.call_args_list:
         queue.leave(call.args[0])
@@ -543,9 +555,7 @@ def test_a_full_proof_names_a_host_queue_that_cannot_be_written(
 
     # Which OS error a file in the queue's place raises differs by platform.
     assert isinstance(refused.value.__cause__, OSError)
-    lock_path, holder_path = _slot(repo)
-    assert FileLock(lock_path).acquire(timeout=0)
-    assert not holder_path.exists()
+    _assert_freed(repo)
 
 
 @pytest.mark.parametrize("read", ["host_queue", "ahead", "contention"])
@@ -555,8 +565,7 @@ def test_a_host_queue_that_cannot_be_read_is_the_named_gap_at_every_read(
     """Opening the queue, naming the holder ahead and naming the contention each answer the gap."""
     monkeypatch.setattr(proof_slot, "_POLL_SECONDS", 6000.0)
     repo = init_git_repo(tmp_path / "repo")
-    queue = host_admission.host_queue()[0]
-    render = queue.enter(tmp_path / "work", "renderer", operation="host.run")
+    queue, render = _render_ahead(tmp_path)
     owner = host_admission if read == "host_queue" else host_admission.HostQueue
 
     with pytest.MonkeyPatch.context() as patch:
@@ -568,9 +577,7 @@ def test_a_host_queue_that_cannot_be_read_is_the_named_gap_at_every_read(
             pytest.fail("a queue that cannot be read admitted a proof")
 
     assert isinstance(refused.value.__cause__, PermissionError)
-    lock_path, holder_path = _slot(repo)
-    assert FileLock(lock_path).acquire(timeout=0)
-    assert not holder_path.exists()
+    _assert_freed(repo)
     queue.leave(render)
 
 
@@ -596,18 +603,6 @@ def test_a_slot_record_that_cannot_be_removed_still_frees_the_slot(tmp_path: Pat
 
     assert FileLock(lock_path).acquire(timeout=0)
     assert holder_path.exists()
-
-
-def test_a_host_without_a_load_average_records_it_unmeasured(tmp_path: Path) -> None:
-    """The host slot still serializes, and the admission says that load was not measured."""
-    repo = init_git_repo(tmp_path / "repo")
-    host = _Host([None])
-
-    with host.admit(repo) as admission:
-        pass
-
-    assert admission.load is None
-    assert host.events[-1]["load_measured"] is False
 
 
 def test_two_calm_one_minute_samples_admit_the_proof(tmp_path: Path) -> None:

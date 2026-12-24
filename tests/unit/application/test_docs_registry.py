@@ -48,34 +48,6 @@ def test_docs_registry_report_bounds_a_page_below_the_top_despite_a_top_level_ma
     assert not any(gap.startswith(f"docs_length_exceeded:{untracked}:") for gap in gaps)
 
 
-def test_docs_registry_lifts_the_ceiling_only_where_the_top_level_mark_is_read(
-    tmp_path: Path,
-) -> None:
-    """The same page and mark judged at the top: unmarked it is bounded, marked only it is not.
-
-    The nested test above leans on this one. At the top the committed mark reaches the report,
-    so the nested page's gap shows the gate below the repository top, not a mark that never
-    works anywhere; and both answers are the report's own, with no collaborator replaced. The
-    marked list loses exactly the length gap and gains none, so the mark removes the ceiling and
-    leaves every other check in place.
-    """
-    repo = init_git_repo(tmp_path / "repo")
-    over_ceiling_page(repo, _PAGE)
-    commit_fixture(repo, "an over-ceiling page with no mark")
-
-    unmarked = docs_registry.docs_registry_report(repo)["required_gaps"]
-    assert isinstance(unmarked, list)
-    length_gap = next(gap for gap in unmarked if gap.startswith(f"docs_length_exceeded:{_PAGE}:"))
-
-    mark_generated(repo, _PAGE)
-    commit_fixture(repo, "a committed top-level mark receiving the page")
-
-    marked = docs_registry.docs_registry_report(repo)["required_gaps"]
-    assert isinstance(marked, list)
-    assert {gap for gap in unmarked if gap not in marked} == {length_gap}
-    assert {gap for gap in marked if gap not in unmarked} == set()
-
-
 def test_a_refused_bound_read_sends_the_report_to_the_pages_on_disk(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -67,6 +67,18 @@ def publication_admission_gaps(
     return (gaps, reports)
 
 
+def request_envelope_gaps(
+    *, apply: bool, authorize: bool, expect_head: str | None, current_head: str
+) -> list[str]:
+    """Return the invocation facts every published request owes, whatever refs it names."""
+    conditions = (
+        (expect_head is None, "expect_head_required"),
+        (apply and (not authorize), "authorization_required"),
+        (expect_head is not None and expect_head != current_head, "expect_head_mismatch"),
+    )
+    return [gap for blocked, gap in conditions if blocked]
+
+
 def publication_request_gaps(
     *,
     repo: Path,
@@ -81,9 +93,6 @@ def publication_request_gaps(
 ) -> list[str]:
     """Return invocation and source facts required before publication effects."""
     conditions = (
-        (expect_head is None, "expect_head_required"),
-        (apply and (not authorize), "authorization_required"),
-        (expect_head is not None and expect_head != current_head, "expect_head_mismatch"),
         (receipt is None and (not probe_remote), "publication_remote_probe_required"),
         (not target_refs, "publication_target_ref_required"),
         (len(target_refs) != len(set(target_refs)), "publication_target_ref_duplicate"),
@@ -93,7 +102,10 @@ def publication_request_gaps(
         ),
         (not remotes, "publication_peers_missing"),
     )
-    gaps = [gap for blocked, gap in conditions if blocked]
+    gaps = request_envelope_gaps(
+        apply=apply, authorize=authorize, expect_head=expect_head, current_head=current_head
+    )
+    gaps.extend(gap for blocked, gap in conditions if blocked)
     gaps.extend(
         f"publication_target_ref_invalid:{target_ref}"
         for target_ref in target_refs

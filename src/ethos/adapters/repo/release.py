@@ -13,7 +13,8 @@ from ethos.adapters.repo.commit.admission import commit_policy_report
 from ethos.adapters.repo.commit.integration import validate_replayed_commits
 from ethos.adapters.repo.commit.provenance import accepted_provenance
 from ethos.adapters.repo.commit.provenance import lane_creation_boundary
-from ethos.adapters.repo.commit.signature import repaired_object_provenance
+from ethos.adapters.repo.commit.repaired import completed_signature_repair
+from ethos.adapters.repo.commit.repaired import repaired_object_provenance
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import current_tracked_head
@@ -370,12 +371,14 @@ def release_ref_subject(
 
 
 def release_provenance(
-    root: Path, *, ref: str, oid: str, accepted_as: str = ""
+    root: Path, *, ref: str, oid: str, accepted_as: str = "", released: str = ""
 ) -> TransitionPlan | None:
     """Read the original completed tag-only effect, never a new acceptance registry.
 
     `accepted_as` is the replacement a verified repair mapped the released commit to; the
     accepted-history check then applies to it, since the original commit left that history.
+    `released` is that commit where a verified rebuild names it, so its tag need not be here: the
+    verified pairs bind the peel, and only an empty `released` reads the original tag again.
     """
     plan = recover_plan(
         root,
@@ -398,11 +401,12 @@ def release_provenance(
         require(set(effect.updates) == {ref}, "release_maintenance_effect_invalid")
     else:
         policy = release_branch_policy(root)
-        source = observe_git_object(root, oid, "annotated-tag")
-        released = str(source["peeled_commit"])
+        if not released:
+            source = observe_git_object(root, oid, "annotated-tag")
+            require(not source["required_gaps"], "release_tag_source_untrusted")
+            released = str(source["peeled_commit"])
         require(
-            not source["required_gaps"]
-            and effect.assertions.get(f"refs/heads/{policy.accepted_branch}") == released
+            effect.assertions.get(f"refs/heads/{policy.accepted_branch}") == released
             and plan.facts.get("head") == released
             and is_ancestor(root, accepted_as or released, ref_head(root, policy.accepted_branch)),
             "release_tag_source_untrusted",
@@ -413,10 +417,11 @@ def release_provenance(
 def mapped_release_provenance(
     root: Path, *, ref: str, oid: str
 ) -> tuple[TransitionPlan, str] | None:
-    """Follow a re-created tag to its original's release record, through its re-tag receipt.
+    """Follow a re-created tag to its original's release record, by its re-tag receipt or rebuild.
 
-    Returns the original release plan and the original tag object. The receipt binds the exact
-    re-created object, and the original tag's own record decides its qualification (DR-0018).
+    Returns the original release plan and the original tag object. The receipt or the rebuild's
+    pairs bind the exact re-created object, and the original tag's own record decides its
+    qualification (DR-0018).
     """
     policy = release_branch_policy(root)
     _selected, members = read_attestation_set(root)
@@ -425,8 +430,9 @@ def mapped_release_provenance(
         for item in members
         if item.predicate == "release:mapped-retag" and item.subject == f"git:annotated-tag:{oid}"
     ]
-    if len(receipts) != 1:
-        return None
+    require(len(receipts) <= 1, "release_retag_receipt_ambiguous")
+    if not receipts:
+        return _rebuilt_release(root, ref, oid)
     body = receipts[0].payload.body
     original = str(body.get("original_tag") or "")
     source = observe_git_object(root, oid, "annotated-tag")
@@ -454,6 +460,21 @@ def mapped_release_provenance(
         "release_qualification_missing",
     )
     return plan, original
+
+
+def _rebuilt_release(root: Path, ref: str, oid: str) -> tuple[TransitionPlan, str] | None:
+    """Follow a tag that a rebuild moved to its original's release record, through its pairs."""
+    made = completed_signature_repair(root, new=oid)
+    if made is None:
+        return None
+    source = observe_git_object(root, oid, "annotated-tag")
+    mapped, original = str(source["peeled_commit"]), str(made["old"])
+    originals = {image: old for old, image in cast("dict[str, str]", made["mapping"]).items()}
+    require(not source["required_gaps"] and mapped in originals, "release_tag_source_untrusted")
+    plan = release_provenance(
+        root, ref=ref, oid=original, accepted_as=mapped, released=originals[mapped]
+    )
+    return present(plan, "release_qualification_missing"), original
 
 
 def release_qualification(plan: TransitionPlan) -> dict[str, object]:

@@ -9,14 +9,11 @@ References: https://docs.python.org/3.12/library/sys.html and
 https://git-scm.com/docs/gitglossary.
 """
 
-import json
 from typing import TYPE_CHECKING
 
 import pytest
 
-from ethos.adapters.process import run_command
-from ethos.adapters.repo.runtime.materialization.native_supply import resolve_native_tool
-from ethos.repository.release.resources import canonical_resource
+from tests.support.prose import vale
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,29 +52,18 @@ if TYPE_CHECKING:
         "Use CSpell and textlint; Textlint checks prose on Debian Trixie.",
         "DRs qualify uncategorized, unencrypted and unscoped inputs.",
         "Keep unignored files before unpausing the runner.",
+        "ETHOS, OpenSpec, GitLab and GitHub use a SemVer Changelog.",
+        "The request may be rejected when evidence is incomplete.",
+        "Use `utilize in order to` only as a literal token.",
     ],
 )
 def test_native_software_vocabulary_accepts_canonical_usage(tmp_path: Path, prose: str) -> None:
     """Exact dependency and technical spellings work in actual Markdown files."""
     source = tmp_path / "software [literal].md"
     source.write_text(f"# Guide\n\n{prose}\n", encoding="utf-8")
-    original = source.read_bytes()
-    result = run_command(
-        tmp_path,
-        (
-            str(resolve_native_tool("vale")),
-            "--no-global",
-            f"--config={canonical_resource('.config/checks/vale/vale.ini')}",
-            "--output=JSON",
-            "--no-color",
-            str(source),
-        ),
-        timeout=20,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert not result.stderr
-    assert not any(json.loads(result.stdout).values())
-    assert source.read_bytes() == original
+    returncode, findings = vale(tmp_path, source)
+    assert returncode == 0, findings
+    assert not any(findings.values())
 
 
 @pytest.mark.parametrize(
@@ -101,26 +87,13 @@ def test_native_software_vocabulary_keeps_adverse_findings(
     """A glossary cannot grant typos or weak prose a passing native result."""
     source = tmp_path / "defect.md"
     source.write_text(f"# Guide\n\n{prose}\n", encoding="utf-8")
-    original = source.read_bytes()
-    result = run_command(
-        tmp_path,
-        (
-            str(resolve_native_tool("vale")),
-            "--no-global",
-            f"--config={canonical_resource('.config/checks/vale/vale.ini')}",
-            "--output=JSON",
-            "--no-color",
-            str(source),
-        ),
-        timeout=20,
-    )
-    assert result.returncode == 1, result.stdout + result.stderr
-    assert not result.stderr
+    returncode, findings = vale(tmp_path, source)
+    assert returncode == 1, findings
     assert any(
         item["Check"] == check and item["Match"] == match and item["Line"] == 3
-        for item in json.loads(result.stdout).get(str(source), ())
-    ), result.stdout
-    assert source.read_bytes() == original
+        for item in findings.get(str(source), ())
+    ), findings
+    assert not any(item["Check"] == "Vale.Spelling" for item in findings[str(source)])
 
 
 def test_native_software_vocabulary_separates_prose_and_literal_code(tmp_path: Path) -> None:
@@ -132,32 +105,17 @@ def test_native_software_vocabulary_separates_prose_and_literal_code(tmp_path: P
         "The report is ready.\n"
     )
     source.write_text(contents, encoding="utf-8")
-    original = source.read_bytes()
-    command = (
-        str(resolve_native_tool("vale")),
-        "--no-global",
-        f"--config={canonical_resource('.config/checks/vale/vale.ini')}",
-        "--output=JSON",
-        "--no-color",
-        str(source),
-    )
-    result = run_command(tmp_path, command, timeout=20)
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert not result.stderr
-    assert not any(json.loads(result.stdout).values())
-    assert source.read_bytes() == original
+    returncode, findings = vale(tmp_path, source)
+    assert returncode == 0, findings
+    assert not any(findings.values())
 
     source.write_text(
         contents.replace("The report is ready.", "The Github report is ready."), encoding="utf-8"
     )
-    original = source.read_bytes()
-    result = run_command(tmp_path, command, timeout=20)
-    assert result.returncode == 1, result.stdout + result.stderr
-    assert not result.stderr
-    findings = json.loads(result.stdout)
+    returncode, findings = vale(tmp_path, source)
+    assert returncode == 1, findings
     assert set(findings) == {str(source)}
     assert {
         (item["Check"], item["Match"], item["Line"], tuple(item["Span"]))
         for item in findings[str(source)]
-    } == {("Vale.Avoid", "Github", 9, (5, 10)), ("Vale.Terms", "Github", 9, (5, 10))}, result.stdout
-    assert source.read_bytes() == original
+    } == {("Vale.Avoid", "Github", 9, (5, 10)), ("Vale.Terms", "Github", 9, (5, 10))}, findings

@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.adapters.repo.commit.creation as creation
-from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.git_object import commit_payload
+from ethos.adapters.repo.git_object import tag_message
 from ethos.adapters.repo.trust_anchor.verification import verify_commit_trust
 from ethos.contracts.outcome import OutcomeError
 from ethos.repository.policy.commit import CommitPolicy
@@ -258,7 +258,7 @@ def test_signer_check_and_its_local_repair_have_one_owner(tmp_path: Path) -> Non
 
 @pytest.mark.parametrize("object_format", ["sha1", "sha256"])
 @pytest.mark.parametrize("parent_count", [0, 1, 2])
-def test_signed_replacement_preserves_native_payload_without_ref_mutation(
+def test_a_signed_payload_keeps_its_bytes_and_moves_no_ref(
     tmp_path: Path, object_format: str, parent_count: int
 ) -> None:
     repo = _signature_repository(tmp_path, object_format)
@@ -279,7 +279,7 @@ def test_signed_replacement_preserves_native_payload_without_ref_mutation(
     )
     before = git(repo, "show-ref"), (repo / ".git/index").read_bytes()
 
-    new = creation.create_signed_replacement(repo, old)
+    new = creation.create_signed_payload(repo, payload)
 
     assert new != old
     assert commit_payload(repo, new) == payload
@@ -287,44 +287,24 @@ def test_signed_replacement_preserves_native_payload_without_ref_mutation(
     assert (git(repo, "show-ref"), (repo / ".git/index").read_bytes()) == before
 
 
-@pytest.mark.parametrize("failure", ["signed", "foreign-subject", "untrusted", "missing-key"])
-def test_signed_replacement_rejects_invalid_source_and_trust(tmp_path: Path, failure: str) -> None:
+def test_a_signed_tag_is_not_signed_again(tmp_path):
+    """A tag carries its signature in its message, where the header shows nothing."""
     repo = _signature_repository(tmp_path, "sha1")
-    old = git(repo, "rev-parse", "HEAD")
-    if failure == "signed":
-        old = creation.create_signed_replacement(repo, old)
-    elif failure == "foreign-subject":
-        old = _unsigned_commit(repo, "invalid subject")
-    elif failure == "untrusted":
-        (tmp_path / "trust/allowed-signers").write_text("")
-    else:
+    git(repo, "tag", "-s", "v1", "-m", "release one")
+    signed = creation.run_git(repo, "cat-file", "tag", "v1", text=False).stdout
+    message = tag_message(signed)
+    unsigned = signed.partition(b"\n\n")[0] + b"\n\n" + message
+
+    assert creation.create_signed_payload(repo, unsigned, kind="tag")
+    with pytest.raises(ValueError, match="signature_repair_payload_invalid"):
+        creation.create_signed_payload(repo, signed, kind="tag")
+
+
+@pytest.mark.parametrize("failure", ["missing-key", "signer", "object-write"])
+def test_a_payload_that_cannot_be_signed_leaves_nothing_behind(tmp_path, monkeypatch, failure):
+    repo = _signature_repository(tmp_path, "sha1")
+    if failure == "missing-key":
         (tmp_path / "signer.pub").unlink()
-    before = git(repo, "show-ref"), (repo / ".git/index").read_bytes()
-
-    gap = {
-        "signed": "signature_repair_source_not_unsigned",
-        "foreign-subject": "commit_subject_invalid",
-        "untrusted": "commit_signature_untrusted",
-        "missing-key": "git_effect_signing_key_invalid",
-    }[failure]
-    with pytest.raises(ValueError, match=gap) as caught:
-        creation.create_signed_replacement(repo, old)
-
-    assert (git(repo, "show-ref"), (repo / ".git/index").read_bytes()) == before
-    if failure == "untrusted":
-        assert isinstance(caught.value, ProcessExecutionError)
-        new = str(caught.value.observation["replacement"])
-        assert commit_payload(repo, new) == commit_payload(repo, old)
-        assert caught.value.observation["refs_changed"] is False
-
-
-@pytest.mark.parametrize("failure", ["subject", "signer", "object-write"])
-def test_signed_replacement_preserves_failure_boundary_and_never_moves_refs(
-    tmp_path, monkeypatch, failure
-):
-    repo = _signature_repository(tmp_path, "sha1")
-    if failure == "subject":
-        _unsigned_commit(repo, "invalid subject")
     elif failure == "signer":
         git(repo, "config", "gpg.ssh.program", sys.executable)
     old = git(repo, "rev-parse", "HEAD")
@@ -339,44 +319,11 @@ def test_signed_replacement_preserves_failure_boundary_and_never_moves_refs(
     if failure == "object-write":
         monkeypatch.setattr(creation, "run_git", fail_write)
     gap = {
-        "subject": "commit_subject_invalid",
+        "missing-key": "git_effect_signing_key_invalid",
         "signer": "signature_repair_signing_failed",
         "object-write": "signature_repair_object_failed:object store unavailable",
     }[failure]
     with pytest.raises(ValueError, match=gap):
-        creation.create_signed_replacement(repo, old)
-    assert (git(repo, "show-ref"), (repo / ".git/index").read_bytes()) == before
-    assert list((repo / ".git").glob("ethos-signature-*")) == []
-
-
-@pytest.mark.parametrize("failure", ["observe", "payload"])
-def test_signed_replacement_preserves_created_oid_when_validation_fails(
-    tmp_path, monkeypatch, failure
-):
-    repo = _signature_repository(tmp_path, "sha1")
-    old = git(repo, "rev-parse", "HEAD")
-    before = git(repo, "show-ref"), (repo / ".git/index").read_bytes()
-    native_payload = creation.commit_payload
-
-    def observe(root, revision):
-        if revision != old:
-            if failure == "observe":
-                error = "object observation unavailable"
-                raise OSError(error)
-            return b"different payload"
-        return native_payload(root, revision)
-
-    monkeypatch.setattr(creation, "commit_payload", observe)
-    gap = (
-        "object observation unavailable"
-        if failure == "observe"
-        else "signature_repair_payload_changed"
-    )
-    with pytest.raises(ProcessExecutionError, match=gap) as caught:
-        creation.create_signed_replacement(repo, old)
-    observed = caught.value.observation
-    assert observed["validation_verdict"] == ("unknown" if failure == "observe" else "block")
-    assert caught.value.outcome.verdict == observed["validation_verdict"]
-    assert native_payload(repo, str(observed["replacement"])) == native_payload(repo, old)
+        creation.create_signed_payload(repo, commit_payload(repo, old))
     assert (git(repo, "show-ref"), (repo / ".git/index").read_bytes()) == before
     assert list((repo / ".git").glob("ethos-signature-*")) == []

@@ -11,6 +11,7 @@ from ethos.adapters.repo.hook.protocol import execute_hook
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from tests.support.paradigm import python_lines
 from tests.support.runtime_scenarios import git_process
+from tests.unit.adapters.repo.hook.staged import assert_staged
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -49,15 +50,7 @@ def test_pre_commit_admits_the_code_ceiling_on_staged_blobs(
     gap: str,
 ) -> None:
     """The staged bytes decide, under the paradigm report's measure and resolved ceiling."""
-    for name, text in staged.items():
-        (repo / name).write_text(text, encoding="utf-8")
-    assert git_process(repo, "add", *staged).returncode == 0
-    for name, text in unstaged.items():
-        (repo / name).parent.mkdir(parents=True, exist_ok=True)
-        (repo / name).write_text(text, encoding="utf-8")
-    assert execute_hook(repo, "pre-commit", (), stdin=StringIO()) == int(bool(gap))
-    error = capsys.readouterr().err
-    assert (f"pre_commit_code_size_exceeded:{gap}" in error) if gap else not error
+    assert_staged(repo, capsys, staged, unstaged, gap and f"pre_commit_code_size_exceeded:{gap}")
 
 
 @pytest.mark.parametrize("mode", ["120000", "160000"], ids=["symlink", "submodule"])

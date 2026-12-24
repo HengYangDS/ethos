@@ -13,219 +13,91 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.parametrize(
-    ("files", "modules", "received", "expected"),
+    ("path", "source", "declared", "obligation"),
     [
         (
-            {"src/app/presentation.py": 'print(json.dumps({"ok": True}, sort_keys=True))\n'},
-            ("src/app/presentation.py",),
-            frozenset(),
-            [f"{SCREEN}:src/app/presentation.py"],
+            "src/app/presentation.py",
+            'print(json.dumps({"ok": True}, sort_keys=True))\n',
+            True,
+            SCREEN,
+        ),
+        ("src/app/presentation.py", 'print(json.dumps({"ok": True}, indent=2))\n', True, ""),
+        ("src/app/probe.py", 'SCRIPT = """\nprint(x)\n"""\n', False, ""),
+        ("src/app/template.py", 'LINE = f"""\n{print}\n"""\n', False, ""),
+        ("src/app/template.py", 'LINE = f"value {print(x)}"\n', False, SCREEN),
+        ("src/app/template.py", 'LINE = t"print(x)"\n', False, ""),
+        ("src/app/template.py", 'LINE = t"value {print(x)}"\n', False, SCREEN),
+        ("src/app/doc.py", 'A = "x\u2028print(1)"\nB = "print(2)"\n', False, ""),
+        ("src/app/doc.py", 'A = "x\u2028print(1)"\nprint(2)\n', False, SCREEN),
+        ("src/app/cli.py", "print(\n    error,\n    file=sys.stderr,\n)\n", False, LOG),
+        ("src/app/cli.py", "print(result, \\\n    file=sys.stderr)\n", False, LOG),
+        (
+            "src/app/presentation.py",
+            'print(\n    json.dumps({"ok": True}, sort_keys=True),\n)\n',
+            True,
+            SCREEN,
+        ),
+        ("src/app/cli.py", "print(error, file=sys.stderr)\n", False, LOG),
+        (
+            "internal/admission/events.py",
+            'sys.stderr.write(json.dumps(event, sort_keys=True) + "\\n")\n',
+            True,
+            "",
+        ),
+        ("src/app/runner.py", "print(json.dumps(event), file=sys.stderr)\n", False, LOG),
+        ("src/app/cli.py", "print(result, file=sys.stdout)\n", False, SCREEN),
+        ("src/app/cli.py", "print(result); file = open(path)\n", False, SCREEN),
+        ("src/app/presentation.py", "print(json.dumps(result), file=sys.stdout)\n", True, SCREEN),
+        (
+            "src/app/presentation.py",
+            "print(json.dumps(result, indent=2), file=sys.stdout)\n",
+            True,
+            "",
+        ),
+        ("src/app/cli.py", "print(load(file=p))\n", False, SCREEN),
+        ("src/app/cli.py", "print(file == path)\n", False, SCREEN),
+        ("src/app/cli.py", "print(dump(x, file=sys.stderr))\n", False, SCREEN),
+        ("src/app/cli.py", "print(f(g(x)), file=sys.stderr)\n", False, LOG),
+        ("src/app/cli.py", "print(f(g(h(x))), file=sys.stderr)\n", False, LOG),
+        ("src/app/cli.py", "print(f(g(h(x))), file=sys.stdout)\n", False, SCREEN),
+        (
+            "src/app/presentation.py",
+            (
+                'print(\n    json.dumps(\n        {\n            "ok": True,\n        },\n'
+                "        indent=2,\n    )\n)\n"
+            ),
+            True,
+            "",
+        ),
+        ("src/app/cli.py", 'print({"a":\n1}, file=sys.stderr)\n', False, LOG),
+        (
+            "src/app/emit.py",
+            'data = {\n    "frame": print(frame),\n    "body": json.dumps(x),\n}\n',
+            True,
+            "",
+        ),
+        ("src/app/emit.py", "print(frame); print(json.dumps(log), file=sys.stderr)\n", True, ""),
+        ("src/app/emit.py", "print(frame); payload = json.dumps(data)\n", True, ""),
+        ("src/app/cli.py", "print(frame); file = sys.stderr\n", False, SCREEN),
+        (
+            "src/app/emit.py",
+            'render({\n    "frame": print(frame),\n    "body": json.dumps(x),\n})\n',
+            True,
+            "",
         ),
         (
-            {"src/app/presentation.py": 'print(json.dumps({"ok": True}, indent=2))\n'},
-            ("src/app/presentation.py",),
-            frozenset(),
-            [],
-        ),
-        ({"src/app/probe.py": 'SCRIPT = """\nprint(x)\n"""\n'}, (), frozenset(), []),
-        ({"src/app/template.py": 'LINE = f"""\n{print}\n"""\n'}, (), frozenset(), []),
-        (
-            {"src/app/template.py": 'LINE = f"value {print(x)}"\n'},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/template.py"],
-        ),
-        ({"src/app/template.py": 'LINE = t"print(x)"\n'}, (), frozenset(), []),
-        (
-            {"src/app/template.py": 'LINE = t"value {print(x)}"\n'},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/template.py"],
-        ),
-        ({"src/app/doc.py": 'A = "x\u2028print(1)"\nB = "print(2)"\n'}, (), frozenset(), []),
-        (
-            {"src/app/doc.py": 'A = "x\u2028print(1)"\nprint(2)\n'},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/doc.py"],
+            "src/app/emit.py",
+            "payload = print(json.dumps(x)), json.dumps(y, indent=2)\n",
+            True,
+            SCREEN,
         ),
         (
-            {"src/app/cli.py": "print(\n    error,\n    file=sys.stderr,\n)\n"},
-            (),
-            frozenset(),
-            [f"{LOG}:src/app/cli.py"],
+            "src/app/emit.py",
+            'print(json.dumps(x), render({"b": json.dumps(y, indent=2)}))\n',
+            True,
+            SCREEN,
         ),
-        (
-            {"src/app/cli.py": "print(result, \\\n    file=sys.stderr)\n"},
-            (),
-            frozenset(),
-            [f"{LOG}:src/app/cli.py"],
-        ),
-        (
-            {
-                "src/app/presentation.py": (
-                    'print(\n    json.dumps({"ok": True}, sort_keys=True),\n)\n'
-                )
-            },
-            ("src/app/presentation.py",),
-            frozenset(),
-            [f"{SCREEN}:src/app/presentation.py"],
-        ),
-        (
-            {"src/app/cli.py": "print(error, file=sys.stderr)\n"},
-            (),
-            frozenset(),
-            [f"{LOG}:src/app/cli.py"],
-        ),
-        (
-            {
-                "internal/admission/events.py": (
-                    'sys.stderr.write(json.dumps(event, sort_keys=True) + "\\n")\n'
-                )
-            },
-            ("internal/admission/events.py",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/app/runner.py": "print(json.dumps(event), file=sys.stderr)\n"},
-            (),
-            frozenset(),
-            [f"{LOG}:src/app/runner.py"],
-        ),
-        (
-            {"src/app/cli.py": "print(result, file=sys.stdout)\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/cli.py"],
-        ),
-        (
-            {"src/app/cli.py": "print(result); file = open(path)\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/cli.py"],
-        ),
-        (
-            {"src/app/presentation.py": "print(json.dumps(result), file=sys.stdout)\n"},
-            ("src/app/presentation.py",),
-            frozenset(),
-            [f"{SCREEN}:src/app/presentation.py"],
-        ),
-        (
-            {"src/app/presentation.py": "print(json.dumps(result, indent=2), file=sys.stdout)\n"},
-            ("src/app/presentation.py",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/app/cli.py": "print(load(file=p))\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/cli.py"],
-        ),
-        (
-            {"src/app/cli.py": "print(file == path)\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/cli.py"],
-        ),
-        (
-            {"src/app/cli.py": "print(dump(x, file=sys.stderr))\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/cli.py"],
-        ),
-        (
-            {"src/app/cli.py": "print(f(g(x)), file=sys.stderr)\n"},
-            (),
-            frozenset(),
-            [f"{LOG}:src/app/cli.py"],
-        ),
-        (
-            {"src/app/cli.py": "print(f(g(h(x))), file=sys.stderr)\n"},
-            (),
-            frozenset(),
-            [f"{LOG}:src/app/cli.py"],
-        ),
-        (
-            {"src/app/cli.py": "print(f(g(h(x))), file=sys.stdout)\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/cli.py"],
-        ),
-        (
-            {
-                "src/app/presentation.py": (
-                    'print(\n    json.dumps(\n        {\n            "ok": True,\n        },\n'
-                    "        indent=2,\n    )\n)\n"
-                )
-            },
-            ("src/app/presentation.py",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/app/cli.py": 'print({"a":\n1}, file=sys.stderr)\n'},
-            (),
-            frozenset(),
-            [f"{LOG}:src/app/cli.py"],
-        ),
-        (
-            {
-                "src/app/emit.py": (
-                    'data = {\n    "frame": print(frame),\n    "body": json.dumps(x),\n}\n'
-                )
-            },
-            ("src/app/emit.py",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/app/emit.py": "print(frame); print(json.dumps(log), file=sys.stderr)\n"},
-            ("src/app/emit.py",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/app/emit.py": "print(frame); payload = json.dumps(data)\n"},
-            ("src/app/emit.py",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/app/cli.py": "print(frame); file = sys.stderr\n"},
-            (),
-            frozenset(),
-            [f"{SCREEN}:src/app/cli.py"],
-        ),
-        (
-            {
-                "src/app/emit.py": (
-                    'render({\n    "frame": print(frame),\n    "body": json.dumps(x),\n})\n'
-                )
-            },
-            ("src/app/emit.py",),
-            frozenset(),
-            [],
-        ),
-        (
-            {"src/app/emit.py": "payload = print(json.dumps(x)), json.dumps(y, indent=2)\n"},
-            ("src/app/emit.py",),
-            frozenset(),
-            [f"{SCREEN}:src/app/emit.py"],
-        ),
-        (
-            {"src/app/emit.py": ('print(json.dumps(x), render({"b": json.dumps(y, indent=2)}))\n')},
-            ("src/app/emit.py",),
-            frozenset(),
-            [f"{SCREEN}:src/app/emit.py"],
-        ),
-        (
-            {"src/app/presentation.py": 'print(f"value {json.dumps(x)}")\n'},
-            ("src/app/presentation.py",),
-            frozenset(),
-            [f"{SCREEN}:src/app/presentation.py"],
-        ),
+        ("src/app/presentation.py", 'print(f"value {json.dumps(x)}")\n', True, SCREEN),
     ],
     ids=[
         "compact-json-declared",
@@ -265,13 +137,9 @@ if TYPE_CHECKING:
         "python-fstring-compact-json",
     ],
 )
-def test_screen_output_reports_writes_outside_declared_modules_and_compact_json(
-    tmp_path: Path,
-    *,
-    files: dict[str, str],
-    modules: tuple[str, ...],
-    received: frozenset[str],
-    expected: list[str],
+def test_a_write_or_compact_json_is_reported_unless_its_module_is_declared(
+    tmp_path: Path, *, path: str, source: str, declared: bool, obligation: str
 ) -> None:
     """Only declared modules write the screen; compact JSON reports even inside one."""
-    assert sorted(screen_gaps(tmp_path, files, modules=modules, received=received)) == expected
+    gaps = screen_gaps(tmp_path, {path: source}, modules=(path,) if declared else ())
+    assert list(gaps) == ([f"{obligation}:{path}"] if obligation else [])

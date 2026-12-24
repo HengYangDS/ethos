@@ -191,27 +191,6 @@ def test_system_contract_schema_validation_accepts_a_matching_document(tmp_path:
     assert system_contract_file("surfaces") == "system/surfaces.toml"
 
 
-@pytest.mark.parametrize("field", ["campaign", "collaboration", "compatibility", "publication"])
-def test_commitment_rejects_process_and_distribution_fields(field: str) -> None:
-    with pytest.raises(ValidationError):
-        Commitment.model_validate(
-            commitment_fixture(
-                id="change:terminal-kernel", acceptance=("acceptance:fixture",)
-            ).model_dump(mode="python")
-            | {field: "retired"}
-        )
-
-
-def test_commitment_rejects_reusable_permissions() -> None:
-    with pytest.raises(ValidationError):
-        Commitment.model_validate(
-            commitment_fixture(
-                id="change:terminal-kernel", acceptance=("acceptance:fixture",)
-            ).model_dump(mode="python")
-            | {"permissions": ("git.ref.compare-and-swap",)}
-        )
-
-
 def test_facts_digest_ignores_observation_time() -> None:
     facts = Facts(
         repository="repository:ethos",

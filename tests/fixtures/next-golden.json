@@ -1896,7 +1896,8 @@
       "authorization": "authorize",
       "destructive": false,
       "exit": "verdict",
-      "source": "src/ethos/adapters/mutation/accepted/signature.py:285"
+      "source": "src/ethos/adapters/mutation/accepted/signature.py:285",
+      "refused": true
     },
     {
       "argv": [

@@ -30,6 +30,7 @@ from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.runtime.authority import invoking_build_identity
 from ethos.adapters.store.content_addressed import write_content_addressed
 from ethos.adapters.store.state.schema import local_state_root
+from ethos.contracts.digest import text_sha256
 from ethos.contracts.gate_providers import provider_id
 from ethos.contracts.semantic import canonical_json_digest
 from ethos.repository.policy.rules.config import path_matches
@@ -121,8 +122,8 @@ def run_inputs(root: Path, tree: str, product: BuildIdentity) -> RunInputs:
         "python": sys.version,
         "platform": sys.platform,
         "git": _git(root, "--version"),
-        "attributes": _sha(classified.stdout),
-        "ignored": _sha(_git(root, *ignored)),
+        "attributes": text_sha256(classified.stdout),
+        "ignored": text_sha256(_git(root, *ignored)),
     }
     local = Path(root, _git(root, "rev-parse", "--git-path", "info/attributes").strip())
     text = local.read_text(encoding="utf-8", errors="replace") if local.is_file() else ""
@@ -139,13 +140,13 @@ def input_key(gate: Mapping[str, Any], run: RunInputs) -> dict[str, object]:
     """
     statement, selects = _selection(gate, run)
     selected = [f"{meta}\t{path}" for path, meta in run.entries if selects(path)]
-    material = {"schema": 1, "gate": gate, "inputs": _sha("\0".join(selected)), **run.named}
+    material = {"schema": 1, "gate": gate, "inputs": text_sha256("\0".join(selected)), **run.named}
     if statement == "declared":
         listed = [
             f"{meta if meta.startswith(_LINK_MODE) else meta.partition(' ')[0]}\t{path}"
             for path, meta in run.entries
         ]
-        material["listing"] = _sha("\0".join(listed))
+        material["listing"] = text_sha256("\0".join(listed))
     key = canonical_json_digest(material)
     return {"key": key, "statement": statement, "input_count": len(selected)}
 
@@ -247,7 +248,7 @@ def gate_inputs(
             "schema": 1,
             "head": head,
             "tree": tree,
-            "environment": _sha("\0".join(sorted(os.environ))),
+            "environment": text_sha256("\0".join(sorted(os.environ))),
             "inputs": run.named,
             "results": rows,
             **local,
@@ -347,7 +348,3 @@ def _product_paths(root: Path, tree: str, entries: Sequence[tuple[str, str]]) ->
 
 def _git(root: Path, *arguments: str) -> str:
     return run_git(root, *arguments, observation=True).stdout
-
-
-def _sha(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()

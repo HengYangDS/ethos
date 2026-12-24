@@ -3,6 +3,7 @@
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -116,14 +117,27 @@ def _admission(verdict: str, calls: list[list[str]]) -> object:
     return guard
 
 
+def _admit(monkeypatch: pytest.MonkeyPatch, verdict: str = "pass") -> list[list[str]]:
+    """Answer every admission with one verdict; return the paths each one was asked for."""
+    calls: list[list[str]] = []
+    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission(verdict, calls))
+    return calls
+
+
+def _repair(repo: Path, *options: str) -> dict[str, Any]:
+    """Run the public repair over one repository and return its data."""
+    return run_ethos("lane", "repair-paradigm", *options, "--root", repo.as_posix(), "--json")[
+        "data"
+    ]
+
+
 def test_preview_names_each_repair_and_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The preview shows each carrier's diff and the apply command, without admission."""
     repo = _repository(tmp_path, {".editorconfig": None, "docs/guide.md": _WRAPPED})
-    calls: list[list[str]] = []
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", calls))
-    data = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
+    calls = _admit(monkeypatch)
+    data = _repair(repo)
     assert data["state"] == "planned"
     assert data["applied"] is False
     assert {edit["path"]: edit["created"] for edit in data["edits"]} == {
@@ -167,11 +181,8 @@ def test_apply_writes_admitted_repairs_and_reports_what_remains(
             "VERSION": "1.0.0\n",
         },
     )
-    calls: list[list[str]] = []
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", calls))
-    data = run_ethos("lane", "repair-paradigm", "--apply", "--root", repo.as_posix(), "--json")[
-        "data"
-    ]
+    calls = _admit(monkeypatch)
+    data = _repair(repo, "--apply")
     assert calls == [[".editorconfig", ".ethos/release.toml", "docs/guide.md"]]
     assert data["state"] == "repaired"
     assert data["applied"] is True
@@ -188,8 +199,7 @@ def test_apply_writes_admitted_repairs_and_reports_what_remains(
 def test_refused_admission_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Outside an admitting Work Lane, apply blocks with the admission gaps."""
     repo = _repository(tmp_path, {".gitattributes": None})
-    calls: list[list[str]] = []
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("block", calls))
+    calls = _admit(monkeypatch, "block")
     result = run_ethos_blocked(
         "lane", "repair-paradigm", "--apply", "--root", repo.as_posix(), "--json"
     )
@@ -205,11 +215,8 @@ def test_a_conforming_repository_needs_no_repair(
 ) -> None:
     """Without gaps, apply does nothing and asks for no admission."""
     repo = _repository(tmp_path, {})
-    calls: list[list[str]] = []
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", calls))
-    data = run_ethos("lane", "repair-paradigm", "--apply", "--root", repo.as_posix(), "--json")[
-        "data"
-    ]
+    calls = _admit(monkeypatch)
+    data = _repair(repo, "--apply")
     assert data["state"] == "conforming"
     assert data["next_action"] == ""
     assert calls == []
@@ -220,9 +227,8 @@ def test_a_gap_that_needs_judgment_leads_the_next_action(
 ) -> None:
     """A report-only gap plans no edit and its canonical repair becomes the next action."""
     repo = _repository(tmp_path, {"src/sample/module.py": "value = 1\n" * 600})
-    calls: list[list[str]] = []
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", calls))
-    data = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
+    _admit(monkeypatch)
+    data = _repair(repo)
     assert data["state"] == "report_only"
     assert data["edits"] == []
     assert [gap["obligation"] for gap in data["report_only"]] == ["code-size"]
@@ -235,16 +241,13 @@ def test_apply_removes_a_binding_left_with_nothing(
     """A workspace binding that held only a default mirror is previewed and applied as removed."""
     workspace = '[branch_roles]\nrelease_mirror = "independent"\n'
     repo = _repository(tmp_path, {".ethos/workspace.toml": workspace})
-    calls: list[list[str]] = []
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", calls))
-    preview = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
+    calls = _admit(monkeypatch)
+    preview = _repair(repo)
     assert [(edit["path"], edit["created"], edit["removed"]) for edit in preview["edits"]] == [
         (".ethos/workspace.toml", False, True)
     ]
     assert "+++ /dev/null" in preview["edits"][0]["diff"]
-    data = run_ethos("lane", "repair-paradigm", "--apply", "--root", repo.as_posix(), "--json")[
-        "data"
-    ]
+    data = _repair(repo, "--apply")
     assert calls == [[".ethos/workspace.toml"]]
     assert data["state"] == "repaired"
     assert not (repo / ".ethos/workspace.toml").exists()
@@ -275,15 +278,12 @@ def test_a_byte_order_mark_on_a_page_keeps_the_repair_and_the_mark(
 ) -> None:
     """A marked page passes the edit's byte preimage check and is written back with its mark."""
     repo = _repository(tmp_path, {"docs/guide.md": "\ufeff" + _WRAPPED})
-    calls: list[list[str]] = []
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", calls))
-    preview = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
+    calls = _admit(monkeypatch)
+    preview = _repair(repo)
     assert preview["verdict"] == "pass", preview
     assert preview["state"] == "planned"
     assert [edit["path"] for edit in preview["edits"]] == ["docs/guide.md"]
-    data = run_ethos("lane", "repair-paradigm", "--apply", "--root", repo.as_posix(), "--json")[
-        "data"
-    ]
+    data = _repair(repo, "--apply")
     assert calls == [["docs/guide.md"]]
     assert data["state"] == "repaired"
     expected = b"\xef\xbb\xbf" + b"---\nsubject: sample:guide\n---\n\n# Guide\n"
@@ -299,7 +299,7 @@ def test_a_retired_forge_repository_goes_without_echoing_its_value(
         f'[[publication.peers]]\nid = "gitlab"\ngit_remote = "gitlab"\nforge_repository = "{web}"\n'
     )
     repo = _repository(tmp_path, {".ethos/release.toml": release})
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", []))
+    _admit(monkeypatch)
     preview = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")
     applied = run_ethos("lane", "repair-paradigm", "--apply", "--root", repo.as_posix(), "--json")
     for result in (preview, applied):
@@ -311,7 +311,7 @@ def test_a_retired_forge_repository_goes_without_echoing_its_value(
         f"repository_paradigm_publication_declaration:{carrier}"
     ]
     assert "forge_repository" not in (repo / ".ethos/release.toml").read_text(encoding="utf-8")
-    again = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
+    again = _repair(repo)
     assert (again["state"], again["edits"]) == ("conforming", [])
 
 
@@ -327,9 +327,8 @@ def _upgrade(
     build = build_identity(
         product=_NEW, source_commit="a" * 40, source_tree="b" * 40, release=release
     )
-    calls: list[list[str]] = []
     monkeypatch.setattr(lane_repair, "invoking_build_identity", lambda: build)
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", calls))
+    calls = _admit(monkeypatch)
     return repo, calls, ("lane", "repair-paradigm", "--pin", "--root", repo.as_posix(), "--json")
 
 
@@ -411,7 +410,7 @@ def test_an_upgrade_blocks_on_a_selection_of_a_newer_release(
     filled = run_ethos(*arguments, "--fill", "release-age")["next_action"]
     assert filled == rerun.replace(" --pin ", " --pin --fill release-age ")
     assert (calls, (repo / MISE_CONFIG).read_text(encoding="utf-8")) == ([], before)
-    plain = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
+    plain = _repair(repo)
     assert (plain["state"], [edit["path"] for edit in plain["edits"]]) == (
         "planned",
         [".editorconfig"],
@@ -462,11 +461,9 @@ def test_a_fill_is_planned_only_when_the_request_names_it(
     manifest = CONFORMING["pyproject.toml"].replace('exclude-newer = "24 hours"\n', "")
     wait = "[paradigm.supply]\nethos_release_age_seconds = 3600\n"
     repo = _repository(tmp_path, {"pyproject.toml": manifest, ".ethos/rules.toml": wait})
-    monkeypatch.setattr(carrier_edit, "prewrite_guard", _admission("pass", []))
-    plain = run_ethos("lane", "repair-paradigm", "--root", repo.as_posix(), "--json")["data"]
-    asked = run_ethos(
-        "lane", "repair-paradigm", "--fill", "release-age", "--root", repo.as_posix(), "--json"
-    )["data"]
+    _admit(monkeypatch)
+    plain = _repair(repo)
+    asked = _repair(repo, "--fill", "release-age")
     # Unasked, the gap stays reported and names its fill; the declared wait is shown beside it.
     assert (plain["edits"], plain["ethos_release_age_seconds"]) == ([], 3600)
     reported = [gap["repair"].split(":")[0] for gap in plain["report_only"]]

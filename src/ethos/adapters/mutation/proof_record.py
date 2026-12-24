@@ -8,7 +8,7 @@ from typing import Any
 from ethos.adapters.mutation.proof_artifacts import artifact_checks
 from ethos.adapters.mutation.proof_validation import plan_from_statement
 from ethos.adapters.mutation.proof_validation import proof_statement_gaps
-from ethos.adapters.repo.git import current_tree
+from ethos.adapters.repo.commit.rebuild.side_store import original_object
 from ethos.contracts.proof.plan import PROOF_PREDICATES
 from ethos.contracts.proof.plan import archive_scope_gaps
 from ethos.contracts.semantic import Attestation
@@ -66,7 +66,7 @@ def proof_integrity(
         "proof_attestation_plan_head_mismatch"
         if plan.facts.get("head") != head
         else "proof_attestation_live_tree_mismatch"
-        if current_tree(root, head) != plan.facts.get("tree")
+        if original_object(root, f"{head}^{{tree}}") != plan.facts.get("tree")
         else ""
     ]
     gaps = [gap for gap in gaps if gap]

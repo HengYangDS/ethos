@@ -5,6 +5,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -86,6 +87,16 @@ def _common(
     if heads:
         observed = iter(heads)
         monkeypatch.setattr(refresh, "current_tracked_head", lambda _root: next(observed))
+
+
+def _apply(root: Path) -> dict[str, Any]:
+    """Apply the authorized refresh of the lane's head."""
+    return refresh.refresh_work_lane_base(root=root, apply=True, authorized=True, expect_head=HEAD)
+
+
+def _refuse_attachment(monkeypatch: pytest.MonkeyPatch, reason: str) -> None:
+    refused = Mock(side_effect=ValueError(reason))
+    monkeypatch.setattr(refresh, "attach_worktree", refused)
 
 
 def _record_attachments(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
@@ -204,9 +215,7 @@ def test_refresh_rejects_snapshot_drift_before_rebase(
     monkeypatch.setattr(refresh, "is_ancestor", lambda *_args: False)
     monkeypatch.setattr(refresh, "current_tracked_head", lambda _root: "drift")
 
-    report = refresh.refresh_work_lane_base(
-        root=tmp_path, apply=True, authorized=True, expect_head=HEAD
-    )
+    report = _apply(tmp_path)
 
     assert report["required_gaps"] == ["refresh_base_snapshot_stale:work_lane"]
 
@@ -228,9 +237,7 @@ def test_refresh_fails_closed_on_invalid_candidate_commit_policy(
         raising=False,
     )
 
-    report = refresh.refresh_work_lane_base(
-        root=tmp_path, apply=True, authorized=True, expect_head=HEAD
-    )
+    report = _apply(tmp_path)
 
     assert report["state"] == "blocked"
     assert report["required_gaps"] == ["commit_policy_unknown_fields:unknown"]
@@ -249,15 +256,9 @@ def test_refresh_conflict_reports_failed_restore(
         return _completed(stdout=(HEAD if args[-2:] == ("rev-parse", "HEAD") else CANDIDATE) + "\n")
 
     monkeypatch.setattr(refresh, "run_git", run_git)
-    monkeypatch.setattr(
-        refresh,
-        "attach_worktree",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("attachment stale")),
-    )
+    _refuse_attachment(monkeypatch, "attachment stale")
 
-    report = refresh.refresh_work_lane_base(
-        root=tmp_path, apply=True, authorized=True, expect_head=HEAD
-    )
+    report = _apply(tmp_path)
 
     assert report["required_gaps"] == [
         "refresh_base_failed",
@@ -272,9 +273,7 @@ def test_refresh_rejects_rebase_postcondition_and_restores_branch(
     _common(monkeypatch, ancestry=(False, False), heads=(HEAD, REBASED, HEAD))
     attached = _record_attachments(monkeypatch)
 
-    report = refresh.refresh_work_lane_base(
-        root=tmp_path, apply=True, authorized=True, expect_head=HEAD
-    )
+    report = _apply(tmp_path)
 
     assert report["required_gaps"] == ["refresh_base_postcondition_failed"]
     assert attached == [(BRANCH, HEAD)]
@@ -344,9 +343,7 @@ def test_refresh_validates_the_complete_replay_range_before_repository_effects(
         lambda *_args, **_kwargs: SimpleNamespace(model_dump=lambda **_kwargs: {}),
     )
 
-    report = refresh.refresh_work_lane_base(
-        root=tmp_path, apply=True, authorized=True, expect_head=HEAD
-    )
+    report = _apply(tmp_path)
 
     assert report["state"] == "base_refreshed"
     assert observed_policy == [(CANDIDATE, ".ethos/workspace.toml")]
@@ -414,9 +411,7 @@ def test_refresh_admission_failure_restores_before_repository_effects(
     )
     restored = _record_attachments(monkeypatch)
 
-    report = refresh.refresh_work_lane_base(
-        root=tmp_path, apply=True, authorized=True, expect_head=HEAD
-    )
+    report = _apply(tmp_path)
 
     assert report["state"] == "blocked"
     assert report["required_gaps"] == [gap]
@@ -481,9 +476,7 @@ def test_refresh_public_effect_failure_restores_original_checkout(
     )
     restored = _record_attachments(monkeypatch)
 
-    report = refresh.refresh_work_lane_base(
-        root=tmp_path, apply=True, authorized=True, expect_head=HEAD
-    )
+    report = _apply(tmp_path)
 
     assert report["state"] == "blocked"
     assert report["process_failure"] == refused.evidence()
@@ -503,15 +496,9 @@ def test_refresh_public_attachment_failure_is_reported(
     _stub_refresh_effect(monkeypatch)
     monkeypatch.setattr(refresh, "validate_replayed_commits", lambda *_args, **_kwargs: [])
     monkeypatch.setattr(refresh, "execute_git_effect", lambda *_args, **_kwargs: SimpleNamespace())
-    monkeypatch.setattr(
-        refresh,
-        "attach_worktree",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("branch occupied")),
-    )
+    _refuse_attachment(monkeypatch, "branch occupied")
 
-    report = refresh.refresh_work_lane_base(
-        root=tmp_path, apply=True, authorized=True, expect_head=HEAD
-    )
+    report = _apply(tmp_path)
 
     assert report["required_gaps"] == ["refresh_base_worktree_attach_failed"]
     assert report["next_action"] == (

@@ -73,16 +73,16 @@ class TrustCommitSignerRequest(CommandRequest):
 
 
 class RepairSignatureRequest(CommandRequest):
-    """Repair accepted signatures or historical identities, or judge a history rebuild."""
+    """Repair selected signatures or identities, or judge a history rebuild."""
 
     expect_head: ExpectHead = None
-    replacement: str = described("", "The re-signed commit that replaces the accepted tip.")
     corrections: Path | None = described(None, "A JSON file of the identity corrections to make.")
     corrections_sha256: str = described("", "The SHA-256 of the corrections the preview read.")
     reason: Reason = ""
     backup: Path | None = described(None, "Where the verified originals are kept.")
     rebuild: Path | None = described(None, "The `rebuild.toml` of the Change that authorizes it.")
     key_stdin: bool = switch("Read the rebuild key from standard input.")
+    rollback: bool = switch("Undo the applied rebuild that the record names.")
     census: bool = switch("Count trailers and identity forms by ref class, with no record or key.")
     apply: Apply = False
     authorize: Authorize = False
@@ -175,16 +175,43 @@ REPAIR_SIGNATURE = Command(
         operation(
             "lane.repair-signature.rebuild.preview",
             "Report a history rebuild's readiness by count and fixed gap, writing nothing.",
-            select="census=false rebuild=set apply=false",
+            select="census=false rebuild=set rollback=false apply=false",
             request="key_stdin",
             effects="read remote-read",
+        ),
+        operation(
+            "lane.repair-signature.rebuild.apply",
+            "Rewrite the declared history, keep its originals and move every declared ref.",
+            select="census=false rebuild=set rollback=false apply=true",
+            request="authorize expect_head backup key_stdin",
+            effects="read remote-read local-evidence-write local-write",
+            authorization="authorize",
+            destructive=True,
+            exit_kind="verdict",
+        ),
+        operation(
+            "lane.repair-signature.rollback.preview",
+            "Report whether every ref and peer still stands where the rebuild can be undone.",
+            select="census=false rebuild=set rollback=true apply=false",
+            request="expect_head",
+            effects="read remote-read",
+        ),
+        operation(
+            "lane.repair-signature.rollback.apply",
+            "Move every declared ref back to its original in one recorded transaction.",
+            select="census=false rebuild=set rollback=true apply=true",
+            request="authorize expect_head",
+            effects="read remote-read local-evidence-write local-write",
+            authorization="authorize",
+            destructive=True,
+            exit_kind="verdict",
         ),
         *modes(
             "lane.repair-signature",
             "Observe the repair, or recover a partial one, and name the request that applies it.",
             "Rewrite the accepted history as previewed, keeping the verified originals.",
             select="census=false rebuild=unset",
-            request="expect_head replacement corrections corrections_sha256 reason backup",
+            request="expect_head corrections corrections_sha256 reason backup",
             authorization="authorize",
         ),
     ),

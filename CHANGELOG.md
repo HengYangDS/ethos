@@ -36,6 +36,18 @@ historical bindings are governed by the [distribution specification](openspec/sp
   took, as GitHub states in the job's annotation, apart from a failed one: the job, the run and the
   peer are `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of
   `block` with `hosted_run_failed:<peer>`.
+- Not qualified by this release:
+  - a receipted rollback from a declared pin and a pin followed across landings, each reported by
+    the journey as `not_qualified`;
+  - interruption recovery and uninstall while a consumer runs, which the journey reports as
+    `not_qualified`;
+  - GitLab-hosted CI and GitLab publication, which the target does not declare, and the Homebrew
+    channel, which it does not qualify;
+  - Windows x64, which the target does not declare.
+- 0.3.0-beta.1 upgrades from 0.2.0. The command `ethos lane upgrade-from` reads 16 subjects on the
+  releasing host at `ce3dc6af2`: all 16 pin 0.2.0; none names an unlisted release, no consumer
+  record went unread and none is unrecorded. The release binding records `0.2.0` under
+  `[release.upgrade_from]` as `attested-main`.
 
 ### Removed
 

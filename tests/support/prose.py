@@ -11,6 +11,13 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+def _policy() -> str:
+    """Return the shipped Vale policy's path, which every prose test needs here."""
+    config = canonical_resource(".config/checks/vale/vale.ini")
+    assert config.is_file(), "The common native Vale policy must ship with ETHOS."
+    return str(config)
+
+
 def vale(root: Path, *sources: Path) -> tuple[int, dict[str, list[dict[str, object]]]]:
     """Return Vale's exit code and its rows by path, the sources unchanged and stderr empty."""
     original = [source.read_bytes() for source in sources]
@@ -19,7 +26,7 @@ def vale(root: Path, *sources: Path) -> tuple[int, dict[str, list[dict[str, obje
         (
             str(resolve_native_tool("vale")),
             "--no-global",
-            f"--config={canonical_resource('.config/checks/vale/vale.ini')}",
+            f"--config={_policy()}",
             "--output=JSON",
             "--no-color",
             *map(str, sources),

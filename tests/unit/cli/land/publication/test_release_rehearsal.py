@@ -165,11 +165,12 @@ def test_a_running_dispatch_is_running(tmp_path: Path, monkeypatch: pytest.Monke
     [
         [run_row("passed", run=index) for index in range(1, 101)],
         [run_row("passed", head="b" * 40)],
+        [{key: value for key, value in run_row("passed").items() if key != "createdAt"}],
         [run_row("passed") | {"createdAt": None}],
         [run_row("passed", created="yesterday")],
         [run_row("reviewing")],
     ],
-    ids=["full-page", "other-commit", "no-time", "no-iso-time", "unknown-word"],
+    ids=["full-page", "other-commit", "no-time-key", "no-time", "no-iso-time", "unknown-word"],
 )
 def test_rows_the_reader_cannot_use_are_unknown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: list[dict[str, object]]

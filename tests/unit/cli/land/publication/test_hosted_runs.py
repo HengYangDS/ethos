@@ -3,6 +3,7 @@
 import json
 import subprocess
 from typing import TYPE_CHECKING
+from urllib.parse import urlparse
 
 import pytest
 
@@ -70,7 +71,11 @@ def recorded_forge(
         # These preconditions establish that the recorded answer meets a bounded, promptless query.
         assert (kwargs["stdin"], kwargs["timeout"]) == ("", 60)
         assert kwargs["env"]["GH_PROMPT_DISABLED"] == kwargs["env"]["GLAB_NO_PROMPT"] == "1"
-        assert command[1] == "api" or URLS[_TOOLS[command[0]]] in command
+        if command[1] == "api":
+            assert command[2] == "--hostname"
+            assert command[3] == urlparse(URLS[_TOOLS[command[0]]]).hostname
+        else:
+            assert URLS[_TOOLS[command[0]]] in command
         commands.append(command)
         answer = answers[_TOOLS[command[0]]]
         if isinstance(answer, Exception):

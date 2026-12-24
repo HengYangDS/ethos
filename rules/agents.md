@@ -41,11 +41,11 @@ Purpose: define how agents load repository truth and avoid stale context.
 - Use repo-local skills from `.agents/skills/` when activation matches.
 - Use official external skills as method packs; do not vendor their runtime
   instructions into repository truth.
-- A derived countable threshold or gate is evidence for its protected outcome, never the
-  goal. When designing, accepting, or reviewing a Change that uses one, name the protected
-  outcome, how the threshold can diverge from it, and the direct observation that shows the
-  outcome survives; check that observation as well as the count, and never remove, shorten,
-  or reshape the protected result to pass it.
+- For a Change that uses a derived countable threshold or gate, apply [Derived Measures And
+  Protected Outcomes](../docs/governance/product-design-contract.md#derived-measures-and-protected-outcomes):
+  name the protected outcome, how the threshold can diverge from it, and the direct
+  observation; check that observation as well as the count, and never remove, shorten, or
+  reshape the protected result to pass it.
 - Apply the feedback closure below to repeated failures and accepted guidance.
   A bounded implementation does not narrow a global requirement.
 - Before prose writes, select the existing semantic owner and lifetime from the

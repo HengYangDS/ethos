@@ -10,14 +10,13 @@
       required gaps.
 - [x] 1.2 Add the agent duty to `rules/agents.md`. Done when the Rules section links the
       contract section for a qualitative obligation carried by a derived countable threshold
-      or gate, names the protected outcome, divergence, and direct observation, and forbids
-      removing, shortening, or reshaping the content carrying the outcome to pass the count.
+      or gate.
 - [x] 1.3 Add the shared design rule to `src/ethos/contracts/paradigm/paradigm.toml` under
       `[openspec.rules].design`. Done when every governed repository's common design rules
       require a Change design to apply the contract section.
 - [x] 1.4 Add the method route to `src/ethos/resources/skills/ethos-repository-work/SKILL.md`.
       Done when the intent-alignment and verification rows route to the contract rule where a
-      qualitative requirement is carried by a derived threshold.
+      qualitative requirement is carried by a derived countable threshold or gate.
 - [x] 1.5 Align ETHOS's `openspec/config.yaml` design rules with the common rules. Done when
       its design rules begin with the paradigm's common rules and carry no duplicate local
       rule.

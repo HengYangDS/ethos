@@ -8,7 +8,8 @@ When a qualitative accepted obligation is carried by a derived countable thresho
 the Change design SHALL name the protected outcome, how the measure can diverge from it, and
 the direct observation judged by the consumer's own standard. Acceptance and review SHALL
 check both. A passing measure whose direct observation shows the protected outcome degraded
-SHALL NOT satisfy the obligation, and SHALL NOT override a required gate or exact proof.
+SHALL NOT satisfy the obligation. A passing measure SHALL NOT override a required gate or
+exact proof.
 
 #### Scenario: A derived measure enters a Change
 

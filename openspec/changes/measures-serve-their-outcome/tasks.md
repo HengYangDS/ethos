@@ -27,6 +27,6 @@
       `openspec validate measures-serve-their-outcome --strict` passes, the paradigm's
       openspec-rules check reports no gap against ETHOS's configuration, the changed
       Markdown passes the repository format check, and the targeted tests pass.
-- [ ] 2.2 Obtain an independent review of the lane diff against the base. Done when a
+- [x] 2.2 Obtain an independent review of the lane diff against the base. Done when a
       reviewer that did not author the change covers every changed path and each finding has
       a verdict.

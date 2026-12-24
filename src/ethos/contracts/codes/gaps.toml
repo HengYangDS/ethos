@@ -733,6 +733,7 @@ lease_generation_stale = { owner = "adapters", detail = "the value that follows 
 lease_generation_unreadable = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_holder_mismatch = { owner = "adapters", detail = "the value that follows the colon" }
 lease_holder_ref_contradicts_derived_identity = { owner = "adapters", detail = "the value that follows the colon" }
+lease_holder_ref_names_another_runtime = { owner = "adapters", detail = "the value that follows the colon", repair = "use the holder ref and actor of the runtime this process runs under; a Codex session names its own agent:codex:session:<id> ref" }
 lease_identity_unavailable = { owner = "adapters", detail = "the value that follows the colon" }
 lease_not_expired = { owner = "adapters", detail = "the value that follows the colon" }
 lease_operation_unknown = { owner = "ethos", detail = "the value that follows the colon" }

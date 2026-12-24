@@ -16,6 +16,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
+- A holder ref or actor that names another declared agent runtime than the one observed in the
+  process lineage is refused with `lease_holder_ref_names_another_runtime:<ref>`; a Codex session
+  writes under its own `agent:codex:session:<id>` ref. A caller with no agent runtime above it is
+  decided as before.
 - The paradigm report names, as `decision-record-form`, a number without a record file whose index
   row says that its record returns with the engine that reads its status. Every release since
   0.2.0-beta.16 is such an engine, but none reported the row. No verdict changes.

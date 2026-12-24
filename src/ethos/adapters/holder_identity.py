@@ -35,6 +35,7 @@ from ethos.contracts.coordination import SESSION_INSTANCE_KIND
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import ref_names_session
+from ethos.contracts.coordination import ref_runtime
 from ethos.contracts.coordination import session_ref
 from ethos.contracts.outcome import refused_gaps
 from ethos.repository.paradigm.parameters import seconds
@@ -107,11 +108,15 @@ _IDENTITY_GAPS = frozenset(
         "lease_binding_unreadable",
         "lease_binding_mismatch",
         "lease_holder_ref_contradicts_derived_identity",
+        "lease_holder_ref_names_another_runtime",
         "lease_identity_unavailable",
     }
 )
 # The identity gaps whose subject is the lane they refuse; a contradicting ref names a holder ref.
-_LANE_IDENTITY_GAPS = _IDENTITY_GAPS - {"lease_holder_ref_contradicts_derived_identity"}
+_REF_IDENTITY_GAPS = frozenset(
+    {"lease_holder_ref_contradicts_derived_identity", "lease_holder_ref_names_another_runtime"}
+)
+_LANE_IDENTITY_GAPS = _IDENTITY_GAPS - _REF_IDENTITY_GAPS
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,12 +189,16 @@ def _nearest_runtime(
 
 
 def _runtime_identity(entry: ProcessEntry) -> HolderIdentity:
-    """Return the session the nearest runtime's own marker names, if it declares and carries one."""
+    """Return the session the nearest runtime's own marker names, if it declares and carries one.
+
+    The runtime's name is kept whether or not it declares a marker: a Codex process names no
+    session, and the name is still the one runtime its holder ref may name.
+    """
     if entry.markers is None:
         return HolderIdentity(unavailable=True)
     value = entry.markers.get(SESSION_MARKERS.get(entry.name, ""), "")
     if not value:
-        return HolderIdentity()
+        return HolderIdentity(runtime=entry.name)
     return HolderIdentity(
         runtime=entry.name,
         session_id=value,
@@ -252,14 +261,32 @@ def names_own_session(holder_ref: str, identity: HolderIdentity) -> bool:
     return ref_names_session(holder_ref, runtime=identity.runtime, session_id=identity.session_id)
 
 
+def _another_runtime_gap(holder_ref: str, observed: HolderIdentity) -> str:
+    """Return the gap when a ref names a declared agent runtime other than the one observed.
+
+    A caller observed under one declared agent runtime acts only under refs of that runtime. A
+    runtime without a session marker, such as Codex, is observed by its name, so its process under
+    a Claude session's ref is refused rather than admitted on the label. A caller with no agent
+    runtime above it, such as a detached proof, observes none and keeps the declared comparison.
+    """
+    named = ref_runtime(holder_ref)
+    if not observed.runtime or named not in AGENT_RUNTIMES or named == observed.runtime:
+        return ""
+    return f"lease_holder_ref_names_another_runtime:{holder_ref}"
+
+
 def declared_identity_gap(holder_ref: str) -> str:
-    """Return the gap when a declared ref names another session than the caller's own lineage.
+    """Return the gap when a declared ref names another runtime or session than the caller's own.
 
     A runtime that names sessions must be named by the session its ancestor carries: the ref's
     session segment has to equal the observed id exactly. Any other ref shape is left to the
     caller's own validation, and a platform without a derived identity has nothing to contradict.
+    A ref that names another declared runtime than the one observed is refused whether or not a
+    session was derived.
     """
     identity = holder_identity()
+    if gap := _another_runtime_gap(holder_ref, identity):
+        return gap
     ref = session_ref(holder_ref, runtime=identity.runtime) if identity.derived else None
     if ref is None or ref.opaque_id == identity.session_id:
         return ""
@@ -306,6 +333,8 @@ def holder_gaps(
     declared = process_actor() if actor is None else actor
     matched = bool(declared) and declared == lease.get("holder_ref")
     gaps = [] if matched else [f"lease_holder_mismatch:{branch}"]
+    if gap := _another_runtime_gap(str(lease.get("holder_ref") or ""), observed):
+        gaps.append(gap)
     binding = lease.get("holder_binding")
     if not observed.derived:
         if observed.unavailable and (
@@ -421,6 +450,8 @@ def identity_step(
     codes = {gap.partition(":")[0] for gap in gaps}
     if "lease_holder_ref_contradicts_derived_identity" in codes:
         return _contradiction_step(holder_identity() if identity is None else identity)
+    if "lease_holder_ref_names_another_runtime" in codes:
+        return _another_runtime_step(holder_identity() if identity is None else identity)
     if "lease_holder_mismatch" in codes:
         holder = str(lease.get("holder_ref") or "").strip()
         if not holder:
@@ -472,6 +503,20 @@ def _handoff_or_nothing(
 ) -> str:
     """Render the handoff that moves another holder's Lease to this caller, or nothing."""
     return handoff_step(root, branch, lease, actor) if root is not None else ""
+
+
+def _another_runtime_step(observed: HolderIdentity) -> str:
+    """Return the step for a ref that names another runtime than the one observed."""
+    own = _own_ref(observed) if observed.derived else ""
+    if own:
+        return (
+            f"the declared ref names another runtime: this caller runs under {observed.runtime}; "
+            f"its own ref is {own}"
+        )
+    return (
+        f"the declared ref names another runtime: this command runs under {observed.runtime}; "
+        "declare the ref of the session it runs in"
+    )
 
 
 def _contradiction_step(observed: HolderIdentity) -> str:

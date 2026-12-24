@@ -18,16 +18,16 @@ required. Activation is an ETHOS profile change, not a repository script.
 
 ## Items and ownership
 
-| Item                   | Contract-document role (this Change)                           | Base development role (product wiring)                                                                            |
-| ---------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| A5 external-links      | paradigm/reference text: hosted-only, excluded from full proof | none                                                                                                              |
-| A2 local-install-smoke | none                                                           | policy `None` to `required`                                                                                       |
-| A3 schemas             | none                                                           | into a proof set, or remove                                                                                       |
-| A4 mutmut              | none                                                           | into proof as an independent gate, single file first                                                              |
-| A6 repository-hygiene  | none                                                           | into the default proof set                                                                                        |
-| A7 efficacy ledger     | none                                                           | add `secrets`, `dependency-vulnerabilities`, `repository-hygiene`, `python-types` to `CREDITED` with marked tests |
-| A8 pre-commit          | none                                                           | add `ty` and `secrets`                                                                                            |
-| A10 scc report         | rule text: complexity output is a report item                  | none (gate in `quality-dead-code-and-size`)                                                                       |
+| Item                   | Contract-document role (this Change)                                                                                                                 | Base development role (product wiring)                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| A5 external-links      | paradigm/reference text: hosted-only, excluded from full proof                                                                                       | none                                                                                                              |
+| A2 local-install-smoke | none                                                                                                                                                 | policy `None` to `required`                                                                                       |
+| A3 schemas             | none                                                                                                                                                 | into a proof set, or remove                                                                                       |
+| A4 mutmut              | none                                                                                                                                                 | into proof as an independent gate, single file first                                                              |
+| A6 repository-hygiene  | none                                                                                                                                                 | into the default proof set                                                                                        |
+| A7 efficacy ledger     | none                                                                                                                                                 | add `secrets`, `dependency-vulnerabilities`, `repository-hygiene`, `python-types` to `CREDITED` with marked tests |
+| A8 pre-commit          | none                                                                                                                                                 | add `ty` and `secrets`                                                                                            |
+| A10 scc report         | rule text only: complexity output is a report item; the gate and its single owner are in `quality-dead-code-and-size`, no second implementation here | none                                                                                                              |
 
 ## Decisions
 
@@ -36,7 +36,11 @@ required. Activation is an ETHOS profile change, not a repository script.
 
 ## Preconditions
 
-- Budget: DR-0010/DR-0047/DR-0054 review before implementation; no overrun carried.
+- Budget: A2–A8 change product gate code and tests and will meet the product 1,020
+  free and tests 393 free lines; the DR-0010/DR-0047/DR-0054/DR-0056 review, or a scope
+  cut, comes before implementation; no overrun carried.
+- A10 is rule text only; the scc gate and its single owner live in
+  `quality-dead-code-and-size`.
 - Release window: lands after `v0.3.0-beta.1`.
 
 ## Risks / Trade-offs

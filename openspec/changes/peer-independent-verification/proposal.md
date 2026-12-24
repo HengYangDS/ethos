@@ -8,9 +8,11 @@ governed repository has the same question. He confirmed on 2026-11-25 that neith
 verdict may rest on a check that ran only on the other, that one verification per Forge holds,
 and that the only allowed asymmetry is x86 Linux on GitHub beside arm on GitLab.
 
-The rule is stated nowhere: no accepted requirement or paradigm rule says that each Forge runs
-its own required checks and that no verdict borrows the other's proof. One governed repository
-runs a different selection matrix on each Forge today.
+Accepted requirements already say that on each Forge a repository's CI runs ETHOS's full proof
+(`repository-paradigm`: A governed repository proves its CI with ETHOS), that only a job's own
+full proof counts, and that an unsupported platform combination does not inherit another
+platform's proof (`distribution`). What no text states is the peer-independence rule itself
+across check classes, or the one allowed asymmetry. ETHOS declares two publication peers today.
 
 ## What Changes
 
@@ -18,8 +20,8 @@ runs a different selection matrix on each Forge today.
   required checks on its own native platforms; no peer's conclusion rests on a check that ran
   only on the other peer; the x86 Linux allowance on GitHub is the one named asymmetry.
 - The rule text names what a product check reads to report or refuse an asymmetry, and leaves
-  that check, its report and its refusal to a separate product Change for the base research
-  role to implement after the active lanes.
+  that check, its report and its refusal to a separate product Change for the base development
+  role (product code) to implement after the active lanes.
 
 ## Capabilities
 

@@ -66,10 +66,11 @@ def test_an_install_never_names_itself_as_its_next_step(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, activated: bool
 ) -> None:
     """Residue no retry removes, or a refusal no retry lifts, continues to status instead."""
-    repo, linked, _runtime, hooks = linked_runtime_case(tmp_path, monkeypatch)
+    repo, linked, runtime, _hooks = linked_runtime_case(tmp_path, monkeypatch)
     monkeypatch.setattr(retirement, "process_commands", lambda _root: "")
     if activated:
-        (hooks.parents[1] / "ethos-runtime-python").mkdir()
+        fixture_runtime_generation(runtime.parent, "b" * 64)
+        monkeypatch.setattr(retirement, "remove_generated_tree", lambda _path: None)
     else:
         linked.rename(tmp_path / "moved")
     gap = "hook_runtime_cleanup_deferred" if activated else "hook_runtime_worktrees_unreadable"

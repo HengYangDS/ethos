@@ -6134,14 +6134,38 @@ that the baseline does not declare SHALL own nothing.
 
 ### Requirement: Patch admission reports every refused reference
 
-Patch admission SHALL report every product reference of a patch that its baseline does not own,
-in stable order, so that one admission names every declaration the repository lacks.
+Patch admission SHALL report every product reference of a patch that its baseline does not own, in
+stable order, so that one admission names every declaration the repository lacks. A reference that a
+documentation page, or the source of a moved page, showed at the baseline is not the patch's unless
+a line that the patch writes names it.
 
 #### Scenario: A patch consumes two unowned references
 
 - **WHEN** a patch adds two references that no baseline owner admits
 - **THEN** the admission names both refusals
 - **AND** the first one remains its reason
+
+#### Scenario: A patched page already showed an unowned reference
+
+- **WHEN** a patch changes one line of a page that showed an unowned reference at the baseline
+- **AND** no line that the patch writes names the reference
+- **THEN** the admission does not refuse that reference
+- **AND** an adopter's full proof still lists it as a latent gap
+
+#### Scenario: A patch edits the line that shows the reference
+
+- **WHEN** a patch rewrites the line of a page that names an unowned reference
+- **THEN** the admission refuses it, also when the baseline held it
+
+#### Scenario: A patch brings an old reference to another page
+
+- **WHEN** a patch adds to one page an unowned reference that only another page showed
+- **THEN** the admission refuses it
+
+#### Scenario: A patch touches a pipeline that runs an unowned tool
+
+- **WHEN** a patch changes a pipeline, a script or a module that names an unowned reference
+- **THEN** the admission refuses that reference, also when the baseline held it
 
 ### Requirement: Shell references follow POSIX nesting
 
@@ -6894,7 +6918,7 @@ header.
   without a context or with an unknown or twice-named context, or an entry whose `count` differs
   from the count readiness discovers; a witness is misplaced, its object reached by no declared old
   value or its result's HMAC under the supplied key unequal to its entry's digest; or an original
-  already holds a marker
+  already holds a marker that no declared span, host or path entry keys
 - **THEN** readiness and the apply refuse by a fixed gap that repeats no value, and nothing is
   written
 
@@ -6966,10 +6990,27 @@ header.
 - **THEN** readiness refuses by a fixed gap, since the transform rewrites no header and renames
   nothing
 
+#### Scenario: An original holds a declared item's marker
+
+- **WHEN** an original holds the marker that a declared span, host or path entry keys
+- **THEN** readiness accepts it, and the rebuilt text keeps it as it stands
+
 #### Scenario: Declared message items leave the message
 
 - **WHEN** a commit message carries a declared trailer or ends with a declared closing paragraph
-- **THEN** the rebuilt message drops that trailer or paragraph, and no undeclared byte of it changes
+- **THEN** the rebuilt message drops that trailer or paragraph with its line break, and with the
+  blank lines above it when a blank line or the message's end follows
+- **AND** no other undeclared byte of it changes
+
+#### Scenario: A message ended with a declared item
+
+- **WHEN** nothing but blank lines follows the last declared item that the rebuild removes
+- **THEN** the rebuilt message ends with its last kept line and one line break
+
+#### Scenario: A kept trailer follows a removed one
+
+- **WHEN** a removed trailer is the first of its block and a kept trailer follows it
+- **THEN** the blank line above the block stays, so Git still reads the kept trailer as one
 
 #### Scenario: One Go string gets one replacement
 
@@ -7315,11 +7356,10 @@ patch SHALL name every path that Git changes, the source of a move among them.
 ### Requirement: Hosted runs of one head are read on every CI peer
 
 ETHOS SHALL read the hosted runs of one exact commit from each declared peer with the `ci_cd`
-capability through that provider's authenticated CLI. A run's own conclusion SHALL decide the run.
-The jobs of a run that failed or still runs SHALL be read and those that did not pass listed, a
-job that the pipeline lets fail told apart. An answer that cannot be used SHALL be `unknown`,
-never a pass. The observation SHALL be read each time, SHALL record nothing and SHALL mint no
-authority.
+capability through that provider's authenticated CLI. A run's own conclusion SHALL decide the run,
+except that a run that failed only through a job that no runner took SHALL be `unacquired`. The jobs
+of a run that failed or still runs SHALL be read. An answer that cannot be used SHALL be `unknown`,
+never a pass. The observation SHALL be read each time, record nothing and mint no authority.
 
 #### Scenario: A CI peer holds no run of the head
 
@@ -7345,10 +7385,29 @@ authority.
 
 #### Scenario: A job failed the run
 
-- **WHEN** a run of the head concluded as failed on a CI peer
+- **WHEN** a run of the head concluded as failed on a CI peer and none of its jobs is unacquired
 - **THEN** that peer's state is `failed` and the result carries `hosted_run_failed:<peer>`
 - **AND** the verdict is `block`, also when another run of that peer is still running
 - **AND** the run lists its jobs that failed or still run, and no job that passed or was skipped
+
+#### Scenario: No runner took a job of the run
+
+- **WHEN** a run of the head failed, the annotation of one of its cancelled jobs states that no
+  runner acquired the job, and every job that failed began after such a job had ended
+- **THEN** that job is listed as `unacquired`, and every other job that did not pass stays listed
+- **AND** the run and its peer are `unacquired`, the result carries `hosted_run_unacquired:<peer>`
+  and the verdict is `unknown` when no peer failed or holds no run
+- **AND** the next action is that gap's registered repair, which reruns the failed jobs
+
+#### Scenario: Another job had failed by itself
+
+- **WHEN** a job of that run failed and had begun before the unacquired job ended
+- **THEN** the run and its peer are `failed`, and both jobs are listed with their own states
+
+#### Scenario: A job was cancelled for another reason
+
+- **WHEN** a cancelled job carries no such annotation, or its annotations cannot be read
+- **THEN** the job and its run stay `failed`
 
 #### Scenario: A job is allowed to fail
 
@@ -7917,3 +7976,74 @@ other non-fast-forward move of an accepted ref SHALL remain refused.
 - **WHEN** an accepted ref moves to a head other than the candidate head without an
   accepted-restore record for that pair
 - **THEN** accepted-advance admission still refuses it with the existing accepted-ref gaps
+
+### Requirement: An executed proof reuses an admitted proof of its exact HEAD
+
+An executed proof of the repository scope SHALL consult proof admission for its exact HEAD before
+its gates, once it holds the proof slot, and before it records. A current proof that binds the
+plan's Commitment and policy SHALL be reported as proven, and no second proof SHALL be recorded.
+Proofs that admission reports as `contradiction` SHALL block the run, and it SHALL record nothing.
+
+#### Scenario: An admitted proof answers the run
+
+- **WHEN** `ethos prove --full --execute` runs for a HEAD whose admission selects a proof with
+  the plan's Commitment and policy
+- **THEN** the result is `state=proven` naming that proof's identity and its own objective
+- **AND** no gate runs and no second proof Attestation is recorded
+
+#### Scenario: The source differs from the proven commit
+
+- **WHEN** the worktree or the index of a proven HEAD holds an edited, staged or untracked change
+- **THEN** the run blocks with `proof_execution_source_mismatch` and names no earlier proof
+
+#### Scenario: The proof was made in a lane that has ended
+
+- **WHEN** a run outside a Work Lane meets a proof whose lane retired or whose Lease lapsed
+- **THEN** it is answered as publication reads that proof, and records no second one
+
+#### Scenario: Another run records its proof meanwhile
+
+- **WHEN** another run records a proof of the HEAD while this run waits for the proof slot or runs
+  its gates
+- **THEN** this run reports that proof and records none
+- **AND** the result says what this run did: a note that its readiness gates had passed, or the
+  checks and comparisons of the gates it ran
+
+#### Scenario: Contradictory current proofs stop another proof
+
+- **WHEN** `ethos prove --full --execute` runs for a HEAD whose current proofs admission reports
+  as `contradiction`
+- **THEN** the result is `block` with `contradiction`, and its next action is a new commit
+- **AND** no proof Attestation is recorded
+
+#### Scenario: The request is not the one that was proven
+
+- **WHEN** the admitted proof binds a different Commitment or policy than the plan, or the request
+  names another scope or selects gates
+- **THEN** the run goes on to its gates, and neither that proof nor a contradiction answers it
+
+#### Scenario: Retirement needs the proof that a run no longer repeats
+
+- **WHEN** a superseded lane retires from the accepted root, whose HEAD was proven in a lane that
+  has since retired
+- **THEN** retirement accepts that proof as publication does
+
+#### Scenario: Admission refuses the proofs that retirement reads
+
+- **WHEN** a superseded lane retires from the accepted root or under a successor lane, and
+  admission refuses the proofs of that root's HEAD
+- **THEN** retirement blocks with every reason that admission gives
+- **AND** for `contradiction` its next action is a new commit at the head that absorbs the lane
+
+### Requirement: A path closed by template drift is refused with the drift
+
+While template drift of the selected Change is what limits prewrite to the drifted artifacts, the
+refusal of any other path SHALL list, after the uncovered path, each heading gap of that Change.
+This holds for a path outside the Change as for one inside it.
+
+#### Scenario: A path outside the Change
+
+- **WHEN** the selected Change's design lacks a template heading and nothing else blocks it
+- **AND** prewrite asks for `CHANGELOG.md`
+- **THEN** its required gaps hold the uncovered path and the missing heading with its Change and
+  artifact

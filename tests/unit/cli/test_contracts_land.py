@@ -7,7 +7,6 @@ import pytest
 
 import ethos.adapters.mutation.accepted.admission as accepted_admission
 import ethos.adapters.mutation.landing as landing_mutation
-from ethos.adapters.mutation.proof import proof_attestation
 from ethos.adapters.mutation.proof import proof_gaps
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.transitions import apply_lease_operation
@@ -27,6 +26,7 @@ from tests.support.governed_repository import prepared_work_lane
 from tests.support.governed_repository import start_adopted_candidate
 from tests.support.governed_repository import write_release_mirror
 from tests.support.literal_cases import literal_case
+from tests.support.proof import proof_attestation
 from tests.support.proof import seed_executed_proof
 
 FIXTURE_ROOT = Path(__file__).parents[2] / "fixtures/contracts-land"

@@ -2392,8 +2392,8 @@ SHALL change no verdict.
 
 The paradigm report SHALL report, as the reporting obligation `decision-record-form`, each deviation
 of a repository's decisions directory from the Docs Registry's form that its front matter and file
-name do not already show. Each gap SHALL name its record or path with a repair, and SHALL change no
-verdict.
+name do not already show, a removed record that is due to return included. Each gap SHALL name its
+record or path with a repair, and SHALL change no verdict.
 
 #### Scenario: A record's role is not decision
 
@@ -2430,10 +2430,24 @@ verdict.
   number without a file, says why
 - **AND** a number named only in a later cell of another row does not count as its row
 
+#### Scenario: A removed record's row says that it returns
+
+- **WHEN** the README's table has a row for a number without a record file, and the row says that
+  the record returns with the engine that reads its status
+- **THEN** the report names the README and that number with a repair that returns the record with
+  the form's front matter, `restored_from` and its banner
+
+#### Scenario: A row owes no record
+
+- **WHEN** a row says only why its number has no record, or a record file under any name holds the
+  number
+- **THEN** the report asks for no return of that number
+
 #### Scenario: A conforming directory
 
 - **WHEN** every record has its date in its front matter, no body status or date line, the directory
-  holds only records and its README, and the README has a row for every number
+  holds only records and its README, the README has a row for every number, and no row of a number
+  without a file says that its record returns
 - **THEN** no `decision-record-form` gap is reported
 
 ### Requirement: Tests state positive contracts
@@ -2625,3 +2639,14 @@ received paths and languages that declare no form.
 
 - **WHEN** `vendor/lib/print.go` is marked vendored and holds `fmt.Println(result)`
 - **THEN** the paradigm reports no `screen-output` gap for that file.
+
+### Requirement: The repair preview states the size of its plan
+
+The result of `ethos lane repair-paradigm` SHALL state in its summary how many edits it plans or
+wrote, how many gaps they repair and how many gaps it leaves to judgment.
+
+#### Scenario: A plan larger than the result's bound
+
+- **WHEN** the plan's edits are moved out of the bounded result into the file that it names
+- **THEN** the summary on the screen still states the three counts
+- **AND** each count equals the length of its list in that file

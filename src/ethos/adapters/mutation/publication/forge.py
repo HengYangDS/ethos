@@ -12,6 +12,7 @@ import shlex
 import subprocess
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from urllib.parse import quote
 from urllib.parse import urlsplit
 
 import ethos.adapters.process as process
@@ -49,6 +50,31 @@ def forge_web_repository(root: Path, remote: str) -> ForgeWebRepository:
     return ForgeWebRepository(url=candidate) if _valid(candidate) else _gap("unresolved", remote)
 
 
+def forge_coordinates(url: str) -> dict[str, str]:
+    """Name what a caller of the forge's interface needs, all read from one web URL."""
+    parts = urlsplit(url)
+    path = parts.path.strip("/")
+    return {
+        "web_url": url,
+        "repository": path,
+        "api_base": f"{parts.scheme}://{parts.netloc}",
+        "project": quote(path, safe=""),
+    }
+
+
+def provider_answer(root: Path, provider: str, command: tuple[str, ...], url: str) -> object:
+    """Run one bounded provider query; a refused, late or unparsable answer is None."""
+    environment = {"GH_PROMPT_DISABLED": "1", "GLAB_NO_PROMPT": "1"}
+    if provider == "gitlab":
+        parsed = urlsplit(url)
+        environment["GITLAB_HOST"] = f"{parsed.scheme}://{parsed.netloc}"
+    try:
+        run = process.run_command(root, command, stdin="", timeout=seconds("tool"), env=environment)
+        return None if run.returncode else json.loads(run.stdout)
+    except ValueError, OSError, subprocess.TimeoutExpired:
+        return None
+
+
 def provider_rows(
     root: Path, provider: str, command: tuple[str, ...], url: str, *, key: str = ""
 ) -> list[dict[str, object]] | None:
@@ -56,15 +82,7 @@ def provider_rows(
 
     A key names the member of an answered object that holds the rows.
     """
-    environment = {"GH_PROMPT_DISABLED": "1", "GLAB_NO_PROMPT": "1"}
-    if provider == "gitlab":
-        parsed = urlsplit(url)
-        environment["GITLAB_HOST"] = f"{parsed.scheme}://{parsed.netloc}"
-    try:
-        run = process.run_command(root, command, stdin="", timeout=seconds("tool"), env=environment)
-        rows = None if run.returncode else json.loads(run.stdout)
-    except ValueError, OSError, subprocess.TimeoutExpired:
-        return None
+    rows = provider_answer(root, provider, command, url)
     if key:
         rows = rows.get(key) if isinstance(rows, dict) else None
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):

@@ -9,7 +9,6 @@ import pytest
 import ethos.adapters.mutation.proof as proof_module
 import ethos.adapters.repo.attestation_set as attestation_set
 from ethos.adapters.mutation.proof import persist_proof_attestation
-from ethos.adapters.mutation.proof import proof_attestation
 from ethos.adapters.mutation.proof import proof_for_repository_transition
 from ethos.adapters.mutation.proof import proof_gaps
 from ethos.adapters.mutation.proof_artifacts import cite_plan
@@ -34,6 +33,7 @@ from tests.support.governed_repository import prepared_work_lane
 from tests.support.proof import assert_selected_proof
 from tests.support.proof import current_proof_plan
 from tests.support.proof import issue_conformant_proof
+from tests.support.proof import proof_attestation
 from tests.support.proof import proof_carrying_plan
 from tests.support.proof import proof_repository
 from tests.support.proof import seed_executed_proof

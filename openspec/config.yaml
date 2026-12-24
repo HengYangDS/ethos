@@ -15,6 +15,8 @@ rules:
       or execution history.
     - Reuse exact existing capability paths. New capabilities name cohesive
       observable behavior; include the existing ETHOS routing metadata.
+    - A Change that waits for its turn may hold its proposal alone. A Change that
+      a full proof selects holds every artifact that its status asks for.
   specs:
     - Use the native delta operations ADDED, MODIFIED, REMOVED and RENAMED at
       exact capability paths. A MODIFIED requirement restates its complete block

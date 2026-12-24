@@ -1,7 +1,5 @@
 """Select immutable installed supply without sharing repository state."""
 
-import hashlib
-import json
 import platform
 import shlex
 import stat
@@ -22,7 +20,6 @@ from ethos.adapters.repo.runtime.manifest import canonical_architecture
 from ethos.adapters.repo.runtime.manifest import load_runtime_manifest_bytes
 from ethos.adapters.repo.runtime.manifest import require_runtime_payload
 from ethos.contracts.digest import is_hex
-from ethos.contracts.digest import is_object_id
 from ethos.contracts.digest import is_sha256_hex
 from ethos.repository.paradigm.parameters import seconds
 from ethos.repository.release.admission import accepted_release_identity
@@ -274,50 +271,6 @@ def runtime_command(root: Path, *arguments: str) -> str:
     """Render one shell command through the repository's selected runtime."""
     selected = current_runtime(Path(git_common_dir(root.resolve())).resolve())
     return shlex.join((selected.python.as_posix(), *PYTHON_FLAGS, "-m", "ethos.cli", *arguments))
-
-
-def legacy_runtime_migration_source(common: Path) -> tuple[str, str] | None:
-    """Observe exact schema-v2 source coordinates without executing that runtime."""
-    try:
-        runtime = selected_runtime_path(common)
-        digest = runtime.name
-        manifest = runtime / "manifest.json"
-        if runtime.is_symlink() or manifest.is_symlink() or not manifest.is_file():
-            return None
-        raw = manifest.read_bytes()
-        payload = json.loads(raw.decode("utf-8"))
-        fields = {
-            "schema_version",
-            "runtime_digest",
-            "wheel_sha256",
-            "python_abi",
-            "platform",
-            "source_commit",
-            "source_tree",
-            "runtime_files",
-        }
-        files = payload["runtime_files"]
-        if (
-            not isinstance(payload, dict)
-            or set(payload) != fields
-            or payload["schema_version"] != 2
-            or payload["runtime_digest"] != digest
-            or payload["platform"] != platform.system().lower()
-            or not isinstance(files, dict)
-            or raw != json.dumps(payload, sort_keys=True, separators=(",", ":")).encode() + b"\n"
-        ):
-            return None
-        names = {str(path) for path in files}
-        if len(names) != 2:
-            return None
-        observed = {
-            name: hashlib.sha256((runtime / name).read_bytes()).hexdigest() for name in names
-        }
-        source = (str(payload["source_commit"]), str(payload["source_tree"]))
-        valid_source = all(is_object_id(value) for value in source)
-    except KeyError, OSError, TypeError, UnicodeError, ValueError:
-        return None
-    return source if observed == files and valid_source else None
 
 
 def require_installed_runtime(

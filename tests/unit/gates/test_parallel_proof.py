@@ -5,6 +5,7 @@ import signal
 import threading
 import time
 from contextlib import contextmanager
+from contextlib import nullcontext
 from datetime import UTC
 from datetime import datetime
 from time import monotonic
@@ -13,15 +14,18 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.gates.proof_slot as proof_slot
 import ethos.adapters.gates.runner as gate_runner
 import ethos.application.proof.operation as proof_operation
 from ethos.adapters.gates.runner import ActionRunResult
+from ethos.adapters.process import run_command
 from ethos.application.proof.report import summarize_checks
 from ethos.contracts.gates import Gate
 from ethos.contracts.plan import PlanNode
 from ethos.contracts.plan import compile_plan
 from ethos.contracts.semantic import Facts
 from ethos.repository.policy.gates import ResolvedGatePolicy
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.registries import repository_registry
@@ -399,3 +403,102 @@ def test_an_interrupt_that_reaches_a_gate_thread_ends_the_run_within_a_bound(
 
     assert handled, "the caller did not take the interrupt"
     assert handled[0] < 1.5, f"the caller took the interrupt after {handled[0]:.2f} s"
+
+
+def test_a_run_that_is_no_longer_wanted_ends_its_running_gate(tmp_path: Path) -> None:
+    """The loop asks while a gate runs, and a refusal ends that gate's own process."""
+    repo = init_git_repo(tmp_path / "repo")
+    nodes, registry = _graph({"tests": ()}, execution_mode="subprocess", trust_bearing=True)
+    started = threading.Event()
+
+    class Runner:
+        def run(self, node, _gate, **_context):
+            started.set()
+            run_command(repo, ("sleep", "30"))
+            return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
+
+    def refuse_once_started() -> None:
+        if started.is_set():
+            message = "candidate_base_stale"
+            raise ValueError(message)
+
+    before = monotonic()
+    with pytest.raises(ValueError, match=r"^candidate_base_stale$"):
+        gate_runner.run_gate_graph(
+            Runner(),
+            nodes,
+            registry,
+            root=repo,
+            capacity=1,
+            parallel=True,
+            on_wait=refuse_once_started,
+        )
+    assert monotonic() - before < 15
+
+
+def test_a_refused_run_still_reports_the_gate_that_finished_before(tmp_path: Path) -> None:
+    """A gate that ends before the first question is reported before the refusal."""
+    repo = init_git_repo(tmp_path / "repo")
+    nodes, registry = _graph(
+        {"lint": (), "tests": ()}, execution_mode="subprocess", trust_bearing=True
+    )
+    finished = threading.Event()
+    reported: list[str] = []
+
+    class Runner:
+        def run(self, node, _gate, **_context):
+            if node.id == "tests":
+                run_command(repo, ("sleep", "30"))
+            finished.set()
+            return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
+
+    def refuse_once_finished() -> None:
+        if finished.is_set():
+            message = "candidate_base_stale"
+            raise ValueError(message)
+
+    with pytest.raises(ValueError, match=r"^candidate_base_stale$"):
+        gate_runner.run_gate_graph(
+            Runner(),
+            nodes,
+            registry,
+            root=repo,
+            capacity=2,
+            parallel=True,
+            on_result=lambda result: reported.append(result.action_id),
+            on_wait=refuse_once_finished,
+        )
+    assert reported == ["lint"]
+
+
+def test_a_full_proof_stops_when_another_lane_lands(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The gates after admission end once the candidate moves past the lane's head."""
+    repo = init_git_repo(tmp_path / "repo")
+    head = git(repo, "rev-parse", "HEAD")
+    git(repo, "switch", "--quiet", "-c", "candidate/dev")
+    commit_fixture_file(repo, "landed.txt", "landed\n", "chore: land another lane")
+    landed = git(repo, "rev-parse", "HEAD")
+    git(repo, "switch", "--quiet", "-c", "work/lane", head)
+    git(repo, "update-ref", "refs/heads/candidate/dev", head)
+    nodes, registry = _graph({"tests": ()}, execution_mode="subprocess", trust_bearing=True)
+    plan = _proof_plan(repo, nodes)
+
+    class Runner:
+        def run(self, node, _gate, **_context):
+            git(repo, "update-ref", "refs/heads/candidate/dev", landed)
+            run_command(repo, ("sleep", "30"))
+            return ActionRunResult(node.id, node.command, "pass", 0, supplier="declared")
+
+    monkeypatch.setattr(
+        proof_operation, "resolve_gate_policy", lambda *_a, **_k: SimpleNamespace(registry=registry)
+    )
+    monkeypatch.setattr(proof_operation, "LocalGateRunner", Runner)
+    monkeypatch.setattr(proof_slot, "_POLL_SECONDS", 0.0)
+    before = monotonic()
+    with pytest.raises(ValueError, match=r"^candidate_base_stale$"):
+        proof_operation.run_plan_checks(
+            repo=repo, plan=plan, execute=True, capacity=1, admission=nullcontext
+        )
+    assert monotonic() - before < 15

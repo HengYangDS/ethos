@@ -17,8 +17,8 @@ Attestations).
 ## What Changes
 
 - A paradigm rule names where each class of record belongs and what is never tracked.
-- A content check reports, then refuses, the tracked classes; the rewrite path for archived
-  Changes goes through the native command with its authorization and Attestation.
+- A content check reports, then refuses, the tracked classes; the authorized rewrite of
+  archived Changes goes through the existing Attestation mechanism, not a new path.
 - Reviews are held outside the tree as semantic-assurance Attestations.
 - Each governed repository cleans its own tree from ETHOS's report; this Change lands the rule
   text first, and the check and rewrite are product code for the base development role.

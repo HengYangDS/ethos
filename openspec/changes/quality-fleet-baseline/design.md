@@ -14,13 +14,25 @@ Goals: migrate all 19 governed repositories to ETHOS adapters, retire private sc
 ## Current state (measured 2026-12-25)
 
 - memory-ops has no `.config/checks`; agent-rules, architecture-publications,
-  openai-responses-proxy-rust and symphron have few gates; coverage in 8 of 19, gitleaks
-  in 3, deptry in 4, pip-audit in 2.
+  openai-responses-proxy-rust, symphron and web-ingestion-benchmark have few gates;
+  coverage in 8 of 19, gitleaks in 3, deptry in 4, pip-audit in 2.
 - 11 repositories have active worktrees; each must yield before migration.
 - Per-repository tool discovery counts are not measured yet; measuring them is a fleet
   inventory item for the 纳管回流 session.
 
+## Enforcement (C-46)
+
+ETHOS gate adapters provide each capability; the proof enforces the paradigm's
+by-language baseline through those adapters. A repository declares only language, policy
+and thresholds in `.config/checks/<tool>/` and names the baseline gates `required` in its
+profile. No repository-private runner is part of the baseline.
+
 ## Migration order
+
+Across the quality Changes: budget review (DR-0010/DR-0047/DR-0054/DR-0056) → A group
+zero-cost (`quality-gate-tightening`) → `quality-dead-code-and-size` (ETHOS adapter
+first) → this Change per repository → `quality-security-and-supply` → B group thresholds
+(`quality-type-lint-strictness`, `quality-coverage-and-mutation`).
 
 1. ETHOS itself: build and prove the adapters, retire its own `.config/checks` wrappers.
 2. Repositories that already run the tool: openai-responses-proxy (vulture, gitleaks,
@@ -30,7 +42,8 @@ Goals: migrate all 19 governed repositories to ETHOS adapters, retire private sc
    ethos-film, filmkit, local-models, rethinking-work, symphron, toolchain-management,
    web-ingestion-benchmark, data-department-recruitment.
 4. Thin repositories and memory-ops from zero: agent-rules, architecture-publications,
-   data-department-work-guidelines, openai-responses-proxy-rust, memory-ops.
+   data-department-work-guidelines, web-ingestion-benchmark, openai-responses-proxy-rust,
+   memory-ops.
 
 ## Decisions
 
@@ -46,6 +59,8 @@ Goals: migrate all 19 governed repositories to ETHOS adapters, retire private sc
 
 ## Risks / Trade-offs
 
+- The 19-repository matrix (language, type, current gates, gap, target baseline,
+  migration order, retirement, prerequisite) lives in `quality-dead-code-and-size/design.md`.
 - Rolling out touches 19 repositories; each repository's session owns its config and
   order.
 - A thin repository's first full baseline may surface many findings; report first, then

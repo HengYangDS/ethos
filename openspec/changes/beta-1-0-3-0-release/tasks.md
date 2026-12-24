@@ -2,18 +2,26 @@
 
 ## 1. Release entry
 
-- [ ] 1.1 Move `VERSION` to `0.3.0-beta.1` and turn `[Unreleased]` into the `0.3.0-beta.1` entry,
+- [x] 1.1 Move `VERSION` to `0.3.0-beta.1` and turn `[Unreleased]` into the `0.3.0-beta.1` entry,
       dated 2026-12-24, the tag's day. Done when `VERSION` reads `0.3.0-beta.1` and
-      `changelog_errors(target="0.3.0-beta.1")` returns `()`.
-- [ ] 1.2 State every change the census found, name each incompatibility and its migration, and
+      `changelog_errors(target="0.3.0-beta.1")` returns `()`. Done at `ce3dc6af2`: `VERSION` is
+      `0.3.0-beta.1`, the entry is dated 2026-12-24, `changelog_errors(target="0.3.0-beta.1")`
+      returned `()`, and an empty `## [Unreleased]` heading stands above the entry.
+- [x] 1.2 State every change the census found, name each incompatibility and its migration, and
       name the not-qualified journeys. Done when the entry names every observable change of the
-      nine Changes archived since `v0.2.0` and the journeys the target does not qualify.
-- [ ] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
+      nine Changes archived since `v0.2.0` and the journeys the target does not qualify. Done at
+      `f4cc46851`: the nine archived Changes of `v0.2.0..1a72e6303` are accounted for; both
+      incompatible entries name their migration; the not-qualified journeys are named.
+- [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed `[release.upgrade_from]`,
-      and the entry names the derived releases with their counts.
-- [ ] 1.4 Check `defects/`: delete every entry whose repair ships in this release and name it in
-      the entry. Done when no entry under `defects/` has its repair in this release and an already
-      closed entry is left unchanged and named in the design.
+      and the entry names the derived releases with their counts. Read at `f4cc46851`: pass, 0
+      gaps; derived 0.2.0 as `attested-main`; 16 subjects pin 0.2.0, 0 unread, 0 unrecorded; the
+      entry names the count.
+- [x] 1.4 Check `defects/`: delete every entry whose repair ships in this release and name it in
+      the entry. Done at `f4cc46851`: 104 entries under `defects/`, none changed since `v0.2.0`;
+      none has its repair in this release. The one closed entry,
+      `accepted-ref-no-recovery-to-attested-head`, was repaired in 0.2.0 and is left unchanged and
+      named in the design.
 
 ## 2. Acceptance
 

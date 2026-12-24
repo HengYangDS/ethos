@@ -33,22 +33,26 @@ identities and Attestations.
 
 #### Scenario: A caller without a derived identity presents the holder label
 
-- **WHEN** a process whose lineage carries no declared agent runtime, or whose
-  nearest agent runtime declares no session marker, presents the current
-  Lease's holder label
+- **WHEN** a process whose lineage carries no agent runtime, or whose nearest
+  agent runtime declares no session marker, presents the current Lease's holder
+  label that names the runtime it runs under or, with no runtime observed, any
+  label
 - **THEN** ETHOS decides on that label alone and reports a declared or
-  unavailable identity basis for the decision, unless the nearest runtime was
-  observed and the label names another declared agent runtime
+  unavailable identity basis for the decision
 - **AND** it does not claim that the caller was observed as the holder.
 
 #### Scenario: A label names another runtime than the one observed
 
-- **WHEN** a process whose nearest agent runtime is a declared agent runtime
-  starts a lane, declares an actor or holder ref, or writes a lane under a
-  holder ref that names another declared agent runtime
+- **WHEN** a process whose nearest agent runtime is observed starts a lane,
+  declares an actor or holder ref, or writes a lane under a ref whose runtime
+  segment names any runtime other than the observed one
 - **THEN** ETHOS refuses with `lease_holder_ref_names_another_runtime:<ref>`
   and names the runtime the caller runs under
-- **AND** a caller with no agent runtime above it, and one that names the
+- **AND** the rule holds for every runtime: the runtimes ETHOS observes are
+  declared in one table, each with the variable it sets for its own session and
+  none when it declares none, and a runtime added to that table is governed by
+  the same rule without another check
+- **AND** a caller with no agent runtime above it, and one whose ref names the
   runtime it runs under, are decided as before.
 
 #### Scenario: The process table cannot be read

@@ -176,6 +176,12 @@ def create_fixture_python(
     site_packages.mkdir(parents=True, exist_ok=True)
     candidate = Path(ethos.__file__).resolve().parent
     entries = [candidate.parent.as_posix(), source_site.resolve().as_posix()]
+    # A fixture child runs product code directly, so the suite's hermetic rule holds there too:
+    # the host's own agent runtime above this test is not a runtime the child observes.
+    entries.append(REPOSITORY_ROOT.as_posix())
+    entries.append(
+        "import tests.support.hermetic_lineage as _hermetic; _hermetic.install_hermetic_lineage()"
+    )
     # Fixture hooks run isolated (-B -I), which ignores the gate's PYTHONPYCACHEPREFIX; reading its
     # hash-checked bytecode spares every hook compiling its imports again.
     if sys.pycache_prefix:

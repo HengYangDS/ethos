@@ -7,7 +7,7 @@ import sqlite3
 import subprocess
 import sys
 from contextlib import closing
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
 
@@ -23,9 +23,6 @@ from tests.support.governed_repository import exact_lease
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import render_release_mirror
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def _unavailable_runtime_repo(tmp_path: Path):
@@ -62,9 +59,15 @@ def _unavailable_runtime_repo(tmp_path: Path):
 def _install_policy_only_hook(hooks: Path) -> None:
     """Exercise native policy admission independently of package availability."""
     driver = hooks / "reference_transaction_driver.py"
+    root = str(Path(__file__).resolve().parents[3])
     driver.write_text(
-        """from pathlib import Path
+        f"""from pathlib import Path
 import sys
+
+sys.path.insert(0, {root!r})
+import tests.support.hermetic_lineage as hermetic
+
+hermetic.install_hermetic_lineage()
 
 import ethos.adapters.repo.hook.admission as runtime
 from ethos.adapters.repo.hook.protocol import execute_hook

@@ -40,15 +40,22 @@ from ethos.contracts.coordination import session_ref
 from ethos.contracts.outcome import refused_gaps
 from ethos.repository.paradigm.parameters import seconds
 
-# The agent runtimes this module recognises, by the accounting name the process table reports and
-# the variable that runtime sets in its own environment. A copy of a runtime binary with a forged
-# marker is a deliberate same-user act outside this boundary, as an owner of the host could
-# equally act inside the real session's process.
-SESSION_MARKERS = {"claude": "CLAUDE_CODE_HOST_SESSION_ID"}
+# The agent runtimes this module recognises: the accounting name the process table reports, and
+# the variable that runtime sets in its own environment, empty when it declares none. Adding a
+# runtime is one row here; no rule below names a runtime. A copy of a runtime binary with a
+# forged marker is a deliberate same-user act outside this boundary, as an owner of the host
+# could equally act inside the real session's process.
+RUNTIME_MARKERS: Mapping[str, str] = {
+    "claude": "CLAUDE_CODE_HOST_SESSION_ID",
+    "codex": "",
+}
 # The nearest agent runtime ends the walk, whether or not it declares or carries a marker: a
 # process below it acts for that runtime's session, so a runtime further up is never consulted.
-# Codex declares none, so a process below it is admitted on its declared label (design D6).
-AGENT_RUNTIMES = frozenset({*SESSION_MARKERS, "codex"})
+# A runtime that declares none is observed by its name alone, so a process below it is admitted
+# on its declared label (design D6).
+AGENT_RUNTIMES = frozenset(RUNTIME_MARKERS)
+# Only the runtimes that declare a marker: their ancestor's environment is read for it.
+SESSION_MARKERS = {name: variable for name, variable in RUNTIME_MARKERS.items() if variable}
 _LINEAGE_STEPS = 64
 # The table carries no environment; only the nearest runtime ancestor's own entry is read with one.
 _PS_TABLE = ("ps", "-axo", "pid=,ppid=,lstart=,ucomm=")
@@ -196,7 +203,8 @@ def _runtime_identity(entry: ProcessEntry) -> HolderIdentity:
     """
     if entry.markers is None:
         return HolderIdentity(unavailable=True)
-    value = entry.markers.get(SESSION_MARKERS.get(entry.name, ""), "")
+    variable = RUNTIME_MARKERS.get(entry.name, "")
+    value = entry.markers.get(variable, "") if variable else ""
     if not value:
         return HolderIdentity(runtime=entry.name)
     return HolderIdentity(
@@ -262,15 +270,14 @@ def names_own_session(holder_ref: str, identity: HolderIdentity) -> bool:
 
 
 def _another_runtime_gap(holder_ref: str, observed: HolderIdentity) -> str:
-    """Return the gap when a ref names a declared agent runtime other than the one observed.
+    """Return the gap when a ref names a runtime other than the one the caller was observed under.
 
-    A caller observed under one declared agent runtime acts only under refs of that runtime. A
-    runtime without a session marker, such as Codex, is observed by its name, so its process under
-    a Claude session's ref is refused rather than admitted on the label. A caller with no agent
+    A caller observed under one runtime acts only under refs that name that runtime, whatever the
+    ref names and whether or not the observed runtime declares a session marker. A caller with no
     runtime above it, such as a detached proof, observes none and keeps the declared comparison.
     """
     named = ref_runtime(holder_ref)
-    if not observed.runtime or named not in AGENT_RUNTIMES or named == observed.runtime:
+    if not observed.runtime or not named or named == observed.runtime:
         return ""
     return f"lease_holder_ref_names_another_runtime:{holder_ref}"
 
@@ -626,7 +633,7 @@ def _with_ancestor_markers(
 ) -> Mapping[int, ProcessEntry]:
     """Add the nearest runtime ancestor's own markers; none when its environment cannot be read."""
     _read, runtime = _nearest_runtime(entries, start)
-    if runtime is None or runtime.name not in SESSION_MARKERS:
+    if runtime is None or not RUNTIME_MARKERS.get(runtime.name):
         return entries
     return {**entries, runtime.pid: replace(runtime, markers=read(runtime))}
 

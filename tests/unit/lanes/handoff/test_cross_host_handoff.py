@@ -238,7 +238,7 @@ def _assert_source_revoked(
 ) -> None:
     source_holder = SOURCE_HOLDER
     branch = "work/handoff"
-    request = _import_request(destination, package, "agent:test:case:target")
+    request = _import_request(destination, package, "agent:claude:case:target")
     # The calling test pins the process lineage to BINDING's session, so the import mints from
     # that lineage and the repeated import re-reads the Lease as the session that minted it.
     imported = import_cross_host_handoff(request)
@@ -246,7 +246,7 @@ def _assert_source_revoked(
     assert imported["object_attestation"]["payload"]["body"]["result"]["state"] == "applied"
     assert imported["mutation"]["decision"]["verdict"] == imported["verdict"]
     assert imported["lease"]["lane_ref"] == branch
-    assert imported["lease"]["holder_ref"] == "agent:test:case:target"
+    assert imported["lease"]["holder_ref"] == "agent:claude:case:target"
     # The destination mints its own generation, so its lease carries the destination's identity.
     assert imported["lease"]["holder_binding"]["session_id"] == "local_test"
     first_generation = imported["lease"]["generation"]
@@ -264,7 +264,7 @@ def _assert_source_revoked(
     resumed_import = import_cross_host_handoff(request)
     assert resumed_import["verdict"] == "pass"
     assert resumed_import["lease"]["generation"] == first_generation + 1
-    assert resumed_import["lease"]["holder_ref"] == "agent:test:case:target"
+    assert resumed_import["lease"]["holder_ref"] == "agent:claude:case:target"
     acknowledgement = package.parent / "acknowledgement.json"
     acknowledgement.write_text(
         json.dumps(resumed_import["acknowledgement"], sort_keys=True) + "\n", encoding="utf-8"
@@ -423,7 +423,7 @@ def test_cross_host_handoff_enforces_authority_compensates_and_revokes_exact_sou
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source_holder = SOURCE_HOLDER
-    target_holder = "agent:test:case:target"
+    target_holder = "agent:claude:case:target"
     branch = "work/handoff"
     # The process that exports, imports and revokes is the session this test mints for.
     observe_session(monkeypatch, BINDING.session_id)
@@ -431,7 +431,7 @@ def test_cross_host_handoff_enforces_authority_compensates_and_revokes_exact_sou
         tmp_path, monkeypatch, source_holder, target_holder, branch
     )
 
-    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:wrong")
+    monkeypatch.setenv("ETHOS_ACTOR", "agent:claude:case:wrong")
     denied = import_cross_host_handoff(_import_request(destination, package, target_holder))
     assert denied["verdict"] == "block"
     assert "ok" not in denied

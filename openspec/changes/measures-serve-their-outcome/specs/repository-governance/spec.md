@@ -5,27 +5,28 @@
 ### Requirement: Derived Measures Serve Their Protected Outcome
 
 When a qualitative accepted obligation is carried by a derived countable threshold or gate,
-the Change design SHALL name the protected outcome the measure approximates, how the two
-can diverge, and the direct observation that shows the outcome survives. Acceptance and
-review SHALL check that observation as well as the threshold; a threshold met by removing
-or reshaping the protected result SHALL NOT satisfy the obligation, and the protected
-outcome prevails when they conflict.
+the Change design SHALL name the protected outcome, how the measure can diverge from it, and
+the direct observation judged by the consumer's own standard. Acceptance and review SHALL
+check both; a measure met by removing, shortening, or reshaping the content or behavior
+carrying the outcome SHALL NOT satisfy the obligation, and a passing measure SHALL NOT
+override a required gate or exact proof.
 
-#### Scenario: A threshold enters a Change
+#### Scenario: A derived measure enters a Change
 
-- **WHEN** an accepted obligation is qualitative and a Change design or task carries it by
-  a countable threshold or gate
-- **THEN** the design names the protected outcome, how the threshold can diverge from it,
-  and the direct observation that shows the outcome survives
+- **WHEN** an accepted qualitative obligation is carried by a derived countable threshold or
+  gate
+- **THEN** the Change design names the protected outcome, how the measure can diverge from
+  it, and the direct observation judged by the consumer's own standard
 
-#### Scenario: A passing threshold hides a damaged outcome
+#### Scenario: A passing measure hides a damaged outcome
 
-- **WHEN** a countable threshold passes while the direct observation shows the protected
-  result was removed, shortened, or reshaped to meet it
+- **WHEN** a derived measure passes while the direct observation shows the content or
+  behavior carrying the protected outcome was removed, shortened, or reshaped to meet it
 - **THEN** the obligation is not satisfied and acceptance or review records the failure
 
 #### Scenario: Governed repositories receive the shared rule
 
-- **WHEN** a governed repository reads the projected governance sources
-- **THEN** the Product Design Contract, agent rules, evidence rules, and repository-work
-  Skill state that a derived measure is evidence for its protected outcome, not the goal
+- **WHEN** a governed repository receives the projected governance sources and the common
+  OpenSpec authoring rules
+- **THEN** the Product Design Contract states the rule, the agent rules and repository-work
+  Skill route to it, and the common design rule requires a Change to apply it

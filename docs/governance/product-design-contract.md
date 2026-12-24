@@ -292,15 +292,16 @@ repository's authority or private business context.
 
 ### Derived Measures And Protected Outcomes
 
-A derived countable threshold or gate is evidence for a protected outcome, never the goal. The
-protected outcome is the qualitative result an obligation exists to protect; the derived measure
-is a count computed from artifacts to approximate it; the direct observation is evidence of the
-result judged by its consumer's own standard rather than by that count. A Change that adopts or
-enforces a derived measure names the protected outcome, how the measure can diverge from it, and
-the direct observation. Acceptance and review check that observation as well as the measure.
-When they conflict, the protected outcome prevails unless an authorized revision changes the
-obligation itself. Removing, shortening, or reshaping the protected result to meet the count
-fails the obligation rather than satisfying it.
+A derived countable threshold or gate is evidence for a protected outcome, never the goal. A
+protected outcome is the qualitative result an obligation exists to protect; a derived measure is
+a count computed from artifacts to approximate it; a direct observation is evidence of the outcome
+judged by its consumer's own standard, not by that count. When a qualitative accepted obligation
+is carried by a derived measure, the Change design names the protected outcome, how the measure
+can diverge from it, and the direct observation; acceptance and review check both. A passing
+measure whose direct observation shows the outcome degraded fails the obligation, and a passing
+measure does not override a required gate or exact proof. An authorized revision of the obligation
+itself is a new intent, not a conflict. Removing, shortening, or reshaping the content or behavior
+carrying the protected outcome to meet the count fails the obligation rather than satisfying it.
 
 ## Invalid-State Taxonomy
 

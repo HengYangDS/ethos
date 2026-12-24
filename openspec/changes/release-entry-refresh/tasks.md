@@ -18,8 +18,11 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Pass the full pre-check at the pre-archive head: static checks and every test that reads
-      a changed path. Done when none reports a finding on the committed head.
+- [x] 2.1 Pass the full pre-check at the pre-archive head: static checks and every test that reads
+      a changed path. Done when none reports a finding on the committed head. Pre-check b1pc8 at
+      `f99730a85`: passed, 0 findings; static checks passed; impacted tests 121 of 572 test files,
+      1,921 passed, 1 skipped in 602.84 s (`hardening/lane/precheck-b1pc8.launch.out`, ended
+      14:05:10).
 
 ## Workflow follow-up
 

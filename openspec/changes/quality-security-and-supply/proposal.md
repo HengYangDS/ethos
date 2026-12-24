@@ -25,7 +25,7 @@ Priority (5) of the follow-up list in `quality-dead-code-and-size`; draft only.
 - C4 dependency and supply: dependency audit (deptry for Python, pip-audit or uv audit)
   across every repository that has the language; fixable vulnerabilities block, unfixable
   ones carry a dated review; review the four deptry ignores and lychee's accepted 503.
-- Fleet coverage: all 18 governed repositories plus ETHOS; memory-ops builds
+- Fleet coverage: all 19 governed repositories plus ETHOS; memory-ops builds
   `.config/checks` from zero as part of the migration (`quality-fleet-baseline`).
 - Report before refuse: Semgrep baseline and gitleaks start as report, then refuse.
 

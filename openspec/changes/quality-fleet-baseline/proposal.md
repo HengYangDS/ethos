@@ -20,7 +20,7 @@ only. The 19-repository coverage matrix, migration order and retirement list are
 
 - Each governed repository migrates to the ETHOS adapters: `.config/checks/<tool>/`
   declares only language, policy and thresholds; the profile names the baseline gates
-  `required`.
+  `required`; the ETHOS gate enforces them in the proof.
 - Repository-private implementations retire in the same batch that switches the profile
   gate to the adapter (C-11); no dual track.
 - C6 one by-language baseline set in the paradigm; a repository may add gates but not
@@ -29,6 +29,9 @@ only. The 19-repository coverage matrix, migration order and retirement list are
 - C7 pytest marker names and the 23 skip/xfail: the proof command has no `-m` filter
   (measured 2026-12-25), so the proof already runs every marker; decide whether
   `integration`/`slow`/`benchmark` stay as local-run names.
+- Migration order across the quality Changes: budget review → A group zero-cost
+  (`quality-gate-tightening`) → `quality-dead-code-and-size` (ETHOS adapter first) →
+  this Change per repository → `quality-security-and-supply` → B group thresholds.
 - Dead-code and scc gates are carried by `quality-dead-code-and-size`.
 
 ## Capabilities

@@ -11,6 +11,9 @@ Goals: staged removal of ETHOS ruff and ty ignores, and strict settings for inst
 
 ## Measured readings
 
+These readings were taken at dev `03961ef13`; the current head is `86f6eeae4`. Re-measure
+them before implementation.
+
 - ruff without global ignores: 1,782 (D103 1,475; S603 123; D102 73; S607 59; D101 30;
   D107 21; D105 1). Docstring rules (D101–D107) are the bulk; the S603/S607 subprocess
   warnings come next.

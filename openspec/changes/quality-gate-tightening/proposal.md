@@ -34,10 +34,12 @@ None.
 
 ### Modified Capabilities
 
-`repository-paradigm` and `quality` (proof set and gate declarations). `skip_specs: true`.
+`repository-paradigm` (A5 external-links text, A10 scc report rule) and `quality` (proof set and gate declarations). `skip_specs: true`.
 
 ## Impact
 
 `.ethos/profile.toml` proof set, gate code and pre-commit config, paradigm text.
-Precondition: implementation needs the DR-0010/DR-0047/DR-0054 budget review (product
-past the 93,000 recheck line, tests 393 free) and lands after the `v0.3.0-beta.1` window.
+Precondition: A2–A8 change product gate code and tests and will meet the product 1,020
+free and tests 393 free lines; implementation needs the DR-0010/DR-0047/DR-0054/DR-0056
+budget review or a scope cut first, and lands after the `v0.3.0-beta.1` window. A10 is
+rule text only; the scc gate has one owner in `quality-dead-code-and-size`.

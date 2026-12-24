@@ -57,6 +57,10 @@ rules:
       and specs instead of restating them.
     - Keep execution history, logs and acceptance reports with their Git, CI and
       native evidence owners, not in design prose.
+    - Where a requirement is qualitative and a countable threshold or gate carries it, name
+      the protected outcome the measure approximates, how the two can diverge, and the
+      direct observation that shows the outcome survives; acceptance and review check both,
+      and the protected outcome prevails when they conflict.
     - Use the template's Context, Goals / Non-Goals, Decisions and Risks /
       Trade-offs sections; include Migration Plan when applicable and only
       genuinely deferrable Open Questions.

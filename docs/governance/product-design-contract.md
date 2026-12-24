@@ -290,6 +290,20 @@ for its declared claim: technical verification, delivery and business outcomes r
 Cross-repository learning may propose shared mechanism improvements, but does not transfer another
 repository's authority or private business context.
 
+### Derived Measures And Protected Outcomes
+
+A derived countable threshold or gate is evidence for a protected outcome, never the goal. A
+protected outcome is the qualitative result an obligation exists to protect; a derived measure is
+a count computed from artifacts to approximate it; a direct observation is evidence of the outcome
+judged by its consumer's own standard, not by that count. When a qualitative accepted obligation
+is carried by a derived countable threshold or gate, the Change design names the protected
+outcome, how the measure can diverge from it, and the direct observation; acceptance and review
+check both. A passing measure whose direct observation shows the outcome degraded fails the
+obligation, and a passing measure does not override a required gate or exact proof. An
+authorized revision of the obligation itself is a new intent, not a conflict. Removing,
+shortening, or reshaping the content or behavior carrying the protected outcome to meet the count
+fails the obligation rather than satisfying it.
+
 ## Invalid-State Taxonomy
 
 The invalid-state taxonomy is open, not a closed ontology. Operations may preserve an unknown
@@ -522,3 +536,4 @@ boundary; their rendered dashboards, indexes, and command output remain projecti
 13. Each recovered obligation is accepted, superseded, pending verification or rejected.
 14. Official and mature capabilities precede custom machinery; pure decisions precede effects.
 15. Superseded compatibility, feedback ledgers and memory-backed product truth retire.
+16. A derived measure is evidence for its protected outcome, never the goal.

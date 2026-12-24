@@ -57,6 +57,9 @@ rules:
       and specs instead of restating them.
     - Keep execution history, logs and acceptance reports with their Git, CI and
       native evidence owners, not in design prose.
+    - Where a qualitative obligation is carried by a derived countable threshold or gate,
+      the design applies the Product Design Contract's Derived Measures And Protected
+      Outcomes rule.
     - Use the template's Context, Goals / Non-Goals, Decisions and Risks /
       Trade-offs sections; include Migration Plan when applicable and only
       genuinely deferrable Open Questions.

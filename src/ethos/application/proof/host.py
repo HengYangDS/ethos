@@ -125,8 +125,8 @@ def observe_gate_execution(
                 execution_source_gaps({"tree": tree, "values": {"execution_source": source}})
             )
         if not gaps and policy is not None:
-            not_run = []
             admission, results = _admitted_gates(root, policy, LocalGateRunner(candidate=not exact))
+            not_run = []
             checks = [asdict(result) for result in results]
             consequences = policy.result_gaps(checks, source_tree=tree)
             after = Outcome.of(gate_outcome(checks).verdict, *consequences)

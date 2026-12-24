@@ -158,7 +158,8 @@ def _settle(
         outcome = {"state": "outcome_unknown"}
     try:
         _record(root, request, "unknown" if new is None else "pass", outcome)
-    except Timeout:
+    except Timeout, ValueError:
+        # The retry was posted; a record that cannot be written leaves only its outcome unknown.
         return None
     return new
 

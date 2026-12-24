@@ -61,6 +61,8 @@ armed, not kept beside it. The migration and its order are carried by
   implementation starts, run the DR-0010/DR-0047/DR-0054 review, or cut scope first; no
   overrun is carried into the implementation.
 - New header release: the Change lands after the `v0.3.0-beta.1` release window.
+- Re-measure: the ruff/ty readings were taken at dev `03961ef13`; the current head is
+  `86f6eeae4`. Re-measure before implementation.
 
 ## scc thresholds by category
 

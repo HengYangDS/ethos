@@ -2,23 +2,30 @@
 
 ## Why
 
-The owner asked on 2026-12-25 (G-20) to bring other quality tools into the unified quality
-gates. The survey and audit (notes `quality-tool-inventory-20261225.md`,
-`quality-gate-audit-20261225.md`) found security and supply checks in only a few repositories:
-gitleaks in 3 repositories, deptry in 4, pip-audit in 2, no CodeQL or Semgrep, and a
-vulnerability policy that reports discoverable items with no official fix without blocking.
+G-20 (2026-12-25) and C-45 ask for security and supply checks unified across the fleet;
+C-46 asks that common parts sink into ETHOS. The survey and audit
+(`quality-tool-inventory-20261225.md`, `quality-gate-audit-20261225.md`) found security
+and supply checks in only a few repositories: gitleaks in 3, deptry in 4, pip-audit in 2,
+no CodeQL or Semgrep in any of the 19 governed repositories or ETHOS, and a vulnerability
+policy that reports discoverable items with no official fix without blocking. memory-ops
+has no `.config/checks` at all.
 
 ## What Changes
 
-Proposal only; not implemented:
+Priority (5) of the follow-up list in `quality-dead-code-and-size`; draft only.
 
+- C-46: security and supply become ETHOS gate adapters (secret scan, dependency audit,
+  vulnerability audit, supply scan); repositories declare only policy in
+  `.config/checks/<tool>/`.
 - C3 security scanning: GitHub-hosted repositories enable CodeQL default setup (zero
-  maintenance); repositories with GitLab or local-only remotes add Semgrep CE with a baseline
-  that reports only new findings; gitleaks extended to every repository.
+  maintenance); repositories with GitLab or local-only remotes add Semgrep CE with a
+  baseline that reports new findings only; gitleaks extends to every repository.
 - C4 dependency and supply: dependency audit (deptry for Python, pip-audit or uv audit)
-  across every repository with the language; fixable vulnerabilities block, unfixable ones
-  carry a dated review; review the four deptry ignores and lychee's accepted 503.
-- Semgrep baseline and gitleaks report before refusing.
+  across every repository that has the language; fixable vulnerabilities block, unfixable
+  ones carry a dated review; review the four deptry ignores and lychee's accepted 503.
+- Fleet coverage: all 18 governed repositories plus ETHOS; memory-ops builds
+  `.config/checks` from zero as part of the migration (`quality-fleet-baseline`).
+- Report before refuse: Semgrep baseline and gitleaks start as report, then refuse.
 
 ## Capabilities
 
@@ -28,9 +35,10 @@ None.
 
 ### Modified Capabilities
 
-`repository-paradigm` (security and supply baseline). `skip_specs: true`.
+`repository-paradigm` and `quality` (security and supply baseline). `skip_specs: true`.
 
 ## Impact
 
-Per-repository `.config/checks` and CI workflows; ETHOS's packaged gate declarations if the
-baseline is enforced by a gate; fleet rollout by each repository's session.
+Per-repository `.config/checks` and CI workflows; ETHOS packaged gate adapters. Precondition:
+budget review before implementation; lands after `v0.3.0-beta.1`; fleet rollout by each
+repository's session.

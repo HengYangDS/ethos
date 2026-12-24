@@ -1731,10 +1731,10 @@ SHALL write nothing and record nothing.
 
 ### Requirement: Group commands are catalog operations
 
-Every `lane`, `hook`, `attestation` and `host` leaf SHALL be a catalog entry selected by its
-command path and flags, with a kernel half in `ethos.contracts.operations` and an application half
-in `ethos.application`; the surfaces SHALL hold no leaf body. `ethos mcp` SHALL remain a transport
-launcher outside the catalog.
+Every `lane`, `hook`, `attestation`, `host` and `forge` leaf SHALL be a catalog entry selected by
+its command path and flags, with a kernel half in `ethos.contracts.operations` and an application
+half in `ethos.application`; the surfaces SHALL hold no leaf body. `ethos mcp` SHALL remain a
+transport launcher outside the catalog.
 
 #### Scenario: A group request names a field its operation does not take
 
@@ -2197,3 +2197,56 @@ SHALL name the replaced head and the restored head.
 
 - **WHEN** an apply has restored the accepted ref and the command runs again
 - **THEN** it refuses with `accepted_head_already_attested` and moves no ref or worktree
+
+### Requirement: A result names the registered repair of each gap
+
+For each distinct code among a result's required gaps whose registry row states a repair, ETHOS
+SHALL add one note with that code and that repair to the result's `diagnostics`, and the human
+output SHALL print it. A repair equal to the result's next action SHALL NOT be repeated. The notes
+SHALL change no verdict, gap, next action or exit status.
+
+#### Scenario: A refused command lists a code with a repair
+
+- **WHEN** a command's result lists `openspec_active_change_ambiguous` with the names of two Changes
+- **THEN** its JSON `diagnostics` hold one note of kind `repair` with that code and its registered
+  text
+- **AND** the human output prints the text on a `repair:` line before the next action
+
+#### Scenario: One code is listed for many subjects
+
+- **WHEN** a result lists the same code for several files
+- **THEN** it holds one repair note for that code
+
+#### Scenario: No listed code has a repair
+
+- **WHEN** no required gap of a result has a registered repair
+- **THEN** the result is the one that the command returned
+
+### Requirement: A proof refused before its gates names the gates it did not run
+
+When an executing proof with selected gates is refused before its first gate, its `data` SHALL hold
+`executed` as false and SHALL list each selected gate under `not_run`. The human output of a result
+whose `data` lists gates that did not run SHALL print them on one `not run:` line.
+
+#### Scenario: The repository holds another gap
+
+- **WHEN** `ethos prove --gate native-static --execute` meets a repository whose selected Change is
+  incomplete
+- **THEN** the result is refused for that gap and `data.not_run` holds `native-static`
+- **AND** the human output prints `not run: native-static`
+
+#### Scenario: The plan leaves an axis unproven
+
+- **WHEN** the selected gates leave an axis of the code correctness map unproven
+- **THEN** the refusal lists each selected gate under `data.not_run`
+
+#### Scenario: A host proof is refused before its gates
+
+- **WHEN** `ethos prove --host --execute --gate native-static` is refused for an axis that the
+  selection leaves unproven
+- **THEN** its `data.not_run` holds `native-static`
+
+#### Scenario: The gates ran
+
+- **WHEN** a focused proof runs its selected gates and one of them fails
+- **THEN** its `data` lists no gate under `not_run`

@@ -23,6 +23,7 @@ from ethos.adapters.gates.input_key import gate_inputs
 from ethos.adapters.gates.proof_slot import STALE
 from ethos.adapters.gates.proof_slot import admitted_full_proof
 from ethos.adapters.gates.proof_slot import host_load
+from ethos.adapters.gates.proof_slot import landing_guard
 from ethos.adapters.gates.runner import DryRunRunner
 from ethos.adapters.gates.runner import LocalGateRunner
 from ethos.adapters.gates.runner import readiness_tier
@@ -42,6 +43,7 @@ from ethos.application.proof.host import host_probe_boundary
 from ethos.application.proof.host import readiness_observation
 from ethos.application.proof.report import compact_proof_context
 from ethos.application.proof.report import gap_remedy
+from ethos.application.proof.report import name_unrun_gates
 from ethos.application.proof.report import plan_next_action
 from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
@@ -148,6 +150,7 @@ def run_plan_checks(
     def graph(
         nodes: tuple[PlanNode, ...],
         settled: Mapping[str, ActionRunResult] | None = None,
+        on_wait: Callable[[], None] = lambda: None,
     ) -> tuple[ActionRunResult, ...]:
         return run_gate_graph(
             runner,
@@ -162,6 +165,7 @@ def run_plan_checks(
             on_result=(lambda result: report_gate_progress(plan, result.action_id, result))
             if execute
             else None,
+            on_wait=on_wait,
             settled=settled,
             epoch=epoch,
         )
@@ -175,7 +179,12 @@ def run_plan_checks(
         # Admission protects the gates that follow readiness; a plan without any never waits.
         remaining = any(node.id not in tier for node in plan.nodes)
         with admission() if ready and remaining else nullcontext():
-            results = graph(plan.nodes, {result.action_id: result for result in readiness})
+            results = graph(
+                plan.nodes,
+                {result.action_id: result for result in readiness},
+                # The long gates follow; a lane that can no longer land stops there.
+                landing_guard(repo, head=plan_head),
+            )
     checks: list[dict[str, object]] = []
     for run_result in results:
         gate = registry[run_result.action_id]
@@ -374,7 +383,7 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
         audit_gaps = tuple(string_sequence(audit.get("required_gaps"))) or (
             "repository_audit_not_passed",
         )
-        return EthosResult(
+        refused = EthosResult(
             command="prove",
             verdict=(
                 resolution.verdict if unresolved else audit_verdict if audit_failed else "block"
@@ -396,10 +405,11 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
             ),
             user_decision_required=resolution.user_decision_required if unresolved else False,
         )
+        return name_unrun_gates(refused, options)
     changed_paths = resolution.scope.paths
     admitted = _admitted_plan(repo, resolution, options)
     if isinstance(admitted, EthosResult):
-        return admitted
+        return name_unrun_gates(admitted, options)
     plan, start = admitted
     # A full proof runs its readiness gates first, then waits for its repository's slot and host
     # capacity before its test and package gates.
@@ -433,6 +443,9 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
         checks=checks,
         kept=options.execute,
     )
+    # A repository that moves to ETHOS may keep the scope and host flags its commands pass. They
+    # only describe the run: an unknown scope blocks, and neither a narrower scope nor a host run
+    # is repository proof.
     scope_binding, host_probe = (
         proof_scope_binding(options.scope),
         host_probe_boundary(host=options.host, probe=options.probe),

@@ -34,6 +34,11 @@ ETHOS command plane.
     - [`record`](#ethos-attestation-record)
     - [`query`](#ethos-attestation-query)
     - [`release`](#ethos-attestation-release)
+- [`forge`](#ethos-forge)
+    - [`target`](#ethos-forge-target)
+    - [`job`](#ethos-forge-job)
+        - [`show`](#ethos-forge-job-show)
+        - [`retry`](#ethos-forge-job-retry)
 - [`host`](#ethos-host)
     - [`run`](#ethos-host-run)
     - [`status`](#ethos-host-status)
@@ -369,6 +374,82 @@ Each operation runs when exactly its flags are given:
 * `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
 * `--json`: *[default: False]*
 
+### ethos forge
+
+Coordinates and jobs of the declared peers.
+
+#### ethos forge target
+
+```console
+ethos forge target --peer STR [OPTIONS]
+```
+
+Read a declared peer's provider, web URL, repository path and API coordinates.
+
+Each operation runs when exactly its flags are given:
+
+- `forge.target`: Resolve the peer's coordinates from the declaration and the local remote.
+
+**Parameters**:
+
+* `--peer STR`: The declared peer. **[required]**
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
+#### ethos forge job
+
+Read or retry one job of a declared GitLab peer.
+
+**Commands**:
+
+* [`retry`](#ethos-forge-job-retry): Judge or post the one retry of a failed or canceled GitLab job.
+* [`show`](#ethos-forge-job-show): Read one job of a declared GitLab peer by its id.
+
+##### ethos forge job show
+
+```console
+ethos forge job show --peer STR --job INT [OPTIONS]
+```
+
+Read one job of a declared GitLab peer by its id.
+
+Each operation runs when exactly its flags are given:
+
+- `forge.job.show`: Read the job's status word, commit and pipeline.
+
+**Parameters**:
+
+* `--peer STR`: The declared peer. **[required]**
+* `--job INT`: The job's id on the peer. **[required]**
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
+##### ethos forge job retry
+
+```console
+ethos forge job retry --peer STR --job INT --expect-head STR [OPTIONS]
+```
+
+Judge or post the one retry of a failed or canceled GitLab job.
+
+Each operation runs when exactly its flags are given:
+
+- `forge.job.retry.probe`: Report whether the job may be retried, and write nothing.
+- `forge.job.retry.apply` (`--apply`): Record the request, post the retry once and record its outcome.
+
+**Parameters**:
+
+* `--peer STR`: The declared peer. **[required]**
+* `--job INT`: The job's id on the peer. **[required]**
+* `--expect-head STR`: The commit that the job has to belong to. **[required]**
+* `--apply`: Post the retry instead of judging it. *[default: False]*
+* `--authorize`: Authorize the retry. *[default: False]*
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
 ### ethos host
 
 Admit heavy local work through the host's one queue.
@@ -541,13 +622,13 @@ Converge the repository-family hook runtime through Git-common activation.
 Each operation runs when exactly its flags are given:
 
 - `hook.install`: Install and activate the hook runtime.
-- `hook.install.reset-state` (`--reset-state`): Reset the local state whose schema cannot migrate, then install the hook runtime.
+- `hook.install.reset-state` (`--reset-state`): Reset the local state of another shape, then install the hook runtime.
 
 **Parameters**:
 
 * `--runtime STR`: An installed ETHOS runtime to activate.
 * `--reason STR`: Why a lane selects a release other than the accepted pin. *[default: ""]*
-* `--reset-state`: Reset local state whose schema cannot migrate; needs authorizing. *[default: False]*
+* `--reset-state`: Reset local state of another shape; needs authorizing. *[default: False]*
 * `--authorize`: Authorize the selected operation. *[default: False]*
 * `--root PATH`:
 * `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
@@ -559,19 +640,17 @@ Each operation runs when exactly its flags are given:
 ethos hook retire-supply [OPTIONS]
 ```
 
-Preview host installations pinned before consumers were recorded; retire a plan.
+Preview the consumer records whose repository path is absent; release a plan.
 
 Each operation runs when exactly its flags are given:
 
-- `hook.retire-supply.preview`: Plan the retirement of the installations that nothing scanned still needs.
-- `hook.retire-supply.apply` (`--apply`): Retire exactly the planned installations, recording each consumer that names one.
+- `hook.retire-supply.preview`: Plan the release of the consumer records whose repository path is absent.
+- `hook.retire-supply.apply` (`--apply`): Release exactly the planned records, recording each scanned consumer that names one.
 
 **Parameters**:
 
 * `--scan STR...`: A root of repositories that may name an installation. *[default: ()]*
 * `--expect-plan STR`: The digest of the previewed plan to apply. *[default: ""]*
-* `--grace-days INT`: The days an installation stays after it last changed. *[default: 7]*
-* `--release-absent`: Plan the consumer records whose repository path is absent. *[default: False]*
 * `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
 * `--authorize`: Authorize the selected operation. *[default: False]*
 * `--root PATH`:

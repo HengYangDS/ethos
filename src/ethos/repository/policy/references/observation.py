@@ -9,6 +9,7 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from dataclasses import field
+from functools import partial
 from itertools import chain
 from typing import TYPE_CHECKING
 from typing import Literal
@@ -34,6 +35,7 @@ from ethos.repository.policy.surfaces import product_surface_files
 
 if TYPE_CHECKING:
     from ast import AST
+    from collections.abc import Callable
     from collections.abc import Iterable
     from collections.abc import Mapping
     from pathlib import Path
@@ -118,11 +120,16 @@ def product_references_from_files(
     files: dict[str, str],
     *,
     context_files: dict[str, str] | None = None,
+    held_pages: Mapping[str, tuple[str, str]] | None = None,
     declared_commands: Iterable[str] = (),
     include_declarations: bool = True,
     retained_steps: frozenset[tuple[str, str, str]] = frozenset(),
 ) -> ProductReferences:
-    """Observe native references and keep malformed consumed carriers explicit."""
+    """Observe native references and keep malformed consumed carriers explicit.
+
+    A page named in `held_pages`, with its earlier path and text, answers only the references that
+    are new to it or that a line which it gained names.
+    """
     command_sources = dict(context_files or {})
     command_sources.update(files)
     parsed_files = {
@@ -142,22 +149,52 @@ def product_references_from_files(
             for symbol in symbols
             if (path := symbol.rpartition(":")[0]) in files and not path.startswith("tests/")
         )
-    unknown_paths: list[str] = []
-    for path, text in files.items():
-        parsed = _file_references(
-            path,
-            text,
-            command_vocabulary,
-            npm_scripts,
-            observed,
-            include_declarations=include_declarations,
-            parsed_files=parsed_files,
-            retained_steps=retained_steps,
+    read = partial(
+        _file_references,
+        known_commands=command_vocabulary,
+        npm_scripts=npm_scripts,
+        include_declarations=include_declarations,
+        retained_steps=retained_steps,
+    )
+    pages = held_pages or {}
+    unknown_paths = [
+        path
+        for path, text in files.items()
+        if not (
+            _page_adds(read, path, text, earlier=pages[path], observed=observed)
+            if path in pages
+            else read(path, text, observed=observed, parsed_files=parsed_files)
         )
-        if not parsed:
-            unknown_paths.append(path)
+    ]
     observed["import"].difference_update(sys.stdlib_module_names)
     return ProductReferences(observed, tuple(sorted(unknown_paths)))
+
+
+def _page_adds(
+    read: Callable[..., bool],
+    path: str,
+    text: str,
+    *,
+    earlier: tuple[str, str],
+    observed: dict[str, set[str]],
+) -> bool:
+    """Observe the references that are new to a page or that a line which it gained names.
+
+    The earlier text is read under its own path, whose place decides what counts as a command. A
+    reference counts as named once every word of it stands in the gained lines.
+    """
+    before, after = ({kind: set() for kind in REFERENCE_KINDS} for _text in range(2))
+    read(*earlier, observed=before)
+    parsed = read(path, text, observed=after)
+    gained = _words("\n".join(set(text.splitlines()) - set(earlier[1].splitlines())))
+    for kind, identities in after.items():
+        untouched = {name for name in before[kind] if not _words(name) <= gained}
+        observed[kind].update(identities - untouched)
+    return parsed
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text))
 
 
 def reference_consumer_sources_from_files(

@@ -8,7 +8,9 @@ date: 2026-12-17
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0036
-  updated_by: DR-0050
+  updated_by:
+    - DR-0050
+    - DR-0054
 ---
 
 # DR-0047: The Product Ceiling Moves to 95,000 Because Removal Cannot Make the Room
@@ -101,4 +103,5 @@ the fresh read-only pass over that diff for merge candidates. The
 design of the `product-budget-step-95` Change states each figure. Revisit when the product reaches
 93,000, when 0.2.0 is tagged, or when the 0.3.0 reduction lands, whichever comes first. That review
 starts from the readings above. (Added to by
-[DR-0050](dr-0050-budget-recheck-read-by-the-report.md).)
+[DR-0050](dr-0050-budget-recheck-read-by-the-report.md). Reviewed at 0.2.0 by
+[DR-0054](dr-0054-budget-review-0-2-0.md): the ceilings stay and the reviewed version is 0.2.0.)

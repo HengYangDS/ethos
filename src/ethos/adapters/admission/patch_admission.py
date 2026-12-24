@@ -40,6 +40,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+_PAGE = next(carrier for carrier in REFERENCE_CARRIERS if carrier.name == "markdown")
+
+
 def patch_admission(
     *,
     root: Path,
@@ -79,7 +82,7 @@ def patch_admission(
     gaps: list[str] = []
     if not reason:
         try:
-            baseline_files = _baseline_reference_files(root, baseline_head)
+            baseline_files = _baseline_reference_files(root, baseline_head, changes)
             baseline_references = native_owned_references_from_files(
                 baseline_files, distribution_modules=installed_distribution_modules(root)
             )
@@ -233,11 +236,14 @@ def projection_preimages(root: Path, head: str) -> dict[str, str]:
     }
 
 
-def _baseline_reference_files(root: Path, head: str) -> dict[str, str]:
-    """Read declared carrier inputs in one object batch, preserving exact newlines."""
+def _baseline_reference_files(
+    root: Path, head: str, changes: list[dict[str, object]]
+) -> dict[str, str]:
+    """Read declared carriers and the changed pages in one object batch, with exact newlines."""
+    pages = frozenset(filter(_PAGE.matches, (str(change["old_path"]) for change in changes)))
     return {
         path: text
-        for path, text in _object_files(root, head).items()
+        for path, text in _object_files(root, head, pages).items()
         if any(carrier.matches(path) for carrier in REFERENCE_CARRIERS)
     }
 
@@ -447,6 +453,7 @@ def _patch_references(
             product_references_from_files(
                 files,
                 context_files=context,
+                held_pages=_held_pages(changes, effects, context_files),
                 declared_commands=declared_commands,
                 include_declarations=False,
                 retained_steps=retained_ci_steps(context_files),
@@ -463,6 +470,25 @@ def _patch_references(
         root_repair = supporting_file_relocation(root, postimages, postimage_root=workspace)
         relocation = active_change_relocation(root, workspace, effects, baseline=baseline)
         return observation, gaps, unknown, effects, outputs, profile, root_repair, relocation
+
+
+def _held_pages(
+    changes: list[dict[str, object]], effects: dict[str, str], baseline_files: dict[str, str]
+) -> dict[str, tuple[str, str]]:
+    """Return the baseline path and text of each changed page, by the page's path after the patch.
+
+    A page shows a command and runs none, so a line that the patch leaves alone is not the patch's;
+    a page that the patch turns into a script is no page any more, and a copy is a page of its own.
+    A pipeline, a script or a module runs what it names: a patch of one answers for all of it.
+    """
+    pairs = ((str(change["path"]), str(change["old_path"])) for change in changes)
+    return {
+        path: (old, baseline_files[old])
+        for path, old in pairs
+        if old in baseline_files
+        and (old == path or effects.get(old) == "delete")
+        and all(map(_PAGE.matches, (path, old)))
+    }
 
 
 def _source_effect_gaps(

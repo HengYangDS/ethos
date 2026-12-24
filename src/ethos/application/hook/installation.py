@@ -1,8 +1,8 @@
-"""Install the hook runtime, and retire the host installations that nothing still needs.
+"""Install the hook runtime, and release the host store's records of absent repositories.
 
 `hook install` converges one Git-common activation and never names its own request as next;
-`hook retire-supply` plans, and on an authorized apply retires, the host installations that were
-pinned before their consumers were recorded.
+`hook retire-supply` plans, and on an authorized apply releases, the consumer records whose
+repository path is absent.
 """
 
 import shlex
@@ -18,9 +18,7 @@ from ethos.adapters.repo.hook.activation import install_hook_launchers
 from ethos.adapters.repo.hook.rollback import RollbackRefusalError
 from ethos.adapters.repo.runtime.host_store import host_store_root
 from ethos.adapters.repo.runtime.materialization.host_retention import absent_consumers
-from ethos.adapters.repo.runtime.materialization.host_retention import legacy_supply
 from ethos.adapters.repo.runtime.materialization.host_retention import repository_common_dirs
-from ethos.adapters.repo.runtime.retirement import operational_reference_paths
 from ethos.adapters.store.retention.budget import budget_row
 from ethos.adapters.store.retention.budget import tree_bytes
 from ethos.adapters.store.state.schema import state_schema_report
@@ -30,8 +28,6 @@ from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import outcome_of
 from ethos.repository.paradigm.parameters import parameter
 from ethos.result import EthosResult
-
-_DAY_SECONDS = 24 * 3600
 
 
 def _uninstalled(next_action: str = "") -> dict[str, Any]:
@@ -95,8 +91,6 @@ def install_hook_runtime(root: Path, request: InstallRequest) -> EthosResult:
     unproven = cleanup.get("unproven_removals", []) if isinstance(cleanup, dict) else []
     unproven_count = len(unproven) if isinstance(unproven, list) else 0
     cleanup_state = str(cleanup.get("state") or "") if isinstance(cleanup, dict) else ""
-    legacy = runtime.get("legacy_runtime_locator")
-    legacy_state = str(legacy.get("state") or "") if isinstance(legacy, dict) else ""
     state_transition = runtime.get("state_transition")
     activated = runtime.get("current") is True
     return EthosResult(
@@ -121,7 +115,6 @@ def install_hook_runtime(root: Path, request: InstallRequest) -> EthosResult:
             "generated_paths_removed": removed_count,
             "generation_removals_unproven": unproven_count,
             "generation_cleanup": cleanup_state,
-            "legacy_runtime_locator": legacy_state,
             "state_transition": (
                 str(state_transition.get("state") or "")
                 if isinstance(state_transition, dict)
@@ -134,7 +127,7 @@ def install_hook_runtime(root: Path, request: InstallRequest) -> EthosResult:
             str(runtime.get("next_action") or _install_recovery(root, gaps[0], request))
             if gaps
             else _status(root)
-            if cleanup_state == "deferred" or legacy_state == "retained"
+            if cleanup_state == "deferred"
             else _pin_action(runtime)
         ),
         data=runtime,
@@ -188,7 +181,7 @@ def _host_budget(store: Path | None, request: RetireSupplyRequest) -> dict[str, 
 
 
 def retire_host_supply(root: Path, request: RetireSupplyRequest) -> EthosResult:
-    """Preview host installations pinned before consumers were recorded; retire an approved plan."""
+    """Preview the consumer records of absent repositories; release an approved plan."""
     roots = tuple(Path(path).resolve() for path in request.scan)
     store = host_store_root()
     consumers = repository_common_dirs(roots) if roots and all(map(Path.is_dir, roots)) else ()
@@ -204,33 +197,40 @@ def retire_host_supply(root: Path, request: RetireSupplyRequest) -> EthosResult:
     report: dict[str, object] = {"scanned_repositories": [path.as_posix() for path in consumers]}
     if not gaps and store is not None:
         try:
-            report |= _supply_plan(store / "installations", root, request, consumers)
+            report |= absent_consumers(
+                store / "installations",
+                consumers=consumers,
+                apply=request.apply,
+                expected_plan=request.expect_plan or None,
+            )
         except (OSError, ValueError, Timeout) as error:
             gaps.append(str(error).strip() or error.__class__.__name__)
     gaps.extend(_failure(report))
-    planned, done, held, selection = _supply_words(request)
     counts = {
         key: len(value) if isinstance(value := report.get(key), list) else 0
-        for key in (planned, "kept", done)
+        for key in ("absent", "kept", "released")
     }
-    decision = not request.apply and not gaps and counts[planned] > 0
+    decision = not request.apply and not gaps and counts["absent"] > 0
     scans = [part for path in roots for part in ("--scan", path.as_posix())]
     approve = (
         *scans,
-        *selection,
         *("--expect-plan", str(report.get("plan_digest"))),
         *("--apply", "--authorize", "--root", root.as_posix(), "--json"),
     )
     return EthosResult(
         command="hook retire-supply",
         verdict="block" if gaps else "pass",
-        state="blocked" if gaps else done if request.apply else "planned",
-        summary={**counts, held: report.get(held, 0), **_host_budget(store, request)},
+        state="blocked" if gaps else "released" if request.apply else "planned",
+        summary={
+            **counts,
+            "held_bytes": report.get("held_bytes", 0),
+            **_host_budget(store, request),
+        },
         required_gaps=tuple(gaps),
         user_decision_required=decision,
         next_action=shlex.join(("ethos", "hook", "retire-supply", *approve))
         if decision
-        else _cleanup_step(root, request, released=counts[done]),
+        else _cleanup_step(root, request, released=counts["released"]),
         data=report,
     )
 
@@ -248,30 +248,6 @@ def _cleanup_step(root: Path, request: RetireSupplyRequest, *, released: int) ->
     held. A release refused before it began reports none released; one that failed in the middle
     names what it released, and the cleanup follows those.
     """
-    if not (request.release_absent and request.apply and released):
+    if not (request.apply and released):
         return ""
     return shlex.join(("ethos", "hook", "install", "--root", root.as_posix(), "--json"))
-
-
-def _supply_plan(
-    store: Path, root: Path, request: RetireSupplyRequest, consumers: tuple[Path, ...]
-) -> dict[str, object]:
-    """Plan, and on apply carry out, the retirement that the request selects."""
-    plan = request.expect_plan or None
-    if request.release_absent:
-        return absent_consumers(store, consumers=consumers, apply=request.apply, expected_plan=plan)
-    return legacy_supply(
-        store,
-        consumers=consumers,
-        in_use=lambda: operational_reference_paths(root),
-        grace_seconds=request.grace_days * _DAY_SECONDS,
-        apply=request.apply,
-        expected_plan=plan,
-    )
-
-
-def _supply_words(request: RetireSupplyRequest) -> tuple[str, str, str, tuple[str, ...]]:
-    """Name what a request plans, what its apply does, the bytes it sums and its own flags."""
-    if request.release_absent:
-        return "absent", "released", "held_bytes", ("--release-absent",)
-    return "retirable", "retired", "retirable_bytes", ("--grace-days", str(request.grace_days))

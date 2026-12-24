@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -49,6 +50,7 @@ class ReachedGatesError(Exception):
 
 
 _WHILE_QUEUED = "proof_settled_while_queued"
+_MISMATCH = {"severity": "note", "code": "gate_input_mismatch", "message": "an earlier one differs"}
 _NOTE: dict[str, object] = {
     "severity": "note",
     "code": "fixture_start_note",
@@ -165,6 +167,19 @@ def test_a_new_lease_holder_is_not_answered_by_the_earlier_holders_proof(
         _prove(lane)
 
 
+def _retire_superseded(root: Path, authority: dict[str, object]) -> None:
+    """Compile the superseded retirement of an obsolete lane under `authority`."""
+    linked_effect.linked_retirement_plan(
+        root,
+        {"branch": "work/obsolete", "head": "a" * 40},
+        accepted=("dev", git(root, "rev-parse", "HEAD")),
+        authority=authority,
+        mode="superseded",
+        actor="agent:test:case:retirement",
+        worktree_clean=True,
+    )
+
+
 def test_superseded_retirement_accepts_the_proof_that_answers_a_run(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -178,17 +193,32 @@ def test_superseded_retirement_accepts_the_proof_that_answers_a_run(
         lambda _root, commitment, *_a, **_k: compiled.append(commitment),
     )
 
-    linked_effect.linked_retirement_plan(
-        repo,
-        {"branch": "work/obsolete", "head": "a" * 40},
-        accepted=("dev", head),
-        authority={"branch": "dev", "head": head},
-        mode="superseded",
-        actor="agent:test:case:retirement",
-        worktree_clean=True,
-    )
+    _retire_superseded(repo, {"branch": "dev", "head": head})
 
     assert [getattr(commitment, "id", "") for commitment in compiled] == ["change:fixture-change"]
+
+
+def test_superseded_retirement_names_why_the_accepted_heads_proofs_are_refused(repo: Path) -> None:
+    """A HEAD whose proofs contradict cannot be proven again, so that is not what is asked for."""
+    for verifier in ("agent:test:case:first", "agent:test:case:second"):
+        persist_proof_attestation(repo, _proof(repo, verifier))
+
+    with pytest.raises(ValueError, match=r"^contradiction$"):
+        _retire_superseded(repo, {"branch": "dev", "head": git(repo, "rev-parse", "HEAD")})
+
+
+def test_superseded_retirement_names_why_a_lanes_proof_is_refused(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under a successor lane, the earlier Lease holder's proof is named as stale, not missing."""
+    holder = "agent:test:case:current-holder"
+    lane = leased_worktree(repo, tmp_path / "lane", holder_ref=holder)
+    monkeypatch.setenv("ETHOS_ACTOR", holder)
+    persist_proof_attestation(lane, _proof(lane, "agent:test:case:earlier", lane="work/feature"))
+    head = git(lane, "rev-parse", "HEAD")
+
+    with pytest.raises(ValueError, match=r"^proof_lease_generation_stale$"):
+        _retire_superseded(repo, {"branch": "work/feature", "head": head, "path": str(lane)})
 
 
 def test_a_contradicted_head_names_its_way_out(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -271,13 +301,19 @@ def test_a_proof_recorded_meanwhile_ends_the_run_without_a_second(
     monkeypatch.setattr(proof_operation, "full_proof_start", _start_with_a_note)
     monkeypatch.setattr(proof_operation, "admitted_full_proof", slot)
     monkeypatch.setattr(proof_operation, "run_plan_checks", gates)
+    compared = SimpleNamespace(data={"gate_inputs": {"record": "r.json"}}, notes=(_MISMATCH,))
+    monkeypatch.setattr(proof_operation, "gate_inputs", lambda *_a, **_k: compared)
 
     result = _prove(repo)
 
     assert (result.verdict, result.data["reused_attestation"]) == ("pass", earlier.id)
     ran = moment == "running"
     codes = [note["code"] for note in result.diagnostics]
-    assert codes == (["fixture_start_note"] if ran else ["fixture_start_note", _WHILE_QUEUED])
+    assert codes == (
+        ["gate_input_mismatch", "fixture_start_note"]
+        if ran
+        else ["fixture_start_note", _WHILE_QUEUED]
+    )
     assert result.data["executed"] is ran
     assert ("gate_inputs" in result.data) is ran
     assert result.summary["gate_count"] == len(result.data["checks"])

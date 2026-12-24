@@ -108,7 +108,7 @@ class State:
                 data = json.loads(path.read_text()) | {"expires_at": "2000-01-01T00:00:00+00:00"}
                 path.write_text(json.dumps(data))
         elif code == "E":
-            first = proof.proof_attestation(self.repo, self.v["c1"])
+            first = proof_fixture.proof_attestation(self.repo, self.v["c1"])
             assert first is not None
             proof.persist_proof_attestation(
                 self.repo,
@@ -152,7 +152,7 @@ class State:
 
     def distinct_proof(self, *, matching_verifier: bool = False) -> None:
         head = self.v["c1"]
-        first = proof.proof_attestation(self.repo, head)
+        first = proof_fixture.proof_attestation(self.repo, head)
         assert first is not None
         base = proof_fixture.current_proof_plan(self.repo, expected_head=head)
         values = dict(base.facts["values"])

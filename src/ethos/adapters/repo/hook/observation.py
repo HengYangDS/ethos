@@ -23,7 +23,6 @@ from ethos.adapters.repo.runtime.filesystem import runtime_python
 from ethos.adapters.repo.runtime.interpreter import PYTHON_FLAGS
 from ethos.adapters.repo.runtime.selection import current_runtime
 from ethos.adapters.repo.runtime.selection import inspection_runtime
-from ethos.adapters.repo.runtime.selection import legacy_runtime_migration_source
 from ethos.adapters.repo.runtime.selection import named_runtime
 from ethos.adapters.repo.runtime.selection import rollback_gap
 from ethos.adapters.repo.runtime.selection import runtime_command
@@ -64,7 +63,6 @@ class HookRuntimeBinding(TypedDict):
     scripts: list[str]
     required_gaps: list[str]
     generation_cleanup: NotRequired[GenerationCleanup]
-    legacy_runtime_locator: NotRequired[dict[str, object]]
     linked_worktrees: NotRequired[list[dict[str, str]]]
     state_transition: NotRequired[dict[str, object]]
     rollback_supply: NotRequired[dict[str, str]]
@@ -162,7 +160,6 @@ def hook_runtime_binding(
             matches = False
         selected, selection_gap = (selected_runtime, "") if matches else (None, "runtime_manifest")
     contract, contract_gap, observation = _hook_contract(selected)
-    legacy_source = legacy_runtime_migration_source(common) if selected is None else None
     target_applicable = expected_build_identity is not None
     gaps: list[str] = []
     if not valid_generation:
@@ -176,7 +173,6 @@ def hook_runtime_binding(
     source_stale = _source_gap(
         expected_source_identity,
         selected=selected,
-        legacy_source=legacy_source,
         gaps=gaps,
     )
     if (
@@ -407,22 +403,16 @@ def _source_gap(
     expected: tuple[str, str] | None,
     *,
     selected: SelectedRuntime | None,
-    legacy_source: tuple[str, str] | None,
     gaps: list[str],
 ) -> bool:
     observed = (
-        (selected.build.source_commit, selected.build.source_tree)
-        if selected is not None
-        else legacy_source
+        (selected.build.source_commit, selected.build.source_tree) if selected is not None else None
     )
     stale = expected is not None and observed is not None and observed != expected
     if expected is None:
         gaps.append("write_admission_not_armed:runtime_expected_source_unavailable")
     elif stale:
         gaps.append("write_admission_not_armed:runtime_build_stale")
-        migration_gap = "write_admission_not_armed:runtime_schema_migration_required"
-        if migration_gap in gaps:
-            gaps.remove(migration_gap)
     return stale
 
 

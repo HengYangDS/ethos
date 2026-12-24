@@ -24,6 +24,23 @@ historical bindings are governed by the [distribution specification](openspec/sp
   run continues. A moved tag publishes on its original's qualification. A peer that holds anything
   else refuses with `rebuild_peer_not_empty`, and no push replaces an original of a rebuild. Records
   from before a rebuild stay readable after Git collected the originals.
+- The paradigm report names, as `decision-record-form`, a number without a record file whose index
+  row says that its record returns with the engine that reads its status. Every release since
+  0.2.0-beta.16 is such an engine, but none reported the row. No verdict changes.
+- The seven decision records that were removed on 2026-08-15 are back in `docs/decisions/`: DR-0001
+  to DR-0005, DR-0007 and DR-0008. Each is marked as no longer in force; no ruling changes.
+- The result of every command, in the CLI and from the MCP server, names the registered repair of
+  each gap code that it lists: a note of kind `repair` in `diagnostics` of the JSON result and a
+  `repair:` line in the human output. No verdict, gap, next action or exit status changes. Three
+  codes gain a repair: `openspec_active_change_ambiguous`, `prewrite_index_prestate_unavailable`
+  and `product_reference_not_admitted_at_baseline`.
+- `ethos forge target`, `ethos forge job show` and `ethos forge job retry` answer for one declared
+  peer: its web and API coordinates, one GitLab job by its id, and the one retry of a failed or
+  canceled job of an expected commit. The group is hidden from `ethos --help`.
+- A proof that is refused before its first gate names the gates it was asked for under
+  `data.not_run`, and the human output prints every result's gates that did not run on a `not run:`
+  line. Nine codes gain a repair, among them `openspec_material_path_uncovered`,
+  `prewrite_patch_invalid` and `editor_root_missing`.
 
 ### Changed
 
@@ -37,22 +54,62 @@ historical bindings are governed by the [distribution specification](openspec/sp
   each quoted ID of decimal digits alone with a commit or tag that holds it; such a token is mapped
   in messages and prose and stays in any other file. An unclassified result in a tag message refuses
   by the scan's gap alone; `rebuild_tag_message_untransformable` is gone.
+- **Breaking:** `ethos hook retire-supply` plans and releases only the consumer records whose
+  repository path is absent. The options `--release-absent` and `--grace-days` are gone.
+- `ethos publish --observe-hosted` tells a run whose failures can all come from a job that no runner
+  took, as GitHub states in the job's annotation, apart from a failed one: the job, the run and the
+  peer are `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of
+  `block` with `hosted_run_failed:<peer>`.
+- Patch admission no longer refuses a reference that a documentation page showed at the baseline in
+  a line that the patch leaves alone, so a native apply is not refused for old text. A line that it
+  writes, and a pipeline, a script or a module as a whole, still answer for what they name.
 
 ### Removed
 
 - **Breaking:** `ethos lane repair-signature` re-signs an unsigned accepted commit only when
   `--corrections` names it, as `{"<commit>": {"resign": true}}`, with a backup and a reason. The
   option `--replacement` is gone. A recorded repair still continues without its request.
+- **Breaking:** four migrations of local state that every governed repository has passed. An install
+  no longer removes `ethos-runtime-python` or reports `legacy_runtime_locator`; it no longer
+  migrates the first Lease table, which now reads as `incompatible` and needs the authorized reset;
+  a version 2 runtime manifest no longer names its source; and host installations pinned before
+  consumers were recorded are no longer planned for removal. A repository that still holds one of
+  these installs 0.2.0 first.
 
 ### Fixed
 
 - The scan for a private peer's identity finds an item on a line with a letter that grows in lower
   case, such as `İ`. The redaction, the push check and the rebuild share it.
+- The history rebuild's transform removes a declared trailer or closing paragraph with its line
+  break, and with the blank lines above it when a blank line or the message's end follows. Before,
+  every such message ended in blank lines. A kept trailer directly below a removed one keeps its
+  separation, and a kept trailer that cites the paragraph's text stays whole.
+- Rebuild readiness accepts an original that holds the marker of a declared span, host or path, as
+  an earlier redaction writes it. A marker that no entry keys still refuses with
+  `rebuild_original_marker`. Counts, witnesses and the record's version do not change.
+- A full proof of a Work Lane ends with `candidate_base_stale` soon after its candidate moves past
+  the lane's head. It used to ask only before its admission and then ran every gate for a head that
+  could no longer land.
+- A gate declaration with an empty policy, profile, toolchain, execution mode, evidence class, tool
+  adapter, network policy, version source, asset class or dimension is refused, as the published
+  gate schema already refuses it.
+- A generator record without a SHA-256 digest admits no tracked script. A script that could not be
+  read used to match a record whose digest was empty.
+- `ethos lane prewrite` names the missing template heading beside every path that it closes; it
+  named the path alone, and only `ethos status` told the heading.
+- `ethos lane repair-paradigm` states in its summary how many edits it plans, how many gaps
+  they repair and how many are left to judgment, also when the plan itself is moved out of a
+  bounded result.
+
 - An executed proof of a HEAD that already has an admitted proof of the same Commitment and policy
   reports that proof as `proven` instead of recording a second one, which publication read as
   `contradiction`. It asks before its gates, when it holds the proof slot and before it records, and
   only while the worktree and the index equal the commit. A HEAD whose proofs already contradict
   blocks with `contradiction` and names a new commit as the way out.
+- Superseded lane retirement reports every reason for which proof admission refuses the HEAD, and a
+  new commit as the way out of `contradiction`; it answered `proof_not_proven` for all of them.
+- A dependency-audit input that cannot be read is reported as `dependency_audit_input_unreadable`
+  with the operating system error's name; the reason held the file's absolute host path.
 
 ## [0.2.0] - 2026-12-23
 

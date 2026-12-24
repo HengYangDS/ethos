@@ -1,4 +1,4 @@
-"""`ethos hook retire-supply --release-absent` previews and releases absent consumers."""
+"""`ethos hook retire-supply` previews and releases absent consumers."""
 
 import os
 import shlex
@@ -32,7 +32,7 @@ def test_the_preview_names_the_absent_consumer_and_the_release_frees_its_record(
     """The previewed command unlinks the record, keeps the installation and names the cleanup."""
     words, installation, consumer = _case(tmp_path)
 
-    preview = run_ethos(*words, "--release-absent")
+    preview = run_ethos(*words)
 
     (row,) = preview["data"]["absent"]
     assert (row["installation"], row["consumer"]) == (installation.as_posix(), consumer.as_posix())
@@ -42,7 +42,7 @@ def test_the_preview_names_the_absent_consumer_and_the_release_frees_its_record(
     assert preview["summary"]["held_bytes"] >= 2048
     assert installation_consumers(installation) != {}
     approve = shlex.split(preview["next_action"])
-    assert {"--release-absent", "--expect-plan", "--apply", "--authorize"} <= set(approve)
+    assert {"--expect-plan", "--apply", "--authorize"} <= set(approve)
 
     applied = run_ethos(*approve[1:])
 
@@ -65,7 +65,7 @@ def test_a_release_without_its_plan_or_its_authorization_unlinks_nothing(
     plan = ("--expect-plan", "0" * 64) if dropped == "--authorize" else ()
     tokens = tuple(token for token in ("--apply", "--authorize") if token != dropped)
 
-    refused = run_ethos_blocked(*words, "--release-absent", *plan, *tokens)
+    refused = run_ethos_blocked(*words, *plan, *tokens)
 
     assert refused["required_gaps"] == [gap]
     assert list((installation_consumers(installation) or {}).values()) == [consumer]
@@ -77,7 +77,7 @@ def test_a_release_that_fails_in_the_middle_names_what_it_released(
     """The result is the only account of a released record, so a later failure keeps the list."""
     words, installation, _consumer = _case(tmp_path)
     record_consumer(installation, (tmp_path / "also-gone/.git").resolve())
-    approve = shlex.split(run_ethos(*words, "--release-absent")["next_action"])
+    approve = shlex.split(run_ethos(*words)["next_action"])
     unlink = Path.unlink
     _first, denied = sorted(installation_consumers(installation) or {})
 
@@ -96,13 +96,8 @@ def test_a_release_that_fails_in_the_middle_names_what_it_released(
     assert shlex.split(refused["next_action"])[:3] == ["ethos", "hook", "install"]
 
 
-def test_without_the_switch_no_consumer_record_is_planned(tmp_path: Path) -> None:
-    """The plan of installations is the one of the release before, and names no consumer."""
-    words, installation, consumer = _case(tmp_path)
+def test_a_scan_root_that_does_not_exist_plans_nothing(tmp_path: Path) -> None:
+    words, _installation, _consumer = _case(tmp_path)
+    absent = tuple(str(tmp_path / "none") if word.endswith("/projects") else word for word in words)
 
-    preview = run_ethos(*words)
-
-    assert "absent" not in preview["data"]
-    assert preview["data"]["retirable"] == []
-    assert set(preview["summary"]) >= {"retirable", "kept", "retired", "retirable_bytes"}
-    assert list((installation_consumers(installation) or {}).values()) == [consumer]
+    assert run_ethos_blocked(*absent)["required_gaps"] == ["host_store_scan_root_invalid"]

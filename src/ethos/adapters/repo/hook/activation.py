@@ -125,7 +125,6 @@ def install_hook_launchers(
         binding["runtime_pin"] = pinned.report()
     if receipt:
         binding["selection_receipt"] = receipt
-    binding["legacy_runtime_locator"] = _retire_legacy_locator(common)
     binding["linked_worktrees"] = [
         {
             "path": worktree.as_posix(),
@@ -143,7 +142,7 @@ def install_hook_launchers(
     cleanup = retire_generations(
         repo, hooks=hooks, runtime=runtime.parent, unnamed_predecessor=unnamed
     )
-    if cleanup["state"] == "deferred" or binding["legacy_runtime_locator"]["state"] == "retained":
+    if cleanup["state"] == "deferred":
         binding["required_gaps"].append("hook_runtime_cleanup_deferred")
     binding["generation_cleanup"] = cleanup
     binding["host_store_cleanup"] = _retire_host_store(repo)
@@ -294,19 +293,6 @@ def _retire_host_store(repo: Path) -> dict[str, object]:
     except (OSError, ValueError, Timeout) as error:
         return {"state": "deferred", "error": str(error) or type(error).__name__}
     return {"state": "complete", **report}
-
-
-def _retire_legacy_locator(common: Path) -> dict[str, object]:
-    legacy = common / "ethos-runtime-python"
-    present = legacy.exists() or legacy.is_symlink()
-    try:
-        if present:
-            legacy.unlink()
-    except OSError as error:
-        message = str(error) or error.__class__.__name__
-        return {"path": legacy.as_posix(), "state": "retained", "removed": False, "error": message}
-    state = "retired" if present else "absent"
-    return {"path": legacy.as_posix(), "state": state, "removed": present}
 
 
 def _remove_state_sidecars(database: Path) -> None:

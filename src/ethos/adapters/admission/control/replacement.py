@@ -38,6 +38,7 @@ CONTROL_PREFIXES = (
     "src/ethos/application/catalog.py",
     "src/ethos/application/console.py",
     "src/ethos/application/docs_registry.py",
+    "src/ethos/application/forge.py",
     "src/ethos/application/hook/",
     "src/ethos/application/host.py",
     "src/ethos/application/invocation.py",

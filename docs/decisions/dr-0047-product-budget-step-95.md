@@ -11,6 +11,7 @@ relations:
   updated_by:
     - DR-0050
     - DR-0054
+    - DR-0055
 ---
 
 # DR-0047: The Product Ceiling Moves to 95,000 Because Removal Cannot Make the Room
@@ -104,4 +105,7 @@ design of the `product-budget-step-95` Change states each figure. Revisit when t
 93,000, when 0.2.0 is tagged, or when the 0.3.0 reduction lands, whichever comes first. That review
 starts from the readings above. (Added to by
 [DR-0050](dr-0050-budget-recheck-read-by-the-report.md). Reviewed at 0.2.0 by
-[DR-0054](dr-0054-budget-review-0-2-0.md): the ceilings stay and the reviewed version is 0.2.0.)
+[DR-0054](dr-0054-budget-review-0-2-0.md): the ceilings stay and the reviewed version is 0.2.0.
+Reviewed at 0.3.0-beta.1 by [DR-0055](dr-0055-budget-review-0-3-0.md): the ceilings stay, the
+recheck point moves to 94,500 for the product and 129,900 for the tests, and the reviewed version
+is 0.3.0-beta.1.)

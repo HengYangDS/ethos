@@ -8,6 +8,7 @@ date: 2026-12-23
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0047
+  updated_by: DR-0055
 ---
 
 # DR-0054: The 0.2.0 Budget Review Keeps the Ceilings and Brings the Reviewed Version Along
@@ -42,6 +43,7 @@ tools; since then the product grew 544, the tests 537 and the tools 2.
 
 - **The ceilings stay.** The product stays at 95,000, the tests at 130,000 and the tools at
   10,000 line-equivalents; the recheck point stays at 93,000 for the product.
+  (Replaced by [DR-0055](dr-0055-budget-review-0-3-0.md).)
 - **The reviewed version moves to 0.2.0.** `.config/checks/format-selection/policy.toml`
   `[source_budget] reviewed_version` becomes `"0.2.0"`, so the report stops listing the version
   line until the next tracked `VERSION` bump.
@@ -61,6 +63,7 @@ tools; since then the product grew 544, the tests 537 and the tools 2.
 
 - The next review is DR-0047's remaining points: the product reaches 93,000, or the 0.3.0
   reduction lands. The version line returns at the next `VERSION` bump.
+  (Replaced by [DR-0055](dr-0055-budget-review-0-3-0.md).)
 - Two ceilings are nearly full: tests 1,887 free and tools 1,170 free. Growth past either needs
   its own review under DR-0010.
 

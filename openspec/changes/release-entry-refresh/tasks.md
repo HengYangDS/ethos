@@ -20,12 +20,11 @@
 
 - [ ] 2.1 Pass the full pre-check at the pre-archive head: static checks and every test that reads
       a changed path. Done when none reports a finding on the committed head.
-- [ ] 2.2 Archive with `archive-all.zsh`. Done when the archive commit exists and is the head.
 
 ## Workflow follow-up
 
-- Pass the incremental pre-check at the archive head, then the full proof at the archive head,
-  land, closeout and bootstrap the accepted root.
+- Archive with `archive-all.zsh`, pass the incremental pre-check at the archive head, then the
+  full proof at the archive head, land, closeout and bootstrap the accepted root.
 - Publish the lane's proposal ref to GitHub (fast-forward from `5de3f71d4`), rehearse the release
   build with `rehearse_head`, then publish to GitLab and rehearse there if needed.
 - Publish `dev`, then `main`, to each declared peer; qualify the release head on both Forges;

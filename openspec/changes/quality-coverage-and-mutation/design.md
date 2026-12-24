@@ -7,7 +7,7 @@ draft only.
 
 ## Goals / Non-Goals
 
-Goals: measure ETHOS coverage, set the threshold from the reading, expand mutation into the proof. Non-goals: changing the test framework or markers.
+Goals: measure ETHOS coverage, set the threshold to `max(measured, 95)`, expand mutation into the proof with an explicit break threshold. Non-goals: changing the test framework or markers.
 
 ## Measured readings
 
@@ -20,7 +20,11 @@ Goals: measure ETHOS coverage, set the threshold from the reading, expand mutati
 
 ## Decisions
 
-- Set the threshold from the measured reading, not from an unverified number.
+- Take the measured value as the baseline and set the threshold to `max(measured, 95)`:
+  below 95 keep 95 and add tests; never lower the threshold from the current 95.
+- Mutation break target: mutmut has its own failure threshold; for Stryker, whose
+  default `break = null` does not block, the repository declares a non-null break score
+  in `.config/checks/stryker/`.
 - Mutation expansion is measured by surviving mutants per module; the gate refuses only
   after the baseline is clean.
 
@@ -32,5 +36,6 @@ Goals: measure ETHOS coverage, set the threshold from the reading, expand mutati
 
 ## Risks / Trade-offs
 
-- Raising coverage or mutation thresholds adds test lines against a test budget with 393
-  free lines; the DR-0010 review decides the order.
+- Reaching 95 if the measured value is below it, and raising mutation thresholds, add
+  test lines against a test budget with 393 free lines; the DR-0010 review decides the
+  order.

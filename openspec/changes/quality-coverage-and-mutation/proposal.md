@@ -13,11 +13,14 @@ the lane worktree point at another worktree's source paths.
 Priority (3) of the follow-up list in `quality-dead-code-and-size`; draft only.
 
 - Coverage: measure ETHOS's current branch coverage first (a fresh full pytest with
-  coverage, heavy work through host admission); then set the threshold from the reading
-  rather than keeping an unverified 95.
+  coverage, heavy work through host admission). Take the measured value as the baseline
+  and set the threshold to `max(measured, 95)`: if the measured value is below 95, keep
+  95 and add tests to close the gap; never lower the threshold.
 - Mutation: expand mutmut beyond `verdict.py` and put it in the proof as an independent
   gate (first step in `quality-gate-tightening`); consider Stryker for TypeScript
-  repositories only if the research supports it.
+  repositories only if the research supports it. Set an explicit break threshold
+  target: Stryker's default `break = null` does not block, so a repository that adopts
+  it must declare a non-null break score.
 - C-46: coverage and mutation are ETHOS adapters; repositories declare thresholds in
   `.config/checks/coverage/`.
 

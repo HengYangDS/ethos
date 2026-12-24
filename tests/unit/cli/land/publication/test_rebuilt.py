@@ -51,8 +51,13 @@ IMAGES = {
 }
 
 
-def _released_and_rebuilt(tmp_path: Path) -> tuple[Path, dict[str, Path], dict[str, str], str]:
-    """One release and an accepted record, rebuilt; returns the old values and the new head."""
+def _released_and_rebuilt(
+    tmp_path: Path, *, retired: bool = False
+) -> tuple[Path, dict[str, Path], dict[str, str], str]:
+    """One release and an accepted record, rebuilt; returns the old values and the new head.
+
+    With `retired`, the record also retires one branch, which the rebuild then removes.
+    """
     repo, _main, _old, head = accepted_release_fixture(
         tmp_path, release_mirror="accepted_ff", peer_text=PEER
     )
@@ -66,6 +71,8 @@ def _released_and_rebuilt(tmp_path: Path) -> tuple[Path, dict[str, Path], dict[s
         "refs/heads/candidate/dev": ("rebuild", '"old"'),
         TAG_REF: ("retag", f'{{ digest = "{tag}" }}'),
     }
+    if retired:
+        declared["refs/heads/old-line"] = ("retire", '"old"')
     refs = "".join(
         f'\n[refs."{ref}"]\ndisposition = "{disposition}"\nold = {value}\npeers = {absent}\n'
         for ref, (disposition, value) in declared.items()
@@ -78,6 +85,8 @@ def _released_and_rebuilt(tmp_path: Path) -> tuple[Path, dict[str, Path], dict[s
     seed_executed_proof(candidate, old)
     closeout = ("land", "--closeout", "--apply", "--authorize", "--expect-head", head)
     run_ethos(*closeout, "--candidate-head", old, "--json", cwd=repo)
+    if retired:
+        git(repo, "branch", "old-line", old)
     before = {ref: git(repo, "rev-parse", ref) for ref in (TAG_REF, *BRANCHES)}
     backup = tmp_path / "originals.bundle"
     git(repo, "bundle", "create", str(backup), "--all")
@@ -162,6 +171,19 @@ def test_a_rebuilt_history_reaches_only_empty_peers_and_continues(
     git(repo, "update-ref", "-d", TAG_REF)
     lost = _publish(repo, new, blocked=True)
     assert (lost["verdict"], list(lost["required_gaps"])) == ("block", ["rebuild_ref_state"])
+
+
+def test_a_retired_ref_is_never_published_and_never_names_a_missing_one(tmp_path: Path) -> None:
+    """The apply removed the retired branch; publish sends the rest and names no missing ref."""
+    repo, peers, _before, new = _released_and_rebuilt(tmp_path, retired=True)
+
+    preview = _publish(repo, new)
+
+    assert (preview["verdict"], preview["state"]) == ("pass", "ready_to_publish")
+    assert preview["summary"]["missing_refs"] == {"gitlab": 3, "github": 3}
+    done = _publish(repo, new, "--apply", "--authorize")
+    assert (done["verdict"], done["state"]) == ("pass", "published")
+    assert all("refs/heads/old-line" not in _held(peer) for peer in peers.values())
 
 
 def test_a_git_failure_while_the_steps_are_read_is_a_blocked_result(

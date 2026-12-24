@@ -2,7 +2,7 @@
 subject: ethos:decision:budget-review-0-3-0
 role: decision
 state: canonical
-decision_id: DR-0055
+decision_id: DR-0056
 decision_status: accepted
 date: 2026-12-24
 relations:
@@ -12,7 +12,7 @@ relations:
     - DR-0054
 ---
 
-# DR-0055: The 0.3.0-beta.1 Budget Review Keeps the Ceilings and Moves the Recheck Points
+# DR-0056: The 0.3.0-beta.1 Budget Review Keeps the Ceilings and Moves the Recheck Points
 
 Purpose: preserve the review DR-0047 asks for when the product reaches 93,000 line-equivalents:
 the readings at that point, why no ceiling moves, the recheck points that come next, and how the

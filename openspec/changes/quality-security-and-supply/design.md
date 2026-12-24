@@ -9,7 +9,7 @@ verification audit (`.../quality-gate-audit-20261225.md`). Priority (5), draft o
 ## Goals / Non-Goals
 
 Goals: security and supply adapters in ETHOS, CodeQL/Semgrep/gitleaks and dependency
-audits across all 18 governed repositories and ETHOS. Non-goals: fixing every finding in
+audits across all 19 governed repositories and ETHOS. Non-goals: fixing every finding in
 this Change.
 
 ## Current state

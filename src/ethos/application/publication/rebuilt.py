@@ -9,6 +9,8 @@ from ethos.adapters.mutation.publication.rebuilt import unpublished
 from ethos.adapters.repo.git import current_head
 from ethos.application.publication.operation import project_publication
 from ethos.application.publication.operation import publishing
+from ethos.application.publication.request_gaps import request_envelope_gaps
+from ethos.contracts.codes.gaps import repair_for
 from ethos.contracts.operations.publish import PublishRequest
 from ethos.contracts.outcome import outcome_of
 from ethos.normalization.coercion import string_mapping
@@ -36,7 +38,10 @@ def publish_rebuilt(root: Path, request: PublishRequest) -> EthosResult:
     except ValueError as error:
         outcome = outcome_of(error)
         return EthosResult(
-            command="publish", verdict=outcome.verdict, state="blocked", required_gaps=outcome.gaps
+            command="publish",
+            verdict=outcome.verdict,
+            state=_state_for(outcome.verdict),
+            required_gaps=outcome.gaps,
         )
     declared = topology_remotes(publication_topology(root, release_config(root)))
     remotes, unknown = select_publication_peers(declared, request.peer_ids)
@@ -59,22 +64,36 @@ def publish_rebuilt(root: Path, request: PublishRequest) -> EthosResult:
 
 def _request_gaps(request: PublishRequest, head: str) -> list[str]:
     """Name what the request itself lacks before anything is sent."""
-    conditions = (
-        (request.apply and request.expect_head is None, "expect_head_required"),
-        (request.expect_head not in {None, head}, "expect_head_mismatch"),
-        (request.apply and not request.authorize, "authorization_required"),
+    return request_envelope_gaps(
+        apply=request.apply,
+        authorize=request.authorize,
+        expect_head=request.expect_head,
+        current_head=head,
     )
-    return [gap for blocked, gap in conditions if blocked]
+
+
+def _state_for(verdict: str) -> str:
+    """Return the state a halted publish reports for the verdict it carries."""
+    return "unknown" if verdict == "unknown" else "blocked"
+
+
+def _halted(ready: EthosResult, gaps: Collection[str]) -> EthosResult:
+    """Stop before the first push: name each gap and its owner's repair, never a foreign step."""
+    verdict = "unknown" if ready.verdict == "unknown" else "block"
+    named = tuple(dict.fromkeys(gaps))
+    return ready.replace(
+        verdict=verdict,
+        state=_state_for(verdict),
+        required_gaps=named,
+        next_action=next((found for gap in named if (found := repair_for(gap))), ""),
+    )
 
 
 def _refused(ready: EthosResult, gaps: tuple[str, ...]) -> EthosResult | None:
     """Return what stops the run before its first push, or None when nothing does."""
     if not gaps:
         return None if ready.verdict == "pass" else ready
-    named = tuple(dict.fromkeys(gaps))
-    verdict = "unknown" if ready.verdict == "unknown" else "block"
-    state = "unknown" if verdict == "unknown" else "blocked"
-    return ready.replace(verdict=verdict, state=state, required_gaps=named)
+    return _halted(ready, gaps)
 
 
 def _published(

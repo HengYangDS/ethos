@@ -43,6 +43,8 @@ _WIDE = tuple(
     for shape in (rb"(?:%b\0){3,}", rb"(?:\0%b){3,}", rb"(?:%b\0{3}){3,}", rb"(?:\0{3}%b){3,}")
 )
 GITLINK = "160000"
+# The entry modes that hold text: a tree or a gitlink names another object, never a text.
+_BLOB_MODES = frozenset({"100644", "100755", "120000"})
 # Where decimal digits that begin an original's ID are read as one: a message, or one of these.
 _PROSE = frozenset({".md", ".markdown", ".rst"})
 # The header fields that name a commit's tree and parents, or a tag's target, in that order.
@@ -217,7 +219,9 @@ def number_files(history: History) -> frozenset[str]:
     """Return each file with a name that is not prose somewhere: its decimal digits are numbers."""
     rows = (row for entries in history.entries.values() for row in entries)
     return frozenset(
-        oid for _mode, name, oid in rows if PurePosixPath(name).suffix.lower() not in _PROSE
+        oid
+        for mode, name, oid in rows
+        if mode in _BLOB_MODES and PurePosixPath(name).suffix.lower() not in _PROSE
     )
 
 

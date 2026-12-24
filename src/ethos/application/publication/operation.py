@@ -290,7 +290,11 @@ def _release_observation(
     *,
     refused: bool,
 ) -> EthosResult:
-    """State a release ref's hosted runs at its admitted probe, and refuse nothing for them."""
+    """State a release ref's hosted runs at its admitted probe, and refuse nothing for them.
+
+    Only a rebuild's own step reaches here naming a record: every user-facing operation refuses
+    that field beside refs, a receipt or a retirement, so no argv can turn the skip below on.
+    """
     roles = {str(admission["role"]) for admission in context.ref_admissions.values()}
     skipped = not request.probe_remote or request.retire or request.rebuild or refused
     if skipped or not RELEASE_REF_ROLES & roles:

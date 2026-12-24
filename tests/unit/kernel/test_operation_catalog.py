@@ -47,7 +47,7 @@ if TYPE_CHECKING:
 _UNMATCHED = {
     "prove": 6,
     "land": 8,
-    "publish": 33,
+    "publish": 48,
     "adopt": 23,
     "lane candidate": 2,
     "lane redact private-addresses": 1,
@@ -132,6 +132,14 @@ def test_selectors_choose_at_most_one_operation_for_every_assignment(name: str) 
         assert len(matched) <= 1, (name, present)
         unmatched += not matched
     assert unmatched == _UNMATCHED.get(name, 0)
+
+
+def test_a_named_rebuild_record_never_rides_on_an_ordinary_publication() -> None:
+    """A record beside refs, a receipt, an observation or a retirement selects no operation."""
+    command = COMMANDS["publish"]
+    for field in ("target_refs", "receipt", "observe_hosted", "retire"):
+        present = frozenset({"rebuild", field})
+        assert [item.id for item in command.operations if not item.failed(present)] == [], field
 
 
 def _value(command: Command, name: str) -> list[str]:

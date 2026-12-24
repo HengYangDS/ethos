@@ -12,6 +12,7 @@ from ethos.adapters.repo.commit.repaired import applied_rebuild
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import run_git
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.outcome import require
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -32,7 +33,12 @@ def rebuilt_steps(root: Path, record: str) -> list[Step]:
     tags = run_git(root, *_ORDER).stdout.split()
     branches = [f"refs/heads/{name}" for name in (policy.accepted_branch, policy.release_branch)]
     given = {ref: rebuilt.refs.get(ref, (old, old))[1] for ref, old in rebuilt.olds.items()}
-    values = {ref: (ref_head(root, ref), given[ref]) for ref in (*tags, *branches) if ref in given}
+    values: dict[str, tuple[str, str]] = {}
+    for ref in dict.fromkeys((*tags, *branches, *given)):
+        if ref in given:
+            here = ref_head(root, ref)
+            require(here, "rebuild_ref_state")
+            values[ref] = (here, given[ref])
     alone = [{ref: values[ref]} for ref in tags if ref in values]
     return [*alone, {ref: values[ref] for ref in branches if ref in values}]
 

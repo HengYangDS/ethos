@@ -377,7 +377,8 @@ def release_provenance(
 
     `accepted_as` is the replacement a verified repair mapped the released commit to; the
     accepted-history check then applies to it, since the original commit left that history.
-    `released` is that commit where a verified rebuild names it, so its tag need not be here.
+    `released` is that commit where a verified rebuild names it, so its tag need not be here: the
+    verified pairs bind the peel, and only an empty `released` reads the original tag again.
     """
     plan = recover_plan(
         root,

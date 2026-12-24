@@ -1268,6 +1268,7 @@ rebuild_base_unresolved = { owner = "adapters.repo" }
 rebuild_binary_item = { owner = "adapters.repo" }
 rebuild_count_mismatch = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_disposition_refused = { owner = "adapters.repo", detail = "the value that follows the colon" }
+rebuild_evidence_ambiguous = { owner = "adapters.repo", meaning = "Two applied rebuilds name one record path, so the record does not say which images the refs follow." }
 rebuild_evidence_invalid = { owner = "adapters.repo" }
 rebuild_feed_uncovered = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_gitlink_original = { owner = "adapters.repo" }

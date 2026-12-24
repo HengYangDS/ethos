@@ -1,5 +1,7 @@
 """Resolve original peer objects through consecutive, completed native repairs."""
 
+import types
+
 import pytest
 
 import ethos.adapters.repo.commit.repaired as repaired
@@ -13,6 +15,7 @@ from ethos.adapters.repo.commit.repaired import repaired_object_provenance
 from ethos.adapters.repo.commit.repaired import repaired_peer_ref_provenance
 from ethos.adapters.repo.commit.signature import RESULT
 from ethos.adapters.repo.git import is_ancestor
+from ethos.contracts.outcome import OutcomeError
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import git
@@ -386,3 +389,24 @@ def test_unrepaired_peer_ref_does_not_validate_unrelated_history(tmp_path, monke
         is None
     )
     assert git(repo, "show-ref") == before
+
+
+def test_two_applied_rebuilds_for_one_record_are_refused(tmp_path, monkeypatch) -> None:
+    """A record path may name one applied rebuild; two leave the images it binds untold."""
+    first, second = types.SimpleNamespace(), types.SimpleNamespace()
+    monkeypatch.setattr(repaired, "read_attestation_set", lambda _root: ("", (first, second)))
+    monkeypatch.setattr(
+        repaired,
+        "_applied_rebuilds",
+        lambda _root, _items: iter([(first, first), (second, second)]),
+    )
+    monkeypatch.setattr(
+        repaired,
+        "recorded_rebuild",
+        lambda _item: types.SimpleNamespace(coordinates={"record": "r.toml"}),
+    )
+
+    with pytest.raises(OutcomeError) as refused:
+        repaired.applied_rebuild(tmp_path, "r.toml")
+
+    assert "rebuild_evidence_ambiguous" in str(refused.value)

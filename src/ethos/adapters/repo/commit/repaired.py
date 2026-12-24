@@ -135,11 +135,15 @@ def _applied_rebuilds(
 
 
 def applied_rebuild(root: Path, record: str) -> Rebuilt:
-    """Verify and return the rebuild that the record at this path authorized and that applies."""
+    """Verify and return the rebuild that the record at this path authorized and that applies.
+
+    A record path identifies one applied rebuild: a second live one leaves the answer untold.
+    """
     _, attestations = read_attestation_set(root)
     results = (result for result, _applied in _applied_rebuilds(root, attestations))
-    named = (item for item in results if recorded_rebuild(item).coordinates["record"] == record)
-    return verified_rebuild(root, present(next(named, None), "rebuild_not_recorded"))
+    named = [item for item in results if recorded_rebuild(item).coordinates["record"] == record]
+    require(len(named) <= 1, "rebuild_evidence_ambiguous")
+    return verified_rebuild(root, present(named[0] if named else None, "rebuild_not_recorded"))
 
 
 def replaced_original_gaps(root: Path, held: str) -> list[str]:

@@ -14,7 +14,9 @@ import ethos.surface.cli.catalog as proof_cli
 from ethos.adapters.admission.current.resolution import CurrentResolution
 from ethos.adapters.admission.current.resolution import CurrentScope
 from ethos.adapters.gates.proof_slot import SlotAdmission
+from ethos.adapters.mutation.remediation.guidance import remediation_for_gaps
 from ethos.application.proof.start import ProofStart
+from ethos.contracts.codes.gaps import repair_for
 from ethos.contracts.operations.prove import ProofRequest
 from ethos.contracts.outcome import Outcome
 from ethos.contracts.outcome import OutcomeError
@@ -199,8 +201,8 @@ def test_prove_fail_closed_before_result_compilation(
             ("quality_obligation_unproven:static-analysis",),
             "ethos prove --execute --json",
         ),
-        ((), ("quality_obligation_unproven:static-analysis",), _REPAIR),
-        (("gate",), ("quality_obligation_unproven:behavior", "plan_gap"), _REPAIR),
+        ((), ("quality_obligation_unproven:static-analysis",), ""),
+        (("gate",), ("quality_obligation_unproven:behavior", "plan_gap"), ""),
     ],
 )
 def test_a_focused_plan_refused_for_unselected_axes_names_the_full_proof(
@@ -215,7 +217,9 @@ def test_a_focused_plan_refused_for_unselected_axes_names_the_full_proof(
 
     _prove(_options(gate=gate), root=tmp_path, json_output=True)
 
-    assert (emitted[-1].required_gaps, emitted[-1].next_action) == (gaps, next_action)
+    hint = remediation_for_gaps(gaps)
+    expected = next_action or str(hint[0]["next_action"])
+    assert (emitted[-1].required_gaps, emitted[-1].next_action) == (gaps, expected)
 
 
 def test_prove_preserves_nonpassing_current_resolution_without_planning(
@@ -316,7 +320,9 @@ def test_prove_result_matrix(monkeypatch, tmp_path, case, options, check, expect
     assert ("environment" in result.summary) is options.execute
     assert (expected_gap in result.required_gaps) is bool(expected_gap)
     assert result.next_action == (
-        "ethos plan --changed --json" if expected_gap else "ethos prove --execute"
+        (repair_for(expected_gap) or "ethos plan --changed --json")
+        if expected_gap
+        else "ethos prove --execute"
     )
     assert result.data["expected_head"]["matches"] is (case != "head-drift")
 

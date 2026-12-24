@@ -205,6 +205,10 @@ def quality_verifier_gaps(
     gaps: list[str] = []
     for axis, gate_id in axes.items():
         applicable = _quality_axis_gates(selected, axis, gate_id)
+        if not gate_id:
+            # An axis the profile maps to no gate is a declaration gap, not missing evidence.
+            gaps.append(f"quality_gate_undeclared:{axis}")
+            continue
         if not any(gate.get("id") == gate_id for gate in applicable):
             gaps.append(f"quality_obligation_unproven:{axis}")
             continue

@@ -191,15 +191,15 @@ def remediation_for_gaps(gaps: tuple[str, ...] | list[str]) -> list[dict[str, ob
                 {
                     "gap": gap,
                     "kind": "quality_obligation_unproven",
-                    # Only a proof refusal carries `quality_obligation_detail`; a land or closeout
-                    # report reaches this gap name with no such field in its payload, so the text
-                    # points at the proof rather than at a key that is not there.
+                    # Only an executed refusal carries `quality_obligation_detail`, and only
+                    # when a mapped gate's evidence left subjects unclaimed; a preview or a
+                    # focused selection that left the axis out carries none.
                     "next_action": (
-                        f"on the proof result, read data.quality_obligation_detail.{axis}: "
-                        f"unclaimed_count is how many subjects the {axis} evidence did not claim, "
-                        "and unclaimed names the first few; make that evidence measure all of them "
-                        "(for the behavior axis, the coverage source its test run declares), then "
-                        "rerun the proof"
+                        f"if the result carries data.quality_obligation_detail.{axis}, its "
+                        f"unclaimed names the {axis} subjects the gate's evidence did not claim: "
+                        "make that evidence measure all of them (for the behavior axis, the "
+                        "coverage source its test run declares), then rerun the proof; when the "
+                        "detail is absent, rerun the full proof so the mapped gate runs"
                     ),
                 }
             )

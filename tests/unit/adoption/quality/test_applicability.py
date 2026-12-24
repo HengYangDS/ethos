@@ -108,8 +108,8 @@ def test_document_profile_cannot_omit_observed_code_obligations(
     assert payload["verdict"] == "block"
     assert payload["data"]["checks"] == []
     assert set(payload["required_gaps"]) == {
-        "quality_obligation_unproven:behavior",
-        "quality_obligation_unproven:static-analysis",
+        "quality_gate_undeclared:behavior",
+        "quality_gate_undeclared:static-analysis",
     }
     assert git(repo, "rev-parse", "HEAD") == head
     assert git(repo, "status", "--porcelain") == ""

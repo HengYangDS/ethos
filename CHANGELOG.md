@@ -36,6 +36,10 @@ historical bindings are governed by the [distribution specification](openspec/sp
   took, as GitHub states in the job's annotation, apart from a failed one: the job, the run and the
   peer are `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of
   `block` with `hosted_run_failed:<peer>`.
+- The format gates `source-format`, `markdown-lint` and `config-quality` list the repository once
+  per report and ask Prettier's ignore file once, and `markdown-lint` takes its format verdict from
+  the format gate's bulk path. No verdict changes; when a formatter refuses a file,
+  `markdown-lint` reports the refusal alone instead of listing the drift found before it.
 - Not qualified by this release:
   - a receipted rollback from a declared pin and a pin followed across landings, each reported by
     the journey as `not_qualified`;
@@ -47,7 +51,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - 0.3.0-beta.1 upgrades from 0.2.0. The command `ethos lane upgrade-from` reads 16 subjects on the
   releasing host at `ce3dc6af2`: all 16 pin 0.2.0; none names an unlisted release, no consumer
   record went unread and none is unrecorded. The release binding records `0.2.0` under
-  `[release.upgrade_from]` as `attested-main`.
+  `[release.upgrade_from]` as `attested-main` and keeps the earlier 0.2.0-beta.14 to
+  0.2.0-beta.18 entries.
 
 ### Removed
 
@@ -84,6 +89,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   new commit as the way out of `contradiction`; it answered `proof_not_proven` for all of them.
 - A dependency-audit input that cannot be read is reported as `dependency_audit_input_unreadable`
   with the operating system error's name; the reason held the file's absolute host path.
+- An allowed format root without a trailing slash admits only that file. Today `.gitlab-ci.yml`
+  also admitted `.gitlab-ci.yml.bak.yml`.
+- Known defects that a release has repaired leave `defects/`: this release deletes
+  `retire-supply-release-absent-ignores-grace-days` (the release of absent consumers accepted
+  `--release-absent` and `--grace-days` and ignored the grace period; both options are gone).
+  103 entries remain.
 
 ## [0.2.0] - 2026-12-23
 

@@ -10,18 +10,19 @@
 - [x] 1.2 State every change the census found, name each incompatibility and its migration, and
       name the not-qualified journeys. Done when the entry names every observable change of the
       nine Changes archived since `v0.2.0` and the journeys the target does not qualify. Done at
-      `f4cc46851`: the nine archived Changes of `v0.2.0..1a72e6303` are accounted for; both
-      incompatible entries name their migration; the not-qualified journeys are named.
+      the review: the nine archived Changes of `v0.2.0..1a72e6303` are accounted for; both
+      incompatible entries name their migration; the `format-gates-cost` report difference, the
+      format-root fix and the repaired defect are named; the not-qualified journeys are named.
 - [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed `[release.upgrade_from]`,
       and the entry names the derived releases with their counts. Read at `f4cc46851`: pass, 0
       gaps; derived 0.2.0 as `attested-main`; 16 subjects pin 0.2.0, 0 unread, 0 unrecorded; the
       entry names the count.
 - [x] 1.4 Check `defects/`: delete every entry whose repair ships in this release and name it in
-      the entry. Done at `f4cc46851`: 104 entries under `defects/`, none changed since `v0.2.0`;
-      none has its repair in this release. The one closed entry,
-      `accepted-ref-no-recovery-to-attested-head`, was repaired in 0.2.0 and is left unchanged and
-      named in the design.
+      the entry. Done: `retire-supply-release-absent-ignores-grace-days`, whose options
+      `retire-one-time-migrations` removes, is deleted and named in the entry; 103 entries remain.
+      The one closed entry, `accepted-ref-no-recovery-to-attested-head`, was repaired in 0.2.0
+      and is left unchanged and named in the design.
 
 ## 2. Acceptance
 

@@ -12,7 +12,9 @@ moved.
 `rebuild-message-items`, `refusals-name-their-repair`, `retire-one-time-migrations`,
 `returned-records-report` and `review-remaining-defects`. `defects/` holds 104 entries; one reads
 `state: "closed"`, `accepted-ref-no-recovery-to-attested-head`, whose repair shipped in 0.2.0 and
-which that release left in place. No entry's repair ships in this release.
+which that release left in place. One open entry, `retire-supply-release-absent-ignores-grace-days`,
+is repaired by this release: `retire-one-time-migrations` removes the options it names, so the
+entry is deleted and named in the CHANGELOG entry.
 
 ## Goals / Non-Goals
 
@@ -45,8 +47,9 @@ which that release left in place. No entry's repair ships in this release.
    x64, the Homebrew channel, GitLab-hosted CI or GitLab publication, receipted rollback from a
    declared pin, a pin followed across landings, or interruption recovery and uninstall while a
    consumer runs. The entry names them.
-5. **Defects.** No entry under `defects/` has its repair in this release; the one already closed
-   entry is left unchanged, as 0.2.0 left it.
+5. **Defects.** `retire-supply-release-absent-ignores-grace-days` is repaired by the removed
+   options, so it is deleted and named in the entry. The one already closed entry is left
+   unchanged, as 0.2.0 left it.
 
 ## Risks / Trade-offs
 

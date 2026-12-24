@@ -13,8 +13,8 @@ loses the proposal tip. This Change is that continuation.
 
 ## What Changes
 
-- Merge `candidate/dev` (`403dbbd9a`) into the lane with `ethos lane refresh-base --strategy
-  merge`, keeping `5de3f71d4` as the first parent.
+- Merge `candidate/dev` (`403dbbd9a`) into the lane with
+  `ethos lane refresh-base --strategy merge`, keeping `5de3f71d4` as the first parent.
 - Merge the entries of the four newly archived Changes, already carried by `candidate/dev`'s
   `[Unreleased]`, into the `0.3.0-beta.1` section of `CHANGELOG.md`.
 - Update the `upgrade-from` line of the `0.3.0-beta.1` entry to the read at the merged head: 17

@@ -77,7 +77,7 @@ _REAL_NATIVE_LINEAGE = holder_identity.native_lineage
 
 # The host's agent runtime is not the test's: a case starts below no runtime, on the declared
 # basis, and a case that needs an observed runtime fixes its own lineage through `observe_session`.
-_HARNESS_RUNTIME_PIDS = hermetic_lineage.runtime_ancestor_pids(_REAL_NATIVE_LINEAGE(), os.getpid())
+_HARNESS_RUNTIMES = hermetic_lineage.harness_runtime_entries(_REAL_NATIVE_LINEAGE(), os.getpid())
 
 
 def _hermetic_native_lineage(
@@ -85,7 +85,7 @@ def _hermetic_native_lineage(
 ) -> dict[int, object]:
     """Read the lineage a case sees: the host's own agent runtime ancestors are not runtimes."""
     return hermetic_lineage.hermetic_lineage(
-        _REAL_NATIVE_LINEAGE, _HARNESS_RUNTIME_PIDS, start, proc_root=proc_root
+        _REAL_NATIVE_LINEAGE, _HARNESS_RUNTIMES, start, proc_root=proc_root
     )
 
 

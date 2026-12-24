@@ -13,7 +13,7 @@ product recheck point reached. The review is due.
 
 ## What Changes
 
-- `docs/decisions/dr-0055-budget-review-0-3-0.md`: a new decision record that makes that review:
+- `docs/decisions/dr-0056-budget-review-0-3-0.md`: a new decision record that makes that review:
   the ceilings kept at 95,000 product, 130,000 tests and 10,000 tools; the reviewed version
   moved to 0.3.0-beta.1; the recheck points moved to 94,500 for the product and 129,900 for the
   tests; and the tests' 393 remaining room at the landing head named, with no step taken and T-22
@@ -21,8 +21,8 @@ product recheck point reached. The review is due.
 - `.config/checks/format-selection/policy.toml`: `[source_budget] recheck` becomes
   `{ python_product = 94500, python_tests = 129900 }` and `reviewed_version` becomes
   `"0.3.0-beta.1"`.
-- DR-0047 and DR-0054 gain `updated_by: DR-0055` with their marks; `docs/decisions/README.md`
-  gains DR-0055's row and names DR-0054 and DR-0055 as updating DR-0047.
+- DR-0047 and DR-0054 gain `updated_by: DR-0056` with their marks; `docs/decisions/README.md`
+  gains DR-0056's row and names DR-0054 and DR-0056 as updating DR-0047.
 
 ## Capabilities
 

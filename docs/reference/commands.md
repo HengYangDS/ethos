@@ -236,6 +236,8 @@ Each operation runs when exactly its flags are given:
 - `publish.apply` (`--receipt --apply`): Apply a derived publication request to its peers.
 - `publish.retire.probe` (`--retire --ref`): Derive the exact retirement request of each ref from the live peers.
 - `publish.retire.apply` (`--retire --receipt --apply`): Retire the refs a derived retirement request names from its peers.
+- `publish.rebuild.probe` (`--rebuild`): Report what each peer still lacks of a rebuilt history.
+- `publish.rebuild.apply` (`--rebuild --apply`): Publish a rebuilt history into empty peers, its tags first.
 
 **Parameters**:
 
@@ -249,6 +251,7 @@ Each operation runs when exactly its flags are given:
 * `--receipt-sha256 STR`: The SHA-256 of that request.
 * `--retire`: Retire the refs from the peers instead of publishing them. *[default: False]*
 * `--observe-hosted`: Read the hosted runs of the head on every CI peer. *[default: False]*
+* `--rebuild STR`: Publish what this applied rebuild record rewrote.
 * `--root PATH`:
 * `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
 * `--json`: *[default: False]*

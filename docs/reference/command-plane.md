@@ -28,6 +28,7 @@ The daily workflow and transport operations are:
 | `ethos publish --receipt <path> --receipt-sha256 <digest> --apply --authorize --expect-head <head> --json` | Apply a previously derived full-ref publication request to its declared peers.                                                                             | Rechecks local trust, target obligations and refs before each peer effect; returns attested partial or unknown outcomes rather than implying cross-peer atomicity. |
 | `ethos publish --retire --ref <full-ref> --probe-remote --expect-head <head> --json`                       | Derive an exact retirement request for one proposal or legacy role ref whose content an accepted peer branch contains.                                     | Read-only; the returned receipt action applies it after each peer is re-observed.                                                                                  |
 | `ethos publish --observe-hosted --expect-head <head> --json`                                               | Read the hosted runs of the worktree's head on every CI peer, with the jobs that kept a run from passing.                                                  | Read-only; asks each provider's signed-in CLI, records nothing and exits 1 unless every CI peer's runs passed.                                                     |
+| `ethos publish --rebuild <record> [--apply --authorize] --expect-head <head> --json`                       | Report what each peer lacks of a rebuilt history; with `--apply`, send its tags and then its branches.                                                     | Applied rebuild, empty peers and a proof of the rebuilt head.                                                                                                      |
 | `ethos adopt --root <repo> --json`                                                                         | Plan adoption for one repository.                                                                                                                          | Applying requires explicit authorization and an expected head.                                                                                                     |
 | `ethos adopt --exit --root <repo> --json`                                                                  | Preview one repository's exit: each key after it, the keys it keeps or leaves, the selectors and generations it removes, its blockers and one digest.      | Read-only; its next action is the exact apply request.                                                                                                             |
 | `ethos adopt --exit --apply --authorize --expect-head <head> --expect-plan-digest <digest> --json`         | Apply exactly the previewed exit, or resume an interrupted one: restore the keys ETHOS still owns, then remove the record and the selectors.               | Holds the selection lock and the state transaction, writes a durable receipt first and attempts every compensation step; consumer records stay.                    |
@@ -312,6 +313,18 @@ moves all declared refs in one transaction. A run that finds its own record cont
 originals stay until their owner removes them, and nothing is published. The same request with
 `--rollback` in place of the backup and the key moves every ref back in one transaction, as long as
 each ref and each peer still stands where the apply left it; an undone rebuild is final.
+
+`ethos publish --rebuild <record> --apply --authorize --expect-head <oid> --json` then sends the
+rebuilt history: each tag by itself, the oldest first, and then the accepted and release branches.
+A stopped run continues with the same command. A peer that still lacks a ref must otherwise be
+empty, or the run refuses with `rebuild_peer_not_empty:<peer>`. On each forge the order is:
+
+1. Rename the old project, close it to readers and turn off its CI. It is the way back, so delete it
+   last.
+2. Create an empty project under the old name, with CI off, and publish.
+3. Restore the releases, settings and branch protection, and read every ref back.
+4. Turn CI on and start the jobs of the accepted and release branches by hand. Refs that were
+   already pushed start nothing.
 
 `ethos lane restore-accepted --root <accepted-worktree> --expect-head <oid> --json` returns an
 accepted ref that stands at an unattested local head to the latest accepted head that a validated

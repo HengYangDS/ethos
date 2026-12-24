@@ -53,6 +53,8 @@ IMPLEMENTATIONS = {
     "publish": f"{_PUBLISH}:project_publication",
     "publish.readiness": f"{_PUBLISH}:report_readiness",
     "publish.hosted.observe": f"{_PUBLISH}:observe_hosted",
+    "publish.rebuild.probe": "ethos.application.publication.rebuilt:publish_rebuilt",
+    "publish.rebuild.apply": "ethos.application.publication.rebuilt:publish_rebuilt",
     "adopt": f"{_ADOPT}:adopt_existing",
     "adopt.create.preview": f"{_ADOPT}:form_repository",
     "adopt.create.apply": f"{_ADOPT}:form_repository",

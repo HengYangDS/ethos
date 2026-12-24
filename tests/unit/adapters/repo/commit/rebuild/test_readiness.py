@@ -438,7 +438,7 @@ def test_readiness_refuses_history_and_peers_it_cannot_see_whole(tmp_path: Path,
     [
         ("qualified", []),
         ("moved", ["rebuild_retag_unqualified:refs/tags/v0"]),
-        ("unmapped", ["rebuild_retag_base_unmapped:refs/tags/v0"]),
+        ("maintenance", ["rebuild_retag_maintenance:refs/tags/v0:retire"]),
     ],
 )
 def test_a_retag_maps_its_original_release_record_to_its_qualification(
@@ -453,7 +453,7 @@ def test_a_retag_maps_its_original_release_record_to_its_qualification(
     repo, base = peer_history(tmp_path, extra=RETAINED, bare=True)
     git(repo, "tag", "-a", "v0", "-m", "release", base)
     _land(repo, base, refs=_declared("refs/tags/v0", "retag", git(repo, "rev-parse", "v0")))
-    request = {"release_request": {"base": "f" * 40 if case == "unmapped" else ""}}
+    request = {"release_request": {"base": "f" * 40 if case == "maintenance" else ""}}
     facts = {"head": base if case != "moved" else "e" * 40, "values": request}
     plan = SimpleNamespace(facts=facts, prior_attestations={"proof": {"id": "proof-1"}})
     monkeypatch.setattr(readiness, "release_provenance", lambda *_args, **_kwargs: plan)

@@ -15,6 +15,7 @@ from ethos.adapters.mutation.publication.retirement import proposal_retirement_r
 from ethos.adapters.mutation.remediation.guidance import closeout_apply_command
 from ethos.adapters.openspec.observation import active_change_names_in_ref
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
+from ethos.adapters.repo.commit.repaired import replaced_original_gaps
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git
@@ -481,7 +482,10 @@ def push_admission_report(
         trusted=str(baseline or remote_head or ""),
         advertisement=advertised,
     )
-    ref_gaps = list(string_sequence(ref_admission.get("enforcement_gaps")))
+    ref_gaps = [
+        *string_sequence(ref_admission.get("enforcement_gaps")),
+        *replaced_original_gaps(repo, remote_head),
+    ]
     # Each of these blocks the push by itself; the observed intent's own gaps reduce the verdict.
     blocking = (*ref_gaps, *proof_gaps, *topology_gaps, *closeout_gaps, *identity_gaps)
     observed_gaps = string_sequence(observed.get("required_gaps"))

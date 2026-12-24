@@ -19,6 +19,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
   tag once, maps every quoted ID and digest, verifies the result without the key and moves all
   declared refs in one transaction. An interrupted run continues. With `--rollback` it moves them
   back while every ref and peer still stands where the apply left it.
+- `ethos publish --rebuild <record>` reports what each peer lacks of a rebuilt history and, with
+  `--apply`, sends its tags, the oldest first, and then its accepted and release branches. A stopped
+  run continues. A moved tag publishes on its original's qualification. A peer that holds anything
+  else refuses with `rebuild_peer_not_empty`, and no push replaces an original of a rebuild. Records
+  from before a rebuild stay readable after Git collected the originals.
 
 ### Changed
 

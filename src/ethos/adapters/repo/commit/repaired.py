@@ -14,6 +14,7 @@ from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.commit.history import validate_history_repair
 from ethos.adapters.repo.commit.rebuild.verification import UNDONE
+from ethos.adapters.repo.commit.rebuild.verification import Rebuilt
 from ethos.adapters.repo.commit.rebuild.verification import recorded_rebuild
 from ethos.adapters.repo.commit.rebuild.verification import verified_rebuild
 from ethos.adapters.repo.commit.signature import RESULT
@@ -28,6 +29,7 @@ from ethos.adapters.repo.git_object import commit_payload
 from ethos.adapters.repo.profile import historical_repository_identity
 from ethos.contracts.branch.roles import RELEASE_MIRROR_ACCEPTED_FF
 from ethos.contracts.branch.roles import strict_source_branch_role_policy
+from ethos.contracts.outcome import present
 from ethos.contracts.outcome import require
 from ethos.contracts.paradigm.declaration import binding_path
 from ethos.contracts.plan import TransitionPlan
@@ -128,6 +130,22 @@ def _applied_rebuilds(
         ]
         if len(applied) == 1 and not compensated(root, applied[0], attestations):
             yield result, applied[0]
+
+
+def applied_rebuild(root: Path, record: str) -> Rebuilt:
+    """Verify and return the rebuild that the record at this path authorized and that applies."""
+    _, attestations = read_attestation_set(root)
+    results = (result for result, _applied in _applied_rebuilds(root, attestations))
+    named = (item for item in results if recorded_rebuild(item).coordinates["record"] == record)
+    return verified_rebuild(root, present(next(named, None), "rebuild_not_recorded"))
+
+
+def replaced_original_gaps(root: Path, held: str) -> list[str]:
+    """Refuse to replace an original of an applied rebuild: a peer that holds it is the old one."""
+    _, attestations = read_attestation_set(root)
+    applied = _applied_rebuilds(root, attestations)
+    replaced = any(held in recorded_rebuild(result).pairs for result, _applied in applied)
+    return ["rebuild_peer_not_empty"] if replaced else []
 
 
 def _rebuilt_relation(

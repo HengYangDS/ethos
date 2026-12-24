@@ -7,11 +7,13 @@ from typing import cast
 import pytest
 
 import ethos.adapters.mutation.lane_retirement.absorbed as absorbed_retirement
+import ethos.adapters.mutation.lane_retirement.absorbed_lease as absorbed_lease
 from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
+from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.plan import GitRefUpdate
@@ -20,6 +22,7 @@ from ethos.contracts.value import mutable_json
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import adopt_and_commit
+from tests.support.governed_repository import exact_lease
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
@@ -195,7 +198,9 @@ def test_absorbed_ref_recovery_requires_exact_committed_plan(
     assert git(repo, "branch", "--list", branch) == ""
 
 
-def test_absorbed_ref_deletion_without_exact_retirement_intent_is_blocked(tmp_path: Path) -> None:
+def test_absorbed_ref_deletion_without_exact_retirement_intent_is_blocked(
+    tmp_path: Path,
+) -> None:
     repo = init_git_repo(tmp_path / "repo")
     source = git(repo, "rev-parse", "HEAD")
     adopt_and_commit(repo)
@@ -208,7 +213,9 @@ def test_absorbed_ref_deletion_without_exact_retirement_intent_is_blocked(tmp_pa
     assert git(repo, "rev-parse", "work/unintended") == source
 
 
-def test_accepted_branch_deletion_without_old_value_keeps_its_rules(tmp_path: Path) -> None:
+def test_accepted_branch_deletion_without_old_value_keeps_its_rules(
+    tmp_path: Path,
+) -> None:
     """A zero-to-zero deletion of the accepted branch is refused as a protected move."""
     repo, _source, accepted = _absorbed_ref(tmp_path)
     install_fixture_hook_runtime(repo)
@@ -251,7 +258,10 @@ release_mirror = "accepted_ff"
 
     for branch in branches:
         applied = _retire(repo, branch=branch, source=source, accepted=accepted)
-        assert (applied["verdict"], applied["state"]) == ("pass", "retired_absorbed_ref")
+        assert (applied["verdict"], applied["state"]) == (
+            "pass",
+            "retired_absorbed_ref",
+        )
 
     assert git(repo, "branch", "--list", f"{prefix}/*") == ""
 
@@ -352,7 +362,9 @@ def test_absorbed_ref_never_retires_repository_roots(tmp_path: Path, branch: str
     assert git(repo, "rev-parse", branch) == accepted
 
 
-def test_absorbed_ref_fails_closed_when_ref_is_not_an_accepted_ancestor(tmp_path: Path) -> None:
+def test_absorbed_ref_fails_closed_when_ref_is_not_an_accepted_ancestor(
+    tmp_path: Path,
+) -> None:
     repo, source, accepted = _absorbed_ref(tmp_path)
     git(repo, "branch", "-f", "work/absorbed", accepted)
     changed = git(repo, "rev-parse", "work/absorbed")
@@ -380,7 +392,10 @@ def test_absorbed_ref_reobserves_before_delete(
                 status["role"] = "work_lane"
             else:
                 worktrees = cast("list[dict[str, object]]", status["worktrees"])
-                status["worktrees"] = [*worktrees, {"branch": "work/absorbed", "path": "/appeared"}]
+                status["worktrees"] = [
+                    *worktrees,
+                    {"branch": "work/absorbed", "path": "/appeared"},
+                ]
         return status
 
     if boundary in {"worktree", "root"}:
@@ -412,4 +427,75 @@ def test_absorbed_ref_reobserves_before_delete(
     action = payload["next_action"]
     assert isinstance(action, str)
     assert "--apply" not in action
+    assert git(repo, "rev-parse", "work/absorbed") == source
+
+
+def test_absorbed_ref_retires_an_expired_lease_row(tmp_path: Path) -> None:
+    """An expired Lease row on the absorbed ref is revoked after the deletion."""
+    repo, source, accepted = _absorbed_ref(tmp_path)
+    acquire_lease(
+        state_database(repo),
+        lease=exact_lease(
+            branch="work/absorbed", holder_ref="agent:test:case:holder", ttl_seconds=-60
+        ),
+    )
+    planned = _retire(repo, branch="work/absorbed", source=source, accepted=accepted, apply=False)
+    assert (planned["verdict"], planned["state"], planned["required_gaps"]) == (
+        "pass",
+        "ready_to_retire_absorbed_ref",
+        [],
+    )
+    applied = _retire(repo, branch="work/absorbed", source=source, accepted=accepted)
+    assert (applied["verdict"], applied["state"], applied["required_gaps"]) == (
+        "pass",
+        "retired_absorbed_ref",
+        [],
+    )
+    assert applied["data"]["retired"]["lease_state"] == "missing"
+    assert observe_lease(state_database(repo), "work/absorbed").state == "missing"
+    assert git(repo, "branch", "--list", "work/absorbed") == ""
+
+
+def test_absorbed_ref_refuses_a_valid_lease_row(tmp_path: Path) -> None:
+    repo, source, accepted = _absorbed_ref(tmp_path)
+    acquire_lease(
+        state_database(repo),
+        lease=exact_lease(branch="work/absorbed", holder_ref="agent:test:case:holder"),
+    )
+    held = _retire(repo, branch="work/absorbed", source=source, accepted=accepted, apply=False)
+    assert held["required_gaps"] == ["absorbed_ref_lease_valid"]
+    assert git(repo, "rev-parse", "work/absorbed") == source
+
+
+def test_absorbed_ref_blocks_when_the_expired_row_drifts_before_the_effect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, source, accepted = _absorbed_ref(tmp_path)
+    acquire_lease(
+        state_database(repo),
+        lease=exact_lease(
+            branch="work/absorbed", holder_ref="agent:test:case:holder", ttl_seconds=-60
+        ),
+    )
+    original = absorbed_lease.leases_by_branch
+    calls = 0
+
+    def renewed(root: Path) -> dict[str, dict[str, object]]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return original(root)
+        return {}
+
+    monkeypatch.setattr(absorbed_lease, "leases_by_branch", renewed)
+    payload = _retire(
+        repo,
+        branch="work/absorbed",
+        source=source,
+        accepted=accepted,
+        apply=True,
+        blocked=True,
+    )
+    assert payload["verdict"] == "block"
+    assert payload["required_gaps"] == ["absorbed_ref_lease_drift"]
     assert git(repo, "rev-parse", "work/absorbed") == source

@@ -13,6 +13,8 @@ absorbed_by_required = { owner = "adapters.mutation" }
 absorbed_ref_conservation_unknown = { owner = "adapters.mutation" }
 absorbed_ref_head_drift = { owner = "adapters.mutation" }
 absorbed_ref_head_mismatch = { owner = "adapters.mutation" }
+absorbed_ref_lease_drift = { owner = "adapters.mutation" }
+absorbed_ref_lease_revoke_failed = { owner = "adapters.mutation" }
 absorbed_ref_missing = { owner = "adapters.mutation" }
 absorbed_ref_not_accepted = { owner = "adapters.mutation" }
 absorbed_ref_postcondition_failed = { owner = "adapters.mutation" }
@@ -745,6 +747,8 @@ lease_reacquire_existing_lease = { owner = "ethos", detail = "the value that fol
 lease_reacquire_expiry_invalid = { owner = "adapters.mutation" }
 lease_reacquire_snapshot_drift = { owner = "adapters.mutation" }
 lease_reacquire_work_lane_required = { owner = "adapters.mutation" }
+lease_revoke_ref_present = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+lease_revoke_requires_accepted_root = { owner = "adapters.mutation" }
 lease_reacquire_worktree_locked = { owner = "adapters.mutation" }
 lease_reacquire_worktree_not_linked = { owner = "adapters.mutation" }
 lease_rebind_generation_drift = { owner = "adapters.mutation" }

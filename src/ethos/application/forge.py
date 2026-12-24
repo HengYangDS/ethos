@@ -156,8 +156,9 @@ def _settle(
     outcome: dict[str, object] = {"state": "retried", "job": new}
     if new is None:
         outcome = {"state": "outcome_unknown"}
+    attestation = _attestation(request, "unknown" if new is None else "pass", outcome)
     try:
-        _record(root, request, "unknown" if new is None else "pass", outcome)
+        record_attestations(root, (attestation,))
     except Timeout, ValueError:
         # The retry was posted; a record that cannot be written leaves only its outcome unknown.
         return None
@@ -192,8 +193,15 @@ def _record(
     root: Path, request: RetryRequest, verdict: Verdict, outcome: dict[str, object]
 ) -> None:
     """Keep the request or its outcome in the repository's own Attestation set."""
+    record_attestations(root, (_attestation(request, verdict, outcome),))
+
+
+def _attestation(
+    request: RetryRequest, verdict: Verdict, outcome: dict[str, object]
+) -> Attestation:
+    """Build the member that keeps one retry request or its outcome."""
     effect = {"peer": request.peer, "job_id": request.job, "head": request.expect_head}
-    attestation = Attestation.issue(
+    return Attestation.issue(
         {
             "schema_version": 2,
             "predicate": _RETRY,
@@ -215,7 +223,6 @@ def _record(
             "mints_authority": False,
         }
     )
-    record_attestations(root, (attestation,))
 
 
 def _apply(root: Path, request: RetryRequest) -> str:

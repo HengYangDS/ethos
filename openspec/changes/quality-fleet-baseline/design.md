@@ -2,38 +2,51 @@
 
 ## Context
 
-Owner instruction G-20 (2026-12-25), C-12 (strong paradigm consistency across governed
-repositories), C-46 (common things sink into ETHOS). Sources: fleet inventory
+Owner G-20, C-12 and C-46 (2026-12-25). Sources: fleet inventory
 (`build/runtime/work/plan-team-20261224/notes/fleet-checks-inventory-20261225.md`),
-one-pager (`.../quality-tightening-onepager-20261225.md`). Status: proposal only.
+one-pager (`.../quality-tightening-onepager-20261225.md`), and the 19-repository matrix in
+`quality-dead-code-and-size/design.md`. Draft only.
+
+## Goals / Non-Goals
+
+Goals: migrate all 19 governed repositories to ETHOS adapters, retire private scripts, declare the by-language baseline. Non-goals: building adapters (quality-dead-code-and-size) or fixing findings.
 
 ## Current state (measured 2026-12-25)
 
-- `memory-ops` has no `.config/checks`; `agent-rules`, `architecture-publications`,
-  `openai-responses-proxy-rust` and `symphron` have few gates; the per-language baseline is
-  missing in many repositories (coverage in 8 of 19, gitleaks in 3, deptry in 4, pip-audit in
-  2).
-- The Rust repository has only the four rust-* profile gates and no cargo-audit/deny/machete
-  (see `quality-gate-tightening` design).
-- ETHOS's proof runs every pytest marker (no `-m` filter), so the 23 skip/xfail and the
-  opt-in marker names are a naming question for local lanes, not a proof gap.
-- Per-repository tool discovery counts are not measured yet; measuring them is a fleet-wide
+- memory-ops has no `.config/checks`; agent-rules, architecture-publications,
+  openai-responses-proxy-rust and symphron have few gates; coverage in 8 of 19, gitleaks
+  in 3, deptry in 4, pip-audit in 2.
+- 11 repositories have active worktrees; each must yield before migration.
+- Per-repository tool discovery counts are not measured yet; measuring them is a fleet
   inventory item for the 纳管回流 session.
 
-## Proposed items
+## Migration order
 
-- C6 one by-language baseline set in the paradigm; a repository may add gates but not remove
-  a baseline gate; a waiver is a dated declaration.
-- C5 import-linter allowlist entries carry expiry dates.
-- C7 pytest marker names and the 23 skip/xfail: decide whether `integration`/`slow`/
-  `benchmark` stay as local-run names.
+1. ETHOS itself: build and prove the adapters, retire its own `.config/checks` wrappers.
+2. Repositories that already run the tool: openai-responses-proxy (vulture, gitleaks,
+   deptry), aigw-cli (scc, golangci-lint), architecture-publisher (knip) — retire their
+   private scripts in the same batch.
+3. Repositories with a ruff/eslint base but no dead-code gate: di-effect, dmgr, ddwg-film,
+   ethos-film, filmkit, local-models, rethinking-work, symphron, toolchain-management,
+   web-ingestion-benchmark, data-department-recruitment.
+4. Thin repositories and memory-ops from zero: agent-rules, architecture-publications,
+   data-department-work-guidelines, openai-responses-proxy-rust, memory-ops.
 
 ## Decisions
 
 - The baseline is declared once in the paradigm; the dead-code and scc gates live in
   `quality-dead-code-and-size` and are referenced here, not repeated.
+- No repository-private runner stays after the adapter lands.
 
-## Risks
+## Preconditions
 
-- Rolling out the baseline touches 19 repositories; each repository's session owns its own
-  config and migration order.
+- Each repository's active lane yields; adapters accepted first.
+- Budget: DR-0010/DR-0047/DR-0054 review before implementation; after
+  `v0.3.0-beta.1`.
+
+## Risks / Trade-offs
+
+- Rolling out touches 19 repositories; each repository's session owns its config and
+  order.
+- A thin repository's first full baseline may surface many findings; report first, then
+  refuse.

@@ -16,6 +16,14 @@ Goals: two ETHOS rules advisory to required; record why one stays advisory. Non-
 
 ## Preconditions
 
+- Before making the two rules required, confirm the gates behind them (`repository-audit`
+  for `quality-gate-governance`, `skills` for `skill-portfolio-governance`) both pass on
+  the current head.
+- Before writing the `local-state-boundary` reason into the rule text, check it once
+  against the rule definition: the rule has subject `local-state-truth-boundary`,
+  required gate `generated-artifacts`, evidence `generated_artifact_topology`, and
+  path globs on `topology.toml`, `topology.py` and `artifacts.py`; the reason text must
+  match that definition.
 - Release window: after `v0.3.0-beta.1`.
 
 ## Risks / Trade-offs

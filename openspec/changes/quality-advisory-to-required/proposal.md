@@ -25,6 +25,8 @@ None.
 
 ## Impact
 
-`.ethos/rules.toml` only; no product code. Precondition: lands after
-`v0.3.0-beta.1`; the first full proof on the landing candidate shows whether any
-repository trips the two newly required rules.
+`.ethos/rules.toml` only; no product code. Precondition: first confirm the gates behind
+the two rules (`repository-audit` for `quality-gate-governance`, `skills` for
+`skill-portfolio-governance`) both pass today; the change lands after `v0.3.0-beta.1`;
+the first full proof on the landing candidate shows whether any repository trips the
+two newly required rules.

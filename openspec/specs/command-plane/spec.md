@@ -1016,9 +1016,9 @@ that the kernel neither enforces nor attests.
 
 ### Requirement: Accepted signature repair command
 
-ETHOS SHALL expose bounded repair of explicitly selected incorrect commit identity or signature,
-the readiness of a rebuild of every declared ref's history with `--rebuild <record>`, and a keyless
-`--census`; `--corrections` SHALL stay separate. Readiness is effect-free. Authorized
+ETHOS SHALL expose bounded repair of explicitly selected incorrect commit identity or signature
+with `--corrections`; the readiness, apply and rollback of a rebuild of every declared ref's
+history with `--rebuild <record>`; and a keyless `--census`. Readiness is effect-free. Authorized
 application SHALL preserve non-selected content, retain verifiable originals, re-sign affected
 objects and apply exact selected refs. Historical evidence SHALL NOT be relabeled current.
 
@@ -1120,6 +1120,22 @@ objects and apply exact selected refs. Historical evidence SHALL NOT be relabele
 - **WHEN** a correction's replacement identity gives an empty name or an empty email
 - **THEN** readiness refuses the correction with `history_repair_correction_invalid` before it
   reads any object
+
+#### Scenario: A repair names its corrections
+
+- **WHEN** a request gives neither `--corrections`, `--rebuild` nor `--census`
+- **THEN** it refuses before it reads a commit, and names the correction that re-signs one commit
+
+#### Scenario: A rebuild applies and rolls back by its own operations
+
+- **WHEN** an operator adds `--apply --authorize --expect-head <old> --backup <bundle> --key-stdin`
+  to `--rebuild <record>`, or `--rollback` with `--apply --authorize --expect-head <rebuilt>`
+- **THEN** it selects `lane.repair-signature.rebuild.apply` or
+  `lane.repair-signature.rollback.apply`, each destructive under `authorize`
+- **AND** `--rollback` without `--apply` selects `lane.repair-signature.rollback.preview`, which
+  reads the peers and writes nothing
+- **AND** `--key-stdin` or `--backup` beside `--rollback` refuses with
+  `command_field_refused:<field>`
 
 ### Requirement: Exact ref update observation is host independent
 

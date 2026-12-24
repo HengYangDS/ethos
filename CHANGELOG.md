@@ -12,6 +12,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.3.0-beta.1] - 2026-12-24
+
 ### Added
 
 - `ethos lane repair-signature --rebuild <record> --apply` rewrites the history that a landed record
@@ -55,14 +57,32 @@ historical bindings are governed by the [distribution specification](openspec/sp
   in messages and prose and stays in any other file. An unclassified result in a tag message refuses
   by the scan's gap alone; `rebuild_tag_message_untransformable` is gone.
 - **Breaking:** `ethos hook retire-supply` plans and releases only the consumer records whose
-  repository path is absent. The options `--release-absent` and `--grace-days` are gone.
+  repository path is absent. The options `--release-absent` and `--grace-days` are gone; call it
+  without them, as the one mode left takes neither.
 - `ethos publish --observe-hosted` tells a run whose failures can all come from a job that no runner
   took, as GitHub states in the job's annotation, apart from a failed one: the job, the run and the
   peer are `unacquired`, and the result is `unknown` with `hosted_run_unacquired:<peer>` instead of
   `block` with `hosted_run_failed:<peer>`.
+- The format gates `source-format`, `markdown-lint` and `config-quality` list the repository once
+  per report and ask Prettier's ignore file once, and `markdown-lint` takes its format verdict from
+  the format gate's bulk path. No verdict changes; when a formatter refuses a file,
+  `markdown-lint` reports the refusal alone instead of listing the drift found before it.
 - Patch admission no longer refuses a reference that a documentation page showed at the baseline in
   a line that the patch leaves alone, so a native apply is not refused for old text. A line that it
   writes, and a pipeline, a script or a module as a whole, still answer for what they name.
+- Not qualified by this release:
+  - a receipted rollback from a declared pin and a pin followed across landings, each reported by
+    the journey as `not_qualified`;
+  - interruption recovery and uninstall while a consumer runs, which the journey reports as
+    `not_qualified`;
+  - GitLab-hosted CI and GitLab publication, which the target does not declare, and the Homebrew
+    channel, which it does not qualify;
+  - Windows x64, which the target does not declare.
+- 0.3.0-beta.1 upgrades from 0.2.0. The command `ethos lane upgrade-from` reads 17 subjects on the
+  releasing host at `a5f50b678`: all 17 pin 0.2.0; none names an unlisted release, no consumer
+  record went unread and none is unrecorded. The release binding records `0.2.0` under
+  `[release.upgrade_from]` as `attested-main` and keeps the earlier 0.2.0-beta.14 to
+  0.2.0-beta.18 entries.
 
 ### Removed
 
@@ -73,8 +93,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   no longer removes `ethos-runtime-python` or reports `legacy_runtime_locator`; it no longer
   migrates the first Lease table, which now reads as `incompatible` and needs the authorized reset;
   a version 2 runtime manifest no longer names its source; and host installations pinned before
-  consumers were recorded are no longer planned for removal. A repository that still holds one of
-  these installs 0.2.0 first.
+  consumers were recorded are no longer planned for removal. Migration: a repository that still
+  holds one of these shapes installs 0.2.0 first.
 
 ### Fixed
 
@@ -109,6 +129,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   new commit as the way out of `contradiction`; it answered `proof_not_proven` for all of them.
 - A dependency-audit input that cannot be read is reported as `dependency_audit_input_unreadable`
   with the operating system error's name; the reason held the file's absolute host path.
+- An allowed format root without a trailing slash admits only that file. Today `.gitlab-ci.yml`
+  also admitted `.gitlab-ci.yml.bak.yml`.
+- Known defects that a release has repaired leave `defects/`: this release deletes
+  `retire-supply-release-absent-ignores-grace-days` (the release of absent consumers accepted
+  `--release-absent` and `--grace-days` and ignored the grace period; both options are gone).
+  103 entries remain.
 
 ## [0.2.0] - 2026-12-23
 

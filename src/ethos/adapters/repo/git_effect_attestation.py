@@ -138,30 +138,22 @@ def _effect_repository(
     environment: Mapping[str, str] | None,
     recorded: bool,
 ) -> str:
-    """Resolve an effect's repository, reading a recorded effect from the originals if need be.
+    """Resolve an effect's repository, reading a recorded effect among the originals it may need.
 
-    An effect recorded before a rebuild names commits that this repository may have collected.
+    An effect recorded before a rebuild names commits that this repository may have collected, so a
+    recorded effect reads with every rebuild's originals attached from its first attempt.
     """
-
-    def resolved(environment: Mapping[str, str] | None) -> str:
-        return resolve_git_effect_repository(
-            root,
-            effect,
-            before,
-            environment=environment,
-            allow_absent_prestate=plan.policy.get("repository_prestate") == "absent",
-            plan=plan,
-            current_scope=not recorded,
-            historical_identity=recorded,
-        )
-
-    try:
-        return resolved(environment)
-    except ValueError:
-        attached = attached_originals(root) if recorded and environment is None else None
-        if attached is None:
-            raise
-        return resolved(attached)
+    attached = attached_originals(root) if recorded and environment is None else None
+    return resolve_git_effect_repository(
+        root,
+        effect,
+        before,
+        environment=environment if attached is None else attached,
+        allow_absent_prestate=plan.policy.get("repository_prestate") == "absent",
+        plan=plan,
+        current_scope=not recorded,
+        historical_identity=recorded,
+    )
 
 
 def validate_git_effect_attestation(

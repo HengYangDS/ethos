@@ -45,7 +45,8 @@ PUBLISH = Command(
         operation(
             "publish.hosted.observe",
             "Report whether the head's hosted runs passed on every CI peer; with none, pass.",
-            select="observe_hosted=true target_refs=unset receipt=unset retire=false apply=false",
+            select="observe_hosted=true target_refs=unset receipt=unset retire=false apply=false "
+            "rebuild=unset",
             request="expect_head",
             effects="read remote-read",
             exit_kind="verdict",
@@ -53,7 +54,7 @@ PUBLISH = Command(
         operation(
             "publish.probe",
             "Derive the exact publication request of each ref from the live peers.",
-            select="target_refs=set receipt=unset retire=false apply=false",
+            select="target_refs=set receipt=unset retire=false apply=false rebuild=unset",
             request="peer_ids probe_remote expect_head",
             effects=_PROBED,
             exit_kind="verdict",
@@ -61,7 +62,7 @@ PUBLISH = Command(
         operation(
             "publish.apply",
             "Apply a derived publication request to its peers.",
-            select="receipt=set retire=false apply=true",
+            select="receipt=set retire=false apply=true rebuild=unset",
             request="receipt_sha256 authorize expect_head",
             effects=_APPLIED,
             authorization="authorize",
@@ -70,7 +71,7 @@ PUBLISH = Command(
         operation(
             "publish.retire.probe",
             "Derive the exact retirement request of each ref from the live peers.",
-            select="retire=true target_refs=set receipt=unset apply=false",
+            select="retire=true target_refs=set receipt=unset apply=false rebuild=unset",
             request="peer_ids probe_remote expect_head",
             effects=_PROBED,
             exit_kind="verdict",
@@ -78,7 +79,7 @@ PUBLISH = Command(
         operation(
             "publish.retire.apply",
             "Retire the refs a derived retirement request names from its peers.",
-            select="retire=true receipt=set apply=true",
+            select="retire=true receipt=set apply=true rebuild=unset",
             request="receipt_sha256 authorize expect_head",
             effects=_APPLIED,
             authorization="authorize",
@@ -88,7 +89,8 @@ PUBLISH = Command(
         operation(
             "publish.rebuild.probe",
             "Report what each peer still lacks of a rebuilt history.",
-            select="rebuild=set target_refs=unset receipt=unset observe_hosted=false apply=false",
+            select="rebuild=set target_refs=unset receipt=unset observe_hosted=false apply=false "
+            "retire=false",
             request="peer_ids expect_head",
             effects=_PROBED,
             exit_kind="verdict",
@@ -96,7 +98,8 @@ PUBLISH = Command(
         operation(
             "publish.rebuild.apply",
             "Publish a rebuilt history into empty peers, its tags first.",
-            select="rebuild=set target_refs=unset receipt=unset observe_hosted=false apply=true",
+            select="rebuild=set target_refs=unset receipt=unset observe_hosted=false apply=true "
+            "retire=false",
             request="peer_ids authorize expect_head",
             effects=_APPLIED,
             authorization="authorize",

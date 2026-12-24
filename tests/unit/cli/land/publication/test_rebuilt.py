@@ -14,6 +14,7 @@ from ethos.adapters.repo.commit.rebuild.side_store import side_repository
 from ethos.adapters.repo.git import current_tree
 from ethos.contracts.operations.publish import PublishRequest
 from ethos.contracts.outcome import OutcomeError
+from ethos.contracts.outcome import refuse
 from ethos.repository.paradigm.peer_identity import marker_image
 from ethos.repository.paradigm.peer_identity import rebuild_image
 from ethos.result import EthosResult
@@ -158,6 +159,10 @@ def test_a_rebuilt_history_reaches_only_empty_peers_and_continues(
     assert sent == [(TAG_REF,), (TAG_REF,), BRANCHES]
     assert set(judged) == {("accepted_content", ())}
 
+    git(repo, "update-ref", "-d", TAG_REF)
+    lost = _publish(repo, new, blocked=True)
+    assert (lost["verdict"], list(lost["required_gaps"])) == ("block", ["rebuild_ref_state"])
+
 
 def test_a_git_failure_while_the_steps_are_read_is_a_blocked_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -224,3 +229,32 @@ def test_two_retag_receipts_are_refused_as_ambiguous(
         release.mapped_release_provenance(repo, ref=TAG_REF, oid=oid)
 
     assert "release_retag_receipt_ambiguous" in str(refused.value)
+
+
+def test_the_rebuild_probe_asks_for_the_head_it_publishes(tmp_path: Path) -> None:
+    """A probe without its head refuses like an ordinary probe, and names no foreign step."""
+    repo, _peers, _before, _new = _released_and_rebuilt(tmp_path)
+    request = PublishRequest.model_validate({"rebuild": RECORD})
+
+    result = rebuilt.publish_rebuilt(repo, request)
+
+    assert (result.verdict, result.state, result.next_action) == ("block", "blocked", "")
+    assert list(result.required_gaps) == ["expect_head_required"]
+
+
+def test_an_unconfirmed_step_read_keeps_the_unknown_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refusal that carries an unconfirmed verdict never reports as a known block."""
+    repo, _peers, _before, new = _released_and_rebuilt(tmp_path)
+
+    def unobserved(*_args: object) -> list[object]:
+        refuse("rebuild_peer_unread:gitlab", verdict="unknown")
+
+    monkeypatch.setattr(rebuilt, "rebuilt_steps", unobserved)
+    request = PublishRequest.model_validate({"rebuild": RECORD, "expect_head": new})
+
+    result = rebuilt.publish_rebuilt(repo, request)
+
+    assert (result.verdict, result.state) == ("unknown", "unknown")
+    assert list(result.required_gaps) == ["rebuild_peer_unread:gitlab"]

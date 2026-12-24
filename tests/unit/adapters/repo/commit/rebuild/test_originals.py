@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from ethos.adapters.repo.commit.rebuild.originals import History
+from ethos.adapters.repo.commit.rebuild.originals import number_files
 from ethos.adapters.repo.commit.rebuild.originals import original_history
 from ethos.adapters.repo.commit.rebuild.originals import original_sightings
 from ethos.adapters.repo.commit.rebuild.originals import reaching
@@ -175,3 +177,17 @@ def test_git_finds_a_messages_trailers_and_its_closing_paragraph(tmp_path: Path)
         ("paragraph", rebuild_image("paragraph", closing)),
         ("host", marker_image("host", H1)),
     ]
+
+
+def test_a_gitlink_object_is_never_a_number_file() -> None:
+    """A tree's entry is a text by its own mode: a gitlink's object is a commit, not digits."""
+    commit, blob, tree = "1" * 40, "2" * 40, "3" * 40
+    history = History(
+        sightings=[],
+        commits=[],
+        links={},
+        headers={},
+        entries={tree: (("100644", "notes/data.txt", blob), ("160000", "vendor/lib", commit))},
+    )
+
+    assert number_files(history) == {blob}

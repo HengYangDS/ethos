@@ -104,7 +104,7 @@ this is a draft.
   (adapter code and tests) must first pass a DR-0010/DR-0047/DR-0054 budget review or cut
   scope, because product and test budgets are already past the recheck line.
 - Follow-up Changes, in priority order: (1) zero-cost activation of existing gates
-  (`quality-zero-cost-activation`); (2) type and lint strictness
+  (`quality-gate-tightening`); (2) type and lint strictness
   (`quality-type-lint-strictness`); (3) coverage and mutation
   (`quality-coverage-and-mutation`); (4) advisory rules to required
   (`quality-advisory-to-required`); (5) security and supply unification

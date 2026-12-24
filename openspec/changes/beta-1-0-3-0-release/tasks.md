@@ -26,21 +26,27 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
+- [x] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
       has not seen the lane covers every changed path and each of its comments has a verdict.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
-- [ ] 2.3 Archive and prove. Done when the Change is archived, a full proof at the archived
-      head (`ethos prove --execute --full --expect-head <HEAD>`) passes, the head lands,
-      closeout passes and the accepted root is bootstrapped.
-- [ ] 2.4 Rehearse the release build on GitHub before the landing: publish the lane's proposal ref
-      and dispatch `ETHOS CI` with `rehearse_head`. Done when the `release rehearsal` job passes.
-- [ ] 2.5 Publish `dev`, then `main`, to each declared peer with `ethos publish --probe-remote`.
-      Done when both peers match the accepted head.
-- [ ] 2.6 Qualify the release head on both Forges, create the signed annotated tag with
-      `ethos land --release` and publish the tag. Done when both qualifications pass and the tag
-      is on both peers.
-- [ ] 2.7 Build the published release on `main`, run the hosted journey, accept the release on the
-      releasing host and install it as the host's global `ethos`. Done when the release assets
-      are published and verified, the journey passes, the acceptance is recorded and the global
-      `ethos` is the released version.
+      Done at `12c1b7ea0`: a fresh general-purpose agent reviewed `1a72e6303..12c1b7ea0`; five
+      findings (two missing CHANGELOG lines, the repaired defect, two nits) were answered in
+      `12c1b7ea0` and confirmed resolved; no code path changed; record at
+      `hardening/lane/proof/review-release-0-3-0-beta-1.md`.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done when none reports a finding on the committed head. Pre-check
+      b1pc1 at `12c1b7ea0`: passed, 0 findings; static checks passed; impacted tests 121 of 571
+      test files, 1,920 passed, 1 skipped in 674.47 s (`hardening/lane/precheck-b1pc1.launch.out`,
+      ended 10:53:23).
+
+## Workflow follow-up
+
+- Archive with `archive-all.zsh`, the full proof at the archive head, land, closeout and bootstrap
+  the accepted root.
+- Before the landing, rehearse the release build on GitHub: publish the lane's proposal ref and
+  dispatch `ETHOS CI` with `rehearse_head`; rehearse again when the release head moves.
+- Publish `dev`, then `main`, to each declared peer; qualify the release head on both Forges;
+  create the signed annotated tag with `ethos land --release` and publish it.
+- Build the published release on `main`, run the hosted journey, accept the release on the
+  releasing host with `ethos release accept`, and install it as the host's global `ethos`.
+- If the tag does not fall on the day the entry is dated, move the entry's date to the tag's day
+  and say in `design.md` why it moved.

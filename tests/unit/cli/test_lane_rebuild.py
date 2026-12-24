@@ -144,3 +144,58 @@ def test_readiness_without_the_key_flag_reads_no_key_and_refuses(
     assert sys.stdin.tell() == 0
     assert (unflagged["state"], unflagged["required_gaps"]) == ("blocked", gaps)
     assert list(offered.required_gaps) == gaps
+
+
+@pytest.mark.parametrize(
+    ("fields", "owner", "applies"),
+    [
+        (
+            {"rebuild": RECORD, "key_stdin": True, "apply": True, "authorize": True},
+            "rebuild_history",
+            True,
+        ),
+        ({"rebuild": RECORD, "rollback": True}, "undo_rebuild", False),
+        (
+            {"rebuild": RECORD, "rollback": True, "apply": True, "authorize": True},
+            "undo_rebuild",
+            True,
+        ),
+    ],
+)
+def test_the_apply_and_the_rollback_reach_their_owners(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    fields: dict[str, object],
+    owner: str,
+    applies: bool,
+) -> None:
+    """Each mode runs through its application entry, which hands its owner the bound request."""
+    calls: list[dict[str, object]] = []
+
+    def capture(root: Path, **kwargs: object) -> dict[str, object]:
+        calls.append(kwargs | {"root": root})
+        return {
+            "verdict": "pass",
+            "state": "ready",
+            "required_gaps": [],
+            "head": HEAD,
+            "previous_head": "",
+        }
+
+    monkeypatch.setattr(f"ethos.application.lane.repair.{owner}", capture)
+    result = invoke(COMMAND, tmp_path, fields, stdin=KEY_TEXT)
+
+    assert result.verdict == "pass"
+    assert len(calls) == 1
+    call = calls[0]
+    assert call["root"] == tmp_path
+    assert call["record"] == RECORD
+    assert call["expect_head"] == ""
+    if owner == "rebuild_history":
+        assert call["key"] == KEY_TEXT
+        assert call["authorized"] is True
+        assert call["backup"] is None
+    else:
+        assert call["apply"] is applies
+        assert call["authorized"] is applies

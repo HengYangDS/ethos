@@ -20,3 +20,6 @@ Purpose: define what can support a bounded repository verdict.
 - Local fallback evidence must be gathered on a stable Git HEAD; if HEAD moves
   during a gate bundle, discard the evidence and rerun on the new head.
 - Evidence must distinguish dry-run readiness from executed proof.
+- A passing countable threshold supports a passing verdict only with the direct
+  observation of its protected outcome; a threshold reached by removing, shortening, or
+  reshaping the protected result supports none.

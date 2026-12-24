@@ -290,6 +290,15 @@ for its declared claim: technical verification, delivery and business outcomes r
 Cross-repository learning may propose shared mechanism improvements, but does not transfer another
 repository's authority or private business context.
 
+### Derived Measures And Protected Outcomes
+
+A derived countable threshold or gate is evidence for a protected outcome, never the goal. A
+Change that adopts or enforces one names the protected outcome it approximates, how the two can
+diverge, and the direct observation that shows the outcome survives. Acceptance and review check
+that observation as well as the threshold; the protected outcome prevails when they conflict.
+Removing, shortening, or reshaping the protected result to meet a count fails the obligation
+rather than satisfying it.
+
 ## Invalid-State Taxonomy
 
 The invalid-state taxonomy is open, not a closed ontology. Operations may preserve an unknown
@@ -522,3 +531,4 @@ boundary; their rendered dashboards, indexes, and command output remain projecti
 13. Each recovered obligation is accepted, superseded, pending verification or rejected.
 14. Official and mature capabilities precede custom machinery; pure decisions precede effects.
 15. Superseded compatibility, feedback ledgers and memory-backed product truth retire.
+16. A derived measure is evidence for its protected outcome, never the goal.

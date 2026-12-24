@@ -482,27 +482,22 @@ def push_admission_report(
         trusted=str(baseline or remote_head or ""),
         advertisement=advertised,
     )
-    ref_gaps = [
-        *string_sequence(ref_admission.get("enforcement_gaps")),
-        *replaced_original_gaps(repo, remote_head),
-    ]
+    unavailable = string_sequence(ref_admission.get("enforcement_gaps"))
+    rebuild_gaps = replaced_original_gaps(repo, remote_head)
+    ref_gaps = [*unavailable, *rebuild_gaps]
     # Each of these blocks the push by itself; the observed intent's own gaps reduce the verdict.
     blocking = (*ref_gaps, *proof_gaps, *topology_gaps, *closeout_gaps, *identity_gaps)
     observed_gaps = string_sequence(observed.get("required_gaps"))
     gaps = list(dict.fromkeys((*ref_gaps, *observed_gaps, *blocking)))
-    reason = (
-        "publication_ref_unavailable"
-        if ref_gaps
-        else "peer_identity_refused"
-        if identity_gaps
-        else "push_to_protected_role_not_proven"
-        if proof_gaps or topology_gaps or closeout_gaps
-        else "pushed_commit_policy_not_allowed"
-        if commits.get("required_gaps")
-        else "publication_intent_not_admitted"
-        if observed.get("required_gaps")
-        else "push_admitted"
+    named = (
+        ("publication_ref_unavailable", unavailable),
+        ("rebuild_peer_not_empty", rebuild_gaps),
+        ("peer_identity_refused", identity_gaps),
+        ("push_to_protected_role_not_proven", proof_gaps or topology_gaps or closeout_gaps),
+        ("pushed_commit_policy_not_allowed", commits.get("required_gaps")),
+        ("publication_intent_not_admitted", observed.get("required_gaps")),
     )
+    reason = next((name for name, blocked in named if blocked), "push_admitted")
     verdict = reduce_verdicts(
         report_verdict(observed), "block" if blocking else "pass", required_gaps=tuple(gaps)
     )

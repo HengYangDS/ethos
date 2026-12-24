@@ -7,6 +7,7 @@ import pytest
 
 import ethos.adapters.mutation.accepted.rebuild as rebuild
 import ethos.application.publication.rebuilt as rebuilt
+from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.commit.rebuild.side_store import side_repository
 from ethos.adapters.repo.git import current_tree
 from ethos.contracts.operations.publish import PublishRequest
@@ -29,6 +30,7 @@ from tests.support.rebuild import record
 from tests.unit.cli.land.publication.support import TAG_REF
 from tests.unit.cli.land.publication.support import accepted_release_fixture
 from tests.unit.cli.land.publication.support import pre_push
+from tests.unit.cli.land.publication.support import pre_push_report
 from tests.unit.cli.land.publication.support import publication_peers
 from tests.unit.cli.land.publication.support import release_cli
 
@@ -117,6 +119,9 @@ def test_a_rebuilt_history_reaches_only_empty_peers_and_continues(
     assert "authorization_required" in refused
     assert {"rebuild_peer_not_empty:gitlab", *_replaced(BRANCHES)} <= set(refused)
     assert "rebuild_peer_not_empty" in pre_push(repo, after[TAG_REF], before[TAG_REF])[1]
+    main = "refs/heads/main"
+    _code, branch = pre_push_report(repo, after[main], before[main], ref=main)
+    assert branch["decision"] == {"action": "block", "reason": "rebuild_peer_not_empty"}
     assert (_held(peers["gitlab"]), _held(peers["github"])) == (before, {})
 
     for ref in before:
@@ -150,3 +155,25 @@ def test_a_rebuilt_history_reaches_only_empty_peers_and_continues(
     assert [_held(peer) for peer in peers.values()] == [after] * 2
     assert sent == [(TAG_REF,), (TAG_REF,), BRANCHES]
     assert set(judged) == {("accepted_content", ())}
+
+
+def test_a_git_failure_while_the_steps_are_read_is_a_blocked_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Git failure before any step ends the run with its gap, never as an escaped exception."""
+    repo, _peers, _before, new = _released_and_rebuilt(tmp_path)
+
+    def failing(*_args: object) -> list[object]:
+        code = "git_executable_unavailable"
+        raise ProcessExecutionError(code, reason="git not found")
+
+    monkeypatch.setattr(rebuilt, "rebuilt_steps", failing)
+    request = PublishRequest.model_validate({"rebuild": RECORD, "expect_head": new})
+
+    result = rebuilt.publish_rebuilt(repo, request)
+
+    assert (result.verdict, result.state, list(result.required_gaps)) == (
+        "block",
+        "blocked",
+        ["git_executable_unavailable"],
+    )

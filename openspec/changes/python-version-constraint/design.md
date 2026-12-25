@@ -11,7 +11,8 @@ the allowed set of the whole constraint. Status: draft only.
 ## Goals / Non-Goals
 
 Goals: one paradigm rule naming the two allowed `requires-python` forms for governed
-repositories that use Python, ETHOS included. Non-goals: the enforcement code (base
+repositories that use Python, ETHOS included, with a spec delta that corrects the
+existing scenario and lower-bound sentence to the accepted forms. Non-goals: the enforcement code (base
 development role), pinning tool versions, or changing any other ecosystem's version
 declaration.
 
@@ -23,11 +24,17 @@ A governed repository (ETHOS included) whose `pyproject.toml` declares
 - `>=3.12,<3.15`
 - `>=3.14,<3.15`
 
-Spaces after the comma are ignored when comparing. Any other form (a different lower
-bound, a missing upper bound, `==` pins, `~=` ranges) is reported by the paradigm check.
+Whitespace around the comparison operators and the comma is ignored when comparing, as
+PEP 440 allows. Any other form (a different lower bound, a missing upper bound, `==`
+pins, `~=` ranges) is reported by the paradigm check. A Python repository that declares
+no `requires-python` is reported by the existing ecosystem module requirement
+(`Ecosystem modules lock their manifests`), not by a second gap.
 
 ## Decisions
 
+- The spec delta modifies `Ecosystem modules lock their manifests` (its `>=` lower-bound
+  sentence and its scenario `A repository declares its own Python version`, which wrote
+  `>=3.14` with no upper bound) and adds `Python repositories declare one accepted version range`.
 - One rule in the paradigm, enforced by ETHOS `status`/gate (base development role); a
   repository declares nothing beyond its `pyproject.toml`.
 - `>=3.14,<3.15` is the narrower form for repositories that use 3.14-only features;

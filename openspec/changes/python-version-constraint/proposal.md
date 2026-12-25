@@ -17,7 +17,9 @@ Current facts (纳管回流, 2026-12-25): of 20 governed repositories + ETHOS, 1
 - Contract-document role: one paradigm rule (`repository-paradigm`) and its reference
   text: a governed repository (ETHOS included) whose `pyproject.toml` declares
   `project.requires-python` shall use exactly one of `>=3.12,<3.15` or `>=3.14,<3.15`.
-  Any other form is reported; spaces around the comma are accepted.
+  Any other form is reported; whitespace around the comparison operators and the comma is
+  ignored, as PEP 440 allows. A Python repository that declares no `requires-python` is
+  reported by the existing ecosystem module requirement, not by a second gap.
 - Base development role: the `status`/gate check that enforces the rule (separate
   assignment).
 - Fleet: `web-ingestion-benchmark` is corrected in its first rebind Change (纳管回流); no
@@ -31,12 +33,14 @@ None.
 
 ### Modified Capabilities
 
-`repository-paradigm` (Python version constraint). `skip_specs: true` while this is a draft.
+`repository-paradigm` (Python version constraint; delta in `specs/repository-paradigm/spec.md`).
 
 ## Impact
 
-The paradigm rule text and reference; the `status`/gate check (base development role);
-`web-ingestion-benchmark`'s `pyproject.toml` via its rebind Change.
+The paradigm rule text and reference plus the spec delta (it corrects the existing scenario
+that wrote `requires-python = ">=3.14"` and the `>=` lower-bound sentence); the
+`status`/gate check (base development role); `web-ingestion-benchmark`'s `pyproject.toml`
+via its rebind Change.
 
 ## Preconditions
 

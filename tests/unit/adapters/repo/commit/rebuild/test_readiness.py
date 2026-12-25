@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+from itertools import count
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -38,6 +39,11 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 def _keyed(oid: str) -> str:
     return f'{{ digest = "{digest(rebuild_image("oid", oid))}" }}'
+
+
+def _quoted(oid: str) -> str:
+    """A prefix of `oid` that holds a hex letter, so a quote is never read as a decimal number."""
+    return next(oid[:at] for at in range(7, len(oid) + 1) if not oid[:at].isdigit())
 
 
 def _commit_tree_probe(github: Path) -> str:
@@ -86,7 +92,7 @@ def _land(repo: Path, origin: str, *, push: bool = True, refs: str = "", **edits
         "retain": '"api/v4/projects"',
         "refs": MAIN + refs,
     } | edits
-    message = f"docs: declare the rebuild after {origin[:10]}"
+    message = f"docs: declare the rebuild after {_quoted(origin)}"
     old = land_record(repo, record(origin, **fields), message)
     git(repo, "branch", "-f", "main", old)
     if push:
@@ -128,6 +134,29 @@ def test_readiness_reports_by_count_and_index_and_writes_nothing(tmp_path: Path)
     assert not any(value in json.dumps(report) for value in (H1, F1, "api/v4"))
 
 
+def _decimal_base(repo: Path) -> str:
+    """Add commits beside HEAD until a short ID holds ten decimal digits alone, and move to it."""
+    for at in count():
+        made = git(repo, "commit-tree", "-S", "HEAD^{tree}", "-p", "HEAD", "-m", f"docs: {at}")
+        if made[:10].isdigit():
+            break
+    git(repo, "reset", "-q", "--hard", made)
+    return made
+
+
+def test_a_base_whose_ten_leading_digits_are_decimal_is_still_quoted(tmp_path: Path) -> None:
+    """A landing message quotes the base by a prefix with a hex letter, never as a decimal ID."""
+    repo, _base = peer_history(tmp_path, extra=RETAINED, bare=True)
+    base = _decimal_base(repo)
+    _land(repo, base)
+
+    report = _read(repo)
+
+    assert (report["state"], report["required_gaps"]) == ("ready_to_rebuild", []), report
+    assert report["quoted_ids"] == {"commit": {"commit": 1}}
+    assert report["decimal_ids"] == []
+
+
 def _case(repo: Path, base: str, case: str) -> dict[str, str]:
     """Change the repository or the record so that exactly one refusal applies."""
     root = git(repo, "rev-list", "--max-parents=0", "HEAD")
@@ -164,7 +193,9 @@ def _case(repo: Path, base: str, case: str) -> dict[str, str]:
     if case in {"ref", "keep-unpublishable"}:
         git(repo, "branch", "topic", root)
     if case == "keep-quotes":
-        quoted = git(repo, "commit-tree", EMPTY_TREE, "-p", root, "-m", f"docs: after {base[:10]}")
+        quoted = git(
+            repo, "commit-tree", EMPTY_TREE, "-p", root, "-m", f"docs: after {_quoted(base)}"
+        )
         git(repo, "branch", "topic", quoted)
     if case in {"keep-affected", "retag-unreleased", "private", "untransformable"}:
         message = {"private": f"release {ipv4(10, 0, 0, 1)}", "untransformable": note["after-host"]}

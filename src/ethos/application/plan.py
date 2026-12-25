@@ -295,9 +295,12 @@ def _compiled_rule_inputs(
     return rules, gate_definitions, full_gates
 
 
-def _append_unique(items: list[dict[str, object]], item: dict[str, object]) -> None:
-    if item not in items:
-        items.append(item)
+def _add_reason(
+    reasons: dict[str, list[dict[str, object]]], key: str, reason: dict[str, object]
+) -> None:
+    entries = reasons.setdefault(key, [])
+    if reason not in entries:
+        entries.append(reason)
 
 
 def _match_changed_paths(
@@ -317,10 +320,7 @@ def _match_changed_paths(
             path_list = matched_paths_by_rule.setdefault(rule_id, [])
             if path not in path_list:
                 path_list.append(path)
-            _append_unique(
-                reasons.setdefault(rule_id, []),
-                {"rule": rule_id, "kind": "path_match", "path": path},
-            )
+            _add_reason(reasons, rule_id, {"rule": rule_id, "kind": "path_match", "path": path})
         if not matched_any:
             unmatched.append(path)
     return matched_paths_by_rule, reasons, unmatched
@@ -338,8 +338,9 @@ def _close_consumers(
             for target in string_sequence(rule.get("consumes_rules")):
                 if target not in selected:
                     continue
-                _append_unique(
-                    reasons.setdefault(rule_id, []),
+                _add_reason(
+                    reasons,
+                    rule_id,
                     {"rule": rule_id, "kind": "consumer", "consumes": target},
                 )
                 if rule_id not in selected:
@@ -375,7 +376,7 @@ def _resolve_required_gates(
                 required_by_id[gate_name] = gate
                 required_order.append(gate_name)
             for reason in reasons.get(rule_id, []):
-                _append_unique(required_reasons.setdefault(gate_name, []), reason)
+                _add_reason(required_reasons, gate_name, reason)
         matched_rules.append(
             {
                 "id": rule_id,

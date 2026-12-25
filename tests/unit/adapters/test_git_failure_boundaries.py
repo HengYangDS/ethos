@@ -11,6 +11,7 @@ import ethos.adapters.process as process_adapter
 import ethos.adapters.repo.git as git_adapter
 import ethos.adapters.repo.git_remote as git_remote
 from ethos.adapters.admission.current.resolution import resolve_current_resolution
+from ethos.repository.paradigm.parameters import seconds
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.unit.admission.current.support import HEAD
@@ -178,12 +179,20 @@ def test_native_git_transport_timeout_kills_and_reaps_the_owned_process(
     with socket.socket() as listener:
         listener.bind(("localhost", 0))
         listener.listen(1)
-        listener.settimeout(10)
+        listener.settimeout(seconds("tool"))
         program = (
-            "import pathlib, socket, time; "
-            f"time.sleep({startup_delay}); print('started', flush=True); "
-            f"s = socket.create_connection({listener.getsockname()!r}, timeout=10); "
-            "s.settimeout(None); s.sendall(b'R'); s.recv(1); "
+            "import pathlib, socket, time\n"
+            f"time.sleep({startup_delay}); print('started', flush=True)\n"
+            f"deadline = time.monotonic() + {seconds('tool')!r}\n"
+            "while True:\n"
+            "    try:\n"
+            f"        s = socket.create_connection({listener.getsockname()!r}, timeout={seconds('tool')!r})\n"
+            "        break\n"
+            "    except OSError:\n"
+            "        if time.monotonic() >= deadline:\n"
+            "            raise\n"
+            "        time.sleep(0.2)\n"
+            "s.settimeout(None); s.sendall(b'R'); s.recv(1)\n"
             f"pathlib.Path({str(late)!r}).write_text('escaped')"
         )
 

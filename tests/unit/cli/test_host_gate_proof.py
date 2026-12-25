@@ -161,8 +161,8 @@ def test_host_admission_requires_committed_executable_source(tmp_path: Path, *, 
         assert report["required_gaps"] == ["gate_policy_source_missing:check:tools/check.sh"]
     else:
         assert report["required_gaps"] == [
-            "quality_obligation_unproven:behavior",
-            "quality_obligation_unproven:static-analysis",
+            "quality_gate_undeclared:behavior",
+            "quality_gate_undeclared:static-analysis",
         ]
     assert git(repo, "status", "--short") == before
 

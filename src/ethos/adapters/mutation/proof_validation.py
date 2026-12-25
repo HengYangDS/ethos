@@ -7,8 +7,8 @@ from typing import cast
 
 from ethos.adapters.mutation.proof_artifacts import plan_document
 from ethos.adapters.mutation.proof_artifacts import write_proof_artifact
+from ethos.adapters.mutation.remediation.guidance import remediation_data
 from ethos.adapters.store.state.schema import local_state_root
-from ethos.application.proof.report import remediation_data
 from ethos.contracts.outcome import Outcome
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import gate_outcome

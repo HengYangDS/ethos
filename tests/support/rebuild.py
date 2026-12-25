@@ -73,12 +73,13 @@ def peer_history(
     return repo, commit_fixture(repo, "docs: name a peer", signed=signed)
 
 
-def decimal_commit(repo: Path) -> str:
+def decimal_commit(repo: Path, *, digits: int = 7, signed: bool = False) -> str:
     """Add commits beside HEAD until a short ID holds decimal digits alone, and move to that one."""
+    sign = ("-S",) if signed else ()
     made = ""
     for at in count():
-        made = git(repo, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", f"docs: {at}")
-        if made[:7].isdigit():
+        made = git(repo, "commit-tree", *sign, "HEAD^{tree}", "-p", "HEAD", "-m", f"docs: {at}")
+        if made[:digits].isdigit():
             break
     git(repo, "reset", "-q", "--hard", made)
     return made

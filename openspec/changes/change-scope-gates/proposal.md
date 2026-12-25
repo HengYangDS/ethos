@@ -16,8 +16,11 @@ ETHOS and that archify is the first place to try them.
 
 ## What Changes
 
-- A changed path that matches no active rule selects the complete gate set for the repository,
-  and the plan names every such path. A rule compilation gap does the same.
+- A changed path that matches no active rule selects the complete gate set for the repository
+  (the gate set a full proof runs), and the plan names every such path. A rule compilation gap
+  does the same.
+- A rule's required gate that does not resolve to a declared gate is a compilation gap; rule
+  matching no longer skips an unresolved gate silently.
 - A rule may declare the rule ids whose subjects it consumes. A changed path that selects a rule
   selects, transitively, every rule that consumes it; each selected gate carries the rule and
   the direct match or consumer edge that selected it.
@@ -29,8 +32,9 @@ ETHOS and that archify is the first place to try them.
 - A read-only shadow comparison against archify's `scripts/ci-scope.mjs` over recently merged pull
   requests confirms ETHOS selects a superset of archify's gates.
 
-Not breaking: every path that matches a rule and every rule without consumer declarations keeps
-its present selected gates; only rules that previously selected nothing gain gates.
+Not breaking: a repository whose changed paths all match rules and whose rule set has no
+compilation gap keeps its present selected gates; only unmatched paths, compilation gaps and
+rules with consumer declarations select additional gates.
 
 ## Capabilities
 
@@ -47,9 +51,10 @@ None.
 
 ## Impact
 
-- `src/ethos/contracts/rules.py` and `src/ethos/repository/policy/rules/compile.py` for the
-  declared consumer field and its validation; `src/ethos/application/plan.py` for selection and
-  its report; `openspec/config.yaml` rule guidance only if the field needs a rule sentence.
+- `src/ethos/contracts/rules.py`, `system/schemas/kernel/rule.schema.json` and
+  `src/ethos/repository/policy/rules/compile.py` for the declared consumer field, its schema and
+  its validation; `src/ethos/application/plan.py` for selection and its report;
+  `openspec/config.yaml` rule guidance only if the field needs a rule sentence.
 - The command reference for `ethos plan --changed`.
 - Not here: replacing archify's `scripts/ci-scope.mjs`, which stays the authority for archify's
   CI until its own Change retires it; deriving consumer edges from parsed imports, which no

@@ -33,7 +33,7 @@ room.
 On 2026-12-25 the source-budget measure read 129,824 of 130,000 at `d9004796f`, the head of
 `dev`, with 176 free; product 94,017 of 95,000 and tools 8,831 of 10,000.
 
-The same day the lane `lane-operations`, which adds the `ethos lane lease revoke` verb and makes
+The same day the lane `lane-operations`, which adds the lease revoke verb and makes
 an absorbed-ref retirement revoke an expired Lease row, read 130,248 at `4cb43cdf6`: its tests
 add 3,092 tokens, 424 line-equivalents, and the lane is 248 over the ceiling. It is ready to land
 otherwise: its incremental precheck passed on its archived tree (drlo-pc13-arc, 55 of 580 test

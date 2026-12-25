@@ -15,8 +15,9 @@ figure is a reading of the source-budget measure in line-equivalents, read on th
 Both trees carry the same ceiling, 130,000 for tests, 95,000 for product and 10,000 for tools.
 `dev` therefore has 176 free, and the lane needs 424: it is 248 over. The lane adds 2,314
 tokens of product code (327 line-equivalents) and 3,092 tokens of tests (424 line-equivalents):
-`tests/unit/lanes/lease/test_revoke.py` 1,892, `tests/unit/lanes/retirement/test_absorbed_ref_lease.py`
-1,012, `tests/unit/lanes/retirement/test_absorbed_ref_retirement.py` +296, and
+`tests/unit/lanes/lease/test_revoke.py` 1,892,
+`tests/unit/lanes/retirement/test_absorbed_ref_lease.py` 1,012,
+`tests/unit/lanes/retirement/test_absorbed_ref_retirement.py` +296, and
 `tests/unit/lanes/retirement/test_absorbed_ref_hook_agreement.py` -108.
 
 The removals read for this review:

@@ -179,7 +179,7 @@ def retire_absorbed_ref(
         current: dict[str, object],
         gaps: list[str],
         *,
-        error: OSError | ValueError | None = None,
+        error: Exception | None = None,
     ) -> dict[str, object]:
         unknown = gaps == ["absorbed_ref_conservation_unknown"] or any(
             unconfirmed_gap(gap) for gap in gaps
@@ -189,7 +189,8 @@ def retire_absorbed_ref(
             current
             | {
                 "verdict": verdict,
-                "state": "blocked",
+                # A commit nobody can confirm is not a refusal the store made.
+                "state": "unknown" if verdict == "unknown" else "blocked",
                 "required_gaps": gaps,
                 "mutation": _mutation(
                     repo=repo,
@@ -268,9 +269,9 @@ def retire_absorbed_ref(
         "transition": transition | {"attestation": attestation.model_dump(mode="json")}
     }
     if lease_state == "expired":
-        revoke_gaps = revoke_expired_lease(repo, branch, lease)
+        revoke_gaps, failure = revoke_expired_lease(repo, branch, lease)
         if revoke_gaps:
-            return block_transition(revoked, revoke_gaps)
+            return block_transition(revoked, revoke_gaps, error=failure)
     return _project_retirement_postcondition(
         revoked,
         _retirement_observation(repo, branch, expect_head, accepted_head),

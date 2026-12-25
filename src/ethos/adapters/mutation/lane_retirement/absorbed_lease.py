@@ -9,6 +9,7 @@ from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
 from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.outcome import refused_gaps
 from ethos.normalization.coercion import integer_value
 
@@ -39,8 +40,10 @@ def lease_drift_gap(repo: Path, branch: str, lease_state: str, lease: dict[str, 
     return "" if same else "absorbed_ref_lease_drift"
 
 
-def revoke_expired_lease(repo: Path, branch: str, lease: dict[str, object]) -> list[str]:
-    """Revoke the exact expired row after the ref deletion; return the gaps of a failed revocation.
+def revoke_expired_lease(
+    repo: Path, branch: str, lease: dict[str, object]
+) -> tuple[list[str], Exception | None]:
+    """Revoke the exact expired row after the ref deletion; return the gaps and cause of a failure.
 
     The first gap is the retirement's own code and the next names the cause the Lease store gave,
     so the report says why the row survived; a commit nobody can confirm is one of those causes.
@@ -58,9 +61,12 @@ def revoke_expired_lease(repo: Path, branch: str, lease: dict[str, object]) -> l
             ),
         )
     except CommitUncertainError as error:
-        return ["absorbed_ref_lease_revoke_failed", *refused_gaps(error)]
+        return ["absorbed_ref_lease_revoke_failed", *refused_gaps(error)], error
     except sqlite3.Error as error:
-        return ["absorbed_ref_lease_revoke_failed", *store_refusal(branch, error)[0]]
+        return ["absorbed_ref_lease_revoke_failed", *store_refusal(branch, error)[0]], error
+    except OSError as error:
+        gap = os_error_gap("absorbed_ref_lease_revoke_failed", error)
+        return ["absorbed_ref_lease_revoke_failed", gap], error
     except ValueError as error:
-        return ["absorbed_ref_lease_revoke_failed", *refused_gaps(error)]
-    return []
+        return ["absorbed_ref_lease_revoke_failed", *refused_gaps(error)], error
+    return [], None

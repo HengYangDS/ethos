@@ -15,7 +15,7 @@ architecture-publisher's knip script, ETHOS's own `.config/checks` wrappers).
 ## What Changes
 
 This Change is the fleet migration and retirement part of the C-46 architecture; draft
-only. The 19-repository coverage matrix, migration order and retirement list are in
+only. The 20-repository coverage matrix, migration order and retirement list are in
 `quality-dead-code-and-size/design.md`.
 
 - Each governed repository migrates to the ETHOS adapters: `.config/checks/<tool>/`

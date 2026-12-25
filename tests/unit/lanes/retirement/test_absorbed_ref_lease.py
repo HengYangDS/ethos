@@ -10,8 +10,8 @@ from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
 from tests.support.governed_repository import exact_lease
 from tests.support.governed_repository import git
-from tests.unit.lanes.retirement.test_absorbed_ref_retirement import _absorbed_ref
-from tests.unit.lanes.retirement.test_absorbed_ref_retirement import _retire
+from tests.unit.lanes.retirement.test_absorbed_ref_retirement import absorbed_ref
+from tests.unit.lanes.retirement.test_absorbed_ref_retirement import retire_absorbed_ref
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -23,20 +23,22 @@ BRANCH = "work/absorbed"
 
 def test_absorbed_ref_retires_an_expired_lease_row(tmp_path: Path) -> None:
     """An expired Lease row on the absorbed ref is revoked after the deletion."""
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     acquire_lease(
         state_database(repo),
         lease=exact_lease(
             branch="work/absorbed", holder_ref="agent:test:case:holder", ttl_seconds=-60
         ),
     )
-    planned = _retire(repo, branch="work/absorbed", source=source, accepted=accepted, apply=False)
+    planned = retire_absorbed_ref(
+        repo, branch="work/absorbed", source=source, accepted=accepted, apply=False
+    )
     assert (planned["verdict"], planned["state"], planned["required_gaps"]) == (
         "pass",
         "ready_to_retire_absorbed_ref",
         [],
     )
-    applied = _retire(repo, branch="work/absorbed", source=source, accepted=accepted)
+    applied = retire_absorbed_ref(repo, branch="work/absorbed", source=source, accepted=accepted)
     assert (applied["verdict"], applied["state"], applied["required_gaps"]) == (
         "pass",
         "retired_absorbed_ref",
@@ -48,12 +50,14 @@ def test_absorbed_ref_retires_an_expired_lease_row(tmp_path: Path) -> None:
 
 
 def test_absorbed_ref_refuses_a_valid_lease_row(tmp_path: Path) -> None:
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     acquire_lease(
         state_database(repo),
         lease=exact_lease(branch="work/absorbed", holder_ref="agent:test:case:holder"),
     )
-    held = _retire(repo, branch="work/absorbed", source=source, accepted=accepted, apply=False)
+    held = retire_absorbed_ref(
+        repo, branch="work/absorbed", source=source, accepted=accepted, apply=False
+    )
     assert held["required_gaps"] == ["absorbed_ref_lease_valid"]
     assert git(repo, "rev-parse", "work/absorbed") == source
 
@@ -61,7 +65,7 @@ def test_absorbed_ref_refuses_a_valid_lease_row(tmp_path: Path) -> None:
 def test_absorbed_ref_blocks_when_the_expired_row_drifts_before_the_effect(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     acquire_lease(
         state_database(repo),
         lease=exact_lease(
@@ -79,7 +83,7 @@ def test_absorbed_ref_blocks_when_the_expired_row_drifts_before_the_effect(
         return {}
 
     monkeypatch.setattr(absorbed_lease, "leases_by_branch", renewed)
-    payload = _retire(
+    payload = retire_absorbed_ref(
         repo,
         branch="work/absorbed",
         source=source,
@@ -96,7 +100,7 @@ def test_absorbed_ref_names_the_cause_when_the_expired_row_survives_the_deletion
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A revocation the store refuses leaves the row and the report says why."""
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     acquire_lease(
         state_database(repo),
         lease=exact_lease(
@@ -109,7 +113,7 @@ def test_absorbed_ref_names_the_cause_when_the_expired_row_survives_the_deletion
         raise ValueError(message)
 
     monkeypatch.setattr(absorbed_lease, "revoke_lease", stale)
-    payload = _retire(
+    payload = retire_absorbed_ref(
         repo, branch="work/absorbed", source=source, accepted=accepted, apply=True, blocked=True
     )
     assert (payload["verdict"], payload["required_gaps"]) == (
@@ -124,7 +128,7 @@ def test_absorbed_ref_reads_unknown_when_the_revocation_commit_cannot_be_confirm
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A revocation whose commit may have landed is neither a refusal nor a retirement."""
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     acquire_lease(
         state_database(repo),
         lease=exact_lease(
@@ -136,7 +140,7 @@ def test_absorbed_ref_reads_unknown_when_the_revocation_commit_cannot_be_confirm
         raise CommitUncertainError(BRANCH, sqlite3.OperationalError("disk I/O error"))
 
     monkeypatch.setattr(absorbed_lease, "revoke_lease", uncertain)
-    payload = _retire(
+    payload = retire_absorbed_ref(
         repo, branch="work/absorbed", source=source, accepted=accepted, apply=True, blocked=True
     )
     assert (payload["verdict"], payload["state"], payload["required_gaps"]) == (
@@ -151,7 +155,7 @@ def test_absorbed_ref_blocks_when_the_store_cannot_be_reached_after_the_deletion
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An operating system error at the store lookup is a blocked retirement, not an exception."""
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     acquire_lease(
         state_database(repo),
         lease=exact_lease(
@@ -163,7 +167,7 @@ def test_absorbed_ref_blocks_when_the_store_cannot_be_reached_after_the_deletion
         raise OSError(13, "Permission denied")
 
     monkeypatch.setattr(absorbed_lease, "state_database", unreadable)
-    payload = _retire(
+    payload = retire_absorbed_ref(
         repo, branch="work/absorbed", source=source, accepted=accepted, apply=True, blocked=True
     )
     assert (payload["verdict"], payload["state"], payload["required_gaps"]) == (

@@ -4,10 +4,7 @@ import operator
 from collections import Counter
 from typing import Literal
 
-from pydantic import BaseModel
-from pydantic import ConfigDict
-from pydantic import Field
-from pydantic import field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ethos.contracts.value import FrozenTuple
 
@@ -26,6 +23,7 @@ class Rule(_RuleModel):
     path_globs: FrozenTuple[str] = Field(min_length=1)
     severity: Literal["advisory", "blocking"]
     required_gates: FrozenTuple[str]
+    consumes_rules: FrozenTuple[str] = Field(default=(), exclude_if=operator.not_)
     stop_condition: str = Field(min_length=1)
     version: int = Field(default=1, ge=1)
     profile_layers: FrozenTuple[str] = Field(default=(), exclude_if=operator.not_)

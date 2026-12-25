@@ -28,6 +28,7 @@
     },
     "severity": { "enum": ["advisory", "blocking"] },
     "required_gates": { "type": "array", "items": { "type": "string" } },
+    "consumes_rules": { "type": "array", "items": { "type": "string" } },
     "evidence_requirements": { "type": "array", "items": { "type": "string" } },
     "stop_condition": { "type": "string", "minLength": 1 },
     "non_waivable": { "type": "boolean" }

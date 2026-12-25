@@ -63,10 +63,12 @@ Non-Goals:
    proof runs. The plan marks each fallback-selected gate's reason with the fallback sentinel, so
    the reader can tell a gate that matched a rule from one that ran only because the scope was
    incomplete.
-4. **An unresolved required gate is a compilation gap.**
-   Every `required_gates` entry of every matched rule is resolved against the compiled gate
-   definitions; an entry with no definition is reported as a compilation gap rather than
-   skipped. A narrowed selection therefore never matches a rule and silently selects fewer gates
+4. **Required gates resolve against the repository's declared gate set.**
+   Every `required_gates` entry of every matched rule is resolved against every gate the
+   compiled gate policy declares, not the starter-only `gate_definitions` map. A configured rule
+   that names a declared gate outside the starter set (for example `openspec`) therefore selects
+   that gate instead of being skipped. An entry absent from the declared gate set is a
+   compilation gap; a narrowed selection never matches a rule and silently selects fewer gates
    than the rule declares.
 5. **Rule-selection conflicts still yield no partial rule list.**
    `Resolved rule identity has one active definition` keeps its contract: a conflicting rule set

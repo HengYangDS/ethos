@@ -4,15 +4,15 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from ethos.contracts.paradigm.declaration import binding_path
-from ethos.contracts.paradigm.declaration import load_repository_paradigm
-from ethos.contracts.rules import Rule
-from ethos.contracts.rules import RuleSet
+from ethos.contracts.paradigm.declaration import binding_path, load_repository_paradigm
+from ethos.contracts.rules import Rule, RuleSet
 from ethos.repository.policy.gates import compile_gate_policy
-from ethos.repository.policy.rules.config import configured_rules
-from ethos.repository.policy.rules.config import load_rules_config
-from ethos.repository.policy.rules.config import resolve_profile_stack
-from ethos.repository.policy.rules.config import rules_path
+from ethos.repository.policy.rules.config import (
+    configured_rules,
+    load_rules_config,
+    resolve_profile_stack,
+    rules_path,
+)
 from ethos.repository.policy.schema import validate_schema_instance
 from ethos.repository.profile import load_repository_profile
 
@@ -126,7 +126,9 @@ def _rule_schema_gaps(rule: dict[str, Any]) -> list[str]:
     return [str(gap) for gap in validation["required_gaps"]]
 
 
-def _gate_policy(root: Path, *, gate_ids: tuple[str, ...]) -> ResolvedGatePolicy:
+def _gate_policy(
+    root: Path, *, gate_ids: tuple[str, ...], full: bool = False
+) -> ResolvedGatePolicy:
     """Observe the selected registry once for native ownership and executable demand."""
     profile = load_repository_profile(root)
     registry_path = profile.declaration.proof.gate_registry if profile.declaration else None
@@ -139,7 +141,10 @@ def _gate_policy(root: Path, *, gate_ids: tuple[str, ...]) -> ResolvedGatePolicy
         except OSError, RuntimeError, ValueError:
             pass  # The native resolver rejects an unavailable declared registry.
     return compile_gate_policy(
-        profile=profile, gate_registry_source=registry_source, gate_ids=gate_ids
+        profile=profile,
+        gate_registry_source=registry_source,
+        gate_ids=gate_ids,
+        full=full,
     )
 
 
@@ -190,19 +195,17 @@ def compile_rules(root: Path) -> dict[str, object]:
     profile_stack, profile_gaps = resolve_profile_stack(config)
     rules, rule_gaps = _rules_as_contracts(root, config, profile_stack)
     product_rules = [rule for rule in rules if rule in STARTER_RULES]
-    policy = _gate_policy(
-        root,
-        gate_ids=tuple(
-            dict.fromkeys(gate_id for rule in product_rules for gate_id in rule.required_gates)
-        ),
+    starter_gates = tuple(
+        dict.fromkeys(gate_id for rule in product_rules for gate_id in rule.required_gates)
     )
-    owned = {gate.id for gate in policy.declaration.gates}
-    gate_definitions_by_id = _definitions(policy.registry)
+    policy = _gate_policy(root, gate_ids=starter_gates, full=True)
+    full_policy = _gate_policy(root, gate_ids=(), full=True)
+    gate_definitions_by_id = {**_definitions(full_policy.registry), **_definitions(policy.registry)}
     gate_gaps = [
         f"unknown_rule_gate:{rule.id}:{gate_id}"
         for rule in rules
         for gate_id in rule.required_gates
-        if gate_id not in (gate_definitions_by_id if rule in product_rules else owned)
+        if gate_id not in gate_definitions_by_id
     ]
     compile_gaps = [*profile_gaps, *rule_gaps, *gate_gaps]
     try:
@@ -216,6 +219,13 @@ def compile_rules(root: Path) -> dict[str, object]:
             str(detail.get("ctx", {}).get("error", detail["msg"])) for detail in error.errors()
         )
         rule_set = RuleSet(id="ethos-rules", profile_layers=tuple(profile_stack), rules=())
+    resolved_ids = {rule.id for rule in rule_set.rules}
+    compile_gaps.extend(
+        f"unknown_rule_consumes:{rule.id}:{target}"
+        for rule in rule_set.rules
+        for target in rule.consumes_rules
+        if target not in resolved_ids
+    )
     rule_set_payload = rule_set.model_dump(mode="json")
     source_refs = ["product:starter-rules"]
     if rules_path(root).exists():
@@ -228,4 +238,5 @@ def compile_rules(root: Path) -> dict[str, object]:
         "source_refs": source_refs,
         "compile_gaps": compile_gaps,
         "gate_definitions": gate_definitions_by_id,
+        "full_proof_gates": [gate_definitions_by_id[gate.id] for gate in full_policy.gates],
     }

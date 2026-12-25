@@ -8,8 +8,10 @@ import pytest
 import ethos.adapters.admission.current.resolution as resolution_adapter
 import ethos.application.plan as planning_domain
 import ethos.surface.cli.catalog as planning_cli
-from ethos.adapters.admission.current.resolution import current_scope
-from ethos.adapters.admission.current.resolution import resolve_current_resolution
+from ethos.adapters.admission.current.resolution import (
+    current_scope,
+    resolve_current_resolution,
+)
 from ethos.contracts.branch.roles import ROLE_WORK_LANE
 from ethos.contracts.operations.plan import PlanRequest
 from tests.support.semantic import commitment_fixture
@@ -72,6 +74,8 @@ def test_clean_changed_plan_closes_before_historical_intent_resolution(
             "changed_paths": [],
             "selected_carrier": "",
             "path_attributions": [],
+            "scope_state": "empty",
+            "unmatched_paths": [],
             "matched_rules": [],
             "required_gates": [],
         }

@@ -28,6 +28,7 @@ from ethos.contracts.skill.activation import compile_skill_activation
 from ethos.normalization.coercion import object_sequence
 from ethos.normalization.coercion import string_mapping
 from ethos.normalization.coercion import string_sequence
+from ethos.repository.policy.gates import ResolvedGatePolicy
 from ethos.repository.policy.rules.compile import compile_rules
 from ethos.repository.policy.rules.config import path_matches
 from ethos.repository.profile import INVALID_PROFILE_ERROR
@@ -152,12 +153,7 @@ def compile_transition_plan(root: Path, request: PlanRequest) -> EthosResult:
             key: value for key, value in profile_adapter.items() if key != "commands"
         }
         gate_ids = tuple(str(gate.get("id") or "") for gate in required_gates)
-        complete_scope = selection.scope_state.startswith("complete_")
-        policy = (
-            resolve_gate_policy(repo, full=True)
-            if complete_scope
-            else resolve_gate_policy(repo, gate_ids=gate_ids, selected_obligations=True)
-        )
+        policy = _selection_gate_policy(repo, selection, gate_ids)
         archive_authority = generation_scope.archive_authority
         prior_attestations = {"openspec_archive": archive_authority} if archive_authority else {}
         foreign = cast("list[dict[str, object]]", status_payload.get("foreign_work_lanes") or [])
@@ -268,6 +264,14 @@ class RuleGateSelection:
     compile_gaps: list[str]
     unmatched_paths: list[str]
     scope_state: str
+
+
+def _selection_gate_policy(
+    repo: Path, selection: RuleGateSelection, gate_ids: tuple[str, ...]
+) -> ResolvedGatePolicy:
+    if selection.scope_state.startswith("complete_"):
+        return resolve_gate_policy(repo, full=True)
+    return resolve_gate_policy(repo, gate_ids=gate_ids, selected_obligations=True)
 
 
 def _compiled_rule_inputs(

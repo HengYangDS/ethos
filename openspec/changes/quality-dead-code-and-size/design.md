@@ -11,7 +11,7 @@ tool inventory (`.../quality-tool-inventory-20261225.md`), verification audit
 
 ## Goals / Non-Goals
 
-Goals: dead-code and scc size/complexity as ETHOS adapters, the paradigm default set, and default `required` for all 19 governed repositories and ETHOS. Non-goals: other tightenings (separate Changes by priority), in-file unused checks (existing linters), and any new tool beyond the four dead-code tools and scc.
+Goals: dead-code and scc size/complexity as ETHOS adapters, the paradigm default set, and default `required` for all 20 governed repositories and ETHOS. Non-goals: other tightenings (separate Changes by priority), in-file unused checks (existing linters), and any new tool beyond the four dead-code tools and scc.
 
 ## Architecture (C-46)
 
@@ -50,7 +50,7 @@ armed, not kept beside it. The migration and its order are carried by
 ## Review corrections (from the verification review of 2026-12-25)
 
 - di-effect has 14 checks and no vulture; the earlier count of 15 was wrong.
-- "other 18 governed repositories" (not seventeen).
+- "other 19 governed repositories" (the fleet is 20 governed repositories + ETHOS; an earlier count of 19 omitted agentic-workstation-notes).
 - Impact names the base development role (not "base research role").
 
 ## Preconditions
@@ -111,7 +111,7 @@ ETHOS's own accepted specs, so thresholds are set by category:
 | scc complexity cross-check                                      | format-selection scc cross-check (existing; single owner of the tool version) |
 | Per-file size and complexity budget                             | new scc size gate beside `source-budget`                                      |
 
-## 19-repository coverage matrix (all governed repositories)
+## 20-repository coverage matrix (all governed repositories)
 
 Legend: ✅ has the gate; ⚠ thin or missing; — not applicable. "Gap" is for this Change's
 two capabilities (dead code, scc size) unless noted. Active worktrees must yield their
@@ -120,6 +120,7 @@ lane before migration (prerequisite).
 | Repository                      | Language and type     | Current gates                                                                                          | Dead-code gap                             | scc gap            | Target baseline                                                 | Retirement                                 | Prerequisite       |
 | ------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ------------------ | --------------------------------------------------------------- | ------------------------------------------ | ------------------ |
 | agent-rules                     | Markdown rules        | prettier                                                                                               | n/a                                       | ⚠ none             | scc docs + prettier                                             | none                                       | no active lane     |
+| agentic-workstation-notes       | Python + JS           | c8, coverage, eslint, pre-commit, prettier, pytest                                                     | ⚠ vulture, knip                           | ⚠ none             | vulture 80 + knip + scc                                         | none                                       | no active lane     |
 | aigw-cli                        | Go CLI                | 11 checks incl. scc 500/500, golangci-lint `unused`                                                    | ⚠ `unused` only; adapter takeover         | ✅ keep thresholds | ETHOS adapter replaces `tools/ci/size.go`                       | `tools/ci/size.go`                         | active lane yields |
 | architecture-publications       | Markdown publications | ci-projection, prettier, taplo                                                                         | n/a                                       | ⚠ none             | scc docs + gitleaks                                             | none                                       | no active lane     |
 | architecture-publisher          | TypeScript            | c8, eslint, knip, prettier, taplo, typescript                                                          | ✅ knip; adapter takeover                 | ⚠ none             | knip adapter + scc                                              | knip script                                | active lane yields |
@@ -158,7 +159,7 @@ repositories and memory-ops from zero. The order and retirement are carried by
 
 ## Risks / Trade-offs
 
-- Enabling a baseline gate for 19 repositories will surface existing findings; the report
+- Enabling a baseline gate for 20 repositories will surface existing findings; the report
   pass per repository is the budget for fixing them.
 - A repo-private script can silently stay active after the adapter lands; the migration
   checks the profile gate and removes the script in one batch.

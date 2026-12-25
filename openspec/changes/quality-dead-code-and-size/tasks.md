@@ -7,7 +7,7 @@
 
 ## 2. Design acceptance
 
-- [ ] 2.1 Coordinator puts the C-46 architecture and the 19-repository matrix to the owner; record the decision.
+- [ ] 2.1 Coordinator puts the C-46 architecture and the 20-repository matrix to the owner; record the decision.
 
 ## 3. Implementation (after 1 and 2)
 

@@ -129,12 +129,6 @@ def name_unrun_gates(result: EthosResult, options: ProofRequest) -> EthosResult:
     return result.replace(data={**result.data, **unrun})
 
 
-def remediation_data(gaps: tuple[str, ...]) -> dict[str, object]:
-    """Carry the remediation hints of a refusal's gaps, as `land` does."""
-    hints = remediation.remediation_for_gaps(gaps)
-    return {"remediation": hints} if hints else {}
-
-
 def plan_refused_result(plan: TransitionPlan, gate: tuple[str, ...]) -> EthosResult:
     """Return the refusal of a plan that was not admitted, with its gaps' remediation."""
     gaps = plan.required_gaps or ("plan_not_admitted",)
@@ -144,7 +138,7 @@ def plan_refused_result(plan: TransitionPlan, gate: tuple[str, ...]) -> EthosRes
         state="gapped",
         required_gaps=gaps,
         next_action=plan_next_action(gate, gaps),
-        data=remediation_data(gaps),
+        data=remediation.remediation_data(gaps),
     )
 
 

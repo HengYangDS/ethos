@@ -6,10 +6,10 @@ import pytest
 
 from ethos.adapters.mutation.remediation.guidance import remediation_for_gaps
 from ethos.contracts.codes.gaps import repair_for
-from tests.unit.cli.test_proof_command import _arrange
-from tests.unit.cli.test_proof_command import _options
-from tests.unit.cli.test_proof_command import _plan
-from tests.unit.cli.test_proof_command import _prove
+from tests.support.proof_command import arrange_proof_command
+from tests.support.proof_command import proof_options
+from tests.support.proof_command import proof_plan
+from tests.support.proof_command import run_prove
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -31,9 +31,9 @@ def test_a_gapped_plan_carries_the_repair_and_remediation_of_its_gaps(
     next_action: str,
 ) -> None:
     """The next action takes the registered repair, then the hint, and data carries the hints."""
-    _repo, emitted = _arrange(monkeypatch, tmp_path, plan=_plan(gaps=gaps))
+    _repo, emitted = arrange_proof_command(monkeypatch, tmp_path, plan=proof_plan(gaps=gaps))
 
-    _prove(_options(gate=gate), root=tmp_path, json_output=True)
+    run_prove(proof_options(gate=gate), root=tmp_path, json_output=True)
 
     hints = remediation_for_gaps(gaps)
     assert emitted[-1].next_action == (next_action or str(hints[0]["next_action"]))

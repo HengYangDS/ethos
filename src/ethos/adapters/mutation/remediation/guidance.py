@@ -73,6 +73,12 @@ def closeout_apply_command(
     )
 
 
+def remediation_data(gaps: tuple[str, ...]) -> dict[str, object]:
+    """Carry the remediation hints of a refusal's gaps, as `land` does."""
+    hints = remediation_for_gaps(gaps)
+    return {"remediation": hints} if hints else {}
+
+
 def remediation_for_gaps(gaps: tuple[str, ...] | list[str]) -> list[dict[str, object]]:
     """Machine-readable repair hints for common mutation blockers."""
     hints: list[dict[str, object]] = []

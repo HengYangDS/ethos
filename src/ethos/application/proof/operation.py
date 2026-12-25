@@ -34,6 +34,7 @@ from ethos.adapters.mutation.proof import persist_proof_attestation
 from ethos.adapters.mutation.proof import proof_plan
 from ethos.adapters.mutation.proof_validation import assess_proof_execution
 from ethos.adapters.mutation.proof_validation import expected_head_gaps
+from ethos.adapters.mutation.remediation.guidance import remediation_data
 from ethos.adapters.openspec.selection import selected_change
 from ethos.adapters.repo.gate_policy import resolve_gate_policy
 from ethos.adapters.repo.status.workspace import workspace_status_observation
@@ -47,7 +48,6 @@ from ethos.application.proof.report import name_unrun_gates
 from ethos.application.proof.report import plan_refused_result
 from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
-from ethos.application.proof.report import remediation_data
 from ethos.application.proof.report import report_gate_progress
 from ethos.application.proof.report import summarize_checks
 from ethos.application.proof.reuse import SettledProofError

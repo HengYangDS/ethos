@@ -15,9 +15,14 @@
 - [x] 2.2 Add the spec delta and regenerate `docs/reference/commands.md`.
 - [x] 2.3 Cover preview, apply, stale coordinates, an existing ref and a non-accepted root.
 
-## 3. Residual rows
+## 3. Record and residual rows
 
-- [ ] 3.1 Retire the ETHOS branch `work/20261204-test-budget-step-120` through the updated
-      `absorbed-ref` path.
-- [ ] 3.2 Clear the five leftover rows: four in aigw-cli and one in openai-responses-proxy.
-- [x] 3.3 Record the Change under `[Unreleased]` in `CHANGELOG.md`.
+- [x] 3.1 Record the Change under `[Unreleased]` in `CHANGELOG.md`.
+
+## Workflow follow-up
+
+- After this Change lands, retire the ETHOS branch `work/20261204-test-budget-step-120` through
+  the updated `absorbed-ref` path.
+- After this Change lands, clear the five leftover expired Lease rows: four in aigw-cli and one in
+  openai-responses-proxy, one `ethos lane lease revoke --apply` per row on each accepted root.
+- Review, archive, prove, publish, land and retire with the lane that carries this Change.

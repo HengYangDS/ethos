@@ -32,6 +32,7 @@ from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.verdict import reduce_verdicts
 from ethos.contracts.verdict import report_verdict
+from ethos.contracts.verdict import unconfirmed_gap
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -180,7 +181,10 @@ def retire_absorbed_ref(
         *,
         error: OSError | ValueError | None = None,
     ) -> dict[str, object]:
-        verdict = "unknown" if gaps == ["absorbed_ref_conservation_unknown"] else "block"
+        unknown = gaps == ["absorbed_ref_conservation_unknown"] or any(
+            unconfirmed_gap(gap) for gap in gaps
+        )
+        verdict = "unknown" if unknown else "block"
         return (
             current
             | {
@@ -264,9 +268,9 @@ def retire_absorbed_ref(
         "transition": transition | {"attestation": attestation.model_dump(mode="json")}
     }
     if lease_state == "expired":
-        gap, failure = revoke_expired_lease(repo, branch, lease)
-        if gap:
-            return block_transition(revoked, [gap], error=failure)
+        revoke_gaps = revoke_expired_lease(repo, branch, lease)
+        if revoke_gaps:
+            return block_transition(revoked, revoke_gaps)
     return _project_retirement_postcondition(
         revoked,
         _retirement_observation(repo, branch, expect_head, accepted_head),

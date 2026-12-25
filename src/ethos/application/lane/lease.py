@@ -136,10 +136,19 @@ def _current_lease(
         # Recording the caller's binding is the holder's decision, so a passing preview asks for
         # it before the exact authorized apply it names is run.
         report = report | {"user_decision_required": True}
+    return lease_result(
+        command, report, next_action=shlex.join(_apply_argv(command, root, given, authorization))
+    )
+
+
+def _apply_argv(
+    command: str, root: Path, given: dict[str, object], authorization: list[str]
+) -> list[str]:
+    """The exact request that applies the four coordinates the preview admitted."""
     flags = [
         part for name in _COORDINATES for part in (f"--{name.replace('_', '-')}", str(given[name]))
     ]
-    argv = [
+    return [
         "ethos",
         *command.split(),
         *flags,
@@ -148,7 +157,6 @@ def _current_lease(
         root.as_posix(),
         "--apply",
     ]
-    return lease_result(command, report, next_action=shlex.join(argv))
 
 
 def renew_lease(root: Path, request: RenewRequest) -> EthosResult:
@@ -184,16 +192,16 @@ def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
 
 def revoke_lane_lease(root: Path, request: RevokeRequest) -> EthosResult:
     """Delete one exact expired Lease row whose Work Lane ref is absent."""
-    operation = LeaseOperationRequest(
-        operation="revoke",
-        branch=request.branch,
-        holder_ref=request.holder_ref,
-        generation=request.generation,
-        expires_at=request.expires_at,
-        apply=request.apply,
-    )
+    given = request.model_dump(include=set(_COORDINATES))
+    operation = LeaseOperationRequest(operation="revoke", **given, apply=request.apply)
     report = execute_lease_revoke(root=root, request=operation)
-    return lease_result("lane lease revoke", report)
+    if request.apply or report["verdict"] != "pass":
+        return lease_result("lane lease revoke", report)
+    return lease_result(
+        "lane lease revoke",
+        report,
+        next_action=shlex.join(_apply_argv("lane lease revoke", root, given, [])),
+    )
 
 
 def parse_cause(error: ValueError) -> str:

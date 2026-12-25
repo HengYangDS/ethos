@@ -1,5 +1,6 @@
 """Retire only absorbed refs with fresh exact authority and observed hook effects."""
 
+import sqlite3
 import subprocess
 from typing import TYPE_CHECKING
 from typing import cast
@@ -13,6 +14,7 @@ from ethos.adapters.admission.ref_intent import write_ref_intent
 from ethos.adapters.repo.git import GitExecutionError
 from ethos.adapters.repo.git import current_tracked_head
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
@@ -499,3 +501,56 @@ def test_absorbed_ref_blocks_when_the_expired_row_drifts_before_the_effect(
     assert payload["verdict"] == "block"
     assert payload["required_gaps"] == ["absorbed_ref_lease_drift"]
     assert git(repo, "rev-parse", "work/absorbed") == source
+
+
+def test_absorbed_ref_names_the_cause_when_the_expired_row_survives_the_deletion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A revocation the store refuses leaves the row and the report says why."""
+    repo, source, accepted = _absorbed_ref(tmp_path)
+    acquire_lease(
+        state_database(repo),
+        lease=exact_lease(
+            branch="work/absorbed", holder_ref="agent:test:case:holder", ttl_seconds=-60
+        ),
+    )
+
+    def stale(*_args, **_kwargs):
+        raise ValueError("lease_generation_stale:work/absorbed")
+
+    monkeypatch.setattr(absorbed_lease, "revoke_lease", stale)
+    payload = _retire(
+        repo, branch="work/absorbed", source=source, accepted=accepted, apply=True, blocked=True
+    )
+    assert (payload["verdict"], payload["required_gaps"]) == (
+        "block",
+        ["absorbed_ref_lease_revoke_failed", "lease_generation_stale:work/absorbed"],
+    )
+    assert git(repo, "branch", "--list", "work/absorbed") == ""
+    assert observe_lease(state_database(repo), "work/absorbed").state == "expired"
+
+
+def test_absorbed_ref_reads_unknown_when_the_revocation_commit_cannot_be_confirmed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A revocation whose commit may have landed is neither a refusal nor a retirement."""
+    repo, source, accepted = _absorbed_ref(tmp_path)
+    acquire_lease(
+        state_database(repo),
+        lease=exact_lease(
+            branch="work/absorbed", holder_ref="agent:test:case:holder", ttl_seconds=-60
+        ),
+    )
+
+    def uncertain(*_args, **_kwargs):
+        raise CommitUncertainError("work/absorbed", sqlite3.OperationalError("disk I/O error"))
+
+    monkeypatch.setattr(absorbed_lease, "revoke_lease", uncertain)
+    payload = _retire(
+        repo, branch="work/absorbed", source=source, accepted=accepted, apply=True, blocked=True
+    )
+    assert (payload["verdict"], payload["required_gaps"]) == (
+        "unknown",
+        ["absorbed_ref_lease_revoke_failed", "lease_commit_uncertain:work/absorbed"],
+    )
+    assert git(repo, "branch", "--list", "work/absorbed") == ""

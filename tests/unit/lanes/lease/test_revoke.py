@@ -1,9 +1,13 @@
 """An expired Lease row whose Work Lane ref is absent is revoked by exact coordinates."""
 
+import shlex
+import sqlite3
 from typing import TYPE_CHECKING
 
 import pytest
 
+import ethos.adapters.mutation.lane_lifecycle.lease.revoke as lease_revoke
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.lease.lifecycle.transitions import acquire_lease
 from ethos.adapters.store.state.lease.projection import observe_lease
 from ethos.adapters.store.state.schema import state_database
@@ -128,3 +132,82 @@ def test_a_non_accepted_root_is_refused(tmp_path: Path) -> None:
     blocked = _revoke(lane, coordinates, apply=True, blocked=True)
     assert blocked["required_gaps"] == ["lease_revoke_requires_accepted_root"]
     assert observe_lease(state_database(repo), "work/gone").state == "expired"
+
+
+def test_a_passing_preview_names_the_apply_that_revokes(tmp_path: Path) -> None:
+    repo, _head = adopted_repository(tmp_path)
+    coordinates = _expired_row(repo)
+    planned = _revoke(repo, coordinates)
+    assert planned["next_action"] == shlex.join(
+        [
+            "ethos",
+            "lane",
+            "lease",
+            "revoke",
+            "--generation",
+            str(coordinates["generation"]),
+            "--expires-at",
+            str(coordinates["expires_at"]),
+            "--branch",
+            "work/gone",
+            "--holder-ref",
+            HOLDER,
+            "--root",
+            repo.as_posix(),
+            "--apply",
+        ]
+    )
+
+
+def test_a_refusal_at_the_effect_names_its_own_gap(tmp_path: Path, monkeypatch) -> None:
+    repo, _head = adopted_repository(tmp_path)
+    coordinates = _expired_row(repo)
+
+    def stale(*_args, **_kwargs):
+        raise ValueError("lease_generation_stale:work/gone")
+
+    monkeypatch.setattr(lease_revoke, "revoke_lease", stale)
+    blocked = _revoke(repo, coordinates, apply=True, blocked=True)
+    assert (blocked["verdict"], blocked["state"], blocked["required_gaps"]) == (
+        "block",
+        "blocked",
+        ["lease_generation_stale:work/gone"],
+    )
+    assert blocked["data"]["lease"] == {}
+
+
+def test_a_store_that_cannot_take_the_write_is_refused_with_its_bounded_cause(
+    tmp_path: Path, monkeypatch
+) -> None:
+    repo, _head = adopted_repository(tmp_path)
+    coordinates = _expired_row(repo)
+
+    def locked(*_args, **_kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(lease_revoke, "revoke_lease", locked)
+    blocked = _revoke(repo, coordinates, apply=True, blocked=True)
+    assert (blocked["verdict"], blocked["required_gaps"]) == (
+        "block",
+        ["lease_store_unavailable:work/gone"],
+    )
+    assert blocked["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
+    assert observe_lease(state_database(repo), "work/gone").state == "expired"
+
+
+def test_a_commit_that_cannot_be_confirmed_reads_unknown(tmp_path: Path, monkeypatch) -> None:
+    repo, _head = adopted_repository(tmp_path)
+    coordinates = _expired_row(repo)
+
+    def uncertain(*_args, **_kwargs):
+        raise CommitUncertainError("work/gone", sqlite3.OperationalError("disk I/O error"))
+
+    monkeypatch.setattr(lease_revoke, "revoke_lease", uncertain)
+    unknown = _revoke(repo, coordinates, apply=True, blocked=True)
+    assert (unknown["verdict"], unknown["state"], unknown["required_gaps"]) == (
+        "unknown",
+        "unknown",
+        ["lease_commit_uncertain:work/gone"],
+    )
+    assert unknown["diagnostics"] == [{"kind": "store_unavailable", "message": "OperationalError"}]
+    assert unknown["data"]["lease"] == {}

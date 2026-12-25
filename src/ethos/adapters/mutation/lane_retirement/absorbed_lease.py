@@ -3,10 +3,13 @@
 import sqlite3
 from typing import TYPE_CHECKING
 
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import refused_gaps
 from ethos.normalization.coercion import integer_value
 
 if TYPE_CHECKING:
@@ -36,10 +39,12 @@ def lease_drift_gap(repo: Path, branch: str, lease_state: str, lease: dict[str, 
     return "" if same else "absorbed_ref_lease_drift"
 
 
-def revoke_expired_lease(
-    repo: Path, branch: str, lease: dict[str, object]
-) -> tuple[str, OSError | ValueError | None]:
-    """Revoke the exact expired row after the ref deletion; return a gap and its failure."""
+def revoke_expired_lease(repo: Path, branch: str, lease: dict[str, object]) -> list[str]:
+    """Revoke the exact expired row after the ref deletion; return the gaps of a failed revocation.
+
+    The first gap is the retirement's own code and the next names the cause the Lease store gave,
+    so the report says why the row survived; a commit nobody can confirm is one of those causes.
+    """
     try:
         revoke_lease(
             state_database(repo),
@@ -52,8 +57,10 @@ def revoke_expired_lease(
                 apply=True,
             ),
         )
-    except (OSError, ValueError) as error:
-        return "absorbed_ref_lease_revoke_failed", error
-    except sqlite3.Error:
-        return "absorbed_ref_lease_revoke_failed", None
-    return "", None
+    except CommitUncertainError as error:
+        return ["absorbed_ref_lease_revoke_failed", *refused_gaps(error)]
+    except sqlite3.Error as error:
+        return ["absorbed_ref_lease_revoke_failed", *store_refusal(branch, error)[0]]
+    except ValueError as error:
+        return ["absorbed_ref_lease_revoke_failed", *refused_gaps(error)]
+    return []

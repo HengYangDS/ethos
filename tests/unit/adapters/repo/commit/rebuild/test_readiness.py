@@ -3,7 +3,6 @@
 import json
 import os
 import subprocess
-from itertools import count
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -134,20 +133,10 @@ def test_readiness_reports_by_count_and_index_and_writes_nothing(tmp_path: Path)
     assert not any(value in json.dumps(report) for value in (H1, F1, "api/v4"))
 
 
-def _decimal_base(repo: Path) -> str:
-    """Add commits beside HEAD until a short ID holds ten decimal digits alone, and move to it."""
-    for at in count():
-        made = git(repo, "commit-tree", "-S", "HEAD^{tree}", "-p", "HEAD", "-m", f"docs: {at}")
-        if made[:10].isdigit():
-            break
-    git(repo, "reset", "-q", "--hard", made)
-    return made
-
-
 def test_a_base_whose_ten_leading_digits_are_decimal_is_still_quoted(tmp_path: Path) -> None:
     """A landing message quotes the base by a prefix with a hex letter, never as a decimal ID."""
     repo, _base = peer_history(tmp_path, extra=RETAINED, bare=True)
-    base = _decimal_base(repo)
+    base = decimal_commit(repo, digits=10, signed=True)
     _land(repo, base)
 
     report = _read(repo)

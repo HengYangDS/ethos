@@ -4,15 +4,15 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from ethos.contracts.paradigm.declaration import binding_path, load_repository_paradigm
-from ethos.contracts.rules import Rule, RuleSet
+from ethos.contracts.paradigm.declaration import binding_path
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.contracts.rules import Rule
+from ethos.contracts.rules import RuleSet
 from ethos.repository.policy.gates import compile_gate_policy
-from ethos.repository.policy.rules.config import (
-    configured_rules,
-    load_rules_config,
-    resolve_profile_stack,
-    rules_path,
-)
+from ethos.repository.policy.rules.config import configured_rules
+from ethos.repository.policy.rules.config import load_rules_config
+from ethos.repository.policy.rules.config import resolve_profile_stack
+from ethos.repository.policy.rules.config import rules_path
 from ethos.repository.policy.schema import validate_schema_instance
 from ethos.repository.profile import load_repository_profile
 

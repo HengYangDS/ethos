@@ -1,7 +1,8 @@
 """Compile repository intent into transport-independent planning results."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC
+from datetime import datetime
 from pathlib import Path
 from typing import cast
 
@@ -10,7 +11,8 @@ from ethos.adapters.openspec.configuration import openspec_owned_skills
 from ethos.adapters.openspec.selection import selected_change
 from ethos.adapters.repo.coordination import collaboration_competition_projection
 from ethos.adapters.repo.gate_policy import resolve_gate_policy
-from ethos.adapters.repo.git import current_tree, ref_progress
+from ethos.adapters.repo.git import current_tree
+from ethos.adapters.repo.git import ref_progress
 from ethos.adapters.repo.profile import repository_identity
 from ethos.adapters.repo.status.workspace import workspace_status_observation
 from ethos.application.catalog import invoke
@@ -18,15 +20,14 @@ from ethos.application.land.closeout import closeout_command_from_status
 from ethos.assistants.skills.portfolio import skill_portfolio_report
 from ethos.contracts.gate_providers import provider_spellings
 from ethos.contracts.operations.plan import PlanRequest
-from ethos.contracts.paradigm.declaration import binding_path, load_repository_paradigm
+from ethos.contracts.paradigm.declaration import binding_path
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.contracts.plan import compile_plan
 from ethos.contracts.semantic import Facts
 from ethos.contracts.skill.activation import compile_skill_activation
-from ethos.normalization.coercion import (
-    object_sequence,
-    string_mapping,
-    string_sequence,
-)
+from ethos.normalization.coercion import object_sequence
+from ethos.normalization.coercion import string_mapping
+from ethos.normalization.coercion import string_sequence
 from ethos.repository.policy.rules.compile import compile_rules
 from ethos.repository.policy.rules.config import path_matches
 from ethos.repository.profile import INVALID_PROFILE_ERROR
@@ -269,9 +270,9 @@ class RuleGateSelection:
     scope_state: str
 
 
-def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection:
-    """Match paths against compiled rules and resolve their declared gates."""
-    compiled = compile_rules(root)
+def _compiled_rule_inputs(
+    compiled: dict[str, object],
+) -> tuple[list[dict[str, object]], dict[str, dict[str, object]], list[dict[str, object]]]:
     rules = [
         string_mapping(rule)
         for rule in object_sequence(compiled.get("rules"))
@@ -287,6 +288,17 @@ def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection
         for gate in object_sequence(compiled.get("full_proof_gates"))
         if isinstance(gate, dict)
     ]
+    return rules, gate_definitions, full_gates
+
+
+def _append_unique(items: list[dict[str, object]], item: dict[str, object]) -> None:
+    if item not in items:
+        items.append(item)
+
+
+def _match_changed_paths(
+    rules: list[dict[str, object]], paths: tuple[str, ...]
+) -> tuple[dict[str, list[str]], dict[str, list[dict[str, object]]], list[str]]:
     matched_paths_by_rule: dict[str, list[str]] = {}
     reasons: dict[str, list[dict[str, object]]] = {}
     unmatched: list[str] = []
@@ -301,12 +313,18 @@ def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection
             path_list = matched_paths_by_rule.setdefault(rule_id, [])
             if path not in path_list:
                 path_list.append(path)
-            reason = {"rule": rule_id, "kind": "path_match", "path": path}
-            rule_reasons = reasons.setdefault(rule_id, [])
-            if reason not in rule_reasons:
-                rule_reasons.append(reason)
+            _append_unique(
+                reasons.setdefault(rule_id, []),
+                {"rule": rule_id, "kind": "path_match", "path": path},
+            )
         if not matched_any:
             unmatched.append(path)
+    return matched_paths_by_rule, reasons, unmatched
+
+
+def _close_consumers(
+    rules: list[dict[str, object]], reasons: dict[str, list[dict[str, object]]]
+) -> set[str]:
     selected = set(reasons)
     changed = True
     while changed:
@@ -316,16 +334,27 @@ def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection
             for target in string_sequence(rule.get("consumes_rules")):
                 if target not in selected:
                     continue
-                reason = {"rule": rule_id, "kind": "consumer", "consumes": target}
-                rule_reasons = reasons.setdefault(rule_id, [])
-                if reason not in rule_reasons:
-                    rule_reasons.append(reason)
+                _append_unique(
+                    reasons.setdefault(rule_id, []),
+                    {"rule": rule_id, "kind": "consumer", "consumes": target},
+                )
                 if rule_id not in selected:
                     selected.add(rule_id)
                     changed = True
+    return selected
+
+
+def _resolve_required_gates(
+    rules: list[dict[str, object]],
+    selected: set[str],
+    reasons: dict[str, list[dict[str, object]]],
+    gate_definitions: dict[str, dict[str, object]],
+    matched_paths_by_rule: dict[str, list[str]],
+) -> tuple[list[dict[str, object]], list[dict[str, object]], list[str]]:
     matched_rules: list[dict[str, object]] = []
     required_by_id: dict[str, dict[str, object]] = {}
     required_order: list[str] = []
+    required_reasons: dict[str, list[dict[str, object]]] = {}
     unresolved_gaps: list[str] = []
     for rule in rules:
         rule_id = str(rule.get("id", ""))
@@ -339,17 +368,10 @@ def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection
                 continue
             rule_gates.append(gate)
             if gate_name not in required_by_id:
-                required_by_id[gate_name] = {
-                    **gate,
-                    "selection_reasons": [],
-                }
+                required_by_id[gate_name] = gate
                 required_order.append(gate_name)
-            selected_gate = required_by_id[gate_name]
-            gate_reasons = selected_gate["selection_reasons"]
-            assert isinstance(gate_reasons, list)
             for reason in reasons.get(rule_id, []):
-                if reason not in gate_reasons:
-                    gate_reasons.append(reason)
+                _append_unique(required_reasons.setdefault(gate_name, []), reason)
         matched_rules.append(
             {
                 "id": rule_id,
@@ -359,6 +381,22 @@ def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection
                 "evidence_requirements": object_sequence(rule.get("evidence_requirements")),
             }
         )
+    required_gates = [
+        {**required_by_id[gate_id], "selection_reasons": required_reasons.get(gate_id, [])}
+        for gate_id in required_order
+    ]
+    return matched_rules, required_gates, unresolved_gaps
+
+
+def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection:
+    """Match paths against compiled rules and resolve their declared gates."""
+    compiled = compile_rules(root)
+    rules, gate_definitions, full_gates = _compiled_rule_inputs(compiled)
+    matched_paths_by_rule, reasons, unmatched = _match_changed_paths(rules, paths)
+    selected = _close_consumers(rules, reasons)
+    matched_rules, required_gates, unresolved_gaps = _resolve_required_gates(
+        rules, selected, reasons, gate_definitions, matched_paths_by_rule
+    )
     compile_gaps = list(
         dict.fromkeys([*string_sequence(compiled.get("compile_gaps")), *unresolved_gaps])
     )
@@ -375,8 +413,6 @@ def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection
         required_gates = [
             {**gate, "selection_reasons": [{"kind": "complete_fallback"}]} for gate in full_gates
         ]
-    else:
-        required_gates = [required_by_id[gate_id] for gate_id in required_order]
     return RuleGateSelection(
         matched_rules, required_gates, compile_gaps, unmatched_paths, scope_state
     )

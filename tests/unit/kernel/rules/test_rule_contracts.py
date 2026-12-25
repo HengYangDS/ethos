@@ -3,7 +3,7 @@
 import json
 import sys
 import tomllib
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import tomli_w
@@ -12,20 +12,24 @@ from pydantic import ValidationError
 from ethos.adapters.process import run_command
 from ethos.adapters.repo.gate_policy import resolve_gate_policy
 from ethos.application.plan import matching_rule_gates
-from ethos.contracts.gates import Gate, GateProofSets, load_gate_registry_declaration
-from ethos.contracts.rules import Rule, RuleSet
+from ethos.contracts.gates import Gate
+from ethos.contracts.gates import GateProofSets
+from ethos.contracts.gates import load_gate_registry_declaration
+from ethos.contracts.rules import Rule
+from ethos.contracts.rules import RuleSet
 from ethos.repository.policy.rules.compile import compile_rules
 from ethos.repository.policy.rules.config import resolve_profile_stack
 from ethos.repository.policy.schema import validate_schema_instance
 from tests.support.ethos_cli_runner import run_ethos
-from tests.support.governed_repository import (
-    commit_fixture,
-    declare_fixture_documentation_proof,
-    init_git_repo,
-    write_active_commitment,
-)
-from tests.support.rule_declarations import rule_payload as _rule
-from tests.support.rule_declarations import write_rules as _write_rules
+from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import declare_fixture_documentation_proof
+from tests.support.governed_repository import init_git_repo
+from tests.support.governed_repository import write_active_commitment
+from tests.support.rule_declarations import rule_payload
+from tests.support.rule_declarations import write_rules
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # A skill activation that does not parse blocks every live skill instance with its decode error.
 PLANTED = "[meta\n"
@@ -40,15 +44,15 @@ def _decode_error(text: str) -> str:
 
 
 def test_rule_contract_schemas_validate_minimal_payloads() -> None:
-    assert validate_schema_instance("rule.schema.json", _rule())["verdict"] == "pass"
+    assert validate_schema_instance("rule.schema.json", rule_payload())["verdict"] == "pass"
     assert (
-        validate_schema_instance("rule.schema.json", _rule(consumes_rules=["custom.other"]))[
+        validate_schema_instance("rule.schema.json", rule_payload(consumes_rules=["custom.other"]))[
             "verdict"
         ]
         == "pass"
     )
     assert (
-        validate_schema_instance("rule.schema.json", _rule(consumes_rules="custom.other"))[
+        validate_schema_instance("rule.schema.json", rule_payload(consumes_rules="custom.other"))[
             "verdict"
         ]
         != "pass"
@@ -56,16 +60,16 @@ def test_rule_contract_schemas_validate_minimal_payloads() -> None:
 
 
 def test_rule_contracts_serialize_to_schema_payloads_without_handwritten_conversion() -> None:
-    rule = Rule.model_validate(_rule())
+    rule = Rule.model_validate(rule_payload())
     rule_set = RuleSet(id="custom", profile_layers=("generic",), rules=(rule,))
     assert rule_set.model_dump(mode="json") == {
         "schema_version": 1,
         "id": "custom",
         "profile_layers": ["generic"],
-        "rules": [_rule(version=1)],
+        "rules": [rule_payload(version=1)],
     }
     with pytest.raises(ValidationError):
-        Rule.model_validate(_rule(non_waivable=1))
+        Rule.model_validate(rule_payload(non_waivable=1))
 
 
 @pytest.mark.parametrize(
@@ -73,8 +77,8 @@ def test_rule_contracts_serialize_to_schema_payloads_without_handwritten_convers
 )
 def test_rule_set_rejects_duplicate_resolved_identity(updates: dict[str, object]) -> None:
     """A version or native-owner difference cannot create two active meanings for one id."""
-    first = Rule.model_validate(_rule(non_waivable=True))
-    second = Rule.model_validate(_rule(non_waivable=True) | updates)
+    first = Rule.model_validate(rule_payload(non_waivable=True))
+    second = Rule.model_validate(rule_payload(non_waivable=True) | updates)
     with pytest.raises(ValidationError, match=r"rule_identity_conflict:custom\.docs"):
         RuleSet(id="custom", profile_layers=("generic",), rules=(first, second))
 
@@ -84,9 +88,9 @@ def test_rule_conflict_reaches_selection_without_partial_policy(
     tmp_path: Path, identity: str
 ) -> None:
     """Both repository duplicates and baseline collisions block the real compiler consumer."""
-    first = _rule(id=identity, non_waivable=True)
-    records = (first, _rule(id=identity)) if identity == "custom.docs" else (first,)
-    _write_rules(tmp_path, *records)
+    first = rule_payload(id=identity, non_waivable=True)
+    records = (first, rule_payload(id=identity)) if identity == "custom.docs" else (first,)
+    write_rules(tmp_path, *records)
     expected = [f"rule_identity_conflict:{identity}"]
     compiled = compile_rules(tmp_path)
     assert compiled["compile_gaps"] == expected
@@ -116,7 +120,7 @@ def test_compiled_rule_projection_omits_unconsumed_digests(tmp_path: Path) -> No
 
 
 def test_compile_rules_rejects_retired_rule_keys_without_normalization(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
         {
             "id": "legacy.docs",
@@ -139,9 +143,9 @@ def test_noncanonical_profile_fails_closed_without_alias_normalization() -> None
 
 
 def test_unknown_rule_gate_is_a_compile_gap_without_synthetic_plan_gate(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
-        _rule(
+        rule_payload(
             id="custom.notes",
             path_globs=["notes/**"],
             required_gates=["missing-gate"],
@@ -172,9 +176,9 @@ def test_unknown_rule_gate_is_a_compile_gap_without_synthetic_plan_gate(tmp_path
 
 
 def test_rules_cannot_define_parallel_gate_commands(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
-        _rule(
+        rule_payload(
             id="custom.notes",
             path_globs=["notes/**"],
             severity="blocking",
@@ -189,7 +193,7 @@ def test_rules_cannot_define_parallel_gate_commands(tmp_path: Path) -> None:
 
 
 def test_compiled_rule_matching_treats_trailing_glob_as_its_directory(tmp_path: Path) -> None:
-    _write_rules(tmp_path, _rule(id="custom.first"), _rule(id="custom.second"))
+    write_rules(tmp_path, rule_payload(id="custom.first"), rule_payload(id="custom.second"))
     selection = matching_rule_gates(tmp_path, ("docs",))
     assert selection.compile_gaps == []
     assert selection.scope_state == "narrowed"
@@ -208,9 +212,11 @@ def test_compile_rules_uses_selected_root_gate_authority(
     """Shared gates retain product authority; native increments never use ambient gates."""
     target = tmp_path / "target"
     target.mkdir()
-    _write_rules(
+    write_rules(
         target,
-        _rule(id="custom.native", path_globs=["notes/**"], required_gates=["native-quality"]),
+        rule_payload(
+            id="custom.native", path_globs=["notes/**"], required_gates=["native-quality"]
+        ),
     )
     gate_ids = ["docs-registry", "schemas", "skills", "native-quality"]
     shared = load_gate_registry_declaration().registry()
@@ -276,9 +282,11 @@ def test_compile_rules_uses_selected_root_gate_authority(
     ]
     assert selection.compile_gaps == []
 
-    _write_rules(
+    write_rules(
         target,
-        _rule(id="custom.missing", path_globs=["notes/**"], required_gates=["unit-architecture"]),
+        rule_payload(
+            id="custom.missing", path_globs=["notes/**"], required_gates=["unit-architecture"]
+        ),
     )
     selection = matching_rule_gates(target, ("notes",))
     assert [rule["id"] for rule in selection.matched_rules] == ["custom.missing"]
@@ -352,7 +360,7 @@ def test_product_starter_rules_keep_product_gates_beside_target_authority(tmp_pa
     ] == [packaged["schemas"]]
     assert selection.compile_gaps == []
 
-    _write_rules(tmp_path, _rule(id="custom.product", required_gates=["schemas"]))
+    write_rules(tmp_path, rule_payload(id="custom.product", required_gates=["schemas"]))
     assert compile_rules(tmp_path)["compile_gaps"] == []
 
 
@@ -386,9 +394,11 @@ def _composed_document_repository(tmp_path: Path, *, mixed_code: bool) -> Path:
             }
         )
         registry.write_text(tomli_w.dumps(mixed.model_dump(mode="json", exclude_none=True)))
-    _write_rules(
+    write_rules(
         root,
-        _rule(id="custom.native", path_globs=["openspec/**"], required_gates=["openspec-baseline"]),
+        rule_payload(
+            id="custom.native", path_globs=["openspec/**"], required_gates=["openspec-baseline"]
+        ),
     )
     commit_fixture(root, "declare composed rule demand")
     tasks = root / "openspec/changes/gate-composition/tasks.md"
@@ -474,6 +484,12 @@ def test_public_native_product_composition_binds_target_and_refuses_stale_source
         head,
         "--json",
     )
+    _assert_host_proof_binds_head(root, head, command, policy)
+
+
+def _assert_host_proof_binds_head(
+    root: Path, head: str, command: tuple[str, ...], policy: object
+) -> None:
     completed = run_command(root, command, timeout=60)
     report = json.loads(completed.stdout)
     assert completed.returncode == 0, completed.stderr

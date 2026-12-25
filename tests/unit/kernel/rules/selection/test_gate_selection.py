@@ -4,25 +4,25 @@ from pathlib import Path
 
 from ethos.application.plan import matching_rule_gates
 from ethos.repository.policy.rules.compile import compile_rules
-from tests.support.rule_declarations import rule_payload as _rule
-from tests.support.rule_declarations import write_rules as _write_rules
+from tests.support.rule_declarations import rule_payload
+from tests.support.rule_declarations import write_rules
 
 
 def test_consumer_relationships_close_selection_transitively(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
-        _rule(
+        rule_payload(
             id="custom.a",
             path_globs=["alpha/**"],
             required_gates=["docs-registry"],
         ),
-        _rule(
+        rule_payload(
             id="custom.b",
             path_globs=["beta/**"],
             required_gates=["schemas"],
             consumes_rules=["custom.a"],
         ),
-        _rule(
+        rule_payload(
             id="custom.c",
             path_globs=["gamma/**"],
             required_gates=["skills"],
@@ -43,15 +43,15 @@ def test_consumer_relationships_close_selection_transitively(tmp_path: Path) -> 
 
 
 def test_consumer_relationship_cycle_terminates(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
-        _rule(
+        rule_payload(
             id="custom.a",
             path_globs=["alpha/**"],
             required_gates=["docs-registry"],
             consumes_rules=["custom.c"],
         ),
-        _rule(
+        rule_payload(
             id="custom.c",
             path_globs=["gamma/**"],
             required_gates=["skills"],
@@ -65,9 +65,9 @@ def test_consumer_relationship_cycle_terminates(tmp_path: Path) -> None:
 
 
 def test_unknown_consumer_rule_is_a_compile_gap(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
-        _rule(
+        rule_payload(
             id="custom.a",
             path_globs=["alpha/**"],
             required_gates=["docs-registry"],
@@ -89,7 +89,7 @@ def test_unknown_consumer_rule_is_a_compile_gap(tmp_path: Path) -> None:
 
 
 def test_unmatched_changed_path_selects_the_full_proof_gate_set(tmp_path: Path) -> None:
-    _write_rules(tmp_path, _rule(id="custom.a", path_globs=["alpha/**"]))
+    write_rules(tmp_path, rule_payload(id="custom.a", path_globs=["alpha/**"]))
     compiled = compile_rules(tmp_path)
     selection = matching_rule_gates(tmp_path, ("other/file.txt",))
     assert selection.scope_state == "complete_unmatched_paths"

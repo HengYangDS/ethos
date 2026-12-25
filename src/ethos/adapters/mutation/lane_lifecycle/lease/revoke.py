@@ -26,12 +26,14 @@ from ethos.normalization.coercion import integer_value
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from ethos.contracts.verdict import Verdict
+
 
 def _report(
     repo: Path,
     request: LeaseOperationRequest,
     *,
-    verdict: str,
+    verdict: Verdict,
     gaps: list[str],
     lease: dict[str, object] | None = None,
     revoked: dict[str, object] | None = None,

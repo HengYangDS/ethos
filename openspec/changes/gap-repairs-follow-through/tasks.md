@@ -10,6 +10,12 @@
 - [x] 2.1 Move the proof-command fixtures into `tests/support/proof_command.py` under public
       names, and import them from both proof-command test modules.
 
-## 3. Acceptance
+## 3. Verification
 
-- [ ] 3.1 Both gates pass and the lane's full proof is proven.
+- [x] 3.1 `lint-imports` reports "Contracts: 4 kept, 0 broken" and the module-layout provider
+      reports `pass` with no gaps on the lane checkout.
+- [x] 3.2 The affected unit tests pass under pytest.
+
+## Workflow follow-up
+
+- Review, archive, prove, publish, land and retire with the lane that carries this Change.

@@ -12,9 +12,8 @@ See the [proposal](proposal.md).
   an empty gate list is indistinguishable from a repository whose paths need nothing.
 - The rule contract in `src/ethos/contracts/rules.py` has `path_globs` (required) and
   `required_gates` (may be empty); it has no field that relates one rule to another.
-- Consumer knowledge lives in each repository's own scope script. Archify's
-  `scripts/ci-scope.mjs` encodes it as hand-written flags (`sharedRenderChanged`,
-  `own('erd'); own('class')`) and defaults unknown paths to the complete gate set.
+- Consumer knowledge lives in each repository's own scope script, which encodes it as
+  hand-written flags and defaults unknown paths to the complete gate set.
 - The full gate set for a repository is the gate set a full proof runs for it, derived from the
   repository's compiled gate policy and proof-set declaration (`system/gates.toml`, quality spec
   `Singular Gate Declaration`). `compile_rules` today builds its `gate_definitions` from the
@@ -35,8 +34,6 @@ Goals:
 
 Non-Goals:
 
-- Replacing archify's `scripts/ci-scope.mjs`. The trial is read-only and the script stays until
-  archify's own Change retires it.
 - Deriving consumer edges from parsed imports or build files. No repository exhibits such a
   declaration yet; think wide, build narrow: the rule field is the extension point, a later
   Change can fill it from native analysis.

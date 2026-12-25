@@ -6,13 +6,12 @@
 (`matching_rule_gates` in `src/ethos/application/plan.py`). A changed path that matches no rule
 contributes no gate, and a repository has no way to say that a change to one path requires the
 gates of the rules whose subjects consume it. Each repository therefore writes its own scope
-script: archify's `scripts/ci-scope.mjs` carries hand-written consumer flags such as
-`sharedRenderChanged` and `own('erd'); own('class')` beside a fail-closed default. The ruler is
-the same in every repository and only ETHOS can own it once.
+script, carrying hand-written consumer flags beside a fail-closed default. The ruler is the same
+in every repository and only ETHOS can own it once.
 
 DR-0035 places selection from recorded facts after 0.2.0, which was released on 2026-12-23. The
 owner agreed on 2026-12-24 that the dependency closure and the fail-closed fallback belong in
-ETHOS and that archify is the first place to try them.
+ETHOS.
 
 ## What Changes
 
@@ -55,6 +54,5 @@ None.
   its validation; `src/ethos/application/plan.py` for selection and its report;
   `openspec/config.yaml` rule guidance only if the field needs a rule sentence.
 - The command reference for `ethos plan --changed`.
-- Not here: replacing archify's `scripts/ci-scope.mjs`, which stays the authority for archify's
-  CI until its own Change retires it; deriving consumer edges from parsed imports, which no
-  repository declares yet; and changing which gates a full proof runs.
+- Not here: deriving consumer edges from parsed imports, which no repository declares yet, and
+  changing which gates a full proof runs.

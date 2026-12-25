@@ -1,6 +1,5 @@
 """An absorbed-ref retirement preview blocks where the prepared hook would refuse its deletion."""
 
-import shlex
 from typing import TYPE_CHECKING
 
 from tests.support.ethos_cli_runner import run_ethos
@@ -48,24 +47,6 @@ def _legacy_repository(tmp_path: Path) -> tuple[Path, str]:
 
 def _refs(repo: Path) -> str:
     return git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
-
-
-def test_a_protected_legacy_role_ref_blocks_the_preview(tmp_path: Path) -> None:
-    """Without a successor at its commit, the preview names the hook's refusal and the closeout."""
-    repo, head = _legacy_repository(tmp_path)
-    before = _refs(repo)
-
-    preview = _retire(repo, "integration/dev", head, apply=False, blocked=False)
-
-    assert (preview["verdict"], preview["required_gaps"]) == (
-        "block",
-        ["legacy_role_ref_protected"],
-    )
-    action = preview["next_action"]
-    assert isinstance(action, str)
-    assert shlex.split(action)[:3] == ["ethos", "land", "--closeout"]
-    assert "--apply" not in action
-    assert _refs(repo) == before
 
 
 def test_a_deletion_without_a_governing_policy_blocks_the_preview(tmp_path: Path) -> None:

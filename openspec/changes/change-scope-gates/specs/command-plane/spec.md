@@ -2,11 +2,11 @@
 
 ### Requirement: Changed-scope plan explains each selected gate
 
-When `ethos plan --changed --json` compiles required gates, each required gate SHALL carry a
-selection reason naming its rule and how it was selected: a direct path match, a consumer
-relationship, or the complete-gate fallback. The result SHALL carry one scope state: `empty`,
-`narrowed`, `complete_unmatched_paths` or `complete_rule_gaps`; `complete_rule_gaps` wins when
-gaps and unmatched paths coexist.
+When `ethos plan --changed --json` compiles required gates, a gate selected through a rule SHALL
+name its rule and how it was selected (a direct path match or a consumer relationship); a gate
+selected only by the fallback SHALL report the complete-gate fallback reason. The result SHALL
+carry one scope state: `empty`, `narrowed`, `complete_unmatched_paths` or `complete_rule_gaps`;
+`complete_rule_gaps` wins when gaps and unmatched paths coexist.
 
 #### Scenario: A narrowed plan names each gate's reason
 

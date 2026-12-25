@@ -32,9 +32,10 @@ ETHOS and that archify is the first place to try them.
 - A read-only shadow comparison against archify's `scripts/ci-scope.mjs` over recently merged pull
   requests confirms ETHOS selects a superset of archify's gates.
 
-Not breaking: a repository whose changed paths all match rules and whose rule set has no
-compilation gap keeps its present selected gates; only unmatched paths, compilation gaps and
-rules with consumer declarations select additional gates.
+No API, schema or stored-data break. Gate selection becomes closed: a rule whose required gate
+is declared in the repository's gate set but was not among the starter rules' gates now selects
+that gate, and unmatched paths, compilation gaps or consumer declarations select additional
+gates.
 
 ## Capabilities
 

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 HOLDER = "agent:test:case:holder"
+BRANCH = "work/gone"
 
 
 def _expired_row(repo: Path, branch: str = "work/gone") -> dict[str, object]:
@@ -164,7 +165,8 @@ def test_a_refusal_at_the_effect_names_its_own_gap(tmp_path: Path, monkeypatch) 
     coordinates = _expired_row(repo)
 
     def stale(*_args, **_kwargs):
-        raise ValueError("lease_generation_stale:work/gone")
+        message = "lease_generation_stale:work/gone"
+        raise ValueError(message)
 
     monkeypatch.setattr(lease_revoke, "revoke_lease", stale)
     blocked = _revoke(repo, coordinates, apply=True, blocked=True)
@@ -183,7 +185,8 @@ def test_a_store_that_cannot_take_the_write_is_refused_with_its_bounded_cause(
     coordinates = _expired_row(repo)
 
     def locked(*_args, **_kwargs):
-        raise sqlite3.OperationalError("database is locked")
+        message = "database is locked"
+        raise sqlite3.OperationalError(message)
 
     monkeypatch.setattr(lease_revoke, "revoke_lease", locked)
     blocked = _revoke(repo, coordinates, apply=True, blocked=True)
@@ -200,7 +203,8 @@ def test_a_commit_that_cannot_be_confirmed_reads_unknown(tmp_path: Path, monkeyp
     coordinates = _expired_row(repo)
 
     def uncertain(*_args, **_kwargs):
-        raise CommitUncertainError("work/gone", sqlite3.OperationalError("disk I/O error"))
+        message = "disk I/O error"
+        raise CommitUncertainError(BRANCH, sqlite3.OperationalError(message))
 
     monkeypatch.setattr(lease_revoke, "revoke_lease", uncertain)
     unknown = _revoke(repo, coordinates, apply=True, blocked=True)

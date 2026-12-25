@@ -500,7 +500,10 @@ def test_a_protected_legacy_role_ref_blocks_the_preview(tmp_path: Path) -> None:
         "--json",
         cwd=repo,
     )
-    assert payload["required_gaps"] == ["legacy_role_ref_protected"]
+    assert (payload["verdict"], payload["required_gaps"]) == (
+        "block",
+        ["legacy_role_ref_protected"],
+    )
     action = payload["next_action"]
     assert isinstance(action, str)
     assert shlex.split(action)[:3] == ["ethos", "land", "--closeout"]

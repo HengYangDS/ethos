@@ -16,8 +16,9 @@ waits out its whole timeout.
   deadline.
 - `tests/architecture/test_tier_guard.py`: the inner loopback case retries the connect for a
   bounded time.
-- `tests/unit/adapters/test_git_failure_boundaries.py`: the transport-timeout child retries its
-  loopback connect until the listener's wait is over.
+- `tests/unit/adapters/process/test_capture.py` and
+  `tests/unit/adapters/test_git_failure_boundaries.py`: the two remaining loopback handshakes
+  retry the same way; their wait for the handshake is now the tool deadline instead of 10 s.
 
 ## Capabilities
 
@@ -32,4 +33,4 @@ None: no product behaviour changes; the tests still require the real handshake.
 ## Impact
 
 `tests/support/subprocesses.py`, `tests/architecture/test_tier_guard.py`,
-`tests/unit/adapters/test_git_failure_boundaries.py`.
+`tests/unit/adapters/process/test_capture.py`, `tests/unit/adapters/test_git_failure_boundaries.py`.

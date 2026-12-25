@@ -73,13 +73,16 @@ def ready_descendant(monkeypatch, before_communication):
         # all in TIME_WAIT refuses a loopback connect with EADDRNOTAVAIL for a moment, so the
         # child retries the connect and `accept` polls until the deadline.
         deadline = seconds("tool")
+        # The child gives up five seconds before the parent's deadline, so a connect that
+        # succeeds at the end of its window is still accepted.
         listener.settimeout(0.5)
         child = (
             "\nimport socket, time\n"
-            f"deadline = time.monotonic() + {deadline!r}\n"
+            f"deadline = time.monotonic() + {max(0.0, deadline - 5)!r}\n"
             "while True:\n"
             "    try:\n"
-            f"        s = socket.create_connection({listener.getsockname()!r}, timeout={deadline!r})\n"
+            f"        s = socket.create_connection({listener.getsockname()!r},"
+            " timeout=max(0.0, deadline - time.monotonic()))\n"
             "        break\n"
             "    except OSError:\n"
             "        if time.monotonic() >= deadline:\n"

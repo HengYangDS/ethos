@@ -3,6 +3,7 @@
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -179,14 +180,15 @@ def test_native_git_transport_timeout_kills_and_reaps_the_owned_process(
     with socket.socket() as listener:
         listener.bind(("localhost", 0))
         listener.listen(1)
-        listener.settimeout(seconds("tool"))
+        listener.settimeout(0.5)
         program = (
             "import pathlib, socket, time\n"
+            f"deadline = time.monotonic() + {seconds('tool') - 5!r}\n"
             f"time.sleep({startup_delay}); print('started', flush=True)\n"
-            f"deadline = time.monotonic() + {seconds('tool')!r}\n"
             "while True:\n"
             "    try:\n"
-            f"        s = socket.create_connection({listener.getsockname()!r}, timeout={seconds('tool')!r})\n"
+            f"        s = socket.create_connection({listener.getsockname()!r},"
+            " timeout=max(0.0, deadline - time.monotonic()))\n"
             "        break\n"
             "    except OSError:\n"
             "        if time.monotonic() >= deadline:\n"
@@ -199,7 +201,14 @@ def test_native_git_transport_timeout_kills_and_reaps_the_owned_process(
         def communicate_after_readiness(process, input_data=None, timeout=None):
             nonlocal connection
             if timeout is not None and connection is None:
-                connection, _ = listener.accept()
+                until = time.monotonic() + seconds("tool")
+                while True:
+                    try:
+                        connection, _ = listener.accept()
+                        break
+                    except TimeoutError:
+                        if time.monotonic() >= until:
+                            raise
                 connection.settimeout(10)
                 assert connection.recv(1) == b"R"
                 observed.append(process)

@@ -165,9 +165,7 @@ class LocalGateRunner:
         execution_command = (
             (str(Path(executable).absolute()), *command[1:]) if executable else command
         )
-        # The lock is read before the deadline starts: a slow read takes no time from a command.
         origin = command_origin(command[0], executable, self._supply(command[0], root))
-        deadline = monotonic() + gate_timeout(gate)[0]
         native_evidence = None
         node_attempt = None
         if set(provider_spellings("provider.code-behavior")).intersection(
@@ -178,6 +176,8 @@ class LocalGateRunner:
             )
         ):
             node_attempt = attempt_scope.enter_context(preparation)
+        # Preparation sets up the attempt and takes no time from the command's own deadline.
+        deadline = monotonic() + gate_timeout(gate)[0]
         try:
             completed, native_evidence = gate_attempt(
                 root,

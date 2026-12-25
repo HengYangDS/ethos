@@ -9,13 +9,13 @@ verification audit (`.../quality-gate-audit-20261225.md`). Priority (5), draft o
 ## Goals / Non-Goals
 
 Goals: security and supply adapters in ETHOS, CodeQL/Semgrep/gitleaks and dependency
-audits across all 19 governed repositories and ETHOS. Non-goals: fixing every finding in
+audits across all 20 governed repositories and ETHOS. Non-goals: fixing every finding in
 this Change.
 
 ## Current state
 
 - gitleaks in 3 repositories, deptry in 4, pip-audit in 2; no CodeQL or Semgrep
-  configuration in any of the 19 governed repositories or ETHOS.
+  configuration in any of the 20 governed repositories or ETHOS.
 - ETHOS's vulnerability policy reports items with no official fix without blocking.
 - memory-ops has no `.config/checks`.
 
@@ -47,11 +47,12 @@ ETHOS provides the gate capability; a repository only declares policy. Concretel
 - C4: dependency audit per language; fixable vulnerabilities block; unfixable ones carry
   a dated review; review the four deptry ignores and lychee's accepted 503.
 
-## Per-repository coverage (19 governed repositories + ETHOS)
+## Per-repository coverage (20 governed repositories + ETHOS)
 
 | Repository                      | Language     | Current security/supply                       | Target baseline                                                            | Note            |
 | ------------------------------- | ------------ | --------------------------------------------- | -------------------------------------------------------------------------- | --------------- |
 | agent-rules                     | Markdown     | none                                          | gitleaks; CodeQL n/a                                                       | thin repo       |
+| agentic-workstation-notes       | Python + JS  | none                                          | gitleaks; pip-audit; CodeQL                                                | —               |
 | aigw-cli                        | Go           | secrets check; dependencies                   | gitleaks; govulncheck via ETHOS adapter; CodeQL                            | —               |
 | architecture-publications       | Markdown     | none                                          | gitleaks; CodeQL n/a                                                       | thin repo       |
 | architecture-publisher          | TypeScript   | none                                          | gitleaks; npm audit via ETHOS adapter; CodeQL                              | —               |

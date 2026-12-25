@@ -17,6 +17,7 @@ from ethos.result import output_excerpt
 if TYPE_CHECKING:
     from ethos.adapters.gates.runner import ActionRunResult
     from ethos.contracts.plan import TransitionPlan
+    from ethos.contracts.verdict import Verdict
 
 KNOWN_PROOF_SCOPES = frozenset(
     {"repository", "change", "proof-kernel", "code", "docs", "openspec", "quality"}
@@ -183,7 +184,7 @@ def gap_remedy(gaps: tuple[str, ...]) -> str:
 def refusal_result(
     resolution: CurrentResolution,
     audit: dict[str, object],
-    audit_verdict: str,
+    audit_verdict: Verdict,
     *,
     head_gaps: tuple[str, ...],
 ) -> EthosResult:

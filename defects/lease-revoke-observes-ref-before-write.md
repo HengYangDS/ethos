@@ -1,5 +1,7 @@
 ---
-title: "A Lease revoke deletes its row under a lane ref created between the observation and the write"
+title: >-
+  A Lease revoke deletes its row under a lane ref created between the observation and the
+  write
 state: "open"
 since: "v0.3.0-beta.1"
 workaround: >-

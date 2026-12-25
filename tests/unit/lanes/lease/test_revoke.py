@@ -279,23 +279,28 @@ def test_a_row_the_store_cannot_read_is_refused(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("change", "gap"),
+    ("change", "gaps"),
     [
-        ({"holder_ref": "bogus"}, "holder_ref_invalid"),
-        ({"generation": 0}, "lease_coordinates_required"),
-        ({"branch": ""}, "lease_coordinates_required"),
-        ({"expires_at": ""}, "lease_coordinates_required"),
+        ({"holder_ref": "bogus"}, ["holder_ref_invalid"]),
+        ({"generation": 0}, ["lease_coordinates_required"]),
+        ({"branch": ""}, ["lease_coordinates_required"]),
+        ({"expires_at": ""}, ["lease_coordinates_required"]),
+        (
+            {"holder_ref": "bogus", "generation": 0},
+            ["holder_ref_invalid", "lease_coordinates_required"],
+        ),
     ],
 )
 def test_coordinates_that_name_no_generation_are_refused_by_their_codes(
-    tmp_path: Path, change: dict[str, object], gap: str
+    tmp_path: Path, change: dict[str, object], gaps: list[str]
 ) -> None:
+    """One refusal names every code the coordinates break, and deletes nothing."""
     repo, _head = adopted_repository(tmp_path)
     coordinates = _expired_row(repo)
     blocked = _revoke(repo, coordinates | change, apply=True, blocked=True)
     assert (blocked["verdict"], blocked["state"], blocked["required_gaps"]) == (
         "block",
         "blocked",
-        [gap],
+        gaps,
     )
     assert observe_lease(state_database(repo), "work/gone").state == "expired"

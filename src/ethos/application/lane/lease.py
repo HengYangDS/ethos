@@ -196,20 +196,22 @@ def _revoke_coordinate_gaps(given: dict[str, object]) -> list[str]:
 
     An empty branch or expiry, or a generation below one, is no coordinate at all; a holder ref
     that is not four segments is not a holder. Each is named by its registered code, so the
-    command reports a refusal instead of a contract failure.
+    command reports a refusal instead of a contract failure, and one refusal names every one
+    of them that applies.
     """
+    gaps = []
     try:
         HolderRef.parse(str(given["holder_ref"]))
     except ValueError:
-        return ["holder_ref_invalid"]
+        gaps.append("holder_ref_invalid")
     if (
         not str(given["branch"] or "")
         or not str(given["expires_at"] or "")
         or not isinstance(given["generation"], int)
         or given["generation"] < 1
     ):
-        return ["lease_coordinates_required"]
-    return []
+        gaps.append("lease_coordinates_required")
+    return gaps
 
 
 def revoke_lane_lease(root: Path, request: RevokeRequest) -> EthosResult:

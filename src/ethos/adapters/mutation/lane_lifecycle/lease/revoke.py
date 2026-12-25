@@ -27,51 +27,72 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def _unread_store_report(
+def _report(
     repo: Path,
     request: LeaseOperationRequest,
+    *,
+    verdict: str,
     gaps: list[str],
-    diagnostics: list[dict[str, str]],
+    lease: dict[str, object] | None = None,
+    revoked: dict[str, object] | None = None,
+    diagnostics: list[dict[str, str]] | None = None,
+    observed: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    """Report a store whose Lease rows could not be read: a block that deletes nothing."""
+    """Assemble one revoke report: its verdict, the Lease it can state, and the mutation envelope.
+
+    `observed` carries what the reads saw (`lease_state`, `ref_present`); a store that could not
+    be read observes neither, and the envelope binds only the request.
+    """
     expected_state = {
         "root": repo.as_posix(),
         "branch": request.branch,
         "holder_ref": request.holder_ref,
         "generation": request.generation,
         "expires_at": request.expires_at,
+        **(observed or {}),
     }
+    decision = admission_decision(
+        subject=MutationSubject(
+            action="lane.lease.revoke",
+            resource=f"refs/heads/{request.branch}",
+            expected_state=expected_state,
+        ),
+        verdict=verdict,
+        basis=DecisionBasis(
+            enforcement_boundary="local_sqlite_compare_and_swap",
+            identity_basis="accepted_root_and_absent_ref",
+            state_bindings=tuple(expected_state),
+            evidence_boundary="fresh_git_and_local_lease_observation",
+            verifier_provenance="current_worktree_runner",
+            time_basis="evaluation_time",
+        ),
+        policy_ref="lease:revoke",
+        required_gaps=tuple(gaps),
+        why=("expired_lease_row_without_ref",) if verdict == "pass" else (),
+    )
     return {
-        "verdict": "block",
-        "state": "blocked",
+        "verdict": verdict,
+        "state": (
+            "revoked"
+            if verdict == "pass" and request.apply
+            else "planned"
+            if verdict == "pass"
+            else "unknown"
+            if verdict == "unknown"
+            else "blocked"
+        ),
         "branch": request.branch,
-        "lease": {},
-        "revoked": {},
+        # A report names a Lease only when it passed: a refused write confirms none.
+        "lease": (revoked or lease or {}) if verdict == "pass" else {},
+        "revoked": revoked or {},
         "required_gaps": list(gaps),
-        "diagnostics": diagnostics,
+        **({"diagnostics": diagnostics} if diagnostics else {}),
         "mutation": mutation_envelope(
             command="lane-lease-revoke",
             apply=request.apply,
             authorized=False,
             expect_head=current_head(repo),
-            decision=admission_decision(
-                subject=MutationSubject(
-                    action="lane.lease.revoke",
-                    resource=f"refs/heads/{request.branch}",
-                    expected_state=expected_state,
-                ),
-                verdict="block",
-                basis=DecisionBasis(
-                    enforcement_boundary="local_sqlite_compare_and_swap",
-                    identity_basis="accepted_root_and_absent_ref",
-                    state_bindings=tuple(expected_state),
-                    evidence_boundary="fresh_git_and_local_lease_observation",
-                    verifier_provenance="current_worktree_runner",
-                    time_basis="evaluation_time",
-                ),
-                policy_ref="lease:revoke",
-                required_gaps=tuple(gaps),
-            ),
+            decision=decision,
         ),
     }
 
@@ -86,7 +107,7 @@ def execute_lease_revoke(*, root: Path, request: LeaseOperationRequest) -> dict[
         # A store that cannot be read is named by its registered code, as a store that cannot
         # take the write is; nothing is deleted on a state nobody could observe.
         gaps, diagnostics = store_refusal(request.branch, error)
-        return _unread_store_report(repo, request, gaps, diagnostics)
+        return _report(repo, request, verdict="block", gaps=gaps, diagnostics=diagnostics)
     lease_state = str(lease.get("lease_state") or "missing")
     branch_present = bool(ref_head(repo, request.branch, expected=""))
     stale = (
@@ -144,56 +165,13 @@ def execute_lease_revoke(*, root: Path, request: LeaseOperationRequest) -> dict[
         except ValueError as error:
             gaps = list(refused_gaps(error))
             verdict = lease_verdict(gaps)
-    expected_state = {
-        "root": repo.as_posix(),
-        "branch": request.branch,
-        "holder_ref": request.holder_ref,
-        "generation": request.generation,
-        "expires_at": request.expires_at,
-        "lease_state": lease_state,
-        "ref_present": branch_present,
-    }
-    decision = admission_decision(
-        subject=MutationSubject(
-            action="lane.lease.revoke",
-            resource=f"refs/heads/{request.branch}",
-            expected_state=expected_state,
-        ),
+    return _report(
+        repo,
+        request,
         verdict=verdict,
-        basis=DecisionBasis(
-            enforcement_boundary="local_sqlite_compare_and_swap",
-            identity_basis="accepted_root_and_absent_ref",
-            state_bindings=tuple(expected_state),
-            evidence_boundary="fresh_git_and_local_lease_observation",
-            verifier_provenance="current_worktree_runner",
-            time_basis="evaluation_time",
-        ),
-        policy_ref="lease:revoke",
-        required_gaps=tuple(gaps),
-        why=("expired_lease_row_without_ref",) if verdict == "pass" else (),
+        gaps=gaps,
+        lease=lease,
+        revoked=revoked,
+        diagnostics=diagnostics,
+        observed={"lease_state": lease_state, "ref_present": branch_present},
     )
-    return {
-        "verdict": verdict,
-        "state": (
-            "revoked"
-            if verdict == "pass" and request.apply
-            else "planned"
-            if verdict == "pass"
-            else "unknown"
-            if verdict == "unknown"
-            else "blocked"
-        ),
-        "branch": request.branch,
-        # A report names a Lease only when it passed: a refused write confirms none.
-        "lease": (revoked or lease) if verdict == "pass" else {},
-        "revoked": revoked,
-        "required_gaps": list(gaps),
-        **({"diagnostics": diagnostics} if diagnostics else {}),
-        "mutation": mutation_envelope(
-            command="lane-lease-revoke",
-            apply=request.apply,
-            authorized=False,
-            expect_head=current_head(repo),
-            decision=decision,
-        ),
-    }

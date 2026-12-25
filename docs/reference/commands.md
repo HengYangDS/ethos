@@ -1352,7 +1352,7 @@ Delete one exact expired Lease row whose Work Lane ref is absent.
 
 Each operation runs when exactly its flags are given:
 
-- `lane.lease.revoke.preview`: Report whether the exact expired Lease row has no lane ref and the request that revokes it.
+- `lane.lease.revoke.preview`: Report whether the expired Lease row has no lane ref, and its revoking request.
 - `lane.lease.revoke.apply` (`--apply`): Delete the exact expired Lease row by compare of its four coordinates.
 
 **Parameters**:

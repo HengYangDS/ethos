@@ -27,11 +27,66 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+def _unread_store_report(
+    repo: Path,
+    request: LeaseOperationRequest,
+    gaps: list[str],
+    diagnostics: list[dict[str, str]],
+) -> dict[str, object]:
+    """Report a store whose Lease rows could not be read: a block that deletes nothing."""
+    expected_state = {
+        "root": repo.as_posix(),
+        "branch": request.branch,
+        "holder_ref": request.holder_ref,
+        "generation": request.generation,
+        "expires_at": request.expires_at,
+    }
+    return {
+        "verdict": "block",
+        "state": "blocked",
+        "branch": request.branch,
+        "lease": {},
+        "revoked": {},
+        "required_gaps": list(gaps),
+        "diagnostics": diagnostics,
+        "mutation": mutation_envelope(
+            command="lane-lease-revoke",
+            apply=request.apply,
+            authorized=False,
+            expect_head=current_head(repo),
+            decision=admission_decision(
+                subject=MutationSubject(
+                    action="lane.lease.revoke",
+                    resource=f"refs/heads/{request.branch}",
+                    expected_state=expected_state,
+                ),
+                verdict="block",
+                basis=DecisionBasis(
+                    enforcement_boundary="local_sqlite_compare_and_swap",
+                    identity_basis="accepted_root_and_absent_ref",
+                    state_bindings=tuple(expected_state),
+                    evidence_boundary="fresh_git_and_local_lease_observation",
+                    verifier_provenance="current_worktree_runner",
+                    time_basis="evaluation_time",
+                ),
+                policy_ref="lease:revoke",
+                required_gaps=tuple(gaps),
+            ),
+        ),
+    }
+
+
 def execute_lease_revoke(*, root: Path, request: LeaseOperationRequest) -> dict[str, object]:
     """Delete one exact expired Lease row once its lane ref is proven absent."""
     repo = repository_root(root)
-    status = workspace_status(repo)
-    lease = leases_by_branch(repo).get(request.branch, {})
+    try:
+        status = workspace_status(repo)
+        lease = leases_by_branch(repo).get(request.branch, {})
+    except sqlite3.Error as error:
+        # A store that cannot be read is named by its registered code, as a store that cannot
+        # take the write is; nothing is deleted on a state nobody could observe.
+        gaps, diagnostics = store_refusal(request.branch, error)
+        return _unread_store_report(repo, request, gaps, diagnostics)
     lease_state = str(lease.get("lease_state") or "missing")
     branch_present = bool(ref_head(repo, request.branch, expected=""))
     stale = (

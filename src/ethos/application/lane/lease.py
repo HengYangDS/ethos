@@ -24,6 +24,7 @@ from ethos.application.lane.result import lane_result
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
+from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
 from ethos.contracts.operations.handoff import ExportRequest
@@ -190,9 +191,40 @@ def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
     return _current_lease("lane lease rebind", root, request)
 
 
+def _revoke_coordinate_gaps(given: dict[str, object]) -> list[str]:
+    """Refuse coordinates that name no Lease generation before the strict model rejects them.
+
+    An empty branch or expiry, or a generation below one, is no coordinate at all; a holder ref
+    that is not four segments is not a holder. Each is named by its registered code, so the
+    command reports a refusal instead of a contract failure.
+    """
+    try:
+        HolderRef.parse(str(given["holder_ref"]))
+    except ValueError:
+        return ["holder_ref_invalid"]
+    if (
+        not str(given["branch"] or "")
+        or not str(given["expires_at"] or "")
+        or not isinstance(given["generation"], int)
+        or given["generation"] < 1
+    ):
+        return ["lease_coordinates_required"]
+    return []
+
+
 def revoke_lane_lease(root: Path, request: RevokeRequest) -> EthosResult:
     """Delete one exact expired Lease row whose Work Lane ref is absent."""
     given = request.model_dump(include=set(_COORDINATES))
+    gaps = _revoke_coordinate_gaps(given)
+    if gaps:
+        refusal = {
+            "verdict": "block",
+            "state": "blocked",
+            "branch": request.branch or "",
+            "lease": {},
+            "required_gaps": gaps,
+        }
+        return lease_result("lane lease revoke", refusal)
     operation = LeaseOperationRequest(operation="revoke", **given, apply=request.apply)
     report = execute_lease_revoke(root=root, request=operation)
     if request.apply or report["verdict"] != "pass":

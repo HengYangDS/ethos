@@ -178,6 +178,7 @@ REVOKE = Command(
         "Report whether the expired Lease row has no lane ref, and its revoking request.",
         "Delete the exact expired Lease row by compare of its four coordinates.",
         request="generation expires_at branch holder_ref",
+        destructive=True,
         preview_exit="verdict",
     ),
 )

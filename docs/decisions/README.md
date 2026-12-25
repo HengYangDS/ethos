@@ -59,7 +59,7 @@ See also: [Documentation Root](../README.md) and the form and rules of a record 
 | [DR-0042: The First Level of Every Documentation Home Is One of Seven Role Homes](dr-0042-seven-role-homes.md)                                 | Accepted, updated by DR-0044                                                       | 2026-12-10 |
 | [DR-0043: The Test Ceiling Moves to 125,000 Because Removal Cannot Make the Room](dr-0043-test-budget-step-125.md)                             | Superseded by [DR-0045](dr-0045-test-budget-step-130.md)                           | 2026-12-13 |
 | [DR-0044: Each Documentation Role Has One Home or Lives With the Pages It Serves](dr-0044-role-home-table.md)                                  | Accepted, updates DR-0042                                                          | 2026-12-14 |
-| [DR-0045: The Test Ceiling Moves to 130,000 Because Removal Cannot Make the Room](dr-0045-test-budget-step-130.md)                             | Accepted, updates DR-0043                                                          | 2026-12-16 |
+| [DR-0045: The Test Ceiling Moves to 130,000 Because Removal Cannot Make the Room](dr-0045-test-budget-step-130.md)                             | Accepted, updated by DR-0057, updates DR-0043                                      | 2026-12-16 |
 | [DR-0046: One New Required Gap of dmgr Is Waived for 0.2.0-beta.16](dr-0046-copies-run-waiver-dmgr.md)                                         | Accepted, updates DR-0029                                                          | 2026-12-16 |
 | [DR-0047: The Product Ceiling Moves to 95,000 Because Removal Cannot Make the Room](dr-0047-product-budget-step-95.md)                         | Accepted, updates DR-0036, updated by DR-0050                                      | 2026-12-17 |
 | [DR-0048: The Gate Keeps the Two Rows Under Work, and 0.2.0 Keeps Its Freeze](dr-0048-gate-keeps-the-rows-under-work.md)                       | Accepted, updated by DR-0052, DR-0053                                              | 2026-12-18 |
@@ -70,6 +70,7 @@ See also: [Documentation Root](../README.md) and the form and rules of a record 
 | [DR-0053: The 0.2.0 Stable Release Is Cut on the Day Its Chain Completes, Without a Release Candidate](dr-0053-0-2-0-stable-release.md)        | Accepted, updates DR-0048                                                          | 2026-12-23 |
 | [DR-0054: The 0.2.0 Budget Review Keeps the Ceilings and Brings the Reviewed Version Along](dr-0054-budget-review-0-2-0.md)                    | Accepted, updates DR-0047                                                          | 2026-12-23 |
 | [DR-0055: A Rebuild Signs and Moves Its Tags Itself, and Keeps Its Originals Until Their End Is Designed](dr-0055-a-rebuild-moves-its-tags.md) | Accepted, updates DR-0024                                                          | 2026-12-24 |
+| [DR-0057: The Test Ceiling Moves to 135,000 Because Removal Cannot Make the Room](dr-0057-test-budget-step-135.md)                             | Accepted, updates DR-0045                                                          | 2026-12-26 |
 
 Accepted: in force. Superseded: a later record replaced it whole. Deprecated: no longer in force,
 with no successor. Rejected: a ruling not to adopt, in force. A record that updates another

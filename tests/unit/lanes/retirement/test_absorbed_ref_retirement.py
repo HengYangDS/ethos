@@ -476,14 +476,15 @@ def test_an_apply_without_authorization_names_the_full_command(tmp_path: Path) -
     assert git(repo, "rev-parse", "work/absorbed") == source
 
 
-def test_a_legacy_role_ref_preview_names_the_closeout(tmp_path: Path) -> None:
-    """A ref the prepared hook protects is refused with the closeout that resolves it."""
+def test_a_protected_legacy_role_ref_blocks_the_preview(tmp_path: Path) -> None:
+    """Without a successor at its commit, the preview names the hook's refusal and the closeout."""
     repo, _head = adopted_repository(tmp_path)
     (repo / ".ethos/workspace.toml").write_text(
         '[branch_roles]\ncandidate_branch = "integration/dev"\n', encoding="utf-8"
     )
     head = commit_fixture(repo, "chore: declare a legacy candidate name")
     git(repo, "branch", "integration/dev", head)
+    before = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
     payload = run_ethos(
         "lane",
         "retire",
@@ -503,3 +504,5 @@ def test_a_legacy_role_ref_preview_names_the_closeout(tmp_path: Path) -> None:
     action = payload["next_action"]
     assert isinstance(action, str)
     assert shlex.split(action)[:3] == ["ethos", "land", "--closeout"]
+    assert "--apply" not in action
+    assert git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads") == before

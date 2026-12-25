@@ -143,7 +143,7 @@ def plan_refused_result(plan: TransitionPlan, gate: tuple[str, ...]) -> EthosRes
         verdict=plan.verdict,
         state="gapped",
         required_gaps=gaps,
-        next_action=plan_next_action(gate, plan.required_gaps),
+        next_action=plan_next_action(gate, gaps),
         data=remediation_data(gaps),
     )
 

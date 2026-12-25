@@ -275,7 +275,7 @@ def _proof_gap(error: ValueError, *, head: str = "") -> EthosResult:
         state="gapped",
         next_action=refresh if outcome.gaps == (STALE,) else gap_remedy(outcome.gaps),
         fallback="ethos plan --changed --json",
-        data=observation,
+        data={**observation, **remediation_data(tuple(str(gap) for gap in outcome.gaps))},
     )
 
 

@@ -8,6 +8,7 @@ date: 2026-12-16
 relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates: DR-0043
+  updated_by: DR-0057
 ---
 
 # DR-0045: The Test Ceiling Moves to 130,000 Because Removal Cannot Make the Room
@@ -64,6 +65,7 @@ step, without coming back to the owner.
   nothing on line-equivalents. The cleanup of the whole suite that the owner asked for on
   2026-11-26 has no lane and no proved candidate today.
 - **The step.** The test ceiling moves one step, from 125,000 to 130,000 line-equivalents.
+  (Replaced by [DR-0057](dr-0057-test-budget-step-135.md).)
 
 ## Alternatives Rejected
 
@@ -95,4 +97,4 @@ at `bb8909077`; and the scan of the suite at `2721e65c2`. The design of the `tes
 Change and of the `test-budget-step-130-record-repair` Change that corrected this record state each
 figure. Revisit when the tests reach 128,000, when 0.2.0 is tagged, or when the 0.3.0 reduction
 lands, whichever comes first. That review starts from the readings above and from the cleanup's
-own results.
+own results. (Replaced by [DR-0057](dr-0057-test-budget-step-135.md).)

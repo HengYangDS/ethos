@@ -2,11 +2,10 @@
 
 ### Requirement: Changed-scope gate selection fails closed
 
-When `ethos plan --changed` observes one or more changed paths, the selected gates SHALL be the
-complete gate set for the repository whenever any changed path matches no active rule, whenever
-the resolved rule set reports a compilation gap, or whenever the selected scope cannot be
-computed in full. A narrowed selection SHALL be permitted only when every changed path matches at
-least one active rule and the resolved rule set has no compilation gap.
+When `ethos plan --changed` observes changed paths, it SHALL select the complete gate set a full
+proof runs for the repository whenever a changed path matches no active rule, the rule set
+reports a compilation gap, or a matched rule's required gate does not resolve. Only when every
+path matches, every gate resolves and no gap exists may the selection narrow.
 
 #### Scenario: A changed path matches no rule
 
@@ -19,6 +18,12 @@ least one active rule and the resolved rule set has no compilation gap.
 - **WHEN** the repository's compiled rule set reports any compilation gap
 - **THEN** the plan selects the complete gate set
 - **AND** the result names each compilation gap
+
+#### Scenario: A matched rule's gate does not resolve
+
+- **WHEN** a matched rule names a required gate that resolves to no declared gate definition
+- **THEN** the result reports a compilation gap naming the rule and gate
+- **AND** the plan selects the complete gate set
 
 #### Scenario: Every changed path matches a rule
 
@@ -51,6 +56,12 @@ set SHALL be a compilation gap.
 
 - **WHEN** a changed path matches rule A, rule B consumes A, and rule C consumes B
 - **THEN** the gates of A, B and C are required
+
+#### Scenario: Conflicting rule identities are not a partial rule selection
+
+- **WHEN** active rule definitions repeat a rule id
+- **THEN** the plan selects the complete gate set and reports the rule identity gap
+- **AND** the result exposes no partial executable rule selection
 
 #### Scenario: A consumer names an unknown rule
 

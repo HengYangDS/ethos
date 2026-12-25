@@ -15,9 +15,12 @@ See the [proposal](proposal.md).
 - Consumer knowledge lives in each repository's own scope script. Archify's
   `scripts/ci-scope.mjs` encodes it as hand-written flags (`sharedRenderChanged`,
   `own('erd'); own('class')`) and defaults unknown paths to the complete gate set.
-- The full gate set for a repository is the set of declared gate definitions that apply to its
-  profile; `system/gates.toml` is the single declaration (quality spec, `Singular Gate
-Declaration`).
+- The full gate set for a repository is the gate set a full proof runs for it, derived from the
+  repository's compiled gate policy and proof-set declaration (`system/gates.toml`, quality spec
+  `Singular Gate Declaration`). `compile_rules` today builds its `gate_definitions` from the
+  starter rules' `required_gates` only, which is neither the repository's configured gates nor
+  the full proof set, and `matching_rule_gates` skips a required gate whose definition is absent
+  from that map.
 
 ## Goals / Non-Goals
 
@@ -53,15 +56,26 @@ Non-Goals:
    a deterministic compile gap for an absent id, as it already does for other rule gaps. A rule
    set with any compile gap cannot produce a narrowed selection, so the gap also triggers the
    complete gate set. This keeps an invalid declaration from silently dropping a consumer.
-3. **The complete gate set is derived from the compiled gate definitions.**
-   The fallback selects every gate definition the compiler resolved for the repository's
-   profile, not a second list. The plan marks each fallback-selected gate's reason with the
-   fallback sentinel, so the reader can tell a gate that matched a rule from one that ran only
-   because the scope was incomplete.
-4. **The existing no-op for zero changed paths is unchanged.**
+3. **The complete gate set is the full proof's gate set, from one owner.**
+   The compiler exposes the repository's full proof gate set from the same compiled gate policy
+   that a full proof uses, and the fallback selects exactly that set. It is not the starter
+   rules' `required_gates`, which omits configured rules' gates and differs from what a full
+   proof runs. The plan marks each fallback-selected gate's reason with the fallback sentinel, so
+   the reader can tell a gate that matched a rule from one that ran only because the scope was
+   incomplete.
+4. **An unresolved required gate is a compilation gap.**
+   Every `required_gates` entry of every matched rule is resolved against the compiled gate
+   definitions; an entry with no definition is reported as a compilation gap rather than
+   skipped. A narrowed selection therefore never matches a rule and silently selects fewer gates
+   than the rule declares.
+5. **Rule-selection conflicts still yield no partial rule list.**
+   `Resolved rule identity has one active definition` keeps its contract: a conflicting rule set
+   exposes no partial executable rule selection. The complete gate set is a fallback of gate
+   selection, not a partial rule selection, and the plan reports the rule gap that caused it.
+6. **The existing no-op for zero changed paths is unchanged.**
    `Empty changed scope closes without historical intent` stays: no gates and an empty plan,
    not the complete set. The fallback only applies once at least one changed path exists.
-5. **Reasons live in the plan result, not in a second ledger.**
+7. **Reasons live in the plan result, not in a second ledger.**
    Each required gate's entry carries its rules and reasons; the plan's scope state derives from
    the same inputs. No persisted selection manifest is written.
 

@@ -12,7 +12,7 @@ A governed repository, ETHOS included, that declares `project.requires-python` S
 - **WHEN** a repository's `pyproject.toml` declares `requires-python = ">=3.14,<3.15"` and its Ruff carrier declares `target-version = "py314"`
 - **THEN** the paradigm reports no gap for either.
 
-#### Scenario: A repository declares an upper bound of 3.12 or no upper bound
+#### Scenario: A repository declares an upper bound other than 3.15
 
 - **WHEN** a repository's `pyproject.toml` declares `requires-python = ">=3.14"` or `requires-python = ">=3.12,<3.14"`
 - **THEN** the paradigm reports the Python version range as not one of the accepted forms.

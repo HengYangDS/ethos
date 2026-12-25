@@ -37,7 +37,8 @@ only when a mapped gate's evidence left subjects unclaimed; a preview carries no
   `repair_for(gaps[0])` (the registry), then the generic sentence. Alternative: add a remediation
   hint for every plan gap, which repeats the registry row.
 - **A gapped proof result carries `data.remediation`.** It holds `remediation_for_gaps` of the
-  required gaps, the shape `land` already returns. Alternative: rely on the registry's repair
+  required gaps, the shape `land` already returns, on plan refusals, resolution refusals and the
+  executed refusal `refuse_quality_obligation` raises. Alternative: rely on the registry's repair
   notes alone; rejected because the remediation table has no registry row.
 - **A new gap code for an axis the profile maps to no gate.** `quality_verifier_gaps` reports
   `quality_gate_undeclared:<axis>` when the code correctness map names no gate for the axis; a

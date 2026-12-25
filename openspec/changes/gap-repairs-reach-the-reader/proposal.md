@@ -50,10 +50,14 @@ None.
 
 - `command-plane`: a proof refusal carries the repair of its gaps, and an axis the profile maps to
   no gate has its own gap.
+- `quality`: an axis the code correctness map names no gate for is refused as
+  `quality_gate_undeclared:<axis>`; every other refusal of an axis keeps
+  `quality_obligation_unproven:<axis>`.
 
 ## Impact
 
 `src/ethos/application/proof/`, `src/ethos/repository/policy/quality/obligations.py`,
-`src/ethos/adapters/mutation/remediation/guidance.py`, `src/ethos/contracts/codes/gaps.toml`,
+`src/ethos/adapters/mutation/remediation/guidance.py`,
+`src/ethos/adapters/mutation/proof_validation.py`, `src/ethos/contracts/codes/gaps.toml`,
 `docs/reference/configuration.md`, their tests and `CHANGELOG.md`. A gap name changes for an axis
 the profile maps to no gate; verdicts, exit statuses and the focused-axis next action stay.

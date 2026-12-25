@@ -199,7 +199,8 @@ def remediation_for_gaps(gaps: tuple[str, ...] | list[str]) -> list[dict[str, ob
                         f"unclaimed names the {axis} subjects the gate's evidence did not claim: "
                         "make that evidence measure all of them (for the behavior axis, the "
                         "coverage source its test run declares), then rerun the proof; when the "
-                        "detail is absent, rerun the full proof so the mapped gate runs"
+                        "detail is absent, fix the axis's declared subjects if the declaration "
+                        "is empty or invalid, or rerun the full proof so the mapped gate runs"
                     ),
                 }
             )

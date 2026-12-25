@@ -367,7 +367,7 @@ gate_failed = { owner = "contracts", detail = "the value that follows the colon"
 gate_identity_mismatch = { owner = "repository.policy", detail = "the value that follows the colon" }
 gate_missing = { owner = "repository.policy", detail = "the value that follows the colon" }
 gate_policy_source_invalid = { owner = "repository.policy", detail = "the value that follows the colon", repair = "fix the gate or its source in .ethos/profile.toml, or in the gate registry that [proof] gate_registry names, then rerun the proof" }
-gate_policy_source_missing = { owner = "repository.policy", detail = "the value that follows the colon", repair = "commit the source file that the gate declaration names, or fix its path in .ethos/profile.toml, then rerun the proof" }
+gate_policy_source_missing = { owner = "repository.policy", detail = "the value that follows the colon", repair = "commit the source file that the gate declaration names, or fix its path in .ethos/profile.toml or the gate registry that [proof] gate_registry names, then rerun the proof" }
 gate_provider_blocked = { owner = "adapters.gates", detail = "the value that follows the colon" }
 gate_provider_error = { owner = "adapters.gates", detail = "the value that follows the colon" }
 gate_provider_source_mismatch = { owner = "adapters.gates", detail = "the value that follows the colon" }
@@ -1256,8 +1256,8 @@ quality_carrier_role_observation_invalid = { owner = "adapters.repo" }
 quality_carrier_role_observation_unknown = { owner = "adapters.repo" }
 quality_floor_version_unsupported = { owner = "repository.policy", detail = "the value that follows the colon" }
 quality_gate_failed = { owner = "adapters.gates", detail = "the value that follows the colon" }
-quality_gate_verifier_missing = { owner = "repository.policy", detail = "the value that follows the colon", repair = "give the mapped gate a provider that verifies its axis in .ethos/profile.toml: provider.python-static for static-analysis, provider.python-behavior for behavior" }
 quality_gate_undeclared = { owner = "repository.policy", detail = "the value that follows the colon", repair = "declare a gate for this quality axis in .ethos/profile.toml: list it in [proof] code_correctness_gates, map the axis to it under [proof.code_correctness_map], give the gate providers for the axis (provider.python-static for static-analysis, provider.python-behavior for behavior), then rerun the proof" }
+quality_gate_verifier_missing = { owner = "repository.policy", detail = "the value that follows the colon", repair = "give the mapped gate a provider that verifies its axis in .ethos/profile.toml: provider.python-static for static-analysis, provider.python-behavior for behavior" }
 quality_input_inventory_unavailable = { owner = "adapters.gates", detail = "the value that follows the colon" }
 quality_obligation_unproven = { owner = "repository.policy", detail = "the value that follows the colon" }
 quality_script_discovery_invalid = { owner = "adapters.repo" }

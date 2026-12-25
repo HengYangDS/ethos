@@ -1,5 +1,6 @@
 """Bounded retirement of one absorbed, unbound Work Lane ref."""
 
+from functools import partial
 from typing import TYPE_CHECKING
 from typing import cast
 
@@ -35,6 +36,7 @@ from ethos.contracts.verdict import report_verdict
 from ethos.contracts.verdict import unconfirmed_gap
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from ethos.contracts.plan import TransitionPlan
@@ -175,51 +177,16 @@ def retire_absorbed_ref(
         required_gaps=required_gaps,
     )
 
-    def block_transition(
-        current: dict[str, object],
-        gaps: list[str],
-        *,
-        error: Exception | None = None,
-    ) -> dict[str, object]:
-        unknown = gaps == ["absorbed_ref_conservation_unknown"] or any(
-            unconfirmed_gap(gap) for gap in gaps
-        )
-        verdict = "unknown" if unknown else "block"
-        return (
-            current
-            | {
-                "verdict": verdict,
-                # A commit nobody can confirm is not a refusal the store made.
-                "state": "unknown" if verdict == "unknown" else "blocked",
-                "required_gaps": gaps,
-                "mutation": _mutation(
-                    repo=repo,
-                    branch=branch,
-                    expect_head=expect_head,
-                    accepted_head=accepted_head,
-                    authorize=authorize,
-                    confirm_irreversible=confirm_irreversible,
-                    apply=apply,
-                    verdict=verdict,
-                    required_gaps=gaps,
-                ),
-                **(
-                    {"failure": error.evidence()}
-                    if isinstance(error, ProcessExecutionError)
-                    else {}
-                ),
-            }
-            | continuation(
-                repo,
-                branch=branch,
-                expect_head=expect_head,
-                accepted_head=accepted_head,
-                authorize=authorize,
-                confirm_irreversible=confirm_irreversible,
-                apply=apply,
-                required_gaps=gaps,
-            )
-        )
+    block_transition = partial(
+        _block_transition,
+        repo=repo,
+        branch=branch,
+        expect_head=expect_head,
+        accepted_head=accepted_head,
+        authorize=authorize,
+        confirm_irreversible=confirm_irreversible,
+        apply=apply,
+    )
 
     if verdict != "pass" or effect is None:
         return report
@@ -242,6 +209,8 @@ def retire_absorbed_ref(
         "plan_digest": plan.digest,
     }
     admitted_report = report | {"transition": transition}
+    if not apply:
+        return admitted_report
     drift = (
         _effect_drift_gaps(
             repo,
@@ -252,11 +221,11 @@ def retire_absorbed_ref(
             lease_state=lease_state,
             lease=lease,
         )
-        if apply and not recovering
+        if not recovering
         else []
     )
-    if not apply or drift:
-        return admitted_report if not apply else block_transition(admitted_report, drift)
+    if drift:
+        return block_transition(admitted_report, drift)
     try:
         attestation = execute_git_effect(
             repo,
@@ -268,13 +237,88 @@ def retire_absorbed_ref(
     revoked = admitted_report | {
         "transition": transition | {"attestation": attestation.model_dump(mode="json")}
     }
-    if lease_state == "expired":
-        revoke_gaps, failure = revoke_expired_lease(repo, branch, lease)
-        if revoke_gaps:
-            return block_transition(revoked, revoke_gaps, error=failure)
-    return _project_retirement_postcondition(
+    blocked = _revoke_after_effect(
         revoked,
-        _retirement_observation(repo, branch, expect_head, accepted_head),
+        repo=repo,
+        branch=branch,
+        lease_state=lease_state,
+        lease=lease,
+        block=block_transition,
+    )
+    return (
+        blocked
+        if blocked is not None
+        else _project_retirement_postcondition(
+            revoked,
+            _retirement_observation(repo, branch, expect_head, accepted_head),
+        )
+    )
+
+
+def _revoke_after_effect(
+    revoked: dict[str, object],
+    *,
+    repo: Path,
+    branch: str,
+    lease_state: str,
+    lease: dict[str, object],
+    block: Callable[..., dict[str, object]],
+) -> dict[str, object] | None:
+    """Revoke an expired row after the ref deletion; a failure blocks with its gaps and cause."""
+    if lease_state != "expired":
+        return None
+    gaps, failure = revoke_expired_lease(repo, branch, lease)
+    return block(revoked, gaps, error=failure) if gaps else None
+
+
+def _block_transition(
+    current: dict[str, object],
+    gaps: list[str],
+    *,
+    repo: Path,
+    branch: str,
+    expect_head: str,
+    accepted_head: str,
+    authorize: bool,
+    confirm_irreversible: bool,
+    apply: bool,
+    error: Exception | None = None,
+) -> dict[str, object]:
+    """Report a blocked transition: its gaps, the mutation, its evidence and the next step."""
+    unknown = gaps == ["absorbed_ref_conservation_unknown"] or any(
+        unconfirmed_gap(gap) for gap in gaps
+    )
+    verdict = "unknown" if unknown else "block"
+    return (
+        current
+        | {
+            "verdict": verdict,
+            # A commit nobody can confirm is not a refusal the store made.
+            "state": "unknown" if verdict == "unknown" else "blocked",
+            "required_gaps": gaps,
+            "mutation": _mutation(
+                repo=repo,
+                branch=branch,
+                expect_head=expect_head,
+                accepted_head=accepted_head,
+                authorize=authorize,
+                confirm_irreversible=confirm_irreversible,
+                apply=apply,
+                verdict=verdict,
+                required_gaps=gaps,
+            ),
+            **({"failure": error.evidence()} if isinstance(error, ProcessExecutionError) else {}),
+        }
+        | continuation(
+            repo,
+            branch=branch,
+            expect_head=expect_head,
+            accepted_head=accepted_head,
+            authorize=authorize,
+            confirm_irreversible=confirm_irreversible,
+            apply=apply,
+            required_gaps=gaps,
+        )
     )
 
 

@@ -51,6 +51,12 @@ def _rows(repo: Path, lane_ref: str) -> tuple[int, int]:
         return tuple(int(count.fetchone()[0]) for count in counts)
 
 
+def _locked_store(*_args, **_kwargs):
+    """Stand in for a store read or write that cannot take the lock."""
+    message = "database is locked"
+    raise sqlite3.OperationalError(message)
+
+
 def _revoke(
     root: Path,
     coordinates: dict[str, object],
@@ -214,11 +220,7 @@ def test_a_store_that_cannot_take_the_write_is_refused_with_its_bounded_cause(
     repo, _head = adopted_repository(tmp_path)
     coordinates = _expired_row(repo)
 
-    def locked(*_args, **_kwargs):
-        message = "database is locked"
-        raise sqlite3.OperationalError(message)
-
-    monkeypatch.setattr(lease_revoke, "revoke_lease", locked)
+    monkeypatch.setattr(lease_revoke, "revoke_lease", _locked_store)
     blocked = _revoke(repo, coordinates, apply=True, blocked=True)
     assert (blocked["verdict"], blocked["required_gaps"]) == (
         "block",
@@ -234,11 +236,7 @@ def test_a_store_that_cannot_be_read_is_refused_before_anything_is_deleted(
     repo, _head = adopted_repository(tmp_path)
     coordinates = _expired_row(repo)
 
-    def locked(*_args, **_kwargs):
-        message = "database is locked"
-        raise sqlite3.OperationalError(message)
-
-    monkeypatch.setattr(lease_revoke, "leases_by_branch", locked)
+    monkeypatch.setattr(lease_revoke, "leases_by_branch", _locked_store)
     blocked = _revoke(repo, coordinates, apply=True, blocked=True)
     assert (blocked["verdict"], blocked["state"], blocked["required_gaps"]) == (
         "block",

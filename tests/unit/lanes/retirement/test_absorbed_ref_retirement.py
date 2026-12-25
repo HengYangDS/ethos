@@ -1,5 +1,6 @@
 """Retire only absorbed refs with fresh exact authority and observed hook effects."""
 
+import shlex
 import subprocess
 from typing import TYPE_CHECKING
 from typing import cast
@@ -20,6 +21,8 @@ from ethos.contracts.value import mutable_json
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import adopt_and_commit
+from tests.support.governed_repository import adopted_repository
+from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
@@ -440,3 +443,63 @@ def test_absorbed_ref_reobserves_before_delete(
     assert isinstance(action, str)
     assert "--apply" not in action
     assert git(repo, "rev-parse", "work/absorbed") == source
+
+
+def test_an_apply_without_authorization_names_the_full_command(tmp_path: Path) -> None:
+    """Gaps that only name a missing authorization hand back the exact apply to run."""
+    repo, source, accepted = absorbed_ref(tmp_path)
+    payload = run_ethos_blocked(
+        "lane",
+        "retire",
+        "absorbed-ref",
+        "--branch",
+        "work/absorbed",
+        "--expect-head",
+        source,
+        "--accepted-head",
+        accepted,
+        "--root",
+        repo.as_posix(),
+        "--apply",
+        "--json",
+        cwd=repo,
+    )
+    assert payload["required_gaps"] == [
+        "authorization_required",
+        "irreversible_confirmation_required",
+    ]
+    action = payload["next_action"]
+    assert isinstance(action, str)
+    assert "--authorize" in action
+    assert "--confirm-irreversible" in action
+    assert payload["user_decision_required"] is True
+    assert git(repo, "rev-parse", "work/absorbed") == source
+
+
+def test_a_legacy_role_ref_preview_names_the_closeout(tmp_path: Path) -> None:
+    """A ref the prepared hook protects is refused with the closeout that resolves it."""
+    repo, _head = adopted_repository(tmp_path)
+    (repo / ".ethos/workspace.toml").write_text(
+        '[branch_roles]\ncandidate_branch = "integration/dev"\n', encoding="utf-8"
+    )
+    head = commit_fixture(repo, "chore: declare a legacy candidate name")
+    git(repo, "branch", "integration/dev", head)
+    payload = run_ethos(
+        "lane",
+        "retire",
+        "absorbed-ref",
+        "--branch",
+        "integration/dev",
+        "--expect-head",
+        head,
+        "--accepted-head",
+        head,
+        "--root",
+        repo.as_posix(),
+        "--json",
+        cwd=repo,
+    )
+    assert payload["required_gaps"] == ["legacy_role_ref_protected"]
+    action = payload["next_action"]
+    assert isinstance(action, str)
+    assert shlex.split(action)[:3] == ["ethos", "land", "--closeout"]

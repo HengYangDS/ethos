@@ -15,6 +15,10 @@ The proposal's earlier refusal-continuation rows (the six gaps met on 2026-11-14
 the two met on 2026-11-18) are not changed by this design; they stay with the proposal for a
 later Change of their own.
 
+The proposal already carried these rows when DR-0040
+(`docs/decisions/dr-0040-scope-cut-to-rows-with-work.md`) and DR-0048
+(`docs/decisions/dr-0048-gate-keeps-the-rows-under-work.md`) kept them for the lane with work.
+
 ## Goals / Non-Goals
 
 **Goals:**

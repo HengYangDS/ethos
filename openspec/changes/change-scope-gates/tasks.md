@@ -41,9 +41,3 @@
 
 - [ ] 4.1 Run the focused selection tests and the repository proof for the changed files. Done
       when they pass with no new required gaps.
-
-## Workflow follow-up
-
-- Read-only shadow comparison against archify's `scripts/ci-scope.mjs` over ten recently merged
-  pull requests, checking that ETHOS selects a superset of archify's gates and reporting each
-  difference. Archify's working tree and the script are not modified.

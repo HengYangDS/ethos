@@ -29,8 +29,6 @@ ETHOS and that archify is the first place to try them.
 - `ethos plan --changed --json` reports, for each required gate, why it was selected, and reports
   the scope state: narrowed, complete because of unmatched paths, or complete because of
   compilation gaps.
-- A read-only shadow comparison against archify's `scripts/ci-scope.mjs` over recently merged pull
-  requests confirms ETHOS selects a superset of archify's gates.
 
 No API, schema or stored-data break. Gate selection becomes closed: a rule whose required gate
 is declared in the repository's gate set but was not among the starter rules' gates now selects

@@ -104,7 +104,10 @@ LANDED = Command(
 )
 ABSORBED_REF = Command(
     name="lane retire absorbed-ref",
-    summary="Retire one exact unlinked local topic ref absorbed by accepted truth, clearing its expired Lease row.",
+    summary=(
+        "Retire one exact unlinked local topic ref absorbed by accepted truth, "
+        "clearing its expired Lease row."
+    ),
     request=AbsorbedRefRequest,
     operations=modes(
         "lane.retire.absorbed-ref",

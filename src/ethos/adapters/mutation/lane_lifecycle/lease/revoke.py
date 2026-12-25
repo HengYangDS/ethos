@@ -5,17 +5,21 @@ from typing import TYPE_CHECKING
 
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_refusal
+from ethos.adapters.mutation.lane_lifecycle.lease.diagnostics import store_unavailable_diagnostic
 from ethos.adapters.repo.git import current_head
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git import repository_root
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.repo.status.workspace import workspace_status
 from ethos.adapters.store.state.lease.lifecycle.effects import revoke_lease
+from ethos.adapters.store.state.lease.lifecycle.transitions import CommitUncertainError
 from ethos.adapters.store.state.schema import state_database
 from ethos.contracts.admission import DecisionBasis
 from ethos.contracts.admission import MutationSubject
 from ethos.contracts.branch.roles import ROLE_ACCEPTED_ROOT
 from ethos.contracts.coordination import LeaseOperationRequest
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.verdict import lease_verdict
 from ethos.normalization.coercion import integer_value
 
@@ -59,6 +63,7 @@ def execute_lease_revoke(*, root: Path, request: LeaseOperationRequest) -> dict[
     ]
     verdict = lease_verdict(gaps)
     revoked: dict[str, object] = {}
+    diagnostics: list[dict[str, str]] = []
     if request.apply and verdict == "pass":
         try:
             revoked = revoke_lease(
@@ -72,11 +77,17 @@ def execute_lease_revoke(*, root: Path, request: LeaseOperationRequest) -> dict[
                     apply=True,
                 ),
             )
-        except ValueError as error:
-            gaps = [str(error)]
+        except CommitUncertainError as error:
+            # The write may have landed: the caller learns an outcome it does not know, so the
+            # report states no lease it cannot confirm, and the store error keeps its diagnostic.
+            verdict, gaps = "unknown", list(refused_gaps(error))
+            diagnostics = [store_unavailable_diagnostic(error.cause)]
+        except sqlite3.Error as error:
+            # A store that cannot take the write is named by its registered code.
+            gaps, diagnostics = store_refusal(request.branch, error)
             verdict = lease_verdict(gaps)
-        except sqlite3.Error:
-            gaps = ["lease_commit_uncertain"]
+        except ValueError as error:
+            gaps = list(refused_gaps(error))
             verdict = lease_verdict(gaps)
     expected_state = {
         "root": repo.as_posix(),
@@ -113,12 +124,16 @@ def execute_lease_revoke(*, root: Path, request: LeaseOperationRequest) -> dict[
             if verdict == "pass" and request.apply
             else "planned"
             if verdict == "pass"
+            else "unknown"
+            if verdict == "unknown"
             else "blocked"
         ),
         "branch": request.branch,
-        "lease": revoked or lease,
+        # A report names a Lease only when it passed: a refused write confirms none.
+        "lease": (revoked or lease) if verdict == "pass" else {},
         "revoked": revoked,
         "required_gaps": list(gaps),
+        **({"diagnostics": diagnostics} if diagnostics else {}),
         "mutation": mutation_envelope(
             command="lane-lease-revoke",
             apply=request.apply,

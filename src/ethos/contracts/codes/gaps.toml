@@ -747,8 +747,6 @@ lease_reacquire_existing_lease = { owner = "ethos", detail = "the value that fol
 lease_reacquire_expiry_invalid = { owner = "adapters.mutation" }
 lease_reacquire_snapshot_drift = { owner = "adapters.mutation" }
 lease_reacquire_work_lane_required = { owner = "adapters.mutation" }
-lease_revoke_ref_present = { owner = "adapters.mutation", detail = "the value that follows the colon" }
-lease_revoke_requires_accepted_root = { owner = "adapters.mutation" }
 lease_reacquire_worktree_locked = { owner = "adapters.mutation" }
 lease_reacquire_worktree_not_linked = { owner = "adapters.mutation" }
 lease_rebind_generation_drift = { owner = "adapters.mutation" }
@@ -756,6 +754,8 @@ lease_rebind_raced = { owner = "adapters.store", detail = "the value that follow
 lease_rebind_ref_not_own_session = { owner = "adapters.mutation", detail = "the value that follows the colon", repair = "a rebind binds only the session that the holder ref names; a Lease held under any other ref moves with `ethos lane lease takeover` and an accepted authorization" }
 lease_reissue_identity_mismatch = { owner = "adapters.store", detail = "the value that follows the colon" }
 lease_resume_blocked_by_decision = { owner = "adapters.mutation" }
+lease_revoke_ref_present = { owner = "adapters.mutation", detail = "the value that follows the colon" }
+lease_revoke_requires_accepted_root = { owner = "adapters.mutation" }
 lease_store_unavailable = { owner = "adapters.mutation", detail = "the value that follows the colon" }
 lease_takeover_authorization_blocked = { owner = "adapters.mutation" }
 lease_takeover_authorization_drift = { owner = "adapters.mutation" }

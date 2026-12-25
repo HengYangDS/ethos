@@ -373,14 +373,7 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
         else ()
     )
     if resolution.verdict != "pass" or audit_verdict != "pass" or head_gaps:
-        refused = refusal_result(
-            resolution,
-            audit,
-            audit_verdict,
-            unresolved=resolution.verdict != "pass",
-            audit_failed=audit_verdict != "pass",
-            head_gaps=head_gaps,
-        )
+        refused = refusal_result(resolution, audit, audit_verdict, head_gaps=head_gaps)
         return name_unrun_gates(refused, options)
     changed_paths = resolution.scope.paths
     admitted = _admitted_plan(repo, resolution, options)

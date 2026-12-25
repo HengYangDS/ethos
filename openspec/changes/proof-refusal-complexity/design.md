@@ -24,5 +24,5 @@ its threshold at its measured score.
 
 ## Risks / Trade-offs
 
-- [The pin must never exceed the measured score] → the test refuses a stale pin, so the baseline
-  change is the measured 23.
+- [The pin must equal the measured score] → the test refuses both a grown score and a stale pin,
+  so the baseline change is the measured 23.

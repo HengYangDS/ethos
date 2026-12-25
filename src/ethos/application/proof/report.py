@@ -185,11 +185,11 @@ def refusal_result(
     audit: dict[str, object],
     audit_verdict: str,
     *,
-    unresolved: bool,
-    audit_failed: bool,
     head_gaps: tuple[str, ...],
 ) -> EthosResult:
     """Name the first failing observation of a proof that does not reach its plan."""
+    unresolved = resolution.verdict != "pass"
+    audit_failed = audit_verdict != "pass"
     audit_gaps = tuple(string_sequence(audit.get("required_gaps"))) or (
         "repository_audit_not_passed",
     )

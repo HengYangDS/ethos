@@ -8,7 +8,7 @@ quality assurance system across the governed repositories and ETHOS, and added (
 follow ETHOS's position as the unified base, extract common parts down into ETHOS for
 systemic, institutional guarantees.
 
-A read-only survey of the 19 governed repositories and ETHOS (evidence:
+A read-only survey of the 20 governed repositories and ETHOS (evidence:
 `build/runtime/work/plan-team-20261224/notes/quality-tool-inventory-20261225.md`) found:
 
 - A dead-code check exists in three repositories, with three different tools:
@@ -19,7 +19,7 @@ A read-only survey of the 19 governed repositories and ETHOS (evidence:
 - scc is a gate only in aigw-cli, where `.config/checks/scc/policy.toml` holds per-file
   budgets of 500 code lines and 500 specification lines, run by `tools/ci/size.go`. ETHOS
   uses scc only as the source-budget cross-check (`tools/ci/hosted_verification.py:99`,
-  version 4.1.0). The other 18 governed repositories have none.
+  version 4.1.0). The other 19 governed repositories have none.
 - ETHOS has 23 `.config/checks` gates and the `code_quality` static-analysis and behaviour
   reports for Python, Go, JavaScript and scripts; none analyses dead code.
 - Each repository that runs one of these tools calls it through its own script or config
@@ -97,7 +97,7 @@ this is a draft.
 
 - Base development role: ETHOS packaged gate adapters and the `code_quality` adapter.
 - Contract-document role: paradigm standard text and default gate declarations.
-- 纳管回流 and each repository's session: migration of all 19 governed repositories and
+- 纳管回流 and each repository's session: migration of all 20 governed repositories and
   retirement of their private implementations (matrix in `design.md`; carried by
   `quality-fleet-baseline`).
 - Precondition: this Change changes documents only and uses no budget; the implementation

@@ -48,6 +48,7 @@ from ethos.application.proof.report import name_unrun_gates
 from ethos.application.proof.report import plan_refused_result
 from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
+from ethos.application.proof.report import refusal_result
 from ethos.application.proof.report import report_gate_progress
 from ethos.application.proof.report import summarize_checks
 from ethos.application.proof.reuse import SettledProofError
@@ -60,7 +61,6 @@ from ethos.contracts.outcome import outcome_of
 from ethos.contracts.proof.plan import proof_acceptance_purpose
 from ethos.contracts.verdict import execution_succeeded
 from ethos.contracts.verdict import report_verdict
-from ethos.normalization.coercion import string_sequence
 from ethos.repository.paradigm.parameters import active_resolution
 from ethos.result import EthosResult
 
@@ -373,30 +373,13 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
         else ()
     )
     if resolution.verdict != "pass" or audit_verdict != "pass" or head_gaps:
-        unresolved = resolution.verdict != "pass"
-        audit_failed = audit_verdict != "pass"
-        audit_gaps = tuple(string_sequence(audit.get("required_gaps"))) or (
-            "repository_audit_not_passed",
-        )
-        refused_gaps = (
-            resolution.required_gaps if unresolved else audit_gaps if audit_failed else head_gaps
-        )
-        refused = EthosResult(
-            command="prove",
-            verdict=(
-                resolution.verdict if unresolved else audit_verdict if audit_failed else "block"
-            ),
-            state="gapped",
-            required_gaps=refused_gaps,
-            next_action=(
-                resolution.next_action
-                if unresolved
-                else str(audit.get("next_action") or "repair the reported repository policy")
-                if audit_failed
-                else "ethos plan --changed --json"
-            ),
-            user_decision_required=resolution.user_decision_required if unresolved else False,
-            data=remediation_data(refused_gaps),
+        refused = refusal_result(
+            resolution,
+            audit,
+            audit_verdict,
+            unresolved=resolution.verdict != "pass",
+            audit_failed=audit_verdict != "pass",
+            head_gaps=head_gaps,
         )
         return name_unrun_gates(refused, options)
     changed_paths = resolution.scope.paths

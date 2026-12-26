@@ -17,6 +17,14 @@ The owner set C-47 on 2026-12-25 20:33: every ETHOS governed repository that use
 declares its constraint as `>= 3.12, < 3.15` or `>= 3.14, < 3.15`. This was proposed as a
 paradigm rule; the owner withdrew that reading at 21:24.
 
+## What Changes
+
+Nothing. The Change is withdrawn; no ETHOS rule, gate or spec delta is added.
+
 ## Capabilities
 
 None; the Change is withdrawn and declares no spec delta.
+
+## Impact
+
+None; nothing is implemented or landed for this Change.

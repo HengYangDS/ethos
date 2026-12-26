@@ -8,7 +8,8 @@ Priority (1) of the follow-up list in `quality-dead-code-and-size`; draft, not i
 
 ## Goals / Non-Goals
 
-Goals: turn on gates ETHOS already has (A2, A3, A4, A5, A6, A7, A8, A10 report). Non-goals: new tools, strictness changes (priority 2), rule state changes (priority 4).
+Goals: turn on gates ETHOS already has (A2, A3, A4, A5, A6, A7, A8, A10 report). Non-goals:
+new tools, strictness changes (priority 2), rule state changes (priority 4).
 
 ## Architecture (C-46)
 

@@ -34,7 +34,8 @@ None.
 
 ### Modified Capabilities
 
-`repository-paradigm` (A5 external-links text, A10 scc report rule) and `quality` (proof set and gate declarations). `skip_specs: true`.
+`repository-paradigm` (A5 external-links text, A10 scc report rule) and `quality` (proof set
+and gate declarations). `skip_specs: true`.
 
 ## Impact
 

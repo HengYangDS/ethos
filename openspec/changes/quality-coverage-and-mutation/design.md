@@ -7,7 +7,8 @@ draft only.
 
 ## Goals / Non-Goals
 
-Goals: measure ETHOS coverage, set the threshold to `max(measured, 95)`, expand mutation into the proof with an explicit break threshold. Non-goals: changing the test framework or markers.
+Goals: measure ETHOS coverage, set the threshold to `max(measured, 95)`, expand mutation into
+the proof with an explicit break threshold. Non-goals: changing the test framework or markers.
 
 ## Measured readings
 

@@ -34,8 +34,10 @@ None.
 
 ### Modified Capabilities
 
-`repository-paradigm` (A5 external-links text, A10 scc report rule) and `quality` (proof set
-and gate declarations). `skip_specs: true`.
+`repository-paradigm`: the A5 external-links hosted-only text and the A10 scc complexity report
+rule landed through the Change `quality-gate-rule-text`, which carries that delta. The product
+wiring of the `quality` proof set and gate declarations changes no requirement, so this Change
+keeps `skip_specs: true`.
 
 ## Impact
 

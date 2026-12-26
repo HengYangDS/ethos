@@ -4168,8 +4168,10 @@ historical identity SHALL block without current-profile or caller fallback.
 
 - **WHEN** the former profile is unreadable, syntactically malformed, declares
   no nonempty repository ID, or declares a different repository ID, or it is
-  absent while a commit in the revision's history carries a profile or the
-  accepted head does not descend from the revision
+  absent while a commit in the revision's history carries a profile or neither
+  the accepted head nor (where the effect is a current one that itself
+  fast-forwards the accepted branch) the head that the effect fast-forwards the
+  branch to descends from the revision
 - **THEN** historical repair or effect provenance is rejected before publication
 - **AND THEN** the current profile, receipt text or peer name does not replace
   the former commit's identity.
@@ -7413,8 +7415,10 @@ the commit the same effect deletes produces no revision.
   the release mirror from it, or a release names it as the previous release head
 - **THEN** its pre-state is read under the accepted head's identity
 - **AND THEN** the same commit after a later deletion of its profile, a commit
-  that the accepted head does not descend from, or a history too shallow to show
-  that it never carried a profile, still blocks
+  from which neither the accepted head nor (where the effect is a current one
+  that itself fast-forwards the accepted branch) the head that the effect
+  fast-forwards the branch to descends, or a history too shallow to show that it
+  never carried a profile, still blocks
 - **AND THEN** the recorded effect stays verifiable after the accepted line's
   identity changes.
 
@@ -8267,3 +8271,28 @@ other row.
 - **THEN** the command blocks with `lease_not_expired`, `work_lane_missing_lease`,
   `lease_revoke_ref_present`, `lease_generation_stale` or
   `lease_revoke_requires_accepted_root`, and deletes no row.
+
+### Requirement: A current effect's own fast-forward of the accepted branch brings a pre-adoption pre-state under the accepted identity
+
+In a current effect that itself fast-forwards the accepted branch, a pre-state
+revision in whose complete history no commit carries the repository profile, and
+from which the head that the effect fast-forwards the branch to descends, SHALL
+be read under the identity of the head at which the accepted branch stands before
+the effect, and that identity SHALL agree with every other revision of the effect.
+
+#### Scenario: One closeout moves the accepted branch and a pre-adoption release mirror together
+
+- **GIVEN** a declared `accepted_ff` release mirror at a commit in whose complete
+  history no commit carries `.ethos/profile.toml`, an accepted head that does not
+  descend from it, and a candidate head that descends from both
+- **WHEN** accepted closeout fast-forwards the accepted branch and the release
+  mirror to the candidate head in its one ref transaction
+- **THEN** the mirror's pre-state is read under the identity of the head at which
+  the accepted branch stands before the closeout
+- **AND THEN** from the same state, an effect that moves the mirror alone, one
+  that moves both refs to a head that does not descend from that pre-state, and
+  one that moves both to a head that descends from that pre-state and not from
+  the accepted head, still block
+- **AND THEN** the closeout's recorded effect is verifiable once the closeout is
+  applied, for as long as the accepted branch's head, as read at verification,
+  descends from that pre-state.

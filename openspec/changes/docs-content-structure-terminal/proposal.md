@@ -19,9 +19,10 @@ state are still unwritten:
   README coverage are not checked.
 
 Measured on 2026-12-16 across 12 governed repositories (583 pages, 113 decision records):
-Related closes 26 pages, 12 superseded or deprecated records lack the five sections, `date` is present on 36
-of 113 records, 47 pages carry fields no reader uses, 8 pages write `Status:`/`Date:` in capitals.
-The counts are re-measured before migration.
+Related
+closes 26 pages, 12 superseded or deprecated records lack the five sections, `date` is present
+on 36 of 113 records, 47 pages carry fields no reader uses, 8 pages write `Status:`/`Date:` in
+capitals. The counts are re-measured before migration.
 
 ## What Changes
 

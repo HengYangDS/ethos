@@ -1,0 +1,18 @@
+# Tasks
+
+## 1. Pins and lock
+
+- [ ] 1.1 Move the 8 exact Mise pins in `.config/mise/config.toml` and the `jdx/mise-action`
+      pin in `.config/ci/verification.cue` to the versions in the proposal. Done when the
+      prewrite passes and the review chain covers the committed change.
+- [ ] 1.2 Regenerate `.config/mise/mise.lock` with Mise's own lock step at the new pins, and
+      regenerate any generated file that copies a moved pin. Done when the diff of the lock
+      holds only the moved tools and the generated files match their owner's output.
+- [ ] 1.3 Pass the full precheck at the committed head. Done when the precheck passes with no
+      finding, or a pin whose move adds a new gap is split out per the design's decision 3.
+
+## Workflow follow-up
+
+- The lane's full proof runs on the archived head, alone in its host ticket, and the landing
+  admits it. It is no task box: a box that only the proof can tick would keep the Change from
+  its archive.

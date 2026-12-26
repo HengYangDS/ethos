@@ -284,7 +284,7 @@ def test_native_configuration_compiles_declared_vale_vocabulary(
 
     assert bool(failures) is (state != "valid"), failures
     if state == "malformed":
-        assert "E100" in "\n".join(failures)
+        assert "E200" in "\n".join(failures)
     if state == "missing":
         assert "accept" in "\n".join(failures)
     assert {path: path.read_bytes() for path in original} == original
@@ -358,7 +358,7 @@ def test_native_configuration_compiles_section_vocabulary_without_optional_files
 
     assert bool(failures) is (state == "malformed"), failures
     if failures:
-        assert "E100" in "\n".join(failures)
+        assert "E200" in "\n".join(failures)
     assert {path: path.read_bytes() for path in inputs} == original
     assert not (common.parent / "reject.txt").exists()
     assert not (additional.parent / "reject.txt").exists()

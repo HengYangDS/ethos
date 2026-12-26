@@ -19,3 +19,7 @@ the same way.
 Retire the proposal refs that a repair rewrote while the repair's source still exists, so that no
 later retirement needs it; a source kept aside is absorbed or retired, not kept without an end.
 With several repairs, one such retirement can take minutes.
+
+See also
+[signature-repair-coordinates-legacy-branch](signature-repair-coordinates-legacy-branch.md): the
+same gap code from a record whose old branch names are the cause.

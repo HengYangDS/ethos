@@ -11,7 +11,7 @@ first batch). No ETHOS rule, gate or `status` check is added.
 The earlier draft of this Change (commits `f55bf8a59`, `171edc844`, `fdaf650cc`) is
 withdrawn with it; its review findings no longer apply. It was never landed to `dev`.
 
-## Why (withdrawn)
+## Why
 
 The owner set C-47 on 2026-12-25 20:33: every ETHOS governed repository that uses Python
 declares its constraint as `>= 3.12, < 3.15` or `>= 3.14, < 3.15`. This was proposed as a

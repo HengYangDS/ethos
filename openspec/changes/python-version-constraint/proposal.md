@@ -23,6 +23,12 @@ Nothing. The Change is withdrawn; no ETHOS rule, gate or spec delta is added.
 
 ## Capabilities
 
+### New Capabilities
+
+None; the Change is withdrawn.
+
+### Modified Capabilities
+
 None; the Change is withdrawn and declares no spec delta.
 
 ## Impact

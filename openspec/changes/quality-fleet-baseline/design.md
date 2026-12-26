@@ -9,7 +9,9 @@ one-pager (`.../quality-tightening-onepager-20261225.md`), and the 20-repository
 
 ## Goals / Non-Goals
 
-Goals: migrate all 20 governed repositories to ETHOS adapters, retire private scripts, declare the by-language baseline. Non-goals: building adapters (quality-dead-code-and-size) or fixing findings.
+Goals: migrate all 20 governed repositories to ETHOS adapters, retire private scripts, declare
+the by-language baseline. Non-goals: building adapters (quality-dead-code-and-size) or fixing
+findings.
 
 ## Current state (measured 2026-12-25)
 
@@ -38,11 +40,11 @@ first) → this Change per repository → `quality-security-and-supply` → B gr
 2. Repositories that already run the tool: openai-responses-proxy (vulture, gitleaks,
    deptry), aigw-cli (scc, golangci-lint), architecture-publisher (knip) — retire their
    private scripts in the same batch.
-3. Repositories with a ruff/eslint base but no dead-code gate: di-effect, dmgr, ddwg-film,
-   ethos-film, filmkit, local-models, rethinking-work, symphron, toolchain-management,
+3. Repositories with a ruff/ESLint base but no dead-code gate: di-effect, dmgr, ddwg-film,
+   `ethos-film`, filmkit, local-models, rethinking-work, symphron, toolchain-management,
    web-ingestion-benchmark, data-department-recruitment.
 
-   (agentic-workstation-notes joins this group with a c8, coverage, eslint, pre-commit,
+   (agentic-workstation-notes joins this group with a c8, coverage, ESLint, pre-commit,
    prettier and pytest check set and no dead-code or scc gate.)
 
 4. Thin repositories and memory-ops from zero: agent-rules, architecture-publications,

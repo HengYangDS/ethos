@@ -1,5 +1,6 @@
 """Compile repository intent into transport-independent planning results."""
 
+from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +28,7 @@ from ethos.contracts.skill.activation import compile_skill_activation
 from ethos.normalization.coercion import object_sequence
 from ethos.normalization.coercion import string_mapping
 from ethos.normalization.coercion import string_sequence
+from ethos.repository.policy.gates import ResolvedGatePolicy
 from ethos.repository.policy.rules.compile import compile_rules
 from ethos.repository.policy.rules.config import path_matches
 from ethos.repository.profile import INVALID_PROFILE_ERROR
@@ -103,6 +105,8 @@ def compile_transition_plan(root: Path, request: PlanRequest) -> EthosResult:
                     "changed_paths": [],
                     "selected_carrier": "",
                     "path_attributions": [],
+                    "scope_state": "empty",
+                    "unmatched_paths": [],
                     "matched_rules": [],
                     "required_gates": [],
                 },
@@ -121,7 +125,10 @@ def compile_transition_plan(root: Path, request: PlanRequest) -> EthosResult:
             )
         commitment, generation_scope = (generation.commitment, generation.scope)
         paths = generation_scope.paths
-        matched_rules, required_gates, rule_validation_gaps = matching_rule_gates(repo, paths)
+        selection = matching_rule_gates(repo, paths)
+        matched_rules = selection.matched_rules
+        required_gates = selection.required_gates
+        rule_validation_gaps = selection.compile_gaps
         profile_adapter = generation.openspec
         intent_context = cast("dict[str, object]", profile_adapter.get("intent_context") or {})
         tree = current_tree(repo, head)
@@ -146,7 +153,7 @@ def compile_transition_plan(root: Path, request: PlanRequest) -> EthosResult:
             key: value for key, value in profile_adapter.items() if key != "commands"
         }
         gate_ids = tuple(str(gate.get("id") or "") for gate in required_gates)
-        policy = resolve_gate_policy(repo, gate_ids=gate_ids, selected_obligations=True)
+        policy = _selection_gate_policy(repo, selection, gate_ids)
         archive_authority = generation_scope.archive_authority
         prior_attestations = {"openspec_archive": archive_authority} if archive_authority else {}
         foreign = cast("list[dict[str, object]]", status_payload.get("foreign_work_lanes") or [])
@@ -232,6 +239,8 @@ def compile_transition_plan(root: Path, request: PlanRequest) -> EthosResult:
                 "changed_paths": list(paths),
                 "selected_carrier": generation_scope.selected_carrier,
                 "path_attributions": list(generation_scope.attribution_projection()),
+                "scope_state": selection.scope_state,
+                "unmatched_paths": selection.unmatched_paths,
                 "matched_rules": matched_rules,
                 "required_gates": required_gates,
                 "rule_validation_gaps": rule_validation_gaps,
@@ -246,11 +255,28 @@ def compile_transition_plan(root: Path, request: PlanRequest) -> EthosResult:
         )
 
 
-def matching_rule_gates(
-    root: Path, paths: tuple[str, ...]
-) -> tuple[list[dict[str, object]], list[dict[str, object]], list[str]]:
-    """Match paths against compiled rules and resolve their declared gates."""
-    compiled = compile_rules(root)
+@dataclass(frozen=True)
+class RuleGateSelection:
+    """Closed changed-scope gate selection with its reasons and scope state."""
+
+    matched_rules: list[dict[str, object]]
+    required_gates: list[dict[str, object]]
+    compile_gaps: list[str]
+    unmatched_paths: list[str]
+    scope_state: str
+
+
+def _selection_gate_policy(
+    repo: Path, selection: RuleGateSelection, gate_ids: tuple[str, ...]
+) -> ResolvedGatePolicy:
+    if selection.scope_state.startswith("complete_"):
+        return resolve_gate_policy(repo, full=True)
+    return resolve_gate_policy(repo, gate_ids=gate_ids, selected_obligations=True)
+
+
+def _compiled_rule_inputs(
+    compiled: dict[str, object],
+) -> tuple[list[dict[str, object]], dict[str, dict[str, object]], list[dict[str, object]]]:
     rules = [
         string_mapping(rule)
         for rule in object_sequence(compiled.get("rules"))
@@ -261,30 +287,137 @@ def matching_rule_gates(
         for gate_id, gate in string_mapping(compiled.get("gate_definitions")).items()
         if isinstance(gate, dict)
     }
+    full_gates = [
+        string_mapping(gate)
+        for gate in object_sequence(compiled.get("full_proof_gates"))
+        if isinstance(gate, dict)
+    ]
+    return rules, gate_definitions, full_gates
+
+
+def _add_reason(
+    reasons: dict[str, list[dict[str, object]]], key: str, reason: dict[str, object]
+) -> None:
+    entries = reasons.setdefault(key, [])
+    if reason not in entries:
+        entries.append(reason)
+
+
+def _match_changed_paths(
+    rules: list[dict[str, object]], paths: tuple[str, ...]
+) -> tuple[dict[str, list[str]], dict[str, list[dict[str, object]]], list[str]]:
+    matched_paths_by_rule: dict[str, list[str]] = {}
+    reasons: dict[str, list[dict[str, object]]] = {}
+    unmatched: list[str] = []
+    for path in paths:
+        matched_any = False
+        for rule in rules:
+            rule_id = str(rule.get("id", ""))
+            patterns = tuple(string_sequence(rule.get("path_globs")))
+            if not path_matches(path, patterns):
+                continue
+            matched_any = True
+            path_list = matched_paths_by_rule.setdefault(rule_id, [])
+            if path not in path_list:
+                path_list.append(path)
+            _add_reason(reasons, rule_id, {"rule": rule_id, "kind": "path_match", "path": path})
+        if not matched_any:
+            unmatched.append(path)
+    return matched_paths_by_rule, reasons, unmatched
+
+
+def _close_consumers(
+    rules: list[dict[str, object]], reasons: dict[str, list[dict[str, object]]]
+) -> set[str]:
+    selected = set(reasons)
+    changed = True
+    while changed:
+        changed = False
+        for rule in rules:
+            rule_id = str(rule.get("id", ""))
+            for target in string_sequence(rule.get("consumes_rules")):
+                if target not in selected:
+                    continue
+                _add_reason(
+                    reasons,
+                    rule_id,
+                    {"rule": rule_id, "kind": "consumer", "consumes": target},
+                )
+                if rule_id not in selected:
+                    selected.add(rule_id)
+                    changed = True
+    return selected
+
+
+def _resolve_required_gates(
+    rules: list[dict[str, object]],
+    selected: set[str],
+    reasons: dict[str, list[dict[str, object]]],
+    gate_definitions: dict[str, dict[str, object]],
+    matched_paths_by_rule: dict[str, list[str]],
+) -> tuple[list[dict[str, object]], list[dict[str, object]], list[str]]:
     matched_rules: list[dict[str, object]] = []
-    required_gates: list[dict[str, object]] = []
-    seen_gate_ids: set[str] = set()
+    required_by_id: dict[str, dict[str, object]] = {}
+    required_order: list[str] = []
+    required_reasons: dict[str, list[dict[str, object]]] = {}
+    unresolved_gaps: list[str] = []
     for rule in rules:
-        patterns = tuple(string_sequence(rule.get("path_globs")))
-        matched_paths = [path for path in paths if path_matches(path, patterns)]
-        if not matched_paths:
+        rule_id = str(rule.get("id", ""))
+        if rule_id not in selected:
             continue
         rule_gates: list[dict[str, object]] = []
         for gate_name in string_sequence(rule.get("required_gates")):
             gate = gate_definitions.get(gate_name)
             if gate is None:
+                unresolved_gaps.append(f"unknown_rule_gate:{rule_id}:{gate_name}")
                 continue
             rule_gates.append(gate)
-            if gate_name not in seen_gate_ids:
-                required_gates.append(gate)
-                seen_gate_ids.add(gate_name)
+            if gate_name not in required_by_id:
+                required_by_id[gate_name] = gate
+                required_order.append(gate_name)
+            for reason in reasons.get(rule_id, []):
+                _add_reason(required_reasons, gate_name, reason)
         matched_rules.append(
             {
-                "id": str(rule.get("id", "")),
+                "id": rule_id,
                 "subject": str(rule.get("subject", "")),
-                "matched_paths": matched_paths,
+                "matched_paths": matched_paths_by_rule.get(rule_id, []),
                 "required_gates": rule_gates,
                 "evidence_requirements": object_sequence(rule.get("evidence_requirements")),
             }
         )
-    return (matched_rules, required_gates, string_sequence(compiled.get("compile_gaps")))
+    required_gates = [
+        {**required_by_id[gate_id], "selection_reasons": required_reasons.get(gate_id, [])}
+        for gate_id in required_order
+    ]
+    return matched_rules, required_gates, unresolved_gaps
+
+
+def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection:
+    """Match paths against compiled rules and resolve their declared gates."""
+    compiled = compile_rules(root)
+    rules, gate_definitions, full_gates = _compiled_rule_inputs(compiled)
+    matched_paths_by_rule, reasons, unmatched = _match_changed_paths(rules, paths)
+    selected = _close_consumers(rules, reasons)
+    matched_rules, required_gates, unresolved_gaps = _resolve_required_gates(
+        rules, selected, reasons, gate_definitions, matched_paths_by_rule
+    )
+    compile_gaps = list(
+        dict.fromkeys([*string_sequence(compiled.get("compile_gaps")), *unresolved_gaps])
+    )
+    unmatched_paths = list(dict.fromkeys(unmatched))
+    if not paths:
+        return RuleGateSelection([], [], compile_gaps, [], "empty")
+    if compile_gaps:
+        scope_state = "complete_rule_gaps"
+    elif unmatched_paths:
+        scope_state = "complete_unmatched_paths"
+    else:
+        scope_state = "narrowed"
+    if scope_state.startswith("complete_"):
+        required_gates = [
+            {**gate, "selection_reasons": [{"kind": "complete_fallback"}]} for gate in full_gates
+        ]
+    return RuleGateSelection(
+        matched_rules, required_gates, compile_gaps, unmatched_paths, scope_state
+    )

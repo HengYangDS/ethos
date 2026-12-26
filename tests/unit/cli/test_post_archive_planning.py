@@ -72,6 +72,8 @@ def test_clean_changed_plan_closes_before_historical_intent_resolution(
             "changed_paths": [],
             "selected_carrier": "",
             "path_attributions": [],
+            "scope_state": "empty",
+            "unmatched_paths": [],
             "matched_rules": [],
             "required_gates": [],
         }

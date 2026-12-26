@@ -7,7 +7,8 @@ Owner G-20 and C-45 (2026-12-25); audit `quality-gate-audit-20261225.md`; measur
 
 ## Goals / Non-Goals
 
-Goals: staged removal of ETHOS ruff and ty ignores, and strict settings for installed tools (A9). Non-goals: adding new linters, coverage or mutation.
+Goals: staged removal of ETHOS ruff and ty ignores, and strict settings for installed tools
+(A9). Non-goals: adding new linters, coverage or mutation.
 
 ## Measured readings
 
@@ -24,7 +25,8 @@ staging, then measure and set the staging targets.
 
 ## Staging
 
-1. Bring `tests/unit` into the ty measurement and staging (the current `include` excludes it); measure before setting any target.
+1. Bring `tests/unit` into the ty measurement and staging (the current `include` excludes it);
+   measure before setting any target.
 2. Report each group in the proof without refusing.
 3. Fix the smallest group first (D105 1, D107 21, D101 30), then the rest.
 4. Each repository's strict setting is a paradigm default with a repo policy override.

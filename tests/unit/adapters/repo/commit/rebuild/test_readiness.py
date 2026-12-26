@@ -266,6 +266,21 @@ def test_readiness_refuses_what_an_apply_could_not_carry(
     assert not any(value in json.dumps(report) for value in (H1, F1, "123456789"))
 
 
+def test_a_one_segment_path_binds_only_after_its_declared_host(tmp_path: Path) -> None:
+    """A typed span of a host, its port and one segment covers that prefix and no other word."""
+    repo, base = peer_history(
+        tmp_path, extra=RETAINED + f"clone https://{H1}:8443/v1 and v1 alone\n", bare=True
+    )
+    trail = entry(marker_image("prefix", H1, "8443", "v1"), base)
+    spans = f"{entry(marker_image('prefix', H1, '', F1), base)}, {trail}"
+    _land(repo, base, spans=spans)
+
+    report = _read(repo)
+
+    assert (report["state"], report["required_gaps"]) == ("ready_to_rebuild", []), report
+    assert report["counts"]["spans"] == [1, 1]
+
+
 def test_readiness_passes_what_only_resembles_a_hindrance(tmp_path: Path) -> None:
     """Nothing is refused, or named by its path, for a likeness.
 

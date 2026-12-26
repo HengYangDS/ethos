@@ -33,7 +33,7 @@
 - [x] 2.2 Put the English texts and their Chinese meaning to the owner. Done when the owner
       has decided them, before the lane lands. Which release ships them is not decided here.
       Evidence: the owner decided on 2026-12-26 at 21:16, 「2 照此落地」, the three texts as
-      written in the spec delta and the notes `team-division-20261224.md` (2026-12-24 22:3x).
+      written in the spec delta and the notes `team-division-20261224.md` (2026-12-24).
 - [x] 2.3 Enter two known defects, the closeout refusal that this Change repairs, closed, and
       the refusal of a proposal ref whose Lane merged a peer's release-branch history that
       holds unsigned commits, open, and add the changelog entry. Done when both entries are

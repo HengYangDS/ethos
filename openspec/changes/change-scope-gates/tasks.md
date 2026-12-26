@@ -39,5 +39,5 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run the focused selection tests and the repository proof for the changed files. Done
+- [x] 4.1 Run the focused selection tests and the repository proof for the changed files. Done
       when they pass with no new required gaps.

@@ -10,6 +10,7 @@ relations:
   updates:
     - DR-0047
     - DR-0054
+  updated_by: DR-0058
 ---
 
 # DR-0056: The 0.3.0-beta.1 Budget Review Keeps the Ceilings and Moves the Recheck Points
@@ -68,7 +69,8 @@ set its own tests revisit point at 133,000.
   `{ python_product = 94500, python_tests = 133000 }`. The next product review is due when the
   product reaches 94,500 (500 free under the ceiling); the next tests review is due when the
   tests reach 133,000, the point DR-0057 names, 2,046 free under the 135,000 ceiling. The 0.3.0
-  reduction stays a trigger in DR-0047's prose.
+  reduction stays a trigger in DR-0047's prose. (The product point is replaced by
+  [DR-0058](dr-0058-budget-recheck-0-3-0-beta-1-product.md): 94,750.)
 - **The tests' room.** At `dev` `6bc2c1337` the tests read 129,954 of 135,000, 5,046 free; the
   earlier 393 free figure and the 129,900 point are answered by DR-0057 and this record. The
   tests ceiling stays at 135,000: a Change that needs more test room brings its own review under
@@ -109,4 +111,6 @@ Decided on 2026-12-24 by the session that owns the contract documents, and re-re
 source-budget gate run on this host at `dev` `03961ef13`, at the head `61334b8da` of the lane
 `history-rebuild-apply`, and at `dev` `6bc2c1337`. Revisit when the product reaches 94,500, when
 the tests reach 133,000, or when the 0.3.0 reduction lands, whichever comes first. That review
-starts from the readings in this record.
+starts from the readings in this record. Reviewed again by
+[DR-0058](dr-0058-budget-recheck-0-3-0-beta-1-product.md): the ceilings stay and the product
+recheck point moves to 94,750.

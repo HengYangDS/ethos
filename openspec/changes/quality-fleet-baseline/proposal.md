@@ -10,7 +10,8 @@ the per-language baseline missing or thin in many repositories: memory-ops has n
 `.config/checks`, agent-rules, architecture-publications, openai-responses-proxy-rust and
 symphron have few gates, and repository-private scripts run tools that ETHOS should own
 (openai-responses-proxy `tools/quality/governance.py`, aigw-cli `tools/ci/size.go`,
-architecture-publisher's knip script, ETHOS's own `.config/checks` wrappers).
+architecture-publisher's knip script). ETHOS's own `.config/checks/<tool>/` directories hold
+only native configuration and stay; it has no wrapper script to retire.
 
 ## What Changes
 

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from ethos.contracts.codes.gaps import repair_for
 from ethos.contracts.plan import PlanNode
 from ethos.contracts.plan import compile_plan
 from ethos.contracts.semantic import Facts
@@ -132,11 +133,9 @@ def test_registry_cannot_omit_common_code_obligations(
     assert payload["verdict"] == "block"
     assert payload["data"]["checks"] == []
     assert not marker.exists()
-    assert any(
-        str(gap).startswith("quality_obligation_unproven:") for gap in payload["required_gaps"]
-    )
-    assert "quality_obligation_unproven:behavior" in payload["required_gaps"]
-    assert "quality_obligation_unproven:static-analysis" in payload["required_gaps"]
+    assert any(str(gap).startswith("quality_gate_undeclared:") for gap in payload["required_gaps"])
+    assert "quality_gate_undeclared:behavior" in payload["required_gaps"]
+    assert "quality_gate_undeclared:static-analysis" in payload["required_gaps"]
 
 
 def test_historical_policy_without_the_new_floor_keeps_its_recorded_meaning() -> None:
@@ -298,6 +297,22 @@ def test_versioned_floor_requires_exact_nonempty_subjects() -> None:
     assert quality_obligation_gaps({"owner": owner, "gates": []}, (), source_tree="a" * 40) == (
         "quality_obligation_unproven:behavior",
     )
+
+
+def test_an_unmapped_axis_is_refused_as_undeclared_with_its_repair() -> None:
+    """An axis the profile maps to no gate names the declaration gap, not missing evidence."""
+    gates = (
+        {
+            "id": "behavior",
+            "tool_adapter": "ethos",
+            "execution_mode": "provider",
+            "execution_identity": ["provider", "provider.python-behavior"],
+            "dimensions": ["behavior"],
+        },
+    )
+    owner = {"code_correctness_map": {"behavior": "behavior", "static-analysis": ""}}
+    assert quality_verifier_gaps(owner, gates) == ("quality_gate_undeclared:static-analysis",)
+    assert ".ethos/profile.toml" in repair_for("quality_gate_undeclared:static-analysis")
 
 
 def test_selected_verifiers_must_name_product_quality_providers() -> None:

@@ -165,8 +165,15 @@ def test_a_linked_checkout_at_the_release_head_creates_the_branch(tmp_path: Path
     assert git(repo, "rev-parse", "refs/heads/dev") == head
 
 
-def test_a_move_in_another_repository_is_not_judged_by_this_one(tmp_path: Path) -> None:
-    """A checkout that lacks the branch admits no move that Git prepares in another repository."""
+@pytest.mark.parametrize("named", ["git-dir", "common-dir"])
+def test_a_move_across_two_repositories_is_admitted_from_neither(
+    tmp_path: Path, named: str
+) -> None:
+    """Git may prepare the move in one repository and run the hooks of the other.
+
+    A checkout that lacks the branch admits no move prepared in another repository, and Git runs
+    the hooks of `GIT_COMMON_DIR`, so neither repository is admitted from the other's.
+    """
     repo, head = _armed_release_root(tmp_path)
     own = git(repo, "commit-tree", f"{head}^{{tree}}", "-m", "the accepted branch's own")
     git(repo, "update-ref", "refs/heads/dev", own)
@@ -174,13 +181,14 @@ def test_a_move_in_another_repository_is_not_judged_by_this_one(tmp_path: Path) 
     git(repo, "clone", "-q", "--branch", "main", repo.as_posix(), twin.as_posix())
     git(twin, "remote", "remove", "origin")
     assert install_fixture_hook_runtime(twin)["current"]
-
+    held = (repo / ".git").as_posix()
+    split = {"GIT_DIR": (twin / ".git").as_posix(), "GIT_COMMON_DIR": held}
     done = run_command(
         twin,
-        ("git", f"--git-dir={repo / '.git'}", "update-ref", "refs/heads/dev", head),
+        ("git", "update-ref", "refs/heads/dev", head),
         timeout=60,
+        env={"GIT_DIR": held} if named == "git-dir" else split,
     )
-
     assert done.returncode != 0
     assert _gaps(done) == _REFUSAL
     assert git(repo, "rev-parse", "refs/heads/dev") == own
@@ -200,25 +208,3 @@ def test_a_creation_with_git_common_dir_set_is_not_admitted(tmp_path: Path) -> N
     assert done.returncode != 0
     assert _gaps(done) == _REFUSAL
     assert git(repo, "branch", "--list", "dev") == ""
-
-
-def test_a_creation_judged_by_another_repository_s_hooks_is_not_admitted(tmp_path: Path) -> None:
-    """Git runs the hooks of `GIT_COMMON_DIR`; neither repository is admitted from the other's."""
-    repo, head = _armed_release_root(tmp_path)
-    own = git(repo, "commit-tree", f"{head}^{{tree}}", "-m", "the accepted branch's own")
-    git(repo, "update-ref", "refs/heads/dev", own)
-    twin = tmp_path / "twin"
-    git(repo, "clone", "-q", "--branch", "main", repo.as_posix(), twin.as_posix())
-    git(twin, "remote", "remove", "origin")
-    assert install_fixture_hook_runtime(twin)["current"]
-
-    done = run_command(
-        twin,
-        ("git", "update-ref", "refs/heads/dev", head),
-        timeout=60,
-        env={"GIT_DIR": (twin / ".git").as_posix(), "GIT_COMMON_DIR": (repo / ".git").as_posix()},
-    )
-
-    assert done.returncode != 0
-    assert _gaps(done) == _REFUSAL
-    assert git(repo, "rev-parse", "refs/heads/dev") == own

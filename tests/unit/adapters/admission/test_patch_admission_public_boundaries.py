@@ -1,6 +1,5 @@
 """Reject escaping patch preimages and expose materialization failures."""
 
-import difflib
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -20,6 +19,8 @@ from ethos.repository.profile import render_repository_profile
 from tests.support.governed_repository import active_change_repo
 from tests.support.governed_repository import git
 from tests.support.openspec_lifecycle import active_change_relocation_patch
+from tests.support.patch_admission import admit_edits
+from tests.support.patch_admission import baseline_tree
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -151,28 +152,20 @@ def test_native_proof_gate_owner_binds_immutable_document_admission(
         RepositoryProfileDeclaration(profile_id="native-reference", proof=proof)
     )
     repo = tmp_path / "native-docs"
-    repo.mkdir()
-    git(repo, "init", "-b", "dev")
     binding = repo / ".ethos/profile.toml"
-    binding.parent.mkdir()
-    binding.write_text(profile, encoding="utf-8")
+    carriers = {".ethos/profile.toml": profile}
     if owner == "registry":
-        declaration = repo / ".config/quality/gates.toml"
-        declaration.parent.mkdir(parents=True)
-        declaration.write_text(
-            tomli_w.dumps(registry.model_dump(mode="json", exclude_defaults=True)), encoding="utf-8"
+        carriers[".config/quality/gates.toml"] = tomli_w.dumps(
+            registry.model_dump(mode="json", exclude_defaults=True)
         )
     path = "docs/README.md"
     document = repo / path
-    document.parent.mkdir()
     before = "# Native checks\n"
     after = (
         "---\nsubject: native:checks\nrole: reference\nstate: canonical\nrelations: {}\n---\n\n"
         f"{before}\n```sh\nmise exec -- python --version\n```\n"
     )
-    document.write_text(before, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
+    baseline = baseline_tree(repo, {path: before, **carriers})
     # Mutable profile edits cannot create or withdraw baseline command ownership.
     binding.write_text(
         render_repository_profile(RepositoryProfileDeclaration(profile_id="native-reference"))
@@ -182,18 +175,7 @@ def test_native_proof_gate_owner_binds_immutable_document_admission(
         ),
         encoding="utf-8",
     )
-    patch = f"diff --git a/{path} b/{path}\n" + "".join(
-        difflib.unified_diff(
-            before.splitlines(keepends=True),
-            after.splitlines(keepends=True),
-            fromfile=f"a/{path}",
-            tofile=f"b/{path}",
-        )
-    )
-
-    report = patch_admission(
-        root=repo, requested_paths=(path,), baseline_head=baseline, patch=patch
-    )
+    report = admit_edits(repo, baseline, {path: (before, after)})
 
     # `mise exec -- <command>` runs the command after the separator, which the gate owns too.
     assert report["references"] == {"executable": ["mise", "python"]}

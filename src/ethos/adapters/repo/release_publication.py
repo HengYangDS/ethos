@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 from ethos.adapters.repo.commit.provenance import accepted_provenance
-from ethos.adapters.repo.commit.signature import completed_signature_repair
+from ethos.adapters.repo.commit.repaired import completed_signature_repair
 from ethos.adapters.repo.git import ref_head
 from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.repo.release import accepted_release_source

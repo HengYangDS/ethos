@@ -8,31 +8,24 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Literal
 from typing import cast
 
-from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.process import run_command
 from ethos.adapters.repo.commit.admission import commit_message_gaps
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import commit_policy_report
-from ethos.adapters.repo.commit.admission import commit_subject_gap
 from ethos.adapters.repo.commit.admission import effective_identity
 from ethos.adapters.repo.commit.admission import prospective_identity_gaps
-from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
-from ethos.adapters.repo.git_object import commit_payload
-from ethos.adapters.repo.git_object import observe_commit
+from ethos.adapters.repo.git_object import tag_message
 from ethos.contracts.outcome import refusal
-from ethos.contracts.paradigm.declaration import binding_path
 from ethos.repository.paradigm.parameters import seconds
-from ethos.repository.policy.commit import commit_policy_from_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Mapping
-
-    from ethos.contracts.verdict import Verdict
 
 
 def _config(root: Path, name: str) -> str:
@@ -191,78 +184,33 @@ def create_git_commit(
     return completed
 
 
-def create_signed_replacement(root: Path, revision: str) -> str:
-    """Create a trusted signature-only object without moving any repository ref."""
-    source = observe_commit(root, revision)
-    signature = source.get("signature")
-    if source["verdict"] != "pass" or not isinstance(signature, dict) or signature["present"]:
-        error = "signature_repair_source_not_unsigned"
-        raise ValueError(error)
-    policy = commit_policy_from_text(committed_file_text(root, revision, binding_path("workspace")))
-    if gap := commit_subject_gap(policy, str(source["subject"]), revision=revision):
-        raise ValueError(gap)
-    payload = commit_payload(root, revision)
-    _header, separator, _message = payload.partition(b"\n\n")
-    if not separator:
-        error = "signature_repair_payload_unavailable"
-        raise ValueError(error)
-    replacement = create_signed_payload(root, payload)
-    validation_verdict: Verdict = "block"
-    try:
-        gaps = (
-            cast(
-                "list[str]",
-                commit_policy_report(root, policy, replacement, verify_trust=True)["required_gaps"],
-            )
-            if commit_payload(root, replacement) == payload
-            else ["signature_repair_payload_changed"]
-        )
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        gaps = [str(error)]
-        validation_verdict = "unknown"
-    if gaps:
-        raise ProcessExecutionError(
-            gaps[0],
-            reason="signature_repair_object_validation_failed",
-            cwd=str(root),
-            cause=gaps[0],
-            observation={
-                "replacement": replacement,
-                "refs_changed": False,
-                "validation_verdict": validation_verdict,
-                "required_gaps": list(gaps),
-            },
-            verdict=validation_verdict,
-        )
-    return replacement
-
-
-def create_signed_payload(root: Path, payload: bytes) -> str:
-    """Sign exact validated commit payload bytes without moving a reference."""
+def create_signed_payload(
+    root: Path, payload: bytes, *, kind: Literal["commit", "tag"] = "commit"
+) -> str:
+    """Sign the exact validated bytes of one commit or tag without moving a reference."""
     header, separator, message = payload.partition(b"\n\n")
-    if not separator or any(
+    signed_already = any(
         line.startswith((b"gpgsig ", b"gpgsig-sha256 ")) for line in header.split(b"\n")
-    ):
+    )
+    # Git appends a tag's signature to its message, on a line of its own.
+    if kind == "tag":
+        signed_already |= tag_message(payload) != message or not payload.endswith(b"\n")
+    if not separator or signed_already:
         error = "signature_repair_payload_invalid"
         raise ValueError(error)
-    armor = _sign_payload(root, payload)
-    object_format = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
-    signature_header = b"gpgsig-sha256" if object_format == "sha256" else b"gpgsig"
-    signed = (
-        header
-        + b"\n"
-        + signature_header
-        + b" "
-        + armor.replace(b"\n", b"\n ")
-        + separator
-        + message
-    )
+    if kind == "tag":
+        signed = payload + _sign_payload(root, payload) + b"\n"
+    else:
+        armor = _sign_payload(root, payload).replace(b"\n", b"\n ")
+        object_format = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
+        field = b"gpgsig-sha256" if object_format == "sha256" else b"gpgsig"
+        signed = b"%b\n%b %b\n\n%b" % (header, field, armor, message)
     created = run_git(
         root,
         "hash-object",
         "-w",
         "-t",
-        "commit",
+        kind,
         "--stdin",
         stdin=signed,
         text=False,

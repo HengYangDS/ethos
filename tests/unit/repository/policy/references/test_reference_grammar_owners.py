@@ -1,21 +1,20 @@
 """References follow their executor's grammar and the declarations that supply them."""
 
-import difflib
 import hashlib
 import json
 from typing import TYPE_CHECKING
 
 import pytest
 
-from ethos.adapters.admission.patch_admission import patch_admission
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.orchestration import orchestration_gaps
 from ethos.repository.policy.references.commands import shell_executables
 from ethos.repository.policy.references.declarations import native_owned_references_from_files
 from ethos.repository.policy.references.declarations import retained_ci_steps
 from ethos.repository.policy.references.observation import product_references_from_files
-from tests.support.governed_repository import git
 from tests.support.governed_repository import write_tree
+from tests.support.patch_admission import admit_edits
+from tests.support.patch_admission import baseline_tree
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -125,23 +124,10 @@ def test_a_pixi_declared_package_admits_its_documented_command(tmp_path: Path) -
     repo = tmp_path / "adopter"
     guide = "docs/guides/setup.md"
     before = "# Setup\n"
-    write_tree(repo, {"pixi.toml": PIXI, guide: before})
-    git(repo, "init", "-b", "dev")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
+    baseline = baseline_tree(repo, {"pixi.toml": PIXI, guide: before})
     after = f"{before}\n```bash\npip install -e packages/core\n```\n"
-    patch = f"diff --git a/{guide} b/{guide}\n" + "".join(
-        difflib.unified_diff(
-            before.splitlines(keepends=True),
-            after.splitlines(keepends=True),
-            fromfile=f"a/{guide}",
-            tofile=f"b/{guide}",
-        )
-    )
 
-    report = patch_admission(
-        root=repo, requested_paths=(guide,), baseline_head=baseline, patch=patch
-    )
+    report = admit_edits(repo, baseline, {guide: (before, after)})
 
     assert report["references"] == {"executable": ["pip"]}
     assert (report["verdict"], report["reason"]) == ("pass", "baseline_product_closure_matched")

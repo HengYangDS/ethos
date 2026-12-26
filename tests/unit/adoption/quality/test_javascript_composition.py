@@ -3,11 +3,14 @@
 import json
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
 
+import ethos.adapters.gates.native.attempt as gate_attempt
+import ethos.adapters.gates.runner as gate_runner
 from ethos.adapters.gates.runner import LocalGateRunner
 from ethos.contracts.gates import Gate
 from ethos.contracts.plan import PlanNode
@@ -215,3 +218,44 @@ def test_native_timeout_retains_partial_output_and_owned_coverage(
         assert observed["source_tree"]
         assert any(name.startswith("raw/") for name in archive.namelist())
         assert not Path(observed["raw_directory"]).exists()
+
+
+def test_gate_deadline_starts_after_node_attempt_preparation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Preparation sets up the attempt and takes no time from the command's deadline."""
+    clock = [100.0]
+    budgets: list[float | None] = []
+    monkeypatch.setattr(gate_runner, "monotonic", lambda: clock[0])
+
+    @contextmanager
+    def preparation(_root: Path, _command: tuple[str, ...], **_options: object):
+        clock[0] += 30
+        yield None
+
+    def command(
+        _root: Path, argv: tuple[str, ...], *, timeout: float | None = None, **_options: object
+    ) -> subprocess.CompletedProcess[str]:
+        budgets.append(timeout)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(gate_runner, "prepare_command", preparation)
+    monkeypatch.setattr(gate_attempt, "run_command", command)
+    monkeypatch.setattr(
+        gate_runner, "provider_reports", lambda *_args, **_options: ({}, "pass", ())
+    )
+    gate = Gate.model_validate(
+        {
+            "id": "prepared",
+            "kind": "test",
+            "timeout_seconds": 30,
+            "command": ("node", "launcher.mjs"),
+            "verification_providers": ("ethos.adapters.gates.code_quality:behavior_report",),
+        }
+    )
+    LocalGateRunner().run(
+        PlanNode(id=gate.id, kind="check", command=gate_execution_identity(gate)),
+        gate,
+        root=tmp_path,
+    )
+    assert budgets == [30]

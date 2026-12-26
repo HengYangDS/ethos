@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -22,6 +24,9 @@ from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import prepared_work_lane
 from tests.support.governed_repository import start_adopted_candidate
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
+
+if TYPE_CHECKING:
+    from ethos.adapters.repo.runtime.selection import SelectedRuntime
 
 
 def _observed_reads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
@@ -191,6 +196,19 @@ def test_missing_runtime_observation_remains_unknown() -> None:
     }
 
 
+def _route(monkeypatch: pytest.MonkeyPatch, selected: SelectedRuntime, *arguments: str) -> None:
+    """Name the command that the selected runtime's console runs."""
+    monkeypatch.setattr(cli.sys, "executable", selected.python.as_posix())
+    monkeypatch.setattr(cli.sys, "argv", ["ethos", *arguments])
+
+
+def _console(capsys: pytest.CaptureFixture[str]) -> tuple[object, dict[str, Any]]:
+    """Run the routed console to its exit; return the exit code and the printed result."""
+    with pytest.raises(SystemExit) as completed:
+        cli.console_main()
+    return completed.value.code, json.loads(capsys.readouterr().out)
+
+
 def test_self_console_validates_runtime_once_and_rereads_on_the_next_command(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -198,14 +216,10 @@ def test_self_console_validates_runtime_once_and_rereads_on_the_next_command(
     repo, _candidate = start_adopted_candidate(tmp_path)
     selected = current_runtime(Path(git_common_dir(repo)))
     reads = _observed_reads(monkeypatch)
-    monkeypatch.setattr(cli.sys, "executable", selected.python.as_posix())
-    monkeypatch.setattr(cli.sys, "argv", ["ethos", "status", "--root", repo.as_posix(), "--json"])
+    _route(monkeypatch, selected, "status", "--root", repo.as_posix(), "--json")
 
-    with pytest.raises(SystemExit) as completed:
-        cli.console_main()
-
-    assert completed.value.code == 0
-    payload = json.loads(capsys.readouterr().out)
+    code, payload = _console(capsys)
+    assert code == 0
     assert payload["verdict"] == "pass", payload["required_gaps"]
     assert result_data(payload)["hook_runtime"]["current"] is True
     assert reads == [selected.root]
@@ -217,11 +231,8 @@ def test_self_console_validates_runtime_once_and_rereads_on_the_next_command(
     assert independent["current"] is False
     assert "write_admission_not_armed:runtime_payload_mismatch" in independent["required_gaps"]
 
-    with pytest.raises(SystemExit) as refused:
-        cli.console_main()
-
-    assert refused.value.code == 1
-    payload = json.loads(capsys.readouterr().out)
+    code, payload = _console(capsys)
+    assert code == 1
     assert payload["verdict"] == "block"
     assert payload["required_gaps"] == ["hook_runtime_payload_mismatch"]
     assert reads == [selected.root, selected.root, selected.root]
@@ -251,15 +262,11 @@ def test_self_console_rereads_current_before_reporting_hook_admission(
             selector.symlink_to(redirected)
         main()
 
-    monkeypatch.setattr(cli.sys, "executable", selected.python.as_posix())
-    monkeypatch.setattr(cli.sys, "argv", ["ethos", "status", "--root", repo.as_posix(), "--json"])
+    _route(monkeypatch, selected, "status", "--root", repo.as_posix(), "--json")
     monkeypatch.setattr(cli, "main", inspect_changed_selection)
 
-    with pytest.raises(SystemExit) as completed:
-        cli.console_main()
-
-    assert completed.value.code == 0
-    payload = json.loads(capsys.readouterr().out)
+    code, payload = _console(capsys)
+    assert code == 0
     runtime = result_data(payload)["hook_runtime"]
     assert payload["verdict"] == "block"
     assert runtime["current"] is False
@@ -283,15 +290,11 @@ def test_status_runtime_observation_is_repository_bound(
         observations.append(hook_runtime_binding(other))
         main()
 
-    monkeypatch.setattr(cli.sys, "executable", selected.python.as_posix())
-    monkeypatch.setattr(cli.sys, "argv", ["ethos", "status", "--root", repo.as_posix(), "--json"])
+    _route(monkeypatch, selected, "status", "--root", repo.as_posix(), "--json")
     monkeypatch.setattr(cli, "main", inspect_other_repository)
 
-    with pytest.raises(SystemExit) as completed:
-        cli.console_main()
-
-    assert completed.value.code == 0
-    payload = json.loads(capsys.readouterr().out)
+    code, payload = _console(capsys)
+    assert code == 0
     assert payload["verdict"] == "pass", payload["required_gaps"]
     assert observations[0]["current"] is True
     assert observations[0]["runtime_digest"] == other_selected.digest
@@ -305,29 +308,11 @@ def test_prewrite_console_validates_runtime_independently_of_routing(
     fixture = prepared_work_lane(tmp_path)
     selected = current_runtime(Path(git_common_dir(fixture.worktree)))
     reads = _observed_reads(monkeypatch)
-    monkeypatch.setattr(cli.sys, "executable", selected.python.as_posix())
-    monkeypatch.setenv("ETHOS_ACTOR", "agent:test:case:agent-test")
-    monkeypatch.setattr(
-        cli.sys,
-        "argv",
-        [
-            "ethos",
-            "lane",
-            "prewrite",
-            "README.md",
-            "--root",
-            fixture.worktree.as_posix(),
-            "--editor-root",
-            fixture.worktree.as_posix(),
-            "--require-editor-root",
-            "--json",
-        ],
-    )
+    lane = fixture.worktree.as_posix()
+    roots = ("--root", lane, "--editor-root", lane, "--require-editor-root", "--json")
+    _route(monkeypatch, selected, "lane", "prewrite", "README.md", *roots)
 
-    with pytest.raises(SystemExit) as completed:
-        cli.console_main()
-
-    assert completed.value.code == 0
-    payload = json.loads(capsys.readouterr().out)
+    code, payload = _console(capsys)
+    assert code == 0
     assert payload["verdict"] == "pass", payload["required_gaps"]
     assert reads == [selected.root, selected.root]

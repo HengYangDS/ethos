@@ -32,8 +32,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 _MISSING_QUALITY = (
-    "quality_obligation_unproven:behavior",
-    "quality_obligation_unproven:static-analysis",
+    "quality_gate_undeclared:behavior",
+    "quality_gate_undeclared:static-analysis",
 )
 
 

@@ -121,6 +121,14 @@ def _ref_update_lifetime(attestation: Attestation) -> tuple[Lifetime, str]:
     return ("operation", lane) if lane else ("open-predicate", attestation.id)
 
 
+def _applied_lifetime(attestation: Attestation) -> tuple[Lifetime, str]:
+    """A rebuild's effect stays with its other records; any other follows its transition."""
+    subject = _text(attestation.payload.body, "plan", "policy", "subject")
+    if subject.startswith(REBUILD_KEY):
+        return "lineage", subject
+    return _ref_update_lifetime(attestation)
+
+
 def _lane_branch(attestation: Attestation) -> str:
     body = attestation.payload.body
     for holder in ("observation", "freshness", "claim"):
@@ -176,7 +184,7 @@ def lifetime(attestation: Attestation) -> tuple[Lifetime, str]:
     if attestation.valid_until is not None and attestation.predicate in _WINDOW_PREDICATES:
         return "window", attestation.id
     if attestation.predicate == "effect:git-ref-update":
-        return _ref_update_lifetime(attestation)
+        return _applied_lifetime(attestation)
     kind, holder = _RECORD_HOLDERS.get(attestation.predicate, ("open-predicate", _commit_subject))
     key = holder(attestation) if kind != "open-predicate" else ""
     return (kind, key) if key else ("open-predicate", attestation.id)

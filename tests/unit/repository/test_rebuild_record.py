@@ -17,7 +17,7 @@ version = 1
 id = "aigw-2026-11"
 owner = "97f828"
 reason = "remove a private peer's identity from published history"
-expires = 2026-12-31T00:00:00Z
+expires = 2999-12-31T00:00:00Z
 base = {{ digest = "{D}" }}
 key = {{ generation = "0123456789abcdef" }}
 

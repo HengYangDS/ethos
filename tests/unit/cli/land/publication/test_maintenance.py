@@ -88,7 +88,8 @@ def test_public_maintenance_release_preserves_shared_trains(
 @pytest.mark.parametrize("missing", ["proof", "lease", "renewed", "identity"])
 def test_maintenance_requires_current_proof_and_live_holder(tmp_path, monkeypatch, missing):
     """Historical acceptance cannot substitute for new-source proof or live coordination."""
-    # One session mints and releases, whatever lineage runs the suite.
+    # One session mints and releases whatever lineage runs the suite; its ref names that runtime.
+    monkeypatch.setenv("ETHOS_ACTOR", "agent:claude:session:local_real")
     observe_session(monkeypatch, "local_real")
     repo, main, base, head = maintenance_release_fixture(tmp_path)
     branch = git(repo, "branch", "--show-current")

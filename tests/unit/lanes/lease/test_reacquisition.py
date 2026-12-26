@@ -59,6 +59,23 @@ def _reacquire_arguments(planned):
     }
 
 
+def _planned(tmp_path, monkeypatch):
+    """Preview the reacquire of a retained lane under its target holder."""
+    repo, target = _unleased_dirty_lane(tmp_path)
+    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
+    return repo, target, _reacquire(repo, target)
+
+
+def _retained(target):
+    """Return the lane's head, index and both kinds of unstaged bytes."""
+    return (
+        git(target, "rev-parse", "HEAD"),
+        git(target, "diff", "--cached"),
+        (target / "README.md").read_bytes(),
+        (target / "untracked.txt").read_bytes(),
+    )
+
+
 def test_reacquire_records_the_minted_binding(tmp_path, monkeypatch):
     repo, target = _unleased_dirty_lane(tmp_path)
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
@@ -93,12 +110,17 @@ def test_reacquire_recognizes_the_same_session_under_a_new_process(tmp_path, mon
     assert recognized["lease"]["holder_ref"] == TARGET
 
 
-def test_reacquire_recognizes_the_holders_own_run_without_a_lineage(tmp_path, monkeypatch):
+@pytest.mark.parametrize("read", [True, False])
+def test_reacquire_recognizes_a_declared_run_but_not_a_failed_identity_read(
+    tmp_path, monkeypatch, *, read
+):
     """A run the holder started outside its process tree reacquires its own bound generation.
 
     It mints no binding, because the lineage carries no marker, so the stored binding is compared
     with the ref the run declares; the takeover it was once sent to needs a binding such a run can
-    never mint. Both steps run the real `minted_binding` over the lineage the test fixes.
+    never mint. A read that failed mints nothing either, exactly like a declared run, and must not
+    pass as one: the binding it cannot read again tells them apart, so its refusal is the
+    takeover's. Both steps run the real `minted_binding` over the lineage the test fixes.
     """
     repo, target = _unleased_dirty_lane(tmp_path)
     session = "agent:claude:session:local_test"
@@ -108,39 +130,24 @@ def test_reacquire_recognizes_the_holders_own_run_without_a_lineage(tmp_path, mo
     lease_acquisition.reacquire_lease(
         root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
     )
-    observe_session(monkeypatch, None)
-    recognized = lease_acquisition.reacquire_lease(
+
+    if read:
+        observe_session(monkeypatch, None)
+    else:
+        monkeypatch.setattr(
+            "ethos.adapters.holder_identity.native_lineage", lambda _start=None, **_options: {}
+        )
+    again = lease_acquisition.reacquire_lease(
         root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
     )
-    assert recognized["state"] == "recognized"
-    assert recognized["required_gaps"] == []
-    assert recognized["lease"]["holder_binding"]["session_id"] == "local_test"
 
-
-def test_reacquire_refuses_a_failed_identity_read_a_declared_run_would_recognize(
-    tmp_path, monkeypatch
-):
-    """A read that failed mints nothing, exactly like a declared run, and must not pass as one.
-
-    The label the run declares is all a failed read shares with the declared basis; the binding
-    it cannot read again is what tells them apart, so the refusal is the takeover's.
-    """
-    repo, target = _unleased_dirty_lane(tmp_path)
-    session = "agent:claude:session:local_test"
-    observe_session(monkeypatch, "local_test")
-    monkeypatch.setenv("ETHOS_ACTOR", session)
-    planned = lease_acquisition.reacquire_lease(root=repo, path=target, holder_ref=session)
-    lease_acquisition.reacquire_lease(
-        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
-    )
-    monkeypatch.setattr(
-        "ethos.adapters.holder_identity.native_lineage", lambda _start=None, **_options: {}
-    )
-    refused = lease_acquisition.reacquire_lease(
-        root=repo, path=target, holder_ref=session, **_reacquire_arguments(planned)
-    )
-    assert refused["verdict"] == "block"
-    assert refused["required_gaps"] == ["lease_binding_mismatch:work/retained"]
+    if read:
+        assert again["state"] == "recognized"
+        assert again["required_gaps"] == []
+        assert again["lease"]["holder_binding"]["session_id"] == "local_test"
+    else:
+        assert again["verdict"] == "block"
+        assert again["required_gaps"] == ["lease_binding_mismatch:work/retained"]
 
 
 def test_reacquire_refuses_a_ref_that_contradicts_the_observed_session(tmp_path, monkeypatch):
@@ -208,12 +215,7 @@ def test_reacquire_recognizes_previous_complete_accepted_policy(tmp_path, monkey
     git(repo, "add", workspace.as_posix())
     git(repo, "commit", "-m", "retain previous complete policy")
     monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    before = (
-        git(target, "rev-parse", "HEAD"),
-        git(target, "diff", "--cached"),
-        (target / "README.md").read_bytes(),
-        (target / "untracked.txt").read_bytes(),
-    )
+    before = (*_retained(target),)
 
     planned = _reacquire(repo, target)
     applied = _reacquire(repo, target, **_reacquire_arguments(planned))
@@ -222,12 +224,7 @@ def test_reacquire_recognizes_previous_complete_accepted_policy(tmp_path, monkey
     assert planned["state"] == "planned"
     assert applied["verdict"] == "pass", applied
     assert applied["state"] == "acquired"
-    assert before == (
-        git(target, "rev-parse", "HEAD"),
-        git(target, "diff", "--cached"),
-        (target / "README.md").read_bytes(),
-        (target / "untracked.txt").read_bytes(),
-    )
+    assert before == (*_retained(target),)
 
 
 @pytest.mark.parametrize(
@@ -248,9 +245,8 @@ def test_reacquire_recognizes_previous_complete_accepted_policy(tmp_path, monkey
     ],
 )
 def test_reacquire_rejects_exact_snapshot_or_ownership_drift(tmp_path, monkeypatch, drift):
-    repo, target = _unleased_dirty_lane(tmp_path)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    arguments = _reacquire_arguments(_reacquire(repo, target))
+    repo, target, planned = _planned(tmp_path, monkeypatch)
+    arguments = _reacquire_arguments(planned)
     if drift == "head":
         git(target, "commit", "-m", "advance retained source")
     elif drift == "index":
@@ -315,9 +311,8 @@ def test_reacquire_rejects_exact_snapshot_or_ownership_drift(tmp_path, monkeypat
 
 
 def test_reacquire_rejects_invalid_request_and_unreadable_state(tmp_path, monkeypatch):
-    repo, target = _unleased_dirty_lane(tmp_path)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    arguments = _reacquire_arguments(_reacquire(repo, target))
+    repo, target, planned = _planned(tmp_path, monkeypatch)
+    arguments = _reacquire_arguments(planned)
     # A malformed or timezone-less expiry is refused under the one registered gap, never by the
     # parser's own message: `--expires-at` is an input to the CAS, not a second refusal language.
     for invalid, gap in (
@@ -342,9 +337,7 @@ def test_reacquire_rejects_invalid_request_and_unreadable_state(tmp_path, monkey
 
 def test_reacquire_names_a_store_that_refuses_by_its_code(tmp_path, monkeypatch):
     """The store's message may carry its path; the refusal keeps only the store's condition."""
-    repo, target = _unleased_dirty_lane(tmp_path)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    planned = _reacquire(repo, target)
+    repo, target, planned = _planned(tmp_path, monkeypatch)
 
     monkeypatch.setattr(lease_acquisition, "acquire_or_recognize_lease", refuse_store_write)
     request = ReacquireRequest(path=target, holder_ref=TARGET, **_reacquire_arguments(planned))
@@ -362,9 +355,7 @@ def test_reacquire_names_a_store_that_refuses_by_its_code(tmp_path, monkeypatch)
 
 def test_reacquire_reports_a_commit_it_cannot_know_as_unknown(tmp_path, monkeypatch):
     """A commit that failed may have landed, so its outcome is unknown, never a store refusal."""
-    repo, target = _unleased_dirty_lane(tmp_path)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    planned = _reacquire(repo, target)
+    repo, target, planned = _planned(tmp_path, monkeypatch)
 
     def uncertain(*_args: object, **_kwargs: object) -> None:
         msg = "work/retained"
@@ -392,9 +383,7 @@ def test_a_failed_store_commit_reaches_the_unknown_outcome_from_its_own_connecti
     The stub above proves the mapping from `CommitUncertainError`; this drives the origin of that
     error, so the code from `connection.commit()` to the reported outcome is the real one.
     """
-    repo, target = _unleased_dirty_lane(tmp_path)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    planned = _reacquire(repo, target)
+    repo, target, planned = _planned(tmp_path, monkeypatch)
     break_commit(monkeypatch)
     unknown = _reacquire(repo, target, **_reacquire_arguments(planned))
     # The adapter reports the outcome it cannot know; the application layer names the state.
@@ -404,9 +393,7 @@ def test_a_failed_store_commit_reaches_the_unknown_outcome_from_its_own_connecti
 
 
 def test_reacquire_rolls_back_lease_when_content_changes_during_insertion(tmp_path, monkeypatch):
-    repo, target = _unleased_dirty_lane(tmp_path)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    planned = _reacquire(repo, target)
+    repo, target, planned = _planned(tmp_path, monkeypatch)
     insert = lease_storage.acquire_lease_from_connection
 
     def drift(connection, *, lease):
@@ -426,9 +413,7 @@ def test_reacquire_rolls_back_lease_when_content_changes_during_insertion(tmp_pa
 def test_reacquire_recovers_evidence_failure_without_replacing_committed_lease(
     tmp_path, monkeypatch
 ):
-    repo, target = _unleased_dirty_lane(tmp_path)
-    monkeypatch.setenv("ETHOS_ACTOR", TARGET)
-    planned = _reacquire(repo, target)
+    repo, target, planned = _planned(tmp_path, monkeypatch)
     record = lease_acquisition.record_attestations
 
     def unavailable(*_args):
@@ -472,10 +457,7 @@ def test_reacquire_preserves_invalid_historical_profile_before_repair(
         git(repo, "rev-parse", "HEAD"),
         profile.read_bytes(),
         workspace.read_bytes(),
-        git(target, "rev-parse", "HEAD"),
-        git(target, "diff", "--cached"),
-        (target / "README.md").read_bytes(),
-        (target / "untracked.txt").read_bytes(),
+        *_retained(target),
     )
 
     planned = _reacquire(repo, target)
@@ -492,10 +474,7 @@ def test_reacquire_preserves_invalid_historical_profile_before_repair(
         git(repo, "rev-parse", "HEAD"),
         profile.read_bytes(),
         workspace.read_bytes(),
-        git(target, "rev-parse", "HEAD"),
-        git(target, "diff", "--cached"),
-        (target / "README.md").read_bytes(),
-        (target / "untracked.txt").read_bytes(),
+        *_retained(target),
     )
 
 

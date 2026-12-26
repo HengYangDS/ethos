@@ -6,15 +6,18 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 import ethos.adapters.mutation.remediation.guidance as remediation
+from ethos.adapters.admission.current.resolution import CurrentResolution
+from ethos.contracts.codes.gaps import repair_for
 from ethos.contracts.operations.prove import ProofRequest
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_sequence
+from ethos.result import EthosResult
 from ethos.result import output_excerpt
 
 if TYPE_CHECKING:
     from ethos.adapters.gates.runner import ActionRunResult
     from ethos.contracts.plan import TransitionPlan
-    from ethos.result import EthosResult
+    from ethos.contracts.verdict import Verdict
 
 KNOWN_PROOF_SCOPES = frozenset(
     {"repository", "change", "proof-kernel", "code", "docs", "openspec", "quality"}
@@ -128,11 +131,27 @@ def name_unrun_gates(result: EthosResult, options: ProofRequest) -> EthosResult:
     return result.replace(data={**result.data, **unrun})
 
 
+def plan_refused_result(plan: TransitionPlan, gate: tuple[str, ...]) -> EthosResult:
+    """Return the refusal of a plan that was not admitted, with its gaps' remediation."""
+    gaps = plan.required_gaps or ("plan_not_admitted",)
+    return EthosResult(
+        command="prove",
+        verdict=plan.verdict,
+        state="gapped",
+        required_gaps=gaps,
+        next_action=plan_next_action(gate, gaps),
+        data=remediation.remediation_data(gaps),
+    )
+
+
 def plan_next_action(gate: tuple[str, ...], gaps: tuple[str, ...]) -> str:
-    """Route a focused plan refused only for axes it did not select to the full proof."""
+    """Route a focused plan refused only for axes it did not select to the full proof.
+
+    Otherwise the next action is the gap's stated repair, then the generic sentence.
+    """
     if gate and gaps and all(gap.startswith("quality_obligation_unproven:") for gap in gaps):
         return "ethos prove --execute --json"
-    return "repair the Commitment or repository facts"
+    return gap_remedy(gaps) or "repair the Commitment or repository facts"
 
 
 def proof_next_action(
@@ -157,5 +176,41 @@ def proof_next_action(
 
 
 def gap_remedy(gaps: tuple[str, ...]) -> str:
-    """Return the first remedy that the gaps' owner declares, if any."""
-    return next((str(hint["next_action"]) for hint in remediation.remediation_for_gaps(gaps)), "")
+    """Return the first remedy the remediation table or the gap registry states, if any."""
+    hint = next((str(hint["next_action"]) for hint in remediation.remediation_for_gaps(gaps)), "")
+    return hint or (repair_for(gaps[0]) if gaps else "")
+
+
+def refusal_result(
+    resolution: CurrentResolution,
+    audit: dict[str, object],
+    audit_verdict: Verdict,
+    *,
+    head_gaps: tuple[str, ...],
+) -> EthosResult:
+    """Name the first failing observation of a proof that does not reach its plan."""
+    unresolved = resolution.verdict != "pass"
+    audit_failed = audit_verdict != "pass"
+    audit_gaps = tuple(string_sequence(audit.get("required_gaps"))) or (
+        "repository_audit_not_passed",
+    )
+    refused_gaps = (
+        resolution.required_gaps if unresolved else audit_gaps if audit_failed else head_gaps
+    )
+    verdict = resolution.verdict if unresolved else audit_verdict if audit_failed else "block"
+    next_action = (
+        resolution.next_action
+        if unresolved
+        else str(audit.get("next_action") or "repair the reported repository policy")
+        if audit_failed
+        else "ethos plan --changed --json"
+    )
+    return EthosResult(
+        command="prove",
+        verdict=verdict,
+        state="gapped",
+        required_gaps=refused_gaps,
+        next_action=next_action,
+        user_decision_required=resolution.user_decision_required if unresolved else False,
+        data=remediation.remediation_data(refused_gaps),
+    )

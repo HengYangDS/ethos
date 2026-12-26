@@ -103,14 +103,29 @@ def session_ref(holder_ref: str, *, runtime: str) -> HolderRef | None:
         ref = HolderRef.parse(holder_ref)
     except ValueError:
         return None
-    # Both shapes in use name the runtime in a fixed position: the kind when it is not "agent"
-    # (e.g. `claude:desktop:session:<id>`), and the namespace when the kind is "agent"
-    # (e.g. `agent:claude:session:<id>`). Matching either field without fixing the position would
-    # accept the wrong runtime: `claude:desktop:session:<id>` matches runtime `desktop` on the
-    # namespace, and `agent:claude:session:<id>` matches runtime `agent` on the kind.
-    runtime_in_ref = ref.namespace if ref.kind == "agent" else ref.kind
-    named = runtime_in_ref == runtime and ref.instance_kind == SESSION_INSTANCE_KIND
+    named = _runtime_named_by(ref) == runtime and ref.instance_kind == SESSION_INSTANCE_KIND
     return ref if named else None
+
+
+def ref_runtime(holder_ref: str) -> str:
+    """Return the runtime a holder ref names, of any instance kind; empty when unreadable."""
+    try:
+        ref = HolderRef.parse(holder_ref)
+    except ValueError:
+        return ""
+    return _runtime_named_by(ref)
+
+
+def _runtime_named_by(ref: HolderRef) -> str:
+    """Return the runtime a parsed ref names, in the one fixed position of its shape.
+
+    Both shapes in use name the runtime in a fixed position: the kind when it is not "agent"
+    (e.g. `claude:desktop:session:<id>`), and the namespace when the kind is "agent"
+    (e.g. `agent:claude:session:<id>`). Matching either field without fixing the position would
+    accept the wrong runtime: `claude:desktop:session:<id>` matches runtime `desktop` on the
+    namespace, and `agent:claude:session:<id>` matches runtime `agent` on the kind.
+    """
+    return ref.namespace if ref.kind == "agent" else ref.kind
 
 
 def ref_names_session(holder_ref: str, *, runtime: str, session_id: str) -> bool:

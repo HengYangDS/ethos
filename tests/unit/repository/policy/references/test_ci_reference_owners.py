@@ -1,6 +1,5 @@
 """Generated CI references close through the adopter's own native owners."""
 
-import difflib
 import hashlib
 from typing import TYPE_CHECKING
 
@@ -8,7 +7,6 @@ import pytest
 import tomli_w
 import yaml
 
-from ethos.adapters.admission.patch_admission import patch_admission
 from ethos.contracts.gates import Gate
 from ethos.repository.policy.references.closure import repository_semantic_closure
 from ethos.repository.policy.references.commands import command_executables
@@ -21,7 +19,8 @@ from ethos.repository.profile import render_repository_profile
 from tests.support.architecture import declare_reference_package
 from tests.support.architecture import declare_reference_surface
 from tests.support.architecture import write_reference_source
-from tests.support.governed_repository import git
+from tests.support.patch_admission import admit_edits
+from tests.support.patch_admission import baseline_tree
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,8 +54,6 @@ def test_generated_ci_closes_through_product_publication_and_gate_owners(
 ) -> None:
     """Product runtime, publication peers and declared gate wrappers own CI references."""
     repo = tmp_path / "adopter"
-    (repo / ".ethos").mkdir(parents=True)
-    git(repo, "init", "-b", "dev")
     profile = RepositoryProfileDeclaration(
         profile_id="adopter",
         proof=ProofPolicy(
@@ -70,23 +67,10 @@ def test_generated_ci_closes_through_product_publication_and_gate_owners(
         ".ethos/release.toml": RELEASE,
         ".gitlab-ci.yml": CI,
     }
-    for path, text in files.items():
-        (repo / path).write_text(text, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
+    baseline = baseline_tree(repo, files)
     after = f"{CI}    - {added}\n"
-    patch = "diff --git a/.gitlab-ci.yml b/.gitlab-ci.yml\n" + "".join(
-        difflib.unified_diff(
-            CI.splitlines(keepends=True),
-            after.splitlines(keepends=True),
-            fromfile="a/.gitlab-ci.yml",
-            tofile="b/.gitlab-ci.yml",
-        )
-    )
 
-    report = patch_admission(
-        root=repo, requested_paths=(".gitlab-ci.yml",), baseline_head=baseline, patch=patch
-    )
+    report = admit_edits(repo, baseline, {".gitlab-ci.yml": (CI, after)})
 
     assert report["reason"] == reason, report
 
@@ -167,9 +151,6 @@ def test_declared_runners_own_only_their_forge_pipelines(
 ) -> None:
     """A forge's declared runner commands close its own pipelines and nothing else."""
     repo = tmp_path / "adopter"
-    for directory in (".ethos", ".config/ci", ".github/workflows"):
-        (repo / directory).mkdir(parents=True)
-    git(repo, "init", "-b", "dev")
     files = {
         ".ethos/profile.toml": render_repository_profile(
             RepositoryProfileDeclaration(profile_id="adopter")
@@ -179,23 +160,8 @@ def test_declared_runners_own_only_their_forge_pipelines(
         ".gitlab-ci.yml": PIPELINE,
         ".github/workflows/verify.yml": WORKFLOW,
     }
-    for name, text in files.items():
-        (repo / name).write_text(text, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
-    before = files[path]
-    patch = f"diff --git a/{path} b/{path}\n" + "".join(
-        difflib.unified_diff(
-            before.splitlines(keepends=True),
-            (before + added).splitlines(keepends=True),
-            fromfile=f"a/{path}",
-            tofile=f"b/{path}",
-        )
-    )
-
-    report = patch_admission(
-        root=repo, requested_paths=(path,), baseline_head=baseline, patch=patch
-    )
+    baseline = baseline_tree(repo, files)
+    report = admit_edits(repo, baseline, {path: (files[path], files[path] + added)})
 
     assert report["reason"] == reason, report
 
@@ -224,9 +190,6 @@ def test_a_declared_template_belongs_to_its_pipelines_forge(
 ) -> None:
     """A runner owns its identity in the declared template of its Forge's pipeline file only."""
     repo = tmp_path / "adopter"
-    for directory in (".ethos", ".config/checks/ci-projection", ".config/ci/templates/hosted"):
-        (repo / directory).mkdir(parents=True)
-    git(repo, "init", "-b", "dev")
     files = {
         ".ethos/profile.toml": render_repository_profile(
             RepositoryProfileDeclaration(profile_id="adopter")
@@ -238,25 +201,9 @@ def test_a_declared_template_belongs_to_its_pipelines_forge(
         ".gitlab-ci.yml": PIPELINE,
         UNNAMED: PIPELINE,
     }
-    for name, text in files.items():
-        (repo / name).write_text(text, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
+    baseline = baseline_tree(repo, files)
     after = PIPELINE + "    - sha256sum -c sums\n"
-    patch = "".join(
-        f"diff --git a/{path} b/{path}\n"
-        + "".join(
-            difflib.unified_diff(
-                PIPELINE.splitlines(keepends=True),
-                after.splitlines(keepends=True),
-                fromfile=f"a/{path}",
-                tofile=f"b/{path}",
-            )
-        )
-        for path in paths
-    )
-
-    report = patch_admission(root=repo, requested_paths=paths, baseline_head=baseline, patch=patch)
+    report = admit_edits(repo, baseline, dict.fromkeys(paths, (PIPELINE, after)))
 
     assert report["reason"] == reason, report
 
@@ -339,9 +286,6 @@ def test_patch_admission_owns_glue_its_baseline_record_names(
 ) -> None:
     """Editing a recorded step leaves its record behind; editing beside it keeps the glue owned."""
     repo = tmp_path / "adopter"
-    for directory in (".ethos", ".config/ci"):
-        (repo / directory).mkdir(parents=True)
-    git(repo, "init", "-b", "dev")
     files = {
         ".ethos/profile.toml": render_repository_profile(
             RepositoryProfileDeclaration(profile_id="adopter")
@@ -350,26 +294,12 @@ def test_patch_admission_owns_glue_its_baseline_record_names(
         RECORD: _retention(GLUE),
         ".gitlab-ci.yml": GLUE_PIPELINE,
     }
-    for name, text in files.items():
-        (repo / name).write_text(text, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
+    baseline = baseline_tree(repo, files)
     document = yaml.safe_load(GLUE_PIPELINE)
     job = document["native-macos"]
     key = "before_script" if edited == GLUE else "script"
     job[key] = [job[key][0] + ("Write-Host done\n" if edited == GLUE else " --short")]
     after = yaml.safe_dump(document, sort_keys=False)
-    patch = "diff --git a/.gitlab-ci.yml b/.gitlab-ci.yml\n" + "".join(
-        difflib.unified_diff(
-            GLUE_PIPELINE.splitlines(keepends=True),
-            after.splitlines(keepends=True),
-            fromfile="a/.gitlab-ci.yml",
-            tofile="b/.gitlab-ci.yml",
-        )
-    )
-
-    report = patch_admission(
-        root=repo, requested_paths=(".gitlab-ci.yml",), baseline_head=baseline, patch=patch
-    )
+    report = admit_edits(repo, baseline, {".gitlab-ci.yml": (GLUE_PIPELINE, after)})
 
     assert report["reason"] == reason, report

@@ -49,7 +49,7 @@ from ethos.application.publication.request_gaps import publication_request_gaps
 from ethos.contracts.semantic import model_digest
 from ethos.repository.profile import load_repository_profile
 
-# One publish operation's body, which `_publishing` runs on the resolved root.
+# One publish operation's body, which `publishing` runs on the resolved root.
 type PublishImplementation = Callable[[Path, PublishRequest], EthosResult]
 
 
@@ -105,7 +105,7 @@ def _publication_effect_observation(
     return (effect, observations, reports, admission_gaps, verdict)
 
 
-def _publishing(implementation: PublishImplementation) -> PublishImplementation:
+def publishing(implementation: PublishImplementation) -> PublishImplementation:
     """Run a publish implementation on the resolved root, past the profile guard."""
 
     @wraps(implementation)
@@ -118,7 +118,7 @@ def _publishing(implementation: PublishImplementation) -> PublishImplementation:
     return publishing
 
 
-@_publishing
+@publishing
 def report_readiness(root: Path, request: PublishRequest) -> EthosResult:
     """Run `publish.readiness`; only `invoke` calls it."""
     context = observe_publication(
@@ -129,7 +129,7 @@ def report_readiness(root: Path, request: PublishRequest) -> EthosResult:
     )
 
 
-@_publishing
+@publishing
 def observe_hosted(root: Path, request: PublishRequest) -> EthosResult:
     """Run `publish.hosted.observe`; only `invoke` calls it.
 
@@ -169,7 +169,7 @@ def observe_hosted(root: Path, request: PublishRequest) -> EthosResult:
     )
 
 
-@_publishing
+@publishing
 def project_publication(root: Path, request: PublishRequest) -> EthosResult:
     """Run the probe, apply and retirement operations through the sole execution path.
 
@@ -290,9 +290,14 @@ def _release_observation(
     *,
     refused: bool,
 ) -> EthosResult:
-    """State a release ref's hosted runs at its admitted probe, and refuse nothing for them."""
+    """State a release ref's hosted runs at its admitted probe, and refuse nothing for them.
+
+    Only a rebuild's own step reaches here naming a record: every user-facing operation refuses
+    that field beside refs, a receipt or a retirement, so no argv can turn the skip below on.
+    """
     roles = {str(admission["role"]) for admission in context.ref_admissions.values()}
-    if not request.probe_remote or request.retire or refused or not RELEASE_REF_ROLES & roles:
+    skipped = not request.probe_remote or request.retire or request.rebuild or refused
+    if skipped or not RELEASE_REF_ROLES & roles:
         return result
     rehearsal = ROLE_RELEASE_PUBLICATION in roles
     observed = hosted_observation(root, context.proof_head, rehearsal=rehearsal)
@@ -524,6 +529,7 @@ def publish_repository(
     receipt_sha256: str | None = None,
     retire: bool = False,
     observe_hosted: bool = False,
+    rebuild: str | None = None,
 ) -> EthosResult:
     """Observe or apply exact peer publication without owning local-ref retirement effects."""
     return invoke("publish", root, locals())

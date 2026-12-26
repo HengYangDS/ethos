@@ -4,7 +4,7 @@ import pytest
 
 import ethos.adapters.mutation.accepted.signature as repair
 import ethos.adapters.repo.commit.history as history
-import ethos.adapters.repo.commit.signature as signature
+import ethos.adapters.repo.commit.repaired as repaired
 import ethos.adapters.repo.trust_anchor.verification as verification
 from ethos.adapters.admission.publication import ref_update_admission_report
 from ethos.adapters.mutation.publication.request import observe_remote_publication_effect
@@ -14,7 +14,7 @@ from ethos.adapters.repo.commit.history import history_repair_scope
 from ethos.adapters.repo.commit.history import prepare_history_repair
 from ethos.adapters.repo.commit.history import replacement_payload
 from ethos.adapters.repo.commit.history import validate_history_repair
-from ethos.adapters.repo.commit.signature import repaired_peer_ref_provenance
+from ethos.adapters.repo.commit.repaired import repaired_peer_ref_provenance
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import unsigned_commit_payload
 from tests.support.ethos_cli_runner import run_ethos
@@ -22,6 +22,7 @@ from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.fixture_signer import configure_fixture_signer
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
+from tests.support.signature import resign
 from tests.support.signature import signature_repository
 
 
@@ -277,34 +278,39 @@ def test_repaired_history_descendants_keep_forward_commit_admission(tmp_path, ca
 def test_repair_descendant_provenance_revalidates_evidence_and_trust(tmp_path, monkeypatch, case):
     """Prior success is not reusable authority after its selected evidence changes."""
     repo, old, _candidate = signature_repository(tmp_path, coupled=True)
-    result = repair.repair_signature(root=repo, expect_head=old, apply=True, authorized=True)
+    result = resign(repo, old, apply=True, authorized=True)
     assert result["verdict"] == "pass", result
     replacement = result["head"]
     assert isinstance(replacement, str)
     tree = git(repo, "rev-parse", f"{replacement}^{{tree}}")
     new = git(repo, "commit-tree", "-S", tree, "-p", replacement, "-m", "fix: descendant")
     assert repaired_peer_ref_provenance(repo, ref="refs/heads/dev", old=old, new=new)
-    selected, records = signature.read_attestation_set(repo)
+    selected, records = repaired.read_attestation_set(repo)
     if case == "missing_effect":
         records = tuple(record for record in records if record.predicate != "effect:git-ref-update")
     elif case == "ambiguous":
-        record = next(record for record in records if record.predicate == signature.RESULT)
+        record = next(record for record in records if record.predicate == repaired.RESULT)
         records = (*records, record)
     elif case == "tampered":
         records = tuple(
             record.model_copy(update={"plan_digest": "0" * 64})
-            if record.predicate == signature.RESULT
+            if record.predicate == repaired.RESULT
             else record
             for record in records
         )
     else:
         anchor = tmp_path / "trust/allowed-signers"
         anchor.write_text("")
-    monkeypatch.setattr(signature, "read_attestation_set", lambda _root: (selected, records))
+    monkeypatch.setattr(repaired, "read_attestation_set", lambda _root: (selected, records))
     if case == "missing_effect":
         assert repaired_peer_ref_provenance(repo, ref="refs/heads/dev", old=old, new=new) is None
     else:
-        with pytest.raises(ValueError, match="signature_repair_"):
+        gap = {
+            "ambiguous": "signature_repair_evidence_ambiguous",
+            "tampered": "signature_repair_plan_mismatch",
+            "revoked_trust": "history_repair_signature_untrusted",
+        }[case]
+        with pytest.raises(ValueError, match=gap):
             repaired_peer_ref_provenance(repo, ref="refs/heads/dev", old=old, new=new)
 
 

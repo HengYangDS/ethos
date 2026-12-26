@@ -148,8 +148,7 @@ def test_adopter_is_clean_under_host_autocrlf(monkeypatch, tmp_path: Path) -> No
     assert dirty.dirty_provenance(adopter)["state"] == "clean"
 
 
-@pytest.mark.parametrize("historical", [False, True])
-def test_signature_acceptance_binds_source_supply_across_isolated_commands(tmp_path, historical):
+def test_signature_acceptance_binds_source_supply_across_isolated_commands(tmp_path):
     """Source-bound CLI tests pass only the validated native supply to child commands."""
     adopter = tmp_path / "adopter"
     fixture.materialize_adopter(adopter, openspec_config=ROOT / "openspec/config.yaml", run=_run)
@@ -162,7 +161,6 @@ def test_signature_acceptance_binds_source_supply_across_isolated_commands(tmp_p
             "ETHOS_NODE_PACKAGE_SUPPLY": supply.as_posix(),
             "ETHOS_CI_TOOL_CACHE_DIR": native_tool_cache(ROOT).as_posix(),
         },
-        historical=historical,
     )
     assert observed["state"] == "passed"
     assert observed["head"] != observed["previous_head"]

@@ -9,7 +9,10 @@ import ethos.adapters.openspec.lifecycle.archive_provenance as provenance
 import ethos.adapters.openspec.lifecycle.archive_transition as archive
 import ethos.adapters.repo.commit.rewrite as rewrite
 from ethos.adapters.repo.commit.history import prepare_history_repair
+from ethos.adapters.repo.commit.rewrite import RewriteEdge
+from ethos.adapters.repo.commit.signature import RESULT
 from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.semantic import commitment_fixture
@@ -65,7 +68,8 @@ def test_archive_candidates_verify_repair_once_per_fresh_observation(
     )
     repair_record = SimpleNamespace(
         id="repair",
-        predicate=provenance.RESULT,
+        predicate=RESULT,
+        subject="signature-repair:fixture",
         payload=SimpleNamespace(
             body={
                 "coordinates": {
@@ -158,7 +162,8 @@ def test_unaffected_archive_ancestor_does_not_demand_history_verification(tmp_pa
     replacement = git(root, "commit-tree", tree, "-p", archived, "-m", "replacement tip")
     current = git(root, "commit-tree", tree, "-m", "unrelated current history")
     record = SimpleNamespace(
-        predicate=provenance.RESULT,
+        predicate=RESULT,
+        subject="signature-repair:fixture",
         payload=SimpleNamespace(
             body={
                 "coordinates": {"old": old, "history": {"corrections": {old: {"resign": True}}}},
@@ -187,6 +192,47 @@ def test_unaffected_archive_ancestor_does_not_demand_history_verification(tmp_pa
     assert result is None
     assert verified == []
     assert git(root, "show-ref") == original_refs
+
+
+@pytest.mark.parametrize("kept", [True, False])
+def test_a_repair_after_a_rebuild_keeps_the_rebuilt_archive(tmp_path, monkeypatch, kept):
+    """A rebuild's image stands for the archive, and each later rewrite must keep that image."""
+    root = init_git_repo(tmp_path / "repo")
+    texts = ("original\n", "rebuilt\n", "rebuilt\n" if kept else "changed\n")
+    first = git(root, "rev-parse", "HEAD")
+    commits = []
+    for number, text in enumerate(texts):
+        git(root, "checkout", "-q", "--orphan", f"line-{number}")
+        commits.append(commit_fixture_file(root, "archive/proposal.md", text, "docs: archive"))
+    archived, image, repaired = commits
+    edges = {
+        archived: RewriteEdge(archived, image, "rebuild", "rebuild", image),
+        image: RewriteEdge(image, repaired, "repair", "repair", repaired),
+    }
+    monkeypatch.setattr(
+        provenance,
+        "_repair_edges",
+        lambda _root, commit, *_a: tuple(filter(None, [edges.get(commit)])),
+    )
+    monkeypatch.setattr(
+        provenance,
+        "completed_signature_repair",
+        lambda _root, *, new, **_k: {
+            "mapping": {edge.previous: edge.current for edge in edges.values()},
+            "attestation_id": new,
+        },
+    )
+    resolved = provenance.resolve_archive_head(
+        root,
+        archived_head=archived,
+        current_head=repaired,
+        branch="work/fixture",
+        archive_path="archive",
+        attestations=(),
+        repairs={},
+    )
+    assert first not in commits
+    assert (resolved[0] if resolved else None) == (repaired if kept else None)
 
 
 def test_archive_resolution_selects_exact_refresh_predecessor(tmp_path, monkeypatch):

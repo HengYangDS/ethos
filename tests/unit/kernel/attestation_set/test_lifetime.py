@@ -231,12 +231,14 @@ def test_only_repair_lineage_ends_by_observation() -> None:
         subject="rebuild:fixture",
         body={"coordinates": {"old": _C0}},
     )
+    replaced = {"refs/heads/dev": (_C0, _C1)}
+    moved = _ref_update("commit.identity-replace", replaced, subject=rebuilt.subject)
     runtime = _member("release:accepted-identity", body={"identity": {"wheel_sha256": "f" * 64}})
     starter = _member("effect:starter-formation")
-    members = (release, repair, rebuilt, runtime, starter)
+    members = (release, repair, rebuilt, moved, runtime, starter)
     present = _facts({"refs/heads/dev": _C2, "refs/tags/v1": _C1})
 
-    assert lifetime(rebuilt) == ("lineage", "rebuild:fixture")
+    assert lifetime(rebuilt) == lifetime(moved) == ("lineage", "rebuild:fixture")
     assert ended(members, present) == frozenset()
     assert ended(members, _facts(absent=(_C0,))) == {repair.id}
 

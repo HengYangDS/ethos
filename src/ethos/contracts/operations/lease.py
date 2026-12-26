@@ -79,6 +79,16 @@ class TakeoverRequest(CommandRequest):
     apply: Apply = False
 
 
+class RevokeRequest(CommandRequest):
+    """Delete one exact expired Lease row whose Work Lane ref is absent."""
+
+    branch: str = described(..., BRANCH)
+    holder_ref: str = described(..., HOLDER)
+    generation: int = described(..., GENERATION)
+    expires_at: str = described(..., EXPIRES_AT)
+    apply: Apply = False
+
+
 class RebindRequest(CommandRequest):
     """Record the caller's derived identity on one unbound Lease generation of its own lane."""
 
@@ -159,4 +169,17 @@ REBIND = Command(
         preview_exit="verdict",
     ),
 )
-LEASE = (RENEW, RESUME, REACQUIRE, TAKEOVER, REBIND)
+REVOKE = Command(
+    name="lane lease revoke",
+    summary="Delete one exact expired Lease row whose Work Lane ref is absent.",
+    request=RevokeRequest,
+    operations=modes(
+        "lane.lease.revoke",
+        "Report whether the expired Lease row has no lane ref, and its revoking request.",
+        "Delete the exact expired Lease row by compare of its four coordinates.",
+        request="generation expires_at branch holder_ref",
+        destructive=True,
+        preview_exit="verdict",
+    ),
+)
+LEASE = (RENEW, RESUME, REACQUIRE, TAKEOVER, REBIND, REVOKE)

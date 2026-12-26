@@ -1,5 +1,6 @@
 """Retire only absorbed refs with fresh exact authority and observed hook effects."""
 
+import shlex
 import subprocess
 from typing import TYPE_CHECKING
 from typing import cast
@@ -20,6 +21,8 @@ from ethos.contracts.value import mutable_json
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import adopt_and_commit
+from tests.support.governed_repository import adopted_repository
+from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
@@ -28,7 +31,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def _absorbed_ref(tmp_path: Path) -> tuple[Path, str, str]:
+def absorbed_ref(tmp_path: Path) -> tuple[Path, str, str]:
     repo = init_git_repo(tmp_path / "repo")
     adopt_and_commit(repo)
     source = git(repo, "rev-parse", "HEAD")
@@ -40,7 +43,7 @@ def _absorbed_ref(tmp_path: Path) -> tuple[Path, str, str]:
     return repo, source, git(repo, "rev-parse", "HEAD")
 
 
-def _retire(
+def retire_absorbed_ref(
     repo: Path,
     *,
     branch: str,
@@ -86,7 +89,7 @@ def _raw_delete(repo: Path, branch: str, source: str) -> subprocess.CompletedPro
 def test_absorbed_ref_retires_exact_unbound_unleased_ancestor(
     tmp_path: Path, *, installed: bool, packed: bool
 ) -> None:
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     if packed:
         git(repo, "pack-refs", "--all")
     protected_before = {
@@ -96,7 +99,9 @@ def test_absorbed_ref_retires_exact_unbound_unleased_ancestor(
     }
     if installed:
         install_fixture_hook_runtime(repo)
-    planned = _retire(repo, branch="work/absorbed", source=source, accepted=accepted, apply=False)
+    planned = retire_absorbed_ref(
+        repo, branch="work/absorbed", source=source, accepted=accepted, apply=False
+    )
     assert (planned["verdict"], planned["state"], planned["required_gaps"]) == (
         "pass",
         "ready_to_retire_absorbed_ref",
@@ -108,7 +113,7 @@ def test_absorbed_ref_retires_exact_unbound_unleased_ancestor(
         "refs/heads/work/absorbed": {"expected": source, "desired": "0" * len(source)}
     }
     assert transition["plan_digest"]
-    applied = _retire(repo, branch="work/absorbed", source=source, accepted=accepted)
+    applied = retire_absorbed_ref(repo, branch="work/absorbed", source=source, accepted=accepted)
     assert (applied["verdict"], applied["state"], applied["required_gaps"]) == (
         "pass",
         "retired_absorbed_ref",
@@ -142,7 +147,7 @@ def test_absorbed_ref_retires_exact_unbound_unleased_ancestor(
 def test_absorbed_ref_recovery_requires_exact_committed_plan(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, valid_plan: bool
 ) -> None:
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     branch = "work/absorbed"
     effect = absorbed_retirement.GitEffect(
         updates={f"refs/heads/{branch}": GitRefUpdate(expected=source, desired="0" * len(source))},
@@ -182,7 +187,9 @@ def test_absorbed_ref_recovery_requires_exact_committed_plan(
     git(repo, "update-ref", "-d", f"refs/heads/{branch}", source)
     claim_ref_intent(**options, phase="committed")
     monkeypatch.setenv("ETHOS_ACTOR", "agent:test:retirement:recovery")
-    result = _retire(repo, branch=branch, source=source, accepted=accepted, blocked=not valid_plan)
+    result = retire_absorbed_ref(
+        repo, branch=branch, source=source, accepted=accepted, blocked=not valid_plan
+    )
     if valid_plan:
         assert (result["verdict"], result["state"], result["required_gaps"]) == (
             "pass",
@@ -195,7 +202,9 @@ def test_absorbed_ref_recovery_requires_exact_committed_plan(
     assert git(repo, "branch", "--list", branch) == ""
 
 
-def test_absorbed_ref_deletion_without_exact_retirement_intent_is_blocked(tmp_path: Path) -> None:
+def test_absorbed_ref_deletion_without_exact_retirement_intent_is_blocked(
+    tmp_path: Path,
+) -> None:
     repo = init_git_repo(tmp_path / "repo")
     source = git(repo, "rev-parse", "HEAD")
     adopt_and_commit(repo)
@@ -208,9 +217,11 @@ def test_absorbed_ref_deletion_without_exact_retirement_intent_is_blocked(tmp_pa
     assert git(repo, "rev-parse", "work/unintended") == source
 
 
-def test_accepted_branch_deletion_without_old_value_keeps_its_rules(tmp_path: Path) -> None:
+def test_accepted_branch_deletion_without_old_value_keeps_its_rules(
+    tmp_path: Path,
+) -> None:
     """A zero-to-zero deletion of the accepted branch is refused as a protected move."""
-    repo, _source, accepted = _absorbed_ref(tmp_path)
+    repo, _source, accepted = absorbed_ref(tmp_path)
     install_fixture_hook_runtime(repo)
 
     deleted = subprocess.run(
@@ -250,22 +261,28 @@ release_mirror = "accepted_ff"
     assert raw.returncode != 0
 
     for branch in branches:
-        applied = _retire(repo, branch=branch, source=source, accepted=accepted)
-        assert (applied["verdict"], applied["state"]) == ("pass", "retired_absorbed_ref")
+        applied = retire_absorbed_ref(repo, branch=branch, source=source, accepted=accepted)
+        assert (applied["verdict"], applied["state"]) == (
+            "pass",
+            "retired_absorbed_ref",
+        )
 
     assert git(repo, "branch", "--list", f"{prefix}/*") == ""
 
 
 def test_current_topic_ref_requires_exact_retirement_intent(tmp_path: Path) -> None:
     """Current policy does not make a raw topic deletion an admitted retirement."""
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     branch = "topic/absorbed"
     git(repo, "branch", branch, source)
     install_fixture_hook_runtime(repo)
 
     assert _raw_delete(repo, branch, source).returncode != 0
     assert git(repo, "rev-parse", branch) == source
-    assert _retire(repo, branch=branch, source=source, accepted=accepted)["verdict"] == "pass"
+    assert (
+        retire_absorbed_ref(repo, branch=branch, source=source, accepted=accepted)["verdict"]
+        == "pass"
+    )
 
 
 @pytest.mark.parametrize("apply", [False, True])
@@ -283,7 +300,7 @@ def test_absorbed_ref_requires_the_accepted_root_before_effect(
     git(operator, "commit", "--allow-empty", "-m", "advance the operator lane")
     before = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
 
-    payload = _retire(
+    payload = retire_absorbed_ref(
         operator,
         branch="work/absorbed",
         source=source,
@@ -306,7 +323,7 @@ def test_absorbed_ref_requires_the_accepted_root_before_effect(
 def test_absorbed_ref_preserves_native_failure_and_nonmutating_continuation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, boundary: str
 ) -> None:
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     failure = GitExecutionError(
         "git_effect_cas_rejected",
         reason="native_exit_nonzero",
@@ -327,7 +344,9 @@ def test_absorbed_ref_preserves_native_failure_and_nonmutating_continuation(
         "admit_git_effect" if boundary == "admission" else "execute_git_effect",
         reject,
     )
-    payload = _retire(repo, branch="work/absorbed", source=source, accepted=accepted, blocked=True)
+    payload = retire_absorbed_ref(
+        repo, branch="work/absorbed", source=source, accepted=accepted, blocked=True
+    )
 
     assert payload["required_gaps"] == [failure.code]
     data = payload["data"]
@@ -342,22 +361,28 @@ def test_absorbed_ref_preserves_native_failure_and_nonmutating_continuation(
 
 @pytest.mark.parametrize("branch", ["dev", "main", "candidate/dev"])
 def test_absorbed_ref_never_retires_repository_roots(tmp_path: Path, branch: str) -> None:
-    repo, _source, accepted = _absorbed_ref(tmp_path)
+    repo, _source, accepted = absorbed_ref(tmp_path)
     if branch != "dev":
         git(repo, "branch", branch, accepted)
 
-    blocked = _retire(repo, branch=branch, source=accepted, accepted=accepted, blocked=True)
+    blocked = retire_absorbed_ref(
+        repo, branch=branch, source=accepted, accepted=accepted, blocked=True
+    )
 
     assert "absorbed_ref_role_invalid" in blocked["required_gaps"]
     assert git(repo, "rev-parse", branch) == accepted
 
 
-def test_absorbed_ref_fails_closed_when_ref_is_not_an_accepted_ancestor(tmp_path: Path) -> None:
-    repo, source, accepted = _absorbed_ref(tmp_path)
+def test_absorbed_ref_fails_closed_when_ref_is_not_an_accepted_ancestor(
+    tmp_path: Path,
+) -> None:
+    repo, source, accepted = absorbed_ref(tmp_path)
     git(repo, "branch", "-f", "work/absorbed", accepted)
     changed = git(repo, "rev-parse", "work/absorbed")
 
-    payload = _retire(repo, branch="work/absorbed", source=changed, accepted=source, blocked=True)
+    payload = retire_absorbed_ref(
+        repo, branch="work/absorbed", source=changed, accepted=source, blocked=True
+    )
 
     assert "accepted_head_mismatch" in payload["required_gaps"]
     assert git(repo, "rev-parse", "work/absorbed") == changed
@@ -367,7 +392,7 @@ def test_absorbed_ref_fails_closed_when_ref_is_not_an_accepted_ancestor(tmp_path
 def test_absorbed_ref_reobserves_before_delete(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, boundary: str
 ) -> None:
-    repo, source, accepted = _absorbed_ref(tmp_path)
+    repo, source, accepted = absorbed_ref(tmp_path)
     original = absorbed_retirement.workspace_status
     calls = 0
 
@@ -380,7 +405,10 @@ def test_absorbed_ref_reobserves_before_delete(
                 status["role"] = "work_lane"
             else:
                 worktrees = cast("list[dict[str, object]]", status["worktrees"])
-                status["worktrees"] = [*worktrees, {"branch": "work/absorbed", "path": "/appeared"}]
+                status["worktrees"] = [
+                    *worktrees,
+                    {"branch": "work/absorbed", "path": "/appeared"},
+                ]
         return status
 
     if boundary in {"worktree", "root"}:
@@ -394,7 +422,9 @@ def test_absorbed_ref_reobserves_before_delete(
             return contribution(root, old, new) if calls == 1 else {"verdict": "unknown"}
 
         monkeypatch.setattr(absorbed_retirement, "accepted_contribution", conservation_unknown)
-    payload = _retire(repo, branch="work/absorbed", source=source, accepted=accepted, blocked=True)
+    payload = retire_absorbed_ref(
+        repo, branch="work/absorbed", source=source, accepted=accepted, blocked=True
+    )
 
     expected_verdict = "unknown" if boundary == "conservation" else "block"
     gap = {
@@ -413,3 +443,69 @@ def test_absorbed_ref_reobserves_before_delete(
     assert isinstance(action, str)
     assert "--apply" not in action
     assert git(repo, "rev-parse", "work/absorbed") == source
+
+
+def test_an_apply_without_authorization_names_the_full_command(tmp_path: Path) -> None:
+    """Gaps that only name a missing authorization hand back the exact apply to run."""
+    repo, source, accepted = absorbed_ref(tmp_path)
+    payload = run_ethos_blocked(
+        "lane",
+        "retire",
+        "absorbed-ref",
+        "--branch",
+        "work/absorbed",
+        "--expect-head",
+        source,
+        "--accepted-head",
+        accepted,
+        "--root",
+        repo.as_posix(),
+        "--apply",
+        "--json",
+        cwd=repo,
+    )
+    assert payload["required_gaps"] == [
+        "authorization_required",
+        "irreversible_confirmation_required",
+    ]
+    action = payload["next_action"]
+    assert isinstance(action, str)
+    assert "--authorize" in action
+    assert "--confirm-irreversible" in action
+    assert payload["user_decision_required"] is True
+    assert git(repo, "rev-parse", "work/absorbed") == source
+
+
+def test_a_protected_legacy_role_ref_blocks_the_preview(tmp_path: Path) -> None:
+    """Without a successor at its commit, the preview names the hook's refusal and the closeout."""
+    repo, _head = adopted_repository(tmp_path)
+    (repo / ".ethos/workspace.toml").write_text(
+        '[branch_roles]\ncandidate_branch = "integration/dev"\n', encoding="utf-8"
+    )
+    head = commit_fixture(repo, "chore: declare a legacy candidate name")
+    git(repo, "branch", "integration/dev", head)
+    before = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
+    payload = run_ethos(
+        "lane",
+        "retire",
+        "absorbed-ref",
+        "--branch",
+        "integration/dev",
+        "--expect-head",
+        head,
+        "--accepted-head",
+        head,
+        "--root",
+        repo.as_posix(),
+        "--json",
+        cwd=repo,
+    )
+    assert (payload["verdict"], payload["required_gaps"]) == (
+        "block",
+        ["legacy_role_ref_protected"],
+    )
+    action = payload["next_action"]
+    assert isinstance(action, str)
+    assert shlex.split(action)[:3] == ["ethos", "land", "--closeout"]
+    assert "--apply" not in action
+    assert git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads") == before

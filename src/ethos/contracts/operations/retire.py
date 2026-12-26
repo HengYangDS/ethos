@@ -43,7 +43,7 @@ class LandedRequest(CommandRequest):
 
 
 class AbsorbedRefRequest(CommandRequest):
-    """Retire one exact unlinked, unleased local topic ref absorbed by accepted truth."""
+    """Retire one exact unlinked local topic ref absorbed by accepted truth."""
 
     branch: str = described(..., _BRANCH)
     expect_head: ExpectHead
@@ -104,7 +104,10 @@ LANDED = Command(
 )
 ABSORBED_REF = Command(
     name="lane retire absorbed-ref",
-    summary="Retire one exact unlinked, unleased local topic ref absorbed by accepted truth.",
+    summary=(
+        "Retire one exact unlinked local topic ref absorbed by accepted truth, "
+        "clearing its expired Lease row."
+    ),
     request=AbsorbedRefRequest,
     operations=modes(
         "lane.retire.absorbed-ref",

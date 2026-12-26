@@ -71,7 +71,11 @@ def test_lane_lease_binds_only_lane_holder_generation_and_expiry() -> None:
         "generation": 3,
         "expires_at": now.isoformat(),
     }
+    # The holder's identity is its ref and, once recorded at mint, the binding beside it.
+    assert set(lease.model_dump()) == {*payload, "holder_binding"}
     assert LaneLease.from_payload(payload) == lease
+    with pytest.raises(ValidationError, match="extra_forbidden"):
+        LaneLease.model_validate(lease.model_dump() | {"parallel_authority": "forbidden"})
 
 
 def _binding(**updates: object) -> dict[str, object]:

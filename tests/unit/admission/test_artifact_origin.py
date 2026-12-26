@@ -1,7 +1,6 @@
 """Public origin and deletion admission over real repository preimages."""
 
 import json
-from difflib import unified_diff
 from pathlib import Path
 
 import pytest
@@ -18,6 +17,7 @@ from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import prepared_work_lane
+from tests.support.patch_admission import unified_patch
 from tests.support.runtime_scenarios import git_process
 
 
@@ -139,20 +139,7 @@ def test_public_projection_admission_reads_committed_native_owner(
     (root / script).write_text("#!/bin/sh\nuntrusted_tool --version\n")
     patch = tmp_path / "projection.patch"
     desired = original.replace("--version", "--help")
-    patch.write_text(
-        "".join(
-            f"diff --git a/{path} b/{path}\n"
-            + "".join(
-                unified_diff(
-                    original.splitlines(keepends=True),
-                    desired.splitlines(keepends=True),
-                    fromfile=f"a/{path}",
-                    tofile=f"b/{path}",
-                )
-            )
-            for path in (source, output)
-        )
-    )
+    patch.write_text(unified_patch(dict.fromkeys((source, output), (original, desired))))
     report = _prewrite(root, (source, output), patch)
     assert report["verdict"] == ("pass" if selected_owner else "block"), report
     if not selected_owner:

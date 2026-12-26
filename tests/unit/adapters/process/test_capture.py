@@ -324,13 +324,22 @@ def test_nested_scope_cancels_all_registered_groups_with_one_budget(
     native_communicate = subprocess.Popen.communicate
     with ExitStack() as resources:
         listener = resources.enter_context(socket.create_server(("localhost", 0)))
-        listener.settimeout(10)
+        listener.settimeout(0.5)
         connections = []
         child = (
-            "import os,socket,signal,sys; from pathlib import Path; "
-            "signal.signal(signal.SIGINT, signal.SIG_IGN); "
-            "Path(sys.argv[1]).write_text(str(os.getpid())); "
-            f"s=socket.create_connection({listener.getsockname()!r},timeout=10); "
+            "import os,socket,signal,sys,time; from pathlib import Path\n"
+            "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+            "Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+            f"deadline = time.monotonic() + {seconds('tool') - 5!r}\n"
+            "while True:\n"
+            "    try:\n"
+            f"        s = socket.create_connection({listener.getsockname()!r},"
+            " timeout=max(0.0, deadline - time.monotonic()))\n"
+            "        break\n"
+            "    except OSError:\n"
+            "        if time.monotonic() >= deadline:\n"
+            "            raise\n"
+            "        time.sleep(0.2)\n"
             "s.settimeout(None); s.sendall(b'R'); s.recv(1)"
         )
         markers = [tmp_path / f"owned-{i}.pid" for i in range(count)]
@@ -369,8 +378,15 @@ def test_nested_scope_cancels_all_registered_groups_with_one_budget(
         )
 
         def ready(process, *args, **kwargs):
+            until = time.monotonic() + seconds("tool")
             for _ in range(count):
-                connection = resources.enter_context(listener.accept()[0])
+                while True:
+                    try:
+                        connection = resources.enter_context(listener.accept()[0])
+                        break
+                    except TimeoutError:
+                        if time.monotonic() >= until:
+                            raise
                 connection.settimeout(seconds("tool"))
                 assert connection.recv(1) == b"R"
                 connections.append(connection)

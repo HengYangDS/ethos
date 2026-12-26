@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 OBSERVED_STARTED = "Fri Dec 11 20:55:00 2026"
 # The identity a case takes over to and acts as; a test that needs it for an assertion imports it.
-CASE_TARGET = "agent:test:case:target"
+CASE_TARGET = "agent:claude:case:target"
 # A binding that a Claude session minted; the tests that read it compare its runtime and session.
 BINDING = HolderBinding(
     runtime="claude",
@@ -86,7 +86,7 @@ def assert_public_decision(
 
 
 def strict_lease(
-    *, branch: str = "work/example", holder: str = "agent:test:case:holder", **updates: object
+    *, branch: str = "work/example", holder: str = "agent:claude:case:holder", **updates: object
 ) -> LaneLease:
     now = datetime.now(UTC)
     values: dict[str, object] = {

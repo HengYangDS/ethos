@@ -78,11 +78,20 @@ def test_fails_after_reading(tmp_path):
 """
 _INTEGRATION = """\
 import socket
+import time
 
 
 def test_connects_to_loopback():
     with socket.create_server(("localhost", 0)) as server:
-        socket.create_connection(server.getsockname()).close()
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                socket.create_connection(server.getsockname()).close()
+                return
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.2)
 """
 
 

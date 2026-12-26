@@ -1016,9 +1016,9 @@ that the kernel neither enforces nor attests.
 
 ### Requirement: Accepted signature repair command
 
-ETHOS SHALL expose bounded repair of explicitly selected incorrect commit identity or signature,
-the readiness of a rebuild of every declared ref's history with `--rebuild <record>`, and a keyless
-`--census`; `--corrections` SHALL stay separate. Readiness is effect-free. Authorized
+ETHOS SHALL expose bounded repair of explicitly selected incorrect commit identity or signature
+with `--corrections`; the readiness, apply and rollback of a rebuild of every declared ref's
+history with `--rebuild <record>`; and a keyless `--census`. Readiness is effect-free. Authorized
 application SHALL preserve non-selected content, retain verifiable originals, re-sign affected
 objects and apply exact selected refs. Historical evidence SHALL NOT be relabeled current.
 
@@ -1120,6 +1120,22 @@ objects and apply exact selected refs. Historical evidence SHALL NOT be relabele
 - **WHEN** a correction's replacement identity gives an empty name or an empty email
 - **THEN** readiness refuses the correction with `history_repair_correction_invalid` before it
   reads any object
+
+#### Scenario: A repair names its corrections
+
+- **WHEN** a request gives neither `--corrections`, `--rebuild` nor `--census`
+- **THEN** it refuses before it reads a commit, and names the correction that re-signs one commit
+
+#### Scenario: A rebuild applies and rolls back by its own operations
+
+- **WHEN** an operator adds `--apply --authorize --expect-head <old> --backup <bundle> --key-stdin`
+  to `--rebuild <record>`, or `--rollback` with `--apply --authorize --expect-head <rebuilt>`
+- **THEN** it selects `lane.repair-signature.rebuild.apply` or
+  `lane.repair-signature.rollback.apply`, each destructive under `authorize`
+- **AND** `--rollback` without `--apply` selects `lane.repair-signature.rollback.preview`, which
+  reads the peers and writes nothing
+- **AND** `--key-stdin` or `--backup` beside `--rollback` refuses with
+  `command_field_refused:<field>`
 
 ### Requirement: Exact ref update observation is host independent
 
@@ -2250,3 +2266,36 @@ whose `data` lists gates that did not run SHALL print them on one `not run:` lin
 
 - **WHEN** a focused proof runs its selected gates and one of them fails
 - **THEN** its `data` lists no gate under `not_run`
+
+### Requirement: A proof refusal carries the repair of its gaps
+
+A proof refused at the plan SHALL take its next action from the remediation table, then from the
+registered repair of its first gap, and only then from the generic sentence; a focused proof whose
+only refusals are unselected quality axes keeps `ethos prove --execute --json`. A gapped proof
+result SHALL carry `data.remediation` with the remediation hints of its required gaps, in the
+shape that `land` returns.
+
+#### Scenario: The first gap has a registered repair
+
+- **WHEN** `ethos prove --full` is refused at the plan with `quality_gate_undeclared:behavior`
+- **THEN** its `next_action` is the registered repair of that code
+- **AND** its `data.remediation` holds the hint for that gap
+
+#### Scenario: The focused-axis next action stays
+
+- **WHEN** a focused proof is refused only for quality axes that its selection did not cover
+- **THEN** its `next_action` is `ethos prove --execute --json`
+
+### Requirement: An axis the profile maps to no gate is refused as undeclared
+
+When the repository's code correctness map names no gate for an axis of the code quality floor,
+the proof policy SHALL report `quality_gate_undeclared:<axis>` for that axis. A mapped gate that
+lacks a verifier for the axis SHALL report `quality_gate_verifier_missing:<axis>:<gate>`, and a
+mapped gate whose evidence left subjects unclaimed SHALL keep `quality_obligation_unproven:<axis>`.
+
+#### Scenario: Code subjects without a gate mapping
+
+- **WHEN** a profile declares code subjects and maps no gate for `behavior` and `static-analysis`
+- **THEN** the proof policy reports `quality_gate_undeclared:behavior` and
+  `quality_gate_undeclared:static-analysis`
+- **AND** the registered repair of each names the `[proof]` declaration in `.ethos/profile.toml`

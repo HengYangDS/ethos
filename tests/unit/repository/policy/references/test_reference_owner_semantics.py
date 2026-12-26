@@ -1,12 +1,10 @@
 """Reference identities keep their native kinds: commands, executables, imports and terms."""
 
-import difflib
 from typing import TYPE_CHECKING
 
 import cyclopts
 import pytest
 
-from ethos.adapters.admission.patch_admission import patch_admission
 from ethos.repository.policy.references.closure import product_reference_gaps
 from ethos.repository.policy.references.declarations import command_owner_sources_from_files
 from ethos.repository.policy.references.declarations import native_owned_references_from_files
@@ -14,7 +12,8 @@ from ethos.repository.policy.references.observation import installed_distributio
 from ethos.repository.policy.references.observation import product_references_from_files
 from ethos.repository.policy.references.python_syntax import complete_python_tree
 from ethos.repository.policy.references.python_syntax import deleted_python_input_gaps
-from tests.support.governed_repository import git
+from tests.support.patch_admission import admit_edits
+from tests.support.patch_admission import baseline_tree
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -207,25 +206,12 @@ def test_pixi_environment_maps_declared_distributions(tmp_path: Path) -> None:
 def test_patch_admission_reports_every_refused_reference(tmp_path: Path) -> None:
     """One admission names each undeclared reference; the first remains its reason."""
     repo = tmp_path / "adopter"
-    (repo / "tools").mkdir(parents=True)
-    git(repo, "init", "-b", "dev")
     path = "tools/run.sh"
     before = "echo start\n"
-    (repo / path).write_text(before, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
-    patch = f"diff --git a/{path} b/{path}\n" + "".join(
-        difflib.unified_diff(
-            before.splitlines(keepends=True),
-            (before + "frobnicate --now\nquux --all\n").splitlines(keepends=True),
-            fromfile=f"a/{path}",
-            tofile=f"b/{path}",
-        )
-    )
+    baseline = baseline_tree(repo, {path: before})
 
-    report = patch_admission(
-        root=repo, requested_paths=(path,), baseline_head=baseline, patch=patch
-    )
+    after = f"{before}frobnicate --now\nquux --all\n"
+    report = admit_edits(repo, baseline, {path: (before, after)})
 
     assert report["reason"] == "product_reference_not_admitted_at_baseline:executable:frobnicate"
     assert report["required_gaps"] == [

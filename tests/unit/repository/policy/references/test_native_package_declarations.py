@@ -1,13 +1,11 @@
 """Native package-manager declarations bind immutable public patch admission."""
 
-import difflib
 import json
 import tomllib
 from typing import TYPE_CHECKING
 
 import pytest
 
-from ethos.adapters.admission.patch_admission import patch_admission
 from ethos.repository.policy.references.declarations import native_owned_references_from_files
 from ethos.repository.policy.references.manifests import NodeManifest
 from ethos.repository.policy.references.observation import installed_distribution_modules
@@ -16,6 +14,9 @@ from ethos.repository.profile import RepositoryProfileDeclaration
 from ethos.repository.profile import render_repository_profile
 from ethos.repository.release.resources import canonical_resource
 from tests.support.governed_repository import git
+from tests.support.governed_repository import write_file
+from tests.support.patch_admission import admit_edits
+from tests.support.patch_admission import baseline_tree
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -155,14 +156,9 @@ def test_patch_admission_closes_locked_imports_through_the_environment(
 ) -> None:
     """A touched carrier's locked import closes as deptry resolves it; a new one stays refused."""
     repo = tmp_path / "adopter"
-    (repo / "tests").mkdir(parents=True)
-    git(repo, "init", "-b", "dev")
-    (repo / "pyproject.toml").write_text(ADOPTER_PROJECT, encoding="utf-8")
     path = "tests/test_count.py"
     before = "import yaml\n\nCOUNT = 1\n"
-    (repo / path).write_text(before, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
+    baseline = baseline_tree(repo, {"pyproject.toml": ADOPTER_PROJECT, path: before})
     site = repo / ".venv/lib/python3.14/site-packages"
     distributions = {
         "PyYAML-6.0.3": {"METADATA": b"Name: PyYAML\n", "top_level.txt": b"_yaml\nyaml\n"},
@@ -180,18 +176,8 @@ def test_patch_admission_closes_locked_imports_through_the_environment(
     if installed:
         (site / "requests").mkdir()
         (site / "requests/__init__.py").touch()
-    patch = f"diff --git a/{path} b/{path}\n" + "".join(
-        difflib.unified_diff(
-            before.splitlines(keepends=True),
-            f"{added}import yaml\n\nCOUNT = 2\n".splitlines(keepends=True),
-            fromfile=f"a/{path}",
-            tofile=f"b/{path}",
-        )
-    )
-
-    report = patch_admission(
-        root=repo, requested_paths=(path,), baseline_head=baseline, patch=patch
-    )
+    after = f"{added}import yaml\n\nCOUNT = 2\n"
+    report = admit_edits(repo, baseline, {path: (before, after)})
 
     assert installed_distribution_modules(repo) == (INSTALLED if installed else {})
     assert report["reason"] == reason, report
@@ -213,34 +199,16 @@ def test_product_console_patch_admission_uses_immutable_governed_binding(
 ) -> None:
     """A mutable binding cannot grant or withdraw the product's baseline ownership."""
     repo = tmp_path / "governed-content"
-    repo.mkdir()
-    git(repo, "init", "-b", "dev")
     profile = repo / ".ethos/profile.toml"
-    profile.parent.mkdir()
-    if binding is not None:
-        profile.write_text(binding, encoding="utf-8")
     path = "docs/README.md"
     document = repo / path
-    document.parent.mkdir()
     before = "# Product entry\n\n```console\n$ ethos --help\n```\n"
     after = "# Product entry\n\n```console\n$ ethos --version\n```\n"
-    document.write_text(before, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
+    bound = {} if binding is None else {".ethos/profile.toml": binding}
+    baseline = baseline_tree(repo, {path: before, **bound})
     poisoned = "" if verdict == "pass" else 'profile_id = "native-docs"\n'
-    profile.write_text(poisoned, encoding="utf-8")
-    patch = f"diff --git a/{path} b/{path}\n" + "".join(
-        difflib.unified_diff(
-            before.splitlines(keepends=True),
-            after.splitlines(keepends=True),
-            fromfile=f"a/{path}",
-            tofile=f"b/{path}",
-        )
-    )
-
-    report = patch_admission(
-        root=repo, requested_paths=(path,), baseline_head=baseline, patch=patch
-    )
+    write_file(profile, poisoned)
+    report = admit_edits(repo, baseline, {path: (before, after)})
 
     assert report["references"] == {"executable": ["ethos"]}
     assert report["verdict"] == verdict, report
@@ -260,19 +228,13 @@ def test_public_patch_admission_uses_immutable_native_declaration(
 ) -> None:
     """A surviving CI consumer closes only against its immutable declared baseline."""
     repo = tmp_path / "native-source"
-    repo.mkdir()
-    git(repo, "init", "-b", "dev")
     payload = {} if manager is None else {"devEngines": {"packageManager": manager}}
     package = repo / "package.json"
     source = json.dumps(payload) + "\n"
-    package.write_text(source, encoding="utf-8")
     workflow = repo / path
-    workflow.parent.mkdir(parents=True)
     before = "jobs:\n  verify:\n    script: npm ci\n"
     after = "jobs:\n  verify:\n    script: npm ci --ignore-scripts\n"
-    workflow.write_text(before, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
+    baseline = baseline_tree(repo, {"package.json": source, path: before})
     # Poison the mutable declaration: only the immutable Git tree may authorize npm.
     package.write_text(
         "{}\n"
@@ -280,18 +242,7 @@ def test_public_patch_admission_uses_immutable_native_declaration(
         else json.dumps({"devEngines": {"packageManager": NPM_ENGINE}}) + "\n",
         encoding="utf-8",
     )
-    patch = f"diff --git a/{path} b/{path}\n" + "".join(
-        difflib.unified_diff(
-            before.splitlines(keepends=True),
-            after.splitlines(keepends=True),
-            fromfile=f"a/{path}",
-            tofile=f"b/{path}",
-        )
-    )
-
-    report = patch_admission(
-        root=repo, requested_paths=(path,), baseline_head=baseline, patch=patch
-    )
+    report = admit_edits(repo, baseline, {path: (before, after)})
 
     references = report["references"]
     assert isinstance(references, dict)
@@ -315,26 +266,11 @@ def test_public_patch_admission_reports_invalid_native_declaration(
 ) -> None:
     """An invalid postimage remains an unknown carrier, never a silent declaration."""
     repo = tmp_path / "native-invalid"
-    repo.mkdir()
-    git(repo, "init", "-b", "dev")
     before = json.dumps({"devEngines": {"packageManager": NPM_ENGINE}}) + "\n"
     after = json.dumps({"devEngines": {"packageManager": manager}}) + "\n"
     package = repo / "package.json"
-    package.write_text(before, encoding="utf-8")
-    git(repo, "add", ".")
-    baseline = git(repo, "write-tree")
-    patch = "diff --git a/package.json b/package.json\n" + "".join(
-        difflib.unified_diff(
-            before.splitlines(keepends=True),
-            after.splitlines(keepends=True),
-            fromfile="a/package.json",
-            tofile="b/package.json",
-        )
-    )
-
-    report = patch_admission(
-        root=repo, requested_paths=("package.json",), baseline_head=baseline, patch=patch
-    )
+    baseline = baseline_tree(repo, {"package.json": before})
+    report = admit_edits(repo, baseline, {"package.json": (before, after)})
 
     assert report["verdict"] == "unknown", report
     assert report["reason"] == "reference_carrier_unknown:package.json"

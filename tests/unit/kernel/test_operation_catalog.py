@@ -47,11 +47,10 @@ if TYPE_CHECKING:
 _UNMATCHED = {
     "prove": 6,
     "land": 8,
-    "publish": 18,
+    "publish": 48,
     "adopt": 23,
     "lane candidate": 2,
     "lane redact private-addresses": 1,
-    "lane repair-signature": 1,
 }
 # The one write without an authorization token, a named exemption that A8 retires.
 _TOKENLESS = "hook.install"
@@ -72,6 +71,7 @@ _ACTIVATIONS: dict[str, dict[str, object] | Exception] = {
     "current": _BOUND,
     "deferred": _GAPPED | {"generation_cleanup": {"state": "deferred"}},
     "deferred-ungapped": _BOUND | {"generation_cleanup": {"state": "deferred"}},
+    "locator-retained": _GAPPED | {"legacy_runtime_locator": {"state": "retained"}},
     "io": OSError("readonly"),
     "worktrees": ValueError("hook_runtime_worktrees_unreadable"),
     "state-busy": ValueError("state_activation_failed:locked"),
@@ -93,7 +93,7 @@ _INSTALLS: dict[str, dict[str, object]] = {
 def test_each_operation_is_declared_once_with_its_effects_and_authority() -> None:
     """IDs are unique; a write needs an authorization kind and a verdict or process exit."""
     identities = [item.id for command in COMMANDS.values() for item in command.operations]
-    assert len(identities) == len(set(identities)) == 119
+    assert len(identities) == len(set(identities)) == 124
     assert {name.rpartition(" ")[0] for name in COMMANDS} - {""} <= set(GROUPS)
     for command in COMMANDS.values():
         fields = command.request.model_fields
@@ -132,6 +132,14 @@ def test_selectors_choose_at_most_one_operation_for_every_assignment(name: str) 
         assert len(matched) <= 1, (name, present)
         unmatched += not matched
     assert unmatched == _UNMATCHED.get(name, 0)
+
+
+def test_a_named_rebuild_record_never_rides_on_an_ordinary_publication() -> None:
+    """A record beside refs, a receipt, an observation or a retirement selects no operation."""
+    command = COMMANDS["publish"]
+    for field in ("target_refs", "receipt", "observe_hosted", "retire"):
+        present = frozenset({"rebuild", field})
+        assert [item.id for item in command.operations if not item.failed(present)] == [], field
 
 
 def _value(command: Command, name: str) -> list[str]:

@@ -1,18 +1,21 @@
 """Resolve original peer objects through consecutive, completed native repairs."""
 
+import types
+
 import pytest
 
-import ethos.adapters.repo.commit.signature as signature
+import ethos.adapters.repo.commit.repaired as repaired
 from ethos.adapters.mutation.publication.request import observe_remote_publication_effect
 from ethos.adapters.repo.attestation_set import ATTESTATION_SET_REF
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestations
 from ethos.adapters.repo.commit.conservation import accepted_contribution
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
+from ethos.adapters.repo.commit.repaired import repaired_object_provenance
+from ethos.adapters.repo.commit.repaired import repaired_peer_ref_provenance
 from ethos.adapters.repo.commit.signature import RESULT
-from ethos.adapters.repo.commit.signature import repaired_object_provenance
-from ethos.adapters.repo.commit.signature import repaired_peer_ref_provenance
 from ethos.adapters.repo.git import is_ancestor
+from ethos.contracts.outcome import OutcomeError
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import git
@@ -343,7 +346,7 @@ def test_repair_chain_requires_each_completed_predecessor(tmp_path, monkeypatch,
     else:
         (tmp_path / "trust/allowed-signers").write_text("")
     if case != "missing_result":
-        monkeypatch.setattr(signature, "read_attestation_set", lambda _root: (selected, records))
+        monkeypatch.setattr(repaired, "read_attestation_set", lambda _root: (selected, records))
     before = git(repo, "show-ref")
     if case in {"missing_result", "missing_effect"}:
         assert (
@@ -377,7 +380,7 @@ def test_unrepaired_peer_ref_does_not_validate_unrelated_history(tmp_path, monke
     def unrelated_history(*_args, **_kwargs):
         pytest.fail("An unrepaired ref selected unrelated historical validation")
 
-    monkeypatch.setattr(signature, "completed_signature_repair", unrelated_history)
+    monkeypatch.setattr(repaired, "completed_signature_repair", unrelated_history)
     before = git(repo, "show-ref")
     assert (
         repaired_peer_ref_provenance(
@@ -386,3 +389,24 @@ def test_unrepaired_peer_ref_does_not_validate_unrelated_history(tmp_path, monke
         is None
     )
     assert git(repo, "show-ref") == before
+
+
+def test_two_applied_rebuilds_for_one_record_are_refused(tmp_path, monkeypatch) -> None:
+    """A record path may name one applied rebuild; two leave the images it binds untold."""
+    first, second = types.SimpleNamespace(), types.SimpleNamespace()
+    monkeypatch.setattr(repaired, "read_attestation_set", lambda _root: ("", (first, second)))
+    monkeypatch.setattr(
+        repaired,
+        "_applied_rebuilds",
+        lambda _root, _items: iter([(first, first), (second, second)]),
+    )
+    monkeypatch.setattr(
+        repaired,
+        "recorded_rebuild",
+        lambda _item: types.SimpleNamespace(coordinates={"record": "r.toml"}),
+    )
+
+    with pytest.raises(OutcomeError) as refused:
+        repaired.applied_rebuild(tmp_path, "r.toml")
+
+    assert "rebuild_evidence_ambiguous" in str(refused.value)

@@ -16,6 +16,7 @@ from ethos.adapters.repo.attestation_lifetime_facts import observe_lifetime_fact
 from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import read_objects
+from ethos.adapters.repo.invocation_facts import invocation_fact
 from ethos.adapters.store.custody import custody_digests
 from ethos.adapters.store.custody import custody_lock
 from ethos.adapters.store.custody import release_custody
@@ -345,9 +346,15 @@ def _release_unbound_custody(
 
 
 def read_attestation_set(repo: Path) -> tuple[str, tuple[Attestation, ...]]:
-    """Read and validate the selected immutable Attestation set."""
+    """Read and validate the selected immutable Attestation set.
+
+    One root names one tree of immutable objects, so a repeated read in one invocation keeps
+    the members it validated; the selected ref is read again, and a new root validates anew.
+    """
     root = _selected_root(repo)
-    members, attestations = _validated_members(repo, root)
+    members, attestations = invocation_fact(
+        ("attestation-set", str(repo.resolve()), root), lambda: _validated_members(repo, root)
+    )
     by_identity = {attestation.id: attestation for attestation in attestations}
     return root, tuple(by_identity[key] for key in sorted(members))
 

@@ -309,8 +309,13 @@ def test_a_review_only_target_carries_no_proof_and_a_bound_one_is_refused(tmp_pa
     assert refused["partial_effects"]["applied_peers"] == []
 
 
-def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> None:
-    """A release ref needs the proof its plan binds; an empty prior set is not admitted."""
+@pytest.mark.parametrize("moves", [False, True])
+def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path, *, moves: bool) -> None:
+    """A release ref needs the proof its plan binds, and one that names another object cannot move.
+
+    The absent ref is encoded as the null OID, so immutability passes there by design; only an
+    `expected` that names a real peer object, which the prepared tag does not carry, meets it.
+    """
     repo, _remotes, head = branch_publication_fixture(tmp_path, proof=False)
     _plan, facts = _drafted(repo, head)
     source, oid = _tag_source(repo, head)
@@ -318,12 +323,12 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
     # native hash width (64 zeros under a sha256 fixture), not spelled as forty zeros: a literal
     # would not equal the observed null OID in a wide fixture, and `_peer_admission` would then emit
     # `publication_target_drift` from the fixture instead of naming the missing proof.
+    absent = zero_oid(repo)
+    expected = "1" * len(absent) if moves else absent
     target = PublicationTarget(
         id="github",
         remote="github",
-        updates=(
-            PublicationUpdate(target_ref="refs/tags/v9.9.9", expected=zero_oid(repo), desired=oid),
-        ),
+        updates=(PublicationUpdate(target_ref="refs/tags/v9.9.9", expected=expected, desired=oid),),
     )
     effect = PublicationEffect.compile(
         repository_common_dir=str(repo / ".git"), source=source, targets=(target,)
@@ -331,7 +336,13 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
     unproved = compile_publication_plan(
         commitment=None, facts=facts, effect=effect, prior_attestations={}
     )
+
     refused = publication_execution.apply_remote_publication_effect(root=repo, plan=unproved)
+
+    assert refused["partial_effects"]["applied_peers"] == []
+    if moves:
+        assert "release_tag_immutable" in refused["required_gaps"]
+        return
     # The fixture's tag is also refused at each peer; the authority's gap comes first, and the
     # whole list is pinned so a gap that silently drops out of the refusal is seen here. With the
     # absent ref encoded as the null OID, `release_tag_immutable` passes (the old value is the
@@ -346,40 +357,6 @@ def test_a_release_tag_without_its_bound_proof_is_refused(tmp_path: Path) -> Non
             "release_tag_not_declared",
         ],
     )
-    assert refused["partial_effects"]["applied_peers"] == []
-
-
-def test_a_release_tag_that_moves_an_existing_tag_is_refused_as_immutable(
-    tmp_path: Path,
-) -> None:
-    """A release ref that already names another object cannot move: immutability refuses it.
-
-    This is the case the absent-ref test above stops covering: with the null OID the immutability
-    check passes by design, so a regression that drops `release_tag_immutable` would be seen only
-    here, where `expected` names a real peer object the prepared tag does not carry.
-    """
-    repo, _remotes, head = branch_publication_fixture(tmp_path, proof=False)
-    _plan, facts = _drafted(repo, head)
-    source, oid = _tag_source(repo, head)
-    elsewhere = "1" * len(zero_oid(repo))
-    target = PublicationTarget(
-        id="github",
-        remote="github",
-        updates=(
-            PublicationUpdate(target_ref="refs/tags/v9.9.9", expected=elsewhere, desired=oid),
-        ),
-    )
-    effect = PublicationEffect.compile(
-        repository_common_dir=str(repo / ".git"), source=source, targets=(target,)
-    )
-    unproved = compile_publication_plan(
-        commitment=None, facts=facts, effect=effect, prior_attestations={}
-    )
-
-    refused = publication_execution.apply_remote_publication_effect(root=repo, plan=unproved)
-
-    assert "release_tag_immutable" in refused["required_gaps"]
-    assert refused["partial_effects"]["applied_peers"] == []
 
 
 def test_a_source_whose_recorded_identity_differs_is_refused(tmp_path: Path) -> None:

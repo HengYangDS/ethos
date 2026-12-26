@@ -180,8 +180,8 @@ def test_control_path_matrix_requires_independent_verification(
     if path.endswith(".py"):
         assert report["verdict"] == "block"
         assert set(report["required_gaps"]) == {
-            "quality_obligation_unproven:behavior",
-            "quality_obligation_unproven:static-analysis",
+            "quality_gate_undeclared:behavior",
+            "quality_gate_undeclared:static-analysis",
         }
         assert report["verification_request"] == report["independent_verification"] == {}
         return

@@ -35,6 +35,18 @@ SESSION = "mine"
 MINE = f"agent:claude:session:{SESSION}"
 
 
+def _compensate(tmp_path: Path, lease: dict[str, Any]) -> None:
+    destination_cleanup.compensate_failed_import(
+        destination=tmp_path,
+        manifest={"source_lane_ref": "work/example"},
+        worktree_path=tmp_path / "worktree",
+        lease=lease,
+        object_environment={},
+        run_git=lambda *_args, **_kwargs: None,
+        verify_destination_identity=lambda *_args, **_kwargs: None,
+    )
+
+
 def test_a_failed_import_removes_its_carriers_between_two_short_lease_transactions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -80,19 +92,11 @@ def test_a_failed_import_removes_its_carriers_between_two_short_lease_transactio
         "remove_import_carriers",
         lambda *_args, **_kwargs: observed.append(f"carriers:{depth[0]}"),
     )
-    destination_cleanup.compensate_failed_import(
-        destination=tmp_path,
-        manifest={"source_lane_ref": "work/example"},
-        worktree_path=tmp_path / "worktree",
-        lease={},
-        object_environment={},
-        run_git=lambda *_args, **_kwargs: None,
-        verify_destination_identity=lambda *_args, **_kwargs: None,
-    )
+    _compensate(tmp_path, {})
     assert observed == ["lease:1", "carriers:0", "lease:1", "revoke:1"]
 
 
-def _minted_lease(database: Path) -> dict[str, Any]:
+def _minted_lease(database: Path, days: int = 1) -> dict[str, Any]:
     """Mint the one Lease a failed import would have written into its destination."""
     return acquire_lease(
         database,
@@ -100,7 +104,7 @@ def _minted_lease(database: Path) -> dict[str, Any]:
             lane_ref="work/example",
             holder_ref=HolderRef.parse(MINE),
             generation=1,
-            expires_at=datetime.now(UTC) + timedelta(days=1),
+            expires_at=datetime.now(UTC) + timedelta(days=days),
             holder_binding=None,
         ),
     )
@@ -119,17 +123,22 @@ def test_a_failed_import_revokes_the_lease_it_minted(
         "remove_import_carriers",
         lambda *_args, **_kwargs: removed.append(tmp_path),
     )
-    destination_cleanup.compensate_failed_import(
-        destination=tmp_path,
-        manifest={"source_lane_ref": "work/example"},
-        worktree_path=tmp_path / "worktree",
-        lease=lease,
-        object_environment={},
-        run_git=lambda *_args, **_kwargs: None,
-        verify_destination_identity=lambda *_args, **_kwargs: None,
-    )
+    _compensate(tmp_path, lease)
     assert removed == [tmp_path]
     assert observe_lease(database, "work/example").state == "missing"
+
+
+def _revoke(database: Path, lease: dict[str, Any]) -> None:
+    """Drop the minted Lease as another writer does while the carriers are removed."""
+    request = LeaseOperationRequest(
+        operation="revoke",
+        branch="work/example",
+        holder_ref=MINE,
+        generation=1,
+        expires_at=str(lease["expires_at"]),
+        apply=True,
+    )
+    revoke_lease(database, request=request)
 
 
 def test_a_lease_already_gone_leaves_nothing_behind(
@@ -138,31 +147,11 @@ def test_a_lease_already_gone_leaves_nothing_behind(
     """A row the removal already dropped is the compensation's goal state, not a leftover."""
     database = tmp_path / "state" / "state.db"
     lease = _minted_lease(database)
-
-    def removal_revokes(*_args: object, **_kwargs: object) -> None:
-        revoke_lease(
-            database,
-            request=LeaseOperationRequest(
-                operation="revoke",
-                branch="work/example",
-                holder_ref=MINE,
-                generation=1,
-                expires_at=str(lease["expires_at"]),
-                apply=True,
-            ),
-        )
-
     monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
-    monkeypatch.setattr(destination_cleanup, "remove_import_carriers", removal_revokes)
-    destination_cleanup.compensate_failed_import(
-        destination=tmp_path,
-        manifest={"source_lane_ref": "work/example"},
-        worktree_path=tmp_path / "worktree",
-        lease=lease,
-        object_environment={},
-        run_git=lambda *_args, **_kwargs: None,
-        verify_destination_identity=lambda *_args, **_kwargs: None,
+    monkeypatch.setattr(
+        destination_cleanup, "remove_import_carriers", lambda *_a, **_k: _revoke(database, lease)
     )
+    _compensate(tmp_path, lease)
     assert observe_lease(database, "work/example").state == "missing"
 
 
@@ -174,55 +163,16 @@ def test_a_different_lease_on_the_branch_is_still_named_left_behind(
     lease = _minted_lease(database)
 
     def removal_replaces(*_args: object, **_kwargs: object) -> None:
-        revoke_lease(
-            database,
-            request=LeaseOperationRequest(
-                operation="revoke",
-                branch="work/example",
-                holder_ref=MINE,
-                generation=1,
-                expires_at=str(lease["expires_at"]),
-                apply=True,
-            ),
-        )
-        acquire_lease(
-            database,
-            lease=LaneLease(
-                lane_ref="work/example",
-                holder_ref=HolderRef.parse(MINE),
-                generation=1,
-                expires_at=datetime.now(UTC) + timedelta(days=2),
-                holder_binding=None,
-            ),
-        )
+        _revoke(database, lease)
+        _minted_lease(database, days=2)
 
     monkeypatch.setattr(destination_cleanup, "state_database", lambda _root: database)
     monkeypatch.setattr(destination_cleanup, "remove_import_carriers", removal_replaces)
     with pytest.raises(ValueError, match=r"^handoff_import_lease_left_behind$") as raised:
-        destination_cleanup.compensate_failed_import(
-            destination=tmp_path,
-            manifest={"source_lane_ref": "work/example"},
-            worktree_path=tmp_path / "worktree",
-            lease=lease,
-            object_environment={},
-            run_git=lambda *_args, **_kwargs: None,
-            verify_destination_identity=lambda *_args, **_kwargs: None,
-        )
+        _compensate(tmp_path, lease)
     assert (raised.value.outcome.verdict, raised.value.outcome.gaps) == (
         "block",
         ("handoff_import_lease_left_behind", "lease_generation_stale:work/example"),
-    )
-
-
-def _compensate(tmp_path: Path, lease: dict[str, Any]) -> None:
-    destination_cleanup.compensate_failed_import(
-        destination=tmp_path,
-        manifest={"source_lane_ref": "work/example"},
-        worktree_path=tmp_path / "worktree",
-        lease=lease,
-        object_environment={},
-        run_git=lambda *_args, **_kwargs: None,
-        verify_destination_identity=lambda *_args, **_kwargs: None,
     )
 
 

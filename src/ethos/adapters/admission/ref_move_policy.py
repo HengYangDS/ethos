@@ -8,16 +8,19 @@ from ethos.adapters.actor import process_actor
 from ethos.adapters.admission.ref_intent import claim_ref_intent
 from ethos.adapters.admission.role_rename import legacy_role_ref_protected
 from ethos.adapters.mutation.proof_admission import proof_attestation
+from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.commit.accepted_restore import RESTORE
 from ethos.adapters.repo.commit.accepted_restore import validate_restore_result
 from ethos.adapters.repo.commit.conservation import accepted_contribution
+from ethos.adapters.repo.commit.rebuild.verification import admitted_rebuild_plan
 from ethos.adapters.repo.commit.signature import validate_signature_result
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import git_stdout
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import equivalent_commit_identity
+from ethos.adapters.repo.invocation_facts import invocation_fact
 from ethos.adapters.repo.profile import load_committed_repository_profile
 from ethos.adapters.store.state.schema import local_state_root
 from ethos.contracts.branch.roles import RELEASE_MIRROR_ACCEPTED_FF
@@ -78,7 +81,15 @@ def _signature_repair_evidence_gaps(
         message = "signature_repair_effect_evidence_missing"
         raise ValueError(message)
     result = selected[0]
-    plan = validate_signature_result(root, result, process_actor())
+    actor = process_actor()
+    plan = (
+        invocation_fact(
+            ("rebuild-plan", root.as_posix(), result.id),
+            lambda: admitted_rebuild_plan(root, result, actor),
+        )
+        if result.subject.startswith(REBUILD_KEY)
+        else validate_signature_result(root, result, actor)
+    )
     update = git_effect_from_plan(plan).updates.get(ref_name)
     if update is None or (old, new) not in {
         (update.expected, update.desired),

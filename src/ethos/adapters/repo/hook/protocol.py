@@ -105,6 +105,12 @@ def _reference_transaction(
     """Admit a prepared transaction; Git's other states are not governed."""
     if (args[0] if args else "") != "prepared":
         return (passed_report("reference-transaction", "phase_not_governed"),)
+    # A rebuild moves every ref at once, and its verification is one fact of the transaction.
+    with import_module("ethos.adapters.repo.invocation_facts").invocation_scope():
+        return _prepared_updates(root, stdin)
+
+
+def _prepared_updates(root: Path, stdin: IO[str]) -> tuple[dict[str, object], ...]:
     reports = []
     admit = None
     for line in stdin:

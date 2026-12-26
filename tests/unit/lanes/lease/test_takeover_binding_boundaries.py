@@ -72,8 +72,11 @@ def test_a_preview_and_an_apply_reach_one_binding_verdict(lease_context, monkeyp
     ]
 
 
-def test_a_caller_that_cannot_mint_keeps_the_gaps_it_already_computed(lease_context, monkeypatch):
-    """An identity that cannot be read is named beside the Lease state that already refused."""
+@pytest.mark.parametrize("readable", [True, False])
+def test_a_takeover_names_an_unknown_lease_before_its_other_gaps(
+    lease_context, monkeypatch, *, readable
+):
+    """The unknown Lease leads, a definite drift still blocks, an unread identity is named last."""
     root, database, acquired = lease_context
     request = case_takeover(acquired)
     monkeypatch.setenv("ETHOS_ACTOR", CASE_TARGET)
@@ -89,7 +92,8 @@ def test_a_caller_that_cannot_mint_keeps_the_gaps_it_already_computed(lease_cont
         message = "the caller's lineage could not be read"
         raise OSError(message)
 
-    monkeypatch.setattr(lease_takeover, "minted_binding", unreadable)
+    if not readable:
+        monkeypatch.setattr(lease_takeover, "minted_binding", unreadable)
 
     report = lease_takeover.execute_lease_takeover(root=root, request=request)
 
@@ -97,29 +101,7 @@ def test_a_caller_that_cannot_mint_keeps_the_gaps_it_already_computed(lease_cont
     assert report["required_gaps"] == [
         "work_lane_lease_unknown:work/example",
         "lease_takeover_generation_drift",
-        "lease_identity_unavailable:work/example",
-    ]
-
-
-def test_a_takeover_names_an_unknown_lease_before_its_generation_drift(lease_context, monkeypatch):
-    """The shared Lease vocabulary names the unknown state, and a definite drift still blocks."""
-    root, database, acquired = lease_context
-    request = case_takeover(acquired)
-    monkeypatch.setenv("ETHOS_ACTOR", CASE_TARGET)
-    record_attestations(root, (request.authorization,))
-    with closing(sqlite3.connect(database)) as connection:
-        connection.execute(
-            "update leases set expires_at = ? where lane_ref = ?",
-            ("not-a-timestamp", "work/example"),
-        )
-        connection.commit()
-
-    report = lease_takeover.execute_lease_takeover(root=root, request=request)
-
-    assert report["verdict"] == "block"
-    assert report["required_gaps"] == [
-        "work_lane_lease_unknown:work/example",
-        "lease_takeover_generation_drift",
+        *([] if readable else ["lease_identity_unavailable:work/example"]),
     ]
 
 

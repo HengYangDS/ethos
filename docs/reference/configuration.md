@@ -273,6 +273,29 @@ The binding layer holds only ETHOS-defined files (repository-paradigm "The bindi
 - `.ethos/rules.toml`: the active rule profiles and repository rules (`src/ethos/repository/policy/rules/config.py`).
 - `.ethos/workspace.toml`, when present: the workspace binding.
 
+### The proof declaration
+
+`.ethos/profile.toml` may declare the gates that a proof runs, under `[proof]`:
+
+- `code_correctness_gates` lists the gate ids of the repository's proof floor. Each id names a
+  gate declared under `[[proof.gates]]` or in the registry that `gate_registry` names.
+- `[proof.code_correctness_map]` maps each code quality axis, `behavior` and `static-analysis`,
+  to the id of the gate that verifies it. While the repository holds code subjects, a full proof
+  refuses an axis that no gate maps as `quality_gate_undeclared:<axis>`, and an axis mapped to a
+  gate that declares no provider for it as `quality_gate_verifier_missing:<axis>:<gate>`.
+- `[[proof.gates]]` declares one gate: `id`, `kind`, the `dimensions` it covers, `providers` or
+  `verification_providers`, `evidence_class` and `trust_bearing`, with optional `command`,
+  `timeout_seconds`, `network_policy` and `writes_files`.
+- `gate_registry` names a gate registry file that declares the gates in place of the profile.
+- `source_contracts` declares upstream members that an integrity gate verifies.
+
+The shipped quality providers are `provider.python-static`, which runs isolated Ruff (`E,F,B,I,UP`
+at width 100) over every Python subject, and `provider.python-behavior`, which runs the locked
+pytest environment with coverage over the Python subjects and their tests and needs a
+`pyproject.toml` and a `uv.lock` at the root. A gate with `dimensions = ["static-analysis"]` and a
+`providers` entry of `provider.python-static` proves the static axis; a gate with
+`dimensions = ["behavior"]` and `provider.python-behavior` proves the behavior axis.
+
 ## Release age of supply updates
 
 A repository's release age is its Mise configuration's `minimum_release_age` in whole hours, such

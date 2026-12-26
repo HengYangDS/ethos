@@ -11,8 +11,8 @@ from ethos.adapters.repo.commit.path_state import committed_path_state
 from ethos.adapters.repo.commit.provenance import accepted_provenance
 from ethos.adapters.repo.commit.provenance import lane_creation_boundary
 from ethos.adapters.repo.commit.record_markers import record_marker_gaps
-from ethos.adapters.repo.commit.signature import repaired_peer_ref_provenance
-from ethos.adapters.repo.commit.signature import superseded_history_gaps
+from ethos.adapters.repo.commit.repaired import repaired_peer_ref_provenance
+from ethos.adapters.repo.commit.repaired import superseded_history_gaps
 from ethos.adapters.repo.git import committed_file_text
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git import run_git

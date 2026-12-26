@@ -25,13 +25,35 @@ CHANGE = "fixture-change"
 ARCHIVE_PATH = "openspec/changes/archive/2026-09-10-fixture-change"
 
 
+_RETRY = (
+    f"ethos lane archive-change --change {CHANGE} --expect-head {HEAD} "
+    f"--subject 'chore(openspec): archive {CHANGE}' --apply --json"
+)
+
+
+def _archive(root: Path) -> dict[str, object]:
+    """Apply the archive of the one Change at its expected head."""
+    return archive.archive_change(root=root, change=CHANGE, expect_head=HEAD, apply=True)
+
+
+def _compensations(monkeypatch: pytest.MonkeyPatch, owner: object) -> list[str]:
+    """Record the untracked path of each compensation that one owner asks for."""
+    compensated: list[str] = []
+    monkeypatch.setattr(
+        owner,
+        "compensate_git_worktree",
+        lambda _root, **kwargs: compensated.append(str(kwargs["untracked_path"])),
+    )
+    return compensated
+
+
 def test_archive_public_missing_native_command_does_not_mutate(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     stub_archive_public(monkeypatch, tmp_path)
     monkeypatch.setattr(archive.openspec_cli, "openspec_base_command", lambda: None)
 
-    report = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=HEAD, apply=True)
+    report = _archive(tmp_path)
 
     assert report["required_gaps"] == ["openspec_official_cli_missing"]
     assert_lifecycle_outcome(
@@ -61,7 +83,7 @@ def test_archive_public_exception_compensates_only_before_ref_advancement(
     if committed:
         monkeypatch.setattr(archive, "current_tracked_head", lambda _root: NEW_HEAD)
 
-    report = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=HEAD, apply=True)
+    report = _archive(tmp_path)
 
     assert report["state"] == ("repair_required" if committed else "blocked")
     assert report["required_gaps"] == ["openspec_archive_delta_invalid"]
@@ -70,8 +92,7 @@ def test_archive_public_exception_compensates_only_before_ref_advancement(
         "committed" if committed else "mutated",
         "not_required" if committed else "completed",
         "retained" if committed else "absent",
-        f"ethos lane archive-change --change {CHANGE} --expect-head {HEAD} "
-        f"--subject 'chore(openspec): archive {CHANGE}' --apply --json",
+        _RETRY,
     )
     assert compensated == ([] if committed else [{"head": HEAD, "untracked_path": ""}])
 
@@ -89,14 +110,9 @@ def test_archive_public_commit_failure_compensates_native_delta(
             "Result", (), {"returncode": 1, "stdout": "", "stderr": "hook rejected"}
         )(),
     )
-    compensated: list[str] = []
-    monkeypatch.setattr(
-        archive_effect,
-        "compensate_git_worktree",
-        lambda _root, **kwargs: compensated.append(str(kwargs["untracked_path"])),
-    )
+    compensated = _compensations(monkeypatch, archive_effect)
 
-    report = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=HEAD, apply=True)
+    report = _archive(tmp_path)
 
     assert report["required_gaps"] == ["openspec_archive_commit_failed"]
     assert report["stderr"] == "hook rejected"
@@ -106,8 +122,7 @@ def test_archive_public_commit_failure_compensates_native_delta(
         "mutated",
         "completed",
         "absent",
-        f"ethos lane archive-change --change {CHANGE} --expect-head {HEAD} "
-        f"--subject 'chore(openspec): archive {CHANGE}' --apply --json",
+        _RETRY,
     )
     assert compensated == [f"{ARCHIVE_PATH}.preserved" if collision else ARCHIVE_PATH]
 
@@ -124,14 +139,9 @@ def test_archive_policy_refusal_keeps_its_gaps_and_compensates(
         raise refused
 
     monkeypatch.setattr(archive_effect, "create_git_commit", refuse)
-    compensated: list[str] = []
-    monkeypatch.setattr(
-        archive_effect,
-        "compensate_git_worktree",
-        lambda _root, **kwargs: compensated.append(str(kwargs["untracked_path"])),
-    )
+    compensated = _compensations(monkeypatch, archive_effect)
 
-    report = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=HEAD, apply=True)
+    report = _archive(tmp_path)
 
     assert report["required_gaps"] == [
         "openspec_archive_commit_failed",
@@ -158,14 +168,9 @@ def test_archive_public_rejects_invalid_native_receipt(
     result = official_archive_result(tmp_path, change=change, path=path)
     stub_archive_public(monkeypatch, tmp_path, result=result, collision=collision)
     monkeypatch.setattr(archive, "move_tracked_tree", lambda *_args: None)
-    compensated: list[str] = []
-    monkeypatch.setattr(
-        archive,
-        "compensate_git_worktree",
-        lambda _root, **kwargs: compensated.append(str(kwargs["untracked_path"])),
-    )
+    compensated = _compensations(monkeypatch, archive)
 
-    report = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=HEAD, apply=True)
+    report = _archive(tmp_path)
 
     assert report["required_gaps"] == ["openspec_archive_result_invalid"]
     assert_lifecycle_outcome(
@@ -173,8 +178,7 @@ def test_archive_public_rejects_invalid_native_receipt(
         "mutated",
         "completed",
         "absent",
-        f"ethos lane archive-change --change {CHANGE} --expect-head {HEAD} "
-        f"--subject 'chore(openspec): archive {CHANGE}' --apply --json",
+        _RETRY,
     )
     assert compensated == [compensated_path]
 
@@ -245,7 +249,7 @@ def test_archive_zero_effect_preflight_has_no_compensation_gap(
         archive, "compensate_git_worktree", lambda *_args, **kwargs: compensated.append(kwargs)
     )
 
-    report = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=HEAD, apply=True)
+    report = _archive(tmp_path)
 
     assert report["state"] == "lease_missing"
     assert report["required_gaps"] == [f"work_lane_missing_lease:{BRANCH}"]
@@ -258,9 +262,6 @@ def test_archive_zero_effect_preflight_has_no_compensation_gap(
         user_decision_required=True,
     )
     assert compensated == []
-    required_gaps = report["required_gaps"]
-    assert isinstance(required_gaps, list)
-    assert not any("compensation" in gap or "cleanup" in gap for gap in required_gaps)
 
 
 @pytest.mark.parametrize(
@@ -281,7 +282,7 @@ def test_archive_public_compensates_unrecognized_official_output(
     monkeypatch.setattr(
         archive, "compensate_git_worktree", lambda _root, **kwargs: removed.append(kwargs)
     )
-    result = archive.archive_change(root=tmp_path, change=CHANGE, expect_head=HEAD, apply=True)
+    result = _archive(tmp_path)
     assert result["required_gaps"] == ["openspec_archive_delta_invalid"]
     assert result["compensation_state"] == "completed"
     assert removed == [{"head": HEAD, "untracked_path": ARCHIVE_PATH}]

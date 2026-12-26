@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 from typing import NamedTuple
 
 from ethos.adapters.repo.attestation_set import read_attestation_set
-from ethos.adapters.repo.commit.signature import completed_signature_repair
+from ethos.adapters.repo.commit.repaired import completed_signature_repair
+from ethos.adapters.repo.commit.repaired import rewritten_tip
 from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import is_ancestor
 from ethos.adapters.repo.git_effect_attestation import compensated
@@ -80,11 +81,10 @@ def accepted_provenance(
         if repair is None:
             return None
         refs = instance(repair["refs"], Mapping, "signature_repair_record_invalid")
-        previous = str(repair["old"])
-        if refs.get(accepted_ref) != previous:
+        if accepted_ref not in refs:
             return None
         repairs.append(repair)
-        current = previous
+        current = str(repair["old"])
     message = "accepted_closeout_effect_ambiguous"
     raise ValueError(message)
 
@@ -123,10 +123,8 @@ def _candidate_accepted_heads(
         coordinate = _accepted_head(attestation, accepted_ref, candidate_ref)
         if coordinate is not None:
             heads.add(coordinate)
-        elif attestation.predicate == "effect:commit-signature":
-            replacement = attestation.payload.body.get("replacement")
-            if isinstance(replacement, str) and replacement:
-                heads.add(replacement)
+        elif replacement := rewritten_tip(attestation):
+            heads.add(replacement)
     return heads
 
 

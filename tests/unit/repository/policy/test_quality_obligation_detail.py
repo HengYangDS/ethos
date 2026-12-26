@@ -12,172 +12,84 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_an_unproven_axis_names_the_subjects_its_evidence_left_unclaimed() -> None:
-    """A reader learns which path is missing without unpacking the gate's report."""
-    tree = "a" * 40
-    reference = "ethos.adapters.gates.code_quality:behavior_report"
-    subjects = ["src/app.py", "tools/utility.py"]
-    policy = {
+_TREE = "a" * 40
+_REFERENCE = "ethos.adapters.gates.code_quality:behavior_report"
+_SUBJECTS = ["src/app.py", "tools/utility.py"]
+
+
+def _policy(declared: object, axes: tuple[str, ...] = ("behavior",)) -> dict[str, object]:
+    """Declare the subjects of each axis that one provider gate proves."""
+    return {
         "owner": {
             "quality_floor_version": 2,
-            "code_correctness_map": {"behavior": "primary"},
-            "quality_subjects": {"behavior": subjects},
+            "code_correctness_map": dict.fromkeys(axes, "primary"),
+            "quality_subjects": dict.fromkeys(axes, declared),
         },
         "gates": [
             {
                 "id": "primary",
-                "execution_identity": ["provider", reference],
+                "execution_identity": ["provider", _REFERENCE],
                 "execution_mode": "provider",
                 "tool_adapter": "ethos",
-                "dimensions": ["behavior"],
+                "dimensions": list(axes),
             }
         ],
     }
 
-    def check(path: str) -> dict[str, object]:
-        report = {
-            "verdict": "pass",
-            "quality_evidence": {"axis": "behavior", "source_tree": tree, "selected_paths": [path]},
-        }
-        return {
-            "action_id": "primary",
-            "stdout": json.dumps(
-                {"gate": "primary", "providers": [{"provider": reference, "report": report}]}
-            ),
-        }
 
-    unclaimed_one = quality_obligation_detail(policy, (check(subjects[0]),), source_tree=tree)
-    assert unclaimed_one == {
+def _check(*selected: str) -> dict[str, object]:
+    """Record the gate's passing behavior report over the selected paths."""
+    evidence = {"axis": "behavior", "source_tree": _TREE, "selected_paths": list(selected)}
+    report = {"verdict": "pass", "quality_evidence": evidence}
+    providers = [{"provider": _REFERENCE, "report": report}]
+    return {
+        "action_id": "primary",
+        "stdout": json.dumps({"gate": "primary", "providers": providers}),
+    }
+
+
+def test_an_unproven_axis_names_the_subjects_its_evidence_left_unclaimed() -> None:
+    """A reader learns which path is missing without unpacking the gate's report."""
+    policy, checks = _policy(_SUBJECTS), (_check(_SUBJECTS[0]),)
+    assert quality_obligation_detail(policy, checks, source_tree=_TREE) == {
         "behavior": {
             "gate": "primary",
             "declared_subjects": 2,
             "observed_subjects": 1,
             "unclaimed_count": 1,
-            "unclaimed": [subjects[1]],
+            "unclaimed": [_SUBJECTS[1]],
             "extra_count": 0,
             "extra": [],
         }
     }
-    assert quality_obligation_gaps(policy, (check(subjects[0]),), source_tree=tree) == (
+    assert quality_obligation_gaps(policy, checks, source_tree=_TREE) == (
         "quality_obligation_unproven:behavior",
     )
 
 
 def test_an_axis_with_an_invalid_declaration_refuses_without_detail() -> None:
     """The declaration is the repair when it is missing, empty, non-string or repeated."""
-    tree = "a" * 40
-    reference = "ethos.adapters.gates.code_quality:behavior_report"
-
-    def policy(declared: object) -> dict[str, object]:
-        return {
-            "owner": {
-                "quality_floor_version": 2,
-                "code_correctness_map": {"behavior": "primary"},
-                "quality_subjects": {"behavior": declared},
-            },
-            "gates": [
-                {
-                    "id": "primary",
-                    "execution_identity": ["provider", reference],
-                    "execution_mode": "provider",
-                    "tool_adapter": "ethos",
-                    "dimensions": ["behavior"],
-                }
-            ],
-        }
-
-    report = {
-        "verdict": "pass",
-        "quality_evidence": {
-            "axis": "behavior",
-            "source_tree": tree,
-            "selected_paths": ["src/app.py"],
-        },
-    }
-    observed = {
-        "action_id": "primary",
-        "stdout": json.dumps(
-            {"gate": "primary", "providers": [{"provider": reference, "report": report}]}
-        ),
-    }
-
+    observed = _check("src/app.py")
     for declared in ([], ["src/app.py", "src/app.py"], ["src/app.py", 3], None):
-        invalid = policy(declared)
-        assert quality_obligation_detail(invalid, (observed,), source_tree=tree) == {}
-        assert quality_obligation_gaps(invalid, (observed,), source_tree=tree) == (
+        invalid = _policy(declared)
+        assert quality_obligation_detail(invalid, (observed,), source_tree=_TREE) == {}
+        assert quality_obligation_gaps(invalid, (observed,), source_tree=_TREE) == (
             "quality_obligation_unproven:behavior",
         )
 
 
 def test_every_declared_subject_claimed_carries_no_detail() -> None:
     """A passing axis adds nothing to the blocked proof's data."""
-    tree = "a" * 40
-    reference = "ethos.adapters.gates.code_quality:behavior_report"
-    subjects = ["src/app.py", "tools/utility.py"]
-    policy = {
-        "owner": {
-            "quality_floor_version": 2,
-            "code_correctness_map": {"behavior": "primary"},
-            "quality_subjects": {"behavior": subjects},
-        },
-        "gates": [
-            {
-                "id": "primary",
-                "execution_identity": ["provider", reference],
-                "execution_mode": "provider",
-                "tool_adapter": "ethos",
-                "dimensions": ["behavior"],
-            }
-        ],
-    }
-    report = {
-        "verdict": "pass",
-        "quality_evidence": {"axis": "behavior", "source_tree": tree, "selected_paths": subjects},
-    }
-    observed = {
-        "action_id": "primary",
-        "stdout": json.dumps(
-            {"gate": "primary", "providers": [{"provider": reference, "report": report}]}
-        ),
-    }
-
-    assert quality_obligation_detail(policy, (observed,), source_tree=tree) == {}
-    assert quality_obligation_gaps(policy, (observed,), source_tree=tree) == ()
+    policy, checks = _policy(_SUBJECTS), (_check(*_SUBJECTS),)
+    assert quality_obligation_detail(policy, checks, source_tree=_TREE) == {}
+    assert quality_obligation_gaps(policy, checks, source_tree=_TREE) == ()
 
 
 def test_a_second_refused_axis_keeps_the_detail_under_the_inline_limit(tmp_path: Path) -> None:
     """Two refused axes with long subjects must not push the detail into a side payload."""
-    tree = "a" * 40
-    reference = "ethos.adapters.gates.code_quality:behavior_report"
-    axes = ["behavior", "static-analysis"]
+    axes = ("behavior", "static-analysis")
     subjects = [f"publication/records/{'x' * 60}_{index}.py" for index in range(300)]
-    policy = {
-        "owner": {
-            "quality_floor_version": 2,
-            "code_correctness_map": dict.fromkeys(axes, "primary"),
-            "quality_subjects": dict.fromkeys(axes, subjects),
-        },
-        "gates": [
-            {
-                "id": "primary",
-                "execution_identity": ["provider", reference],
-                "execution_mode": "provider",
-                "tool_adapter": "ethos",
-                "dimensions": axes,
-            }
-        ],
-    }
-    report = {
-        "verdict": "pass",
-        "quality_evidence": {"axis": "behavior", "source_tree": tree, "selected_paths": []},
-    }
-    observed = {
-        "action_id": "primary",
-        "stdout": json.dumps(
-            {"gate": "primary", "providers": [{"provider": reference, "report": report}]}
-        ),
-    }
-    detail = quality_obligation_detail(policy, (observed,), source_tree=tree)
+    detail = quality_obligation_detail(_policy(subjects, axes), (_check(),), source_tree=_TREE)
     assert set(detail) == set(axes)
     for axis, entry in detail.items():
         assert entry["unclaimed_count"] == len(subjects)

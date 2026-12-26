@@ -34,6 +34,7 @@ from ethos.adapters.mutation.proof import persist_proof_attestation
 from ethos.adapters.mutation.proof import proof_plan
 from ethos.adapters.mutation.proof_validation import assess_proof_execution
 from ethos.adapters.mutation.proof_validation import expected_head_gaps
+from ethos.adapters.mutation.remediation.guidance import remediation_data
 from ethos.adapters.openspec.selection import selected_change
 from ethos.adapters.repo.gate_policy import resolve_gate_policy
 from ethos.adapters.repo.status.workspace import workspace_status_observation
@@ -44,9 +45,10 @@ from ethos.application.proof.host import readiness_observation
 from ethos.application.proof.report import compact_proof_context
 from ethos.application.proof.report import gap_remedy
 from ethos.application.proof.report import name_unrun_gates
-from ethos.application.proof.report import plan_next_action
+from ethos.application.proof.report import plan_refused_result
 from ethos.application.proof.report import proof_next_action
 from ethos.application.proof.report import proof_scope_binding
+from ethos.application.proof.report import refusal_result
 from ethos.application.proof.report import report_gate_progress
 from ethos.application.proof.report import summarize_checks
 from ethos.application.proof.reuse import SettledProofError
@@ -59,7 +61,6 @@ from ethos.contracts.outcome import outcome_of
 from ethos.contracts.proof.plan import proof_acceptance_purpose
 from ethos.contracts.verdict import execution_succeeded
 from ethos.contracts.verdict import report_verdict
-from ethos.normalization.coercion import string_sequence
 from ethos.repository.paradigm.parameters import active_resolution
 from ethos.result import EthosResult
 
@@ -239,13 +240,7 @@ def _admitted_plan(
     except ValueError as exc:
         return _proof_gap(exc)
     if plan.verdict != "pass":
-        return EthosResult(
-            command="prove",
-            verdict=plan.verdict,
-            state="gapped",
-            required_gaps=plan.required_gaps or ("plan_not_admitted",),
-            next_action=plan_next_action(options.gate, plan.required_gaps),
-        )
+        return plan_refused_result(plan, options.gate)
     start = (
         full_proof_start(repo, resolution, plan, execute=options.execute)
         if options.full
@@ -280,7 +275,7 @@ def _proof_gap(error: ValueError, *, head: str = "") -> EthosResult:
         state="gapped",
         next_action=refresh if outcome.gaps == (STALE,) else gap_remedy(outcome.gaps),
         fallback="ethos plan --changed --json",
-        data=observation,
+        data={**observation, **remediation_data(tuple(str(gap) for gap in outcome.gaps))},
     )
 
 
@@ -378,33 +373,7 @@ def _prove(repo: Path, options: ProofRequest) -> EthosResult:
         else ()
     )
     if resolution.verdict != "pass" or audit_verdict != "pass" or head_gaps:
-        unresolved = resolution.verdict != "pass"
-        audit_failed = audit_verdict != "pass"
-        audit_gaps = tuple(string_sequence(audit.get("required_gaps"))) or (
-            "repository_audit_not_passed",
-        )
-        refused = EthosResult(
-            command="prove",
-            verdict=(
-                resolution.verdict if unresolved else audit_verdict if audit_failed else "block"
-            ),
-            state="gapped",
-            required_gaps=(
-                resolution.required_gaps
-                if unresolved
-                else audit_gaps
-                if audit_failed
-                else head_gaps
-            ),
-            next_action=(
-                resolution.next_action
-                if unresolved
-                else str(audit.get("next_action") or "repair the reported repository policy")
-                if audit_failed
-                else "ethos plan --changed --json"
-            ),
-            user_decision_required=resolution.user_decision_required if unresolved else False,
-        )
+        refused = refusal_result(resolution, audit, audit_verdict, head_gaps=head_gaps)
         return name_unrun_gates(refused, options)
     changed_paths = resolution.scope.paths
     admitted = _admitted_plan(repo, resolution, options)

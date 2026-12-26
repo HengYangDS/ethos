@@ -2,10 +2,10 @@
 
 import shlex
 import subprocess
-from collections.abc import Mapping
 from datetime import UTC
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import cast
 
 from filelock import FileLock
@@ -13,10 +13,10 @@ from filelock import Timeout
 
 from ethos.adapters.actor import process_actor
 from ethos.adapters.process import ProcessExecutionError
+from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.attestation_set import record_attestation_once
 from ethos.adapters.repo.attestation_set import record_attestations
-from ethos.adapters.repo.commit.creation import create_signed_replacement
 from ethos.adapters.repo.commit.history import history_repair_coordinates
 from ethos.adapters.repo.commit.history import prepare_history_repair
 from ethos.adapters.repo.commit.signature import ATTEMPT
@@ -36,15 +36,21 @@ from ethos.contracts.outcome import require
 from ethos.contracts.semantic import Attestation
 from ethos.contracts.semantic import canonical_json_digest
 
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
-def _record(predicate: str, coordinates: dict[str, object], **result: object) -> Attestation:
+
+def repair_record(
+    predicate: str, coordinates: dict[str, object], *, subject: str = "", **result: object
+) -> Attestation:
+    """Issue one attempt or result over its coordinates; a rebuild names its own subject."""
     now = datetime.now(UTC)
     return Attestation.issue(
         {
             "schema_version": 2,
             "predicate": predicate,
             "verifier": str(coordinates["actor"]),
-            "subject": f"signature-repair:{canonical_json_digest(coordinates)}",
+            "subject": subject or f"signature-repair:{canonical_json_digest(coordinates)}",
             "issued_at": now,
             "valid_from": now,
             "valid_until": None,
@@ -67,7 +73,7 @@ def _records(root: Path, old: str, actor: str) -> tuple[Attestation | None, Atte
     _, values = read_attestation_set(root)
     selected = []
     for item in values:
-        if item.predicate not in {ATTEMPT, RESULT}:
+        if item.predicate not in {ATTEMPT, RESULT} or item.subject.startswith(REBUILD_KEY):
             continue
         coordinates = signature_record_coordinates(item)
         if coordinates["old"] != old:
@@ -96,34 +102,24 @@ def _apply(
     coordinates: dict[str, object],
     attempt: Attestation | None,
     result: Attestation | None,
-    replacement: str,
 ) -> dict[str, object]:
-    old, actor = str(coordinates["old"]), str(coordinates["actor"])
+    old, actor, replacement = str(coordinates["old"]), str(coordinates["actor"]), ""
     try:
         if result is None:
-            history = coordinates.get("history")
-            require(
-                attempt is None or bool(replacement) or isinstance(history, Mapping),
-                "signature_repair_signing_outcome_unknown",
-            )
-            recovering = attempt is not None
             if attempt is None:
-                require(not replacement, "signature_repair_replacement_without_attempt")
-                attempt = record_attestation_once(root, _record(ATTEMPT, coordinates))
+                record_attestation_once(root, repair_record(ATTEMPT, coordinates))
                 validate_signature_coordinates(root, coordinates, actor)
-                if not isinstance(history, Mapping):
-                    replacement = create_signed_replacement(root, old)
-            if isinstance(history, Mapping) and not replacement:
-                prepared = prepare_history_repair(
-                    root,
-                    old,
-                    corrections=cast("Mapping[str, object]", history["corrections"]),
-                    recover=recovering,
-                )
-                replacement = str(prepared["replacement"])
+            history = cast("Mapping[str, object]", coordinates["history"])
+            prepared = prepare_history_repair(
+                root,
+                old,
+                corrections=cast("Mapping[str, object]", history["corrections"]),
+                recover=attempt is not None,
+            )
+            replacement = str(prepared["replacement"])
             validate_signature_coordinates(root, coordinates, actor, replacement)
             plan = signature_plan(root, coordinates, replacement)
-            result = _record(
+            result = repair_record(
                 RESULT,
                 coordinates,
                 replacement=replacement,
@@ -178,12 +174,14 @@ def repair_signature(
     expect_head: str,
     apply: bool = False,
     authorized: bool = False,
-    replacement: str = "",
     corrections: Mapping[str, object] | None = None,
     reason: str = "",
     backup: Path | None = None,
 ) -> dict[str, object]:
-    """Observe, execute or recover one authorized accepted-tip signature repair."""
+    """Observe, execute or recover one authorized repair of selected accepted history.
+
+    A recorded attempt continues without its request; a new repair names its corrections.
+    """
     root = root.resolve()
     actor = process_actor()
     action = (
@@ -194,13 +192,6 @@ def repair_signature(
         require(bool(actor), "signature_repair_actor_required")
         require(not apply or authorized, "authorization_required")
         attempt, result = _records(root, expect_head, actor)
-        require(
-            attempt is not None or not replacement, "signature_repair_replacement_without_attempt"
-        )
-        require(
-            result is None or not replacement or result.payload.body["replacement"] == replacement,
-            "signature_repair_replacement_mismatch",
-        )
         saved = result or attempt
         history = None
         if corrections is not None:
@@ -214,16 +205,17 @@ def repair_signature(
         coordinates = (
             signature_record_coordinates(saved)
             if saved
-            else signature_coordinates(root, expect_head, actor, history=history)
+            else signature_coordinates(
+                root,
+                expect_head,
+                actor,
+                history=present(history, "history_repair_corrections_required"),
+            )
         )
         if history is not None:
             require(coordinates.get("history") == history, "history_repair_request_changed")
-        new = str(result.payload.body["replacement"]) if result else replacement
+        new = str(result.payload.body["replacement"]) if result else ""
         validate_signature_coordinates(root, coordinates, actor, new)
-        require(
-            not (attempt and not result and not new and "history" not in coordinates),
-            "signature_repair_signing_outcome_unknown",
-        )
         if not apply:
             return {
                 "verdict": "pass",
@@ -237,19 +229,11 @@ def repair_signature(
         lock.parent.mkdir(parents=True, exist_ok=True)
         with FileLock(str(lock), mode=0o600, blocking=False):
             attempt, result = _records(root, expect_head, actor)
-            require(
-                attempt is not None or not replacement,
-                "signature_repair_replacement_without_attempt",
-            )
-            validate_signature_coordinates(
-                root,
-                coordinates,
-                actor,
-                str(result.payload.body["replacement"]) if result else replacement,
-            )
-            return _apply(root, coordinates, attempt, result, replacement)
+            new = str(result.payload.body["replacement"]) if result else ""
+            validate_signature_coordinates(root, coordinates, actor, new)
+            return _apply(root, coordinates, attempt, result)
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError, Timeout) as error:
-        return _failure(root, expect_head, error, replacement=replacement)
+        return _failure(root, expect_head, error)
 
 
 def _failure(
@@ -263,30 +247,20 @@ def _failure(
 ) -> dict[str, object]:
     gap = str(error) or type(error).__name__
     evidence = error.evidence() if isinstance(error, ProcessExecutionError) else {}
-    if isinstance(error, ProcessExecutionError):
-        replacement = str(error.observation.get("replacement") or replacement)
     waiting = isinstance(error, Timeout)
-    rejected = (
-        isinstance(error, ProcessExecutionError)
-        and error.observation.get("validation_verdict") == "block"
-    )
-    unknown = (
-        not waiting
-        and not rejected
-        and (
-            attempted
-            or gap == "signature_repair_signing_outcome_unknown"
-            or isinstance(error, (OSError, subprocess.SubprocessError))
-        )
+    unknown = not waiting and (
+        attempted or isinstance(error, (OSError, subprocess.SubprocessError))
     )
     action = (
         f"ethos lane repair-signature --root {shlex.quote(str(root))} "
-        f"--expect-head {shlex.quote(old)} "
-        + (f"--replacement {shlex.quote(replacement)} " if replacement else "")
-        + "--apply --authorize --json"
+        f"--expect-head {shlex.quote(old)} --apply --authorize --json"
     )
-    if gap == "signature_repair_signing_outcome_unknown":
-        action = f"git -C {shlex.quote(str(root))} fsck --no-reflogs --unreachable"
+    if gap == "history_repair_corrections_required":
+        action = (
+            f"ethos lane repair-signature --root {shlex.quote(str(root))} --expect-head {old} "
+            f'--corrections <file: {{"{old}": {{"resign": true}}}}> --reason <text> '
+            "--backup <absolute-bundle-path> --json"
+        )
     return {
         "verdict": "unknown" if unknown else "block",
         "state": "waiting" if waiting else "partial_transition" if unknown else "blocked",

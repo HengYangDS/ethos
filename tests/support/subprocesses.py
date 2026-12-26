@@ -69,18 +69,40 @@ def ready_descendant(monkeypatch, before_communication):
     with ExitStack() as resources:
         listener = resources.enter_context(socket.create_server(("localhost", 0)))
         # The tool deadline stops a deadlocked child; a loaded host may take longer than ten
-        # seconds to start the nested worker that connects, and `accept` returns when it does.
-        listener.settimeout(seconds("tool"))
+        # seconds to start the nested worker that connects, and a host whose ephemeral ports are
+        # all in TIME_WAIT refuses a loopback connect with EADDRNOTAVAIL for a moment, so the
+        # child retries the connect and `accept` polls until the deadline.
+        deadline = seconds("tool")
+        # The child gives up five seconds before the parent's deadline, so a connect that
+        # succeeds at the end of its window is still accepted.
+        listener.settimeout(0.5)
         child = (
-            f"import socket; s=socket.create_connection({listener.getsockname()!r},"
-            f"timeout={seconds('tool')!r}); s.settimeout(None); s.sendall(b'R'); s.recv(1)"
+            "\nimport socket, time\n"
+            f"deadline = time.monotonic() + {max(0.0, deadline - 5)!r}\n"
+            "while True:\n"
+            "    try:\n"
+            f"        s = socket.create_connection({listener.getsockname()!r},"
+            " timeout=max(0.0, deadline - time.monotonic()))\n"
+            "        break\n"
+            "    except OSError:\n"
+            "        if time.monotonic() >= deadline:\n"
+            "            raise\n"
+            "        time.sleep(0.2)\n"
+            "s.settimeout(None); s.sendall(b'R'); s.recv(1)"
         )
 
         def after_ready(process, *args, **kwargs):
             nonlocal connection
             if connection is None:
-                connection = resources.enter_context(listener.accept()[0])
-                connection.settimeout(seconds("tool"))
+                until = time.monotonic() + deadline
+                while True:
+                    try:
+                        connection = resources.enter_context(listener.accept()[0])
+                        break
+                    except TimeoutError:
+                        if time.monotonic() >= until:
+                            raise
+                connection.settimeout(deadline)
                 assert connection.recv(1) == b"R"
                 before_communication(process, kwargs)
             return communicate(process, *args, **kwargs)

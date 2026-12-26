@@ -11,7 +11,7 @@ from ethos.adapters.repo.status.bindings import leases_by_branch
 if TYPE_CHECKING:
     from pathlib import Path
 
-HOLDER = "agent:test:case:lane-start"
+HOLDER = "agent:claude:session:local_test"
 COMMAND = "/runtime/python -B -I -m ethos.cli"
 NOW = datetime.now(UTC)
 BRANCH = f"work/{NOW:%Y%m%d}-feature"

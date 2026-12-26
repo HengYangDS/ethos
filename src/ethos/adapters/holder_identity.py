@@ -35,19 +35,27 @@ from ethos.contracts.coordination import SESSION_INSTANCE_KIND
 from ethos.contracts.coordination import HolderBinding
 from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import ref_names_session
+from ethos.contracts.coordination import ref_runtime
 from ethos.contracts.coordination import session_ref
 from ethos.contracts.outcome import refused_gaps
 from ethos.repository.paradigm.parameters import seconds
 
-# The agent runtimes this module recognises, by the accounting name the process table reports and
-# the variable that runtime sets in its own environment. A copy of a runtime binary with a forged
-# marker is a deliberate same-user act outside this boundary, as an owner of the host could
-# equally act inside the real session's process.
-SESSION_MARKERS = {"claude": "CLAUDE_CODE_HOST_SESSION_ID"}
+# The agent runtimes this module recognises: the accounting name the process table reports, and
+# the variable that runtime sets in its own environment, empty when it declares none. Adding a
+# runtime is one row here; no rule below names a runtime. A copy of a runtime binary with a
+# forged marker is a deliberate same-user act outside this boundary, as an owner of the host
+# could equally act inside the real session's process.
+RUNTIME_MARKERS: Mapping[str, str] = {
+    "claude": "CLAUDE_CODE_HOST_SESSION_ID",
+    "codex": "",
+}
 # The nearest agent runtime ends the walk, whether or not it declares or carries a marker: a
 # process below it acts for that runtime's session, so a runtime further up is never consulted.
-# Codex declares none, so a process below it is admitted on its declared label (design D6).
-AGENT_RUNTIMES = frozenset({*SESSION_MARKERS, "codex"})
+# A runtime that declares none is observed by its name alone, so a process below it is admitted
+# on its declared label (design D6).
+AGENT_RUNTIMES = frozenset(RUNTIME_MARKERS)
+# Only the runtimes that declare a marker: their ancestor's environment is read for it.
+SESSION_MARKERS = {name: variable for name, variable in RUNTIME_MARKERS.items() if variable}
 _LINEAGE_STEPS = 64
 # The table carries no environment; only the nearest runtime ancestor's own entry is read with one.
 _PS_TABLE = ("ps", "-axo", "pid=,ppid=,lstart=,ucomm=")
@@ -107,11 +115,15 @@ _IDENTITY_GAPS = frozenset(
         "lease_binding_unreadable",
         "lease_binding_mismatch",
         "lease_holder_ref_contradicts_derived_identity",
+        "lease_holder_ref_names_another_runtime",
         "lease_identity_unavailable",
     }
 )
 # The identity gaps whose subject is the lane they refuse; a contradicting ref names a holder ref.
-_LANE_IDENTITY_GAPS = _IDENTITY_GAPS - {"lease_holder_ref_contradicts_derived_identity"}
+_REF_IDENTITY_GAPS = frozenset(
+    {"lease_holder_ref_contradicts_derived_identity", "lease_holder_ref_names_another_runtime"}
+)
+_LANE_IDENTITY_GAPS = _IDENTITY_GAPS - _REF_IDENTITY_GAPS
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,12 +196,17 @@ def _nearest_runtime(
 
 
 def _runtime_identity(entry: ProcessEntry) -> HolderIdentity:
-    """Return the session the nearest runtime's own marker names, if it declares and carries one."""
+    """Return the session the nearest runtime's own marker names, if it declares and carries one.
+
+    The runtime's name is kept whether or not it declares a marker: a Codex process names no
+    session, and the name is still the one runtime its holder ref may name.
+    """
     if entry.markers is None:
         return HolderIdentity(unavailable=True)
-    value = entry.markers.get(SESSION_MARKERS.get(entry.name, ""), "")
+    variable = RUNTIME_MARKERS.get(entry.name, "")
+    value = entry.markers.get(variable, "") if variable else ""
     if not value:
-        return HolderIdentity()
+        return HolderIdentity(runtime=entry.name)
     return HolderIdentity(
         runtime=entry.name,
         session_id=value,
@@ -252,14 +269,31 @@ def names_own_session(holder_ref: str, identity: HolderIdentity) -> bool:
     return ref_names_session(holder_ref, runtime=identity.runtime, session_id=identity.session_id)
 
 
+def _another_runtime_gap(holder_ref: str, observed: HolderIdentity) -> str:
+    """Return the gap when a ref names a runtime other than the one the caller was observed under.
+
+    A caller observed under one runtime acts only under refs that name that runtime, whatever the
+    ref names and whether or not the observed runtime declares a session marker. A caller with no
+    runtime above it, such as a detached proof, observes none and keeps the declared comparison.
+    """
+    named = ref_runtime(holder_ref)
+    if not observed.runtime or not named or named == observed.runtime:
+        return ""
+    return f"lease_holder_ref_names_another_runtime:{holder_ref}"
+
+
 def declared_identity_gap(holder_ref: str) -> str:
-    """Return the gap when a declared ref names another session than the caller's own lineage.
+    """Return the gap when a declared ref names another runtime or session than the caller's own.
 
     A runtime that names sessions must be named by the session its ancestor carries: the ref's
     session segment has to equal the observed id exactly. Any other ref shape is left to the
     caller's own validation, and a platform without a derived identity has nothing to contradict.
+    A ref that names any runtime other than the one observed is refused whether or not a
+    session was derived.
     """
     identity = holder_identity()
+    if gap := _another_runtime_gap(holder_ref, identity):
+        return gap
     ref = session_ref(holder_ref, runtime=identity.runtime) if identity.derived else None
     if ref is None or ref.opaque_id == identity.session_id:
         return ""
@@ -291,21 +325,24 @@ def holder_gaps(
     where the caller's lineage carries a derived identity, the Lease must record a binding and
     that binding must name the caller's own session. A Lease without one is refused outright;
     recovery is the holder's `lane lease rebind --authorize --apply` or an authorized takeover.
-    A caller whose lineage carries no identity keeps only the declared comparison, and every
-    decision says so through its identity basis: a platform without an ancestry source, a
-    runtime without a declared marker, and the holder's own detached runs (a proof or a landing
-    that outlives the session's process tree) are all such callers. A bound Lease is never
-    decided on the label because its reader failed: when the identity could not be read, a Lease
-    that records a binding, readable or not, is refused until it can. A binding row this release
-    cannot read names no session either, and its own gap says the row exists unread: the repair is
-    the same rebind, and a surface that reports the store neither hides that a row exists nor
-    calls the lane unbound.
+    A caller with no agent runtime above it keeps only the declared comparison, and every
+    decision says so through its identity basis: a platform without an ancestry source and the
+    holder's own detached runs (a proof or a landing that outlives the session's process tree)
+    are such callers. A bound Lease is never decided on the label because its reader failed:
+    when the identity could not be read, a Lease that records a binding, readable or not, is
+    refused until it can. A binding row this release cannot read names no session either, and
+    its own gap says the row exists unread: the repair is the same rebind, and a surface that
+    reports the store neither hides that a row exists nor calls the lane unbound.
     """
     observed = holder_identity() if identity is None else identity
     branch = branch or str(lease.get("lane_ref") or "")
     declared = process_actor() if actor is None else actor
     matched = bool(declared) and declared == lease.get("holder_ref")
     gaps = [] if matched else [f"lease_holder_mismatch:{branch}"]
+    # Only a caller claiming the Lease's own ref is refused for that ref's runtime: a foreign
+    # holder is refused by the mismatch and its handoff, which it can act on.
+    if matched and (gap := _another_runtime_gap(str(lease.get("holder_ref") or ""), observed)):
+        gaps.append(gap)
     binding = lease.get("holder_binding")
     if not observed.derived:
         if observed.unavailable and (
@@ -421,6 +458,8 @@ def identity_step(
     codes = {gap.partition(":")[0] for gap in gaps}
     if "lease_holder_ref_contradicts_derived_identity" in codes:
         return _contradiction_step(holder_identity() if identity is None else identity)
+    if "lease_holder_ref_names_another_runtime" in codes:
+        return _another_runtime_step(holder_identity() if identity is None else identity)
     if "lease_holder_mismatch" in codes:
         holder = str(lease.get("holder_ref") or "").strip()
         if not holder:
@@ -472,6 +511,20 @@ def _handoff_or_nothing(
 ) -> str:
     """Render the handoff that moves another holder's Lease to this caller, or nothing."""
     return handoff_step(root, branch, lease, actor) if root is not None else ""
+
+
+def _another_runtime_step(observed: HolderIdentity) -> str:
+    """Return the step for a ref that names another runtime than the one observed."""
+    own = _own_ref(observed) if observed.derived else ""
+    if own:
+        return (
+            f"the declared ref names another runtime: this caller runs under {observed.runtime}; "
+            f"its own ref is {own}"
+        )
+    return (
+        f"the declared ref names another runtime: this command runs under {observed.runtime}; "
+        "declare the ref of the session it runs in"
+    )
 
 
 def _contradiction_step(observed: HolderIdentity) -> str:
@@ -581,7 +634,7 @@ def _with_ancestor_markers(
 ) -> Mapping[int, ProcessEntry]:
     """Add the nearest runtime ancestor's own markers; none when its environment cannot be read."""
     _read, runtime = _nearest_runtime(entries, start)
-    if runtime is None or runtime.name not in SESSION_MARKERS:
+    if runtime is None or not RUNTIME_MARKERS.get(runtime.name):
         return entries
     return {**entries, runtime.pid: replace(runtime, markers=read(runtime))}
 

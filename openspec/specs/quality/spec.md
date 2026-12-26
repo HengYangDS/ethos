@@ -4526,11 +4526,7 @@ leaking handles.
 
 ### Requirement: A refused quality axis names the subjects its evidence did not claim
 
-A proof that refuses a code-correctness axis SHALL carry, in `data.quality_obligation_detail`, for
-that axis, the counts of the subjects the policy declared, the subjects the evidence claimed, the
-subjects it left unclaimed and any it claimed beyond the declaration, plus example subjects from
-each difference set. The gap name `quality_obligation_unproven:<axis>` SHALL keep its present form,
-so every existing reader of it keeps its result.
+A proof that refuses a code-correctness axis SHALL carry, in `data.quality_obligation_detail`, for that axis, the counts of the subjects the policy declared, the subjects the evidence claimed, the subjects it left unclaimed and any it claimed beyond the declaration, plus example subjects from each difference set. An axis whose code correctness map names no gate SHALL be refused as `quality_gate_undeclared:<axis>`; every other axis refusal keeps `quality_obligation_unproven:<axis>`.
 
 #### Scenario: A declared source is measured by no evidence
 
@@ -4553,6 +4549,12 @@ so every existing reader of it keeps its result.
 
 - **WHEN** the verifier's evidence claims exactly the declared subjects of each axis
 - **THEN** the proof carries no quality detail and refuses for no quality axis
+
+#### Scenario: An axis the profile maps to no gate
+
+- **WHEN** the repository's code correctness map names no gate for an axis
+- **THEN** the proof refuses with `quality_gate_undeclared:<axis>`
+- **AND** its registered repair names the `[proof]` declaration in `.ethos/profile.toml`
 
 ### Requirement: A branch-push pipeline holds the three jobs GitLab owes it
 

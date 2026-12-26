@@ -7,6 +7,7 @@ from contextlib import redirect_stderr
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 from ethos.adapters.mutation.publication.request import observe_remote_publication_effect
 from ethos.adapters.repo.commit.creation import configured_signer_fingerprint
@@ -36,18 +37,26 @@ PROPOSAL_REF = f"refs/heads/proposal/{PROPOSAL}"
 TAG_REF = "refs/tags/v1.2.3"
 
 
-def pre_push(repo: Path, tag: str, remote_oid: str) -> tuple[int, list[str]]:
-    """Run native pre-push for one gitlab tag update and return its gaps."""
+def pre_push_report(
+    repo: Path, tag: str, remote_oid: str, *, ref: str = TAG_REF
+) -> tuple[int, dict[str, Any]]:
+    """Run native pre-push for one gitlab ref update and return its exit code and report."""
     stream = StringIO()
     with redirect_stderr(stream):
         code = execute_hook(
             repo,
             "pre-push",
             ("gitlab",),
-            stdin=StringIO(f"{TAG_REF} {tag} {TAG_REF} {remote_oid}\n"),
+            stdin=StringIO(f"{ref} {tag} {ref} {remote_oid}\n"),
         )
     output = stream.getvalue()
-    return code, json.loads(output)["required_gaps"] if output else []
+    return code, json.loads(output) if output else {}
+
+
+def pre_push(repo: Path, tag: str, remote_oid: str) -> tuple[int, list[str]]:
+    """Run native pre-push for one gitlab tag update and return its gaps."""
+    code, report = pre_push_report(repo, tag, remote_oid)
+    return code, report["required_gaps"] if report else []
 
 
 def later_policy(*_args: object, **_kwargs: object) -> tuple[tuple[str, object], ...]:
@@ -171,6 +180,7 @@ def accepted_release_fixture(
     native_version: str = "VERSION",
     retired_source: bool = False,
     release_mirror: str = "independent",
+    peer_text: str = "",
 ):
     repo = init_git_repo(tmp_path / "repo", object_format=object_format)
     adopt_and_commit(repo, release_mirror=release_mirror)
@@ -193,6 +203,9 @@ def accepted_release_fixture(
     )
     (repo / "LICENSE").write_text(MIT_GRANT, encoding="utf-8")
     (repo / "README.md").write_text(LINKED_README, encoding="utf-8")
+    if peer_text:
+        (repo / "notes").mkdir(exist_ok=True)
+        (repo / "notes/peer.txt").write_text(peer_text, encoding="utf-8")
     if retired_source:
         write_active_commitment(repo)
     head = commit_fixture(repo, "fix: accept native release source")

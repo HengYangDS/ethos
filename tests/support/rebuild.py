@@ -3,6 +3,7 @@
 The peer's host and namespace are reserved names, so no fixture holds a private-class literal.
 """
 
+from itertools import count
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.peer_identity import entry_digest
@@ -38,6 +39,13 @@ def digest(image: bytes) -> str:
     return entry_digest(KEY, image)
 
 
+def identify_peers(repo: Path) -> None:
+    """Keep the identity of two local bare peers in the local configuration."""
+    git(repo, "config", "remote.gitlab.forgePrivate", "true")
+    git(repo, "config", "remote.gitlab.forgeRepository", f"https://{H1}/{F1}")
+    git(repo, "config", "remote.github.forgeRepository", "https://github.com/acme/tools")
+
+
 def peer_history(
     tmp_path: Path, *, signed: bool = True, extra: str = "", bare: bool = False
 ) -> tuple[Path, str]:
@@ -57,13 +65,24 @@ def peer_history(
         if bare:
             git(tmp_path, "init", "--bare", "-q", str(peer))
         git(repo, "remote", "add", name, str(peer) if bare else url)
-    git(repo, "config", "remote.gitlab.forgePrivate", "true")
     if bare:
-        git(repo, "config", "remote.gitlab.forgeRepository", f"https://{H1}/{F1}")
-        git(repo, "config", "remote.github.forgeRepository", "https://github.com/acme/tools")
+        identify_peers(repo)
+    git(repo, "config", "remote.gitlab.forgePrivate", "true")
     (repo / "docs").mkdir(exist_ok=True)
     (repo / "docs/peer.md").write_text(PEER + extra, encoding="utf-8")
     return repo, commit_fixture(repo, "docs: name a peer", signed=signed)
+
+
+def decimal_commit(repo: Path, *, digits: int = 7, signed: bool = False) -> str:
+    """Add commits beside HEAD until a short ID holds decimal digits alone, and move to that one."""
+    sign = ("-S",) if signed else ()
+    made = ""
+    for at in count():
+        made = git(repo, "commit-tree", *sign, "HEAD^{tree}", "-p", "HEAD", "-m", f"docs: {at}")
+        if made[:digits].isdigit():
+            break
+    git(repo, "reset", "-q", "--hard", made)
+    return made
 
 
 def entry(
@@ -90,12 +109,14 @@ def record(origin: str, **edits: str) -> str:
         "retain": "",
         "refs": "",
         "ids": "",
+        "trailers": "",
+        "expires": "2999-12-31T00:00:00Z",
     } | edits
     return f"""version = 1
 id = "fixture-rebuild"
 owner = "97f828"
 reason = "{fields["reason"]}"
-expires = 2026-12-31T00:00:00Z
+expires = {fields["expires"]}
 base = {fields["base"]}
 key = {{ generation = "{fields["generation"]}" }}
 
@@ -110,6 +131,7 @@ hosts = [{fields["hosts"]}]
 paths = [{fields["paths"]}]
 ids = [{fields["ids"]}]
 retain = [{fields["retain"]}]
+trailers = [{fields["trailers"]}]
 """
 
 

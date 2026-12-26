@@ -113,6 +113,7 @@ IMPLEMENTATIONS = {
     "lane lease reacquire": f"{_LEASE}:reacquire_lane_lease",
     "lane lease takeover": f"{_LEASE}:take_over_lease",
     "lane lease rebind": f"{_LEASE}:rebind_lane_lease",
+    "lane lease revoke": f"{_LEASE}:revoke_lane_lease",
     "lane handoff transfer": f"{_LEASE}:transfer_lease",
     "lane handoff export": f"{_LEASE}:export_handoff",
     "lane handoff import": f"{_LEASE}:import_handoff",
@@ -139,7 +140,11 @@ class Refused:
 
 
 def usage_refusal(
-    command: str, gaps: tuple[str, ...], data: Mapping[str, object], *, message: str = ""
+    command: str,
+    gaps: tuple[str, ...],
+    data: Mapping[str, object],
+    *,
+    message: str = "",
 ) -> EthosResult:
     """Return the result of a request that names no operation or misuses its command."""
     help_argv = "ethos --help" if command == "ethos" else f"ethos {command} --help"
@@ -149,7 +154,13 @@ def usage_refusal(
         state="usage_refused",
         required_gaps=gaps,
         diagnostics=(
-            ({"severity": "error", "code": gaps[0].partition(":")[0], "message": message},)
+            (
+                {
+                    "severity": "error",
+                    "code": gaps[0].partition(":")[0],
+                    "message": message,
+                },
+            )
             if message
             else ()
         ),

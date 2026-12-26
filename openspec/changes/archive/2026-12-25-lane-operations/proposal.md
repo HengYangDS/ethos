@@ -65,7 +65,8 @@ None.
 
 ### Modified Capabilities
 
-None while this Change is a draft, so `skip_specs: true` applies. Its delta arrives with its tasks.
+`repository-governance`: absorbed-ref retirement admits an expired Lease row, and one exact
+expired Lease row whose lane ref is absent has a revoke command.
 
 ## Impact
 

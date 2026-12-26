@@ -80,6 +80,7 @@ ETHOS command plane.
         - [`reacquire`](#ethos-lane-lease-reacquire)
         - [`takeover`](#ethos-lane-lease-takeover)
         - [`rebind`](#ethos-lane-lease-rebind)
+        - [`revoke`](#ethos-lane-lease-revoke)
     - [`handoff`](#ethos-lane-handoff)
         - [`transfer`](#ethos-lane-handoff-transfer)
         - [`export`](#ethos-lane-handoff-export)
@@ -1066,7 +1067,7 @@ Bounded Work Lane retirement lifecycle.
 **Commands**:
 
 * [`abandon`](#ethos-lane-retire-abandon): Derive or apply exact abandonment of divergent history or reviewed content.
-* [`absorbed-ref`](#ethos-lane-retire-absorbed-ref): Retire one exact unlinked, unleased local topic ref absorbed by accepted truth.
+* [`absorbed-ref`](#ethos-lane-retire-absorbed-ref): Retire one exact unlinked local topic ref absorbed by accepted truth, clearing its expired Lease row.
 * [`landed`](#ethos-lane-retire-landed): Retire an explicitly selected clean topic worktree absorbed by accepted truth.
 * [`recover`](#ethos-lane-retire-recover): Resume one exact partial retirement from its immutable receipt.
 * [`superseded`](#ethos-lane-retire-superseded): Retire absorbed work, or derive exact receipt-bound retained-topic retirement.
@@ -1130,7 +1131,7 @@ Each operation runs when exactly its flags are given:
 ethos lane retire absorbed-ref --branch STR --expect-head STR --accepted-head STR [OPTIONS]
 ```
 
-Retire one exact unlinked, unleased local topic ref absorbed by accepted truth.
+Retire one exact unlinked local topic ref absorbed by accepted truth, clearing its expired Lease row.
 
 Each operation runs when exactly its flags are given:
 
@@ -1208,6 +1209,7 @@ Generation-bound local Lane Lease lifecycle.
 * [`rebind`](#ethos-lane-lease-rebind): Record the caller's identity on one unbound Lease generation of its own lane.
 * [`renew`](#ethos-lane-lease-renew): Renew one exact unexpired local Lease generation; a preview reads the current one.
 * [`resume`](#ethos-lane-lease-resume): Resume an expired Lease for the same holder and generation; a preview reads it.
+* [`revoke`](#ethos-lane-lease-revoke): Delete one exact expired Lease row whose Work Lane ref is absent.
 * [`takeover`](#ethos-lane-lease-takeover): Apply one accepted exact-CAS Lease takeover.
 
 ##### ethos lane lease renew
@@ -1335,6 +1337,30 @@ Each operation runs when exactly its flags are given:
 * `--branch STR`: The Work Lane's branch.
 * `--holder-ref STR`: The holder of that generation, such as `agent:<id>`.
 * `--authorize`: Authorize the selected operation. *[default: False]*
+* `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
+* `--root PATH`:
+* `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
+* `--json`: *[default: False]*
+
+##### ethos lane lease revoke
+
+```console
+ethos lane lease revoke --branch STR --holder-ref STR --generation INT --expires-at STR [OPTIONS]
+```
+
+Delete one exact expired Lease row whose Work Lane ref is absent.
+
+Each operation runs when exactly its flags are given:
+
+- `lane.lease.revoke.preview`: Report whether the expired Lease row has no lane ref, and its revoking request.
+- `lane.lease.revoke.apply` (`--apply`): Delete the exact expired Lease row by compare of its four coordinates.
+
+**Parameters**:
+
+* `--branch STR`: The Work Lane's branch. **[required]**
+* `--holder-ref STR`: The holder of that generation, such as `agent:<id>`. **[required]**
+* `--generation INT`: The Lease generation that the holder saw. **[required]**
+* `--expires-at STR`: The expiry of that generation. **[required]**
 * `--apply`: Apply the selected operation instead of previewing it. *[default: False]*
 * `--root PATH`:
 * `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.

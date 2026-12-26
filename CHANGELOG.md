@@ -12,6 +12,13 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Added
+
+- `ethos lane lease revoke` deletes one exact expired Lease row whose Work Lane ref is absent,
+  from the accepted root, by compare of its four coordinates. `ethos lane retire absorbed-ref`
+  now also retires a ref whose Lease row is expired and revokes that exact row after the ref
+  deletion.
+
 ### Fixed
 
 - A proof refused at the plan names the repair of its gaps: its next action takes the remediation

@@ -14,6 +14,7 @@ from ethos.adapters.mutation.lane_lifecycle.handoff.transfer import revoke_cross
 from ethos.adapters.mutation.lane_lifecycle.lease.acquisition import reacquire_lease
 from ethos.adapters.mutation.lane_lifecycle.lease.operation import execute_lease_operation
 from ethos.adapters.mutation.lane_lifecycle.lease.rebind import execute_lease_rebind
+from ethos.adapters.mutation.lane_lifecycle.lease.revoke import execute_lease_revoke
 from ethos.adapters.mutation.lane_lifecycle.lease.takeover import execute_lease_takeover
 from ethos.adapters.repo.git import current_branch
 from ethos.adapters.repo.git import repository_root
@@ -23,6 +24,7 @@ from ethos.application.lane.result import lane_result
 from ethos.contracts.coordination import CrossHostHandoffExportRequest
 from ethos.contracts.coordination import CrossHostHandoffImportRequest
 from ethos.contracts.coordination import CrossHostHandoffSourceRevocationRequest
+from ethos.contracts.coordination import HolderRef
 from ethos.contracts.coordination import LeaseOperationRequest
 from ethos.contracts.coordination import LeaseTakeoverRequest
 from ethos.contracts.operations.handoff import ExportRequest
@@ -33,6 +35,7 @@ from ethos.contracts.operations.lease import ReacquireRequest
 from ethos.contracts.operations.lease import RebindRequest
 from ethos.contracts.operations.lease import RenewRequest
 from ethos.contracts.operations.lease import ResumeRequest
+from ethos.contracts.operations.lease import RevokeRequest
 from ethos.contracts.operations.lease import TakeoverRequest
 from ethos.contracts.outcome import os_error_gap
 from ethos.contracts.semantic import Attestation
@@ -54,7 +57,10 @@ def lease_result(
     """
     held = report.get("lease")
     lease = held if isinstance(held, dict) else {}
-    summary = {"branch": report["branch"], "generation": integer(lease.get("generation"))}
+    summary = {
+        "branch": report["branch"],
+        "generation": integer(lease.get("generation")),
+    }
     summary |= {name: str(lease.get(name) or "") for name in ("holder_ref", "expires_at")}
     passed = "ethos lane status --json" if report["verdict"] == "pass" else ""
     return lane_result(
@@ -77,7 +83,10 @@ def current_lease_coordinates(root: Path) -> dict[str, object]:
     repo = repository_root(root)
     branch = current_branch(repo)
     lease = lease_generation(leases_by_branch(repo).get(branch, {}))
-    return {"branch": branch, **{name: lease[name] for name in _COORDINATES if name != "branch"}}
+    return {
+        "branch": branch,
+        **{name: lease[name] for name in _COORDINATES if name != "branch"},
+    }
 
 
 def _coordinates(
@@ -103,7 +112,12 @@ def _current_lease(
     branch, unset = given["branch"] or "", None in given.values()
     if unset or not isinstance(given["generation"], int) or given["generation"] < 1:
         gap = "lease_coordinates_required" if unset else f"work_lane_lease_missing:{branch}"
-        refusal = {"verdict": "block", "state": "blocked", "branch": branch, "lease": {}}
+        refusal = {
+            "verdict": "block",
+            "state": "blocked",
+            "branch": branch,
+            "lease": {},
+        }
         return lease_result(command, refusal | {"required_gaps": [gap]})
     fields = request.model_dump(exclude={*_COORDINATES, "authorize"})
     operation = LeaseOperationRequest(operation=command.rpartition(" ")[2], **fields, **given)
@@ -123,11 +137,27 @@ def _current_lease(
         # Recording the caller's binding is the holder's decision, so a passing preview asks for
         # it before the exact authorized apply it names is run.
         report = report | {"user_decision_required": True}
+    return lease_result(
+        command, report, next_action=shlex.join(_apply_argv(command, root, given, authorization))
+    )
+
+
+def _apply_argv(
+    command: str, root: Path, given: dict[str, object], authorization: list[str]
+) -> list[str]:
+    """The exact request that applies the four coordinates the preview admitted."""
     flags = [
         part for name in _COORDINATES for part in (f"--{name.replace('_', '-')}", str(given[name]))
     ]
-    argv = ["ethos", *command.split(), *flags, *authorization, "--root", root.as_posix(), "--apply"]
-    return lease_result(command, report, next_action=shlex.join(argv))
+    return [
+        "ethos",
+        *command.split(),
+        *flags,
+        *authorization,
+        "--root",
+        root.as_posix(),
+        "--apply",
+    ]
 
 
 def renew_lease(root: Path, request: RenewRequest) -> EthosResult:
@@ -159,6 +189,53 @@ def reacquire_lane_lease(root: Path, request: ReacquireRequest) -> EthosResult:
 def rebind_lane_lease(root: Path, request: RebindRequest) -> EthosResult:
     """Record the caller's binding on one unbound generation; an already-bound one is a no-op."""
     return _current_lease("lane lease rebind", root, request)
+
+
+def _revoke_coordinate_gaps(given: dict[str, object]) -> list[str]:
+    """Refuse coordinates that name no Lease generation before the strict model rejects them.
+
+    An empty branch or expiry, or a generation below one, is no coordinate at all; a holder ref
+    that is not four segments is not a holder. Each is named by its registered code, so the
+    command reports a refusal instead of a contract failure, and one refusal names every one
+    of them that applies.
+    """
+    gaps = []
+    try:
+        HolderRef.parse(str(given["holder_ref"]))
+    except ValueError:
+        gaps.append("holder_ref_invalid")
+    if (
+        not str(given["branch"] or "")
+        or not str(given["expires_at"] or "")
+        or not isinstance(given["generation"], int)
+        or given["generation"] < 1
+    ):
+        gaps.append("lease_coordinates_required")
+    return gaps
+
+
+def revoke_lane_lease(root: Path, request: RevokeRequest) -> EthosResult:
+    """Delete one exact expired Lease row whose Work Lane ref is absent."""
+    given = request.model_dump(include=set(_COORDINATES))
+    gaps = _revoke_coordinate_gaps(given)
+    if gaps:
+        refusal = {
+            "verdict": "block",
+            "state": "blocked",
+            "branch": request.branch or "",
+            "lease": {},
+            "required_gaps": gaps,
+        }
+        return lease_result("lane lease revoke", refusal)
+    operation = LeaseOperationRequest(operation="revoke", **given, apply=request.apply)
+    report = execute_lease_revoke(root=root, request=operation)
+    if request.apply or report["verdict"] != "pass":
+        return lease_result("lane lease revoke", report)
+    return lease_result(
+        "lane lease revoke",
+        report,
+        next_action=shlex.join(_apply_argv("lane lease revoke", root, given, [])),
+    )
 
 
 def parse_cause(error: ValueError) -> str:

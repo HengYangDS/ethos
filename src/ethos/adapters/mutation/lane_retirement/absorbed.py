@@ -1,6 +1,6 @@
 """Bounded retirement of one absorbed, unbound Work Lane ref."""
 
-import shlex
+from functools import partial
 from typing import TYPE_CHECKING
 from typing import cast
 
@@ -9,6 +9,11 @@ from ethos.adapters.admission.ref_intent import committed_ref_intent
 from ethos.adapters.admission.ref_move_policy import prepared_deletion_gaps
 from ethos.adapters.mutation.decision import admission_decision
 from ethos.adapters.mutation.decision import mutation_envelope
+from ethos.adapters.mutation.lane_retirement.absorbed_continuation import continuation
+from ethos.adapters.mutation.lane_retirement.absorbed_continuation import require_recovery_plan
+from ethos.adapters.mutation.lane_retirement.absorbed_lease import absorbed_lease
+from ethos.adapters.mutation.lane_retirement.absorbed_lease import lease_drift_gap
+from ethos.adapters.mutation.lane_retirement.absorbed_lease import revoke_expired_lease
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.commit.conservation import accepted_contribution
 from ethos.adapters.repo.git import current_tracked_head
@@ -28,8 +33,10 @@ from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
 from ethos.contracts.verdict import reduce_verdicts
 from ethos.contracts.verdict import report_verdict
+from ethos.contracts.verdict import unconfirmed_gap
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from ethos.contracts.plan import TransitionPlan
@@ -55,7 +62,7 @@ def retire_absorbed_ref(
     accepted_head = accepted_head.strip()
     current_ref = ref_head(repo, branch, expected="0" * 40) if branch else ""
     current_accepted = ref_head(repo, policy.accepted_branch, expected="0" * 40)
-    lease_state = observe_lease(state_database(repo), branch).state if branch else "missing"
+    lease, lease_state, lease_gap = absorbed_lease(repo, branch)
     worktrees = cast("list[dict[str, object]]", status["worktrees"])
     linked = any(str(item.get("branch") or "") == branch for item in worktrees)
     desired = "0" * len(expect_head)
@@ -83,7 +90,10 @@ def retire_absorbed_ref(
     gaps = [
         gap
         for failed, gap in (
-            (status.get("role") != ROLE_ACCEPTED_ROOT, "absorbed_ref_requires_accepted_root"),
+            (
+                status.get("role") != ROLE_ACCEPTED_ROOT,
+                "absorbed_ref_requires_accepted_root",
+            ),
             (not policy.is_topic_branch(branch), "absorbed_ref_role_invalid"),
             (not branch, "branch_required"),
             (not expect_head, "expect_head_required"),
@@ -93,9 +103,12 @@ def retire_absorbed_ref(
                 expect_head and current_ref not in {expect_head, desired},
                 "absorbed_ref_head_mismatch",
             ),
-            (accepted_head and current_accepted != accepted_head, "accepted_head_mismatch"),
+            (
+                accepted_head and current_accepted != accepted_head,
+                "accepted_head_mismatch",
+            ),
             (linked, "absorbed_ref_worktree_linked"),
-            (lease_state != "missing", f"absorbed_ref_lease_{lease_state}"),
+            (bool(lease_gap), lease_gap),
             (apply and not authorize, "authorization_required"),
             (apply and not confirm_irreversible, "irreversible_confirmation_required"),
         )
@@ -153,7 +166,7 @@ def retire_absorbed_ref(
         "mutation": mutation,
         "required_gaps": required_gaps,
     }
-    report |= _continuation(
+    report |= continuation(
         repo,
         branch=branch,
         expect_head=expect_head,
@@ -164,47 +177,16 @@ def retire_absorbed_ref(
         required_gaps=required_gaps,
     )
 
-    def block_transition(
-        current: dict[str, object],
-        gaps: list[str],
-        *,
-        error: OSError | ValueError | None = None,
-    ) -> dict[str, object]:
-        verdict = "unknown" if gaps == ["absorbed_ref_conservation_unknown"] else "block"
-        return (
-            current
-            | {
-                "verdict": verdict,
-                "state": "blocked",
-                "required_gaps": gaps,
-                "mutation": _mutation(
-                    repo=repo,
-                    branch=branch,
-                    expect_head=expect_head,
-                    accepted_head=accepted_head,
-                    authorize=authorize,
-                    confirm_irreversible=confirm_irreversible,
-                    apply=apply,
-                    verdict=verdict,
-                    required_gaps=gaps,
-                ),
-                **(
-                    {"failure": error.evidence()}
-                    if isinstance(error, ProcessExecutionError)
-                    else {}
-                ),
-            }
-            | _continuation(
-                repo,
-                branch=branch,
-                expect_head=expect_head,
-                accepted_head=accepted_head,
-                authorize=authorize,
-                confirm_irreversible=confirm_irreversible,
-                apply=apply,
-                required_gaps=gaps,
-            )
-        )
+    block_transition = partial(
+        _block_transition,
+        repo=repo,
+        branch=branch,
+        expect_head=expect_head,
+        accepted_head=accepted_head,
+        authorize=authorize,
+        confirm_irreversible=confirm_irreversible,
+        apply=apply,
+    )
 
     if verdict != "pass" or effect is None:
         return report
@@ -236,6 +218,8 @@ def retire_absorbed_ref(
             expect_head=expect_head,
             accepted_branch=policy.accepted_branch,
             accepted_head=accepted_head,
+            lease_state=lease_state,
+            lease=lease,
         )
         if not recovering
         else []
@@ -250,10 +234,91 @@ def retire_absorbed_ref(
         )
     except (OSError, ValueError) as error:
         return block_transition(admitted_report, [str(error)], error=error)
-    return _project_retirement_postcondition(
-        admitted_report
-        | {"transition": transition | {"attestation": attestation.model_dump(mode="json")}},
-        _retirement_observation(repo, branch, expect_head, accepted_head),
+    revoked = admitted_report | {
+        "transition": transition | {"attestation": attestation.model_dump(mode="json")}
+    }
+    blocked = _revoke_after_effect(
+        revoked,
+        repo=repo,
+        branch=branch,
+        lease_state=lease_state,
+        lease=lease,
+        block=block_transition,
+    )
+    return (
+        blocked
+        if blocked is not None
+        else _project_retirement_postcondition(
+            revoked,
+            _retirement_observation(repo, branch, expect_head, accepted_head),
+        )
+    )
+
+
+def _revoke_after_effect(
+    revoked: dict[str, object],
+    *,
+    repo: Path,
+    branch: str,
+    lease_state: str,
+    lease: dict[str, object],
+    block: Callable[..., dict[str, object]],
+) -> dict[str, object] | None:
+    """Revoke an expired row after the ref deletion; a failure blocks with its gaps and cause."""
+    if lease_state != "expired":
+        return None
+    gaps, failure = revoke_expired_lease(repo, branch, lease)
+    return block(revoked, gaps, error=failure) if gaps else None
+
+
+def _block_transition(
+    current: dict[str, object],
+    gaps: list[str],
+    *,
+    repo: Path,
+    branch: str,
+    expect_head: str,
+    accepted_head: str,
+    authorize: bool,
+    confirm_irreversible: bool,
+    apply: bool,
+    error: Exception | None = None,
+) -> dict[str, object]:
+    """Report a blocked transition: its gaps, the mutation, its evidence and the next step."""
+    unknown = gaps == ["absorbed_ref_conservation_unknown"] or any(
+        unconfirmed_gap(gap) for gap in gaps
+    )
+    verdict = "unknown" if unknown else "block"
+    return (
+        current
+        | {
+            "verdict": verdict,
+            # A commit nobody can confirm is not a refusal the store made.
+            "state": "unknown" if verdict == "unknown" else "blocked",
+            "required_gaps": gaps,
+            "mutation": _mutation(
+                repo=repo,
+                branch=branch,
+                expect_head=expect_head,
+                accepted_head=accepted_head,
+                authorize=authorize,
+                confirm_irreversible=confirm_irreversible,
+                apply=apply,
+                verdict=verdict,
+                required_gaps=gaps,
+            ),
+            **({"failure": error.evidence()} if isinstance(error, ProcessExecutionError) else {}),
+        }
+        | continuation(
+            repo,
+            branch=branch,
+            expect_head=expect_head,
+            accepted_head=accepted_head,
+            authorize=authorize,
+            confirm_irreversible=confirm_irreversible,
+            apply=apply,
+            required_gaps=gaps,
+        )
     )
 
 
@@ -302,7 +367,7 @@ def _admitted_retirement_plan(
             policy=policy | {"holder_ref": ""},
             values=values,
         )
-        _require_recovery_plan(plan.digest, recovery_intent)
+        require_recovery_plan(plan.digest, recovery_intent)
     admit_git_effect(repo, plan)
     return plan
 
@@ -331,60 +396,6 @@ def _project_retirement_postcondition(
         "next_action": "ethos status --json",
         "user_decision_required": False,
     }
-
-
-def _continuation(
-    repo: Path,
-    *,
-    branch: str,
-    expect_head: str,
-    accepted_head: str,
-    authorize: bool,
-    confirm_irreversible: bool,
-    apply: bool,
-    required_gaps: list[str],
-) -> dict[str, object]:
-    if required_gaps:
-        decision_required = any(
-            gap in {"authorization_required", "irreversible_confirmation_required"}
-            for gap in required_gaps
-        )
-        if set(required_gaps).issubset(
-            {"authorization_required", "irreversible_confirmation_required"}
-        ):
-            action = _apply_command(repo, branch, expect_head, accepted_head)
-        elif "legacy_role_ref_protected" in required_gaps:
-            action = (
-                f"ethos land --closeout --expect-head {accepted_head} "
-                f"--root {shlex.quote(repo.as_posix())} --json"
-            )
-        else:
-            action = f"ethos lane status --root {shlex.quote(repo.as_posix())} --json"
-        return {"next_action": action, "user_decision_required": decision_required}
-    if not apply or not authorize or not confirm_irreversible:
-        return {
-            "next_action": _apply_command(repo, branch, expect_head, accepted_head),
-            "user_decision_required": True,
-        }
-    return {
-        "next_action": f"ethos status --root {shlex.quote(repo.as_posix())} --json",
-        "user_decision_required": False,
-    }
-
-
-def _apply_command(repo: Path, branch: str, expect_head: str, accepted_head: str) -> str:
-    return (
-        "ethos lane retire absorbed-ref "
-        f"--branch {shlex.quote(branch)} --expect-head {expect_head} "
-        f"--accepted-head {accepted_head} --authorize --confirm-irreversible --apply "
-        f"--root {shlex.quote(repo.as_posix())} --json"
-    )
-
-
-def _require_recovery_plan(digest: str, intent: dict[str, object]) -> None:
-    if digest != intent.get("plan_digest"):
-        message = "git_effect_recovery_unproven"
-        raise ValueError(message)
 
 
 def _mutation(
@@ -416,7 +427,7 @@ def _mutation(
         verdict=verdict,
         basis=DecisionBasis(
             enforcement_boundary="git_ref_compare_and_swap",
-            identity_basis="accepted_head_ancestor_and_no_lease",
+            identity_basis="accepted_head_ancestor_and_absent_or_expired_lease",
             state_bindings=tuple(expected_state),
             evidence_boundary="current_unbound_ref_observation",
             verifier_provenance="current_runner",
@@ -464,25 +475,28 @@ def _effect_drift_gaps(
     expect_head: str,
     accepted_branch: str,
     accepted_head: str,
+    lease_state: str,
+    lease: dict[str, object],
 ) -> list[str]:
     """Re-observe every destructive precondition immediately before the ref CAS."""
     status = workspace_status(repo)
     worktrees = cast("list[dict[str, object]]", status["worktrees"])
     conservation_verdict = report_verdict(accepted_contribution(repo, expect_head, accepted_head))
+    lease_gap = lease_drift_gap(repo, branch, lease_state, lease)
     return [
         gap
         for failed, gap in (
-            (status.get("role") != ROLE_ACCEPTED_ROOT, "absorbed_ref_requires_accepted_root"),
+            (
+                status.get("role") != ROLE_ACCEPTED_ROOT,
+                "absorbed_ref_requires_accepted_root",
+            ),
             (ref_head(repo, branch) != expect_head, "absorbed_ref_head_drift"),
             (ref_head(repo, accepted_branch) != accepted_head, "accepted_head_drift"),
             (
                 any(str(item.get("branch") or "") == branch for item in worktrees),
                 "absorbed_ref_worktree_appeared",
             ),
-            (
-                observe_lease(state_database(repo), branch).state != "missing",
-                "absorbed_ref_lease_appeared",
-            ),
+            (bool(lease_gap), lease_gap),
             (
                 conservation_verdict != "pass",
                 "absorbed_ref_conservation_unknown"

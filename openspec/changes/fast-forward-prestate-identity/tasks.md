@@ -44,5 +44,8 @@
 
 ## 3. Lane only
 
-- [ ] 3.1 Pass the pre-check and readiness at the lane head. Done when each passes on the
+- [x] 3.1 Pass the pre-check and readiness at the lane head. Done when each passes on the
       committed head.
+      Evidence: at head `61d0fafff` the pre-check passed on tree `8ff652df1` (343 passed, 1
+      skipped, 0 findings, 22:03:08) and `ethos prove --readiness` passed (28 gates ran, 0
+      failing, 22:58:28).

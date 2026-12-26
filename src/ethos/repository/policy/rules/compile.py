@@ -126,7 +126,9 @@ def _rule_schema_gaps(rule: dict[str, Any]) -> list[str]:
     return [str(gap) for gap in validation["required_gaps"]]
 
 
-def _gate_policy(root: Path, *, gate_ids: tuple[str, ...]) -> ResolvedGatePolicy:
+def _gate_policy(
+    root: Path, *, gate_ids: tuple[str, ...], full: bool = False
+) -> ResolvedGatePolicy:
     """Observe the selected registry once for native ownership and executable demand."""
     profile = load_repository_profile(root)
     registry_path = profile.declaration.proof.gate_registry if profile.declaration else None
@@ -139,7 +141,10 @@ def _gate_policy(root: Path, *, gate_ids: tuple[str, ...]) -> ResolvedGatePolicy
         except OSError, RuntimeError, ValueError:
             pass  # The native resolver rejects an unavailable declared registry.
     return compile_gate_policy(
-        profile=profile, gate_registry_source=registry_source, gate_ids=gate_ids
+        profile=profile,
+        gate_registry_source=registry_source,
+        gate_ids=gate_ids,
+        full=full,
     )
 
 
@@ -184,27 +189,28 @@ def _rules_as_contracts(
     return rules, gaps
 
 
-def compile_rules(root: Path) -> dict[str, object]:
-    """Compile the deterministic rule set for a repository root."""
-    config = load_rules_config(root)
-    profile_stack, profile_gaps = resolve_profile_stack(config)
-    rules, rule_gaps = _rules_as_contracts(root, config, profile_stack)
+def _rule_gate_definitions(
+    root: Path, rules: list[Rule]
+) -> tuple[dict[str, dict[str, object]], ResolvedGatePolicy, list[str]]:
     product_rules = [rule for rule in rules if rule in STARTER_RULES]
-    policy = _gate_policy(
-        root,
-        gate_ids=tuple(
-            dict.fromkeys(gate_id for rule in product_rules for gate_id in rule.required_gates)
-        ),
+    starter_gates = tuple(
+        dict.fromkeys(gate_id for rule in product_rules for gate_id in rule.required_gates)
     )
-    owned = {gate.id for gate in policy.declaration.gates}
-    gate_definitions_by_id = _definitions(policy.registry)
-    gate_gaps = [
+    policy = _gate_policy(root, gate_ids=starter_gates, full=True)
+    full_policy = _gate_policy(root, gate_ids=(), full=True)
+    definitions = {**_definitions(full_policy.registry), **_definitions(policy.registry)}
+    gaps = [
         f"unknown_rule_gate:{rule.id}:{gate_id}"
         for rule in rules
         for gate_id in rule.required_gates
-        if gate_id not in (gate_definitions_by_id if rule in product_rules else owned)
+        if gate_id not in definitions
     ]
-    compile_gaps = [*profile_gaps, *rule_gaps, *gate_gaps]
+    return definitions, full_policy, gaps
+
+
+def _rule_set_with_consumer_gaps(
+    profile_stack: list[str], rules: list[Rule], compile_gaps: list[str]
+) -> RuleSet:
     try:
         rule_set = RuleSet(
             id="ethos-rules",
@@ -216,6 +222,24 @@ def compile_rules(root: Path) -> dict[str, object]:
             str(detail.get("ctx", {}).get("error", detail["msg"])) for detail in error.errors()
         )
         rule_set = RuleSet(id="ethos-rules", profile_layers=tuple(profile_stack), rules=())
+    resolved_ids = {rule.id for rule in rule_set.rules}
+    compile_gaps.extend(
+        f"unknown_rule_consumes:{rule.id}:{target}"
+        for rule in rule_set.rules
+        for target in rule.consumes_rules
+        if target not in resolved_ids
+    )
+    return rule_set
+
+
+def compile_rules(root: Path) -> dict[str, object]:
+    """Compile the deterministic rule set for a repository root."""
+    config = load_rules_config(root)
+    profile_stack, profile_gaps = resolve_profile_stack(config)
+    rules, rule_gaps = _rules_as_contracts(root, config, profile_stack)
+    gate_definitions, full_policy, gate_gaps = _rule_gate_definitions(root, rules)
+    compile_gaps = [*profile_gaps, *rule_gaps, *gate_gaps]
+    rule_set = _rule_set_with_consumer_gaps(profile_stack, rules, compile_gaps)
     rule_set_payload = rule_set.model_dump(mode="json")
     source_refs = ["product:starter-rules"]
     if rules_path(root).exists():
@@ -227,5 +251,6 @@ def compile_rules(root: Path) -> dict[str, object]:
         "rules": rule_set_payload["rules"],
         "source_refs": source_refs,
         "compile_gaps": compile_gaps,
-        "gate_definitions": gate_definitions_by_id,
+        "gate_definitions": gate_definitions,
+        "full_proof_gates": [gate_definitions[gate.id] for gate in full_policy.gates],
     }

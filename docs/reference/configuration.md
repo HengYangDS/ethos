@@ -270,7 +270,7 @@ The binding layer holds only ETHOS-defined files (repository-paradigm "The bindi
   `src/ethos/repository/release/` owns its tables and fields;
   `src/ethos/repository/release/publication.py` owns the peer fields, and repository-governance
   "Declared publication peer topology" owns the topology.
-- `.ethos/rules.toml`: the active rule profiles and repository rules (`src/ethos/repository/policy/rules/config.py`).
+- `.ethos/rules.toml`: the active rule profiles and repository rules (`src/ethos/repository/policy/rules/config.py`). A rule's optional `consumes_rules` list (empty by default) names other rule ids whose subjects it consumes; a change matching a rule also selects its transitive consumers.
 - `.ethos/workspace.toml`, when present: the workspace binding.
 
 ### The proof declaration

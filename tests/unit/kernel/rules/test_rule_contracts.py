@@ -25,6 +25,8 @@ from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import declare_fixture_documentation_proof
 from tests.support.governed_repository import init_git_repo
 from tests.support.governed_repository import write_active_commitment
+from tests.support.rule_declarations import rule_payload
+from tests.support.rule_declarations import write_rules
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -41,40 +43,33 @@ def _decode_error(text: str) -> str:
     return str(decoded.value)
 
 
-def _rule(**updates: object) -> dict[str, object]:
-    return {
-        "id": "custom.docs",
-        "owner": "docs-team",
-        "authority_ref": "docs/governance/docs.md",
-        "contract_ref": "docs/governance/docs.md",
-        "path_globs": ["docs/**"],
-        "severity": "advisory",
-        "required_gates": ["docs-registry"],
-        "stop_condition": "docs_gap",
-    } | updates
-
-
-def _write_rules(root: Path, *rules: dict[str, object], **extra: object) -> None:
-    path = root / ".ethos/rules.toml"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(tomli_w.dumps({"rule": list(rules)} | extra), encoding="utf-8")
-
-
 def test_rule_contract_schemas_validate_minimal_payloads() -> None:
-    assert validate_schema_instance("rule.schema.json", _rule())["verdict"] == "pass"
+    assert validate_schema_instance("rule.schema.json", rule_payload())["verdict"] == "pass"
+    assert (
+        validate_schema_instance("rule.schema.json", rule_payload(consumes_rules=["custom.other"]))[
+            "verdict"
+        ]
+        == "pass"
+    )
+    assert (
+        validate_schema_instance("rule.schema.json", rule_payload(consumes_rules="custom.other"))[
+            "verdict"
+        ]
+        != "pass"
+    )
 
 
 def test_rule_contracts_serialize_to_schema_payloads_without_handwritten_conversion() -> None:
-    rule = Rule.model_validate(_rule())
+    rule = Rule.model_validate(rule_payload())
     rule_set = RuleSet(id="custom", profile_layers=("generic",), rules=(rule,))
     assert rule_set.model_dump(mode="json") == {
         "schema_version": 1,
         "id": "custom",
         "profile_layers": ["generic"],
-        "rules": [_rule(version=1)],
+        "rules": [rule_payload(version=1)],
     }
     with pytest.raises(ValidationError):
-        Rule.model_validate(_rule(non_waivable=1))
+        Rule.model_validate(rule_payload(non_waivable=1))
 
 
 @pytest.mark.parametrize(
@@ -82,8 +77,8 @@ def test_rule_contracts_serialize_to_schema_payloads_without_handwritten_convers
 )
 def test_rule_set_rejects_duplicate_resolved_identity(updates: dict[str, object]) -> None:
     """A version or native-owner difference cannot create two active meanings for one id."""
-    first = Rule.model_validate(_rule(non_waivable=True))
-    second = Rule.model_validate(_rule(non_waivable=True) | updates)
+    first = Rule.model_validate(rule_payload(non_waivable=True))
+    second = Rule.model_validate(rule_payload(non_waivable=True) | updates)
     with pytest.raises(ValidationError, match=r"rule_identity_conflict:custom\.docs"):
         RuleSet(id="custom", profile_layers=("generic",), rules=(first, second))
 
@@ -93,14 +88,21 @@ def test_rule_conflict_reaches_selection_without_partial_policy(
     tmp_path: Path, identity: str
 ) -> None:
     """Both repository duplicates and baseline collisions block the real compiler consumer."""
-    first = _rule(id=identity, non_waivable=True)
-    records = (first, _rule(id=identity)) if identity == "custom.docs" else (first,)
-    _write_rules(tmp_path, *records)
+    first = rule_payload(id=identity, non_waivable=True)
+    records = (first, rule_payload(id=identity)) if identity == "custom.docs" else (first,)
+    write_rules(tmp_path, *records)
     expected = [f"rule_identity_conflict:{identity}"]
     compiled = compile_rules(tmp_path)
     assert compiled["compile_gaps"] == expected
     assert compiled["rules"] == []
-    assert matching_rule_gates(tmp_path, ("docs",)) == ([], [], expected)
+    selection = matching_rule_gates(tmp_path, ("docs",))
+    assert selection.matched_rules == []
+    assert selection.compile_gaps == expected
+    assert selection.unmatched_paths == ["docs"]
+    assert selection.scope_state == "complete_rule_gaps"
+    assert [gate["id"] for gate in selection.required_gates] == [
+        gate["id"] for gate in compiled["full_proof_gates"]
+    ]
 
 
 def test_compiled_rule_projection_omits_unconsumed_digests(tmp_path: Path) -> None:
@@ -108,6 +110,7 @@ def test_compiled_rule_projection_omits_unconsumed_digests(tmp_path: Path) -> No
     assert sorted(compiled) == [
         "compile_gaps",
         "coverage_tier",
+        "full_proof_gates",
         "gate_definitions",
         "profile_stack",
         "rules",
@@ -117,7 +120,7 @@ def test_compiled_rule_projection_omits_unconsumed_digests(tmp_path: Path) -> No
 
 
 def test_compile_rules_rejects_retired_rule_keys_without_normalization(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
         {
             "id": "legacy.docs",
@@ -140,9 +143,9 @@ def test_noncanonical_profile_fails_closed_without_alias_normalization() -> None
 
 
 def test_unknown_rule_gate_is_a_compile_gap_without_synthetic_plan_gate(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
-        _rule(
+        rule_payload(
             id="custom.notes",
             path_globs=["notes/**"],
             required_gates=["missing-gate"],
@@ -150,9 +153,9 @@ def test_unknown_rule_gate_is_a_compile_gap_without_synthetic_plan_gate(tmp_path
         ),
     )
     compiled = compile_rules(tmp_path)
-    matched_rules, required_gates, plan_gaps = matching_rule_gates(tmp_path, ("notes",))
+    selection = matching_rule_gates(tmp_path, ("notes",))
     assert "unknown_rule_gate:custom.notes:missing-gate" in compiled["compile_gaps"]
-    assert matched_rules == [
+    assert selection.matched_rules == [
         {
             "id": "custom.notes",
             "subject": "",
@@ -161,14 +164,21 @@ def test_unknown_rule_gate_is_a_compile_gap_without_synthetic_plan_gate(tmp_path
             "evidence_requirements": [],
         }
     ]
-    assert required_gates == []
-    assert "unknown_rule_gate:custom.notes:missing-gate" in plan_gaps
+    assert selection.scope_state == "complete_rule_gaps"
+    assert [gate["id"] for gate in selection.required_gates] == [
+        gate["id"] for gate in compiled["full_proof_gates"]
+    ]
+    assert all(
+        gate["selection_reasons"] == [{"kind": "complete_fallback"}]
+        for gate in selection.required_gates
+    )
+    assert "unknown_rule_gate:custom.notes:missing-gate" in selection.compile_gaps
 
 
 def test_rules_cannot_define_parallel_gate_commands(tmp_path: Path) -> None:
-    _write_rules(
+    write_rules(
         tmp_path,
-        _rule(
+        rule_payload(
             id="custom.notes",
             path_globs=["notes/**"],
             severity="blocking",
@@ -183,15 +193,16 @@ def test_rules_cannot_define_parallel_gate_commands(tmp_path: Path) -> None:
 
 
 def test_compiled_rule_matching_treats_trailing_glob_as_its_directory(tmp_path: Path) -> None:
-    _write_rules(tmp_path, _rule(id="custom.first"), _rule(id="custom.second"))
-    matched_rules, required_gates, plan_gaps = matching_rule_gates(tmp_path, ("docs",))
-    assert plan_gaps == []
-    assert {rule["id"] for rule in matched_rules} == {
+    write_rules(tmp_path, rule_payload(id="custom.first"), rule_payload(id="custom.second"))
+    selection = matching_rule_gates(tmp_path, ("docs",))
+    assert selection.compile_gaps == []
+    assert selection.scope_state == "narrowed"
+    assert {rule["id"] for rule in selection.matched_rules} == {
         "starter.docs",
         "custom.first",
         "custom.second",
     }
-    assert [gate["id"] for gate in required_gates] == ["docs-registry"]
+    assert [gate["id"] for gate in selection.required_gates] == ["docs-registry"]
 
 
 @pytest.mark.parametrize("registry_file", [False, True], ids=["profile", "registry"])
@@ -201,9 +212,11 @@ def test_compile_rules_uses_selected_root_gate_authority(
     """Shared gates retain product authority; native increments never use ambient gates."""
     target = tmp_path / "target"
     target.mkdir()
-    _write_rules(
+    write_rules(
         target,
-        _rule(id="custom.native", path_globs=["notes/**"], required_gates=["native-quality"]),
+        rule_payload(
+            id="custom.native", path_globs=["notes/**"], required_gates=["native-quality"]
+        ),
     )
     gate_ids = ["docs-registry", "schemas", "skills", "native-quality"]
     shared = load_gate_registry_declaration().registry()
@@ -258,19 +271,30 @@ def test_compile_rules_uses_selected_root_gate_authority(
     assert compiled["compile_gaps"] == []
     assert set(compiled["gate_definitions"]) == set(gate_ids)
     assert compiled["gate_definitions"]["native-quality"] == expected
-    matched, selected, gaps = matching_rule_gates(target, ("notes",))
-    assert [rule["id"] for rule in matched] == ["custom.native"]
-    assert selected == [expected]
-    assert gaps == []
+    selection = matching_rule_gates(target, ("notes",))
+    assert [rule["id"] for rule in selection.matched_rules] == ["custom.native"]
+    assert [
+        {key: value for key, value in gate.items() if key != "selection_reasons"}
+        for gate in selection.required_gates
+    ] == [expected]
+    assert selection.required_gates[0]["selection_reasons"] == [
+        {"rule": "custom.native", "kind": "path_match", "path": "notes"}
+    ]
+    assert selection.compile_gaps == []
 
-    _write_rules(
+    write_rules(
         target,
-        _rule(id="custom.missing", path_globs=["notes/**"], required_gates=["unit-architecture"]),
+        rule_payload(
+            id="custom.missing", path_globs=["notes/**"], required_gates=["unit-architecture"]
+        ),
     )
-    matched, selected, gaps = matching_rule_gates(target, ("notes",))
-    assert [rule["id"] for rule in matched] == ["custom.missing"]
-    assert selected == []
-    assert gaps == ["unknown_rule_gate:custom.missing:unit-architecture"]
+    selection = matching_rule_gates(target, ("notes",))
+    assert [rule["id"] for rule in selection.matched_rules] == ["custom.missing"]
+    assert selection.scope_state == "complete_rule_gaps"
+    assert selection.compile_gaps == ["unknown_rule_gate:custom.missing:unit-architecture"]
+    assert [gate["id"] for gate in selection.required_gates] == [
+        gate["id"] for gate in compile_rules(target)["full_proof_gates"]
+    ]
 
 
 @pytest.mark.parametrize(
@@ -328,13 +352,16 @@ def test_product_starter_rules_keep_product_gates_beside_target_authority(tmp_pa
     assert compiled["gate_definitions"]["schemas"] == packaged["schemas"]
     assert compiled["gate_definitions"]["native-quality"]["command"] == "target-quality"
     assert "unit-architecture" not in compiled["gate_definitions"]
-    matched, selected, gaps = matching_rule_gates(tmp_path, ("openspec/changes/x/tasks.md",))
-    assert [rule["id"] for rule in matched] == ["starter.governance"]
-    assert selected == [packaged["schemas"]]
-    assert gaps == []
+    selection = matching_rule_gates(tmp_path, ("openspec/changes/x/tasks.md",))
+    assert [rule["id"] for rule in selection.matched_rules] == ["starter.governance"]
+    assert [
+        {key: value for key, value in gate.items() if key != "selection_reasons"}
+        for gate in selection.required_gates
+    ] == [packaged["schemas"]]
+    assert selection.compile_gaps == []
 
-    _write_rules(tmp_path, _rule(id="custom.product", required_gates=["schemas"]))
-    assert compile_rules(tmp_path)["compile_gaps"] == ["unknown_rule_gate:custom.product:schemas"]
+    write_rules(tmp_path, rule_payload(id="custom.product", required_gates=["schemas"]))
+    assert compile_rules(tmp_path)["compile_gaps"] == []
 
 
 def _composed_document_repository(tmp_path: Path, *, mixed_code: bool) -> Path:
@@ -367,9 +394,11 @@ def _composed_document_repository(tmp_path: Path, *, mixed_code: bool) -> Path:
             }
         )
         registry.write_text(tomli_w.dumps(mixed.model_dump(mode="json", exclude_none=True)))
-    _write_rules(
+    write_rules(
         root,
-        _rule(id="custom.native", path_globs=["openspec/**"], required_gates=["openspec-baseline"]),
+        rule_payload(
+            id="custom.native", path_globs=["openspec/**"], required_gates=["openspec-baseline"]
+        ),
     )
     commit_fixture(root, "declare composed rule demand")
     tasks = root / "openspec/changes/gate-composition/tasks.md"
@@ -387,10 +416,13 @@ def test_public_native_product_composition_binds_target_and_refuses_stale_source
     root = _composed_document_repository(tmp_path, mixed_code=mixed_code)
     plan = run_ethos("plan", "--changed", "--change", "gate-composition", "--json", cwd=root)
     assert plan["verdict"] == "pass"
+    assert plan["data"]["scope_state"] == "narrowed"
+    assert plan["data"]["unmatched_paths"] == []
     assert {gate["id"] for gate in plan["data"]["required_gates"]} == {
         "openspec-baseline",
         "schemas",
     }
+    assert all(gate["selection_reasons"] for gate in plan["data"]["required_gates"])
     assert {node["id"] for node in plan["data"]["transition_plan"]["nodes"]} == {
         "openspec-baseline",
         "schemas",
@@ -452,6 +484,12 @@ def test_public_native_product_composition_binds_target_and_refuses_stale_source
         head,
         "--json",
     )
+    _assert_host_proof_binds_head(root, head, command, policy)
+
+
+def _assert_host_proof_binds_head(
+    root: Path, head: str, command: tuple[str, ...], policy: object
+) -> None:
     completed = run_command(root, command, timeout=60)
     report = json.loads(completed.stdout)
     assert completed.returncode == 0, completed.stderr

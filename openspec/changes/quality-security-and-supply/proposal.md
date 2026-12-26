@@ -42,5 +42,5 @@ None.
 ## Impact
 
 Per-repository `.config/checks` and CI workflows; ETHOS packaged gate adapters. Precondition:
-DR-0010/DR-0047/DR-0054/DR-0056 budget review before implementation; lands after `v0.3.0-beta.1`; fleet rollout by each
-repository's session.
+DR-0010/DR-0047/DR-0054/DR-0056 budget review before implementation; lands after
+`v0.3.0-beta.1`; fleet rollout by each repository's session.

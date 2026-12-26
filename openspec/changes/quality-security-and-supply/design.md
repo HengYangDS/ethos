@@ -61,7 +61,7 @@ ETHOS provides the gate capability; a repository only declares policy. Concretel
 | ddwg-film                       | Python + JS  | none                                          | gitleaks; pip-audit; CodeQL                                                | —               |
 | di-effect                       | Python       | gitleaks, deptry, pip-audit                   | keep; ETHOS adapter takes over                                             | —               |
 | dmgr                            | Python + SQL | gitleaks, deptry, pip-audit                   | keep; ETHOS adapter takes over                                             | —               |
-| ethos-film                      | Python + JS  | none                                          | gitleaks; pip-audit; CodeQL                                                | —               |
+| `ethos-film`                    | Python + JS  | none                                          | gitleaks; pip-audit; CodeQL                                                | —               |
 | filmkit                         | Python + JS  | deptry                                        | gitleaks; pip-audit; CodeQL                                                | —               |
 | local-models                    | Python       | none                                          | gitleaks; pip-audit; CodeQL                                                | —               |
 | memory-ops                      | Python       | none; no `.config/checks`                     | build `.config/checks` from zero: gitleaks, pip-audit; CodeQL              | from zero       |

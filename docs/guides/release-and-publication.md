@@ -63,7 +63,8 @@ See also: [ETHOS source distribution specification](../../openspec/specs/distrib
    `release-journey` job installs the published release through Mise on macOS and Linux and runs the
    adopter journey that a beta needs; dispatch the workflow with `journey_tag` to run that journey
    alone for an already published release. A beta's journey must also upgrade from every release
-   that `[release.upgrade_from]` records: name them, comma-separated, in `journey_previous` , and
+   that `[release.upgrade_from]` records: name them, comma-separated, as tag names with their `v`
+   prefix (for example `v0.2.0`), in `journey_previous`, and
    the journey upgrades from and rolls back to each one in its own host store. Name in the release
    entry each journey that the target does not declare, or whose environment was unavailable.
    After the upgrade and its declaration repair, the journey also asks the successor, from the

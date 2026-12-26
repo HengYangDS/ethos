@@ -14,6 +14,7 @@ import pytest
 import ethos.adapters.repo.hook.admission as hook_admission
 import ethos.adapters.repo.hook.protocol as protocol
 from ethos.adapters.repo.hook.protocol import execute_hook
+from ethos.adapters.repo.invocation_facts import invocation_fact
 from ethos.contracts.outcome import refuse
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
@@ -357,6 +358,33 @@ def test_pre_push_evaluates_every_update_and_blocks_the_batch(
     assert json.loads(capsys.readouterr().err)["required_gaps"] == [
         "commit_subject_invalid:rejected"
     ]
+
+
+def test_pre_push_admission_shares_one_invocation_scope_across_the_push_updates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """One push of many refs observes its invocation facts once, as the reference hook does."""
+    observed: list[object] = []
+    monkeypatch.setattr(hook_admission, "current_runtime", lambda _common: None)
+
+    def admit(**kwargs: object) -> dict[str, object]:
+        observed.append(invocation_fact(("pre-push-probe",), object))
+        return {
+            "verdict": "pass",
+            "state": "admitted",
+            "required_gaps": [],
+            "ref": kwargs["target_ref"],
+        }
+
+    monkeypatch.setattr("ethos.adapters.admission.publication.push_admission_report", admit)
+    names = ("first", "second")
+    updates = "".join(
+        f"refs/heads/{name} {'a' * 40} refs/heads/{name} {'1' * 40}\n" for name in names
+    )
+
+    assert execute_hook(tmp_path, "pre-push", ("origin",), stdin=StringIO(updates)) == 0
+    assert len(observed) == 2
+    assert observed[0] is observed[1]
 
 
 def test_empty_commit_admission_loads_only_its_own_authority(tmp_path: Path) -> None:

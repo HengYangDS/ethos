@@ -2,7 +2,8 @@
 
 ## Context
 
-Owner instructions G-20 (2026-12-25 06:05), C-46 (2026-12-25 06:2x, "注意遵循 ethos 作为统一底座的定位，抽取共性下沉至 ethos 提供系统化制度性保障"),
+Owner instructions G-20 (2026-12-25 06:05), C-46 (2026-12-25 06:2x,
+"注意遵循 `ethos` 作为统一底座的定位，抽取共性下沉至 `ethos` 提供系统化制度性保障"),
 C-44 (research first), C-45 (use mature tools fully). Evidence: fleet inventory
 (`build/runtime/work/plan-team-20261224/notes/fleet-checks-inventory-20261225.md`),
 tool inventory (`.../quality-tool-inventory-20261225.md`), verification audit
@@ -11,7 +12,10 @@ tool inventory (`.../quality-tool-inventory-20261225.md`), verification audit
 
 ## Goals / Non-Goals
 
-Goals: dead-code and scc size/complexity as ETHOS adapters, the paradigm default set, and default `required` for all 20 governed repositories and ETHOS. Non-goals: other tightenings (separate Changes by priority), in-file unused checks (existing linters), and any new tool beyond the four dead-code tools and scc.
+Goals: dead-code and scc size/complexity as ETHOS adapters, the paradigm default set, and
+default `required` for all 20 governed repositories and ETHOS. Non-goals: other tightenings
+(separate Changes by priority), in-file unused checks (existing linters), and any new tool
+beyond the four dead-code tools and scc.
 
 ## Architecture (C-46)
 
@@ -50,7 +54,8 @@ armed, not kept beside it. The migration and its order are carried by
 ## Review corrections (from the verification review of 2026-12-25)
 
 - di-effect has 14 checks and no vulture; the earlier count of 15 was wrong.
-- "other 19 governed repositories" (the fleet is 20 governed repositories + ETHOS; an earlier count of 19 omitted agentic-workstation-notes).
+- "other 19 governed repositories" (the fleet is 20 governed repositories + ETHOS; an earlier
+  count of 19 omitted agentic-workstation-notes).
 - Impact names the base development role (not "base research role").
 
 ## Preconditions
@@ -95,7 +100,7 @@ ETHOS's own accepted specs, so thresholds are set by category:
 - Rust: only openai-responses-proxy-rust holds Rust; cargo-machete matches crate names
   textually with moderate false positives; cargo-udeps needs a nightly toolchain and is
   not adopted by default.
-- JavaScript/TypeScript: knip depends on entry declarations; ddwg-film, ethos-film and
+- JavaScript/TypeScript: knip depends on entry declarations; ddwg-film, `ethos-film` and
   filmkit have no knip config, and dynamic entry points produce false positives on the
   first run. Entry declarations come from package.json `main`/`exports`, bin, and the
   framework entry (Next.js, Vite, Vitest), declared in `.config/checks/knip/knip.toml`.
@@ -107,7 +112,7 @@ ETHOS's own accepted specs, so thresholds are set by category:
 | Unused import or local in one file                              | ruff `F401`/`F841`, ESLint, golangci-lint (existing)                          |
 | Unused module, export, function, class, dependency across files | new dead-code gate (this Change)                                              |
 | Static analysis report                                          | `code_quality` `static_report` (existing; dead code joins its axis)           |
-| Aggregate line-equivalent ceiling                               | `source-budget` (existing)                                                    |
+| Aggregate line-equiValent ceiling                               | `source-budget` (existing)                                                    |
 | scc complexity cross-check                                      | format-selection scc cross-check (existing; single owner of the tool version) |
 | Per-file size and complexity budget                             | new scc size gate beside `source-budget`                                      |
 
@@ -120,30 +125,30 @@ lane before migration (prerequisite).
 | Repository                      | Language and type     | Current gates                                                                                          | Dead-code gap                             | scc gap            | Target baseline                                                 | Retirement                                 | Prerequisite       |
 | ------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ------------------ | --------------------------------------------------------------- | ------------------------------------------ | ------------------ |
 | agent-rules                     | Markdown rules        | prettier                                                                                               | n/a                                       | ⚠ none             | scc docs + prettier                                             | none                                       | no active lane     |
-| agentic-workstation-notes       | Python + JS           | c8, coverage, eslint, pre-commit, prettier, pytest                                                     | ⚠ vulture, knip                           | ⚠ none             | vulture 80 + knip + scc                                         | none                                       | no active lane     |
+| agentic-workstation-notes       | Python + JS           | c8, coverage, ESLint, pre-commit, prettier, pytest                                                     | ⚠ vulture, knip                           | ⚠ none             | vulture 80 + knip + scc                                         | none                                       | no active lane     |
 | aigw-cli                        | Go CLI                | 11 checks incl. scc 500/500, golangci-lint `unused`                                                    | ⚠ `unused` only; adapter takeover         | ✅ keep thresholds | ETHOS adapter replaces `tools/ci/size.go`                       | `tools/ci/size.go`                         | active lane yields |
-| architecture-publications       | Markdown publications | ci-projection, prettier, taplo                                                                         | n/a                                       | ⚠ none             | scc docs + gitleaks                                             | none                                       | no active lane     |
-| architecture-publisher          | TypeScript            | c8, eslint, knip, prettier, taplo, typescript                                                          | ✅ knip; adapter takeover                 | ⚠ none             | knip adapter + scc                                              | knip script                                | active lane yields |
+| architecture-publications       | Markdown publications | ci-projection, prettier, Taplo                                                                         | n/a                                       | ⚠ none             | scc docs + gitleaks                                             | none                                       | no active lane     |
+| architecture-publisher          | TypeScript            | c8, ESLint, knip, prettier, Taplo, typescript                                                          | ✅ knip; adapter takeover                 | ⚠ none             | knip adapter + scc                                              | knip script                                | active lane yields |
 | data-department-recruitment     | Python + docs         | lychee, markdownlint, prettier, pytest, ruff, yamllint                                                 | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | active lane yields |
-| data-department-work-guidelines | Markdown guidelines   | ci-projection, vale                                                                                    | n/a                                       | ⚠ none             | scc docs + gitleaks                                             | none                                       | no active lane     |
-| ddwg-film                       | Python + JS           | ci-projection, eslint, prettier, ruff                                                                  | ⚠ vulture, knip (no config)               | ⚠ none             | vulture + knip (entry declared) + scc                           | none                                       | active lane yields |
-| di-effect                       | Python                | 14 checks incl. coverage, deptry, gitleaks, import-linter, pip-audit, pytest, ruff, ty, vale           | ⚠ vulture (no vulture today)              | ⚠ none             | vulture 80 + scc                                                | none                                       | active lane yields |
-| dmgr                            | Python + SQL + docs   | 20 checks incl. coverage, deptry, gitleaks, import-linter, pip-audit, pytest, ruff, sqlfluff, ty, vale | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | no active lane     |
-| ethos-film                      | Python + JS           | ci-projection, eslint, prettier, ruff                                                                  | ⚠ vulture, knip (no config)               | ⚠ none             | vulture + knip (entry declared) + scc                           | none                                       | active lane yields |
-| filmkit                         | Python + JS           | ci-projection, deptry, eslint, prettier, pytest                                                        | ⚠ vulture, knip (no config)               | ⚠ none             | vulture + knip (entry declared) + scc                           | none                                       | active lane yields |
+| data-department-work-guidelines | Markdown guidelines   | ci-projection, Vale                                                                                    | n/a                                       | ⚠ none             | scc docs + gitleaks                                             | none                                       | no active lane     |
+| ddwg-film                       | Python + JS           | ci-projection, ESLint, prettier, ruff                                                                  | ⚠ vulture, knip (no config)               | ⚠ none             | vulture + knip (entry declared) + scc                           | none                                       | active lane yields |
+| di-effect                       | Python                | 14 checks incl. coverage, deptry, gitleaks, import-linter, pip-audit, pytest, ruff, ty, Vale           | ⚠ vulture (no vulture today)              | ⚠ none             | vulture 80 + scc                                                | none                                       | active lane yields |
+| dmgr                            | Python + SQL + docs   | 20 checks incl. coverage, deptry, gitleaks, import-linter, pip-audit, pytest, ruff, sqlfluff, ty, Vale | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | no active lane     |
+| `ethos-film`                    | Python + JS           | ci-projection, ESLint, prettier, ruff                                                                  | ⚠ vulture, knip (no config)               | ⚠ none             | vulture + knip (entry declared) + scc                           | none                                       | active lane yields |
+| filmkit                         | Python + JS           | ci-projection, deptry, ESLint, prettier, pytest                                                        | ⚠ vulture, knip (no config)               | ⚠ none             | vulture + knip (entry declared) + scc                           | none                                       | active lane yields |
 | local-models                    | Python                | coverage, pytest, ruff                                                                                 | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | no active lane     |
 | memory-ops                      | Python                | no `.config/checks`; profile static, behavior                                                          | ⚠ from zero                               | ⚠ from zero        | build `.config/checks` from scratch: ruff, pytest, vulture, scc | none                                       | active lane yields |
 | openai-responses-proxy          | Python                | 17 checks incl. coverage, deptry, gitleaks, pytest, ruff, ty, vulture 100                              | ✅ vulture; adapter takeover; raise to 80 | ⚠ none             | vulture adapter + scc                                           | `tools/quality/governance.py`              | active lane yields |
 | openai-responses-proxy-rust     | Rust                  | only ci-projection; rust-format/lint/test/layout                                                       | ⚠ cargo-machete                           | ⚠ none             | cargo-machete + scc                                             | none                                       | active lane yields |
-| rethinking-work                 | Python + docs         | ci-projection, coverage, prettier, pytest, ruff, vale                                                  | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | no active lane     |
+| rethinking-work                 | Python + docs         | ci-projection, coverage, prettier, pytest, ruff, Vale                                                  | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | no active lane     |
 | symphron                        | Python                | coverage, pytest                                                                                       | ⚠ vulture, ruff missing                   | ⚠ none             | vulture + ruff + scc                                            | none                                       | no active lane     |
 | toolchain-management            | Python                | coverage, pytest, ruff                                                                                 | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | no active lane     |
-| web-ingestion-benchmark         | Python + docs         | ci-projection, prettier, ruff, taplo                                                                   | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | no active lane     |
+| web-ingestion-benchmark         | Python + docs         | ci-projection, prettier, ruff, Taplo                                                                   | ⚠ vulture                                 | ⚠ none             | vulture 80 + scc                                                | none                                       | no active lane     |
 | ETHOS                           | Python + tools        | 23 checks, `code_quality`                                                                              | ⚠ vulture                                 | ⚠ cross-check only | vulture 80 + scc gate beside source-budget                      | `.config/checks` wrappers as adapters land | no active lane     |
 
 Migration order: (1) ETHOS itself (adapter built and proved here), (2) repositories that
 already run the tool (openai-responses-proxy, aigw-cli, architecture-publisher) to retire
-their scripts, (3) repositories with no dead-code gate but a ruff/eslint base, (4) thin
+their scripts, (3) repositories with no dead-code gate but a ruff/ESLint base, (4) thin
 repositories and memory-ops from zero. The order and retirement are carried by
 `quality-fleet-baseline`.
 

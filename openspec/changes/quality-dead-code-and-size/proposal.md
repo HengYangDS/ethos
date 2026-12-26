@@ -39,7 +39,7 @@ Research first (C-44), from the tools' own documentation:
   guidance runs the default mode and `--production` (and `--strict`, which implies
   production and adds per-workspace peer and unlisted dependency checks) separately
   against one shared config. It depends on entry declarations; repositories without a knip
-  config (ddwg-film, ethos-film, filmkit) and dynamic entry points produce false positives
+  config (ddwg-film, `ethos-film`, filmkit) and dynamic entry points produce false positives
   on the first run.
 - golangci-lint `unused` (Go) checks unused constants, variables, functions and types, but
   only unexported symbols; exported dead code is not reported. `deadcode` reports only

@@ -31,6 +31,11 @@ Non-Goals:
    new gap (for example a moved `uv.lock` or `package-lock.json` entry), that pin leaves this
    Change into its own Change and the other 8 stay (统筹规划, 2026-12-26).
 4. **The full proof is the acceptance** of any gate output that the bumped tools change.
+5. **The uv floor, its lock and a moved error code follow their owners.** The two `uv>=` floors in
+   `pyproject.toml` rise to 0.14.0 and `uv.lock` follows by `uv lock --upgrade-package uv` (only
+   the uv package moves). Vale 3.33.1 moved a malformed vocabulary regexp's error code from E100
+   to E200 (its release notes name the move), so the two assertions in
+   `tests/unit/adapters/gates/test_configuration.py` name E200.
 
 ## Risks / Trade-offs
 

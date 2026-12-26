@@ -3,7 +3,7 @@
 ## 1. Reword
 
 - [x] 1.1 Replace "Three authorities act on the one law." with "Three powers act on the one
-  law." in `docs/plans/terminal-governance-product-design.md`.
+      law." in `docs/plans/terminal-governance-product-design.md`.
 - [x] 1.2 Run `openspec validate --strict plan-wording-three-powers`.
 
 ## Workflow follow-up

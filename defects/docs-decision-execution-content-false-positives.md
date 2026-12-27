@@ -1,7 +1,7 @@
 ---
 title: >-
   The documentation rule reads log lines and plain English in a decision record as commands
-state: "open"
+state: "closed"
 since: "v0.3.0-beta.1"
 workaround: >-
   In a decision record, write the sentence in words without a code span or a quoted phrase that
@@ -20,3 +20,7 @@ a confident invocation, or the heuristic should be narrowed.
 Reported by di-effect on 2026-12-27 while recording DR-0085 and DR-0086 (evidence
 `build/evidence/retrospective/2026-12-27-deep-retrospective.md` Part 1 and Part 2,
 `build/evidence/dolphindb-tiered-auto-cluster/`).
+
+Closed on 2026-12-28 by Change `di-effect-feedback-fixes`: the rule refuses only a confident
+invocation. An option flag must be shaped like `-x` or `--name`, a path operand has no whitespace,
+and a code span whose `command_invocation` is unresolved (`None`) is not a violation.

@@ -62,6 +62,17 @@ def test_a_refused_request_exits_2_with_its_result_on_stdout(
     assert payload["next"]["kind"] == "instruction"
 
 
+def test_a_tuple_option_takes_several_values_in_one_occurrence(tmp_path) -> None:
+    """`--paths a b` parses like `--paths a --paths b`; the second word is no unused token."""
+    argv = ("lane", "format", "--check", "--json", "--root", str(tmp_path))
+    one = run_ethos_raw(*argv, "--paths", "a", "b", cwd=tmp_path)
+    repeated = run_ethos_raw(*argv, "--paths", "a", "--paths", "b", cwd=tmp_path)
+
+    one_payload = json.loads(one.stdout)
+    assert one_payload["state"] != "usage_refused"
+    assert one_payload["required_gaps"] == json.loads(repeated.stdout)["required_gaps"]
+
+
 _REQUIRING = [
     name
     for name, command in COMMANDS.items()

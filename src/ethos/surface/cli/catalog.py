@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Annotated
 from typing import Any
 from typing import cast
+from typing import get_origin
 
 from cyclopts import App
 from cyclopts import Parameter
@@ -80,7 +81,11 @@ def _parameter(command: Command, name: str) -> inspect.Parameter:
         default=inspect.Parameter.empty if info.is_required() else info.default,
         annotation=Annotated[
             annotation,
-            Parameter(help=info.description or "", allow_leading_hyphen=name in command.hyphen),
+            Parameter(
+                help=info.description or "",
+                allow_leading_hyphen=name in command.hyphen,
+                consume_multiple=get_origin(annotation) is tuple,
+            ),
         ],
     )
 

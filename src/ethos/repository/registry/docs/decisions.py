@@ -141,7 +141,7 @@ def _execution_violation(tokens: tuple[Token, ...]) -> str:
         if any(child.type == "html_inline" for child in token.children or ()):
             return "html_inline"
         if any(
-            child.type == "code_inline" and command_invocation(child.content) is not False
+            child.type == "code_inline" and command_invocation(child.content) is True
             for child in _rationale_children(token)
         ):
             return "inline_invocation"

@@ -40,6 +40,12 @@ from ethos.repository.policy.references.observation import product_references_fr
         ("Each repository's profile owns current behavior.", False),
         ("See docs/proof.md for the evidence.", None),
         ("a < b is a comparison, not an execution request.", False),
+        ("the band [now - 17 days, now - 7 days) holds 2026.12.11", None),
+        (
+            'logged "Tiered store : path : /cold/dnode1, store type : S3, bucket : ddb-cold" and',
+            None,
+        ),
+        ("head -1 file", None),
         ("'unterminated", None),
     ],
 )

@@ -190,6 +190,31 @@ def test_shared_decision_contract_refuses_diagnosed_mismatches_without_mutation(
     assert path.read_text() == source
 
 
+@pytest.mark.parametrize(
+    ("rationale", "gap"),
+    [
+        ("The log line `Tiered store : path : //data/cold, store type : DISK` was recorded.", None),
+        ("The band [now - 17 days, now - 7 days) holds the partition.", None),
+        ("The run read `cat /etc/hosts` from the host.", "docs_decision_execution_content"),
+    ],
+)
+def test_decision_rationale_refuses_only_a_confident_invocation(
+    tmp_path: Path, rationale: str, gap: str | None
+) -> None:
+    """An unresolved code span and prose hyphens stay valid; a confident command still blocks."""
+    path = tmp_path / "docs/dr-0001-rationale.md"
+    path.parent.mkdir()
+    path.write_text(
+        decision_fixture().replace("Current behavior stays with the contract.", rationale)
+    )
+
+    report = docs_health_report(tmp_path)
+
+    assert report["verdict"] == ("pass" if gap is None else "block")
+    if gap is not None:
+        assert any(value.startswith(gap) for value in report["required_gaps"])
+
+
 @pytest.mark.parametrize("docs", ["docs", "handbook"])
 @pytest.mark.parametrize("section", ["Decision", "Evidence and Revisit"])
 @pytest.mark.parametrize(

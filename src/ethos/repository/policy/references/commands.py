@@ -387,20 +387,32 @@ def command_invocation(text: str, vocabulary: CommandVocabulary | None = None) -
 def _invocation_shape(
     command: tuple[str, ...], vocabulary: CommandVocabulary | None, source: str
 ) -> bool | None:
-    if vocabulary is not None and command_identity(command, vocabulary):
-        return True
     child = _wrapped_command_tokens(command, _executable_identity(command[0]))
-    if child:
+    if child or (vocabulary is not None and command_identity(command, vocabulary)):
         return True
     executable = command[0].replace("\\", "/").rsplit("/", maxsplit=1)[-1]
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.+-]*", executable):
         return False
     operand = command[1]
-    if any(argument.startswith("-") for argument in command[1:]):
+    options = [_option_kind(argument) for argument in command[1:]]
+    if True in options:
         return True
-    if operand.startswith(("/", "./", "../", "$")) or "/" in operand:
+    if (operand.startswith(("/", "./", "../", "$")) or "/" in operand) and not any(
+        character.isspace() for character in operand
+    ):
         return None if re.search(r"[.!?]$", source) else True
+    if None in options:
+        return None
     return False if re.search(r"[.!?]$", source) else None
+
+
+def _option_kind(argument: str) -> bool | None:
+    """Classify a leading-hyphen token: a confident option, an ambiguous one, or not an option."""
+    if not argument.startswith("-"):
+        return False
+    if argument == "-":
+        return None
+    return True if re.fullmatch(r"--?[A-Za-z][A-Za-z0-9_-]*", argument) else None
 
 
 def command_identity(

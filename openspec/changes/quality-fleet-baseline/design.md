@@ -36,7 +36,8 @@ zero-cost (`quality-gate-tightening`) → `quality-dead-code-and-size` (ETHOS ad
 first) → this Change per repository → `quality-security-and-supply` → B group thresholds
 (`quality-type-lint-strictness`, `quality-coverage-and-mutation`).
 
-1. ETHOS itself: build and prove the adapters, retire its own `.config/checks` wrappers.
+1. ETHOS itself: build and prove the adapters. Its `.config/checks/<tool>/` directories hold
+   only native configuration and stay (confirmed 2026-12-27); no wrapper script retires.
 2. Repositories that already run the tool: openai-responses-proxy (vulture, gitleaks,
    deptry), aigw-cli (scc, golangci-lint), architecture-publisher (knip) — retire their
    private scripts in the same batch.

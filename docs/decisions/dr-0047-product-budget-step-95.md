@@ -12,6 +12,7 @@ relations:
     - DR-0050
     - DR-0054
     - DR-0056
+    - DR-0058
 ---
 
 # DR-0047: The Product Ceiling Moves to 95,000 Because Removal Cannot Make the Room
@@ -108,4 +109,6 @@ starts from the readings above. (Added to by
 [DR-0054](dr-0054-budget-review-0-2-0.md): the ceilings stay and the reviewed version is 0.2.0.
 Reviewed at 0.3.0-beta.1 by [DR-0056](dr-0056-budget-review-0-3-0.md): the ceilings stay, the
 recheck point moves to 94,500 for the product and 129,900 for the tests, and the reviewed version
-is 0.3.0-beta.1.)
+is 0.3.0-beta.1. Reviewed again at 0.3.0-beta.1 by
+[DR-0058](dr-0058-budget-recheck-0-3-0-beta-1-product.md): the ceilings stay and the product
+recheck point moves to 94,750.)

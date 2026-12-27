@@ -56,7 +56,15 @@ def execute_hook(root: Path, name: str, args: tuple[str, ...], *, stdin: IO[str]
                 reports = _reference_transaction(repo, args, stdin)
             else:
                 admission = import_module("ethos.adapters.repo.hook.admission")
-                reports = admission.admit_hook(repo, name, args, stdin=stdin)
+                # One push of many refs is one invocation: the Attestation set and the peer
+                # advertisement are observed once for all the push updates.
+                scope = (
+                    import_module("ethos.adapters.repo.invocation_facts").invocation_scope()
+                    if name == "pre-push"
+                    else contextlib.nullcontext()
+                )
+                with scope:
+                    reports = admission.admit_hook(repo, name, args, stdin=stdin)
     except (
         OSError,
         RuntimeError,

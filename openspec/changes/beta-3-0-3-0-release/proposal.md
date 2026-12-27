@@ -21,7 +21,7 @@ archived since `v0.3.0-beta.2` (2026-12-27) are `supply-latest-stable-pins`,
 - `VERSION` moves to `0.3.0-beta.3`.
 - `[Unreleased]` becomes the `0.3.0-beta.3` entry, dated 2026-12-28, the tag's day, completed from
   the census of the five Changes archived since `v0.3.0-beta.2` and of `src/`, `system/` and
-  `docs/reference/`: every observable change gets its line, and the entry names the journeys the
+  `docs/`: every observable change gets its line, and the entry names the journeys the
   target does not qualify and the releases it upgrades from.
 - `.ethos/release.toml` records `[release.upgrade_from]` as `ethos lane upgrade-from` derives it
   after the commit that moves `VERSION`.

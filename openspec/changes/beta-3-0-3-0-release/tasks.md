@@ -26,8 +26,10 @@
       `4138bfe59..ee9d10e89`: a fresh general-purpose agent covered every changed path; its four
       findings (commit count 21 to 23, subject wording, tick commit subject, census paths) are
       answered in the next commit. No blocker.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done at `e7973c1f7` (tree `c60b14146`): static checks passed; the
+      ticketed precheck passed with 0 findings (impacted tests 1930 passed, 1 skipped in 553.65 s;
+      ticket b3-pc2, admitted 01:52:27, released 02:01:57).
 
 ## Workflow follow-up
 

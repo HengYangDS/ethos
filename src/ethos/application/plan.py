@@ -415,8 +415,17 @@ def matching_rule_gates(root: Path, paths: tuple[str, ...]) -> RuleGateSelection
     else:
         scope_state = "narrowed"
     if scope_state.startswith("complete_"):
+        # A gate a rule selected keeps its rule-derived reasons; only the gates no rule selected
+        # report the fallback.
+        selected_reasons = {str(gate["id"]): gate["selection_reasons"] for gate in required_gates}
         required_gates = [
-            {**gate, "selection_reasons": [{"kind": "complete_fallback"}]} for gate in full_gates
+            {
+                **gate,
+                "selection_reasons": selected_reasons.get(
+                    str(gate["id"]), [{"kind": "complete_fallback"}]
+                ),
+            }
+            for gate in full_gates
         ]
     return RuleGateSelection(
         matched_rules, required_gates, compile_gaps, unmatched_paths, scope_state

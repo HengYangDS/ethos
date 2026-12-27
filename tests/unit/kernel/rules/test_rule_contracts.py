@@ -105,6 +105,21 @@ def test_rule_conflict_reaches_selection_without_partial_policy(
     ]
 
 
+def test_a_rule_identity_conflict_keeps_the_consumer_gaps(tmp_path: Path) -> None:
+    """A rule set that fails validation still names every consumer gap of its rules."""
+    write_rules(
+        tmp_path,
+        rule_payload(id="custom.docs", non_waivable=True, consumes_rules=["custom.missing"]),
+        rule_payload(id="custom.docs"),
+    )
+    compiled = compile_rules(tmp_path)
+    assert compiled["rules"] == []
+    assert compiled["compile_gaps"] == [
+        "rule_identity_conflict:custom.docs",
+        "unknown_rule_consumes:custom.docs:custom.missing",
+    ]
+
+
 def test_compiled_rule_projection_omits_unconsumed_digests(tmp_path: Path) -> None:
     compiled = compile_rules(tmp_path)
     assert sorted(compiled) == [

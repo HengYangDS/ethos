@@ -209,8 +209,10 @@ def _rule_gate_definitions(
 
 
 def _rule_set_with_consumer_gaps(
-    profile_stack: list[str], rules: list[Rule], compile_gaps: list[str]
-) -> RuleSet:
+    profile_stack: list[str], rules: list[Rule]
+) -> tuple[RuleSet, list[str]]:
+    """Build the rule set and its gaps; a validation failure keeps every rule's consumer gaps."""
+    gaps: list[str] = []
     try:
         rule_set = RuleSet(
             id="ethos-rules",
@@ -218,18 +220,18 @@ def _rule_set_with_consumer_gaps(
             rules=tuple(sorted(rules, key=lambda rule: rule.id)),
         )
     except ValidationError as error:
-        compile_gaps.extend(
+        gaps.extend(
             str(detail.get("ctx", {}).get("error", detail["msg"])) for detail in error.errors()
         )
         rule_set = RuleSet(id="ethos-rules", profile_layers=tuple(profile_stack), rules=())
-    resolved_ids = {rule.id for rule in rule_set.rules}
-    compile_gaps.extend(
+    resolved_ids = {rule.id for rule in rules}
+    gaps.extend(
         f"unknown_rule_consumes:{rule.id}:{target}"
-        for rule in rule_set.rules
+        for rule in rules
         for target in rule.consumes_rules
         if target not in resolved_ids
     )
-    return rule_set
+    return rule_set, gaps
 
 
 def compile_rules(root: Path) -> dict[str, object]:
@@ -238,8 +240,8 @@ def compile_rules(root: Path) -> dict[str, object]:
     profile_stack, profile_gaps = resolve_profile_stack(config)
     rules, rule_gaps = _rules_as_contracts(root, config, profile_stack)
     gate_definitions, full_policy, gate_gaps = _rule_gate_definitions(root, rules)
-    compile_gaps = [*profile_gaps, *rule_gaps, *gate_gaps]
-    rule_set = _rule_set_with_consumer_gaps(profile_stack, rules, compile_gaps)
+    rule_set, rule_set_gaps = _rule_set_with_consumer_gaps(profile_stack, rules)
+    compile_gaps = [*profile_gaps, *rule_gaps, *gate_gaps, *rule_set_gaps]
     rule_set_payload = rule_set.model_dump(mode="json")
     source_refs = ["product:starter-rules"]
     if rules_path(root).exists():

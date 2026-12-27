@@ -108,6 +108,33 @@ def test_unmatched_changed_path_selects_the_full_proof_gate_set(tmp_path: Path) 
     )
 
 
+def test_unmatched_changed_path_keeps_the_reason_of_a_matched_rule_gate(tmp_path: Path) -> None:
+    write_rules(
+        tmp_path,
+        rule_payload(
+            id="custom.a",
+            path_globs=["alpha/**"],
+            required_gates=["docs-registry"],
+        ),
+    )
+    compiled = compile_rules(tmp_path)
+    selection = matching_rule_gates(tmp_path, ("alpha/a.py", "other/file.txt"))
+    assert selection.scope_state == "complete_unmatched_paths"
+    assert selection.unmatched_paths == ["other/file.txt"]
+    assert [gate["id"] for gate in selection.required_gates] == [
+        gate["id"] for gate in compiled["full_proof_gates"]
+    ]
+    reasons = {gate["id"]: gate["selection_reasons"] for gate in selection.required_gates}
+    assert reasons["docs-registry"] == [
+        {"rule": "custom.a", "kind": "path_match", "path": "alpha/a.py"}
+    ]
+    assert all(
+        reasons[gate["id"]] == [{"kind": "complete_fallback"}]
+        for gate in compiled["full_proof_gates"]
+        if gate["id"] != "docs-registry"
+    )
+
+
 def test_zero_changed_paths_reports_empty_scope(tmp_path: Path) -> None:
     selection = matching_rule_gates(tmp_path, ())
     assert selection.scope_state == "empty"

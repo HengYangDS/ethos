@@ -104,6 +104,7 @@ class Feed:
     retain: tuple[str, ...] = ()
     trailers: frozenset[str] = frozenset()
     paragraphs: frozenset[str] = frozenset()
+    trails: tuple[str, ...] = ()
 
     @classmethod
     def of(
@@ -118,7 +119,7 @@ class Feed:
         trailers: Iterable[str] = (),
         paragraphs: Iterable[str] = (),
     ) -> Feed:
-        """Normalize declared values; a path of one segment never counts alone.
+        """Normalize declared values; a path of one segment counts only after a declared host.
 
         A citation is `<path>!<n>`, and its path is declared with it. A retained prefix is public
         text that stays after a declared host; trailers and closing paragraphs are exact text.
@@ -126,12 +127,14 @@ class Feed:
         cited = frozenset(
             item for item in map(normalized_path, citations) if _CITED.fullmatch(item)
         )
-        named = (*paths, *(item.partition("!")[0] for item in cited))
-        whole = {path for path in map(normalized_path, named) if "/" in path}
+        sources = (*paths, *(item.partition("!")[0] for item in cited))
+        named = {path for path in map(normalized_path, sources) if path}
+        whole = {path for path in named if "/" in path}
         return cls(
             hosts=frozenset(_lowered(host).strip("[]") for host in hosts if host),
             ports=frozenset(ports),
             paths=tuple(sorted(whole, key=len, reverse=True)),
+            trails=tuple(sorted(named - whole, key=len, reverse=True)),
             ids=frozenset(ids),
             citations=cited,
             retain=tuple(
@@ -146,6 +149,10 @@ class Feed:
         return bool(
             self.hosts or self.ports or self.paths or self.ids or self.trailers or self.paragraphs
         )
+
+    def bound_paths(self) -> tuple[str, ...]:
+        """Return the declared paths that may follow a declared host, longest first."""
+        return tuple(sorted((*self.paths, *self.trails), key=len, reverse=True))
 
     def fed_number(self, role: str, value: int) -> bool:
         """Return whether a closed-context number is a fed project ID or a fed, uncommon port."""
@@ -324,7 +331,7 @@ def _paths(line: str, feed: Feed) -> list[tuple[Span, ...]]:
     }
     found: list[tuple[Span, ...]] = []
     for start in sorted(starts):
-        fed = _fed_path(line, start, feed)
+        fed = _fed_path(line, start, feed.paths)
         if fed is not None and _path_starts(line, start, encoded="/" not in line[start : fed[0]]):
             found.append((_path_span(line, start, *fed, feed),))
     return found
@@ -359,13 +366,13 @@ def _host_bounded(line: str, start: int, end: int) -> bool:
     return head and tail
 
 
-def _fed_path(line: str, start: int, feed: Feed) -> tuple[int, str] | None:
+def _fed_path(line: str, start: int, paths: Collection[str]) -> tuple[int, str] | None:
     """Return the end and value of the longest fed path whose whole segments start at `start`.
 
     The path may be written or percent-encoded; its value is the decoded, normalized path.
     """
     lowered = _lowered(line)
-    for path in feed.paths:
+    for path in paths:
         for spelled in (path, path.replace("/", "%2f")):
             if lowered.startswith(spelled, start) and (
                 (end := _path_end(line, start + len(spelled), encoded=spelled != path)) is not None
@@ -410,7 +417,7 @@ def _scp(line: str, host: Span, feed: Feed) -> tuple[Span, ...]:
 
     A retained prefix after the colon stays, so only the host is replaced.
     """
-    path = _fed_path(line, host.end + 1, feed)
+    path = _fed_path(line, host.end + 1, feed.paths)
     if path is not None:
         return (host, Span(host.end + 1, path[0], "path", "path", path=path[1]))
     if _retained(line, host.end + 1, feed):
@@ -421,12 +428,13 @@ def _scp(line: str, host: Span, feed: Feed) -> tuple[Span, ...]:
 def _spanned(line: str, bare: Span, feed: Feed) -> tuple[Span, ...]:
     """Extend a host, with its port, over the fed path after it; an unfed path is manual.
 
-    A retained prefix after the host stays, so only the host and its port are replaced.
+    A one-segment path counts only here, right after a declared host. A retained prefix after the
+    host stays, so only the host and its port are replaced.
     """
     after = bare.end
     if line[after : after + 1] != "/" or not _SEGMENT.match(line, after + 1):
         return (bare,)
-    path = _fed_path(line, after + 1, feed)
+    path = _fed_path(line, after + 1, feed.bound_paths())
     if path is not None:
         return (replace(bare, end=path[0], kind="prefix", path=path[1]),)
     if _retained(line, after + 1, feed):

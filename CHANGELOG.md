@@ -12,12 +12,60 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.3.0-beta.2] - 2026-12-27
+
 ### Added
 
-- `ethos lane lease revoke` deletes one exact expired Lease row whose Work Lane ref is absent,
-  from the accepted root, by compare of its four coordinates. `ethos lane retire absorbed-ref`
-  now also retires a ref whose Lease row is expired and revokes that exact row after the ref
-  deletion.
+- `ethos lane lease revoke` deletes one exact expired Lease row whose Work Lane ref is absent, on
+  the accepted root, by compare of its four coordinates, given as `--branch`, `--holder-ref`,
+  `--generation` and `--expires-at`; `--apply` deletes the row. A valid or missing row, a row
+  whose ref still exists and one whose coordinates moved are refused with `lease_not_expired`,
+  `work_lane_missing_lease`, `lease_revoke_ref_present` or `lease_generation_stale`; a root other
+  than the accepted root is refused with `lease_revoke_requires_accepted_root`.
+- A rule may declare `consumes_rules`, the rule ids whose subjects it consumes. A changed path that
+  selects a rule selects, transitively, every rule that consumes it, and each required gate of
+  `ethos plan --changed --json` carries the `selection_reasons` that selected it: the rule and the
+  path that matched, or the rule and the consumed rule; a gate selected by the complete-gate
+  fallback carries the reason `complete_fallback`. A consumer declaration that names an unknown
+  rule id is a rule-set compilation gap reported as `unknown_rule_consumes:<rule id>:<target>`,
+  which the gap registry lists.
+- `ethos plan --changed --json` reports `data.scope_state` — `empty`, `narrowed`,
+  `complete_unmatched_paths` or `complete_rule_gaps` — and `data.unmatched_paths`, the changed
+  paths that no active rule matched.
+- The repository paradigm states two requirements. `external-links` runs only in its hosted CI job
+  and is excluded from the default and full proof sets. The scc gate reports each file's complexity
+  score as a report item that never refuses a repository alone, through one ETHOS adapter that
+  reads `.config/checks/scc/scc.toml` as its only repository policy input.
+
+### Changed
+
+- `ethos lane retire absorbed-ref` retires one exact unlinked topic ref whose Lease row is expired:
+  the preview admits the deletion, the apply revokes that exact expired row after the ref deletion,
+  and a row in another state or one whose coordinates changed before the effect blocks with its
+  state gap or `absorbed_ref_lease_drift` and deletes neither the ref nor the row.
+- Changed-scope gate selection fails closed: a changed path that matches no active rule, a
+  compilation gap of the rule set, or a matched rule's required gate that resolves to no declared
+  gate selects the complete gate set that a full proof runs, and the plan names every unmatched
+  path and compilation gap. A rule's required gates resolve against the repository's declared gate
+  set, so a rule that names a declared gate outside the starter rules' gates selects it; before,
+  an unresolved gate was skipped.
+- The repository-governance specification states that a current effect's own fast-forward of the
+  accepted branch brings a pre-adoption pre-state under the accepted identity, and that historical
+  effect identity survives profile schema evolution.
+- Not qualified by this release:
+  - a receipted rollback from a declared pin and a pin followed across landings, each reported by
+    the journey as `not_qualified`;
+  - interruption recovery and uninstall while a consumer runs, which the journey reports as
+    `not_qualified`;
+  - GitLab-hosted CI and GitLab publication, which the target does not declare, and the Homebrew
+    channel, which it does not qualify;
+  - Windows x64, which the target does not declare.
+- 0.3.0-beta.2 upgrades from 0.3.0-beta.1 and 0.2.0. The command `ethos lane upgrade-from`
+  reads 21 subjects inside the window on the releasing host at `74ddb008f`: 20 pin 0.3.0-beta.1
+  and 1 pins 0.2.0; none names an unlisted release, 3 consumer records could not be read, and no
+  installation records no consumer. The release binding records `0.3.0-beta.1` and `0.2.0` under
+  `[release.upgrade_from]` as `attested-main` and keeps the earlier 0.2.0-beta.14 to
+  0.2.0-beta.18 entries.
 
 ### Fixed
 
@@ -26,6 +74,18 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `data.remediation` as `land` does. An axis of the code correctness map that the profile maps to
   no gate is refused as `quality_gate_undeclared:<axis>`; the registry states the repairs of the
   proof-policy family, and the configuration reference states the `[proof]` declaration.
+- The pre-push hook runs its admission inside one invocation scope, so the Attestation set is read
+  and validated once per push instead of once for every ref line that the push updates. A push
+  into a repository with a large Attestation set no longer exceeds the publication timeout in its
+  own hook.
+- The rebuild scan and transform replace a one-segment declared path inside a typed span of a
+  declared host, its optional port and that segment — `https://<host>:<port>/v1` — together with
+  the host and port, and leave the segment standing where it does not follow a declared host;
+  rebuild readiness accepts such a record with the scan's count. A `retain` prefix whose first
+  segment is that path refuses with `rebuild_retain_declared:<index>`.
+- Known defects that a release has repaired leave `defects/`: this release deletes
+  `prepush-hook-revalidates-attestation-set` (the pre-push hook validated the whole Attestation
+  set again for every pushed ref). 107 entries remain.
 
 ## [0.3.0-beta.1] - 2026-12-24
 

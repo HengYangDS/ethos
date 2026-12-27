@@ -16,12 +16,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Added
 
-- `ethos lane lease revoke --branch <ref> --holder-ref <ref> --generation <n> --expires-at <time>
-  [--apply]` deletes one exact expired Lease row whose Work Lane ref is absent, on the accepted
-  root, by compare of its four coordinates. A valid or missing row, a row whose ref still exists
-  and one whose coordinates moved are refused with `lease_not_expired`, `work_lane_missing_lease`,
-  `lease_revoke_ref_present` or `lease_generation_stale`; a root other than the accepted root is
-  refused with `lease_revoke_requires_accepted_root`.
+- `ethos lane lease revoke` deletes one exact expired Lease row whose Work Lane ref is absent, on
+  the accepted root, by compare of its four coordinates, given as `--branch`, `--holder-ref`,
+  `--generation` and `--expires-at`; `--apply` deletes the row. A valid or missing row, a row
+  whose ref still exists and one whose coordinates moved are refused with `lease_not_expired`,
+  `work_lane_missing_lease`, `lease_revoke_ref_present` or `lease_generation_stale`; a root other
+  than the accepted root is refused with `lease_revoke_requires_accepted_root`.
 - A rule may declare `consumes_rules`, the rule ids whose subjects it consumes. A changed path that
   selects a rule selects, transitively, every rule that consumes it, and each required gate of
   `ethos plan --changed --json` carries the `selection_reasons` that selected it: the rule and the

@@ -7,7 +7,7 @@ See proposal.md, Why. The lane cuts from accepted `dev` `4138bfe59`, where `dev`
 2026-12-28, the tag's day. If the tag does not fall on the day the entry is dated, move the
 entry's date to the tag's day and say in this design why it moved.
 
-`v0.3.0-beta.2..4138bfe59` is 21 commits, with five Changes archived since the tag:
+`v0.3.0-beta.2..4138bfe59` is 23 commits, with five Changes archived since the tag:
 `supply-latest-stable-pins`, `budget-review-0-3-0-beta-1`, `docs-index-ceiling-text`,
 `release-tag-parameter-removal` and `rebuild-tag-original-qualification`. At `4138bfe59`
 `defects/` holds 108 entries, one of them `state: "closed"`:
@@ -37,12 +37,12 @@ entry; 107 entries remain, one closed.
    prerelease is `0.3.0-beta.3`. No change since `v0.3.0-beta.2` alters a documented argument, exit
    code or persisted-state contract incompatibly, so the entry carries no Breaking line.
 2. **The entry is written from the census of the Changes archived since the previous tag and of
-   the source, schema and command-reference diff.** Every observable change gets a line.
+   the source and documentation diff.** Every observable change gets a line.
    `supply-latest-stable-pins` moves eight Mise pins and the `jdx/mise-action` pin of ETHOS's own
    CI supply; `budget-review-0-3-0-beta-1` moves internal budget records and thresholds;
    `release-tag-parameter-removal` removes an internal parameter that the CLI already refused, so
-   no observable behavior changes. The entry names none of the three. It states the `publish
-   --rebuild` repair of `rebuild-tag-original-qualification` and the index-ceiling sentence of
+   no observable behavior changes. The entry names none of the three. It states the repair of
+   `publish --rebuild` from `rebuild-tag-original-qualification` and the index-ceiling sentence of
    `docs-index-ceiling-text`.
 3. **`[release.upgrade_from]` is derived, not chosen.** `ethos lane upgrade-from --json` at the
    lane head after the `VERSION` commit names the releases the record upgrades from; the existing

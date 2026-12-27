@@ -40,9 +40,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   applied rebuild on the proof its original release record embeds, instead of judging the tag
   commit's CHANGELOG under today's heading grammar; a tag no receipt or rebuild binds keeps
   today's policy.
+- `ethos plan --changed --json` keeps a rule-selected gate's rule-derived `selection_reasons` in a
+  complete scope; only a gate no rule selected reports `complete_fallback`. A rule-set validation
+  failure keeps the consumer gaps computed from its input rules.
 - Known defects that a release has repaired leave `defects/`: this release deletes
   `rebuild-tag-judged-under-todays-changelog-grammar` (a rebuilt release tag was refused under
-  today's CHANGELOG grammar). 107 entries remain.
+  today's CHANGELOG grammar). 111 entries remain.
 
 ## [0.3.0-beta.2] - 2026-12-27
 

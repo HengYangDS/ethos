@@ -12,6 +12,32 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.3.0-beta.3] - 2026-12-28
+
+### Changed
+
+- The directory README paragraph of the documentation registry states that a repository may
+  declare its index ceiling higher in `.ethos/rules.toml` `[paradigm.size]` within the paradigm's
+  bound, with its reason, as for the document ceiling.
+- Not qualified by this release:
+  - a receipted rollback from a declared pin and a pin followed across landings, each reported by
+    the journey as `not_qualified`;
+  - interruption recovery and uninstall while a consumer runs, which the journey reports as
+    `not_qualified`;
+  - GitLab-hosted CI and GitLab publication, which the target does not declare, and the Homebrew
+    channel, which it does not qualify;
+  - Windows x64, which the target does not declare.
+
+### Fixed
+
+- `ethos publish --rebuild` publishes a re-created release tag bound by a re-tag receipt or an
+  applied rebuild on the proof its original release record embeds, instead of judging the tag
+  commit's CHANGELOG under today's heading grammar; a tag no receipt or rebuild binds keeps
+  today's policy.
+- Known defects that a release has repaired leave `defects/`: this release deletes
+  `rebuild-tag-judged-under-todays-changelog-grammar` (a rebuilt release tag was refused under
+  today's CHANGELOG grammar). 107 entries remain.
+
 ## [0.3.0-beta.2] - 2026-12-27
 
 ### Added

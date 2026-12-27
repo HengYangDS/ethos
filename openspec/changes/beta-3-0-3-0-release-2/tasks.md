@@ -18,8 +18,10 @@
       general-purpose agent reviewed `14ab73dda..441c657fd` and found no blocker; its nits were the
       archive count (six to seven, `beta-3-0-3-0-release` named) and the tasks indent (fixed at
       `468d1cc02`); its remaining nit is the commit scope of `441c657fd`, kept as written.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done at `7ff2fb6ca` (tree `2ffa1f045`): static checks passed; the
+      ticketed precheck passed with 0 findings (impacted tests 707 passed, 1 skipped in 133.58 s;
+      ticket b3r2-pc1, admitted and released 06:44:05 to 06:46:35).
 
 ## Workflow follow-up
 

@@ -173,6 +173,23 @@ def test_a_rebuilt_history_reaches_only_empty_peers_and_continues(
     assert (lost["verdict"], list(lost["required_gaps"])) == ("block", ["rebuild_ref_state"])
 
 
+def test_a_rebuilt_tag_publishes_under_the_grammar_of_its_original_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Today's CHANGELOG grammar never re-judges a rebuilt tag: its original record qualifies it."""
+
+    def later_grammar(_text: str | None, **_kwargs: object) -> tuple[str, ...]:
+        return ("release_changelog_heading_invalid:Unreleased",)
+
+    repo, peers, _before, new = _released_and_rebuilt(tmp_path)
+    monkeypatch.setattr(release, "changelog_errors", later_grammar)
+
+    done = _publish(repo, new, "--apply", "--authorize")
+
+    assert (done["verdict"], done["state"]) == ("pass", "published")
+    assert _held(peers["github"])[TAG_REF] == git(repo, "rev-parse", TAG_REF)
+
+
 def test_a_retired_ref_is_never_published_and_never_names_a_missing_one(tmp_path: Path) -> None:
     """The apply removed the retired branch; publish sends the rest and names no missing ref."""
     repo, peers, _before, new = _released_and_rebuilt(tmp_path, retired=True)

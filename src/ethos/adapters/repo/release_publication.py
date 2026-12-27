@@ -49,6 +49,11 @@ def release_publication_selection(
     return selected, release_qualification(plan)
 
 
+def _needs_release_tag_policy(target_ref: str, accepted: Mapping[str, object] | None) -> bool:
+    """Judge a tag under today's policy unless a receipt or rebuild bound it to its original."""
+    return target_ref.startswith("refs/tags/") and not (accepted or {}).get("recreated_tag")
+
+
 def publication_source_baseline(
     repo: Path,
     *,
@@ -80,7 +85,7 @@ def publication_source_baseline(
             except ValueError as error:
                 if str(error) != "accepted_closeout_effect_not_attested":
                     raise
-            if target_ref.startswith("refs/tags/"):
+            if _needs_release_tag_policy(target_ref, accepted):
                 release_tag_policy(repo, proof_head, target_ref.removeprefix("refs/tags/"))
             if accepted is not None:
                 qualification = accepted.get("qualification")

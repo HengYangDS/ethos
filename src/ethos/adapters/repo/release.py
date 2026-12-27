@@ -272,6 +272,7 @@ def accepted_release_source(
             else {}
         ),
         **({"qualification": release_qualification(plan)} if plan is not None else {}),
+        "recreated_tag": mapped is not None,
     }
 
 

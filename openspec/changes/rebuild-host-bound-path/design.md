@@ -48,8 +48,9 @@ Alternatives rejected:
 
 A declared trail binds like any span: its digest resolves among the discovered host-with-path
 candidates, its count and witness are the occurrence model's, and its host is admitted as any
-span's host is. The existing `rebuild_undeclared_after_host` gap still refuses a segment after a
-host that no span declares.
+span's host is. A retain prefix whose first segment is a declared trail refuses as a declared
+item, so the trail never silently takes a prefix the owner asked to keep. The existing
+`rebuild_undeclared_after_host` gap still refuses a segment after a host that no span declares.
 
 ## Risks / Trade-offs
 

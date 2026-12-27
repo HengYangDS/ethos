@@ -201,7 +201,8 @@ def retain_gaps(
         parts = prefix.strip("/").split("/")
         whole = ("/".join(parts[:count]) for count in range(1, len(parts) + 1))
         keyed = {entry_digest(key, marker_image("path", path=path)) for path in whole}
-        if replacement_spans(prefix, declared) or keyed & path_digests:
+        trail = parts[0].lower() in feed.trails
+        if replacement_spans(prefix, declared) or keyed & path_digests or trail:
             yield f"rebuild_retain_declared:{index}"
         if not _following(feed.hosts, prefix.strip("/"), texts, separators="/:"):
             yield f"rebuild_retain_unused:{index}"

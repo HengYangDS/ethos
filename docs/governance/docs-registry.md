@@ -320,7 +320,9 @@ internals and external conventions do not establish current entrypoints.
 `README.md` is retained only when it is the actual index and navigation entrypoint
 for its directory: it declares `role: index`, states the directory's purpose and scope, routes to
 its children and stays within the index ceiling, the paradigm parameter
-`size.index_nonblank_lines`, in nonblank lines; policy, procedure, evidence and history live on
+`size.index_nonblank_lines`, in nonblank lines. A repository may declare a higher index ceiling
+for itself in `.ethos/rules.toml` `[paradigm.size]`, within the paradigm's bound, with its
+reason, as for the document ceiling above. Policy, procedure, evidence and history live on
 named pages. A directory with one substantive child
 does not receive a README merely because the directory exists; an empty
 directory and a marker-only README are removed. A directory with at least two

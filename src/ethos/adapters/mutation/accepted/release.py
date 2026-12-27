@@ -293,12 +293,10 @@ class _ReleaseFacts:
     applies: bool
 
 
-def _selection_tag(
-    root: Path, head: str, previous: str, tag: str
-) -> tuple[str, dict[str, object] | None]:
+def _selection_tag(root: Path, head: str, previous: str) -> tuple[str, dict[str, object] | None]:
     """Name the tag the committed version declares, or the block when it names none."""
-    if tag or not head:
-        return tag, None
+    if not head:
+        return "", None
     try:
         return release_tag_name(root, head), None
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
@@ -394,16 +392,15 @@ def promote_release(
     *,
     head: str,
     previous: str,
-    tag: str = "",
     apply: bool = False,
     authorized: bool = False,
     identity_transition: bool = False,
     base: str = "",
 ) -> dict[str, object]:
     """Select an independent release or tag already aligned accepted-mirror content."""
-    # The committed version names the tag; a supplied one only asserts it. A head that names no
-    # version blocks here with its own gap, before any request or effect exists.
-    tag, blocked = _selection_tag(root, head, previous, tag)
+    # The committed version names the tag. A head that names no version blocks here with its own
+    # gap, before any request or effect exists.
+    tag, blocked = _selection_tag(root, head, previous)
     if blocked is not None:
         return blocked
     selection = ReleaseSelection(

@@ -349,7 +349,6 @@ def test_release_faults_preserve_objects_and_recover_once(
         root=repo,
         head=head,
         previous=head if release_mirror == "accepted_ff" else old,
-        tag="" if boundary == "before-cas" and release_mirror == "independent" else "v1.2.3",
         apply=True,
         authorized=True,
     )
@@ -441,7 +440,7 @@ repo, old, head, boundary, marker = sys.argv[1:]
 owner, name = ((release, 'create_signed_tag') if boundary == 'tag-object'
                else (effects, '_run_effect_program'))
 pause_after_effect(owner, name, Path(marker))
-print(release.promote_release(root=Path(repo),head=head,previous=old,tag='v1.2.3',apply=True,authorized=True),flush=True)
+print(release.promote_release(root=Path(repo),head=head,previous=old,apply=True,authorized=True),flush=True)
 """
     kill_after_marker(repo, script, (str(repo), previous, head, boundary, str(marker)), marker)
     before = (

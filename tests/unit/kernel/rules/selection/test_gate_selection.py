@@ -82,9 +82,14 @@ def test_unknown_consumer_rule_is_a_compile_gap(tmp_path: Path) -> None:
     assert [gate["id"] for gate in selection.required_gates] == [
         gate["id"] for gate in compiled["full_proof_gates"]
     ]
+    reasons = {gate["id"]: gate["selection_reasons"] for gate in selection.required_gates}
+    assert reasons["docs-registry"] == [
+        {"rule": "custom.a", "kind": "path_match", "path": "alpha/a.py"}
+    ]
     assert all(
-        gate["selection_reasons"] == [{"kind": "complete_fallback"}]
-        for gate in selection.required_gates
+        reasons[gate["id"]] == [{"kind": "complete_fallback"}]
+        for gate in compiled["full_proof_gates"]
+        if gate["id"] != "docs-registry"
     )
 
 

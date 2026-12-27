@@ -41,7 +41,10 @@ re-derive the mapping, so the decision has one reader and one source.
 `release_tag_policy` when the tag is not marked `recreated_tag`. For a bound re-created tag the
 original release record's qualification is the qualification; a tag with no binding keeps the
 current policy, as the requirement's second scenario states. The tag object's own signature,
-header name and immutable identity are still checked by `immutable_tag_commit`.
+header name and immutable identity are still checked by `immutable_tag_commit`, and an undeclared
+tag is refused earlier by `publication_ref_admission`. The declared-tag and version checks of
+`release_tag_policy` belong to today's policy as well: the original record was created under the
+policy of the original commit, which the receipt or rebuild pairs verify.
 
 ## Risks / Trade-offs
 

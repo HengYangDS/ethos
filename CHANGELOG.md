@@ -27,7 +27,8 @@ historical bindings are governed by the [distribution specification](openspec/sp
   `ethos plan --changed --json` carries the `selection_reasons` that selected it: the rule and the
   path that matched, or the rule and the consumed rule; a gate selected by the complete-gate
   fallback carries the reason `complete_fallback`. A consumer declaration that names an unknown
-  rule id is a rule-set compilation gap.
+  rule id is a rule-set compilation gap reported as `unknown_rule_consumes:<rule id>:<target>`,
+  which the gap registry lists.
 - `ethos plan --changed --json` reports `data.scope_state` — `empty`, `narrowed`,
   `complete_unmatched_paths` or `complete_rule_gaps` — and `data.unmatched_paths`, the changed
   paths that no active rule matched.
@@ -82,8 +83,6 @@ historical bindings are governed by the [distribution specification](openspec/sp
   the host and port, and leave the segment standing where it does not follow a declared host;
   rebuild readiness accepts such a record with the scan's count. A `retain` prefix whose first
   segment is that path refuses with `rebuild_retain_declared:<index>`.
-- A consumer declaration that names an unknown rule id reports its rule-set compilation gap as
-  `unknown_rule_consumes:<rule id>:<target>`, which the gap registry now lists.
 - Known defects that a release has repaired leave `defects/`: this release deletes
   `prepush-hook-revalidates-attestation-set` (the pre-push hook validated the whole Attestation
   set again for every pushed ref). 107 entries remain.

@@ -27,6 +27,9 @@ archived since `v0.3.0-beta.1` (2026-12-24) are `lane-operations`, `test-budget-
   after the commit that moves `VERSION`.
 - Under `defects/`, the one entry whose repair ships in this release
   (`prepush-hook-revalidates-attestation-set`) is deleted and named in the CHANGELOG entry.
+- `src/ethos/contracts/codes/gaps.toml` registers `unknown_rule_consumes`, the rule-set
+  compilation gap that `change-scope-gates` emits for a consumer declaration naming an unknown
+  rule id; the independent review found it unregistered.
 
 ## Capabilities
 

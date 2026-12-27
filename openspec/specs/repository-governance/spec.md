@@ -7984,11 +7984,11 @@ header.
 
 #### Scenario: An entry the record cannot hold refuses
 
-- **WHEN** the record holds a free string, a host outside the pattern, a one-segment path, an ID
-  without a context or with an unknown or twice-named context, or an entry whose `count` differs
-  from the count readiness discovers; a witness is misplaced, its object reached by no declared old
-  value or its result's HMAC under the supplied key unequal to its entry's digest; or an original
-  already holds a marker
+- **WHEN** the record holds a free string, a host outside the pattern, a path entry of one segment,
+  an ID without a context or with an unknown or twice-named context, or an entry whose `count`
+  differs from the count readiness discovers; a witness is misplaced, its object reached by no
+  declared old value or its result's HMAC under the supplied key unequal to its entry's digest; or
+  an original already holds a marker
 - **THEN** readiness and the apply refuse by a fixed gap that repeats no value, and nothing is
   written
 
@@ -8022,6 +8022,15 @@ header.
   host, port or scp colon as a leading prefix and is the full path of no merge-request citation
 - **THEN** readiness refuses it as untied by a fixed gap
 - **AND** a tied path's lone occurrences elsewhere take its marker
+
+#### Scenario: A one-segment path takes its marker only after a declared host
+
+- **WHEN** a record holds a typed span of a declared host, its optional port and a path of one
+  segment
+- **THEN** the scan replaces the host, its port and that segment together with one marker only
+  where the segment follows a declared host and its optional port, and the segment elsewhere stays
+- **AND** the typed span binds through its own digest, count and witness like any other span
+- **AND** a retain prefix whose first segment is that path refuses by a fixed gap
 
 #### Scenario: An ID is replaced only inside its named contexts
 

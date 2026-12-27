@@ -1762,6 +1762,7 @@ unknown = { owner = "ethos" }
 unknown_ethos_command_example = { owner = "repository.registry", detail = "the value that follows the colon" }
 unknown_proof_scope = { owner = "application.proof", detail = "the value that follows the colon" }
 unknown_required_fact = { owner = "adapters.mutation" }
+unknown_rule_consumes = { owner = "repository.policy", detail = "the value that follows the colon" }
 unknown_rule_gate = { owner = "repository.policy", detail = "the value that follows the colon" }
 unknown_without_required_gaps = { owner = "ethos" }
 untracked_content_snapshot_drift = { owner = "adapters.repo" }

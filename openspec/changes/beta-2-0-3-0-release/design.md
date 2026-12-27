@@ -10,11 +10,11 @@ entry's date to the tag's day and say in this design why it moved.
 `v0.3.0-beta.1..19a8fbe01` is 113 commits, with nine Changes archived since the tag:
 `lane-operations`, `test-budget-step-135`, `budget-recheck-0-3-0-beta-1-product`,
 `change-scope-gates`, `fast-forward-prestate-identity`, `known-defect-entries`,
-`prepush-invocation-scope`, `quality-gate-rule-text` and `rebuild-host-bound-path`. `defects/`
-holds 108 entries; one reads `state: "closed"`, `accepted-ref-no-recovery-to-attested-head`, whose
-repair shipped in 0.2.0 and which the releases left in place. One closed entry,
-`prepush-hook-revalidates-attestation-set`, was repaired by `prepush-invocation-scope` of this
-release: it is deleted and named in the CHANGELOG entry; 107 entries remain.
+`prepush-invocation-scope`, `quality-gate-rule-text` and `rebuild-host-bound-path`. At `19a8fbe01`
+`defects/` holds 108 entries, two of them `state: "closed"`: `accepted-ref-no-recovery-to-attested-head`,
+whose repair shipped in 0.2.0 and which the releases left in place, and
+`prepush-hook-revalidates-attestation-set`, repaired by `prepush-invocation-scope` of this
+release. The second is deleted and named in the CHANGELOG entry; 107 entries remain, one closed.
 
 ## Goals / Non-Goals
 

@@ -25,8 +25,8 @@ archived since `v0.3.0-beta.1` (2026-12-24) are `lane-operations`, `test-budget-
   target does not qualify and the releases it upgrades from.
 - `.ethos/release.toml` records `[release.upgrade_from]` as `ethos lane upgrade-from` derives it
   after the commit that moves `VERSION`.
-- Under `defects/`, the one entry whose repair ships in this release, `prepush-hook-revalidates-`
-  `attestation-set`, is deleted and named in the CHANGELOG entry.
+- Under `defects/`, the one entry whose repair ships in this release
+  (`prepush-hook-revalidates-attestation-set`) is deleted and named in the CHANGELOG entry.
 
 ## Capabilities
 
@@ -40,5 +40,7 @@ None. A release entry changes no requirement, so `.openspec.yaml` sets `skip_spe
 
 ## Impact
 
-`VERSION`, `CHANGELOG.md`, `.ethos/release.toml`, `defects/prepush-hook-revalidates-attestation-`
-`set.md` (deleted) and `openspec/changes/beta-2-0-3-0-release/`. No gate row and no requirement.
+`VERSION`, `CHANGELOG.md`, `.ethos/release.toml`, the deleted defect entry
+`prepush-hook-revalidates-attestation-set`,
+`src/ethos/contracts/codes/gaps.toml` and `openspec/changes/beta-2-0-3-0-release/`. No gate row
+and no requirement.

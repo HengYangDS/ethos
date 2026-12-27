@@ -2,13 +2,14 @@
 
 ## 1. Release entry
 
-- [ ] 1.1 Amend the `0.3.0-beta.3` entry for `change-scope-gates-followup` and the defect count at
-      `14ab73dda`. Done when `changelog_errors(target="0.3.0-beta.3")` returns `()`, the entry has
-      one Fixed line for the `ethos plan --changed --json` repair and `change-scope-gates-followup`,
-      and the count sentence reads 111 entries.
-- [ ] 1.2 Record what the release upgrades from at the new head. Done when the command
-      `ethos lane upgrade-from --json` passes at the lane head against `.ethos/release.toml` and
-      the entry's counts sentence matches its derivation.
+- [x] 1.1 Amend the `0.3.0-beta.3` entry for `change-scope-gates-followup` and the defect count at
+      `14ab73dda`. Done at `f7067b100`: `changelog_errors(target="0.3.0-beta.3")` returned `()` and
+      `preamble_errors` returned `()`; the entry has one Fixed line for the `ethos plan --changed
+    --json` repair and `change-scope-gates-followup`, and the count sentence reads 111 entries.
+- [x] 1.2 Record what the release upgrades from at the new head. Done at `f7067b100`:
+      `ethos lane upgrade-from --json` returned `pass ready`, derived 0.3.0-beta.2 as
+      `attested-main`; 23 subjects read (22 inside the window pinning 0.3.0-beta.2, 1 outside it
+      pinning 0.2.0-beta.12), 3 unread, 0 unrecorded, the same counts the entry states.
 
 ## 2. Acceptance
 

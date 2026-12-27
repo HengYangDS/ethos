@@ -2,18 +2,30 @@
 
 ## 1. Release entry
 
-- [ ] 1.1 Move `VERSION` to `0.3.0-beta.2` and turn `[Unreleased]` into the `0.3.0-beta.2` entry,
+- [x] 1.1 Move `VERSION` to `0.3.0-beta.2` and turn `[Unreleased]` into the `0.3.0-beta.2` entry,
       dated 2026-12-27, the tag's day. Done when `VERSION` reads `0.3.0-beta.2` and
-      `changelog_errors(target="0.3.0-beta.2")` returns `()`.
-- [ ] 1.2 State every observable change the nine Changes archived since `v0.3.0-beta.1` and the
+      `changelog_errors(target="0.3.0-beta.2")` returns `()`. Done at `74ddb008f`: `VERSION` is
+      `0.3.0-beta.2`, the entry is dated 2026-12-27, `changelog_errors(target="0.3.0-beta.2")`
+      returned `()` and `preamble_errors` returned `()`, and an empty `## [Unreleased]` heading
+      stands above the entry.
+- [x] 1.2 State every observable change the nine Changes archived since `v0.3.0-beta.1` and the
       source, schema and command-reference diff show, and name the not-qualified journeys. Done
-      when each observable change has its line and the not-qualified journeys are named.
-- [ ] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
+      at `74ddb008f`: the entry states `ethos lane lease revoke`, the expired-row retirement of
+      `absorbed-ref`, `consumes_rules` and its closure, the plan's `scope_state`,
+      `unmatched_paths` and `selection_reasons`, fail-closed gate selection, the two paradigm
+      requirements, the pre-push scope fix, the one-segment rebuild path and its retain refusal,
+      the fast-forward closeout admission and the proof refusal repair; the not-qualified
+      journeys are named.
+- [x] 1.3 Record what the release upgrades from. Done when `ethos lane upgrade-from --json` passes
       at the lane head after the `VERSION` commit against the committed
       `[release.upgrade_from]`, and the entry names the derived releases with their counts.
-- [ ] 1.4 Check `defects/`: delete every entry whose repair ships in this release and name it in
-      the entry. Done when `prepush-hook-revalidates-attestation-set` is deleted, named in the
-      entry, and the entries remaining are counted in the entry.
+      Read at `ac2bf53c9`: pass, 0 gaps; derived 0.3.0-beta.1 and 0.2.0 as `attested-main`; 21
+      subjects inside the window (20 pin 0.3.0-beta.1, 1 pins 0.2.0), 3 unread, 0 unrecorded;
+      the entry names the counts.
+- [x] 1.4 Check `defects/`: delete every entry whose repair ships in this release and name it in
+      the entry. Done at `74ddb008f`: `prepush-hook-revalidates-attestation-set`, the one closed
+      entry repaired by `prepush-invocation-scope`, is deleted and named in the entry; 107
+      entries remain. The closed entry repaired in 0.2.0 stays unchanged.
 
 ## 2. Acceptance
 

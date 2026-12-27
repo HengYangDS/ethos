@@ -29,10 +29,20 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
+- [x] 2.1 Read the lane's diff against `dev` with an independent review. Done when a reviewer that
       has not seen the lane covers every changed path and each of its comments has a verdict.
-- [ ] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
-      reads a changed path. Done when none reports a finding on the committed head.
+      Done: a fresh general-purpose agent reviewed `19a8fbe01..c1884160a` and gave five findings
+      (unregistered `unknown_rule_consumes`, missing `complete_fallback` reason, defects count in
+      design, rebuild scan/readiness wording, fast-forward text as Fixed); they were answered in
+      `0b25b4d32` and `1254d4785`, and the reviewer confirmed all five resolved with two nits,
+      both folded into `1254d4785`.
+- [x] 2.2 Pass the pre-check at the lane head: the repository's static checks and every test that
+      reads a changed path. Done when none reports a finding on the committed head. Done at
+      `1254d4785`: static sessions `format_check`, `lint`, `prose`, `markdown_lint`,
+      `module_layout`, `import_boundaries`, `repository_hygiene`, `config_quality` and `schemas`
+      passed; the impacted tests passed at `0b25b4d32` (492 passed, 1098 s) and again at
+      `1254d4785` for the changed documents (`test_changelog`, `test_markdown_length`: 78 passed);
+      readiness returned only `full_proof_requires_execute`.
 
 ## Workflow follow-up
 

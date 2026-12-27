@@ -5,9 +5,9 @@
 See proposal.md, Why. The lane cuts from accepted `dev` `14ab73dda`, where `dev`, `main` and
 `candidate/dev` agree. `14ab73dda` is `ddee07c7d` (the archive of `beta-3-0-3-0-release`) plus the
 five commits of `change-scope-gates-followup`; `VERSION` there is still `0.3.0-beta.3`.
-`v0.3.0-beta.2..14ab73dda` is 34 commits, with six Changes archived since `v0.3.0-beta.2`:
+`v0.3.0-beta.2..14ab73dda` is 34 commits, with seven Changes archived since `v0.3.0-beta.2`:
 `supply-latest-stable-pins`, `budget-review-0-3-0-beta-1`, `docs-index-ceiling-text`,
-`release-tag-parameter-removal`, `rebuild-tag-original-qualification` and
+`release-tag-parameter-removal`, `rebuild-tag-original-qualification`, `beta-3-0-3-0-release` and
 `change-scope-gates-followup`. At `14ab73dda` `defects/` holds 111 entries: the 107 that the
 earlier release commit left, plus the four that `change-scope-gates-followup` adds; one is
 `state: "closed"`.

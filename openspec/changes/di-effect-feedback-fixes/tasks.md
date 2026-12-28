@@ -22,8 +22,9 @@
 - [x] 1.4 Close `defects/lane-format-paths-takes-one-path.md` and
       `defects/docs-decision-execution-content-false-positives.md` with `state: "closed"` and a
       closing paragraph naming this Change. Evidence: committed at `48205a29e`.
-- [ ] 1.5 Pass the full precheck at the committed head. Done when the precheck passes with no
-      finding.
+- [x] 1.5 Pass the full precheck at the committed head. Done when the precheck passes with no
+      finding. Evidence: `deif-pc2` passed at `d8abf3b5a` (tree `d976695c21f2`; 428 of 582 test
+      files, 8333 passed, 1 skipped, 2079.83 s, 0 findings; admitted 10:39:04, released 11:17:11).
 
 ## Workflow follow-up
 

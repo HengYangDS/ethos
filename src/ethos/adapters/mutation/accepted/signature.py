@@ -123,7 +123,6 @@ def _apply(
                 RESULT,
                 coordinates,
                 replacement=replacement,
-                plan=plan.model_dump(mode="json"),
                 plan_digest=plan.digest,
             )
             record_attestations(root, (result,))

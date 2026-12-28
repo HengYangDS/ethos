@@ -18,6 +18,7 @@ from ethos.adapters.repo.commit.rebuild.verification import Rebuilt
 from ethos.adapters.repo.commit.rebuild.verification import recorded_rebuild
 from ethos.adapters.repo.commit.rebuild.verification import verified_rebuild
 from ethos.adapters.repo.commit.signature import RESULT
+from ethos.adapters.repo.commit.signature import signature_plan
 from ethos.adapters.repo.commit.signature import signature_record_coordinates
 from ethos.adapters.repo.git import ancestry
 from ethos.adapters.repo.git import committed_file_text
@@ -63,18 +64,25 @@ def completed_signature_repair(
     result = results[0]
     coordinates = signature_record_coordinates(result)
     _validate_historical_source(root, coordinates)
-    plan = TransitionPlan.model_validate(mutable_json(result.payload.body.get("plan")))
-    effect = git_effect_from_plan(plan)
+    expected = signature_plan(root, coordinates, new)
+    stored = result.payload.body.get("plan")
+    stored_matches = stored is None or (
+        TransitionPlan.model_validate(mutable_json(stored)) == expected
+    )
+    effect = git_effect_from_plan(expected)
     require(
-        plan.digest == result.plan_digest == result.payload.body.get("plan_digest")
-        and plan.policy.get("transition") == "commit.identity-replace"
-        and plan.policy.get("actor") == coordinates["actor"]
-        and mutable_json(plan.facts.get("values", {}).get("signature_repair", {})) == coordinates
-        and plan.facts.get("values", {}).get("replacement") == new
+        expected.digest == result.plan_digest == result.payload.body.get("plan_digest")
+        and expected.policy.get("transition") == "commit.identity-replace"
+        and expected.policy.get("actor") == coordinates["actor"]
+        and mutable_json(expected.facts.get("values", {}).get("signature_repair", {}))
+        == coordinates
+        and expected.facts.get("values", {}).get("replacement") == new
         and {ref: update.expected for ref, update in effect.updates.items()} == coordinates["refs"]
-        and {update.desired for update in effect.updates.values()} == {new},
+        and {update.desired for update in effect.updates.values()} == {new}
+        and stored_matches,
         "signature_repair_plan_mismatch",
     )
+    plan = expected
     applied = [
         item
         for item in attestations

@@ -397,8 +397,8 @@ def _invocation_shape(
     options = [_option_kind(argument) for argument in command[1:]]
     if True in options:
         return True
-    if operand.startswith(("/", "./", "../", "$")) or (
-        "/" in operand and not any(character.isspace() for character in operand)
+    if (operand.startswith(("/", "./", "../", "$")) or "/" in operand) and not any(
+        character.isspace() for character in operand
     ):
         return None if re.search(r"[.!?]$", source) else True
     if None in options:
@@ -410,8 +410,6 @@ def _option_kind(argument: str) -> bool | None:
     """Classify a leading-hyphen token: a confident option, an ambiguous one, or not an option."""
     if not argument.startswith("-"):
         return False
-    if argument == "--":
-        return True
     if argument == "-":
         return None
     return True if re.fullmatch(r"--?[A-Za-z][A-Za-z0-9_-]*(?:=.*)?", argument) else None

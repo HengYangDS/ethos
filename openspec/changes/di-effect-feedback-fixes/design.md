@@ -42,14 +42,17 @@ positional; the positional comes first (`ethos attestation record <input_path> -
 so a trailing positional is not swallowed. The alternative, a flag only on `paths`, would leave
 `--ref`, `--gate` and the other tuple options with the opposite rule.
 
-**D2. An option is shaped like an option.** A helper classifies a token: `-x` or `--name` (a
-letter after the dashes) is a confident option; a bare `-` or `-<digit>` is an ambiguous
-leading-hyphen token, returning `None`; anything else is not an option. An ambiguous token makes
+**D2. An option is shaped like an option.** A helper classifies a token: `-x`, `--name` or
+`--name=value` (a letter after the dashes, an optional attached value) and the `--` separator are
+confident options; any other leading-hyphen token, a bare `-` or `-<digit>` included, is
+ambiguous and returns `None`; anything else is not an option. An ambiguous token makes
 `_invocation_shape` return `None` unless a confident option or wrapper already decided `True`.
 
-**D3. A path operand has no whitespace.** The slash rule applies only to a token without
-whitespace: a quoted phrase with spaces is prose, not a path. A token with whitespace falls to
-the existing sentence-punctuation rule, which returns `None` or `False`.
+**D3. A path operand is a prefix or a slash token without whitespace.** An operand that starts
+with `/`, `./`, `../` or `$` is a path whatever its spaces (`cat "/tmp/my file.txt"`); a bare
+slash inside the operand (`Tiered store : path : /cold/…`) is a path only when the operand has
+no whitespace. Anything else falls to the existing sentence-punctuation rule, which returns
+`None` or `False`.
 
 **D4. Code spans follow prose.** `_execution_violation` flags an inline code span only when
 `command_invocation(content) is True`, the same threshold as a prose line.

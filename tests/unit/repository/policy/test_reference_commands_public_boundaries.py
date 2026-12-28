@@ -46,6 +46,9 @@ from ethos.repository.policy.references.observation import product_references_fr
             None,
         ),
         ("head -1 file", None),
+        ('cat "/tmp/my file.txt"', True),
+        ("grep --color=always foo", True),
+        ("git status --", True),
         ("'unterminated", None),
     ],
 )

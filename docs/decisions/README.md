@@ -72,7 +72,8 @@ See also: [Documentation Root](../README.md) and the form and rules of a record 
 | [DR-0055: A Rebuild Signs and Moves Its Tags Itself, and Keeps Its Originals Until Their End Is Designed](dr-0055-a-rebuild-moves-its-tags.md) | Accepted, updates DR-0024                                                          | 2026-12-24 |
 | [DR-0056: The 0.3.0-beta.1 Budget Review Keeps the Ceilings and Moves the Recheck Points](dr-0056-budget-review-0-3-0.md)                      | Accepted, updates DR-0047, DR-0054, updated by DR-0058                             | 2026-12-24 |
 | [DR-0057: The Test Ceiling Moves to 135,000 Because Removal Cannot Make the Room](dr-0057-test-budget-step-135.md)                             | Accepted, updates DR-0045                                                          | 2026-12-26 |
-| [DR-0058: The 0.3.0-beta.1 Product Recheck Keeps the Ceilings and Moves the Product Point](dr-0058-budget-recheck-0-3-0-beta-1-product.md)     | Accepted, updates DR-0047, DR-0056                                                 | 2026-12-27 |
+| [DR-0058: The 0.3.0-beta.1 Product Recheck Keeps the Ceilings and Moves the Product Point](dr-0058-budget-recheck-0-3-0-beta-1-product.md)     | Accepted, updates DR-0047, DR-0056, updated by DR-0059                             | 2026-12-27 |
+| [DR-0059: The 0.3.0-beta.3 Budget Recheck Keeps the Ceilings and Brings the Reviewed Version Along](dr-0059-budget-recheck-0-3-0-beta-3.md)    | Accepted, updates DR-0058                                                          | 2026-12-28 |
 
 Accepted: in force. Superseded: a later record replaced it whole. Deprecated: no longer in force,
 with no successor. Rejected: a ruling not to adopt, in force. A record that updates another

@@ -30,6 +30,15 @@ must equal `expected` (old records); either way the envelope `plan_digest` and t
 `plan_digest` must equal `expected.digest`. `completed_signature_repair` does the same and
 returns the recompiled plan.
 
+**D2a. The weaker shape is accepted on purpose.** A RESULT whose body has no `plan` (or a
+null one) is accepted on the digest binding alone: the coordinates and the replacement
+are still bound by `signature_record_coordinates` and `validate_signature_coordinates`,
+and the plan is deterministic from them, so the record no longer self-carries a plan copy
+that a reader can compare field by field. The tamper cases that changed the stored plan's
+actor, subject or repository no longer apply to a record that has no stored plan; the
+digest cases (`plan_digest` on the envelope, `plan_digest` in the body) and a stored plan
+that differs from the recompiled one (`plan_stored`) are refused instead.
+
 ## Risks / Trade-offs
 
 - [A reader elsewhere expects `payload.body["plan"]` on a signature RESULT] -> searched:

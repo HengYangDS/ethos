@@ -21,8 +21,11 @@ from ethos.adapters.repo.git import git_common_dir
 from ethos.adapters.repo.git_object import commit_payload
 from ethos.adapters.repo.trust_anchor.verification import verify_commit_trust
 from ethos.adapters.store.state.schema import local_state_root
+from ethos.contracts.plan import GitEffect
 from ethos.contracts.plan import GitRefUpdate
+from ethos.contracts.plan import compile_git_effect_plan
 from ethos.contracts.semantic import Attestation
+from ethos.contracts.semantic import Facts
 from ethos.contracts.semantic import canonical_json_digest
 from tests.support.ethos_cli_runner import run_ethos_blocked
 from tests.support.governed_repository import git
@@ -236,10 +239,25 @@ def test_repair_rejects_reissued_evidence_at_both_effect_boundaries(
                 body["plan_digest"] = "0" * 64
         elif field == "plan_stored":
             if item.predicate == "effect:commit-signature":
-                plan = signature_plan(repo, body["coordinates"], body["replacement"])
-                altered_plan = plan.model_dump(mode="json")
-                altered_plan["facts"]["head"] = "0" * 40
-                body["plan"] = altered_plan
+                plan = signature_plan(repo, body["coordinates"], body["replacement"]).model_dump(
+                    mode="json"
+                )
+                policy, facts = dict(plan["policy"]), dict(plan["facts"])
+                policy["actor"] = "unrelated"
+                reissued = compile_git_effect_plan(
+                    None,
+                    Facts.model_validate(
+                        facts
+                        | {
+                            "observed_at": datetime.now(UTC),
+                            "source_refs": tuple(facts["source_refs"]),
+                        }
+                    ),
+                    prior_attestations=plan["prior_attestations"],
+                    policy=policy,
+                    effect=GitEffect.model_validate(plan["effect"]),
+                )
+                body["plan"] = reissued.model_dump(mode="json")
         else:
             body["coordinates"][field] = "0" * 64
             digest = canonical_json_digest(body["coordinates"])

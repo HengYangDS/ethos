@@ -9,6 +9,7 @@ relations:
   current_owner: ../../openspec/specs/quality/spec.md
   updates:
     - DR-0058
+  updated_by: DR-0060
 ---
 
 # DR-0059: The 0.3.0-beta.3 Budget Recheck Keeps the Ceilings and Brings the Reviewed Version Along

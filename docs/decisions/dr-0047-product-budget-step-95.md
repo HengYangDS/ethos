@@ -13,6 +13,7 @@ relations:
     - DR-0054
     - DR-0056
     - DR-0058
+    - DR-0060
 ---
 
 # DR-0047: The Product Ceiling Moves to 95,000 Because Removal Cannot Make the Room

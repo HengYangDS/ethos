@@ -19,8 +19,10 @@
       committed at `dbd99c74e`:
       `test_repair_result_stores_the_plan_digest_without_the_plan_copy` and
       `test_repair_accepts_an_old_result_that_carries_the_plan`.
-- [ ] 1.4 Pass the full precheck at the committed head. Done when the precheck passes
-      with no finding.
+- [x] 1.4 Pass the full precheck at the committed head. Done when the precheck passes
+      with no finding. Evidence: `srpd-pc1` passed at `0160a0b3f` (tree `1255d5a6e97e`; 91 of
+      582 test files, 1306 passed, 1 skipped, 838.61 s, 0 findings; admitted 06:33:08,
+      released 06:50:17).
 
 ## Workflow follow-up
 

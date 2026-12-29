@@ -53,6 +53,9 @@ class CommitRangeRequest(CommandRequest):
     check: Literal["policy", "peer-identity"] = described(
         "policy", "Check the commit policy, or the identity of a protected peer in CI."
     )
+    fetch_remote_head: bool = switch(
+        "Fetch the exact remote-head object from the remote when it is absent locally."
+    )
 
 
 class RefUpdateRequest(CommandRequest):
@@ -125,7 +128,7 @@ COMMIT_RANGE = Command(
     operations=_report(
         "hook.commit-range",
         "Report what the range introduces under the selected check.",
-        "target_ref proposed_head remote_head remote trusted_baseline check",
+        "target_ref proposed_head remote_head remote trusted_baseline check fetch_remote_head",
     ),
 )
 REF_UPDATE = Command(

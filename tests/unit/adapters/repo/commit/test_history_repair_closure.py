@@ -16,6 +16,8 @@ from ethos.adapters.repo.commit.repaired import superseded_history_gaps
 from ethos.adapters.repo.git import ancestry
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import unsigned_commit_payload
+from ethos.application.hook.admission import admit_commit_range
+from ethos.contracts.operations.hook import CommitRangeRequest
 from tests.support.fixture_signer import configure_fixture_signer
 from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
@@ -479,3 +481,23 @@ def test_inconclusive_ancestry_probe_does_not_mark_commits_conserved(tmp_path, m
     _fail_ancestry_probe(monkeypatch)
     introduced = _introduced(repo, repaired, old)
     assert conserved_set(repo, None, old, repaired, introduced, creation=False) == frozenset()
+
+
+def test_fetch_remote_head_retrieves_the_exact_object_from_the_remote(tmp_path):
+    """The remote head object absent from the clone is fetched by its exact ID."""
+    origin = init_git_repo(tmp_path / "origin")
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "--quiet", str(origin), str(clone)], check=True)
+    later = commit_named(origin, "fix: later", "later")
+    missing = run_git(clone, "cat-file", "-e", f"{later}^{{commit}}", check=False)
+    assert missing.returncode != 0
+    request = CommitRangeRequest(
+        target_ref="refs/heads/main",
+        proposed_head=later,
+        remote_head=later,
+        remote="origin",
+        fetch_remote_head=True,
+    )
+    admit_commit_range(clone, request)
+    present = run_git(clone, "cat-file", "-e", f"{later}^{{commit}}", check=False)
+    assert present.returncode == 0

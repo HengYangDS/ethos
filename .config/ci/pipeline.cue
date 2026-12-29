@@ -167,9 +167,8 @@ let fullRun = "(\(qualifyRun)) || (\(rehearsalRun)) || github.event_name == 'sch
 // repeats none of the commit-scoped jobs and only admits its pushed range (decision D11).
 let mainPush = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 let commitRun = "\(regularRun) && !(\(mainPush)) && (\(headMatches))"
-let pushedRange = "\(sourceCLI) hook commit-range --target-ref \"${TARGET_REF}\" --proposed-head \"${PROPOSED_HEAD}\" --remote-head \"${REMOTE_HEAD}\" --remote origin --root . --json"
-let fetchedRange = "git cat-file -e \"${REMOTE_HEAD}^{commit}\" 2>/dev/null || git fetch --no-tags origin \"${REMOTE_HEAD}\" || true"
-let pullRequestRange = "\(sourceCLI) hook commit-range --target-ref \"${TARGET_REF}\" --proposed-head \"${PROPOSED_HEAD}\" --remote-head \"${REMOTE_HEAD}\" --remote origin --root . --json"
+let pushedRange = "\(sourceCLI) hook commit-range --target-ref \"${TARGET_REF}\" --proposed-head \"${PROPOSED_HEAD}\" --remote-head \"${REMOTE_HEAD}\" --remote origin --fetch-remote-head --root . --json"
+let pullRequestRange = "\(sourceCLI) hook commit-range --target-ref \"${TARGET_REF}\" --proposed-head \"${PROPOSED_HEAD}\" --remote-head \"${REMOTE_HEAD}\" --remote origin --fetch-remote-head --root . --json"
 
 // The per-push jobs and the condition each runs under. Every push and pull request admits its own
 // range once, in commit-policy. The aggregate requires success of a required job whose condition
@@ -533,11 +532,6 @@ github: {
 			"timeout-minutes": timeoutMinutes.admission
 			env: ETHOS_COMMIT_ALLOWED_SIGNERS: "${{ vars.ETHOS_COMMIT_ALLOWED_SIGNERS }}"
 			steps: list.Concat([githubPythonBootstrap, [{
-				name: "Fetch the pushed range remote head"
-				if:   "github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'"
-				env: REMOTE_HEAD: "${{ github.event.before }}"
-				run: fetchedRange
-			}, {
 				name: "Admit pushed commit range"
 				if:   "github.event_name == 'push'"
 				env: {
@@ -1049,7 +1043,7 @@ gitlab: {
 		}, {
 			when: "never"
 		}]
-		script: ["git cat-file -e \"${ETHOS_COMMIT_REMOTE_HEAD}^{commit}\" 2>/dev/null || git fetch --no-tags origin \"${ETHOS_COMMIT_REMOTE_HEAD}\" || true", "\(sourceCLI) hook commit-range --target-ref \"${ETHOS_COMMIT_TARGET_REF}\" --proposed-head \"${ETHOS_COMMIT_PROPOSED_HEAD}\" --remote-head \"${ETHOS_COMMIT_REMOTE_HEAD}\" --remote origin --root . --json", "\(sourceCLI) hook commit-range --check peer-identity --target-ref \"${ETHOS_COMMIT_TARGET_REF}\" --proposed-head \"${ETHOS_COMMIT_PROPOSED_HEAD}\" --remote-head \"${ETHOS_COMMIT_REMOTE_HEAD}\" --remote origin --root . --json"]
+		script: ["\(sourceCLI) hook commit-range --target-ref \"${ETHOS_COMMIT_TARGET_REF}\" --proposed-head \"${ETHOS_COMMIT_PROPOSED_HEAD}\" --remote-head \"${ETHOS_COMMIT_REMOTE_HEAD}\" --remote origin --fetch-remote-head --root . --json", "\(sourceCLI) hook commit-range --check peer-identity --target-ref \"${ETHOS_COMMIT_TARGET_REF}\" --proposed-head \"${ETHOS_COMMIT_PROPOSED_HEAD}\" --remote-head \"${ETHOS_COMMIT_REMOTE_HEAD}\" --remote origin --root . --json"]
 	}
 	"ethos:host-conformance": {
 		image:         gitlabImage

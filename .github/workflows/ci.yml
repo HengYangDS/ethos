@@ -173,25 +173,20 @@ jobs:
         run: uv run --frozen python -B -I tools/ci/toolchain/fixture_supply.py .
       - name: Bind operator commit trust
         run: uv run --frozen python -B -I -m ethos.cli hook bind-trust --apply --root . --json
-      - name: Fetch the pushed range remote head
-        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
-        env:
-          REMOTE_HEAD: ${{ github.event.before }}
-        run: git cat-file -e "${REMOTE_HEAD}^{commit}" 2>/dev/null || git fetch --no-tags origin "${REMOTE_HEAD}" || true
       - name: Admit pushed commit range
         if: github.event_name == 'push'
         env:
           TARGET_REF: ${{ github.ref }}
           PROPOSED_HEAD: ${{ github.sha }}
           REMOTE_HEAD: ${{ github.event.before }}
-        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --root . --json
+        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --fetch-remote-head --root . --json
       - name: Admit pull request commit range
         if: github.event_name == 'pull_request'
         env:
           TARGET_REF: refs/heads/${{ github.event.pull_request.base.ref }}
           PROPOSED_HEAD: ${{ github.event.pull_request.head.sha }}
           REMOTE_HEAD: ${{ github.event.pull_request.base.sha }}
-        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --root . --json
+        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --fetch-remote-head --root . --json
   host-conformance:
     name: ${{ matrix.platform }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.runner }}

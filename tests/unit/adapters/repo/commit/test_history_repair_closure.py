@@ -403,3 +403,28 @@ def test_unreadable_remote_head_keeps_the_gap_without_the_rule(tmp_path):
     report = _admission(repo, repaired, missing)
     assert report["verdict"] == "block", report
     assert report["required_gaps"] == [f"commit_range_remote_unreadable:{missing}"]
+
+
+def test_unsigned_superseded_commit_keeps_its_signature_gap(tmp_path):
+    """A payload-equal commit without a signature keeps the signature gap."""
+    repo, old, _unsigned, _repaired = _rewritten_without_receipt(tmp_path)
+    raw = run_git(repo, "cat-file", "commit", old, text=False).stdout
+    stripped = (
+        run_git(
+            repo,
+            "hash-object",
+            "-t",
+            "commit",
+            "-w",
+            "--stdin",
+            stdin=unsigned_commit_payload(raw),
+            text=False,
+        )
+        .stdout.strip()
+        .decode()
+    )
+    assert stripped != old
+    report = _admission(repo, stripped, old)
+    assert report["verdict"] == "block", report
+    gaps = report["required_gaps"]
+    assert any(gap.startswith("commit_signature_missing:") for gap in gaps), gaps

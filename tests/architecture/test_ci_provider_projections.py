@@ -219,8 +219,14 @@ def test_integration_events_transport_exact_commit_range_coordinates(github, git
         coordinates = [f"${{{{ {prefix}.{field} }}}}" for field in fields]
         if event == "pull_request":
             coordinates[0] = "refs/heads/" + coordinates[0]
-        assert github_steps[name]["if"] == f"github.event_name == '{event}'"
-        assert _range_coordinates(github_steps[name]["run"]) == (*coordinates, "origin")
+        step = github_steps[name]
+        assert step["if"] == f"github.event_name == '{event}'"
+        variables = ("TARGET_REF", "PROPOSED_HEAD", "REMOTE_HEAD")
+        assert step["env"] == dict(zip(variables, coordinates, strict=True))
+        assert _range_coordinates(step["run"]) == (
+            *(f"${{{variable}}}" for variable in variables),
+            "origin",
+        )
     fetch = github_steps["Fetch the pushed range remote head"]
     assert fetch["if"] == (
         "github.event_name == 'push' && github.event.before != "

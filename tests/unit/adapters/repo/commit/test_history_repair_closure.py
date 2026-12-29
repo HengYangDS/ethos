@@ -4,7 +4,6 @@ import subprocess
 
 import pytest
 
-import ethos.adapters.repo.commit.repaired as repaired_module
 import ethos.adapters.repo.git as git_adapter
 from ethos.adapters.repo.commit.admission import revision_policy_gaps
 from ethos.adapters.repo.commit.history import conserved_payload_commits
@@ -266,11 +265,8 @@ def test_unreadable_range_keeps_the_policy_gap(tmp_path):
     assert gaps[1:] == [f"commit_range_unreadable:{baseline}:{proposed}"]
 
 
-def test_inconclusive_ancestry_probe_keeps_the_repair_suspected(tmp_path, monkeypatch):
-    """An unanswered merge-base probe validates the repair instead of skipping it."""
-    repo, original, repaired = _history_repair(tmp_path)
-    merge = _reimported(repo, original, repaired)
-    introduced = _introduced(repo, merge, repaired)
+def _fail_ancestry_probe(monkeypatch):
+    """Make every merge-base ancestry probe answer nothing, as a failed Git call does."""
     original_run_git = git_adapter.run_git
 
     def probe_failed(root, *args, **kwargs):
@@ -279,6 +275,14 @@ def test_inconclusive_ancestry_probe_keeps_the_repair_suspected(tmp_path, monkey
         return original_run_git(root, *args, **kwargs)
 
     monkeypatch.setattr(git_adapter, "run_git", probe_failed)
+
+
+def test_inconclusive_ancestry_probe_keeps_the_repair_suspected(tmp_path, monkeypatch):
+    """An unanswered merge-base probe validates the repair instead of skipping it."""
+    repo, original, repaired = _history_repair(tmp_path)
+    merge = _reimported(repo, original, repaired)
+    introduced = _introduced(repo, merge, repaired)
+    _fail_ancestry_probe(monkeypatch)
     assert superseded_history_gaps(repo, merge, introduced=introduced) == [
         f"commit_range_superseded_history:{original}"
     ]
@@ -472,6 +476,6 @@ def test_superseded_revision_keeps_privacy_and_observation_gaps():
 def test_inconclusive_ancestry_probe_does_not_mark_commits_conserved(tmp_path, monkeypatch):
     """An unanswered ancestry probe judges the introduced commits in full."""
     repo, old, _unsigned, repaired = _rewritten_without_receipt(tmp_path)
-    monkeypatch.setattr(repaired_module, "ancestry", lambda *_args: None)
+    _fail_ancestry_probe(monkeypatch)
     introduced = _introduced(repo, repaired, old)
     assert conserved_set(repo, None, old, repaired, introduced, creation=False) == frozenset()

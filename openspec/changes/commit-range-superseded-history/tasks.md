@@ -28,8 +28,9 @@
       `openspec/changes/commit-range-superseded-history/specs/repository-governance/spec.md`.
       Done when `openspec validate --strict` passes. Evidence: `openspec validate --strict`
       reports `Change 'commit-range-superseded-history' is valid`.
-- [ ] 3.2 Pass the full precheck at the committed head. Done when the precheck passes with no
-      finding.
+- [x] 3.2 Pass the full precheck at the committed head. Done when the precheck passes with no
+      finding. Evidence: crsh-pc1 at `436a2bd9c` (tree `1be5d3eff55e`), 148 of 582 test files,
+      2777 passed, 0 findings.
 
 ## Workflow follow-up
 

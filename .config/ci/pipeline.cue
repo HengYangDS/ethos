@@ -168,7 +168,7 @@ let fullRun = "(\(qualifyRun)) || (\(rehearsalRun)) || github.event_name == 'sch
 let mainPush = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 let commitRun = "\(regularRun) && !(\(mainPush)) && (\(headMatches))"
 let pushedRange = "\(sourceCLI) hook commit-range --target-ref \"${{ github.ref }}\" --proposed-head \"${{ github.sha }}\" --remote-head \"${{ github.event.before }}\" --remote origin --root . --json"
-let fetchedRange = "git cat-file -e \"${{ github.event.before }}^{commit}\" 2>/dev/null || git fetch --no-tags origin \"${{ github.event.before }}\" || true"
+let fetchedRange = "git cat-file -e \"${REMOTE_HEAD}^{commit}\" 2>/dev/null || git fetch --no-tags origin \"${REMOTE_HEAD}\" || true"
 let pullRequestRange = "\(sourceCLI) hook commit-range --target-ref \"refs/heads/${{ github.event.pull_request.base.ref }}\" --proposed-head \"${{ github.event.pull_request.head.sha }}\" --remote-head \"${{ github.event.pull_request.base.sha }}\" --remote origin --root . --json"
 
 // The per-push jobs and the condition each runs under. Every push and pull request admits its own
@@ -535,7 +535,8 @@ github: {
 			steps: list.Concat([githubPythonBootstrap, [{
 				name: "Fetch the pushed range remote head"
 				if:   "github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'"
-				run:  fetchedRange
+				env: REMOTE_HEAD: "${{ github.event.before }}"
+				run: fetchedRange
 			}, {
 				name: "Admit pushed commit range"
 				if:   "github.event_name == 'push'"

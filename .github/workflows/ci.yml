@@ -175,7 +175,9 @@ jobs:
         run: uv run --frozen python -B -I -m ethos.cli hook bind-trust --apply --root . --json
       - name: Fetch the pushed range remote head
         if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
-        run: git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null || git fetch --no-tags origin "${{ github.event.before }}" || true
+        env:
+          REMOTE_HEAD: ${{ github.event.before }}
+        run: git cat-file -e "${REMOTE_HEAD}^{commit}" 2>/dev/null || git fetch --no-tags origin "${REMOTE_HEAD}" || true
       - name: Admit pushed commit range
         if: github.event_name == 'push'
         run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${{ github.ref }}" --proposed-head "${{ github.sha }}" --remote-head "${{ github.event.before }}" --remote origin --root . --json

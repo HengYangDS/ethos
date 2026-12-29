@@ -400,7 +400,7 @@ def conserved_set(
     creation: bool,
 ) -> frozenset[str]:
     """Name introduced commits superseded by payload without a repair in a non-ancestral range."""
-    if repair is not None or creation or is_ancestor(root, baseline, proposed):
+    if repair is not None or creation or ancestry(root, baseline, proposed) is not False:
         return frozenset()
     return conserved_payload_commits(
         root, baseline=baseline, proposed=proposed, introduced=revisions

@@ -4,12 +4,15 @@ import subprocess
 
 import pytest
 
+import ethos.adapters.repo.commit.repaired as repaired_module
 import ethos.adapters.repo.git as git_adapter
+from ethos.adapters.repo.commit.admission import revision_policy_gaps
 from ethos.adapters.repo.commit.history import conserved_payload_commits
 from ethos.adapters.repo.commit.history import observe_history_repair_mapping
 from ethos.adapters.repo.commit.history import prepare_history_repair
 from ethos.adapters.repo.commit.history import replacement_payload
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
+from ethos.adapters.repo.commit.repaired import conserved_set
 from ethos.adapters.repo.commit.repaired import superseded_history_gaps
 from ethos.adapters.repo.git import ancestry
 from ethos.adapters.repo.git import run_git
@@ -445,3 +448,30 @@ def test_conserved_payloads_skip_commits_with_an_unresolved_parent(tmp_path):
         conserved_payload_commits(shallow, baseline=tip, proposed=tip, introduced=(tip,))
         == frozenset()
     )
+
+
+def test_superseded_revision_keeps_privacy_and_observation_gaps():
+    """Only subject grammar and identity yield for a superseded revision."""
+    report = {
+        "required_gaps": [
+            "commit_subject_invalid:abc:old subject",
+            "commit_message_private_address:abc",
+            "commit_observation_unavailable:abc",
+            "commit_author_identity_mismatch:abc",
+            "commit_signature_missing:abc",
+        ],
+        "signature": {"required_gaps": ["commit_signature_missing:abc"]},
+    }
+    assert revision_policy_gaps(report, superseded=True) == [
+        "commit_message_private_address:abc",
+        "commit_observation_unavailable:abc",
+        "commit_signature_missing:abc",
+    ]
+
+
+def test_inconclusive_ancestry_probe_does_not_mark_commits_conserved(tmp_path, monkeypatch):
+    """An unanswered ancestry probe judges the introduced commits in full."""
+    repo, old, _unsigned, repaired = _rewritten_without_receipt(tmp_path)
+    monkeypatch.setattr(repaired_module, "ancestry", lambda *_args: None)
+    introduced = _introduced(repo, repaired, old)
+    assert conserved_set(repo, None, old, repaired, introduced, creation=False) == frozenset()

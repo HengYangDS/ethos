@@ -221,6 +221,16 @@ def test_integration_events_transport_exact_commit_range_coordinates(github, git
             coordinates[0] = "refs/heads/" + coordinates[0]
         assert github_steps[name]["if"] == f"github.event_name == '{event}'"
         assert _range_coordinates(github_steps[name]["run"]) == (*coordinates, "origin")
+    fetch = github_steps["Fetch the pushed range remote head"]
+    assert fetch["if"] == (
+        "github.event_name == 'push' && github.event.before != "
+        "'0000000000000000000000000000000000000000'"
+    )
+    assert fetch["env"] == {"REMOTE_HEAD": "${{ github.event.before }}"}
+    assert fetch["run"] == (
+        'git cat-file -e "${REMOTE_HEAD}^{commit}" 2>/dev/null '
+        '|| git fetch --no-tags origin "${REMOTE_HEAD}" || true'
+    )
     gitlab_job = gitlab["ethos:commit-policy"]
     assert gitlab_job["variables"] == {"GIT_STRATEGY": "clone"}
     rules = gitlab_job["rules"]

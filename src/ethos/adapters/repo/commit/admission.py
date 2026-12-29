@@ -322,8 +322,11 @@ def _blocked(gap: str) -> dict[str, object]:
 
 
 def revision_policy_gaps(report: Mapping[str, object], *, superseded: bool) -> list[str]:
-    """Return one revision's policy gaps; a superseded revision keeps only its signature gaps."""
+    """Return one revision's gaps; superseded keeps signature, privacy and observation."""
+    gaps = list(cast("list[str]", report["required_gaps"]))
     if not superseded:
-        return list(cast("list[str]", report["required_gaps"]))
+        return gaps
     signature = cast("dict[str, object]", report["signature"])
-    return list(cast("list[str]", signature["required_gaps"]))
+    kept = set(cast("list[str]", signature["required_gaps"]))
+    other = ("commit_message_private_address", "commit_observation_unavailable:")
+    return [gap for gap in gaps if gap in kept or gap.startswith(other)]

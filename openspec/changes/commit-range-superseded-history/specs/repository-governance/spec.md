@@ -17,7 +17,8 @@ SHALL skip subject grammar and identity judgement, and pass signature format and
   corresponding parents
 - **THEN** ETHOS reports exactly the commits newly reachable from the proposed commit and treats
   that commit as superseded
-- **AND** it does not judge that commit's subject grammar or identity
+- **AND** the earlier requirement's full judgment of newly reachable commits yields to this rule
+  for a superseded commit: its subject grammar and identity are not judged
 - **AND** it still requires that commit's SSH signature to have the declared format and a trusted
   signer.
 

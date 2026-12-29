@@ -14,12 +14,14 @@ from ethos.adapters.repo.git import ancestry
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git_object import unsigned_commit_payload
 from tests.support.fixture_signer import configure_fixture_signer
+from tests.support.governed_repository import commit_fixture
 from tests.support.governed_repository import git
 from tests.support.governed_repository import init_git_repo
 from tests.support.signature import repair_fixture_history
 from tests.support.signature import resign
 from tests.support.signature import signature_repository
 from tests.unit.adapters.repo.commit.support import commit_named
+from tests.unit.adapters.repo.commit.support import policy_text
 
 WRONG = {"name": "Wrong", "email": "wrong@example.invalid"}
 RIGHT = {"name": "ETHOS Test", "email": "test@example.invalid"}
@@ -286,3 +288,118 @@ def test_ancestry_separates_a_failed_probe_from_a_negative_answer(tmp_path):
     assert ancestry(repo, first, second) is True
     assert ancestry(repo, second, first) is False
     assert ancestry(repo, first, "missing-object") is None
+
+
+def _rewritten_without_receipt(tmp_path):
+    """Rewrite the unsigned commit and its signed descendant, then drop the local receipt."""
+    repo, _head, _ = signature_repository(tmp_path)
+    (repo / ".ethos/workspace.toml").write_text(policy_text(), encoding="utf-8")
+    old = commit_fixture(repo, "fix: require fix subjects")
+    unsigned = git(repo, "rev-parse", "HEAD~1")
+    repaired = repair_fixture_history(
+        repo, tmp_path / "original.bundle", corrections={unsigned: {"resign": True}}
+    )
+    git(repo, "update-ref", "-d", "refs/ethos/attestations-set")
+    return repo, old, unsigned, repaired
+
+
+def test_non_ancestral_rewritten_range_admits_conserved_payloads(tmp_path):
+    """A rewritten push with no local receipt skips judgement of conserved commits."""
+    repo, old, _unsigned, repaired = _rewritten_without_receipt(tmp_path)
+    assert repaired != old
+    report = _admission(repo, repaired, old)
+    assert report["verdict"] == "pass", report
+    assert report["state"] == "admitted"
+    assert report["required_gaps"] == []
+    assert report["violations"] == []
+    revisions = report["revisions"]
+    assert isinstance(revisions, list)
+    assert set(revisions) == set(_introduced(repo, repaired, old))
+
+
+def test_non_ancestral_rewritten_range_judges_a_new_commit(tmp_path):
+    """A commit whose payload differs from every baseline commit is judged in full."""
+    repo, old, _unsigned, repaired = _rewritten_without_receipt(tmp_path)
+    tree = git(repo, "rev-parse", f"{repaired}^{{tree}}")
+    new = git(repo, "commit-tree", "-S", tree, "-p", repaired, "-m", "legacy new subject")
+    report = _admission(repo, new, old)
+    assert report["verdict"] == "block", report
+    assert report["required_gaps"] == [f"commit_subject_invalid:{new}:legacy new subject"]
+    violations = report["violations"]
+    assert isinstance(violations, list)
+    assert [item["commit"] for item in violations] == [new]
+
+
+def test_non_ancestral_rewritten_range_judges_a_corrected_commit(tmp_path):
+    """A corrected commit changes its payload, so the commit policy judges its identity."""
+    repo, _head, _ = signature_repository(tmp_path)
+    (repo / ".ethos/workspace.toml").write_text(
+        '[commit_policy]\nsubject_pattern = "^fix: .+"\n'
+        '[commit_policy.author]\nname = "Right"\nemail = "right@example.invalid"\n',
+        encoding="utf-8",
+    )
+    old = commit_fixture(repo, "fix: constrain the author")
+    unsigned = git(repo, "rev-parse", "HEAD~1")
+    parent = git(repo, "rev-parse", f"{unsigned}^")
+    corrected = run_git(
+        repo,
+        "commit-tree",
+        "-S",
+        f"{unsigned}^{{tree}}",
+        "-p",
+        parent,
+        "-m",
+        "chore: record native source",
+        env={
+            "GIT_AUTHOR_NAME": "Wrong",
+            "GIT_AUTHOR_EMAIL": "wrong@example.invalid",
+            "GIT_COMMITTER_NAME": "Test User",
+            "GIT_COMMITTER_EMAIL": "test@example.com",
+        },
+    ).stdout.strip()
+    rewritten = run_git(
+        repo,
+        "commit-tree",
+        "-S",
+        f"{old}^{{tree}}",
+        "-p",
+        corrected,
+        "-m",
+        "fix: constrain the author",
+        env={
+            "GIT_AUTHOR_NAME": "Test User",
+            "GIT_AUTHOR_EMAIL": "test@example.com",
+            "GIT_COMMITTER_NAME": "Test User",
+            "GIT_COMMITTER_EMAIL": "test@example.com",
+        },
+    ).stdout.strip()
+    git(repo, "update-ref", "-d", "refs/ethos/attestations-set")
+    report = _admission(repo, rewritten, old)
+    assert report["verdict"] == "block", report
+    gaps = report["required_gaps"]
+    assert f"commit_author_identity_mismatch:{corrected}" in gaps
+    assert f"commit_author_identity_mismatch:{rewritten}" in gaps
+
+
+def test_non_ancestral_tag_target_follows_the_superseded_rule(tmp_path):
+    """A tag update from the old target to the rewritten one admits conserved payloads."""
+    repo, old, _unsigned, repaired = _rewritten_without_receipt(tmp_path)
+    report = commit_range_admission_report(
+        repo,
+        target_ref="refs/tags/v1",
+        proposed_head=repaired,
+        remote_head=old,
+        remote_name="origin",
+        trusted_baseline=old,
+    )
+    assert report["verdict"] == "pass", report
+    assert report["baseline_commit"] == old
+
+
+def test_unreadable_remote_head_keeps_the_gap_without_the_rule(tmp_path):
+    """A missing remote head stays unreadable and the range is not admitted."""
+    repo, old, _unsigned, repaired = _rewritten_without_receipt(tmp_path)
+    missing = "1" * len(old)
+    report = _admission(repo, repaired, missing)
+    assert report["verdict"] == "block", report
+    assert report["required_gaps"] == [f"commit_range_remote_unreadable:{missing}"]

@@ -12,6 +12,7 @@ from typing import cast
 
 from ethos.adapters.repo.attestation_lifetime import REBUILD_KEY
 from ethos.adapters.repo.attestation_set import read_attestation_set
+from ethos.adapters.repo.commit.history import conserved_payload_commits
 from ethos.adapters.repo.commit.history import validate_history_repair
 from ethos.adapters.repo.commit.rebuild.verification import UNDONE
 from ethos.adapters.repo.commit.rebuild.verification import Rebuilt
@@ -387,3 +388,20 @@ def superseded_history_gaps(
     if not superseded:
         return []
     return sorted(f"commit_range_superseded_history:{commit}" for commit in superseded & reachable)
+
+
+def conserved_set(
+    root: Path,
+    repair: dict[str, object] | None,
+    baseline: str,
+    proposed: str,
+    revisions: tuple[str, ...],
+    *,
+    creation: bool,
+) -> frozenset[str]:
+    """Name introduced commits superseded by payload without a repair in a non-ancestral range."""
+    if repair is not None or creation or is_ancestor(root, baseline, proposed):
+        return frozenset()
+    return conserved_payload_commits(
+        root, baseline=baseline, proposed=proposed, introduced=revisions
+    )

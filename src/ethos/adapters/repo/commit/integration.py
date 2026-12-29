@@ -7,10 +7,12 @@ from typing import cast
 from ethos.adapters.repo.commit.admission import commit_policy_for_revision
 from ethos.adapters.repo.commit.admission import evaluate_commit_policy
 from ethos.adapters.repo.commit.admission import peel_commit
+from ethos.adapters.repo.commit.admission import revision_policy_gaps
 from ethos.adapters.repo.commit.path_state import committed_path_state
 from ethos.adapters.repo.commit.provenance import accepted_provenance
 from ethos.adapters.repo.commit.provenance import lane_creation_boundary
 from ethos.adapters.repo.commit.record_markers import record_marker_gaps
+from ethos.adapters.repo.commit.repaired import conserved_set
 from ethos.adapters.repo.commit.repaired import repaired_peer_ref_provenance
 from ethos.adapters.repo.commit.repaired import superseded_history_gaps
 from ethos.adapters.repo.git import committed_file_text
@@ -174,8 +176,13 @@ def _admitted_range(
             state="blocked", required_gaps=list(filter(None, (policy_gap, gap, *superseded)))
         )
     candidate, incumbent = policies
+    conserved = conserved_set(repo, repair, baseline, proposed_commit, revisions, creation=creation)
     violations, gaps = _validate_commit_revisions(
-        repo, revisions, policies=tuple(dict.fromkeys(policies)), verify_trust=True
+        repo,
+        revisions,
+        policies=tuple(dict.fromkeys(policies)),
+        verify_trust=True,
+        superseded=conserved,
     )
     gaps = list(dict.fromkeys((*gaps, *superseded)))
     result = report(
@@ -255,6 +262,7 @@ def _validate_commit_revisions(
     *,
     policies: tuple[CommitPolicy, ...],
     verify_trust: bool = False,
+    superseded: frozenset[str] = frozenset(),
 ) -> tuple[list[dict[str, object]], list[str]]:
     """Observe one exact sequence and enforce the union of its selected policies."""
     observations = tuple(zip(revisions, observe_commits(root, revisions), strict=True))
@@ -281,7 +289,7 @@ def _validate_commit_revisions(
     violations: list[dict[str, object]] = []
     gaps: list[str] = []
     for revision, report in reports:
-        commit_gaps = cast("list[str]", report["required_gaps"])
+        commit_gaps = revision_policy_gaps(report, superseded=revision in superseded)
         if (
             revision in verified
             and not cast("dict[str, object]", report["signature"])["required_gaps"]

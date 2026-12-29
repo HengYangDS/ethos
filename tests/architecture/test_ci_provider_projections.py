@@ -235,14 +235,18 @@ def test_integration_events_transport_exact_commit_range_coordinates(github, git
     ]
     assert [tuple(rule.get("variables", {}).values()) for rule in rules] == [*expected, ()]
     assert rules[-1] == {"when": "never"}
-    assert _range_coordinates(gitlab_job["script"][0]) == (
+    fetch, policy, backstop = gitlab_job["script"]
+    assert fetch == (
+        'git cat-file -e "${ETHOS_COMMIT_REMOTE_HEAD}^{commit}" 2>/dev/null '
+        '|| git fetch --no-tags origin "${ETHOS_COMMIT_REMOTE_HEAD}" || true'
+    )
+    assert _range_coordinates(policy) == (
         "${ETHOS_COMMIT_TARGET_REF}",
         "${ETHOS_COMMIT_PROPOSED_HEAD}",
         "${ETHOS_COMMIT_REMOTE_HEAD}",
         "origin",
     )
     # The GitLab job alone carries the peer identity backstop, right after the policy step.
-    policy, backstop = gitlab_job["script"]
     assert backstop == policy.replace(" commit-range ", " commit-range --check peer-identity ", 1)
     assert "peer-identity" not in yaml.safe_dump(github)
     provider_text = yaml.safe_dump({"github": github, "gitlab": gitlab})

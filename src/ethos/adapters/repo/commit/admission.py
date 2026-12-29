@@ -118,7 +118,11 @@ def effective_identity(
 
 
 def commit_message_gaps(
-    policy: CommitPolicy, message: str, *, subject: str | None = None, revision: str = ""
+    policy: CommitPolicy,
+    message: str,
+    *,
+    subject: str | None = None,
+    revision: str = "",
 ) -> list[str]:
     """Judge a whole message: no private-class address anywhere, then the subject grammar.
 
@@ -300,7 +304,12 @@ def _blob_text(root: Path, object_id: str, *, gap: str) -> str:
 
 
 def _passed(state: str) -> dict[str, object]:
-    return {"verdict": "pass", "state": state, "hook": "commit-msg", "required_gaps": []}
+    return {
+        "verdict": "pass",
+        "state": state,
+        "hook": "commit-msg",
+        "required_gaps": [],
+    }
 
 
 def _blocked(gap: str) -> dict[str, object]:
@@ -310,3 +319,11 @@ def _blocked(gap: str) -> dict[str, object]:
         "hook": "commit-msg",
         "required_gaps": [gap],
     }
+
+
+def revision_policy_gaps(report: Mapping[str, object], *, superseded: bool) -> list[str]:
+    """Return one revision's policy gaps; a superseded revision keeps only its signature gaps."""
+    if not superseded:
+        return list(cast("list[str]", report["required_gaps"]))
+    signature = cast("dict[str, object]", report["signature"])
+    return list(cast("list[str]", signature["required_gaps"]))

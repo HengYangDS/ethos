@@ -18,15 +18,18 @@ from ethos.contracts.operations.declaration import operation
 from ethos.contracts.operations.declaration import switch
 
 _REPORT = "read local-evidence-write"
+_REMOTE_REPORT = "read remote-read local-evidence-write"
 _INSTALL = f"{_REPORT} local-write host-write"
 _PLAN = "The digest of the previewed plan to apply."
 
 
-def _report(identity: str, summary: str, request: str) -> tuple[Operation]:
+def _report(
+    identity: str, summary: str, request: str, *, effects: str = _REPORT
+) -> tuple[Operation]:
     """Declare a command's one operation: a report that exits by its verdict."""
     return (
         operation(
-            identity, summary, select="", request=request, effects=_REPORT, exit_kind="verdict"
+            identity, summary, select="", request=request, effects=effects, exit_kind="verdict"
         ),
     )
 
@@ -129,6 +132,7 @@ COMMIT_RANGE = Command(
         "hook.commit-range",
         "Report what the range introduces under the selected check.",
         "target_ref proposed_head remote_head remote trusted_baseline check fetch_remote_head",
+        effects=_REMOTE_REPORT,
     ),
 )
 REF_UPDATE = Command(

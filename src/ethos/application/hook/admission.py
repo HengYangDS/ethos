@@ -6,6 +6,7 @@ result with the report's own verdict and gaps; only a report that does not pass 
 
 import os
 import shlex
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -113,15 +114,18 @@ def _fetch_remote_head(root: Path, remote: str, revision: str) -> None:
     present = run_git(root, "cat-file", "-e", f"{revision}^{{commit}}", check=False)
     if present.returncode == 0:
         return
-    run_network_git(
-        root,
-        "fetch",
-        "--no-tags",
-        "--no-write-fetch-head",
-        remote,
-        revision,
-        timeout=seconds("git_history"),
-    )
+    try:
+        run_network_git(
+            root,
+            "fetch",
+            "--no-tags",
+            "--no-write-fetch-head",
+            remote,
+            revision,
+            timeout=seconds("git_history"),
+        )
+    except subprocess.TimeoutExpired:
+        return
 
 
 def admit_ref_update(root: Path, request: RefUpdateRequest) -> EthosResult:

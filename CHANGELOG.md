@@ -12,6 +12,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- Commit-range admission on a non-ancestral range admits an introduced commit whose unsigned
+  payload equals a commit reachable from the readable remote head, keeping its signature,
+  private-address and observation gaps, while new and corrected commits stay judged in full.
+  `ethos hook commit-range --fetch-remote-head --authorize` fetches an absent remote-head object
+  by its exact ID, and hosted CI calls it for the pushed range.
+
 ## [0.3.0-beta.3] - 2026-12-28
 
 ### Changed

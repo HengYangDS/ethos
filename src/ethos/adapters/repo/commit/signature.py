@@ -205,16 +205,19 @@ def validate_signature_result(root: Path, result: Attestation, actor: str) -> Tr
     new = result.payload.body.get("replacement")
     require(isinstance(new, str) and new, "signature_repair_evidence_invalid")
     validate_signature_coordinates(root, coordinates, actor, cast("str", new))
-    plan = TransitionPlan.model_validate(mutable_json(result.payload.body.get("plan")))
     expected = signature_plan(root, coordinates, cast("str", new))
+    stored = result.payload.body.get("plan")
+    stored_matches = stored is None or (
+        TransitionPlan.model_validate(mutable_json(stored)) == expected
+    )
     require(
         result.predicate == RESULT
-        and result.plan_digest == plan.digest == expected.digest
+        and result.plan_digest == expected.digest
         and result.payload.body.get("plan_digest") == expected.digest
-        and plan == expected,
+        and stored_matches,
         "signature_repair_plan_mismatch",
     )
-    return plan
+    return expected
 
 
 def observe_signature_effects(

@@ -217,10 +217,9 @@ def test_repair_rejects_relocated_git_common_directory_before_recovery(tmp_path,
         "repository",
         "policy_sha256",
         "payload_sha256",
-        "plan",
-        "plan_actor",
-        "plan_subject",
-        "plan_repository",
+        "plan_digest",
+        "plan_digest_body",
+        "plan_stored",
     ],
 )
 def test_repair_rejects_reissued_evidence_at_both_effect_boundaries(
@@ -232,14 +231,19 @@ def test_repair_rejects_reissued_evidence_at_both_effect_boundaries(
     for item in records:
         value = item.model_dump(mode="json", exclude={"id"})
         body = value["payload"]["body"]
-        if field.startswith("plan_"):
+        if field == "plan_digest":
             if item.predicate == "effect:commit-signature":
-                plan = body["plan"]
-                policy, facts = plan["policy"], plan["facts"]
-                if field == "plan_repository":
-                    facts["repository"] = "repository:unrelated"
-                else:
-                    policy[field.removeprefix("plan_")] = "unrelated"
+                value["plan_digest"] = "0" * 64
+        elif field == "plan_digest_body":
+            if item.predicate == "effect:commit-signature":
+                body["plan_digest"] = "0" * 64
+        elif field == "plan_stored":
+            if item.predicate == "effect:commit-signature":
+                plan = signature_plan(repo, body["coordinates"], body["replacement"]).model_dump(
+                    mode="json"
+                )
+                policy, facts = dict(plan["policy"]), dict(plan["facts"])
+                policy["actor"] = "unrelated"
                 reissued = compile_git_effect_plan(
                     None,
                     Facts.model_validate(
@@ -253,11 +257,7 @@ def test_repair_rejects_reissued_evidence_at_both_effect_boundaries(
                     policy=policy,
                     effect=GitEffect.model_validate(plan["effect"]),
                 )
-                body.update(plan=reissued.model_dump(mode="json"), plan_digest=reissued.digest)
-                value["plan_digest"] = reissued.digest
-        elif field == "plan":
-            if item.predicate == "effect:commit-signature":
-                body["plan"]["facts"]["head"] = "0" * 40
+                body["plan"] = reissued.model_dump(mode="json")
         else:
             body["coordinates"][field] = "0" * 64
             digest = canonical_json_digest(body["coordinates"])
@@ -332,6 +332,36 @@ def test_repair_rejects_fresh_worktree_or_recompiled_scope_drift(
     assert observed is not None
     assert observed["verdict"] == "block", observed
     assert (git(repo, "show-ref"), (candidate / "README.md").read_bytes()) == before
+
+
+def test_repair_result_stores_the_plan_digest_without_the_plan_copy(tmp_path, monkeypatch):
+    """A RESULT keeps the coordinates and the plan digest; the plan recompiles from them."""
+    repo, old, _candidate = signature_repository(tmp_path)
+    records = interrupted_signature(repo, old, monkeypatch)
+    result = next(item for item in records if item.predicate == "effect:commit-signature")
+    assert "plan" not in result.payload.body
+    assert result.payload.body["plan_digest"] == result.plan_digest
+    assert result.plan_digest
+    applied = _apply(repo, old)
+    assert applied["verdict"] == "pass", applied
+
+
+def test_repair_accepts_an_old_result_that_carries_the_plan(tmp_path, monkeypatch):
+    """A record written with the plan copy still validates when it equals the recompiled plan."""
+    repo, old, _candidate = signature_repository(tmp_path)
+    records = interrupted_signature(repo, old, monkeypatch)
+    altered = []
+    for item in records:
+        value = item.model_dump(mode="json", exclude={"id"})
+        body = value["payload"]["body"]
+        if item.predicate == "effect:commit-signature":
+            plan = signature_plan(repo, body["coordinates"], body["replacement"])
+            body["plan"] = plan.model_dump(mode="json")
+        altered.append(Attestation.issue(value))
+    git(repo, "update-ref", "-d", ATTESTATION_SET_REF)
+    record_attestations(repo, tuple(altered))
+    applied = _apply(repo, old)
+    assert applied["verdict"] == "pass", applied
 
 
 def test_repair_lock_contention_is_waiting_not_an_unknown_effect(tmp_path):

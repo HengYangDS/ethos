@@ -175,10 +175,18 @@ jobs:
         run: uv run --frozen python -B -I -m ethos.cli hook bind-trust --apply --root . --json
       - name: Admit pushed commit range
         if: github.event_name == 'push'
-        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${{ github.ref }}" --proposed-head "${{ github.sha }}" --remote-head "${{ github.event.before }}" --remote origin --root . --json
+        env:
+          TARGET_REF: ${{ github.ref }}
+          PROPOSED_HEAD: ${{ github.sha }}
+          REMOTE_HEAD: ${{ github.event.before }}
+        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --fetch-remote-head --authorize --root . --json
       - name: Admit pull request commit range
         if: github.event_name == 'pull_request'
-        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "refs/heads/${{ github.event.pull_request.base.ref }}" --proposed-head "${{ github.event.pull_request.head.sha }}" --remote-head "${{ github.event.pull_request.base.sha }}" --remote origin --root . --json
+        env:
+          TARGET_REF: refs/heads/${{ github.event.pull_request.base.ref }}
+          PROPOSED_HEAD: ${{ github.event.pull_request.head.sha }}
+          REMOTE_HEAD: ${{ github.event.pull_request.base.sha }}
+        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --fetch-remote-head --authorize --root . --json
   host-conformance:
     name: ${{ matrix.platform }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.runner }}

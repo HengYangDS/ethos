@@ -167,8 +167,8 @@ let fullRun = "(\(qualifyRun)) || (\(rehearsalRun)) || github.event_name == 'sch
 // repeats none of the commit-scoped jobs and only admits its pushed range (decision D11).
 let mainPush = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 let commitRun = "\(regularRun) && !(\(mainPush)) && (\(headMatches))"
-let pushedRange = "\(sourceCLI) hook commit-range --target-ref \"${{ github.ref }}\" --proposed-head \"${{ github.sha }}\" --remote-head \"${{ github.event.before }}\" --remote origin --root . --json"
-let pullRequestRange = "\(sourceCLI) hook commit-range --target-ref \"refs/heads/${{ github.event.pull_request.base.ref }}\" --proposed-head \"${{ github.event.pull_request.head.sha }}\" --remote-head \"${{ github.event.pull_request.base.sha }}\" --remote origin --root . --json"
+let pushedRange = "\(sourceCLI) hook commit-range --target-ref \"${TARGET_REF}\" --proposed-head \"${PROPOSED_HEAD}\" --remote-head \"${REMOTE_HEAD}\" --remote origin --fetch-remote-head --authorize --root . --json"
+let pullRequestRange = "\(sourceCLI) hook commit-range --target-ref \"${TARGET_REF}\" --proposed-head \"${PROPOSED_HEAD}\" --remote-head \"${REMOTE_HEAD}\" --remote origin --fetch-remote-head --authorize --root . --json"
 
 // The per-push jobs and the condition each runs under. Every push and pull request admits its own
 // range once, in commit-policy. The aggregate requires success of a required job whose condition
@@ -534,11 +534,21 @@ github: {
 			steps: list.Concat([githubPythonBootstrap, [{
 				name: "Admit pushed commit range"
 				if:   "github.event_name == 'push'"
-				run:  pushedRange
+				env: {
+					TARGET_REF:    "${{ github.ref }}"
+					PROPOSED_HEAD: "${{ github.sha }}"
+					REMOTE_HEAD:   "${{ github.event.before }}"
+				}
+				run: pushedRange
 			}, {
 				name: "Admit pull request commit range"
 				if:   "github.event_name == 'pull_request'"
-				run:  pullRequestRange
+				env: {
+					TARGET_REF:    "refs/heads/${{ github.event.pull_request.base.ref }}"
+					PROPOSED_HEAD: "${{ github.event.pull_request.head.sha }}"
+					REMOTE_HEAD:   "${{ github.event.pull_request.base.sha }}"
+				}
+				run: pullRequestRange
 			}]])
 		}
 		"host-conformance": {
@@ -1033,7 +1043,7 @@ gitlab: {
 		}, {
 			when: "never"
 		}]
-		script: ["\(sourceCLI) hook commit-range --target-ref \"${ETHOS_COMMIT_TARGET_REF}\" --proposed-head \"${ETHOS_COMMIT_PROPOSED_HEAD}\" --remote-head \"${ETHOS_COMMIT_REMOTE_HEAD}\" --remote origin --root . --json", "\(sourceCLI) hook commit-range --check peer-identity --target-ref \"${ETHOS_COMMIT_TARGET_REF}\" --proposed-head \"${ETHOS_COMMIT_PROPOSED_HEAD}\" --remote-head \"${ETHOS_COMMIT_REMOTE_HEAD}\" --remote origin --root . --json"]
+		script: ["\(sourceCLI) hook commit-range --target-ref \"${ETHOS_COMMIT_TARGET_REF}\" --proposed-head \"${ETHOS_COMMIT_PROPOSED_HEAD}\" --remote-head \"${ETHOS_COMMIT_REMOTE_HEAD}\" --remote origin --fetch-remote-head --authorize --root . --json", "\(sourceCLI) hook commit-range --check peer-identity --target-ref \"${ETHOS_COMMIT_TARGET_REF}\" --proposed-head \"${ETHOS_COMMIT_PROPOSED_HEAD}\" --remote-head \"${ETHOS_COMMIT_REMOTE_HEAD}\" --remote origin --root . --json"]
 	}
 	"ethos:host-conformance": {
 		image:         gitlabImage

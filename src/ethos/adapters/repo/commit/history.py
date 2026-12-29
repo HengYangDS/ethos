@@ -335,6 +335,38 @@ def observe_history_repair_mapping(
     return mapping
 
 
+def conserved_payload_commits(
+    root: Path, *, baseline: str, proposed: str, introduced: tuple[str, ...]
+) -> frozenset[str]:
+    """Return introduced commits whose unsigned payload equals one reachable from `baseline`.
+
+    A commit's identity is the digest of its unsigned payload with each parent line replaced by
+    the parent's identity; equal identities are the conservation `observe_history_repair_mapping`
+    proves pairwise with no correction.
+    """
+    if not introduced:
+        return frozenset()
+    known = set(_payload_identities(root, baseline).values())
+    proposed_identities = _payload_identities(root, proposed)
+    return frozenset(commit for commit in introduced if proposed_identities.get(commit) in known)
+
+
+def _payload_identities(root: Path, tip: str) -> dict[str, str]:
+    """Map every commit reachable from `tip` to its parent-relative unsigned payload digest."""
+    ordered = tuple(run_git(root, "rev-list", "--reverse", "--topo-order", tip).stdout.splitlines())
+    identities: dict[str, str] = {}
+    for oid, raw in zip(ordered, read_objects(root, ordered, kind="commit"), strict=True):
+        payload = unsigned_commit_payload(raw)
+        observed = _parents(payload)
+        if any(parent not in identities for parent in observed):
+            continue
+        parents = tuple(identities[parent] for parent in observed)
+        identities[oid] = hashlib.sha256(
+            replacement_payload(root, payload, parents=parents, correction=None)
+        ).hexdigest()
+    return identities
+
+
 def history_repair_coordinates(
     root: Path, old: str, *, corrections: Mapping[str, object], reason: str, backup: Path
 ) -> dict[str, object]:

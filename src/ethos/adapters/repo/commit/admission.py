@@ -118,7 +118,11 @@ def effective_identity(
 
 
 def commit_message_gaps(
-    policy: CommitPolicy, message: str, *, subject: str | None = None, revision: str = ""
+    policy: CommitPolicy,
+    message: str,
+    *,
+    subject: str | None = None,
+    revision: str = "",
 ) -> list[str]:
     """Judge a whole message: no private-class address anywhere, then the subject grammar.
 
@@ -300,7 +304,12 @@ def _blob_text(root: Path, object_id: str, *, gap: str) -> str:
 
 
 def _passed(state: str) -> dict[str, object]:
-    return {"verdict": "pass", "state": state, "hook": "commit-msg", "required_gaps": []}
+    return {
+        "verdict": "pass",
+        "state": state,
+        "hook": "commit-msg",
+        "required_gaps": [],
+    }
 
 
 def _blocked(gap: str) -> dict[str, object]:
@@ -310,3 +319,14 @@ def _blocked(gap: str) -> dict[str, object]:
         "hook": "commit-msg",
         "required_gaps": [gap],
     }
+
+
+def revision_policy_gaps(report: Mapping[str, object], *, superseded: bool) -> list[str]:
+    """Return one revision's gaps; superseded keeps signature, privacy and observation."""
+    gaps = list(cast("list[str]", report["required_gaps"]))
+    if not superseded:
+        return gaps
+    signature = cast("dict[str, object]", report["signature"])
+    kept = set(cast("list[str]", signature["required_gaps"]))
+    other = ("commit_message_private_address", "commit_observation_unavailable:")
+    return [gap for gap in gaps if gap in kept or gap.startswith(other)]

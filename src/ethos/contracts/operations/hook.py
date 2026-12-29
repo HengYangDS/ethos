@@ -1,8 +1,9 @@
 """The `ethos hook` requests and their operations: reports, trust binding, installation, retirement.
 
-A report reads the repository and keeps evidence only. `hook bind-trust` writes one local Git
-setting under `--apply`. `hook install` writes without a token, a named exemption that A8 owns; its
-`--reset-state` mode is authorized and destructive.
+A report reads the repository and keeps evidence only, except that `hook commit-range
+--fetch-remote-head` writes the fetched remote-head object into the local object store. `hook
+bind-trust` writes one local Git setting under `--apply`. `hook install` writes without a token, a
+named exemption that A8 owns; its `--reset-state` mode is authorized and destructive.
 """
 
 from typing import Literal
@@ -18,6 +19,7 @@ from ethos.contracts.operations.declaration import operation
 from ethos.contracts.operations.declaration import switch
 
 _REPORT = "read local-evidence-write"
+_REMOTE_REPORT = "read remote-read local-evidence-write local-write"
 _INSTALL = f"{_REPORT} local-write host-write"
 _PLAN = "The digest of the previewed plan to apply."
 
@@ -53,6 +55,10 @@ class CommitRangeRequest(CommandRequest):
     check: Literal["policy", "peer-identity"] = described(
         "policy", "Check the commit policy, or the identity of a protected peer in CI."
     )
+    fetch_remote_head: bool = switch(
+        "Fetch the exact remote-head object from the remote when it is absent locally."
+    )
+    authorize: Authorize = False
 
 
 class RefUpdateRequest(CommandRequest):
@@ -122,10 +128,24 @@ COMMIT_RANGE = Command(
     name="hook commit-range",
     summary="Evaluate commit policy over one exact range, or check it for a protected peer.",
     request=CommitRangeRequest,
-    operations=_report(
-        "hook.commit-range",
-        "Report what the range introduces under the selected check.",
-        "target_ref proposed_head remote_head remote trusted_baseline check",
+    operations=(
+        operation(
+            "hook.commit-range",
+            "Report what the range introduces under the selected check.",
+            select="fetch_remote_head=false",
+            request="target_ref proposed_head remote_head remote trusted_baseline check",
+            effects=_REPORT,
+            exit_kind="verdict",
+        ),
+        operation(
+            "hook.commit-range.fetch",
+            "Report what the range introduces, fetching an absent remote-head object first.",
+            select="fetch_remote_head=true",
+            request="target_ref proposed_head remote_head remote trusted_baseline check authorize",
+            effects=_REMOTE_REPORT,
+            authorization="authorize",
+            exit_kind="verdict",
+        ),
     ),
 )
 REF_UPDATE = Command(

@@ -357,7 +357,10 @@ def _payload_identities(root: Path, tip: str) -> dict[str, str]:
     identities: dict[str, str] = {}
     for oid, raw in zip(ordered, read_objects(root, ordered, kind="commit"), strict=True):
         payload = unsigned_commit_payload(raw)
-        parents = tuple(identities[parent] for parent in _parents(payload))
+        observed = _parents(payload)
+        if any(parent not in identities for parent in observed):
+            continue
+        parents = tuple(identities[parent] for parent in observed)
         identities[oid] = hashlib.sha256(
             replacement_payload(root, payload, parents=parents, correction=None)
         ).hexdigest()

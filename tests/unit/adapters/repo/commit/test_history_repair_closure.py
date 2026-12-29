@@ -5,6 +5,7 @@ import subprocess
 import pytest
 
 import ethos.adapters.repo.git as git_adapter
+from ethos.adapters.repo.commit.history import conserved_payload_commits
 from ethos.adapters.repo.commit.history import observe_history_repair_mapping
 from ethos.adapters.repo.commit.history import prepare_history_repair
 from ethos.adapters.repo.commit.history import replacement_payload
@@ -428,3 +429,19 @@ def test_unsigned_superseded_commit_keeps_its_signature_gap(tmp_path):
     assert report["verdict"] == "block", report
     gaps = report["required_gaps"]
     assert any(gap.startswith("commit_signature_missing:") for gap in gaps), gaps
+
+
+def test_conserved_payloads_skip_commits_with_an_unresolved_parent(tmp_path):
+    """A shallow history leaves a parent outside the walk; that commit is not called conserved."""
+    origin = init_git_repo(tmp_path / "origin")
+    commit_named(origin, "chore: first", "first")
+    commit_named(origin, "chore: second", "second")
+    tip = git(origin, "rev-parse", "HEAD")
+    shallow = tmp_path / "shallow"
+    subprocess.run(
+        ["git", "clone", "--quiet", "--depth", "1", f"file://{origin}", str(shallow)], check=True
+    )
+    assert (
+        conserved_payload_commits(shallow, baseline=tip, proposed=tip, introduced=(tip,))
+        == frozenset()
+    )

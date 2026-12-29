@@ -488,12 +488,13 @@ def test_fetch_remote_head_retrieves_the_exact_object_from_the_remote(tmp_path):
     origin = init_git_repo(tmp_path / "origin")
     clone = tmp_path / "clone"
     subprocess.run(["git", "clone", "--quiet", str(origin), str(clone)], check=True)
+    head = git(clone, "rev-parse", "HEAD")
     later = commit_named(origin, "fix: later", "later")
     missing = run_git(clone, "cat-file", "-e", f"{later}^{{commit}}", check=False)
     assert missing.returncode != 0
     request = CommitRangeRequest(
         target_ref="refs/heads/main",
-        proposed_head=later,
+        proposed_head=head,
         remote_head=later,
         remote="origin",
         fetch_remote_head=True,

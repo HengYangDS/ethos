@@ -37,7 +37,7 @@ def _range_coordinates(command: str) -> tuple[str, ...]:
     assert probe.returncode == 0
     assert arguments[-3:] == ["--root", ".", "--json"]
     options = arguments[arguments.index("--target-ref") : -3]
-    if options[-1] == "--fetch-remote-head":
+    while options and options[-1] in {"--fetch-remote-head", "--authorize"}:
         options = options[:-1]
     assert options[::2] == ["--target-ref", "--proposed-head", "--remote-head", "--remote"]
     return tuple(options[1::2])
@@ -229,7 +229,7 @@ def test_integration_events_transport_exact_commit_range_coordinates(github, git
             *(f"${{{variable}}}" for variable in variables),
             "origin",
         )
-        assert shlex.split(step["run"])[-4] == "--fetch-remote-head"
+        assert shlex.split(step["run"])[-5:-3] == ["--fetch-remote-head", "--authorize"]
     assert "Fetch the pushed range remote head" not in github_steps
     gitlab_job = gitlab["ethos:commit-policy"]
     assert gitlab_job["variables"] == {"GIT_STRATEGY": "clone"}
@@ -246,8 +246,8 @@ def test_integration_events_transport_exact_commit_range_coordinates(github, git
     assert [tuple(rule.get("variables", {}).values()) for rule in rules] == [*expected, ()]
     assert rules[-1] == {"when": "never"}
     policy, backstop = gitlab_job["script"]
-    assert shlex.split(policy)[-4] == "--fetch-remote-head"
-    assert "--fetch-remote-head" not in shlex.split(backstop)
+    assert shlex.split(policy)[-5:-3] == ["--fetch-remote-head", "--authorize"]
+    assert not {"--fetch-remote-head", "--authorize"} & set(shlex.split(backstop))
     assert _range_coordinates(policy) == (
         "${ETHOS_COMMIT_TARGET_REF}",
         "${ETHOS_COMMIT_PROPOSED_HEAD}",
@@ -257,7 +257,7 @@ def test_integration_events_transport_exact_commit_range_coordinates(github, git
     # The GitLab job alone carries the peer identity backstop, right after the policy step.
     assert backstop == policy.replace(
         " commit-range ", " commit-range --check peer-identity ", 1
-    ).replace(" --fetch-remote-head", "", 1)
+    ).replace(" --fetch-remote-head --authorize", "", 1)
     assert "peer-identity" not in yaml.safe_dump(github)
     provider_text = yaml.safe_dump({"github": github, "gitlab": gitlab})
     assert all(token not in provider_text for token in ("rev-list", "subject_pattern"))

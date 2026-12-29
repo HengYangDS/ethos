@@ -179,14 +179,14 @@ jobs:
           TARGET_REF: ${{ github.ref }}
           PROPOSED_HEAD: ${{ github.sha }}
           REMOTE_HEAD: ${{ github.event.before }}
-        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --fetch-remote-head --root . --json
+        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --fetch-remote-head --authorize --root . --json
       - name: Admit pull request commit range
         if: github.event_name == 'pull_request'
         env:
           TARGET_REF: refs/heads/${{ github.event.pull_request.base.ref }}
           PROPOSED_HEAD: ${{ github.event.pull_request.head.sha }}
           REMOTE_HEAD: ${{ github.event.pull_request.base.sha }}
-        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --fetch-remote-head --root . --json
+        run: uv run --frozen --offline --no-sync python -B -I -m ethos.cli hook commit-range --target-ref "${TARGET_REF}" --proposed-head "${PROPOSED_HEAD}" --remote-head "${REMOTE_HEAD}" --remote origin --fetch-remote-head --authorize --root . --json
   host-conformance:
     name: ${{ matrix.platform }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.runner }}

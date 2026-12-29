@@ -533,6 +533,7 @@ Evaluate commit policy over one exact range, or check it for a protected peer.
 Each operation runs when exactly its flags are given:
 
 - `hook.commit-range`: Report what the range introduces under the selected check.
+- `hook.commit-range.fetch` (`--fetch-remote-head`): Report what the range introduces, fetching an absent remote-head object first.
 
 **Parameters**:
 
@@ -543,6 +544,7 @@ Each operation runs when exactly its flags are given:
 * `--trusted-baseline STR`: The commit whose policy judges a new ref's range. *[default: ""]*
 * `--check CHOICE`: Check the commit policy, or the identity of a protected peer in CI. *[choices: policy, peer-identity]* *[default: policy]*
 * `--fetch-remote-head`: Fetch the exact remote-head object from the remote when it is absent locally. *[default: False]*
+* `--authorize`: Authorize the selected operation. *[default: False]*
 * `--root PATH`:
 * `--actor STR`: The executor's own identity, such as `agent:<id>`; `ETHOS_ACTOR` is the fallback.
 * `--json`: *[default: False]*

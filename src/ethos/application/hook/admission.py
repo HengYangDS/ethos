@@ -18,12 +18,14 @@ from ethos.adapters.admission.transitions import work_lane_ref_transition_report
 from ethos.adapters.repo.commit.integration import commit_range_admission_report
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.git import run_network_git
+from ethos.adapters.repo.git_object import zero_oid
 from ethos.application.peer_identity import peer_identity_backstop
 from ethos.contracts.admission import HookAdmissionRequest
 from ethos.contracts.operations.hook import AdmitRequest
 from ethos.contracts.operations.hook import CommitRangeRequest
 from ethos.contracts.operations.hook import RefTransactionRequest
 from ethos.contracts.operations.hook import RefUpdateRequest
+from ethos.contracts.outcome import require
 from ethos.contracts.verdict import Verdict
 from ethos.contracts.verdict import report_verdict
 from ethos.normalization.coercion import string_sequence
@@ -78,6 +80,9 @@ def admit_write(root: Path, request: AdmitRequest) -> EthosResult:
 
 def admit_commit_range(root: Path, request: CommitRangeRequest) -> EthosResult:
     """Evaluate commit policy over one exact range, or check it for a protected peer's identity."""
+    if request.fetch_remote_head:
+        require(request.authorize, "authorization_required")
+        _fetch_remote_head(root, request.remote, request.remote_head)
     if request.check == "peer-identity":
         report = peer_identity_backstop(
             root,
@@ -89,8 +94,6 @@ def admit_commit_range(root: Path, request: CommitRangeRequest) -> EthosResult:
         summary = {"check": request.check, "state": str(report["state"])}
         return _report_result("hook commit-range", report, summary, lambda _verdict: "")
     status = shlex.join(("ethos", "status", "--root", str(root), "--json"))
-    if request.fetch_remote_head:
-        _fetch_remote_head(root, request.remote, request.remote_head)
     report = commit_range_admission_report(
         root,
         target_ref=request.target_ref,
@@ -109,7 +112,7 @@ def admit_commit_range(root: Path, request: CommitRangeRequest) -> EthosResult:
 
 def _fetch_remote_head(root: Path, remote: str, revision: str) -> None:
     """Fetch the exact remote-head object from the remote when it is absent locally."""
-    if not revision or set(revision) == {"0"}:
+    if not revision or revision == zero_oid(root):
         return
     present = run_git(root, "cat-file", "-e", f"{revision}^{{commit}}", check=False)
     if present.returncode == 0:

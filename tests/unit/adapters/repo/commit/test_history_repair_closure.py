@@ -498,6 +498,7 @@ def test_fetch_remote_head_retrieves_the_exact_object_from_the_remote(tmp_path):
         remote_head=later,
         remote="origin",
         fetch_remote_head=True,
+        authorize=True,
     )
     admit_commit_range(clone, request)
     present = run_git(clone, "cat-file", "-e", f"{later}^{{commit}}", check=False)

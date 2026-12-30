@@ -25,6 +25,7 @@ from ethos.repository.paradigm.parameters import seconds
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from collections.abc import Mapping
+    from typing import Literal
 
     from ethos.adapters.repo.commit.rebuild.originals import History
     from ethos.adapters.repo.commit.rebuild.transform import Rewrite
@@ -45,6 +46,7 @@ def write_rewrite(
     writer = _Writer(root)
     names: dict[str, str] = {}
     named: dict[str, str] = {}
+    signed_names: dict[bytes, str] = {}
     for oid, kind in kinds.items():
         if kind == "tree":
             names[oid] = writer.add(kind, _tree(history.entries[oid], names))
@@ -56,17 +58,31 @@ def write_rewrite(
         else:
             closed = b"" if kind == "commit" or data.endswith(b"\n") else b"\n"
             payload = renamed_header(raw[oid], names) + b"\n\n" + data + closed
-            names[oid] = named[oid] = signed_once(root, payload, signed, kind=kind)
+            names[oid] = named[oid] = _signed(root, payload, signed, signed_names, kind)
     writer.flush()
     return names
+
+
+def _signed(
+    root: Path,
+    payload: bytes,
+    signed: Mapping[bytes, list[str]],
+    memo: dict[bytes, str],
+    kind: Literal["commit", "tag"],
+) -> str:
+    """Sign each payload once in a run, so originals with one payload take one new name."""
+    if payload not in memo:
+        memo[payload] = signed_once(root, payload, signed, kind=kind)
+    return memo[payload]
 
 
 def planned_images(root: Path, history: History, rewrite: Rewrite) -> dict[str, str]:
     """Return a keyless image of each changed object; originals with the same image are twins.
 
     A tree is its entries with each rewritten entry's image, a blob its final text, and a commit
-    or tag its unsigned payload with every link and quote replaced as the apply replaces them. Two
-    originals with the same image receive the same new name at the apply.
+    or tag its unsigned payload with every link replaced by the target's image and every quote by
+    that image's prefix in place of the new ID. The apply signs each payload once, so originals
+    with one image receive one new name.
     """
     algorithm = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
     kinds = {oid: _kind(history, oid) for oid in rewrite.order if oid in rewrite.changed}

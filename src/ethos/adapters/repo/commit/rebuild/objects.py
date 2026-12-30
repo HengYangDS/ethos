@@ -65,7 +65,7 @@ def planned_images(root: Path, history: History, rewrite: Rewrite) -> dict[str, 
     """Return a keyless image of each changed object; originals with the same image are twins.
 
     A tree is its entries with each rewritten entry's image, a blob its final text, and a commit
-    or tag its unsigned payload with every link and quote replaced by the target's image. Two
+    or tag its unsigned payload with every link and quote replaced as the apply replaces them. Two
     originals with the same image receive the same new name at the apply.
     """
     algorithm = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
@@ -73,18 +73,19 @@ def planned_images(root: Path, history: History, rewrite: Rewrite) -> dict[str, 
     raw = _framed(root, kinds)
     sightings = {item.oid: item for item in history.sightings}
     images: dict[str, str] = {}
+    named: dict[str, str] = {}
     for oid, kind in kinds.items():
         if kind == "tree":
-            data = _tree(history.entries[oid], images)
+            images[oid] = _oid(algorithm, kind, _tree(history.entries[oid], images))
+            continue
+        text = rewrite.text(sightings[oid], named)
+        data = text.encode("utf-8", "surrogateescape")
+        if kind == "blob":
+            images[oid], named[oid] = _oid(algorithm, kind, data), text_sha256(text)
         else:
-            text = rewrite.text(sightings[oid], images)
-            data = text.encode("utf-8", "surrogateescape")
-            if kind == "blob":
-                images[oid] = _oid(algorithm, kind, data)
-                continue
             closed = b"" if kind == "commit" or data.endswith(b"\n") else b"\n"
-            data = renamed_header(raw[oid], images) + b"\n\n" + data + closed
-        images[oid] = _oid(algorithm, kind, data)
+            payload = renamed_header(raw[oid], images) + b"\n\n" + data + closed
+            images[oid] = named[oid] = _oid(algorithm, kind, payload)
     return images
 
 

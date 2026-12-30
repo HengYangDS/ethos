@@ -148,26 +148,27 @@ def twin_commit(repo: Path, monkeypatch: pytest.MonkeyPatch) -> str:
         "dev",
     ).split("\n")
     tree, parent, name, email, authored, committer, mail, committed = lines[:8]
-    for variable, value in {
-        "GIT_AUTHOR_NAME": name,
-        "GIT_AUTHOR_EMAIL": email,
-        "GIT_AUTHOR_DATE": authored,
-        "GIT_COMMITTER_NAME": committer,
-        "GIT_COMMITTER_EMAIL": mail,
-        "GIT_COMMITTER_DATE": committed,
-    }.items():
-        monkeypatch.setenv(variable, value)
     links = [part for one in parent.split() for part in ("-p", one)]
-    return git(
-        repo,
-        "-c",
-        "commit.gpgsign=false",
-        "commit-tree",
-        tree,
-        *links,
-        "-m",
-        "\n".join(lines[8:]).strip(),
-    )
+    with monkeypatch.context() as scope:
+        for variable, value in {
+            "GIT_AUTHOR_NAME": name,
+            "GIT_AUTHOR_EMAIL": email,
+            "GIT_AUTHOR_DATE": authored,
+            "GIT_COMMITTER_NAME": committer,
+            "GIT_COMMITTER_EMAIL": mail,
+            "GIT_COMMITTER_DATE": committed,
+        }.items():
+            scope.setenv(variable, value)
+        return git(
+            repo,
+            "-c",
+            "commit.gpgsign=false",
+            "commit-tree",
+            tree,
+            *links,
+            "-m",
+            "\n".join(lines[8:]).strip(),
+        )
 
 
 def land_record(repo: Path, text: str, message: str = "docs: declare the rebuild") -> str:

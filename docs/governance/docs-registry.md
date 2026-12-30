@@ -188,9 +188,11 @@ the first-level directories of a documentation home.
   roles, `index`, `template` and `history`, have no home of their own: such a page lives with the
   pages it indexes, shapes or records, or directly in the documentation home where DR-0027 admits
   it, and a home's own rule still holds, so `decisions/` keeps no template. A role that a
-  repository's taxonomy adds has no home in this table. No gate reads the role homes or this table
-  yet: a check planned after 0.2.0 will compare each page's directory with its role's home and
-  report before it refuses, in DR-0027's order.
+  repository's taxonomy adds has no home in this table. The documentation check reads the homes
+  and the table from the paradigm: it compares each page's first-level directory with the home of
+  its declared role and reports a page elsewhere with its role and the expected home. It reports
+  before it refuses, in DR-0027's order: its first release names each gap under the reported gaps,
+  and a release after one that reported it refuses the remaining ones.
 - **Language variants are parallel.** The variants of a document, or of a tree of documents, in
   different languages are siblings under one parent, and no language's variant sits inside
   another's; any number of languages is admitted. How a split by language combines with the role

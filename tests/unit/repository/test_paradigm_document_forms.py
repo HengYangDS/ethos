@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
+from ethos.repository.paradigm.documents import document_gaps
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import paradigm_report
 
@@ -462,3 +464,78 @@ def test_a_record_in_a_subdirectory_is_told_where_its_home_is(tmp_path: Path) ->
         f"remove {nested} or move it to docs/decisions/;"
         " docs/decisions/ holds records and README.md"
     )
+
+
+_HOW_TO = "---\nsubject: sample:setup\nrole: how-to\n---\n\n# Setup\n"
+_EVIDENCE = "---\nsubject: sample:observed\nrole: evidence\n---\n\n# Observed\n"
+
+
+@pytest.mark.parametrize(
+    ("changes", "outside"),
+    [
+        ({"docs/reference/setup.md": _HOW_TO}, ["docs/reference/setup.md"]),
+        ({"docs/architecture/observed.md": _EVIDENCE}, ["docs/architecture/observed.md"]),
+        ({"docs/setup.md": _HOW_TO}, ["docs/setup.md"]),
+        ({"docs/guides/setup.md": _HOW_TO}, []),
+        (
+            {
+                "docs/README.md": "---\nsubject: sample:start\nrole: index\n---\n",
+                "docs/guides/record.md": "---\nsubject: sample:shape\nrole: template\n---\n",
+            },
+            [],
+        ),
+        ({"docs/guides/tips.md": "---\nsubject: sample:tips\nrole: tip\n---\n"}, []),
+    ],
+    ids=[
+        "how-to-outside-guides",
+        "evidence-outside-research",
+        "directly-in-the-docs-root",
+        "conforming",
+        "attached-roles",
+        "no-declared-home",
+    ],
+)
+def test_a_page_outside_its_role_home_is_reported(
+    tmp_path: Path, changes: dict[str, str], outside: list[str]
+) -> None:
+    """A page's first-level directory is compared with its role's home, apart from exemptions."""
+    report = paradigm_report(tmp_path, {**CONFORMING, **changes})
+    assert report["required_gaps"] == []
+    named = [gap for gap in report["gaps"] if gap["obligation"] == "document-role-home"]
+    assert [gap["carrier"] for gap in named] == outside
+
+
+def test_the_role_home_gap_names_the_page_its_role_and_the_home(tmp_path: Path) -> None:
+    """The repair states the page, the role and the home, and the gap only reports."""
+    report = paradigm_report(tmp_path, {**CONFORMING, "docs/reference/setup.md": _HOW_TO})
+    [gap] = [gap for gap in report["gaps"] if gap["obligation"] == "document-role-home"]
+    assert gap["repair"] == (
+        "move docs/reference/setup.md to docs/guides/, or correct its role:"
+        " role how-to has the home guides"
+    )
+    assert report["reported_gaps"] == [
+        "repository_paradigm_document_role_home:docs/reference/setup.md"
+    ]
+
+
+def test_a_path_the_declaration_names_keeps_its_place(tmp_path: Path) -> None:
+    """A page a requirement names by path is not compared with its role's home."""
+    page = "docs/architecture/notes.md"
+    paradigm = load_repository_paradigm()
+    documents = paradigm.documents.model_copy(
+        update={"required": (*paradigm.documents.required, page)}
+    )
+    named = paradigm.model_copy(update={"documents": documents})
+    (tmp_path / "docs" / "architecture").mkdir(parents=True)
+    (tmp_path / page).write_text(
+        "---\nsubject: sample:notes\nrole: how-to\n---\n", encoding="utf-8"
+    )
+    tracked = frozenset({page})
+    assert not [
+        gap
+        for gap in document_gaps(named, tmp_path, tracked)
+        if gap.obligation == "document-role-home"
+    ]
+    assert [gap.obligation for gap in document_gaps(paradigm, tmp_path, tracked)] == [
+        "document-role-home"
+    ]

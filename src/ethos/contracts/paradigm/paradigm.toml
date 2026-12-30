@@ -19,6 +19,7 @@ reporting = [
   "decision-record-form",
   "document-metadata-keys",
   "document-relation-departed",
+  "document-role-home",
   "document-state-departed",
   "identifier-source",
   "license-declaration",
@@ -477,7 +478,8 @@ lexer = "sql"
 # Documents under the profile docs root begin with plain YAML front matter.
 # A repository that keeps numbered decision records names each with one grammar.
 # `role_homes` are the first-level documentation directories of every governed repository (the
-# owner's decision of 2026-12-10); no gate enforces them yet. `role_home` gives each role that has
+# owner's decision of 2026-12-10); the documentation check compares each page's first-level
+# directory with the home of its role. `role_home` gives each role that has
 # one its home, and `attached_roles` live with the pages they index, shape or record; together
 # they place every declared role once (DR-0044). `required` lists the documents a
 # repository must hold, and `design_owner` the contract with the anchors it owns and the

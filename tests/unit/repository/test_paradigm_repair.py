@@ -29,7 +29,7 @@ _PRETTIER = ".config/checks/prettier/prettier.toml"
 _TAPLO = ".config/checks/taplo/taplo.toml"
 _EDITOR_DEFAULTS = "[*]\ncharset = utf-8\nend_of_line = lf\ninsert_final_newline = true\n"
 _WORKSPACE = ".ethos/workspace.toml"
-_PAGE = "docs/page.md"
+_PAGE = "docs/reference/page.md"
 _SCOPES = '[commit_policy]\nscopes = ["cli"]\n'
 _OWN_GRAMMAR = "[commit_policy]\nsubject_pattern = '^(feat|fix): .+'\n"
 _MULTI_LINE_WIDTH = 'printWidth = [\n  80,\n]\nproseWrap = "preserve"\n'

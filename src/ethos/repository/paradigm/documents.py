@@ -53,6 +53,7 @@ def document_gaps(
     profile = load_repository_profile(root)
     roots = profile.declaration.roots if profile.declaration else RepositoryRoots()
     prefix = f"{roots.docs.rstrip('/')}/"
+    declared = _declared_paths(paradigm)
     for path in sorted(entry for entry in tracked if entry.startswith(prefix)):
         if not path.endswith(".md"):
             continue
@@ -61,6 +62,7 @@ def document_gaps(
             named = is_decision_record(posixpath.basename(path))
             yield from _departure_gaps(paradigm, text, path)
             yield from _metadata_key_gaps(paradigm, text, path, named=named)
+            yield from _role_home_gaps(paradigm, text, path, prefix, declared)
             continue
         opening = text.splitlines()[:2]
         repair = (
@@ -164,6 +166,41 @@ def _metadata_key_gaps(
         fixes.append(f"write {path}'s front matter in the order {', '.join(order)}")
     if fixes:
         yield ParadigmGap("document-metadata-keys", path, "; ".join(fixes))
+
+
+def _declared_paths(paradigm: RepositoryParadigm) -> frozenset[str]:
+    """Return the paths the declaration names: a requirement or a reader fixes each one."""
+    documents = paradigm.documents
+    return frozenset(
+        {
+            *documents.required,
+            documents.design_owner.path,
+            *(page.path for page in documents.reader),
+            *documents.design_owner.projections,
+        }
+    )
+
+
+def _role_home_gaps(
+    paradigm: RepositoryParadigm, text: str, path: str, prefix: str, declared: frozenset[str]
+) -> Iterator[ParadigmGap]:
+    """Report a page whose first-level docs directory is not the home of its declared role."""
+    try:
+        metadata = front_matter_text(text, path)
+    except ValueError:
+        return
+    role = metadata.get("role")
+    home = paradigm.documents.role_home.get(role) if isinstance(role, str) else None
+    if home is None or path in declared:
+        return
+    first, nested, _ = path.removeprefix(prefix).partition("/")
+    if nested and first == home:
+        return
+    yield ParadigmGap(
+        "document-role-home",
+        path,
+        f"move {path} to {prefix}{home}/, or correct its role: role {role} has the home {home}",
+    )
 
 
 def _decision_form_gaps(

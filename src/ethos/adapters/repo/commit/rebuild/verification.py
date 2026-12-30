@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 # A rollback's record stands beside the rebuild's, under the same lifetime.
 UNDONE = "/rollback"
 # Raise it when a rule below changes, so that no verdict of the older rules is taken.
-_RULES = 2
+_RULES = 3
 
 
 class Rebuilt(NamedTuple):

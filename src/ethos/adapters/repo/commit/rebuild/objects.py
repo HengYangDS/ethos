@@ -80,16 +80,16 @@ def planned_images(root: Path, history: History, rewrite: Rewrite) -> dict[str, 
             text = rewrite.text(sightings[oid], images)
             data = text.encode("utf-8", "surrogateescape")
             if kind == "blob":
-                images[oid] = _image(algorithm, kind, data)
+                images[oid] = _oid(algorithm, kind, data)
                 continue
             closed = b"" if kind == "commit" or data.endswith(b"\n") else b"\n"
             data = renamed_header(raw[oid], images) + b"\n\n" + data + closed
-        images[oid] = _image(algorithm, kind, data)
+        images[oid] = _oid(algorithm, kind, data)
     return images
 
 
-def _image(algorithm: str, kind: str, data: bytes) -> str:
-    """Hash one planned object's bytes to the repository's object ID width."""
+def _oid(algorithm: str, kind: str, data: bytes) -> str:
+    """Hash one object's bytes to the repository's object ID."""
     framed = b"%s %d\0%b" % (kind.encode(), len(data), data)
     return hashlib.new(algorithm, framed, usedforsecurity=False).hexdigest()
 
@@ -138,8 +138,7 @@ class _Writer:
         self._pending: dict[str, dict[str, bytes]] = {"blob": {}, "tree": {}}
 
     def add(self, kind: str, data: bytes) -> str:
-        framed = b"%b %d\0%b" % (kind.encode(), len(data), data)
-        oid = hashlib.new(self._format, framed, usedforsecurity=False).hexdigest()
+        oid = _oid(self._format, kind, data)
         self._pending[kind][oid] = data
         if sum(map(len, self._pending.values())) >= _BATCH:
             self.flush()

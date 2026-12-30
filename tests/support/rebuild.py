@@ -157,14 +157,14 @@ def twin_commit(repo: Path, monkeypatch: pytest.MonkeyPatch) -> str:
         "GIT_COMMITTER_DATE": committed,
     }.items():
         monkeypatch.setenv(variable, value)
+    links = [part for one in parent.split() for part in ("-p", one)]
     return git(
         repo,
         "-c",
         "commit.gpgsign=false",
         "commit-tree",
         tree,
-        "-p",
-        parent,
+        *links,
         "-m",
         "\n".join(lines[8:]).strip(),
     )

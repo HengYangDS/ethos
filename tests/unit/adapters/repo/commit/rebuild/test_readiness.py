@@ -244,7 +244,6 @@ def _case(repo: Path, base: str, case: str) -> dict[str, str]:
         ("retag-of-tag", "rebuild_retag_of_tag:refs/tags/v0:retire"),
         ("notes", "rebuild_disposition_refused:refs/notes/commits"),
         ("lightweight", "rebuild_disposition_refused:refs/tags/v0"),
-        ("retag-unreleased", "rebuild_retag_unreleased:refs/tags/v0"),
         ("private", "rebuild_tag_message_private:refs/tags/v0"),
         ("untransformable", "rebuild_undeclared_after_host"),
     ],
@@ -480,6 +479,17 @@ def test_readiness_refuses_history_and_peers_it_cannot_see_whole(tmp_path: Path,
         "embedded": "rebuild_mergetag_embedded",
     }[case]
     assert any(found.startswith(gap) for found in _gaps(repo)), _gaps(repo)
+
+
+def test_a_retag_without_a_release_record_is_admitted_on_its_record(tmp_path: Path) -> None:
+    """A record's own retag declaration authorizes re-creating a tag that has no release record."""
+    repo, base = peer_history(tmp_path, extra=RETAINED, bare=True)
+    git(repo, "tag", "-a", "v0", "-m", "release", base)
+    _land(repo, base, refs=_declared("refs/tags/v0", "retag", git(repo, "rev-parse", "v0")))
+
+    report = _read(repo)
+
+    assert (report["state"], report["required_gaps"]) == ("ready_to_rebuild", []), report
 
 
 @pytest.mark.parametrize(

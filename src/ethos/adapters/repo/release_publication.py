@@ -41,7 +41,8 @@ def release_publication_selection(
     try:
         plan = release_provenance(root, ref=refs[0], oid=tag)
         if plan is None and (mapped := mapped_release_provenance(root, ref=refs[0], oid=tag)):
-            return selected, release_qualification(mapped[0])
+            qualification = mapped[2] if mapped[0] is None else release_qualification(mapped[0])
+            return selected, qualification
     except ValueError:
         return (current if selected == current else head), None
     if plan is None or plan.facts.get("head") != selected:

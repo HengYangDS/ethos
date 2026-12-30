@@ -89,7 +89,6 @@ def _ready(
     git(repo, "push", "-q", "--no-verify", "gitlab", "dev", "main")
     backup = tmp_path / "originals.bundle"
     git(repo, "bundle", "create", str(backup), "--all")
-    monkeypatch.setattr(readiness, "_released", lambda *_a: ())
     return repo, old, backup
 
 
@@ -143,10 +142,10 @@ def test_twins_mapping_to_one_rebuilt_object_are_accepted(
 
 
 def test_a_rebuild_moves_every_ref_at_once_and_verifies_after_collection(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Branches, a quoted tag and a retired branch move under the installed hook."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
     install_fixture_hook_runtime(repo)
     tag = git(repo, "rev-parse", "v1")
 
@@ -175,10 +174,10 @@ def test_a_rebuild_moves_every_ref_at_once_and_verifies_after_collection(
 
 @pytest.mark.parametrize("names", [("sizes.csv", NOTE), ("sizes.md", f"{NOTE}.csv")])
 def test_digits_stay_in_a_file_that_is_a_table_under_one_of_its_names(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, names: tuple[str, str]
+    tmp_path: Path, names: tuple[str, str]
 ) -> None:
     """The name on the retired branch counts as much as the one on dev, whichever comes first."""
-    repo, old, backup = _ready(tmp_path, monkeypatch, twice=names)
+    repo, old, backup = _ready(tmp_path, twice=names)
     before = (repo / names[1]).read_text(encoding="utf-8")
 
     report = _apply(repo, old, backup)
@@ -195,7 +194,7 @@ def test_an_interrupted_rebuild_continues_without_signing_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str
 ) -> None:
     """A lost acknowledgement after each step leaves a run that finishes the same rebuild."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
     with monkeypatch.context() as scope:
         if step:
             _lose(scope, step)
@@ -227,11 +226,9 @@ def test_an_interrupted_rebuild_continues_without_signing_again(
         ("lost-backup", "history_repair_backup_required"),
     ],
 )
-def test_a_refused_rebuild_leaves_nothing_behind(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str, gap: str
-) -> None:
+def test_a_refused_rebuild_leaves_nothing_behind(tmp_path: Path, case: str, gap: str) -> None:
     """No record, side repository or moved ref exists before readiness and the request pass."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
     before = git(repo, "for-each-ref"), read_attestation_set(repo)
 
     report = _apply(
@@ -263,7 +260,7 @@ def test_verification_takes_no_result_on_its_word(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str, gap: str
 ) -> None:
     """A result whose pairs, signatures, refs or originals do not hold refuses without the key."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
     assert _apply(repo, old, backup)["state"] == "rebuilt"
     _set, members = read_attestation_set(repo)
     result = next(item for item in members if item.payload.body.get("pairs"))
@@ -305,7 +302,7 @@ def test_a_kept_verdict_stands_only_for_a_trusted_head_and_whole_originals(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A cut-off verdict is made again; a signer no longer trusted and lost objects are seen."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
     new = str(_apply(repo, old, backup)["head"])
     result = next(i for i in read_attestation_set(repo)[1] if i.payload.body.get("pairs"))
     kept = side_repository(repo, IDENTITY)
@@ -330,7 +327,7 @@ def test_a_signers_own_words_stay_out_of_the_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A signer may print an address or a name that the rebuild removes."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
 
     def fails(*_args: object, **_kwargs: object) -> None:
         message = "signature_repair_signing_failed:agent of someone at some.host refused"
@@ -351,7 +348,7 @@ def test_a_rollback_restores_every_ref_and_is_final(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lost: str
 ) -> None:
     """The originals come back after a collection, and an undone rebuild is not applied again."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
     install_fixture_hook_runtime(repo)
     listing = ("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/tags")
     before = git(repo, *listing)
@@ -386,7 +383,7 @@ def test_a_rollback_refuses_once_its_way_back_is_closed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str, gap: str
 ) -> None:
     """New work, a peer in another state or an unclean worktree refuses, and no ref moves."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
     new = old if case == "unrecorded" else str(_apply(repo, old, backup)["head"])
     if case == "work":
         commit_fixture_file(repo, NOTE, "later\n", "docs: go on")
@@ -407,10 +404,10 @@ def test_a_rollback_refuses_once_its_way_back_is_closed(
 
 
 def test_every_reader_of_a_repair_follows_a_rebuild_until_it_is_undone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """A commit below the tip, a tag and an archive whose own text changed find their images."""
-    repo, old, backup = _ready(tmp_path, monkeypatch)
+    repo, old, backup = _ready(tmp_path)
     below, tag = git(repo, "rev-parse", "v1^{commit}"), git(repo, "rev-parse", "v1")
     new = str(_apply(repo, old, backup)["head"])
     image, renamed = git(repo, "rev-parse", "v1^{commit}"), git(repo, "rev-parse", "v1")

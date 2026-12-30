@@ -179,15 +179,7 @@ def accepted_release_source(
     policy = release_branch_policy(root)
     accepted_ref = f"refs/heads/{policy.accepted_branch}"
     current = ref_head(root, accepted_ref)
-    plan = (
-        release_provenance(root, ref=ref, oid=new) if ref.startswith("refs/tags/") and new else None
-    )
-    mapped = (
-        mapped_release_provenance(root, ref=ref, oid=new)
-        if plan is None and ref.startswith("refs/tags/") and new
-        else None
-    )
-    plan = plan if mapped is None else mapped[0]
+    plan, mapped = _tag_provenance(root, ref, new)
     maintenance = (
         str(plan.facts.get("values", {}).get("release_request", {}).get("base") or "")
         if plan
@@ -199,13 +191,16 @@ def accepted_release_source(
             not tag["required_gaps"] and tag["peeled_commit"] == head,
             "release_tag_source_untrusted",
         )
-        require(head == current or plan is not None or base, "release_tag_source_untrusted")
+        require(
+            head == current or plan is not None or mapped is not None or base,
+            "release_tag_source_untrusted",
+        )
     if plan is not None and maintenance and mapped is None:
         require(plan.facts.get("head") == head, "release_maintenance_source_mismatch")
         require(not base or base == maintenance, "release_base_not_exact_ancestor")
         base = maintenance
     require(
-        bool(base) or head == current or plan is not None,
+        bool(base) or head == current or plan is not None or mapped is not None,
         "release_source_not_current_accepted",
     )
     if base:
@@ -271,7 +266,7 @@ def accepted_release_source(
             if maintenance and plan is not None
             else {}
         ),
-        **({"qualification": release_qualification(plan)} if plan is not None else {}),
+        **_qualification(plan, mapped),
         "recreated_tag": mapped is not None,
     }
 
@@ -415,14 +410,38 @@ def release_provenance(
     return plan
 
 
+def _tag_provenance(
+    root: Path, ref: str, new: str
+) -> tuple[TransitionPlan | None, tuple[TransitionPlan | None, str, dict[str, object]] | None]:
+    """A tag's release record, else the re-tag or rebuild that binds the re-created tag."""
+    if not (ref.startswith("refs/tags/") and new):
+        return None, None
+    plan = release_provenance(root, ref=ref, oid=new)
+    mapped = mapped_release_provenance(root, ref=ref, oid=new) if plan is None else None
+    return (plan, mapped) if mapped is None else (mapped[0], mapped)
+
+
+def _qualification(
+    plan: TransitionPlan | None,
+    mapped: tuple[TransitionPlan | None, str, dict[str, object]] | None,
+) -> dict[str, object]:
+    """The tag's qualification: its original record's proof, or its rebuild's result."""
+    if plan is not None:
+        return {"qualification": release_qualification(plan)}
+    if mapped is not None:
+        return {"qualification": mapped[2]}
+    return {}
+
+
 def mapped_release_provenance(
     root: Path, *, ref: str, oid: str
-) -> tuple[TransitionPlan, str] | None:
-    """Follow a re-created tag to its original's release record, by its re-tag receipt or rebuild.
+) -> tuple[TransitionPlan | None, str, dict[str, object]] | None:
+    """Follow a re-created tag to its original's qualification, by its receipt or its rebuild.
 
-    Returns the original release plan and the original tag object. The receipt or the rebuild's
-    pairs bind the exact re-created object, and the original tag's own record decides its
-    qualification (DR-0018).
+    Returns the original release plan when the original has a record, and otherwise the
+    qualification of the applied rebuild that re-created the tag, with the original tag object.
+    The receipt or the rebuild's pairs bind the exact re-created object, and the original tag's own
+    record decides its qualification (DR-0018).
     """
     policy = release_branch_policy(root)
     _selected, members = read_attestation_set(root)
@@ -456,15 +475,14 @@ def mapped_release_provenance(
         and repair.get("attestation_id") == body.get("mapping_attestation_id"),
         "release_retag_mapping_unverified",
     )
-    plan = present(
-        release_provenance(root, ref=ref, oid=original, accepted_as=mapped),
-        "release_qualification_missing",
-    )
-    return plan, original
+    plan = release_provenance(root, ref=ref, oid=original, accepted_as=mapped)
+    return present(plan, "release_qualification_missing"), original, {}
 
 
-def _rebuilt_release(root: Path, ref: str, oid: str) -> tuple[TransitionPlan, str] | None:
-    """Follow a tag that a rebuild moved to its original's release record, through its pairs."""
+def _rebuilt_release(
+    root: Path, ref: str, oid: str
+) -> tuple[TransitionPlan | None, str, dict[str, object]] | None:
+    """Follow a tag that a rebuild moved to its original's qualification, through its pairs."""
     made = completed_signature_repair(root, new=oid)
     if made is None:
         return None
@@ -475,7 +493,26 @@ def _rebuilt_release(root: Path, ref: str, oid: str) -> tuple[TransitionPlan, st
     plan = release_provenance(
         root, ref=ref, oid=original, accepted_as=mapped, released=originals[mapped]
     )
-    return present(plan, "release_qualification_missing"), original
+    if plan is None:
+        accepted = ref_head(root, release_branch_policy(root).accepted_branch)
+        return None, original, rebuilt_tag_qualification(made, mapped, accepted)
+    return plan, original, {}
+
+
+def rebuilt_tag_qualification(
+    made: Mapping[str, object], mapped: str, accepted_head: str
+) -> dict[str, object]:
+    """The qualification of a rebuilt tag whose original has no release record: its result."""
+    return {
+        "recreated_tag": True,
+        "rebuild": {
+            "attestation_id": str(made["attestation_id"]),
+            "plan_digest": str(made["plan_digest"]),
+            "original": str(made["old"]),
+            "mapped": mapped,
+            "accepted_head": accepted_head,
+        },
+    }
 
 
 def release_qualification(plan: TransitionPlan) -> dict[str, object]:

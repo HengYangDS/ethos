@@ -313,6 +313,7 @@ def publication_proof_admission(
         }
     repository_transition = "repository_transition" in selections
     selection = "repository_transition" if repository_transition else "current_commitment"
+    head = _rebuilt_proof_head(qualification, head)
     recorded = (
         qualification.get("proof")
         if repository_transition and isinstance(qualification, Mapping)
@@ -345,6 +346,13 @@ def publication_proof_admission(
         attestation_id=attestation_id,
         recorded=recorded if isinstance(recorded, Mapping) else None,
     )
+
+
+def _rebuilt_proof_head(qualification: object, head: str) -> str:
+    """A rebuilt tag publishes on the proof of the head its rebuild produced."""
+    rebuilt = qualification.get("rebuild") if isinstance(qualification, Mapping) else None
+    accepted = rebuilt.get("accepted_head") if isinstance(rebuilt, Mapping) else ""
+    return str(accepted or head)
 
 
 def push_admission_report(

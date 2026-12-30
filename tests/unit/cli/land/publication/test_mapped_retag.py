@@ -12,6 +12,7 @@ import pytest
 
 import ethos.adapters.mutation.accepted.retag as retag
 import ethos.adapters.mutation.proof_admission as proof_admission
+import ethos.adapters.repo.commit.repaired as repaired
 import ethos.adapters.repo.release as release
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.hook.protocol import execute_hook
@@ -145,6 +146,59 @@ def test_two_tags_on_different_commits_are_recreated_in_one_run(tmp_path: Path) 
     assert [git(repo, "rev-parse", f"refs/tags/{name}") for name in TWO_TAGS] != originals
     assert all(git(repo, "verify-tag", f"refs/tags/{name}") == "" for name in TWO_TAGS)
     assert git(repo, "rev-parse", "HEAD") == later
+
+
+def test_a_renamed_repository_recreates_a_tag_from_its_older_identity(tmp_path: Path) -> None:
+    """Both tag objects carry the old identity and the asking head the current one."""
+    repo, old, _candidate = signature_repository(tmp_path)
+    git(repo, "tag", "-s", "-m", "Release v1.0.0", "v1.0.0", old)
+    repair_fixture_history(
+        repo,
+        tmp_path / "original.bundle",
+        corrections={old: {"resign": True}},
+        refs=("refs/heads/dev", "refs/tags/v1.0.0"),
+    )
+    commit_fixture_file(
+        repo, ".ethos/profile.toml", 'profile_id = "renamed-fixture"\n', "chore: rename"
+    )
+
+    preview = retag.mapped_retag(repo, tags=("v1.0.0",))
+    assert preview["verdict"] == "pass", preview
+    applied = _applied(repo, ("v1.0.0",), preview)
+
+    assert (applied["verdict"], applied["state"]) == ("pass", "retagged"), applied
+    _selected, members = read_attestation_set(repo)
+    receipt = next(item for item in members if item.predicate == "release:mapped-retag")
+    assert (
+        receipt.payload.body["tag_identity"],
+        receipt.payload.body["head_identity"],
+    ) == ("repository:signature-fixture", "repository:renamed-fixture")
+
+
+def test_a_batch_reads_and_verifies_each_repair_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One attestation read and one verification of a repair serve every tag of the batch."""
+    repo, _originals, _head = _two_repaired_tags(tmp_path)
+    reads: list[int] = []
+    verified: list[str] = []
+    real_read, real_repair = retag.read_attestation_set, repaired.completed_signature_repair
+
+    def counted_read(root: Path, *args: object, **kwargs: object) -> object:
+        reads.append(1)
+        return real_read(root, *args, **kwargs)
+
+    def counted_repair(root: Path, **kwargs: object) -> object:
+        verified.append(str(kwargs.get("new", "")))
+        return real_repair(root, **kwargs)
+
+    monkeypatch.setattr(retag, "read_attestation_set", counted_read)
+    monkeypatch.setattr(repaired, "completed_signature_repair", counted_repair)
+
+    preview = retag.mapped_retag(repo, tags=TWO_TAGS)
+
+    assert preview["verdict"] == "pass", preview
+    assert (len(reads), len(verified)) == (1, 1), (reads, verified)
 
 
 @pytest.mark.parametrize(

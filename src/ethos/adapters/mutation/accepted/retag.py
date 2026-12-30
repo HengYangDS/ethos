@@ -29,6 +29,7 @@ from ethos.adapters.repo.git_effect_observation import compile_observed_git_effe
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.repo.git_object import zero_oid
+from ethos.adapters.repo.profile import historical_repository_identity
 from ethos.adapters.repo.release import release_branch_policy
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refused_gaps
@@ -85,11 +86,19 @@ def mapped_retag(
         # its pre-state, so a checkout that moves while the batch runs is refused before the next
         # tag moves.
         asking = current_tracked_head(root)
+        _, attestations = read_attestation_set(root)
+        validated: dict[str, dict[str, object] | None] = {}
         planned: dict[str, dict[str, str]] = {}
         refused: dict[str, list[str]] = {}
         for tag in dict.fromkeys(tags):
             item, gaps = _plan_one(
-                root, tag, (original_tags or {}).get(tag, ""), requests, asking=asking
+                root,
+                tag,
+                (original_tags or {}).get(tag, ""),
+                requests,
+                asking=asking,
+                attestations=attestations,
+                validated=validated,
             )
             if gaps:
                 refused[tag] = gaps
@@ -135,7 +144,7 @@ def _apply_batch(
             if outcome_of(error).verdict != "block" or not unmoved:
                 raise
             return receipts, {name: list(refused_gaps(error)) for name in list(planned)[index:]}
-        receipt = _receipt(tag, item, plan, effect)
+        receipt = _receipt(root, tag, item, plan, effect)
         record_attestations(root, (receipt,))
         shutil.rmtree(requests / tag, ignore_errors=True)
         receipts[tag] = receipt.id
@@ -159,10 +168,17 @@ def mapped_retag_move(root: Path, *, ref: str, old: str, new: str) -> bool:
 
 
 def _plan_one(
-    root: Path, tag: str, original: str, requests: Path, *, asking: str
+    root: Path,
+    tag: str,
+    original: str,
+    requests: Path,
+    *,
+    asking: str,
+    attestations: tuple[Attestation, ...],
+    validated: dict[str, dict[str, object] | None],
 ) -> tuple[dict[str, str], list[str]]:
     """Resolve one tag, then sign its re-created object and record the request."""
-    item, gaps = _resolve(root, tag, original)
+    item, gaps = _resolve(root, tag, original, attestations=attestations, validated=validated)
     if gaps:
         return {}, gaps
     if not _asked_from_its_line(root, item["mapped_target"], asking):
@@ -186,7 +202,13 @@ def _plan_one(
 
 
 def _resolve(
-    root: Path, tag: str, original: str, *, expected: str | None = None
+    root: Path,
+    tag: str,
+    original: str,
+    *,
+    expected: str | None = None,
+    attestations: tuple[Attestation, ...] | None = None,
+    validated: dict[str, dict[str, object] | None] | None = None,
 ) -> tuple[dict[str, str], list[str]]:
     """Read the original tag and map its target, without creating any object."""
     current = ref_head(root, f"refs/tags/{tag}") if expected is None else expected
@@ -203,7 +225,7 @@ def _resolve(
     if names != [tag]:
         return {}, ["release_retag_original_missing"]
     try:
-        repair = _mapping(root, old)
+        repair = _mapping(root, old, attestations=attestations, validated=validated)
     except ValueError:
         return {}, ["release_retag_mapping_unverified"]
     if repair is None:
@@ -271,10 +293,18 @@ def _verified(root: Path, oid: str) -> bool:
     return not observe_git_object(root, oid, "annotated-tag")["required_gaps"]
 
 
-def _mapping(root: Path, old: str) -> dict[str, object] | None:
+def _mapping(
+    root: Path,
+    old: str,
+    *,
+    attestations: tuple[Attestation, ...] | None = None,
+    validated: dict[str, dict[str, object] | None] | None = None,
+) -> dict[str, object] | None:
     """Return the completed repair that replaced this commit, with its mapped successor."""
     accepted = ref_head(root, release_branch_policy(root).accepted_branch)
-    repair = repaired_object_provenance(root, old=old, new=accepted)
+    repair = repaired_object_provenance(
+        root, old=old, new=accepted, attestations=attestations, validated=validated
+    )
     mapping = repair.get("mapping") if repair is not None else None
     mapped = mapping.get(old) if isinstance(mapping, dict) else None
     if repair is None or not isinstance(mapped, str) or mapped == old:
@@ -318,7 +348,7 @@ def _moved(
 
 
 def _receipt(
-    tag: str, item: Mapping[str, str], plan: TransitionPlan, effect: GitEffect
+    root: Path, tag: str, item: Mapping[str, str], plan: TransitionPlan, effect: GitEffect
 ) -> Attestation:
     """Issue the receipt that binds the re-created tag to its original and its mapping."""
     return Attestation.issue(
@@ -339,6 +369,8 @@ def _receipt(
                     "original_target": item["original_target"],
                     "mapped_target": item["mapped_target"],
                     "mapping_attestation_id": item["mapping_attestation_id"],
+                    "tag_identity": historical_repository_identity(root, tree_ref=item["original"]),
+                    "head_identity": str(plan.facts.get("repository") or ""),
                 },
             },
             "relations": (),

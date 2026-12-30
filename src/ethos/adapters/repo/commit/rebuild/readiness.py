@@ -475,14 +475,14 @@ def _released(root: Path, ref: str, oid: str, target: str) -> Iterator[str]:
     """The original tag's release record qualifies its target, on the accepted line.
 
     Its qualification is the proof that record embeds for its own commit; today's CHANGELOG grammar
-    is never read. A maintenance release stands on its base's acceptance, which no reader maps.
+    is never read. A maintenance release stands on its base's acceptance, which no reader maps. A
+    tag without a record is re-created on the record's own declaration.
     """
     try:
         plan = release_provenance(root, ref=ref, oid=oid)
     except ValueError:
         plan = None
     if plan is None:
-        yield f"rebuild_retag_unreleased:{ref}"
         return
     if plan.facts.get("values", {}).get("release_request", {}).get("base"):
         yield f"rebuild_retag_maintenance:{ref}:retire"

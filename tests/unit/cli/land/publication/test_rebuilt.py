@@ -52,16 +52,20 @@ IMAGES = {
 
 
 def _released_and_rebuilt(
-    tmp_path: Path, *, retired: bool = False
+    tmp_path: Path, *, retired: bool = False, released: bool = True
 ) -> tuple[Path, dict[str, Path], dict[str, str], str]:
-    """One release and an accepted record, rebuilt; returns the old values and the new head.
+    """One tag and an accepted record, rebuilt; returns the old values and the new head.
 
-    With `retired`, the record also retires one branch, which the rebuild then removes.
+    With `retired`, the record also retires one branch, which the rebuild then removes. With
+    `released` unset, a signed tag is created without a release record.
     """
     repo, _main, _old, head = accepted_release_fixture(
         tmp_path, release_mirror="accepted_ff", peer_text=PEER
     )
-    assert release_cli(repo, head, head, "--apply", "--authorize")["verdict"] == "pass"
+    if not released:
+        git(repo, "tag", "-s", "-m", "Release 1.2.3", "v1.2.3", head)
+    else:
+        assert release_cli(repo, head, head, "--apply", "--authorize")["verdict"] == "pass"
     peers = publication_peers(repo, tmp_path)
     identify_peers(repo)
     absent = '{ gitlab = "absent", github = "absent" }'
@@ -187,6 +191,23 @@ def test_a_rebuilt_tag_publishes_under_the_grammar_of_its_original_release(
     done = _publish(repo, new, "--apply", "--authorize")
 
     assert (done["verdict"], done["state"]) == ("pass", "published")
+    assert _held(peers["github"])[TAG_REF] == git(repo, "rev-parse", TAG_REF)
+
+
+def test_a_rebuilt_tag_without_a_release_record_publishes_on_its_rebuild(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No release record names its original; the rebuild's applied result qualifies it."""
+
+    def later_grammar(_text: str | None, **_kwargs: object) -> tuple[str, ...]:
+        return ("release_changelog_heading_invalid:Unreleased",)
+
+    repo, peers, _before, new = _released_and_rebuilt(tmp_path, released=False)
+    monkeypatch.setattr(release, "changelog_errors", later_grammar)
+
+    done = _publish(repo, new, "--apply", "--authorize")
+
+    assert (done["verdict"], done["state"]) == ("pass", "published"), done
     assert _held(peers["github"])[TAG_REF] == git(repo, "rev-parse", TAG_REF)
 
 

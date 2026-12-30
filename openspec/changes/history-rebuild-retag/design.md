@@ -46,10 +46,13 @@ Non-Goals:
 2. One qualification concept with two sources. `_rebuilt_release` returns the original's release
    plan when it has one and a `None` plan with the rebuild's applied result when it does not;
    `accepted_release_source` and `release_publication_selection` map the `None` plan to a
-   `recreated_tag` qualification carrying the rebuild's result attestation, plan digest and
-   mapped value. `recreated_tag` stays the one switch that skips today's CHANGELOG grammar, so a
-   rebuilt tag and a receipt-bound tag follow one publication path. Alternative rejected: a
-   separate publication predicate for rebuilt tags, which would duplicate the qualification.
+   `recreated_tag` qualification carrying the rebuild's result attestation, plan digest,
+   mapped value and accepted head. `recreated_tag` stays the one switch that skips today's
+   CHANGELOG grammar, so a rebuilt tag and a receipt-bound tag follow one publication path. The
+   proof a rebuilt tag needs is the proof of the head its rebuild produced, not the old commit its
+   tag peels to, so publication selects that head's proof when the qualification names no release
+   record. Alternative rejected: a separate publication predicate for rebuilt tags, which would
+   duplicate the qualification.
 3. The batch shares one reading of the attestation set and one verification of each repair.
    `repaired_object_provenance` accepts the already-read attestations and the verified-repair
    cache as optional arguments; `mapped_retag` reads once and passes both to every tag's

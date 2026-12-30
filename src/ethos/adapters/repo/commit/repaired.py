@@ -237,10 +237,21 @@ def _validate_historical_source(root: Path, coordinates: Mapping[str, object]) -
 
 
 def repaired_object_provenance(
-    root: Path, *, old: str, new: str, ref: str | None = None
+    root: Path,
+    *,
+    old: str,
+    new: str,
+    ref: str | None = None,
+    attestations: tuple[Attestation, ...] | None = None,
+    validated: dict[str, dict[str, object] | None] | None = None,
 ) -> dict[str, object] | None:
-    """Resolve one exact old object through completed repairs beneath accepted history."""
-    _, attestations = read_attestation_set(root)
+    """Resolve one exact old object through completed repairs beneath accepted history.
+
+    A batch passes the attestation set it already read and the repairs it already verified, so each
+    reading and each verification is done once per batch.
+    """
+    if attestations is None:
+        _, attestations = read_attestation_set(root)
     records = []
     for item in attestations:
         if item.predicate != RESULT:
@@ -251,14 +262,13 @@ def repaired_object_provenance(
             if not isinstance(refs, Mapping) or ref not in refs:
                 continue
         records.append(item)
-    validated: dict[str, dict[str, object] | None] = {}
     return _repaired_object_path(
         root,
         old=old,
         head=new,
         records=tuple(records),
         attestations=attestations,
-        validated=validated,
+        validated={} if validated is None else validated,
         active=frozenset(),
     )
 

@@ -212,12 +212,12 @@ def resolve_git_effect_repository(
     if historical_identity and plan is None:
         message = "git_effect_historical_identity_plan_required"
         raise ValueError(message)
-    if plan is not None and str(plan.policy.get("subject") or "").startswith("rebuild:"):
-        # A rebuild moves refs of every age, whose own profiles may no longer be read or may name
-        # an earlier identity; its record names each value, so the resulting head speaks for all.
-        reader = historical_repository_identity if historical_identity else repository_identity
-        head = effect.updates[str(plan.policy["accepted_ref"])].desired
-        return reader(root, tree_ref=head, environment=environment)
+    if plan is not None:
+        special = _special_identity(
+            root, effect, before, plan, environment=environment, recorded=historical_identity
+        )
+        if special is not None:
+            return special
     revisions = {
         str(before["head"]),
         *(update.expected for update in effect.updates.values()),
@@ -252,6 +252,54 @@ def resolve_git_effect_repository(
     if len(set(identities.values())) != 1:
         raise ValueError(_MISMATCH)
     return next(iter(identities.values()))
+
+
+def _special_identity(
+    root: Path,
+    effect: GitEffect,
+    before: Mapping[str, object],
+    plan: TransitionPlan,
+    *,
+    environment: Mapping[str, str] | None,
+    recorded: bool,
+) -> str | None:
+    """The identity of an effect whose own policy names it, or None for the general rule.
+
+    A rebuild moves refs of every age, whose own profiles may no longer be read or may name an
+    earlier identity; its record names each value, so the resulting head speaks for all. A re-tag
+    keeps its tag objects' historical identity and is asked from the current head.
+    """
+    if str(plan.policy.get("subject") or "").startswith("rebuild:"):
+        reader = historical_repository_identity if recorded else repository_identity
+        head = effect.updates[str(plan.policy["accepted_ref"])].desired
+        return reader(root, tree_ref=head, environment=environment)
+    if str(plan.policy.get("transition") or "") == "release.retag":
+        return _retag_identity(root, effect, before, environment=environment, recorded=recorded)
+    return None
+
+
+def _retag_identity(
+    root: Path,
+    effect: GitEffect,
+    before: Mapping[str, object],
+    *,
+    environment: Mapping[str, str] | None,
+    recorded: bool,
+) -> str:
+    """A re-tag's tag objects carry one historical identity; its asking head the current one."""
+    tags = {
+        revision
+        for update in effect.updates.values()
+        for revision in (update.expected, update.desired)
+    } - _ZERO_OIDS
+    read = repository_identities(root, tuple(tags), environment=environment, historical=True)
+    head = str(before["head"])
+    identity = repository_identity(root, tree_ref=head, environment=environment)
+    if len(set(read.values())) != 1 or (
+        not recorded and identity != repository_identity(root, environment=environment)
+    ):
+        raise ValueError(_MISMATCH)
+    return identity
 
 
 def _inherited_identities(

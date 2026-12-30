@@ -28,7 +28,8 @@
 - [x] 3.1 Read one governed repository whose lane holds commits with the type `style` under the
       release that carries this Change. Done when its landing preview names no
       `commit_subject_invalid` for those commits.
-      (ddwg-film's lane `adopt-filmkit-0-49-0` held `88ab0cf` `style(scene-01): format four.js as
-the lane formatter writes it`; its recorded landing preview in
-      `build/evidence/adopt-filmkit-0-49-0/land-preview.json` ran under 0.2.0-beta.15 at head
-      `536a4627`, `verdict: pass`, `diagnostics: []`, read 2026-12-30.)
+      (di-effect's landing preview
+      `build/runtime/work/archive-lake-20261208/archive-readiness/land-preview.json` ran under
+      0.2.0-beta.12, the release that carries this Change; its range d109104f0..3d0d882d8 held
+      `e54ed3fe4` `style(data): format the archive guide and keep test lines within the limit`;
+      verdict pass, no `commit_subject_invalid` in the preview. Read 2026-12-30.)

@@ -35,7 +35,9 @@
 ## 5. Verification
 
 - [x] 5.1 The focused test files, ruff and the architecture tests pass on the exact committed tree.
-- [ ] 5.2 A full lane precheck passes for the committed content on one host ticket.
+- [x] 5.2 A full lane precheck passes for the committed content on one host ticket. Evidence:
+      retag-pc1 on head e2b8f297a (tree de6d2331b6a2) under one ticket, queued 00:06:53, admitted
+      00:12:23, released 00:51:23: 239 of 583 test files, 4434 passed, 1 skipped, 0 findings.
 
 ## Workflow follow-up
 

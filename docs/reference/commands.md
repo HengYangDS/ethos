@@ -685,7 +685,7 @@ Each operation runs when exactly its flags are given:
 
 ### ethos lane
 
-Work Lane lifecycle and write admission.
+Work Lane lifecycle and write admission. These names carry no compatibility promise in 0.2.0; the next_action a result names is the supported way to continue.
 
 #### ethos lane status
 

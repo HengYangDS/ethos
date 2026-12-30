@@ -8,7 +8,8 @@
       (In `a715e60b6`; refused at the release head of 2026-11-16 and admitted at the lane head,
       as the proposal records.)
 - [x] 1.2 Name the repair under Fixed in the 0.2.0-beta.11 entry.
-      (CHANGELOG.md, the `postimage-workspace` row.)
+      (CHANGELOG.md 0.2.0-beta.11, Fixed: "A line of content that begins like a file line
+      moves no path either".)
 
 ## Workflow follow-up
 

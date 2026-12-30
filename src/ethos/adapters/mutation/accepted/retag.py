@@ -144,7 +144,7 @@ def _apply_batch(
             if outcome_of(error).verdict != "block" or not unmoved:
                 raise
             return receipts, {name: list(refused_gaps(error)) for name in list(planned)[index:]}
-        receipt = _receipt(root, tag, item, plan, effect)
+        receipt = _receipt(tag, item, plan, effect)
         record_attestations(root, (receipt,))
         shutil.rmtree(requests / tag, ignore_errors=True)
         receipts[tag] = receipt.id
@@ -228,16 +228,33 @@ def _resolve(
         repair = _mapping(root, old, attestations=attestations, validated=validated)
     except ValueError:
         return {}, ["release_retag_mapping_unverified"]
-    if repair is None:
-        return {}, ["release_retag_target_not_mapped"]
+    mapped, gaps = _target(root, original, repair)
+    if gaps:
+        return {}, gaps
     return {
         "original": original,
         "original_target": old,
-        "mapped_target": str(repair["mapped"]),
         "expected": current or zero_oid(root),
-        "mapping_attestation_id": str(repair["attestation_id"]),
         "tagger": tagger,
         "message": message,
+        **mapped,
+    }, []
+
+
+def _target(
+    root: Path, original: str, repair: dict[str, object] | None
+) -> tuple[dict[str, str], list[str]]:
+    """The mapped target and the identity its tag carries, or the refusal that stops this plan."""
+    if repair is None:
+        return {}, ["release_retag_target_not_mapped"]
+    try:
+        identity = historical_repository_identity(root, tree_ref=original)
+    except ValueError:
+        return {}, ["release_retag_tag_identity_unreadable"]
+    return {
+        "mapped_target": str(repair["mapped"]),
+        "mapping_attestation_id": str(repair["attestation_id"]),
+        "tag_identity": identity,
     }, []
 
 
@@ -348,7 +365,7 @@ def _moved(
 
 
 def _receipt(
-    root: Path, tag: str, item: Mapping[str, str], plan: TransitionPlan, effect: GitEffect
+    tag: str, item: Mapping[str, str], plan: TransitionPlan, effect: GitEffect
 ) -> Attestation:
     """Issue the receipt that binds the re-created tag to its original and its mapping."""
     return Attestation.issue(
@@ -369,7 +386,7 @@ def _receipt(
                     "original_target": item["original_target"],
                     "mapped_target": item["mapped_target"],
                     "mapping_attestation_id": item["mapping_attestation_id"],
-                    "tag_identity": historical_repository_identity(root, tree_ref=item["original"]),
+                    "tag_identity": item["tag_identity"],
                     "head_identity": str(plan.facts.get("repository") or ""),
                 },
             },

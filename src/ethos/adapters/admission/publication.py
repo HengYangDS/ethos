@@ -349,10 +349,10 @@ def publication_proof_admission(
 
 
 def _rebuilt_proof_head(qualification: object, head: str) -> str:
-    """A rebuilt tag publishes on the proof of the head its rebuild produced."""
+    """A rebuilt tag publishes on the proof of the head its rebuild produced, never its own."""
     rebuilt = qualification.get("rebuild") if isinstance(qualification, Mapping) else None
     accepted = rebuilt.get("accepted_head") if isinstance(rebuilt, Mapping) else ""
-    return str(accepted or head)
+    return str(accepted or "") if isinstance(rebuilt, Mapping) else head
 
 
 def push_admission_report(

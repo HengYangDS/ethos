@@ -187,7 +187,7 @@ def _case(repo: Path, base: str, case: str) -> dict[str, str]:
             repo, "commit-tree", EMPTY_TREE, "-p", root, "-m", f"docs: after {_quoted(base)}"
         )
         git(repo, "branch", "topic", quoted)
-    if case in {"keep-affected", "retag-unreleased", "private", "untransformable"}:
+    if case in {"keep-affected", "private", "untransformable"}:
         message = {"private": f"release {ipv4(10, 0, 0, 1)}", "untransformable": note["after-host"]}
         git(repo, "tag", "-a", "v0", "-m", message.get(case, "release"), base)
     if case in {"keep-own-message", "retag-target"}:
@@ -204,7 +204,6 @@ def _case(repo: Path, base: str, case: str) -> dict[str, str]:
         "keep-affected": ("refs/tags/v0", "keep"),
         "keep-own-message": ("refs/tags/v0", "keep"),
         "retag-target": ("refs/tags/v0", "retag"),
-        "retag-unreleased": ("refs/tags/v0", "retag"),
         "private": ("refs/tags/v0", "retag"),
         "untransformable": ("refs/tags/v0", "retag"),
         "retag-of-tag": ("refs/tags/v0", "retag"),

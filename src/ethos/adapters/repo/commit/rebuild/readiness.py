@@ -481,7 +481,9 @@ def _released(root: Path, ref: str, oid: str, target: str) -> Iterator[str]:
     try:
         plan = release_provenance(root, ref=ref, oid=oid)
     except ValueError:
-        plan = None
+        # A record that does not verify is not an absent one: publication would refuse it after.
+        yield f"rebuild_retag_unqualified:{ref}"
+        return
     if plan is None:
         return
     if plan.facts.get("values", {}).get("release_request", {}).get("base"):

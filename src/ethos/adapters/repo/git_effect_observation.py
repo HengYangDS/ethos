@@ -294,7 +294,9 @@ def _retag_identity(
     } - _ZERO_OIDS
     read = repository_identities(root, tuple(tags), environment=environment, historical=True)
     head = str(before["head"])
-    identity = repository_identity(root, tree_ref=head, environment=environment)
+    # A recorded effect's head may carry a profile whose schema today's reader no longer applies.
+    reader = historical_repository_identity if recorded else repository_identity
+    identity = reader(root, tree_ref=head, environment=environment)
     if len(set(read.values())) != 1 or (
         not recorded and identity != repository_identity(root, environment=environment)
     ):

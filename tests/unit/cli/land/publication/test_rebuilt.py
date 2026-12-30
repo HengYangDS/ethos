@@ -15,6 +15,7 @@ from ethos.adapters.repo.git import current_tree
 from ethos.contracts.operations.publish import PublishRequest
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import refuse
+from ethos.contracts.outcome import refused_gaps
 from ethos.repository.paradigm.peer_identity import marker_image
 from ethos.repository.paradigm.peer_identity import rebuild_image
 from ethos.result import EthosResult
@@ -209,6 +210,40 @@ def test_a_rebuilt_tag_without_a_release_record_publishes_on_its_rebuild(
 
     assert (done["verdict"], done["state"]) == ("pass", "published"), done
     assert _held(peers["github"])[TAG_REF] == git(repo, "rev-parse", TAG_REF)
+
+
+def test_a_rebuilt_tag_qualifies_on_the_head_its_rebuild_put_in_place(tmp_path: Path) -> None:
+    """The rebuild's own head qualifies it, so a landing after the rebuild cannot move its proof."""
+    repo, _peers, _before, new = _released_and_rebuilt(tmp_path, released=False)
+    (repo / "AFTER.md").write_text("after\n", encoding="utf-8")
+    later = commit_fixture(repo, "docs: after the rebuild")
+
+    made = release.mapped_release_provenance(repo, ref=TAG_REF, oid=git(repo, "rev-parse", TAG_REF))
+
+    assert made is not None, made
+    assert made[2]["rebuild"]["accepted_head"] == new
+    assert later != new
+
+
+def test_a_mapped_tag_outside_its_rebuild_head_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rebuild result that does not contain the mapped commit cannot qualify the tag."""
+    repo, _peers, _before, _new = _released_and_rebuilt(tmp_path, released=False)
+    tag = git(repo, "rev-parse", TAG_REF)
+    made = release.completed_signature_repair(repo, new=tag)
+    assert made is not None, made
+    elsewhere = git(repo, "commit-tree", f"{made['new']}^{{tree}}", "-m", "chore: elsewhere")
+    monkeypatch.setattr(
+        release,
+        "completed_signature_repair",
+        lambda *_args, **_kwargs: {**made, "accepted_head": elsewhere},
+    )
+
+    with pytest.raises(OutcomeError) as error:
+        release.mapped_release_provenance(repo, ref=TAG_REF, oid=tag)
+
+    assert refused_gaps(error.value) == ("release_source_not_current_accepted",)
 
 
 def test_a_retired_ref_is_never_published_and_never_names_a_missing_one(tmp_path: Path) -> None:

@@ -137,6 +137,26 @@ current identity. Any other disagreement SHALL refuse with
 - **WHEN** the asking checkout's head carries an identity other than today's profile identity
 - **THEN** the tag refuses with `git_effect_repository_identity_mismatch`
 
+### Requirement: A tag object without a profile carries the accepted line's identity
+
+`ethos land --retag` SHALL read a tag object whose tree carries no profile as the accepted line's
+identity where that object predates adoption, and SHALL refuse
+`release_retag_tag_identity_unreadable` when the profile it carries cannot be read. The receipt
+SHALL record the identity read.
+
+#### Scenario: A tag object that predates adoption
+
+- **WHEN** the original tag object and its mapped target were made before the accepted line
+  carried a profile, and the accepted head carries today's profile identity
+- **THEN** the plan is admitted on the accepted line's identity
+- **AND** the receipt records that identity
+
+#### Scenario: A tag object whose own profile cannot be read
+
+- **WHEN** the original tag object's tree carries a profile that the historical reader cannot read
+- **THEN** the tag refuses with `release_retag_tag_identity_unreadable`
+- **AND** no ref moves
+
 ### Requirement: A rebuilt tag without a release record publishes on its rebuild record
 
 Publication SHALL admit a re-created release tag that a verified rebuild moved when no release

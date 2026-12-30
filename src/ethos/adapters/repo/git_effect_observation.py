@@ -21,6 +21,7 @@ from ethos.adapters.repo.git_object import resolve_revisions
 from ethos.adapters.repo.profile import accepted_line
 from ethos.adapters.repo.profile import historical_identity_refusal
 from ethos.adapters.repo.profile import historical_repository_identity
+from ethos.adapters.repo.profile import object_identities
 from ethos.adapters.repo.profile import predates_adoption
 from ethos.adapters.repo.profile import repository_identities
 from ethos.adapters.repo.profile import repository_identity
@@ -288,9 +289,8 @@ def _retag_identity(
 ) -> str:
     """A re-tag's tag objects carry one historical identity; its asking head the current one."""
     tags = {rev for update in effect.updates.values() for rev in (update.expected, update.desired)}
-    tags -= _ZERO_OIDS
-    read = repository_identities(root, tuple(tags), environment=environment, historical=True)
     head = str(before["head"])
+    read = object_identities(root, tuple(tags - _ZERO_OIDS), head=head, environment=environment)
     try:
         identity = repository_identity(root, tree_ref=head, environment=environment)
     except ValueError:

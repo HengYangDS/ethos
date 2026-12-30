@@ -201,6 +201,27 @@ def test_a_batch_reads_and_verifies_each_repair_once(
     assert (len(reads), len(verified)) == (1, 1), (reads, verified)
 
 
+def test_an_unreadable_attestation_set_refuses_every_tag_of_the_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A set that does not read is a refusal for every tag, as it was when each read it."""
+    repo, _originals, _head = _two_repaired_tags(tmp_path)
+
+    def unreadable(_root: Path) -> object:
+        cause = "signature_repair_evidence_ambiguous"
+        raise refusal(cause)
+
+    monkeypatch.setattr(retag, "read_attestation_set", unreadable)
+
+    preview = retag.mapped_retag(repo, tags=TWO_TAGS)
+
+    assert (preview["verdict"], preview["state"]) == ("block", "blocked"), preview
+    assert preview["required_gaps"] == [f"release_retag_refused:{tag}" for tag in TWO_TAGS]
+    assert preview["data"]["refused"] == {
+        tag: ["release_retag_mapping_unverified"] for tag in TWO_TAGS
+    }
+
+
 @pytest.mark.parametrize(
     ("failure", "verdict"),
     [("moved-checkout", "block"), ("unknown", "unknown"), ("after-the-move", "block")],

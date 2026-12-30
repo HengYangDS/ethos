@@ -1,6 +1,7 @@
 """Historical identity replay keeps old evidence bound without accepting old policy."""
 
 import cProfile
+import re
 from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -9,7 +10,9 @@ import pytest
 
 import ethos.adapters.repo.git_effect_attestation as attest
 from ethos.adapters.repo.git_effect_observation import resolve_git_effect_repository
+from ethos.adapters.repo.profile import historical_identity_refusal
 from ethos.adapters.repo.profile import historical_repository_identity
+from ethos.adapters.repo.profile import object_identities
 from ethos.adapters.repo.profile import repository_identities
 from ethos.adapters.repo.profile import repository_identity
 from ethos.contracts.plan import GitEffect
@@ -18,6 +21,7 @@ from tests.support.git_effect import effect
 from tests.support.git_effect import fixture
 from tests.support.git_effect import plan
 from tests.support.governed_repository import git
+from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.signature import signature_repository
 
 if TYPE_CHECKING:
@@ -295,3 +299,23 @@ def test_recorded_effect_replay_uses_stable_historical_identity(
         "git_effect_historical_identity_plan_required",
         lambda: resolve_git_effect_repository(case.repo, value, before, historical_identity=True),
     )
+
+
+def test_a_commit_that_predates_adoption_borrows_the_accepted_line_identity(tmp_path: Path) -> None:
+    """A commit whose history never carried a profile is the line's own, before it was adopted."""
+    repo, _candidate = init_repo_with_candidate(tmp_path)
+    base = git(repo, "rev-list", "--max-parents=0", "HEAD")
+
+    identities = object_identities(repo, (base,), head="")
+
+    assert identities == {base: repository_identity(repo)}
+
+
+def test_a_commit_off_the_line_still_refuses_without_a_profile(tmp_path: Path) -> None:
+    """No profile and no shared history names no identity: a root of its own is not lent one."""
+    repo, _candidate = init_repo_with_candidate(tmp_path)
+    tree = git(repo, "rev-parse", f"{git(repo, 'rev-list', '--max-parents=0', 'HEAD')}^{{tree}}")
+    unrelated = git(repo, "commit-tree", tree, "-m", "chore: an unrelated root")
+
+    with pytest.raises(ValueError, match=re.escape(historical_identity_refusal())):
+        object_identities(repo, (unrelated,), head="")

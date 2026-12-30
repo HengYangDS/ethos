@@ -242,6 +242,38 @@ def historical_repository_identity(
     return _historical_identity(result.stdout)
 
 
+def object_identities(
+    root: Path,
+    revisions: tuple[str, ...],
+    *,
+    head: str = "",
+    environment: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Read each revision's own historical identity; one that predates adoption borrows the line's.
+
+    A tree that carries no profile is no identity of its own, and a revision on the adopted line
+    from before that line was adopted carries the identity of the line's accepted head.
+    """
+    _, accepted = accepted_line(root, head, environment=environment)
+    lent = (
+        frozenset(
+            revision
+            for revision in revisions
+            if predates_adoption(root, revision, accepted_head=accepted, environment=environment)
+        )
+        if accepted
+        else frozenset()
+    )
+    identities = repository_identities(
+        root, revisions, environment=environment, historical=True, optional=lent
+    )
+    for revision in lent:
+        identities[revision] = historical_repository_identity(
+            root, tree_ref=accepted, environment=environment
+        )
+    return identities
+
+
 def profile_blocks_operation(root: Path, *, closeout: bool = False) -> bool:
     """Today's schema governs a checkout, except the accepted pre-state a closeout advances."""
     if load_repository_profile(root).state != "invalid":

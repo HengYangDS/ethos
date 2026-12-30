@@ -112,6 +112,7 @@ def completed_signature_repair(
         "new": new,
         "mapping": mapping,
         "refs": coordinates["refs"],
+        "accepted_head": rewritten_tip(result),
         "attestation_id": observed.id,
         "plan_digest": plan.digest,
     }
@@ -202,6 +203,7 @@ def _rebuilt_relation(
                     for ref, (held, _new) in rebuilt.refs.items()
                     if ref.startswith("refs/heads/")
                 },
+                "accepted_head": rewritten_tip(result),
                 "attestation_id": applied.id,
                 "plan_digest": result.plan_digest,
             }

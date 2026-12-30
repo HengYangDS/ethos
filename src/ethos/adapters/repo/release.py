@@ -494,7 +494,12 @@ def _rebuilt_release(
         root, ref=ref, oid=original, accepted_as=mapped, released=originals[mapped]
     )
     if plan is None:
-        accepted = ref_head(root, release_branch_policy(root).accepted_branch)
+        # The head the rebuild put in place, not today's tip: the tag's proof must not drift when
+        # the accepted line moves after the rebuild.
+        accepted = str(made["accepted_head"])
+        require(
+            accepted and is_ancestor(root, mapped, accepted), "release_source_not_current_accepted"
+        )
         return None, original, rebuilt_tag_qualification(made, mapped, accepted)
     return plan, original, {}
 

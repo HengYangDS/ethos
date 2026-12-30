@@ -29,7 +29,7 @@ from ethos.adapters.repo.git_effect_observation import compile_observed_git_effe
 from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.repo.git_object import zero_oid
-from ethos.adapters.repo.profile import historical_repository_identity
+from ethos.adapters.repo.profile import object_identities
 from ethos.adapters.repo.release import release_branch_policy
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refused_gaps
@@ -86,34 +86,65 @@ def mapped_retag(
         # its pre-state, so a checkout that moves while the batch runs is refused before the next
         # tag moves.
         asking = current_tracked_head(root)
-        _, attestations = read_attestation_set(root)
-        validated: dict[str, dict[str, object] | None] = {}
-        planned: dict[str, dict[str, str]] = {}
-        refused: dict[str, list[str]] = {}
-        for tag in dict.fromkeys(tags):
-            item, gaps = _plan_one(
-                root,
-                tag,
-                (original_tags or {}).get(tag, ""),
-                requests,
-                asking=asking,
-                attestations=attestations,
-                validated=validated,
-            )
-            if gaps:
-                refused[tag] = gaps
-            else:
-                planned[tag] = item
+        try:
+            _, attestations = read_attestation_set(root)
+        except ValueError:
+            return _unread(root, tags)
+        planned, refused = _planned(
+            root, tags, original_tags, requests, asking=asking, attestations=attestations
+        )
         digest = canonical_json_digest({tag: item["recreated"] for tag, item in planned.items()})
-        gaps = [f"release_retag_refused:{tag}" for tag in refused]
+        gaps = _refusal_gaps(refused)
         if apply and expect_plan_digest != digest:
             gaps.append("release_retag_plan_digest_mismatch")
         if gaps or not apply:
             return _report(root, gaps, planned, refused, digest, originals=original_tags)
         receipts, left = _apply_batch(root, planned, requests, asking=asking)
         moved = {tag: {**planned[tag], "receipt": receipt} for tag, receipt in receipts.items()}
-        gaps = [f"release_retag_refused:{tag}" for tag in left]
-        return _report(root, gaps, moved, left, digest, applied=True, originals=original_tags)
+        return _report(
+            root, _refusal_gaps(left), moved, left, digest, applied=True, originals=original_tags
+        )
+
+
+def _planned(
+    root: Path,
+    tags: tuple[str, ...],
+    original_tags: Mapping[str, str] | None,
+    requests: Path,
+    *,
+    asking: str,
+    attestations: tuple[Attestation, ...],
+) -> tuple[dict[str, dict[str, str]], dict[str, list[str]]]:
+    """Plan each tag once from the batch's one reading of the attestation set."""
+    validated: dict[str, dict[str, object] | None] = {}
+    planned: dict[str, dict[str, str]] = {}
+    refused: dict[str, list[str]] = {}
+    for tag in dict.fromkeys(tags):
+        item, gaps = _plan_one(
+            root,
+            tag,
+            (original_tags or {}).get(tag, ""),
+            requests,
+            asking=asking,
+            attestations=attestations,
+            validated=validated,
+        )
+        if gaps:
+            refused[tag] = gaps
+        else:
+            planned[tag] = item
+    return planned, refused
+
+
+def _unread(root: Path, tags: tuple[str, ...]) -> RetagReport:
+    """A set that does not read is a refusal for every tag, as it was when each read it."""
+    refused = {tag: ["release_retag_mapping_unverified"] for tag in dict.fromkeys(tags)}
+    return _report(root, _refusal_gaps(refused), {}, refused, "")
+
+
+def _refusal_gaps(refused: Mapping[str, list[str]]) -> list[str]:
+    """Name each tag the batch refused, once."""
+    return [f"release_retag_refused:{tag}" for tag in refused]
 
 
 def _apply_batch(
@@ -248,8 +279,12 @@ def _target(
     if repair is None:
         return {}, ["release_retag_target_not_mapped"]
     try:
-        identity = historical_repository_identity(root, tree_ref=original)
+        identity = object_identities(
+            root, (original,), head=ref_head(root, release_branch_policy(root).accepted_branch)
+        ).get(original)
     except ValueError:
+        identity = None
+    if identity is None:
         return {}, ["release_retag_tag_identity_unreadable"]
     return {
         "mapped_target": str(repair["mapped"]),

@@ -51,18 +51,25 @@ Non-Goals:
    CHANGELOG grammar, so a rebuilt tag and a receipt-bound tag follow one publication path. The
    proof a rebuilt tag needs is the proof of the head its rebuild produced, not the old commit its
    tag peels to, so publication selects that head's proof when the qualification names no release
-   record. Alternative rejected: a separate publication predicate for rebuilt tags, which would
-   duplicate the qualification.
+   record. That head is the one the rebuild's own result put in place, never today's accepted tip:
+   a tag qualified from a moving tip would carry a different proof after the next landing and its
+   prepared publication would drift. The mapped value must lie under that head, so a re-created tag
+   whose commit left the rebuilt line is refused rather than published on the line's proof.
+   Alternative rejected: a separate publication predicate for rebuilt tags, which would duplicate
+   the qualification.
 3. The batch shares one reading of the attestation set and one verification of each repair.
    `repaired_object_provenance` accepts the already-read attestations and the verified-repair
    cache as optional arguments; `mapped_retag` reads once and passes both to every tag's
    resolution. The verification keeps its owner in `repaired.py`; the batch only reuses it.
 4. The re-tag's identity is resolved per object age. `resolve_git_effect_repository` gains one
-   branch for the re-tag transition: the tag objects resolve through
-   `historical_repository_identity`, the asking head through `repository_identity`, and the plan is
-   admitted when the tag objects carry one identity and the head carries today's profile identity.
-   The receipt records the tag identity and the head identity. Alternative rejected: reading every
+   branch for the re-tag transition: the tag objects resolve through `object_identities`, a tree
+   that carries no profile borrowing the accepted line's identity where the object predates
+   adoption, and the asking head through `repository_identity`; the plan is admitted when the tag
+   objects carry one identity and the head carries today's profile identity. The plan and the
+   receipt record the tag identity and the head identity. Alternative rejected: reading every
    historical identity on every operation, which would widen candidate and release admission.
+   A tree with no profile cannot be its own identity, and refusing it would keep every tag from
+   before adoption untaggable, against the zero-deletion ruling this Change serves.
 
 ## Risks / Trade-offs
 

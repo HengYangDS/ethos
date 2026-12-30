@@ -79,12 +79,20 @@ neither declares nor retains, every undeclared local ref or declared ref in anot
 
 #### Scenario: A ref that could not publish refuses before anything is deleted
 
-- **WHEN** a `retag` ref has no valid `release.promote` record or one of a maintenance release, its
-  transformed tag message names a private address, its original qualification cannot be verified,
-  or a `keep` ref is one that ETHOS cannot publish
+- **WHEN** a `retag` ref has a valid `release.promote` record that names a maintenance base, its
+  transformed tag message names a private address, its original qualification cannot be verified
+  although its record exists, or a `keep` ref is one that ETHOS cannot publish
 - **THEN** readiness refuses by a fixed gap
 - **AND** it judges a `retag` ref's release-tag policy as the verified image of its original
   qualification, never under today's CHANGELOG grammar
+
+#### Scenario: A retag without a release record is admitted
+
+- **WHEN** a `retag` ref has no `release.promote` record, its target is an affected commit and its
+  transformed message names no private address
+- **THEN** readiness admits it, since the record's own declaration authorizes the re-creation
+- **AND** it refuses that ref by a fixed gap as soon as its target is unaffected or its transformed
+  message names a private address
 
 ## ADDED Requirements
 

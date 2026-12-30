@@ -35,7 +35,7 @@ _WORDS = rf"^{_INVOKED}(?: {_INVOKED})*$"
 # The docs readers read these metadata fields by name; a declaration may add fields, not drop them.
 _INTERPRETED_METADATA = frozenset({"subject", "role", "state", "relations"})
 _INTERPRETED_DECISION = frozenset({"decision_id", "decision_status", "date"})
-type BindingRole = Literal["profile", "release", "rules", "workspace"]
+type BindingRole = Literal["profile", "release", "rules", "templates", "workspace"]
 
 
 class RootCatalog(BaseModel):

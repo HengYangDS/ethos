@@ -21,6 +21,7 @@ reporting = [
   "document-relation-departed",
   "document-role-home",
   "document-state-departed",
+  "forge-templates",
   "identifier-source",
   "license-declaration",
   "release-age",
@@ -82,6 +83,7 @@ rules_tables = ["paradigm", "profiles", "rule"]
 profile = "profile.toml"
 release = "release.toml"
 rules = "rules.toml"
+templates = "templates.toml"
 workspace = "workspace.toml"
 
 # The branch role names of every governed repository: the release and accepted roots, the

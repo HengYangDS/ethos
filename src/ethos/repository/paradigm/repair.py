@@ -32,6 +32,7 @@ from ethos.repository.paradigm.page_repair import departing_state
 from ethos.repository.paradigm.page_repair import front_matter
 from ethos.repository.paradigm.records import ROOTS
 from ethos.repository.paradigm.records import TABLE
+from ethos.repository.paradigm.templates import forge_template_handler
 from ethos.repository.policy.commit import RETIRED_COMMIT_POLICY_FIELDS
 from ethos.repository.release.changelog import new_changelog
 from ethos.repository.release.pin import LEGACY_KEY
@@ -98,7 +99,7 @@ def paradigm_repair_plan(
     `requested` names the handlers of obligations that a request, not the report, adds.
     """
     paradigm = load_repository_paradigm()
-    handlers = {**_HANDLERS, **dict(requested)}
+    handlers = {**_HANDLERS, "forge-templates": forge_template_handler(root), **dict(requested)}
     original: dict[str, str | None] = {}
     working: dict[str, str | None] = {}
     unreadable: set[str] = set()
@@ -645,6 +646,7 @@ def _fixed(paradigm: RepositoryParadigm, table: str, name: str) -> object:
 # each changes more than its carrier (a lock, a runner selection), so no plan carries it unasked,
 # and without the request the obligation's gaps are named and left.
 ON_REQUEST: dict[str, Callable[[Path], Handler]] = {"release-age": release_age_fill}
+
 
 _HANDLERS: dict[str, Handler] = {
     "text-normalization": _normalization,

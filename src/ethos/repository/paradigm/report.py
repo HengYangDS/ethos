@@ -42,6 +42,7 @@ from ethos.repository.paradigm.rules import rules_binding_gaps
 from ethos.repository.paradigm.screen_output import screen_output_gaps
 from ethos.repository.paradigm.scripts import tracked_script_gaps
 from ethos.repository.paradigm.size import code_size_gaps
+from ethos.repository.paradigm.templates import template_gaps
 from ethos.repository.paradigm.toolchain import toolchain_gaps
 from ethos.repository.paradigm.workspace import workspace_gaps
 from ethos.repository.registry.docs.registry import verified_originals
@@ -129,6 +130,7 @@ def repository_paradigm_report(
         *release_age_gaps(paradigm, root, tracked),
         *tracked_script_gaps(paradigm, root, tracked),
         *orchestration_gaps(paradigm, root, tracked),
+        *template_gaps(paradigm, root, tracked, release),
         # Last: its repair is no step, so no other gap's repair is hidden behind it.
         *ethos_wait_gaps(paradigm, ethos_wait),
     ]

@@ -346,7 +346,7 @@ def test_a_carrier_that_needs_judgment_stays_report_only(
 ) -> None:
     """A carrier the plan cannot rewrite without guessing keeps its gap and canonical repair."""
     plan, _ = repair_plan(tmp_path, {path: text})
-    assert plan.edits == ()
+    assert [edit for edit in plan.edits if edit.path == path] == []
     assert [getattr(gap, field) for gap in plan.report_only] == [expected]
 
 

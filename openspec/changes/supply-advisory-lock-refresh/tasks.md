@@ -10,5 +10,8 @@
 - [x] 1.2 Run the dependency audit at the new lock and confirm the gate passes with no
       blocking subject; pillow 13.0.0 stays reported unfixed upstream. Done when
       `nox -s vulnerabilities` exits 0 and the dependency audit decision verdict is pass.
-- [ ] 1.3 Run the lane precheck, ruff and architecture tests at the committed head. Done
+- [x] 1.3 Run the lane precheck, ruff and architecture tests at the committed head. Done
       when the precheck passes with 0 findings and the arch tests pass.
+- [x] 1.4 Rebuild the supply image from the moved lock on the proposal ref and bind its
+      digest in `.config/ci/pipeline.cue`, re-rendered into `.gitlab-ci.yml`. Done when
+      the image currency and dual-forge projection tests pass on the bound tree.

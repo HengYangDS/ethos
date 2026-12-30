@@ -23,6 +23,7 @@ from ethos.contracts.outcome import require
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Iterable
     from collections.abc import Mapping
     from typing import Literal
@@ -39,26 +40,16 @@ def write_rewrite(
     root: Path, history: History, rewrite: Rewrite, *, recover: bool = False
 ) -> dict[str, str]:
     """Write every changed object and return its new name by its old one; no ref moves."""
-    kinds = {oid: _kind(history, oid) for oid in rewrite.order if oid in rewrite.changed}
-    raw = _framed(root, kinds)
-    sightings = {item.oid: item for item in history.sightings}
     signed = signed_payloads(root) if recover else {}
+    memo: dict[bytes, str] = {}
     writer = _Writer(root)
-    names: dict[str, str] = {}
-    named: dict[str, str] = {}
-    signed_names: dict[bytes, str] = {}
-    for oid, kind in kinds.items():
-        if kind == "tree":
-            names[oid] = writer.add(kind, _tree(history.entries[oid], names))
-            continue
-        text = rewrite.text(sightings[oid], named)
-        data = text.encode("utf-8", "surrogateescape")
-        if kind == "blob":
-            names[oid], named[oid] = writer.add(kind, data), text_sha256(text)
-        else:
-            closed = b"" if kind == "commit" or data.endswith(b"\n") else b"\n"
-            payload = renamed_header(raw[oid], names) + b"\n\n" + data + closed
-            names[oid] = named[oid] = _signed(root, payload, signed, signed_names, kind)
+    names = _rewritten(
+        root,
+        history,
+        rewrite,
+        writer.add,
+        lambda payload, kind: _signed(root, payload, signed, memo, kind),
+    )
     writer.flush()
     return names
 
@@ -85,24 +76,41 @@ def planned_images(root: Path, history: History, rewrite: Rewrite) -> dict[str, 
     with one image receive one new name.
     """
     algorithm = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
+    return _rewritten(
+        root,
+        history,
+        rewrite,
+        lambda kind, data: _oid(algorithm, kind, data),
+        lambda payload, kind: _oid(algorithm, kind, payload),
+    )
+
+
+def _rewritten(
+    root: Path,
+    history: History,
+    rewrite: Rewrite,
+    write: Callable[[str, bytes], str],
+    sign: Callable[[bytes, Literal["commit", "tag"]], str],
+) -> dict[str, str]:
+    """Name every changed object in order; `write` names blobs and trees, `sign` commits, tags."""
     kinds = {oid: _kind(history, oid) for oid in rewrite.order if oid in rewrite.changed}
     raw = _framed(root, kinds)
     sightings = {item.oid: item for item in history.sightings}
-    images: dict[str, str] = {}
+    names: dict[str, str] = {}
     named: dict[str, str] = {}
     for oid, kind in kinds.items():
         if kind == "tree":
-            images[oid] = _oid(algorithm, kind, _tree(history.entries[oid], images))
+            names[oid] = write(kind, _tree(history.entries[oid], names))
             continue
         text = rewrite.text(sightings[oid], named)
         data = text.encode("utf-8", "surrogateescape")
         if kind == "blob":
-            images[oid], named[oid] = _oid(algorithm, kind, data), text_sha256(text)
+            names[oid], named[oid] = write(kind, data), text_sha256(text)
         else:
             closed = b"" if kind == "commit" or data.endswith(b"\n") else b"\n"
-            payload = renamed_header(raw[oid], images) + b"\n\n" + data + closed
-            images[oid] = named[oid] = _oid(algorithm, kind, payload)
-    return images
+            payload = renamed_header(raw[oid], names) + b"\n\n" + data + closed
+            names[oid] = named[oid] = sign(payload, kind)
+    return names
 
 
 def _oid(algorithm: str, kind: str, data: bytes) -> str:

@@ -50,6 +50,7 @@ from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.contracts.branch.roles import load_branch_role_policy
 from ethos.contracts.digest import text_sha256
 from ethos.contracts.outcome import outcome_of
+from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.message_items import scanned_lines
 from ethos.repository.paradigm.message_items import trailer_line
@@ -480,9 +481,9 @@ def _released(root: Path, ref: str, oid: str, target: str) -> Iterator[str]:
     """
     try:
         plan = release_provenance(root, ref=ref, oid=oid)
-    except ValueError:
+    except ValueError as error:
         # A record that does not verify is not an absent one: publication would refuse it after.
-        yield f"rebuild_retag_unqualified:{ref}"
+        yield from (f"rebuild_retag_record_refused:{ref}:{cause}" for cause in refused_gaps(error))
         return
     if plan is None:
         return

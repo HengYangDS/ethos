@@ -11,6 +11,7 @@ import pytest
 import ethos.adapters.repo.commit.rebuild.readiness as readiness
 from ethos.contracts.codes.gaps import gap_code
 from ethos.contracts.codes.gaps import registered
+from ethos.contracts.outcome import refusal
 from ethos.repository.paradigm.peer_identity import marker_image
 from ethos.repository.paradigm.peer_identity import rebuild_image
 from tests.support.governed_repository import commit_fixture_file
@@ -497,6 +498,7 @@ def test_a_retag_without_a_release_record_is_admitted_on_its_record(tmp_path: Pa
         ("qualified", []),
         ("moved", ["rebuild_retag_unqualified:refs/tags/v0"]),
         ("maintenance", ["rebuild_retag_maintenance:refs/tags/v0:retire"]),
+        ("refused", ["rebuild_retag_record_refused:refs/tags/v0:release_tag_source_untrusted"]),
     ],
 )
 def test_a_retag_maps_its_original_release_record_to_its_qualification(
@@ -506,7 +508,8 @@ def test_a_retag_maps_its_original_release_record_to_its_qualification(
 
     The record here is a stand-in, not validated: `release_provenance` validates a real one, and the
     release tests cover it. It admits a record without a maintenance base only on its tag's commit,
-    so a moved head is a defensive branch that a stand-in alone reaches.
+    so a moved head is a defensive branch that a stand-in alone reaches. A record the reader refuses
+    is not an absent one: its own refusal is the gap, under this tag's ref.
     """
     repo, base = peer_history(tmp_path, extra=RETAINED, bare=True)
     git(repo, "tag", "-a", "v0", "-m", "release", base)
@@ -514,7 +517,14 @@ def test_a_retag_maps_its_original_release_record_to_its_qualification(
     request = {"release_request": {"base": "f" * 40 if case == "maintenance" else ""}}
     facts = {"head": base if case != "moved" else "e" * 40, "values": request}
     plan = SimpleNamespace(facts=facts, prior_attestations={"proof": {"id": "proof-1"}})
-    monkeypatch.setattr(readiness, "release_provenance", lambda *_args, **_kwargs: plan)
+
+    def answer(*_args: object, **_kwargs: object) -> SimpleNamespace:
+        if case == "refused":
+            cause = "release_tag_source_untrusted"
+            raise refusal(cause)
+        return plan
+
+    monkeypatch.setattr(readiness, "release_provenance", answer)
 
     assert _read(repo)["required_gaps"] == gaps
 

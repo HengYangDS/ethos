@@ -287,16 +287,17 @@ def _retag_identity(
     recorded: bool,
 ) -> str:
     """A re-tag's tag objects carry one historical identity; its asking head the current one."""
-    tags = {
-        revision
-        for update in effect.updates.values()
-        for revision in (update.expected, update.desired)
-    } - _ZERO_OIDS
+    tags = {rev for update in effect.updates.values() for rev in (update.expected, update.desired)}
+    tags -= _ZERO_OIDS
     read = repository_identities(root, tuple(tags), environment=environment, historical=True)
     head = str(before["head"])
-    # A recorded effect's head may carry a profile whose schema today's reader no longer applies.
-    reader = historical_repository_identity if recorded else repository_identity
-    identity = reader(root, tree_ref=head, environment=environment)
+    try:
+        identity = repository_identity(root, tree_ref=head, environment=environment)
+    except ValueError:
+        if not recorded:
+            raise
+        # A recorded head may carry a profile today's reader no longer applies.
+        identity = historical_repository_identity(root, tree_ref=head, environment=environment)
     if len(set(read.values())) != 1 or (
         not recorded and identity != repository_identity(root, environment=environment)
     ):

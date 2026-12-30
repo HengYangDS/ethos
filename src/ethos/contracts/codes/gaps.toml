@@ -1332,6 +1332,7 @@ rebuild_ref_unaffected = { owner = "adapters.repo", detail = "the value that fol
 rebuild_ref_undeclared = { owner = "adapters.repo", detail = "the value that follows the colon" }
 rebuild_retag_maintenance = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This tag is a maintenance release, whose record stands on another release's base, and a re-tag carries only a record of its own.", repair = "declare the tag `retire`" }
 rebuild_retag_of_tag = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "This tag points to another tag, and a re-tag creates one level on a commit.", repair = "declare the tag `retire`" }
+rebuild_retag_record_refused = { owner = "adapters.repo", detail = "the tag's ref and the cause, colon-separated", meaning = "The release record of this tag could not be read or verified, so its re-tag has no qualification to stand on.", repair = "repair or retire the tag's release record" }
 rebuild_retag_target_unaffected = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The commit of this tag is one that the rebuild leaves as it is, so there is nothing to tag again.", repair = "declare the tag `retire`" }
 rebuild_retag_unqualified = { owner = "adapters.repo", detail = "the value that follows the colon", meaning = "The release record of this tag stands for another commit, or holds no proof." }
 rebuild_retain_declared = { owner = "adapters.repo", detail = "the value that follows the colon" }

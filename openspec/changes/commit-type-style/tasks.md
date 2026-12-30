@@ -25,6 +25,10 @@
 
 ## 3. After the release
 
-- [ ] 3.1 Read one governed repository whose lane holds commits with the type `style` under the
+- [x] 3.1 Read one governed repository whose lane holds commits with the type `style` under the
       release that carries this Change. Done when its landing preview names no
       `commit_subject_invalid` for those commits.
+      (ddwg-film's lane `adopt-filmkit-0-49-0` held `88ab0cf` `style(scene-01): format four.js as
+the lane formatter writes it`; its recorded landing preview in
+      `build/evidence/adopt-filmkit-0-49-0/land-preview.json` ran under 0.2.0-beta.15 at head
+      `536a4627`, `verdict: pass`, `diagnostics: []`, read 2026-12-30.)

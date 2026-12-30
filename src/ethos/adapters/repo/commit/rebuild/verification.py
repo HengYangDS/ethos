@@ -219,10 +219,7 @@ def _require_conserved(root: Path, rebuilt: Rebuilt) -> None:
     before = read_objects(originals, order, kind=types)
     after = read_objects(root, tuple(pairs.values()), kind=types)
     require(
-        len(set(pairs.values())) == len(pairs)
-        and all(
-            _lines(old, pairs) == _lines(new, {}) for old, new in zip(before, after, strict=True)
-        ),
+        all(_lines(old, pairs) == _lines(new, {}) for old, new in zip(before, after, strict=True)),
         "rebuild_pair_not_conserved",
     )
     for kind, name in (("commit", "commit"), ("tag", "annotated-tag")):

@@ -61,6 +61,39 @@ def write_rewrite(
     return names
 
 
+def planned_images(root: Path, history: History, rewrite: Rewrite) -> dict[str, str]:
+    """Return a keyless image of each changed object; originals with the same image are twins.
+
+    A tree is its entries with each rewritten entry's image, a blob its final text, and a commit
+    or tag its unsigned payload with every link and quote replaced by the target's image. Two
+    originals with the same image receive the same new name at the apply.
+    """
+    algorithm = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
+    kinds = {oid: _kind(history, oid) for oid in rewrite.order if oid in rewrite.changed}
+    raw = _framed(root, kinds)
+    sightings = {item.oid: item for item in history.sightings}
+    images: dict[str, str] = {}
+    for oid, kind in kinds.items():
+        if kind == "tree":
+            data = _tree(history.entries[oid], images)
+        else:
+            text = rewrite.text(sightings[oid], images)
+            data = text.encode("utf-8", "surrogateescape")
+            if kind == "blob":
+                images[oid] = _image(algorithm, kind, data)
+                continue
+            closed = b"" if kind == "commit" or data.endswith(b"\n") else b"\n"
+            data = renamed_header(raw[oid], images) + b"\n\n" + data + closed
+        images[oid] = _image(algorithm, kind, data)
+    return images
+
+
+def _image(algorithm: str, kind: str, data: bytes) -> str:
+    """Hash one planned object's bytes to the repository's object ID width."""
+    framed = b"%s %d\0%b" % (kind.encode(), len(data), data)
+    return hashlib.new(algorithm, framed, usedforsecurity=False).hexdigest()
+
+
 def _framed(root: Path, kinds: Mapping[str, ObjectType]) -> dict[str, bytes]:
     """Read each changed commit and tag as Git keeps it; the walk already holds all the rest."""
     framed = {oid: kind for oid, kind in kinds.items() if kind in {"commit", "tag"}}

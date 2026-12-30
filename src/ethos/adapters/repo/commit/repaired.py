@@ -190,7 +190,7 @@ def _rebuilt_relation(
     """Return the relation of the applied rebuild that made this commit or tag."""
     for result, applied in _applied_rebuilds(root, attestations):
         pairs = recorded_rebuild(result).pairs
-        old = next((original for original, image in pairs.items() if image == new), "")
+        old = min((original for original, image in pairs.items() if image == new), default="")
         if old:
             rebuilt = verified_rebuild(root, result)
             return {

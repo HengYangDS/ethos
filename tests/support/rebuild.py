@@ -18,6 +18,8 @@ from tests.support.governed_repository import write_publication_topology
 if TYPE_CHECKING:
     from pathlib import Path
 
+    import pytest
+
 KEY_TEXT = "ab" * 32 + "\n"
 KEY = read_key(KEY_TEXT)
 H1, F1 = "forge.example.invalid", "team/infra/tools"
@@ -133,6 +135,39 @@ ids = [{fields["ids"]}]
 retain = [{fields["retain"]}]
 trailers = [{fields["trailers"]}]
 """
+
+
+def twin_commit(repo: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Return an unsigned copy of dev's tip with the same tree, parents, authors and message."""
+    lines = git(
+        repo,
+        "log",
+        "-1",
+        "--format=%T%n%P%n%an%n%ae%n%ad%n%cn%n%ce%n%cd%n%B",
+        "--date=raw",
+        "dev",
+    ).split("\n")
+    tree, parent, name, email, authored, committer, mail, committed = lines[:8]
+    for variable, value in {
+        "GIT_AUTHOR_NAME": name,
+        "GIT_AUTHOR_EMAIL": email,
+        "GIT_AUTHOR_DATE": authored,
+        "GIT_COMMITTER_NAME": committer,
+        "GIT_COMMITTER_EMAIL": mail,
+        "GIT_COMMITTER_DATE": committed,
+    }.items():
+        monkeypatch.setenv(variable, value)
+    return git(
+        repo,
+        "-c",
+        "commit.gpgsign=false",
+        "commit-tree",
+        tree,
+        "-p",
+        parent,
+        "-m",
+        "\n".join(lines[8:]).strip(),
+    )
 
 
 def land_record(repo: Path, text: str, message: str = "docs: declare the rebuild") -> str:

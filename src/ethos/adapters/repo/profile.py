@@ -267,10 +267,14 @@ def object_identities(
     identities = repository_identities(
         root, revisions, environment=environment, historical=True, optional=lent
     )
+    # One read serves every lent revision: the line's identity does not change within a batch.
+    line = (
+        historical_repository_identity(root, tree_ref=accepted, environment=environment)
+        if lent
+        else ""
+    )
     for revision in lent:
-        identities[revision] = historical_repository_identity(
-            root, tree_ref=accepted, environment=environment
-        )
+        identities[revision] = line
     return identities
 
 

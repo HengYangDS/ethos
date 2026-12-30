@@ -222,6 +222,45 @@ def test_an_unreadable_attestation_set_refuses_every_tag_of_the_batch(
     }
 
 
+def test_a_tag_identity_that_does_not_read_refuses_at_preview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The identity is read while planning, so an unreadable object never reaches the move."""
+    repo, _originals, _head = _two_repaired_tags(tmp_path)
+
+    def unreadable(*_args: object, **_kwargs: object) -> object:
+        message = "a tag object with no readable identity"
+        raise ValueError(message)
+
+    monkeypatch.setattr(retag, "object_identities", unreadable)
+
+    preview = retag.mapped_retag(repo, tags=TWO_TAGS)
+
+    assert (preview["verdict"], preview["state"]) == ("block", "blocked"), preview
+    assert preview["data"]["refused"] == {
+        tag: ["release_retag_tag_identity_unreadable"] for tag in TWO_TAGS
+    }
+
+
+def test_a_plan_whose_two_tag_objects_carry_different_identities_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Preview compares the pair the plan promises, not only the original it read."""
+    repo, _originals, _head = _two_repaired_tags(tmp_path)
+
+    def split(_root: Path, revisions: tuple[str, ...], **_kwargs: object) -> dict[str, str]:
+        return {revision: f"repository:{index}" for index, revision in enumerate(revisions)}
+
+    monkeypatch.setattr(retag, "object_identities", split)
+
+    preview = retag.mapped_retag(repo, tags=TWO_TAGS)
+
+    assert (preview["verdict"], preview["state"]) == ("block", "blocked"), preview
+    assert preview["data"]["refused"] == {
+        tag: ["git_effect_repository_identity_mismatch"] for tag in TWO_TAGS
+    }
+
+
 @pytest.mark.parametrize(
     ("failure", "verdict"),
     [("moved-checkout", "block"), ("unknown", "unknown"), ("after-the-move", "block")],

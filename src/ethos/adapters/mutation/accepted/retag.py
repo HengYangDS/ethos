@@ -278,18 +278,18 @@ def _target(
     """The mapped target and the identity its tag carries, or the refusal that stops this plan."""
     if repair is None:
         return {}, ["release_retag_target_not_mapped"]
+    mapped = str(repair["mapped"])
+    head = ref_head(root, release_branch_policy(root).accepted_branch)
     try:
-        identity = object_identities(
-            root, (original,), head=ref_head(root, release_branch_policy(root).accepted_branch)
-        ).get(original)
+        identities = object_identities(root, (original, mapped), head=head)
     except ValueError:
-        identity = None
-    if identity is None:
         return {}, ["release_retag_tag_identity_unreadable"]
+    if len(set(identities.values())) != 1:
+        return {}, ["git_effect_repository_identity_mismatch"]
     return {
-        "mapped_target": str(repair["mapped"]),
+        "mapped_target": mapped,
         "mapping_attestation_id": str(repair["attestation_id"]),
-        "tag_identity": identity,
+        "tag_identity": next(iter(identities.values())),
     }, []
 
 

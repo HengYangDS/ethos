@@ -42,3 +42,6 @@
 ## Workflow follow-up
 
 - The openai-responses-proxy rebuild and its 136-tag re-tag run in that repository's own lane.
+- `history-rebuild-publish`, still unarchived, modifies the readiness requirement this Change adds a
+  sentence and a scenario to; its MODIFIED block now carries this Change's version, because the
+  post-archive validation refuses a block that would drop the new scenario.

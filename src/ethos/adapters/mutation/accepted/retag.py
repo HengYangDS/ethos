@@ -88,8 +88,8 @@ def mapped_retag(
         asking = current_tracked_head(root)
         try:
             _, attestations = read_attestation_set(root)
-        except ValueError:
-            return _unread(root, tags)
+        except ValueError as error:
+            return _unread(root, tags, refused_gaps(error))
         planned, refused = _planned(
             root, tags, original_tags, requests, asking=asking, attestations=attestations
         )
@@ -136,9 +136,9 @@ def _planned(
     return planned, refused
 
 
-def _unread(root: Path, tags: tuple[str, ...]) -> RetagReport:
-    """A set that does not read is a refusal for every tag, as it was when each read it."""
-    refused = {tag: ["release_retag_mapping_unverified"] for tag in dict.fromkeys(tags)}
+def _unread(root: Path, tags: tuple[str, ...], causes: tuple[str, ...]) -> RetagReport:
+    """A set that does not read is a refusal for every tag, under the cause that set named."""
+    refused = {tag: list(causes) for tag in dict.fromkeys(tags)}
     return _report(root, _refusal_gaps(refused), {}, refused, "")
 
 

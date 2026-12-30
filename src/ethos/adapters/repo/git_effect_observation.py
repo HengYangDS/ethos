@@ -291,13 +291,9 @@ def _retag_identity(
     tags = {rev for update in effect.updates.values() for rev in (update.expected, update.desired)}
     head = str(before["head"])
     read = object_identities(root, tuple(tags - _ZERO_OIDS), head=head, environment=environment)
-    try:
-        identity = repository_identity(root, tree_ref=head, environment=environment)
-    except ValueError:
-        if not recorded:
-            raise
-        # A recorded head may carry a profile today's reader no longer applies.
-        identity = historical_repository_identity(root, tree_ref=head, environment=environment)
+    # The asking head carries the tag objects' rule: a head that predates adoption is the line's
+    # own, and a recorded one may carry a profile today's reader no longer applies.
+    identity = object_identities(root, (head,), head=head, environment=environment)[head]
     if len(set(read.values())) != 1 or (
         not recorded and identity != repository_identity(root, environment=environment)
     ):

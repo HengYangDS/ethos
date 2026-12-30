@@ -16,12 +16,14 @@ import ethos.adapters.repo.commit.repaired as repaired
 import ethos.adapters.repo.release as release
 from ethos.adapters.repo.attestation_set import read_attestation_set
 from ethos.adapters.repo.hook.protocol import execute_hook
+from ethos.adapters.repo.profile import repository_identity
 from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import refusal
 from ethos.contracts.proof.plan import PROOF_PREDICATES
 from tests.support.ethos_cli_runner import run_ethos
 from tests.support.governed_repository import commit_fixture_file
 from tests.support.governed_repository import git
+from tests.support.governed_repository import init_repo_with_candidate
 from tests.support.signature import repair_fixture_history
 from tests.support.signature import signature_repository
 from tests.unit.cli.land.publication.support import accepted_release_fixture
@@ -208,7 +210,7 @@ def test_an_unreadable_attestation_set_refuses_every_tag_of_the_batch(
     repo, _originals, _head = _two_repaired_tags(tmp_path)
 
     def unreadable(_root: Path) -> object:
-        cause = "signature_repair_evidence_ambiguous"
+        cause = "attestation_set_unreadable"
         raise refusal(cause)
 
     monkeypatch.setattr(retag, "read_attestation_set", unreadable)
@@ -217,9 +219,29 @@ def test_an_unreadable_attestation_set_refuses_every_tag_of_the_batch(
 
     assert (preview["verdict"], preview["state"]) == ("block", "blocked"), preview
     assert preview["required_gaps"] == [f"release_retag_refused:{tag}" for tag in TWO_TAGS]
-    assert preview["data"]["refused"] == {
-        tag: ["release_retag_mapping_unverified"] for tag in TWO_TAGS
-    }
+    assert preview["data"]["refused"] == {tag: ["attestation_set_unreadable"] for tag in TWO_TAGS}
+
+
+def test_a_predating_tag_object_plans_on_the_line_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tag made before adoption plans on the accepted line's identity, never on a refusal."""
+    repo, _candidate = init_repo_with_candidate(tmp_path)
+    base = git(repo, "rev-list", "--max-parents=0", "HEAD")
+    adoption = git(repo, "rev-parse", "HEAD")
+    git(repo, "tag", "-a", "v0", "-m", "Release 1.0.0", base)
+
+    def mapped(*_args: object, **_kwargs: object) -> dict[str, object]:
+        return {"mapped": adoption, "attestation_id": "attestation-1"}
+
+    monkeypatch.setattr(retag, "_mapping", mapped)
+    monkeypatch.setattr(retag, "read_attestation_set", lambda _root: ([], ()))
+
+    preview = retag.mapped_retag(repo, tags=("v0",))
+
+    planned = preview["data"]["planned"]["v0"]
+    assert planned["tag_identity"] == repository_identity(repo)
+    assert planned["mapped_target"] == adoption
 
 
 def test_a_tag_identity_that_does_not_read_refuses_at_preview(

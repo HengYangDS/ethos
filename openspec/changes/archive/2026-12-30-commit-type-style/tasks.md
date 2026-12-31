@@ -25,6 +25,11 @@
 
 ## 3. After the release
 
-- [ ] 3.1 Read one governed repository whose lane holds commits with the type `style` under the
+- [x] 3.1 Read one governed repository whose lane holds commits with the type `style` under the
       release that carries this Change. Done when its landing preview names no
       `commit_subject_invalid` for those commits.
+      (di-effect's landing preview
+      `build/runtime/work/archive-lake-20261208/archive-readiness/land-preview.json` ran under
+      0.2.0-beta.12, the release that carries this Change; its range d109104f0..3d0d882d8 held
+      `e54ed3fe4` `style(data): format the archive guide and keep test lines within the limit`;
+      verdict pass, no `commit_subject_invalid` in the preview. Read 2026-12-30.)

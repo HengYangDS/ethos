@@ -12,6 +12,35 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
+## [0.3.0-beta.4] - 2027-01-01
+
+### Added
+
+- The repository paradigm adds the `document-role-home` obligation: a documentation page's
+  first-level directory is the home its declared role names, and the paradigm's documentation
+  checks report a page whose directory is not that home. Attached roles and pages named by path
+  are not compared, and this release reports the gap without refusing.
+
+### Changed
+
+- The paradigm's commit grammar accepts `style` among its commit types, the eleven of
+  `@commitlint/config-conventional`; a repository's own `subject_pattern` is unchanged.
+- The shipped CI model pins `jdx/mise-action` at v5.8.0 instead of v5.7.0; an adopter's
+  generated workflows carry the new pin when its CI projections are rendered again.
+- Not qualified by this release:
+  - a receipted rollback from a declared pin and a pin followed across landings, each reported by
+    the journey as `not_qualified`;
+  - interruption recovery and uninstall while a consumer runs, which the journey reports as
+    `not_qualified`;
+  - GitLab-hosted CI and GitLab publication, which the target does not declare, and the Homebrew
+    channel, which it does not qualify;
+  - Windows x64, which the target does not declare.
+- 0.3.0-beta.4 upgrades from 0.3.0-beta.3 and 0.3.0-beta.2. The command `ethos lane upgrade-from`
+  reads 22 subjects on the releasing host at the head that moves `VERSION` to 0.3.0-beta.4: all
+  22 pin 0.3.0-beta.3, none names an unlisted release, and every consumer record could be read.
+  The release binding adds `0.3.0-beta.3` under `[release.upgrade_from]` as `attested-main` and
+  keeps the earlier entries.
+
 ### Fixed
 
 - Spec-free Change acceptance compiles from the artifacts the selected Change's schema declares as done, so a Change whose OpenSpec schema has no tasks artifact (a planning draft) compiles a Commitment instead of failing with `commitment_invalid`; artifact digests follow the official `artifactPaths` output paths.
@@ -20,6 +49,22 @@ historical bindings are governed by the [distribution specification](openspec/sp
   private-address and observation gaps, while new and corrected commits stay judged in full.
   `ethos hook commit-range --fetch-remote-head --authorize` fetches an absent remote-head object
   by its exact ID, and hosted CI calls it for the pushed range.
+- `ethos lane repair-signature --rebuild` accepts a history rebuild in which several originals
+  rebuild to one object: every pair stays conserved, the plan's own walk reports the count of
+  merged twins as `merged_twins` before any write, and a reader asking for the original of a
+  shared rebuilt object receives the smallest original id.
+- `ethos lane repair-signature --apply` stores the plan's digest in its RESULT record instead of a
+  copy of the plan, so a repair with a long corrections history fits the 1 MiB attestation member
+  bound and can be retried; records that carry a stored plan still validate.
+- A tuple-valued option consumes several values in one occurrence, so `ethos lane format --paths
+a b` equals `--paths a --paths b`, for every command whose field is a tuple.
+- The decision-record rule `docs_decision_execution_content` refuses only a confident invocation:
+  an option flag must look like `-x` or `--name`, a path operand holds no whitespace, and a code
+  span whose `command_invocation` is unresolved is not a violation.
+- Known defects that a release has repaired leave `defects/`: this release deletes
+  `lane-format-paths-takes-one-path` (a second `--paths` operand was refused as unused tokens)
+  and `docs-decision-execution-content-false-positives` (prose and log lines read as commands).
+  109 entries remain.
 
 ## [0.3.0-beta.3] - 2026-12-28
 

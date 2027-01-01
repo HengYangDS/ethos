@@ -35,11 +35,12 @@ historical bindings are governed by the [distribution specification](openspec/sp
   - GitLab-hosted CI and GitLab publication, which the target does not declare, and the Homebrew
     channel, which it does not qualify;
   - Windows x64, which the target does not declare.
-- 0.3.0-beta.4 upgrades from 0.3.0-beta.3 and 0.3.0-beta.2. The command `ethos lane upgrade-from`
-  reads 22 subjects on the releasing host at the head that moves `VERSION` to 0.3.0-beta.4: all
-  22 pin 0.3.0-beta.3, none names an unlisted release, 4 consumer records could not be read, and
-  no installation records no consumer. The release binding adds `0.3.0-beta.3` under
-  `[release.upgrade_from]` as `attested-main` and keeps the earlier entries.
+- 0.3.0-beta.4 upgrades from 0.3.0-beta.3 and 0.2.0. The command `ethos lane upgrade-from`
+  reads 23 subjects on the releasing host at the head that moves `VERSION` to 0.3.0-beta.4:
+  22 inside the window, each pinning 0.3.0-beta.3, and 1 outside it, which pins 0.2.0-beta.12;
+  none names an unlisted release, 4 consumer records could not be read, and no installation
+  records no consumer. The release binding adds `0.3.0-beta.3` under `[release.upgrade_from]` as
+  `attested-main` and keeps the earlier entries.
 
 ### Fixed
 
@@ -48,7 +49,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
   payload equals a commit reachable from the readable remote head, keeping its signature,
   private-address and observation gaps, while new and corrected commits stay judged in full.
   `ethos hook commit-range --fetch-remote-head --authorize` fetches an absent remote-head object
-  by its exact ID, and hosted CI calls it for the pushed range.
+  by its exact ID, and hosted CI calls it for its pushed and pull-request ranges.
 - `ethos lane repair-signature --rebuild` accepts a history rebuild in which several originals
   rebuild to one object: every pair stays conserved, the plan's own walk reports the count of
   merged twins as `merged_twins` before any write, and a reader asking for the original of a

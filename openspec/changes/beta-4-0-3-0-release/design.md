@@ -33,11 +33,12 @@ release and are deleted and named in the entry, leaving 109.
    prerelease is `0.3.0-beta.4`. No change since `v0.3.0-beta.3` alters a documented argument,
    exit code or persisted-state contract incompatibly, so the entry carries no Breaking line.
 2. **The entry is written from the census of the sixteen Changes archived since the previous tag
-   and of the source and documentation diff.** Seven of them (`budget-recheck-0-3-0-beta-3`,
+   and of the source and documentation diff.** Eight of them (`budget-recheck-0-3-0-beta-3`,
    `product-budget-step-100`, `landing-sequence`, `lifecycle-names-notice`,
-   `release-guide-journey-previous-tags`, `plan-wording-three-powers`,
+   `release-guide-journey-previous-tags`, `plan-wording-three-powers`, `index-patch-header-scope`,
    `supply-advisory-lock-refresh`) change no observable product behaviour and are not named in
-   the entry. `docs-role-home-gate` adds the `document-role-home` obligation, which this release
+   the entry; `index-patch-header-scope`'s repair shipped in 0.2.0-beta.11, and
+   `lifecycle-names-notice`'s help-text sentence stands in the published 0.2.0 entry. `docs-role-home-gate` adds the `document-role-home` obligation, which this release
    reports without refusing; `commit-type-style` and `ci-mise-action-pin` change the paradigm and
    the shipped CI model; the rest are reported under Fixed.
 3. **`[release.upgrade_from]` is derived, not chosen.** `ethos lane upgrade-from --json` at the

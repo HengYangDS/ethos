@@ -37,9 +37,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
   - Windows x64, which the target does not declare.
 - 0.3.0-beta.4 upgrades from 0.3.0-beta.3 and 0.3.0-beta.2. The command `ethos lane upgrade-from`
   reads 22 subjects on the releasing host at the head that moves `VERSION` to 0.3.0-beta.4: all
-  22 pin 0.3.0-beta.3, none names an unlisted release, and every consumer record could be read.
-  The release binding adds `0.3.0-beta.3` under `[release.upgrade_from]` as `attested-main` and
-  keeps the earlier entries.
+  22 pin 0.3.0-beta.3, none names an unlisted release, 4 consumer records could not be read, and
+  no installation records no consumer. The release binding adds `0.3.0-beta.3` under
+  `[release.upgrade_from]` as `attested-main` and keeps the earlier entries.
 
 ### Fixed
 

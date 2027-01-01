@@ -3,22 +3,25 @@
 import hashlib
 import json
 import re
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 import ethos.adapters.openspec.cli as openspec_cli
-from ethos.adapters.openspec.lifecycle.archive_transition import attested_archive_transition
+from ethos.adapters.openspec.lifecycle.archive_transition import (
+    attested_archive_transition,
+)
 from ethos.adapters.openspec.projection import openspec_tree_projection
-from ethos.adapters.openspec.selection import requested_change
-from ethos.adapters.openspec.selection import resolve_change_selection
+from ethos.adapters.openspec.selection import requested_change, resolve_change_selection
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.profile import load_committed_repository_profile
 from ethos.contracts.digest import is_sha256_hex
 from ethos.contracts.outcome import refusal
 from ethos.contracts.semantic import Commitment
-from ethos.repository.openspec.identifiers import active_change_root
-from ethos.repository.openspec.identifiers import logical_change_identifier_issue
-from ethos.repository.profile import INVALID_PROFILE_ERROR
-from ethos.repository.profile import load_repository_profile
+from ethos.repository.openspec.identifiers import (
+    active_change_root,
+    logical_change_identifier_issue,
+)
+from ethos.repository.profile import INVALID_PROFILE_ERROR, load_repository_profile
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -104,37 +107,61 @@ def _spec_free_acceptance(
         if isinstance(artifact, dict)
     }
     digests = artifact_digests or {}
-    names = ("metadata", "proposal", "design", "tasks")
+    done = tuple(name for name, state in states.items() if state == "done")
+    names = ("metadata", *done)
     if (
         status.get("changeName") != change
         or status.get("isComplete") is not True
-        or states.get("proposal") != "done"
-        or states.get("specs") != "skipped"
-        or states.get("design") != "done"
-        or states.get("tasks") != "done"
+        or not done
+        or any(
+            state != "done" and not (name == "specs" and state == "skipped")
+            for name, state in states.items()
+        )
         or set(digests) != set(names)
         or any(not is_sha256_hex(digest) for digest in digests.values())
     ):
         return ()
-    return (
-        f"openspec:change:{change}",
-        "openspec:specs:skipped",
-        *(f"openspec:artifact:{name}:sha256:{digests[name]}" for name in names),
-    )
+    acceptance = [f"openspec:change:{change}"]
+    if states.get("specs") == "skipped":
+        acceptance.append("openspec:specs:skipped")
+    acceptance.extend(f"openspec:artifact:{name}:sha256:{digests[name]}" for name in names)
+    return tuple(acceptance)
 
 
-def _spec_free_artifact_digests(root: Path, change: str) -> dict[str, str]:
+def _spec_free_artifact_digests(root: Path, change: str, status: object) -> dict[str, str]:
+    """Digest the metadata and each artifact the Change's schema declares as done."""
+    if not isinstance(status, dict):
+        return {}
+    artifact_paths = status.get("artifactPaths")
+    artifacts = status.get("artifacts")
+    if not isinstance(artifact_paths, dict) or not isinstance(artifacts, list):
+        return {}
     change_root = root / "openspec" / "changes" / change
-    paths = (
-        ("metadata", change_root / ".openspec.yaml"),
-        ("proposal", change_root / "proposal.md"),
-        ("design", change_root / "design.md"),
-        ("tasks", change_root / "tasks.md"),
-    )
+    paths: list[tuple[str, Path]] = [("metadata", change_root / ".openspec.yaml")]
+    for artifact in artifacts:
+        if not isinstance(artifact, dict) or artifact.get("status") != "done":
+            continue
+        name = str(artifact.get("id") or "")
+        entry = artifact_paths.get(name)
+        output = entry.get("outputPath") if isinstance(entry, dict) else None
+        if not _single_output_path(output):
+            return {}
+        paths.append((name, change_root / output))
     try:
         return {name: _spec_free_artifact_digest(name, path) for name, path in paths}
     except OSError:
         return {}
+
+
+def _single_output_path(output: object) -> bool:
+    if not isinstance(output, str) or not output:
+        return False
+    path = PurePosixPath(output)
+    return (
+        not path.is_absolute()
+        and ".." not in path.parts
+        and not any(mark in output for mark in "*?[")
+    )
 
 
 def _spec_free_artifact_digest(name: str, path: Path) -> str:
@@ -258,7 +285,13 @@ def _archived_commitment(
         if change_id is None or logical_change_identifier_issue(change_id):
             return None
         active = run_git(
-            repo, "ls-tree", "-z", tree_ref, "--", active_change_root(change_id), check=False
+            repo,
+            "ls-tree",
+            "-z",
+            tree_ref,
+            "--",
+            active_change_root(change_id),
+            check=False,
         )
         if active.returncode or active.stdout:
             return None
@@ -383,7 +416,9 @@ def _load_commitments(
             official_projection
             if tree_ref is None and official_projection is not None
             else openspec_cli.run_json_batch(
-                projection, command, (("show", change_id, "--type", "change", "--json"),)
+                projection,
+                command,
+                (("show", change_id, "--type", "change", "--json"),),
             )[0]
         )
         if result.get("exit_code") != 0 or result.get("parse_error"):
@@ -457,5 +492,5 @@ def _projected_commitment(
         change,
         payload,
         status=status,
-        artifact_digests=_spec_free_artifact_digests(projection, change),
+        artifact_digests=_spec_free_artifact_digests(projection, change, status),
     )

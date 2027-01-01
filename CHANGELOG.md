@@ -14,6 +14,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Fixed
 
+- Spec-free Change acceptance compiles from the artifacts the selected Change's schema declares as done, so a Change whose OpenSpec schema has no tasks artifact (a planning draft) compiles a Commitment instead of failing with `commitment_invalid`; artifact digests follow the official `artifactPaths` output paths.
 - Commit-range admission on a non-ancestral range admits an introduced commit whose unsigned
   payload equals a commit reachable from the readable remote head, keeping its signature,
   private-address and observation gaps, while new and corrected commits stay judged in full.

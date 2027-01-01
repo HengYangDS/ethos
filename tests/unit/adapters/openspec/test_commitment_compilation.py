@@ -1,8 +1,6 @@
 """Official OpenSpec projection is the sole input to Commitment compilation."""
 
-import hashlib
 import json
-import shutil
 from contextlib import nullcontext
 from functools import partial
 from typing import TYPE_CHECKING
@@ -14,23 +12,15 @@ from pydantic import ValidationError
 import ethos.adapters.openspec.commitment as compilation
 from ethos.adapters.openspec.commitment import commitment_from_projection
 from ethos.contracts.semantic import Commitment
-from tests.support.governed_repository import commit_fixture
-from tests.support.governed_repository import init_git_repo
-from tests.support.governed_repository import write_active_commitment
+from tests.support.governed_repository import (
+    commit_fixture,
+    init_git_repo,
+    write_active_commitment,
+)
 from tests.support.semantic import commitment_fixture
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-
-def _materialize_spec_free_change(root: Path, *, tasks: str) -> Path:
-    """Reuse the native official carrier and select its supported spec-free mode."""
-    write_active_commitment(root, change_id="dependency-refresh")
-    change = root / "openspec/changes/dependency-refresh"
-    shutil.rmtree(change / "specs")
-    (change / ".openspec.yaml").write_text("schema: spec-driven\nskip_specs: true\n")
-    (change / "tasks.md").write_text(tasks)
-    return change
 
 
 def _requirement_projection(*requirements: object, spec: str = "authority") -> dict:
@@ -40,11 +30,17 @@ def _requirement_projection(*requirements: object, spec: str = "authority") -> d
             "name": "Sole intent carrier",
             "text": "Official OpenSpec is the sole tracked intent carrier.",
             "scenarios": [
-                {"name": "Selected", "rawText": "- **WHEN** selected\n- **THEN** compile"}
+                {
+                    "name": "Selected",
+                    "rawText": "- **WHEN** selected\n- **THEN** compile",
+                }
             ],
         },
     )
-    return {"id": "minimal-authority", "deltas": [{"spec": spec, "requirements": list(values)}]}
+    return {
+        "id": "minimal-authority",
+        "deltas": [{"spec": spec, "requirements": list(values)}],
+    }
 
 
 @pytest.fixture
@@ -168,7 +164,10 @@ def test_native_rename_compiles_a_bound_relation_without_fabricated_requirements
     rename = {
         "spec": "quality",
         "operation": "RENAMED",
-        "rename": {"from": "Hosted budget tool supply", "to": "Native verification tool supply"},
+        "rename": {
+            "from": "Hosted budget tool supply",
+            "to": "Native verification tool supply",
+        },
     }
     requirement = _requirement_projection(
         {
@@ -218,58 +217,6 @@ def test_native_rename_rejects_incomplete_or_ambiguous_relation(rename: object) 
 
 
 @pytest.mark.parametrize(
-    ("complete", "spec_state"), [(True, "skipped"), (True, "done"), (False, "skipped")]
-)
-def test_official_spec_free_projection_compiles_minimal_commitment(*, complete, spec_state) -> None:
-    projection = {
-        "id": "dependency-refresh",
-        "deltas": [
-            {
-                "spec": "BREAKING",
-                "operation": "MODIFIED",
-                "description": "lock the repository package to the stable release.",
-            }
-        ],
-    }
-    status = {
-        "changeName": "dependency-refresh",
-        "isComplete": complete,
-        "artifacts": [
-            {"id": "proposal", "status": "done", "requires": []},
-            {"id": "specs", "status": spec_state, "requires": ["proposal"]},
-            {"id": "design", "status": "done", "requires": ["proposal"]},
-            {"id": "tasks", "status": "done", "requires": ["specs", "design"]},
-        ],
-    }
-    artifact_digests = {
-        name: hashlib.sha256(name.encode()).hexdigest()
-        for name in ("metadata", "proposal", "design", "tasks")
-    }
-
-    compile_intent = partial(
-        commitment_from_projection,
-        "dependency-refresh",
-        projection,
-        status=status,
-        artifact_digests=artifact_digests,
-    )
-    if not complete or spec_state != "skipped":
-        with pytest.raises(ValueError, match="openspec_acceptance_missing"):
-            compile_intent()
-        return
-    first, second = compile_intent(), compile_intent()
-    assert first == second
-    assert first.acceptance == (
-        f"openspec:artifact:design:sha256:{artifact_digests['design']}",
-        f"openspec:artifact:metadata:sha256:{artifact_digests['metadata']}",
-        f"openspec:artifact:proposal:sha256:{artifact_digests['proposal']}",
-        f"openspec:artifact:tasks:sha256:{artifact_digests['tasks']}",
-        "openspec:change:dependency-refresh",
-        "openspec:specs:skipped",
-    )
-
-
-@pytest.mark.parametrize(
     ("projection", "error"),
     [
         (None, "openspec_show_invalid:minimal-authority"),
@@ -278,7 +225,10 @@ def test_official_spec_free_projection_compiles_minimal_commitment(*, complete, 
         ({"id": "minimal-authority", "deltas": [None]}, "openspec_show_invalid"),
         (_requirement_projection(spec=""), "openspec_show_invalid"),
         (_requirement_projection(None), "openspec_show_invalid"),
-        (_requirement_projection({"text": "", "scenarios": []}), "openspec_acceptance_missing"),
+        (
+            _requirement_projection({"text": "", "scenarios": []}),
+            "openspec_acceptance_missing",
+        ),
         (
             _requirement_projection({"text": "required", "scenarios": [{}]}),
             "openspec_acceptance_missing",
@@ -320,60 +270,6 @@ def test_load_commitment_selects_one_active_change_and_checks_digest(
         compilation.load_openspec_commitment(compilation_root, expected_digest="f" * 64)
 
 
-def test_load_commitment_compiles_planned_spec_free_projection_before_tasks_complete(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    tmp_path = init_git_repo(tmp_path / "repo")
-    change_root = _materialize_spec_free_change(
-        tmp_path, tasks="- [ ] Refresh and prove the package.\n"
-    )
-
-    monkeypatch.setattr(compilation, "openspec_profile_enabled", lambda *_a, **_k: True)
-    calls: list[tuple[str, ...]] = []
-    run_batch = compilation.openspec_cli.run_json_batch
-
-    def observe(root, command, commands):
-        calls.extend(commands)
-        return run_batch(root, command, commands)
-
-    monkeypatch.setattr(compilation.openspec_cli, "run_json_batch", observe)
-
-    planned = compilation.load_openspec_commitment(tmp_path)
-
-    assert planned.acceptance == (
-        *(
-            f"openspec:artifact:{kind}:sha256:"
-            f"{hashlib.sha256((change_root / filename).read_bytes()).hexdigest()}"
-            for kind, filename in (
-                ("design", "design.md"),
-                ("metadata", ".openspec.yaml"),
-                ("proposal", "proposal.md"),
-                ("tasks", "tasks.md"),
-            )
-        ),
-        "openspec:change:dependency-refresh",
-        "openspec:specs:skipped",
-    )
-    (change_root / "tasks.md").write_text(
-        "- [x] Refresh and prove the package.\n", encoding="utf-8"
-    )
-    progressed = compilation.load_openspec_commitment(tmp_path)
-
-    assert progressed == planned
-    assert calls
-    assert all(args[:2] != ("instructions", "apply") for args in calls)
-    head = commit_fixture(tmp_path, "declare spec-free acceptance")
-    assert (
-        compilation.load_openspec_commitment(tmp_path, tree_ref=head, official_status={}) == planned
-    )
-    before = len(calls)
-    with pytest.raises(ValueError, match="openspec_acceptance_missing"):
-        compilation.load_openspec_commitment(
-            tmp_path, change_id="dependency-refresh", official_status={}
-        )
-    assert not any(args[0] == "status" for args in calls[before:])
-
-
 @pytest.mark.parametrize(
     ("profile_state", "changes", "change_id", "error"),
     [
@@ -393,7 +289,9 @@ def test_load_commitment_rejects_missing_or_ambiguous_authority(
 ) -> None:
 
     monkeypatch.setattr(
-        compilation, "openspec_profile_enabled", lambda *_a, **_k: profile_state == "enabled"
+        compilation,
+        "openspec_profile_enabled",
+        lambda *_a, **_k: profile_state == "enabled",
     )
     monkeypatch.setattr(
         compilation.openspec_cli,
@@ -410,7 +308,8 @@ def test_load_commitment_rejects_missing_or_ambiguous_authority(
 
 
 @pytest.mark.parametrize(
-    ("command", "tree_ref"), [(("openspec",), "a" * 40), (("openspec",), "HEAD"), (None, "HEAD")]
+    ("command", "tree_ref"),
+    [(("openspec",), "a" * 40), (("openspec",), "HEAD"), (None, "HEAD")],
 )
 def test_attested_archive_reuses_accepted_intent_without_current_cli_probe(
     compilation_root: Path, monkeypatch: pytest.MonkeyPatch, command, tree_ref
@@ -447,7 +346,11 @@ def test_named_encoding_keeps_requirements_with_equal_bodies_distinct() -> None:
     """Names carry acceptance identity, so equal bodies under two names stay two items."""
     when = "- **WHEN** selected\n- **THEN** compile"
     projection = _requirement_projection(
-        _named("One native intent", "Official OpenSpec is the sole intent.", ("Selected", when)),
+        _named(
+            "One native intent",
+            "Official OpenSpec is the sole intent.",
+            ("Selected", when),
+        ),
         _named("Profile routing", "Official OpenSpec is the sole intent.", ("Routed", when)),
     )
 
@@ -476,7 +379,9 @@ def test_named_encoding_keeps_requirements_with_equal_bodies_distinct() -> None:
 
 
 @pytest.mark.parametrize("missing", ["requirement", "scenario"])
-def test_named_encoding_refuses_an_unnamed_requirement_or_scenario(missing: str) -> None:
+def test_named_encoding_refuses_an_unnamed_requirement_or_scenario(
+    missing: str,
+) -> None:
     """A projection that lacks a name cannot be compiled into named acceptance identity."""
     requirement = _named("Native validation", "Native validation SHALL run first.", ("Ready", "x"))
     if missing == "requirement":

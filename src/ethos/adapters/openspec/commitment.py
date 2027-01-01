@@ -6,6 +6,8 @@ import re
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+import yaml
+
 import ethos.adapters.openspec.cli as openspec_cli
 from ethos.adapters.openspec.lifecycle.archive_transition import attested_archive_transition
 from ethos.adapters.openspec.projection import openspec_tree_projection
@@ -49,6 +51,7 @@ def commitment_from_projection(
     status: object = None,
     artifact_digests: dict[str, str] | None = None,
     named: bool = False,
+    spec_free_declared: bool | None = None,
 ) -> Commitment:
     """Compile acceptance propositions from official OpenSpec JSON projections."""
     if not isinstance(projection, dict) or projection.get("id") != change:
@@ -63,6 +66,7 @@ def commitment_from_projection(
             change,
             status=status,
             artifact_digests=artifact_digests,
+            spec_free_declared=spec_free_declared,
         )
     else:
         acceptance = tuple(
@@ -88,29 +92,52 @@ def _spec_free_deltas(deltas: object) -> bool:
     )
 
 
+def _artifact_states(status: object) -> dict[str, str] | None:
+    """Return each declared artifact's state, or None when the status payload is malformed."""
+    if not isinstance(status, dict):
+        return None
+    artifacts = status.get("artifacts")
+    if not isinstance(artifacts, list) or not artifacts:
+        return None
+    states: dict[str, str] = {}
+    for artifact in artifacts:
+        if not isinstance(artifact, dict):
+            return None
+        name, state = artifact.get("id"), artifact.get("status")
+        if (
+            not isinstance(name, str)
+            or not name
+            or name == "metadata"
+            or name in states
+            or not isinstance(state, str)
+        ):
+            return None
+        states[name] = state
+    return states
+
+
 def _spec_free_acceptance(
     change: str,
     *,
     status: object,
     artifact_digests: dict[str, str] | None,
+    spec_free_declared: bool | None,
 ) -> tuple[str, ...]:
-    if not isinstance(status, dict):
+    states = _artifact_states(status)
+    if states is None or not isinstance(status, dict):
         return ()
-    artifacts = status.get("artifacts")
-    if not isinstance(artifacts, list):
-        return ()
-    states = {
-        str(artifact.get("id") or ""): str(artifact.get("status") or "")
-        for artifact in artifacts
-        if isinstance(artifact, dict)
-    }
+    declared = (
+        states.get("specs") == "skipped" if spec_free_declared is None else spec_free_declared
+    )
     digests = artifact_digests or {}
     done = tuple(name for name, state in states.items() if state == "done")
     names = ("metadata", *done)
     if (
         status.get("changeName") != change
         or status.get("isComplete") is not True
+        or not declared
         or not done
+        or states.get("specs") not in {None, "skipped"}
         or any(
             state != "done" and not (name == "specs" and state == "skipped")
             for name, state in states.items()
@@ -126,20 +153,29 @@ def _spec_free_acceptance(
     return tuple(acceptance)
 
 
+def _declared_skip_specs(root: Path, change: str) -> bool:
+    """Say whether the Change's metadata declares the official spec-free mode."""
+    try:
+        metadata = (root / "openspec" / "changes" / change / ".openspec.yaml").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        declaration = yaml.safe_load(metadata) if metadata else None
+    except OSError, yaml.YAMLError:
+        return False
+    return isinstance(declaration, dict) and declaration.get("skip_specs") is True
+
+
 def spec_free_artifact_digests(root: Path, change: str, status: object) -> dict[str, str]:
     """Digest the metadata and each artifact the Change's schema declares as done."""
-    if not isinstance(status, dict):
-        return {}
-    artifact_paths = status.get("artifactPaths")
-    artifacts = status.get("artifacts")
-    if not isinstance(artifact_paths, dict) or not isinstance(artifacts, list):
+    states = _artifact_states(status)
+    artifact_paths = status.get("artifactPaths") if isinstance(status, dict) else None
+    if states is None or not isinstance(artifact_paths, dict):
         return {}
     change_root = root / "openspec" / "changes" / change
     paths: list[tuple[str, Path]] = [("metadata", change_root / ".openspec.yaml")]
-    for artifact in artifacts:
-        if not isinstance(artifact, dict) or artifact.get("status") != "done":
+    for name, state in states.items():
+        if state != "done":
             continue
-        name = str(artifact.get("id") or "")
         entry = artifact_paths.get(name)
         output = _single_output_path(entry.get("outputPath") if isinstance(entry, dict) else None)
         if output is None:
@@ -489,4 +525,5 @@ def _projected_commitment(
         payload,
         status=status,
         artifact_digests=spec_free_artifact_digests(projection, change, status),
+        spec_free_declared=_declared_skip_specs(projection, change),
     )

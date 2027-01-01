@@ -30,15 +30,20 @@ validates. Measured with OpenSpec 2.3.0 and 2.5.0 and ETHOS 0.3.0-beta.3 on film
 ## Decisions
 
 1. **The done artifacts come from the official status payload.** `artifacts` gives each id and
-   state; an artifact is accepted as `done` or, for `specs` only, `skipped`. Any other state,
-   an incomplete status, or an empty done set yields no acceptance, so the existing
+   state; an artifact is accepted as `done` or, for `specs` only, `skipped`, and a done `specs`
+   artifact is refused. A malformed payload (an empty or non-object entry, an empty id, the
+   reserved id `metadata`, a repeated id) yields no acceptance. Any other state, an incomplete
+   status, or an empty done set yields no acceptance, so the existing
    `openspec_acceptance_missing` refusal stays the single failure.
-2. **`openspec:specs:skipped` is emitted only when a `specs` artifact is skipped.** A schema
+2. **The spec-free declaration is required.** The metadata `.openspec.yaml` must declare
+   `skip_specs: true`; a schema without a `specs` artifact has no skipped state to show it, so
+   the declaration is read from the metadata by the compilation path and passed to the check.
+3. **`openspec:specs:skipped` is emitted only when a `specs` artifact is skipped.** A schema
    without a `specs` artifact emits no such item; the artifact set itself distinguishes it.
-3. **Digests follow `artifactPaths`.** Each done artifact is read at its official `outputPath`
+4. **Digests follow `artifactPaths`.** Each done artifact is read at its official `outputPath`
    below the Change root; the metadata always at `.openspec.yaml`. An output path that is
    absent, absolute, globbing or contains `..` yields no digests and so no acceptance.
-4. **The task checkbox normalization stays keyed by the artifact id `tasks`.** A schema without
+5. **The task checkbox normalization stays keyed by the artifact id `tasks`.** A schema without
    that id never has checkboxes normalized.
 
 ## Risks / Trade-offs

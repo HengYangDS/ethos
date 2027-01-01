@@ -12,7 +12,8 @@ filmkit drafts, 1 January 2027), and its own record cannot be updated under ETHO
 
 ## What Changes
 
-- Spec-free acceptance compiles from the artifacts the selected Change's schema declares as done:
+- Spec-free acceptance compiles from the artifacts the selected Change's schema declares as done,
+  only where the metadata declares `skip_specs: true`:
   the metadata and every done artifact, with `openspec:specs:skipped` only where the schema has a
   skipped `specs` artifact.
 - Artifact digests are read from the official `artifactPaths` output paths of the done artifacts;

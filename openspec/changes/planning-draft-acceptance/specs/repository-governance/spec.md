@@ -2,7 +2,7 @@
 
 ### Requirement: Official spec-free Changes compile acceptance
 
-A complete official planning graph with explicit `skip_specs: true` and no deltas SHALL compile deterministic, non-empty acceptance from official projections only. The metadata and each artifact the schema declares as done SHALL survive; checkbox progress SHALL not affect acceptance. A schema without a tasks artifact SHALL compile from the artifacts it declares.
+A complete official planning graph with explicit `skip_specs: true` and no deltas SHALL compile deterministic, non-empty acceptance from official projections only. The metadata and each artifact the schema declares SHALL survive; checkbox progress SHALL not affect acceptance. A schema without a tasks artifact SHALL compile from what it declares. Bounded implementation admission SHALL require neither completed tasks, fake requirements, `commitment.toml` nor another tracked intent carrier.
 
 #### Scenario: Planned spec-free Change is selected before implementation
 
@@ -36,6 +36,14 @@ A complete official planning graph with explicit `skip_specs: true` and no delta
 - **THEN** acceptance carries the Change and the digest of each declared artifact
 - **AND** it carries no `openspec:specs:skipped` item and no tasks item
 - **AND** a declared artifact that is absent or not done fails closed with the OpenSpec acceptance gap
+
+#### Scenario: A schema without a specs artifact still declares the spec-free mode
+
+- **GIVEN** a valid Change whose schema declares no specs artifact
+- **AND** its metadata declares `skip_specs: true` with no deltas
+- **WHEN** ETHOS compiles the selected Change
+- **THEN** its Commitment carries each declared artifact
+- **AND** without that declaration it fails closed with the OpenSpec acceptance gap
 
 #### Scenario: Empty deltas are not implicitly accepted
 

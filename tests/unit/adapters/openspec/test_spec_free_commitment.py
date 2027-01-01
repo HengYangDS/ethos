@@ -96,7 +96,11 @@ def test_schema_declared_spec_free_projection_compiles_without_tasks() -> None:
     }
 
     commitment = commitment_from_projection(
-        "planning-draft", projection, status=status, artifact_digests=digests
+        "planning-draft",
+        projection,
+        status=status,
+        artifact_digests=digests,
+        spec_free_declared=True,
     )
 
     assert commitment.acceptance == (
@@ -136,11 +140,77 @@ def test_schema_declared_spec_free_projection_fails_closed(*, fault: str) -> Non
 
     with pytest.raises(ValueError, match="openspec_acceptance_missing"):
         commitment_from_projection(
-            "planning-draft", projection, status=status, artifact_digests=digests
+            "planning-draft",
+            projection,
+            status=status,
+            artifact_digests=digests,
+            spec_free_declared=True,
         )
 
 
-def testspec_free_artifact_digests_follow_the_official_artifact_paths(
+def test_schema_declared_spec_free_projection_requires_the_declaration() -> None:
+    """A schema without a specs artifact compiles only with `skip_specs: true` declared."""
+    projection = {"id": "planning-draft", "deltas": []}
+    status = {
+        "changeName": "planning-draft",
+        "isComplete": True,
+        "artifacts": [
+            {"id": "proposal", "status": "done", "requires": []},
+            {"id": "design", "status": "done", "requires": ["proposal"]},
+        ],
+    }
+    digests = {
+        name: hashlib.sha256(name.encode()).hexdigest()
+        for name in ("metadata", "proposal", "design")
+    }
+    for declared in (False, None):
+        with pytest.raises(ValueError, match="openspec_acceptance_missing"):
+            commitment_from_projection(
+                "planning-draft",
+                projection,
+                status=status,
+                artifact_digests=digests,
+                spec_free_declared=declared,
+            )
+
+
+def test_specs_artifact_done_and_malformed_ids_fail_closed() -> None:
+    """A done specs artifact, the reserved metadata id and duplicate ids compile nothing."""
+    projection = {"id": "planning-draft", "deltas": []}
+    digests = {
+        name: hashlib.sha256(name.encode()).hexdigest()
+        for name in ("metadata", "proposal", "specs", "design")
+    }
+    cases = (
+        [
+            {"id": "proposal", "status": "done"},
+            {"id": "specs", "status": "done"},
+            {"id": "design", "status": "done"},
+        ],
+        [
+            {"id": "proposal", "status": "done"},
+            {"id": "proposal", "status": "done"},
+            {"id": "design", "status": "done"},
+        ],
+        [
+            {"id": "proposal", "status": "done"},
+            {"id": "metadata", "status": "done"},
+            {"id": "design", "status": "done"},
+        ],
+    )
+    for artifacts in cases:
+        status = {"changeName": "planning-draft", "isComplete": True, "artifacts": artifacts}
+        with pytest.raises(ValueError, match="openspec_acceptance_missing"):
+            commitment_from_projection(
+                "planning-draft",
+                projection,
+                status=status,
+                artifact_digests=digests,
+                spec_free_declared=True,
+            )
+
+
+def test_spec_free_artifact_digests_follow_the_official_artifact_paths(
     tmp_path: Path,
 ) -> None:
     change = tmp_path / "openspec/changes/planning-draft"
@@ -269,3 +339,6 @@ def test_load_commitment_compiles_a_schema_without_tasks(
         *(f"openspec:artifact:{name}:sha256:{digests[name]}" for name in sorted(digests)),
         "openspec:change:planning-draft",
     )
+    (change / ".openspec.yaml").write_text("schema: planning-draft\n")
+    with pytest.raises(ValueError, match="openspec_acceptance_missing"):
+        compilation.load_openspec_commitment(tmp_path, change_id="planning-draft")

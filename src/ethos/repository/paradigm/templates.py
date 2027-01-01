@@ -363,7 +363,7 @@ def _file_gaps(
         return
     if text is not None and not _marked(text):
         return  # The repository's own file: never overwritten, never reported.
-    if path not in tracked:
+    if path not in tracked and choice != "none":
         if _shipped_untracked(text, shipped, choice):
             yield ParadigmGap(OBLIGATION, path, f"track {path}; the shipped default is untracked")
             return
@@ -392,8 +392,14 @@ def template_gaps(
 ) -> Iterator[ParadigmGap]:
     """Report missing, altered or none-removed marked defaults for the repository's forges."""
     binding = paradigm.binding.path("templates")
-    declared = toml_document(tracked_text(root, binding, tracked))
-    choices, gaps = _choices(declared, binding)
+    try:
+        source = tracked_text(root, binding, tracked)
+        if source is None and binding in tracked:
+            source = carrier_text(root, binding)
+    except (OSError, UnicodeError) as error:
+        yield ParadigmGap(OBLIGATION, binding, _unreadable_repair(binding, error))
+        return
+    choices, gaps = _choices(toml_document(source), binding)
     yield from gaps
     forges = _forge_peers(release)
     for forge in ("github", "gitlab"):
@@ -439,7 +445,7 @@ def forge_template_handler(root: Path, tracked: frozenset[str] | None = None) ->
 
     def handle(paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None) -> Repair | None:
         path = gap.carrier.partition(":")[0]
-        if path.startswith(".ethos/"):
+        if path.startswith(f"{paradigm.binding.root}/"):
             return None
         if gap.repair.startswith("remove "):
             return (None, "") if text is not None and _marked(text) else None

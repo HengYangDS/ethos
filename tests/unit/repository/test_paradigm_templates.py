@@ -234,12 +234,52 @@ def test_a_marked_default_with_a_byte_order_mark_converges_after_repair(
 
 def test_a_marker_of_another_version_is_the_repositorys_own(tmp_path: Path) -> None:
     """Only the current marker marks a default; another version's marker is the repository's own."""
-    path = PATHS["github"]["bug"]
     files = _shipped()
-    files[path] = files[path].replace(MARKDOWN_MARKER, "<!-- ethos:template default v2 -->", 1)
+    for path, marker, other in (
+        (PATHS["github"]["bug"], YAML_MARKER, "# ethos:template default v2"),
+        (PATHS["gitlab"]["bug"], MARKDOWN_MARKER, "<!-- ethos:template default v2 -->"),
+    ):
+        files[path] = files[path].replace(marker, other, 1)
+        assert files[path].startswith(other + "\n")
     assert _gaps(tmp_path, files) == []
     plan, _planned = _plan(tmp_path, files)
     assert plan.edits == ()
+
+
+def test_an_untracked_marked_default_with_choice_none_is_removed(tmp_path: Path) -> None:
+    """A marked default on disk but untracked is reported and removed when its kind is none."""
+    path = PATHS["github"]["feature"]
+    files = _shipped()
+    files.pop(path)
+    files[".ethos/templates.toml"] = '[templates]\nfeature = "none"\n'
+    _root(tmp_path)
+    report = paradigm_report(
+        tmp_path,
+        {**CONFORMING, _BINDING: _RELEASE, **files, path: _shipped()[path]},
+        untracked=(path,),
+    )
+    gaps = [ParadigmGap(**gap) for gap in report["gaps"] if gap["obligation"] == "forge-templates"]
+    assert {gap.carrier for gap in gaps} == {PATHS["github"]["feature"], PATHS["gitlab"]["feature"]}
+    assert all(gap.repair.endswith("it is a marked default and feature is none") for gap in gaps)
+    plan = paradigm_repair_plan(tmp_path, gaps, tracked=frozenset(files))
+    assert {edit.path: edit.after for edit in plan.edits} == {gap.carrier: None for gap in gaps}
+
+
+def test_a_non_utf8_templates_binding_is_a_gap(tmp_path: Path) -> None:
+    """A tracked templates.toml that is not UTF-8 text is reported, not read as empty."""
+    binding = ".ethos/templates.toml"
+    files = _shipped()
+    files[binding] = ""
+    _root(tmp_path)
+    (tmp_path / binding).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / binding).write_bytes(b"\xff\xfe not utf-8")
+    report = paradigm_report(
+        tmp_path, {**CONFORMING, _BINDING: _RELEASE, **files}, missing=(binding,)
+    )
+    gaps = [ParadigmGap(**gap) for gap in report["gaps"] if gap["obligation"] == "forge-templates"]
+    assert [(gap.carrier, gap.repair) for gap in gaps] == [
+        (binding, f"make {binding} a UTF-8 text file, or remove it")
+    ]
 
 
 def test_an_untracked_unmarked_file_is_the_repositorys_own(tmp_path: Path) -> None:

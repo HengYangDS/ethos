@@ -349,7 +349,7 @@ def test_a_carrier_that_needs_judgment_stays_report_only(
 ) -> None:
     """A carrier the plan cannot rewrite without guessing keeps its gap and canonical repair."""
     plan, _ = repair_plan(tmp_path, {path: text})
-    assert {e.path for e in plan.edits} == (_GITLAB_DEFAULTS if path == _R else set())
+    assert sorted(e.path for e in plan.edits) == sorted(_GITLAB_DEFAULTS if path == _R else ())
     assert all(e.before is None for e in plan.edits)
     assert [getattr(gap, field) for gap in plan.report_only] == [expected]
 

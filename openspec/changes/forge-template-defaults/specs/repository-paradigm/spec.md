@@ -38,8 +38,8 @@ SHALL NOT track it.
 
 ETHOS SHALL ship one default template set: GitHub `.github/PULL_REQUEST_TEMPLATE.md`,
 `.github/ISSUE_TEMPLATE/bug_report.yml`, `feature_request.yml`, `task.yml`, `config.yml`;
-GitLab `.gitlab/merge_request_templates/Default.md`, `.gitlab/issue_templates/Bug.md`,
-`Feature.md`, `Task.md`. A repository SHALL receive the files of each forge its publication
+GitLab `.gitlab/merge_request_templates/default.md`, `.gitlab/issue_templates/bug.md`,
+`feature.md`, `task.md`. A repository SHALL receive the files of each forge its publication
 peers name, carrying the default set's provenance marker. Default issue forms SHALL declare
 no labels. The obligation SHALL be reporting.
 
@@ -71,7 +71,7 @@ no labels. The obligation SHALL be reporting.
 An issue kind SHALL have one source, its GitHub issue form, and its GitLab Markdown template
 SHALL be its mirror: the same field headings in the same order, each field's hint as an HTML
 comment, and a required checkbox as a checklist item. The pull request and merge request
-templates SHALL be one Markdown text on both forges. GitLab SHALL have no issue `Default.md`.
+templates SHALL be one Markdown text on both forges. GitLab SHALL have no issue `default.md`.
 The GitHub chooser SHALL disable blank issues and link security reporting and discussions.
 
 #### Scenario: A default issue kind mirrors its form on GitLab

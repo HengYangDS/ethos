@@ -48,10 +48,10 @@ PATHS: dict[str, dict[str, str]] = {
         "task": ".github/ISSUE_TEMPLATE/task.yml",
     },
     "gitlab": {
-        "change": ".gitlab/merge_request_templates/Default.md",
-        "bug": ".gitlab/issue_templates/Bug.md",
-        "feature": ".gitlab/issue_templates/Feature.md",
-        "task": ".gitlab/issue_templates/Task.md",
+        "change": ".gitlab/merge_request_templates/default.md",
+        "bug": ".gitlab/issue_templates/bug.md",
+        "feature": ".gitlab/issue_templates/feature.md",
+        "task": ".gitlab/issue_templates/task.md",
     },
 }
 _CHANGE = f"""{MARKDOWN_MARKER}

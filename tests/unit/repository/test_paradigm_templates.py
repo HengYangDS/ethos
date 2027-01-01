@@ -419,7 +419,7 @@ def test_a_github_remote_with_irregular_shape_gives_the_home_page(tmp_path: Path
 
 
 _GITLAB_MIRRORS = {
-    ".gitlab/issue_templates/Bug.md": (
+    ".gitlab/issue_templates/bug.md": (
         "<!-- ethos:template default v1 -->\n"
         "\n"
         "<!-- Do not report security vulnerabilities here; follow SECURITY.md and report "
@@ -453,7 +453,7 @@ _GITLAB_MIRRORS = {
         "\n"
         "- [ ] I searched existing issues\n"
     ),
-    ".gitlab/issue_templates/Feature.md": (
+    ".gitlab/issue_templates/feature.md": (
         "<!-- ethos:template default v1 -->\n"
         "\n"
         "<!-- Describe the problem before the solution. -->\n"
@@ -474,7 +474,7 @@ _GITLAB_MIRRORS = {
         "\n"
         "<!-- A link to any earlier issue or discussion. -->\n"
     ),
-    ".gitlab/issue_templates/Task.md": (
+    ".gitlab/issue_templates/task.md": (
         "<!-- ethos:template default v1 -->\n"
         "\n"
         "<!-- State the goal and how completion is checked. -->\n"
@@ -491,7 +491,7 @@ _GITLAB_MIRRORS = {
         "\n"
         "<!-- Anything else a reader needs. -->\n"
     ),
-    ".gitlab/merge_request_templates/Default.md": (
+    ".gitlab/merge_request_templates/default.md": (
         "<!-- ethos:template default v1 -->\n"
         "## What and why\n"
         "\n"

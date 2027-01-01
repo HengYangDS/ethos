@@ -6,6 +6,8 @@ from typing import cast
 
 from ethos.application.inspection import inspect_repository
 from ethos.domain.status import audit_for_root
+from ethos.repository.paradigm.templates import CHOOSER
+from ethos.repository.paradigm.templates import PATHS
 from ethos.result import EthosResult
 from ethos.result import apply_payload_budget
 from ethos.result import expand_result
@@ -22,6 +24,12 @@ if TYPE_CHECKING:
 
 _REQUIRED = "repository_paradigm_text_normalization:.gitattributes"
 _REPORTED = "repository_paradigm_agents_entry:AGENTS.md"
+_FORGE = "repository_paradigm_forge_templates:"
+_FORGE_GAPS = [
+    *[f"{_FORGE}{path}" for path in PATHS["github"].values()],
+    f"{_FORGE}{CHOOSER}",
+    *[f"{_FORGE}{path}" for path in PATHS["gitlab"].values()],
+]
 
 
 def test_a_required_paradigm_gap_blocks_status(tmp_path: Path) -> None:
@@ -120,7 +128,7 @@ def test_a_reporting_gap_changes_no_status_verdict(tmp_path: Path) -> None:
 
     payload = inspect_repository(repo).to_dict()
     paradigm = payload["data"]["paradigm"]
-    assert paradigm["reported_gaps"] == [_REPORTED]
+    assert paradigm["reported_gaps"] == [_REPORTED, *_FORGE_GAPS]
     assert paradigm["required_gaps"] == []
     assert paradigm["verdict"] == "pass"
     assert payload["required_gaps"] == []

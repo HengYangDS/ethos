@@ -13,7 +13,7 @@ defaults, and a per-repository choice in `.ethos/templates.toml`.
 
 - ETHOS ships one default template set: GitHub `.github/PULL_REQUEST_TEMPLATE.md`,
   `.github/ISSUE_TEMPLATE/{bug_report,feature_request,task}.yml` and `config.yml`; GitLab
-  `.gitlab/merge_request_templates/Default.md` and `.gitlab/issue_templates/{Bug,Feature,Task}.md`.
+  `.gitlab/merge_request_templates/default.md` and `.gitlab/issue_templates/{bug,feature,task}.md`.
 - Each repository receives the files of the forges its publication peers name, each with the
   provenance marker (`<!-- ethos:template default v1 -->` or `# ethos:template default v1`).
 - A missing marked default, a marked default differing from the shipped one, or a marked

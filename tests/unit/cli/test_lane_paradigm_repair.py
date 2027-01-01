@@ -14,6 +14,8 @@ from ethos.adapters.admission.current.authority import observe_current_authority
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.toolchain.mise import MISE_CONFIG
 from ethos.repository.paradigm.openspec import CONFIGURATION
+from ethos.repository.paradigm.templates import CHOOSER
+from ethos.repository.paradigm.templates import PATHS
 from ethos.repository.release.identity import build_identity
 from ethos.repository.release.pin import PIN_KEY
 from ethos.repository.release.pin import bare_entry
@@ -183,7 +185,18 @@ def test_apply_writes_admitted_repairs_and_reports_what_remains(
     )
     calls = _admit(monkeypatch)
     data = _repair(repo, "--apply")
-    assert calls == [[".editorconfig", ".ethos/release.toml", "docs/guide.md"]]
+    assert calls == [
+        sorted(
+            [
+                ".editorconfig",
+                ".ethos/release.toml",
+                "docs/guide.md",
+                *PATHS["github"].values(),
+                CHOOSER,
+                *PATHS["gitlab"].values(),
+            ]
+        )
+    ]
     assert data["state"] == "repaired"
     assert data["applied"] is True
     assert (repo / "docs/guide.md").read_text(encoding="utf-8").startswith("---\n")
@@ -308,9 +321,11 @@ def test_a_retired_forge_repository_goes_without_echoing_its_value(
     assert "-forge_repository = <withheld>" in preview["data"]["edits"][0]["diff"]
     carrier = ".ethos/release.toml:publication.peers.gitlab.forge_repository"
     assert applied["data"]["repaired_gaps"] == [
-        f"repository_paradigm_publication_declaration:{carrier}"
+        f"repository_paradigm_publication_declaration:{carrier}",
+        *(f"repository_paradigm_forge_templates:{path}" for path in PATHS["gitlab"].values()),
     ]
     assert "forge_repository" not in (repo / ".ethos/release.toml").read_text(encoding="utf-8")
+    subprocess.run(["git", "-C", repo.as_posix(), "add", "-A"], check=True)
     again = _repair(repo)
     assert (again["state"], again["edits"]) == ("conforming", [])
 

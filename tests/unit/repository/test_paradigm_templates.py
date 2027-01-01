@@ -18,7 +18,6 @@ from ethos.repository.paradigm.templates import github_form
 from ethos.repository.paradigm.templates import gitlab_mirror
 from ethos.repository.paradigm.templates import shipped_text
 from tests.support.paradigm import CONFORMING
-from tests.support.paradigm import apply_plan
 from tests.support.paradigm import paradigm_report
 from tests.support.paradigm import repair_plan
 
@@ -228,9 +227,20 @@ def test_a_marked_default_with_a_byte_order_mark_converges_after_repair(
     files[path] = "\ufeff" + files[path] + "\nextra\n"
     gaps = _gaps(tmp_path, files)
     assert [gap.carrier for gap in gaps] == [path]
-    plan, planned = _plan(tmp_path, files)
-    assert {edit.path: edit.after for edit in plan.edits} == {path: "\ufeff" + _shipped()[path]}
-    assert apply_plan(tmp_path, plan, planned, "repository_paradigm_forge_templates:") == []
+    plan, _planned = _plan(tmp_path, files)
+    after = {edit.path: edit.after for edit in plan.edits}
+    assert after == {path: "\ufeff" + _shipped()[path]}
+    assert _gaps(tmp_path, {**files, path: after[path]}) == []
+
+
+def test_a_marker_of_another_version_is_still_a_marked_default(tmp_path: Path) -> None:
+    """A marker of another default-set version is a marked default, restored to the shipped one."""
+    path = PATHS["github"]["bug"]
+    files = _shipped()
+    files[path] = files[path].replace(MARKDOWN_MARKER, "<!-- ethos:template default v2 -->", 1)
+    files[path] = "# ethos:template default v2\n" + files[path].split("\n", 1)[1]
+    gaps = _gaps(tmp_path, files)
+    assert [gap.carrier for gap in gaps] == [path]
 
 
 def test_an_untracked_unmarked_file_is_the_repositorys_own(tmp_path: Path) -> None:

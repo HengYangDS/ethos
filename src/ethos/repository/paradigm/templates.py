@@ -8,6 +8,7 @@ a default path without that line is the repository's own. `.ethos/templates.toml
 kind to `default`, `own` or `none`.
 """
 
+import re
 import subprocess
 from typing import TYPE_CHECKING
 from typing import Literal
@@ -37,6 +38,7 @@ CHOICES = ("default", "own", "none")
 MARKER_VERSION = "v1"
 MARKDOWN_MARKER = f"<!-- ethos:template default {MARKER_VERSION} -->"
 YAML_MARKER = f"# ethos:template default {MARKER_VERSION}"
+_MARKER = re.compile(r"^(?:<!-- ethos:template default v\d+ -->|# ethos:template default v\d+)$")
 CHOOSER = ".github/ISSUE_TEMPLATE/config.yml"
 _GITHUB_SCP = "git@" + "github.com:"
 PATHS: dict[str, dict[str, str]] = {
@@ -227,7 +229,7 @@ def chooser_text(github_web: str) -> str:
 
 def _marked(text: str) -> bool:
     first = (without_mark(text) or "").split("\n", 1)[0].rstrip("\r")
-    return first in (MARKDOWN_MARKER, YAML_MARKER)
+    return _MARKER.match(first) is not None
 
 
 def _forge_peers(release: Mapping[str, object]) -> frozenset[str]:
@@ -264,7 +266,7 @@ def _github_web(root: Path, release: Mapping[str, object]) -> str:
             timeout=seconds("git"),
             check=False,
         )
-    except OSError, subprocess.SubprocessError:
+    except OSError, subprocess.SubprocessError, UnicodeError:
         return "https://github.com"
     url = done.stdout.strip() if done.returncode == 0 else ""
     if url.startswith(_GITHUB_SCP):
@@ -319,6 +321,20 @@ def _choices(
     return choices, gaps
 
 
+def _unreadable_repair(path: str, error: OSError | UnicodeError) -> str:
+    """Name the repair for a path that cannot be read as UTF-8 text, by the kind of refusal."""
+    if isinstance(error, UnicodeError):
+        return f"make {path} a UTF-8 text file, or remove it"
+    return f"replace {path} with a regular file"
+
+
+def _shipped_untracked(text: str | None, shipped: str, choice: str) -> bool:
+    """Whether an untracked marked default already holds the shipped text a default expects."""
+    return (
+        choice == "default" and text is not None and _marked(text) and without_mark(text) == shipped
+    )
+
+
 def _file_gaps(
     root: Path,
     path: str,
@@ -330,23 +346,16 @@ def _file_gaps(
 ) -> Iterator[ParadigmGap]:
     try:
         text = carrier_text(root, path)
-    except OSError, UnicodeError:
-        yield ParadigmGap(OBLIGATION, path, f"replace {path} with a regular file")
+    except (OSError, UnicodeError) as error:
+        yield ParadigmGap(OBLIGATION, path, _unreadable_repair(path, error))
         return
-    if path not in tracked and text is not None and not _marked(text):
-        return  # An unmarked file on disk is the repository's own, tracked or not.
+    if text is not None and not _marked(text):
+        return  # The repository's own file: never overwritten, never reported.
     if path not in tracked:
-        if (
-            choice == "default"
-            and text is not None
-            and _marked(text)
-            and without_mark(text) == shipped
-        ):
+        if _shipped_untracked(text, shipped, choice):
             yield ParadigmGap(OBLIGATION, path, f"track {path}; the shipped default is untracked")
             return
         text = None  # An untracked marked file is no tracked template.
-    if text is not None and not _marked(text):
-        return  # The repository's own file: never overwritten, never reported.
     if choice == "own":
         return
     if choice == "none":

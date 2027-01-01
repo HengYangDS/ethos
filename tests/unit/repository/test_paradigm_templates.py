@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 
+from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.templates import CHOOSER
 from ethos.repository.paradigm.templates import ISSUE_KINDS
@@ -12,6 +13,7 @@ from ethos.repository.paradigm.templates import MARKDOWN_MARKER
 from ethos.repository.paradigm.templates import PATHS
 from ethos.repository.paradigm.templates import YAML_MARKER
 from ethos.repository.paradigm.templates import chooser_text
+from ethos.repository.paradigm.templates import forge_template_handler
 from ethos.repository.paradigm.templates import github_form
 from ethos.repository.paradigm.templates import gitlab_mirror
 from ethos.repository.paradigm.templates import shipped_text
@@ -174,7 +176,7 @@ def test_unmarked_file_is_the_repositorys_own(tmp_path: Path) -> None:
 def test_own_kind_is_never_written(tmp_path: Path) -> None:
     """A kind declared own reports no gap and writes no file."""
     files = _shipped()
-    files[".ethos/templates.toml"] = 'bug = "own"\n'
+    files[".ethos/templates.toml"] = '[templates]\nbug = "own"\n'
     path = PATHS["github"]["bug"]
     files.pop(path)
     gaps = _gaps(tmp_path, files)
@@ -184,7 +186,7 @@ def test_own_kind_is_never_written(tmp_path: Path) -> None:
 def test_none_kind_removes_a_marked_default(tmp_path: Path) -> None:
     """A kind declared none reports a gap for a marked default and the repair removes it."""
     files = _shipped()
-    files[".ethos/templates.toml"] = 'feature = "none"\n'
+    files[".ethos/templates.toml"] = '[templates]\nfeature = "none"\n'
     gaps = _gaps(tmp_path, files)
     carriers = {gap.carrier for gap in gaps}
     assert carriers == {PATHS["github"]["feature"], PATHS["gitlab"]["feature"]}
@@ -201,3 +203,53 @@ def test_undeclared_kind_is_default_and_unmarked_file_is_own(tmp_path: Path) -> 
     path = PATHS["gitlab"]["bug"]
     files[path] = "our own bug template\n"
     assert _gaps(tmp_path, files) == []
+
+
+def test_choice_outside_the_templates_table_is_reported(tmp_path: Path) -> None:
+    """A top-level key is not a kind choice: it is reported and the kinds stay default."""
+    files = _shipped()
+    files[".ethos/templates.toml"] = 'bug = "own"\n'
+    path = PATHS["github"]["bug"]
+    files.pop(path)
+    gaps = _gaps(tmp_path, files)
+    assert ".ethos/templates.toml:bug" in {gap.carrier for gap in gaps}
+    assert path in {gap.carrier for gap in gaps}
+
+
+def test_a_marked_default_with_a_byte_order_mark_is_still_marked(tmp_path: Path) -> None:
+    """A byte-order mark does not hide the marker: the altered default is restored."""
+    path = PATHS["github"]["task"]
+    files = _shipped()
+    files[path] = "\ufeff" + files[path] + "\nextra\n"
+    gaps = _gaps(tmp_path, files)
+    assert [gap.carrier for gap in gaps] == [path]
+
+
+def test_an_untracked_file_at_a_default_path_is_not_the_template(tmp_path: Path) -> None:
+    """Only a tracked file is the repository's template; an untracked file is not read as own."""
+    path = PATHS["github"]["feature"]
+    files = _shipped()
+    files.pop(path)
+    _root(tmp_path)
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / path).write_text("untracked, unmarked\n", encoding="utf-8")
+    report = paradigm_report(tmp_path, {**CONFORMING, _BINDING: _RELEASE, **files})
+    gaps = [ParadigmGap(**gap) for gap in report["gaps"] if gap["obligation"] == "forge-templates"]
+    assert [gap.carrier for gap in gaps] == [path]
+
+
+def test_handler_does_not_touch_an_unmarked_file(tmp_path: Path) -> None:
+    """A marked default replaced by an unmarked file is left alone by the repair."""
+    path = PATHS["github"]["feature"]
+    files = _shipped()
+    files[".ethos/templates.toml"] = '[templates]\nfeature = "none"\n'
+    plan, _files = _plan(tmp_path, files)
+    edits = {edit.path: edit for edit in plan.edits}
+    assert edits[path].after is None
+    handler = forge_template_handler(tmp_path)
+    gap = ParadigmGap(
+        "forge-templates", path, f"remove {path}; it is a marked default and feature is none"
+    )
+    paradigm = load_repository_paradigm()
+    assert handler(paradigm, gap, "our own template\n") is None
+    assert handler(paradigm, gap, files[path]) == (None, "")

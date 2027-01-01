@@ -21,6 +21,7 @@ from ethos.repository.paradigm.gap import Repair
 from ethos.repository.paradigm.gap import carrier_text
 from ethos.repository.paradigm.gap import toml_document
 from ethos.repository.paradigm.gap import tracked_text
+from ethos.repository.paradigm.gap import without_mark
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
@@ -224,7 +225,7 @@ def chooser_text(github_web: str) -> str:
 
 
 def _marked(text: str) -> bool:
-    first = text.split("\n", 1)[0].rstrip("\r")
+    first = (without_mark(text) or "").split("\n", 1)[0].rstrip("\r")
     return first in (MARKDOWN_MARKER, YAML_MARKER)
 
 
@@ -275,8 +276,24 @@ def _choices(
     if declared is None:
         return {}, [ParadigmGap(OBLIGATION, binding, f"make {binding} valid TOML")]
     choices: dict[str, str] = {}
-    gaps: list[ParadigmGap] = []
-    for key, value in declared.items():
+    gaps: list[ParadigmGap] = [
+        ParadigmGap(
+            OBLIGATION,
+            f"{binding}:{key}",
+            f"remove {key}; declare the template kinds under [templates]",
+        )
+        for key in declared
+        if key != "templates"
+    ]
+    table = declared.get("templates")
+    if table is None:
+        return choices, gaps
+    if not isinstance(table, dict):
+        gaps.append(
+            ParadigmGap(OBLIGATION, f"{binding}:templates", "declare [templates] as a table")
+        )
+        return choices, gaps
+    for key, value in table.items():
         if key not in KINDS:
             gaps.append(
                 ParadigmGap(
@@ -299,13 +316,21 @@ def _choices(
 
 
 def _file_gaps(
-    root: Path, path: str, shipped: str, choice: str, kind: str | None
+    root: Path,
+    path: str,
+    shipped: str,
+    choice: str,
+    kind: str | None,
+    *,
+    tracked: frozenset[str],
 ) -> Iterator[ParadigmGap]:
     try:
         text = carrier_text(root, path)
     except OSError:
         yield ParadigmGap(OBLIGATION, path, f"replace {path} with a regular file")
         return
+    if path not in tracked:
+        text = None  # Only a tracked file is the repository's template.
     if text is not None and not _marked(text):
         return  # The repository's own file: never overwritten, never reported.
     if choice == "own":
@@ -342,9 +367,13 @@ def template_gaps(
             continue
         for kind, path in PATHS[forge].items():
             shipped = shipped_text(forge, kind)
-            yield from _file_gaps(root, path, shipped, choices.get(kind, "default"), kind)
+            yield from _file_gaps(
+                root, path, shipped, choices.get(kind, "default"), kind, tracked=tracked
+            )
         if forge == "github":
-            yield from _file_gaps(root, CHOOSER, chooser_text(web), "default", None)
+            yield from _file_gaps(
+                root, CHOOSER, chooser_text(web), "default", None, tracked=tracked
+            )
 
 
 def shipped_text(forge: str, kind: str) -> str:
@@ -375,8 +404,10 @@ def forge_template_handler(root: Path) -> Handler:
         if path.startswith(".ethos/"):
             return None
         if gap.repair.startswith("remove "):
-            return (None, "") if text is not None else None
-        if text is not None and not gap.repair.startswith(("restore ", "write ")):
+            return (None, "") if text is not None and _marked(text) else None
+        if not gap.repair.startswith(("restore ", "write ")):
+            return None
+        if text is not None and not _marked(text):
             return None
         release = _release_mapping(paradigm, root)
         shipped = shipped_for_path(root, path, release)

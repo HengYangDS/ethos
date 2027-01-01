@@ -119,21 +119,22 @@ template path without the marker SHALL be the repository's own: ETHOS SHALL NOT 
 
 ### Requirement: A repository declares a template choice in `.ethos/templates.toml`
 
-`.ethos/templates.toml` SHALL map a template kind to `default`, `own` or `none`; an
-undeclared kind SHALL be `default`. `default` expects the shipped default with its marker.
-`own` leaves the file to the repository, written by nobody else. `none` writes no file and
-removes a marked default. An unmarked file at a default path SHALL be read as `own`.
+`.ethos/templates.toml` SHALL declare a `[templates]` table mapping a template kind to
+`default`, `own` or `none`; an undeclared kind SHALL be `default`. `default` expects the
+shipped default with its marker. `own` leaves the file to the repository, written by nobody
+else. `none` writes no file and removes a marked default. An unmarked file at a default path
+SHALL be read as `own`.
 
 #### Scenario: A kind declared own is never written
 
-- **WHEN** `.ethos/templates.toml` declares `bug = "own"` and the repository holds its own
-  bug template
+- **WHEN** `.ethos/templates.toml` declares `bug = "own"` under `[templates]` and the
+  repository holds its own bug template
 - **THEN** the paradigm reports no gap for the kind and writes no file.
 
 #### Scenario: A kind declared none removes the marked default
 
-- **WHEN** `.ethos/templates.toml` declares `feature = "none"` and a marked default exists at
-  the path
+- **WHEN** `.ethos/templates.toml` declares `feature = "none"` under `[templates]` and a
+  marked default exists at the path
 - **THEN** the paradigm reports the gap and the repair removes that file.
 
 #### Scenario: An undeclared kind is default

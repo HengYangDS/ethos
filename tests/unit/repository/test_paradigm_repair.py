@@ -9,6 +9,7 @@ from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.repair import set_toml_value
+from ethos.repository.paradigm.templates import PATHS
 from ethos.repository.release.changelog import new_changelog
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import apply_plan
@@ -340,13 +341,17 @@ _JUDGMENT = {
 }
 
 
+# A readable release binding names the gitlab peer, so the templates obligation plans its defaults.
+_PLANNED_EDITS = {"peer-block": frozenset(PATHS["gitlab"].values())}
+
+
 @pytest.mark.parametrize(("path", "text", "field", "expected"), _JUDGMENT.values(), ids=_JUDGMENT)
 def test_a_carrier_that_needs_judgment_stays_report_only(
-    tmp_path: Path, path: str, text: str, field: str, expected: str
+    request: pytest.FixtureRequest, tmp_path: Path, path: str, text: str, field: str, expected: str
 ) -> None:
     """A carrier the plan cannot rewrite without guessing keeps its gap and canonical repair."""
     plan, _ = repair_plan(tmp_path, {path: text})
-    assert [edit for edit in plan.edits if edit.path == path] == []
+    assert {edit.path for edit in plan.edits} == _PLANNED_EDITS.get(request.node.callspec.id, set())
     assert [getattr(gap, field) for gap in plan.report_only] == [expected]
 
 

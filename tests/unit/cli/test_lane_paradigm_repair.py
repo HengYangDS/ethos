@@ -325,9 +325,11 @@ def test_a_retired_forge_repository_goes_without_echoing_its_value(
         *(f"repository_paradigm_forge_templates:{path}" for path in PATHS["gitlab"].values()),
     ]
     assert "forge_repository" not in (repo / ".ethos/release.toml").read_text(encoding="utf-8")
-    subprocess.run(["git", "-C", repo.as_posix(), "add", "-A"], check=True)
     again = _repair(repo)
-    assert (again["state"], again["edits"]) == ("conforming", [])
+    assert (again["state"], again["edits"]) == ("report_only", [])
+    assert sorted(gap["carrier"] for gap in again["report_only"]) == sorted(
+        PATHS["gitlab"].values()
+    )
 
 
 def _upgrade(

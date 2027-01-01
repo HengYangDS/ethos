@@ -182,7 +182,7 @@ def test_a_retained_platform_is_never_also_a_leaving_one() -> None:
         StepRetention.model_validate(declared | {"leaving_platforms": ["linux"]})
 
 
-@pytest.mark.parametrize("role", ["profile", "release", "rules", "workspace"])
+@pytest.mark.parametrize("role", ["profile", "release", "rules", "templates", "workspace"])
 def test_every_binding_carrier_is_built_from_the_declaration(role: BindingRole) -> None:
     """One accessor joins the binding root and a role's file, as the paradigm declares them."""
     assert binding_path(role) == f".ethos/{role}.toml"

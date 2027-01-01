@@ -232,14 +232,14 @@ def test_a_marked_default_with_a_byte_order_mark_converges_after_repair(
     assert _gaps(tmp_path, {**files, path: after[path]}) == []
 
 
-def test_a_marker_of_another_version_is_still_a_marked_default(tmp_path: Path) -> None:
-    """A marker of another default-set version is a marked default, restored to the shipped one."""
+def test_a_marker_of_another_version_is_the_repositorys_own(tmp_path: Path) -> None:
+    """Only the current marker marks a default; another version's marker is the repository's own."""
     path = PATHS["github"]["bug"]
     files = _shipped()
     files[path] = files[path].replace(MARKDOWN_MARKER, "<!-- ethos:template default v2 -->", 1)
-    files[path] = "# ethos:template default v2\n" + files[path].split("\n", 1)[1]
-    gaps = _gaps(tmp_path, files)
-    assert [gap.carrier for gap in gaps] == [path]
+    assert _gaps(tmp_path, files) == []
+    plan, _planned = _plan(tmp_path, files)
+    assert plan.edits == ()
 
 
 def test_an_untracked_unmarked_file_is_the_repositorys_own(tmp_path: Path) -> None:
@@ -353,5 +353,43 @@ def test_a_peer_block_release_binding_still_plans_the_gitlab_defaults(tmp_path: 
     assert {edit.path: edit.after for edit in plan.edits} == {
         path: shipped_text("gitlab", kind) for kind, path in PATHS["gitlab"].items()
     }
+    bug = next(edit.after for edit in plan.edits if edit.path == PATHS["gitlab"]["bug"])
+    assert bug == _BUG_MIRROR
     assert all(edit.before is None for edit in plan.edits)
     assert any(gap.carrier.startswith(".ethos/release.toml") for gap in plan.report_only)
+
+
+_BUG_MIRROR = (
+    "<!-- ethos:template default v1 -->\n"
+    "\n"
+    "<!-- Do not report security vulnerabilities here; follow SECURITY.md and report "
+    "privately. Search existing issues before opening a new one. -->\n"
+    "\n"
+    "## What happened\n"
+    "\n"
+    "<!-- Describe the problem in one or two sentences. -->\n"
+    "\n"
+    "## Steps to reproduce\n"
+    "\n"
+    "<!-- The smallest sequence that shows the problem. -->\n"
+    "\n"
+    "## Expected\n"
+    "\n"
+    "<!-- What you expected to happen. -->\n"
+    "\n"
+    "## Actual / logs\n"
+    "\n"
+    "<!-- What happened instead; paste error output or logs. -->\n"
+    "\n"
+    "## Version\n"
+    "\n"
+    "<!-- The release or commit you ran. -->\n"
+    "\n"
+    "## Environment\n"
+    "\n"
+    "<!-- Operating system, runtime and any relevant tool versions. -->\n"
+    "\n"
+    "## Checklist\n"
+    "\n"
+    "- [ ] I searched existing issues\n"
+)

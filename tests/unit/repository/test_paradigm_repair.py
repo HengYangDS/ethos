@@ -10,7 +10,6 @@ from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.repair import set_toml_value
 from ethos.repository.paradigm.templates import PATHS
-from ethos.repository.paradigm.templates import shipped_text
 from ethos.repository.release.changelog import new_changelog
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import apply_plan
@@ -325,7 +324,7 @@ _UNREADABLE_PEER = (
 _LEGACY_ROLE_FIELD = f"{_WORKSPACE}:branch_roles.accepted_branch"
 _LEGACY_ROLE = '[branch_roles]\naccepted_branch = "accepted/x"\n'
 _R = ".ethos/release.toml"
-_GITLAB_DEFAULTS = {at: shipped_text("gitlab", kind) for kind, at in PATHS["gitlab"].items()}
+_GITLAB_DEFAULTS = set(PATHS["gitlab"].values())
 _JUDGMENT = {
     # A multi-line value would break the document.
     "multi-line-setting": (_PRETTIER, _MULTI_LINE_WIDTH, "carrier", f"{_PRETTIER}:printWidth"),
@@ -350,7 +349,8 @@ def test_a_carrier_that_needs_judgment_stays_report_only(
 ) -> None:
     """A carrier the plan cannot rewrite without guessing keeps its gap and canonical repair."""
     plan, _ = repair_plan(tmp_path, {path: text})
-    assert {e.path: e.after for e in plan.edits} == (_GITLAB_DEFAULTS if path == _R else {})
+    assert {e.path for e in plan.edits} == (_GITLAB_DEFAULTS if path == _R else set())
+    assert all(e.before is None for e in plan.edits)
     assert [getattr(gap, field) for gap in plan.report_only] == [expected]
 
 

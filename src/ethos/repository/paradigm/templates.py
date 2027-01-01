@@ -8,7 +8,6 @@ a default path without that line is the repository's own. `.ethos/templates.toml
 kind to `default`, `own` or `none`.
 """
 
-import re
 import subprocess
 from typing import TYPE_CHECKING
 from typing import Literal
@@ -38,7 +37,6 @@ CHOICES = ("default", "own", "none")
 MARKER_VERSION = "v1"
 MARKDOWN_MARKER = f"<!-- ethos:template default {MARKER_VERSION} -->"
 YAML_MARKER = f"# ethos:template default {MARKER_VERSION}"
-_MARKER = re.compile(r"^(?:<!-- ethos:template default v\d+ -->|# ethos:template default v\d+)$")
 CHOOSER = ".github/ISSUE_TEMPLATE/config.yml"
 _GITHUB_SCP = "git@" + "github.com:"
 PATHS: dict[str, dict[str, str]] = {
@@ -229,7 +227,7 @@ def chooser_text(github_web: str) -> str:
 
 def _marked(text: str) -> bool:
     first = (without_mark(text) or "").split("\n", 1)[0].rstrip("\r")
-    return _MARKER.match(first) is not None
+    return first in (MARKDOWN_MARKER, YAML_MARKER)
 
 
 def _forge_peers(release: Mapping[str, object]) -> frozenset[str]:
@@ -258,9 +256,11 @@ def _github_web(root: Path, release: Mapping[str, object]) -> str:
         ),
         "",
     )
+    if not remote:
+        return "https://github.com"
     try:
         done = subprocess.run(
-            ["git", "-C", str(root), "remote", "get-url", remote],
+            ["git", "-C", str(root), "remote", "get-url", "--", remote],
             capture_output=True,
             text=True,
             timeout=seconds("git"),

@@ -388,7 +388,9 @@ def test_greenfield_refuses_a_composition_with_a_paradigm_gap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A foundation that fails its own paradigm is refused before any target exists."""
-    monkeypatch.setattr(conformance, "paradigm_repair_plan", lambda _root, gaps: _no_repair(gaps))
+    monkeypatch.setattr(
+        conformance, "paradigm_repair_plan", lambda _root, gaps, **_: _no_repair(gaps)
+    )
     target = tmp_path / "new-project"
 
     result = adopt_repository(target, **starter_request(purpose=_PURPOSE))

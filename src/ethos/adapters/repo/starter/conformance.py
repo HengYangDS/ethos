@@ -55,14 +55,13 @@ def write_paradigm_carriers(candidate: Path) -> None:
     toolchain = next(tool.carrier for tool in load_repository_paradigm().tool if tool.id == "mise")
     _write(candidate, "CONTRIBUTING.md", _CONTRIBUTING)
     _write(candidate, toolchain, _TOOLCHAIN)
-    report = repository_paradigm_report(
-        candidate, tracked_paths=_files(candidate), line_endings=None
-    )
+    tracked = _files(candidate)
+    report = repository_paradigm_report(candidate, tracked_paths=tracked, line_endings=None)
     gaps = [
         ParadigmGap(str(gap.get("obligation")), str(gap.get("carrier")), str(gap.get("repair")))
         for gap in map(string_mapping, object_sequence(report["gaps"]))
     ]
-    for edit in paradigm_repair_plan(candidate, gaps, tracked=frozenset(_files(candidate))).edits:
+    for edit in paradigm_repair_plan(candidate, gaps, tracked=frozenset(tracked)).edits:
         if edit.after is None:
             (candidate / edit.path).unlink()
         else:

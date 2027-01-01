@@ -336,6 +336,14 @@ def _file_gaps(
     if path not in tracked and text is not None and not _marked(text):
         return  # An unmarked file on disk is the repository's own, tracked or not.
     if path not in tracked:
+        if (
+            choice == "default"
+            and text is not None
+            and _marked(text)
+            and without_mark(text) == shipped
+        ):
+            yield ParadigmGap(OBLIGATION, path, f"track {path}; the shipped default is untracked")
+            return
         text = None  # An untracked marked file is no tracked template.
     if text is not None and not _marked(text):
         return  # The repository's own file: never overwritten, never reported.

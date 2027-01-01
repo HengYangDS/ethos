@@ -182,6 +182,8 @@ def test_own_kind_is_never_written(tmp_path: Path) -> None:
     files.pop(path)
     gaps = _gaps(tmp_path, files)
     assert all(gap.carrier != path for gap in gaps)
+    plan, _files = _plan(tmp_path, files)
+    assert path not in {edit.path for edit in plan.edits}
 
 
 def test_none_kind_removes_a_marked_default(tmp_path: Path) -> None:
@@ -244,6 +246,27 @@ def test_an_untracked_unmarked_file_is_the_repositorys_own(tmp_path: Path) -> No
     )
     gaps = [gap for gap in report["gaps"] if gap["obligation"] == "forge-templates"]
     assert gaps == []
+
+
+def test_an_untracked_marked_default_equal_to_the_shipped_text_asks_to_track(
+    tmp_path: Path,
+) -> None:
+    """A shipped default on disk but untracked is a report-only gap naming the track step."""
+    path = PATHS["github"]["feature"]
+    files = _shipped()
+    files.pop(path)
+    _root(tmp_path)
+    report = paradigm_report(
+        tmp_path,
+        {**CONFORMING, _BINDING: _RELEASE, **files, path: _shipped()[path]},
+        untracked=(path,),
+    )
+    gaps = [ParadigmGap(**gap) for gap in report["gaps"] if gap["obligation"] == "forge-templates"]
+    assert [(gap.carrier, gap.repair) for gap in gaps] == [
+        (path, f"track {path}; the shipped default is untracked")
+    ]
+    plan, _files = _plan(tmp_path, {**files, path: _shipped()[path]})
+    assert plan.edits == ()
 
 
 def test_a_non_utf8_file_at_a_default_path_is_a_gap(tmp_path: Path) -> None:

@@ -9,6 +9,8 @@ from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.repair import set_toml_value
+from ethos.repository.paradigm.templates import PATHS
+from ethos.repository.paradigm.templates import shipped_text
 from ethos.repository.release.changelog import new_changelog
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import apply_plan
@@ -322,6 +324,8 @@ _UNREADABLE_PEER = (
 )
 _LEGACY_ROLE_FIELD = f"{_WORKSPACE}:branch_roles.accepted_branch"
 _LEGACY_ROLE = '[branch_roles]\naccepted_branch = "accepted/x"\n'
+_R = ".ethos/release.toml"
+_GITLAB_DEFAULTS = {at: shipped_text("gitlab", kind) for kind, at in PATHS["gitlab"].items()}
 _JUDGMENT = {
     # A multi-line value would break the document.
     "multi-line-setting": (_PRETTIER, _MULTI_LINE_WIDTH, "carrier", f"{_PRETTIER}:printWidth"),
@@ -329,6 +333,8 @@ _JUDGMENT = {
     "front-matter-absent": (_GUIDE, "# Guide\n", "obligation", "front-matter"),
     "front-matter-open": (_GUIDE, _OPEN_FRONT_MATTER, "obligation", "front-matter"),
     "front-matter-unwrapped": (_GUIDE, _UNWRAPPED_FRONT_MATTER, "obligation", "front-matter"),
+    # A block whose lines start like a table cannot be edited without guessing its end.
+    "peer-block": (_R, _UNREADABLE_PEER, "obligation", "peer-remote"),
     # A legacy name is still the ref closeout renames.
     "legacy-role-name": (_WORKSPACE, _LEGACY_ROLE, "carrier", _LEGACY_ROLE_FIELD),
     # A grammar of the repository's own needs judgment.
@@ -344,7 +350,7 @@ def test_a_carrier_that_needs_judgment_stays_report_only(
 ) -> None:
     """A carrier the plan cannot rewrite without guessing keeps its gap and canonical repair."""
     plan, _ = repair_plan(tmp_path, {path: text})
-    assert plan.edits == ()
+    assert {e.path: e.after for e in plan.edits} == (_GITLAB_DEFAULTS if path == _R else {})
     assert [getattr(gap, field) for gap in plan.report_only] == [expected]
 
 

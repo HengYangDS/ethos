@@ -12,6 +12,7 @@ import subprocess
 from typing import TYPE_CHECKING
 from typing import Literal
 from typing import NamedTuple
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -271,8 +272,19 @@ def _github_web(root: Path, release: Mapping[str, object]) -> str:
     url = done.stdout.strip() if done.returncode == 0 else ""
     if url.startswith(_GITHUB_SCP):
         url = "https://github.com/" + url.split(":", 1)[-1]
-    if url.startswith("https://github.com/"):
-        return url.removesuffix(".git").rstrip("/")
+    return _github_repo_url(url)
+
+
+def _github_repo_url(url: str) -> str:
+    """Return the repository URL of a clean github.com https URL, else the home page."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "https://github.com"
+    segments = [part for part in parts.path.split("/") if part]
+    clean = parts.scheme == "https" and parts.netloc == "github.com"
+    if clean and not parts.query and not parts.fragment and len(segments) == 2:
+        return f"https://github.com/{segments[0]}/{segments[1].removesuffix('.git')}"
     return "https://github.com"
 
 

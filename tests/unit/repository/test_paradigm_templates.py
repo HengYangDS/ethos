@@ -350,46 +350,131 @@ def test_a_peer_block_release_binding_still_plans_the_gitlab_defaults(tmp_path: 
         files.pop(path)
     files[_BINDING] = _UNREADABLE_PEER
     plan, _files = _plan(tmp_path, files)
-    assert {edit.path: edit.after for edit in plan.edits} == {
-        path: shipped_text("gitlab", kind) for kind, path in PATHS["gitlab"].items()
-    }
-    bug = next(edit.after for edit in plan.edits if edit.path == PATHS["gitlab"]["bug"])
-    assert bug == _BUG_MIRROR
+    assert {edit.path: edit.after for edit in plan.edits} == _GITLAB_MIRRORS
     assert all(edit.before is None for edit in plan.edits)
     assert any(gap.carrier.startswith(".ethos/release.toml") for gap in plan.report_only)
 
 
-_BUG_MIRROR = (
-    "<!-- ethos:template default v1 -->\n"
-    "\n"
-    "<!-- Do not report security vulnerabilities here; follow SECURITY.md and report "
-    "privately. Search existing issues before opening a new one. -->\n"
-    "\n"
-    "## What happened\n"
-    "\n"
-    "<!-- Describe the problem in one or two sentences. -->\n"
-    "\n"
-    "## Steps to reproduce\n"
-    "\n"
-    "<!-- The smallest sequence that shows the problem. -->\n"
-    "\n"
-    "## Expected\n"
-    "\n"
-    "<!-- What you expected to happen. -->\n"
-    "\n"
-    "## Actual / logs\n"
-    "\n"
-    "<!-- What happened instead; paste error output or logs. -->\n"
-    "\n"
-    "## Version\n"
-    "\n"
-    "<!-- The release or commit you ran. -->\n"
-    "\n"
-    "## Environment\n"
-    "\n"
-    "<!-- Operating system, runtime and any relevant tool versions. -->\n"
-    "\n"
-    "## Checklist\n"
-    "\n"
-    "- [ ] I searched existing issues\n"
-)
+def test_a_github_remote_with_irregular_shape_gives_the_home_page(tmp_path: Path) -> None:
+    """A github remote with a query, fragment, user or extra path is the home page."""
+    for remote in (
+        "https://github.com/org/repo?x=1",
+        "https://github.com/org/repo#top",
+        "https://u@github.com/org/repo",
+        "https://github.com/org/repo/tree",
+    ):
+        files = _shipped()
+        files.pop(CHOOSER)
+        _root(tmp_path)
+        git(tmp_path, "remote", "set-url", "github", remote)
+        plan, _files = _plan(tmp_path, files)
+        assert {edit.path: edit.after for edit in plan.edits} == {
+            CHOOSER: chooser_text("https://github.com")
+        }
+    git(tmp_path, "remote", "set-url", "github", "https://github.com/org/repo.git/")
+    plan, _files = _plan(tmp_path, files)
+    assert {edit.path: edit.after for edit in plan.edits} == {
+        CHOOSER: chooser_text("https://github.com/org/repo")
+    }
+
+
+_GITLAB_MIRRORS = {
+    ".gitlab/issue_templates/Bug.md": (
+        "<!-- ethos:template default v1 -->\n"
+        "\n"
+        "<!-- Do not report security vulnerabilities here; follow SECURITY.md and report "
+        "privately. Search existing issues before opening a new one. -->\n"
+        "\n"
+        "## What happened\n"
+        "\n"
+        "<!-- Describe the problem in one or two sentences. -->\n"
+        "\n"
+        "## Steps to reproduce\n"
+        "\n"
+        "<!-- The smallest sequence that shows the problem. -->\n"
+        "\n"
+        "## Expected\n"
+        "\n"
+        "<!-- What you expected to happen. -->\n"
+        "\n"
+        "## Actual / logs\n"
+        "\n"
+        "<!-- What happened instead; paste error output or logs. -->\n"
+        "\n"
+        "## Version\n"
+        "\n"
+        "<!-- The release or commit you ran. -->\n"
+        "\n"
+        "## Environment\n"
+        "\n"
+        "<!-- Operating system, runtime and any relevant tool versions. -->\n"
+        "\n"
+        "## Checklist\n"
+        "\n"
+        "- [ ] I searched existing issues\n"
+    ),
+    ".gitlab/issue_templates/Feature.md": (
+        "<!-- ethos:template default v1 -->\n"
+        "\n"
+        "<!-- Describe the problem before the solution. -->\n"
+        "\n"
+        "## Problem / use case\n"
+        "\n"
+        "<!-- What you are trying to do and why the current behavior falls short. -->\n"
+        "\n"
+        "## Proposed solution\n"
+        "\n"
+        "<!-- What you would like to happen. -->\n"
+        "\n"
+        "## Alternatives considered\n"
+        "\n"
+        "<!-- Other ways you considered or tried. -->\n"
+        "\n"
+        "## Prior discussion link\n"
+        "\n"
+        "<!-- A link to any earlier issue or discussion. -->\n"
+    ),
+    ".gitlab/issue_templates/Task.md": (
+        "<!-- ethos:template default v1 -->\n"
+        "\n"
+        "<!-- State the goal and how completion is checked. -->\n"
+        "\n"
+        "## Goal\n"
+        "\n"
+        "<!-- What should be true when this task is done. -->\n"
+        "\n"
+        "## Scope / acceptance\n"
+        "\n"
+        "<!-- What is in scope, and how completion is checked. -->\n"
+        "\n"
+        "## Notes\n"
+        "\n"
+        "<!-- Anything else a reader needs. -->\n"
+    ),
+    ".gitlab/merge_request_templates/Default.md": (
+        "<!-- ethos:template default v1 -->\n"
+        "## What and why\n"
+        "\n"
+        "<!-- What changes, and the problem it solves. -->\n"
+        "\n"
+        "## Related issue\n"
+        "\n"
+        'Closes #<!-- issue number, or "N/A" -->\n'
+        "\n"
+        "## How was this tested\n"
+        "\n"
+        '<!-- Commands run and their result; "not run" is fine if explained. -->\n'
+        "\n"
+        "## Breaking change / user-facing note\n"
+        "\n"
+        '<!-- "None", or what breaks and what users must do. -->\n'
+        "\n"
+        "## AI disclosure\n"
+        "\n"
+        "<!-- Did you use an AI tool for code or description? Say which and for what.\n"
+        "     The author remains responsible for all changes. -->\n"
+        "\n"
+        "- [ ] Tests added or updated (or not applicable)\n"
+        "- [ ] Docs updated (or not applicable)\n"
+    ),
+}

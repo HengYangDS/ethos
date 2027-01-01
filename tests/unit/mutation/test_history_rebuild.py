@@ -33,6 +33,7 @@ from tests.support.rebuild import digest
 from tests.support.rebuild import land_record
 from tests.support.rebuild import peer_history
 from tests.support.rebuild import record
+from tests.support.rebuild import twin_commit
 from tests.support.runtime_scenarios import install_fixture_hook_runtime
 from tests.support.signature import resign
 
@@ -52,11 +53,16 @@ def _declared(repo: Path, ref: str, disposition: str) -> str:
 
 
 def _ready(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, twice: tuple[str, ...] = ()
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    twice: tuple[str, ...] = (),
+    twin: bool = False,
 ) -> tuple[Path, str, Path]:
     """A repository whose record rebuilds dev and main, re-creates one tag and retires a branch.
 
     With `twice`, one file that holds a decimal ID has the first name on the branch, then on dev.
+    With `twin`, an unsigned copy of dev's tip lives on a declared branch `twin`.
     """
     repo, base = peer_history(tmp_path, bare=True)
     git(repo, "tag", "-s", "v1", "-m", "release one", base)
@@ -74,6 +80,9 @@ def _ready(
     refs = MAIN + _declared(repo, "refs/tags/v1", "retag")
     refs += _declared(repo, "refs/heads/old-line", "retire")
     refs += _declared(repo, "refs/heads/proposal/kept", "keep")
+    if twin:
+        git(repo, "branch", "twin", twin_commit(repo, monkeypatch))
+        refs += _declared(repo, "refs/heads/twin", "rebuild")
     peers = '{ gitlab = "old", github = "absent" }'
     old = land_record(repo, record(base, base=f'"{start}"', refs=refs, dev=peers))
     git(repo, "branch", "-f", "main", old)
@@ -101,6 +110,36 @@ def _lose(scope: pytest.MonkeyPatch, step: str) -> None:
         raise OSError(message)
 
     scope.setattr(rebuild, step, lost)
+
+
+def test_twins_mapping_to_one_rebuilt_object_are_accepted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two originals whose rebuilt payloads are equal map to one object and stay conserved."""
+    repo, old, backup = _ready(tmp_path, monkeypatch, twin=True)
+    twin, note = git(repo, "rev-parse", "twin"), git(repo, "rev-parse", f"{old}~1")
+
+    ready = readiness.rebuild_readiness(repo, record=RECORD, key=KEY_TEXT)
+    assert ready["merged_twins"] == 1, ready
+
+    report = _apply(repo, old, backup)
+
+    assert (report["verdict"], report["state"]) == ("pass", "rebuilt"), report
+    new, image = git(repo, "rev-parse", "dev"), git(repo, "rev-parse", "twin")
+    assert image == git(repo, "rev-parse", f"{new}~1") != twin
+    _set, members = read_attestation_set(repo)
+    result = next(item for item in members if item.payload.body.get("pairs"))
+    pairs = result.payload.body["pairs"]
+    assert pairs[twin] == pairs[note] == image
+    relation = repaired_object_provenance(repo, old=twin, new=new)
+    assert relation is not None
+    assert relation["old"] == old
+    mapping = relation["mapping"]
+    assert isinstance(mapping, dict)
+    assert (mapping[old], mapping[twin], mapping[note]) == (new, image, image)
+    chosen = completed_signature_repair(repo, new=image)
+    assert chosen is not None
+    assert chosen["old"] == min(note, twin)
 
 
 def test_a_rebuild_moves_every_ref_at_once_and_verifies_after_collection(

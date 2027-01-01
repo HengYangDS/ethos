@@ -23,8 +23,10 @@ from ethos.contracts.outcome import require
 from ethos.repository.paradigm.parameters import seconds
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Iterable
     from collections.abc import Mapping
+    from typing import Literal
 
     from ethos.adapters.repo.commit.rebuild.originals import History
     from ethos.adapters.repo.commit.rebuild.transform import Rewrite
@@ -38,27 +40,83 @@ def write_rewrite(
     root: Path, history: History, rewrite: Rewrite, *, recover: bool = False
 ) -> dict[str, str]:
     """Write every changed object and return its new name by its old one; no ref moves."""
+    signed = signed_payloads(root) if recover else {}
+    memo: dict[bytes, str] = {}
+    writer = _Writer(root)
+    names = _rewritten(
+        root,
+        history,
+        rewrite,
+        writer.add,
+        lambda payload, kind: _signed(root, payload, signed, memo, kind),
+    )
+    writer.flush()
+    return names
+
+
+def _signed(
+    root: Path,
+    payload: bytes,
+    signed: Mapping[bytes, list[str]],
+    memo: dict[bytes, str],
+    kind: Literal["commit", "tag"],
+) -> str:
+    """Sign each payload once in a run, so originals with one payload take one new name."""
+    if payload not in memo:
+        memo[payload] = signed_once(root, payload, signed, kind=kind)
+    return memo[payload]
+
+
+def planned_images(root: Path, history: History, rewrite: Rewrite) -> dict[str, str]:
+    """Return a keyless image of each changed object; originals with the same image are twins.
+
+    A tree is its entries with each rewritten entry's image, a blob its final text, and a commit
+    or tag its unsigned payload with every link replaced by the target's image and every quote by
+    that image's prefix in place of the new ID. The apply signs each payload once, so originals
+    with one image receive one new name.
+    """
+    algorithm = run_git(root, "rev-parse", "--show-object-format").stdout.strip()
+    return _rewritten(
+        root,
+        history,
+        rewrite,
+        lambda kind, data: _oid(algorithm, kind, data),
+        lambda payload, kind: _oid(algorithm, kind, payload),
+    )
+
+
+def _rewritten(
+    root: Path,
+    history: History,
+    rewrite: Rewrite,
+    write: Callable[[str, bytes], str],
+    sign: Callable[[bytes, Literal["commit", "tag"]], str],
+) -> dict[str, str]:
+    """Name every changed object in order; `write` names blobs and trees, `sign` commits, tags."""
     kinds = {oid: _kind(history, oid) for oid in rewrite.order if oid in rewrite.changed}
     raw = _framed(root, kinds)
     sightings = {item.oid: item for item in history.sightings}
-    signed = signed_payloads(root) if recover else {}
-    writer = _Writer(root)
     names: dict[str, str] = {}
     named: dict[str, str] = {}
     for oid, kind in kinds.items():
         if kind == "tree":
-            names[oid] = writer.add(kind, _tree(history.entries[oid], names))
+            names[oid] = write(kind, _tree(history.entries[oid], names))
             continue
         text = rewrite.text(sightings[oid], named)
         data = text.encode("utf-8", "surrogateescape")
         if kind == "blob":
-            names[oid], named[oid] = writer.add(kind, data), text_sha256(text)
+            names[oid], named[oid] = write(kind, data), text_sha256(text)
         else:
             closed = b"" if kind == "commit" or data.endswith(b"\n") else b"\n"
             payload = renamed_header(raw[oid], names) + b"\n\n" + data + closed
-            names[oid] = named[oid] = signed_once(root, payload, signed, kind=kind)
-    writer.flush()
+            names[oid] = named[oid] = sign(payload, kind)
     return names
+
+
+def _oid(algorithm: str, kind: str, data: bytes) -> str:
+    """Hash one object's bytes to the repository's object ID."""
+    framed = b"%s %d\0%b" % (kind.encode(), len(data), data)
+    return hashlib.new(algorithm, framed, usedforsecurity=False).hexdigest()
 
 
 def _framed(root: Path, kinds: Mapping[str, ObjectType]) -> dict[str, bytes]:
@@ -105,8 +163,7 @@ class _Writer:
         self._pending: dict[str, dict[str, bytes]] = {"blob": {}, "tree": {}}
 
     def add(self, kind: str, data: bytes) -> str:
-        framed = b"%b %d\0%b" % (kind.encode(), len(data), data)
-        oid = hashlib.new(self._format, framed, usedforsecurity=False).hexdigest()
+        oid = _oid(self._format, kind, data)
         self._pending[kind][oid] = data
         if sum(map(len, self._pending.values())) >= _BATCH:
             self.flush()

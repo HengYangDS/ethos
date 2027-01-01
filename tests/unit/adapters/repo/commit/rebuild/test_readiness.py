@@ -27,6 +27,7 @@ from tests.support.rebuild import entry
 from tests.support.rebuild import land_record
 from tests.support.rebuild import peer_history
 from tests.support.rebuild import record
+from tests.support.rebuild import twin_commit
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -507,3 +508,20 @@ def test_a_retag_maps_its_original_release_record_to_its_qualification(
     monkeypatch.setattr(readiness, "release_provenance", lambda *_args, **_kwargs: plan)
 
     assert _read(repo)["required_gaps"] == gaps
+
+
+def test_readiness_reports_merged_twins_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two originals that rebuild to one object are counted before any write."""
+    repo, base = peer_history(tmp_path, extra=RETAINED, bare=True)
+    twin = twin_commit(repo, monkeypatch)
+    git(repo, "branch", "twin", twin)
+    _land(repo, base, refs=_declared("refs/heads/twin", "rebuild", twin), base=_keyed(base))
+    before = (git(repo, "for-each-ref"), git(repo, "status", "--porcelain"))
+
+    report = _read(repo)
+
+    assert (report["state"], report["required_gaps"]) == ("ready_to_rebuild", []), report
+    assert report["merged_twins"] == 1
+    assert (git(repo, "for-each-ref"), git(repo, "status", "--porcelain")) == before

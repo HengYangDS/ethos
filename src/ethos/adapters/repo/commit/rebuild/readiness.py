@@ -29,6 +29,7 @@ from ethos.adapters.repo.commit.rebuild.conservation import TextMapping
 from ethos.adapters.repo.commit.rebuild.conservation import value_types_differ
 from ethos.adapters.repo.commit.rebuild.discovery import discovered_gaps
 from ethos.adapters.repo.commit.rebuild.entries import retained_totals
+from ethos.adapters.repo.commit.rebuild.objects import planned_images
 from ethos.adapters.repo.commit.rebuild.originals import GITLINK
 from ethos.adapters.repo.commit.rebuild.originals import message_sighting
 from ethos.adapters.repo.commit.rebuild.originals import number_files
@@ -68,6 +69,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from ethos.adapters.repo.commit.rebuild.binding import Binding
+    from ethos.adapters.repo.commit.rebuild.originals import History
     from ethos.adapters.repo.commit.rebuild.transform import Rewrite
     from ethos.contracts.branch.roles import BranchRolePolicy
     from ethos.repository.paradigm.peer_identity import Sighting
@@ -181,11 +183,21 @@ def _report(
         "quoted_ids": quote_counts(bound.history, rewrite),
         "accidental_quotes": len(rewrite.accidental),
         "decimal_ids": _decimal_ids(bound, rewrite),
+        "merged_twins": _merged_twins(root, bound.history, rewrite),
         "discovered": dict(sorted(discovered.items())),
         "review_refs": reviews,
         "required_gaps": list(dict.fromkeys(gaps)),
         "next_action": "",
     }
+
+
+def _merged_twins(root: Path, history: History, rewrite: Rewrite) -> int:
+    """Count rebuilt objects that more than one original maps to."""
+    seen: set[str] = set()
+    shared: set[str] = set()
+    for image in planned_images(root, history, rewrite).values():
+        (shared if image in seen else seen).add(image)
+    return len(shared)
 
 
 def _decimal_ids(bound: Binding, rewrite: Rewrite) -> list[dict[str, object]]:

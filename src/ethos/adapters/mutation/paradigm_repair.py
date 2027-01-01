@@ -77,7 +77,7 @@ def repair_paradigm(
     ]
     # The pin leads the plan, so its relock is the first follow-up.
     gaps[:0] = upgrade.gaps
-    plan = paradigm_repair_plan(repo, gaps, upgrade.handlers)
+    plan = paradigm_repair_plan(repo, gaps, upgrade.handlers, tracked=frozenset(tracked))
     planned: dict[str, object] = {
         "verdict": "pass",
         "state": "planned" if plan.edits else "conforming" if not gaps else "report_only",

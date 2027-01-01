@@ -9,7 +9,6 @@ from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.gap import ParadigmGap
 from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.repair import set_toml_value
-from ethos.repository.paradigm.templates import PATHS
 from ethos.repository.release.changelog import new_changelog
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import apply_plan
@@ -330,8 +329,6 @@ _JUDGMENT = {
     "front-matter-absent": (_GUIDE, "# Guide\n", "obligation", "front-matter"),
     "front-matter-open": (_GUIDE, _OPEN_FRONT_MATTER, "obligation", "front-matter"),
     "front-matter-unwrapped": (_GUIDE, _UNWRAPPED_FRONT_MATTER, "obligation", "front-matter"),
-    # A block whose lines start like a table cannot be edited without guessing its end.
-    "peer-block": (".ethos/release.toml", _UNREADABLE_PEER, "obligation", "peer-remote"),
     # A legacy name is still the ref closeout renames.
     "legacy-role-name": (_WORKSPACE, _LEGACY_ROLE, "carrier", _LEGACY_ROLE_FIELD),
     # A grammar of the repository's own needs judgment.
@@ -341,17 +338,13 @@ _JUDGMENT = {
 }
 
 
-# A readable release binding names the gitlab peer, so the templates obligation plans its defaults.
-_PLANNED_EDITS = {"peer-block": frozenset(PATHS["gitlab"].values())}
-
-
 @pytest.mark.parametrize(("path", "text", "field", "expected"), _JUDGMENT.values(), ids=_JUDGMENT)
 def test_a_carrier_that_needs_judgment_stays_report_only(
-    request: pytest.FixtureRequest, tmp_path: Path, path: str, text: str, field: str, expected: str
+    tmp_path: Path, path: str, text: str, field: str, expected: str
 ) -> None:
     """A carrier the plan cannot rewrite without guessing keeps its gap and canonical repair."""
     plan, _ = repair_plan(tmp_path, {path: text})
-    assert {edit.path for edit in plan.edits} == _PLANNED_EDITS.get(request.node.callspec.id, set())
+    assert plan.edits == ()
     assert [getattr(gap, field) for gap in plan.report_only] == [expected]
 
 

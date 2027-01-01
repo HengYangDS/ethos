@@ -145,7 +145,7 @@ def repair_plan(root: Path, changes: dict[str, str | None]) -> tuple[RepairPlan,
     merged = {**CONFORMING, **changes}
     files = {path: text for path, text in merged.items() if text is not None}
     gaps = [ParadigmGap(**gap) for gap in paradigm_report(root, files)["gaps"]]
-    return paradigm_repair_plan(root, gaps), files
+    return paradigm_repair_plan(root, gaps, tracked=frozenset(files)), files
 
 
 def apply_plan(root: Path, plan: RepairPlan, files: dict[str, str], prefix: str = "") -> list[str]:

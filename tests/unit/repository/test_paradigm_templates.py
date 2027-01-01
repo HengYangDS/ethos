@@ -18,6 +18,7 @@ from ethos.repository.paradigm.templates import github_form
 from ethos.repository.paradigm.templates import gitlab_mirror
 from ethos.repository.paradigm.templates import shipped_text
 from tests.support.paradigm import CONFORMING
+from tests.support.paradigm import apply_plan
 from tests.support.paradigm import paradigm_report
 from tests.support.paradigm import repair_plan
 
@@ -216,26 +217,86 @@ def test_choice_outside_the_templates_table_is_reported(tmp_path: Path) -> None:
     assert path in {gap.carrier for gap in gaps}
 
 
-def test_a_marked_default_with_a_byte_order_mark_is_still_marked(tmp_path: Path) -> None:
-    """A byte-order mark does not hide the marker: the altered default is restored."""
+def test_a_marked_default_with_a_byte_order_mark_converges_after_repair(
+    tmp_path: Path,
+) -> None:
+    """A byte-order mark neither hides the marker nor keeps a restored default reported."""
     path = PATHS["github"]["task"]
     files = _shipped()
     files[path] = "\ufeff" + files[path] + "\nextra\n"
     gaps = _gaps(tmp_path, files)
     assert [gap.carrier for gap in gaps] == [path]
+    plan, planned = _plan(tmp_path, files)
+    assert {edit.path: edit.after for edit in plan.edits} == {path: "\ufeff" + _shipped()[path]}
+    assert apply_plan(tmp_path, plan, planned, "repository_paradigm_forge_templates:") == []
 
 
-def test_an_untracked_file_at_a_default_path_is_not_the_template(tmp_path: Path) -> None:
-    """Only a tracked file is the repository's template; an untracked file is not read as own."""
+def test_an_untracked_unmarked_file_is_the_repositorys_own(tmp_path: Path) -> None:
+    """An unmarked file on disk at a default path is the repository's own, tracked or not."""
     path = PATHS["github"]["feature"]
     files = _shipped()
     files.pop(path)
     _root(tmp_path)
+    report = paradigm_report(
+        tmp_path,
+        {**CONFORMING, _BINDING: _RELEASE, **files, path: "untracked, unmarked\n"},
+        untracked=(path,),
+    )
+    gaps = [gap for gap in report["gaps"] if gap["obligation"] == "forge-templates"]
+    assert gaps == []
+
+
+def test_a_non_utf8_file_at_a_default_path_is_a_gap(tmp_path: Path) -> None:
+    """A file that is not UTF-8 yields a gap instead of stopping the report."""
+    path = PATHS["github"]["task"]
+    files = _shipped()
+    _root(tmp_path)
     (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / path).write_text("untracked, unmarked\n", encoding="utf-8")
-    report = paradigm_report(tmp_path, {**CONFORMING, _BINDING: _RELEASE, **files})
+    (tmp_path / path).write_bytes(b"\xff\xfe not utf-8")
+    report = paradigm_report(tmp_path, {**CONFORMING, _BINDING: _RELEASE, **files}, missing=(path,))
     gaps = [ParadigmGap(**gap) for gap in report["gaps"] if gap["obligation"] == "forge-templates"]
     assert [gap.carrier for gap in gaps] == [path]
+
+
+def test_a_release_binding_with_a_byte_order_mark_gives_the_same_chooser(tmp_path: Path) -> None:
+    """The report and the repair read the release binding alike, with or without a BOM."""
+    files = _shipped()
+    files[_BINDING] = "\ufeff" + _RELEASE
+    path = CHOOSER
+    files.pop(path)
+    plan, _files = _plan(tmp_path, files)
+    assert {edit.path: edit.after for edit in plan.edits} == {path: chooser_text(_WEB)}
+
+
+def test_a_non_string_peer_id_is_no_forge(tmp_path: Path) -> None:
+    """A malformed peer id is not a forge, and does not stop the report."""
+    files = _shipped()
+    files[_BINDING] = '[protected_refs]\ntags = ["v*"]\n\n[[publication.peers]]\nid = ["github"]\n'
+    gaps = _gaps(tmp_path, files)
+    assert gaps == []
+
+
+def test_a_github_remote_on_another_host_gives_the_home_page(tmp_path: Path) -> None:
+    """Only a GitHub ssh remote becomes a repository URL; another host is the home page."""
+    files = _shipped()
+    files.pop(CHOOSER)
+    _root(tmp_path)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(tmp_path),
+            "remote",
+            "set-url",
+            "github",
+            "git@" + "gitlab.com:org/repo.git",
+        ],
+        check=True,
+    )
+    plan, _files = _plan(tmp_path, files)
+    assert {edit.path: edit.after for edit in plan.edits} == {
+        CHOOSER: chooser_text("https://github.com")
+    }
 
 
 def test_handler_does_not_touch_an_unmarked_file(tmp_path: Path) -> None:
@@ -246,10 +307,29 @@ def test_handler_does_not_touch_an_unmarked_file(tmp_path: Path) -> None:
     plan, _files = _plan(tmp_path, files)
     edits = {edit.path: edit for edit in plan.edits}
     assert edits[path].after is None
-    handler = forge_template_handler(tmp_path)
+    handler = forge_template_handler(tmp_path, frozenset(files))
     gap = ParadigmGap(
         "forge-templates", path, f"remove {path}; it is a marked default and feature is none"
     )
     paradigm = load_repository_paradigm()
     assert handler(paradigm, gap, "our own template\n") is None
     assert handler(paradigm, gap, files[path]) == (None, "")
+
+
+_UNREADABLE_PEER = (
+    '[[publication.peers]]\nid = "gitlab"\ngit_remote = "upstream"\nmatrix = [\n  ["a"],\n]\n'
+)
+
+
+def test_a_peer_block_release_binding_still_plans_the_gitlab_defaults(tmp_path: Path) -> None:
+    """A binding that needs judgment keeps its gap; its readable peer's defaults are planned."""
+    files = _shipped()
+    for path in PATHS["gitlab"].values():
+        files.pop(path)
+    files[_BINDING] = _UNREADABLE_PEER
+    plan, _files = _plan(tmp_path, files)
+    assert {edit.path: edit.after for edit in plan.edits} == {
+        path: shipped_text("gitlab", kind) for kind, path in PATHS["gitlab"].items()
+    }
+    assert all(edit.before is None for edit in plan.edits)
+    assert any(gap.carrier.startswith(".ethos/release.toml") for gap in plan.report_only)

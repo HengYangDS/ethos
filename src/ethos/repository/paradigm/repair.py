@@ -92,14 +92,20 @@ class RepairPlan(NamedTuple):
 
 
 def paradigm_repair_plan(
-    root: Path, gaps: Iterable[ParadigmGap], requested: Iterable[tuple[str, Handler]] = ()
+    root: Path,
+    gaps: Iterable[ParadigmGap],
+    requested: Iterable[tuple[str, Handler]] = (),
+    *,
+    tracked: frozenset[str] | None = None,
 ) -> RepairPlan:
     """Derive every deterministic repair for the gaps, composing edits to one carrier.
 
-    `requested` names the handlers of obligations that a request, not the report, adds.
+    `requested` names the handlers of obligations that a request, not the report, adds. `tracked`
+    is the report's tracked set, so a handler reads the binding the report read.
     """
     paradigm = load_repository_paradigm()
-    handlers = {**_HANDLERS, "forge-templates": forge_template_handler(root), **dict(requested)}
+    forge = forge_template_handler(root, tracked)
+    handlers = {**_HANDLERS, "forge-templates": forge, **dict(requested)}
     original: dict[str, str | None] = {}
     working: dict[str, str | None] = {}
     unreadable: set[str] = set()

@@ -38,6 +38,7 @@ MARKER_VERSION = "v1"
 MARKDOWN_MARKER = f"<!-- ethos:template default {MARKER_VERSION} -->"
 YAML_MARKER = f"# ethos:template default {MARKER_VERSION}"
 CHOOSER = ".github/ISSUE_TEMPLATE/config.yml"
+_GITHUB_SCP = "git@" + "github.com:"
 PATHS: dict[str, dict[str, str]] = {
     "github": {
         "change": ".github/PULL_REQUEST_TEMPLATE.md",
@@ -234,9 +235,12 @@ def _forge_peers(release: Mapping[str, object]) -> frozenset[str]:
     peers = publication.get("peers") if isinstance(publication, dict) else None
     if not isinstance(peers, list):
         return frozenset()
-    ids = {
-        str(peer.get("id")) for peer in peers if isinstance(peer, dict) and peer.get("id") in PATHS
-    }
+    ids: set[str] = set()
+    for peer in peers:
+        if isinstance(peer, dict):
+            ident = peer.get("id")
+            if isinstance(ident, str) and ident in PATHS:
+                ids.add(ident)
     return frozenset(ids)
 
 
@@ -263,7 +267,7 @@ def _github_web(root: Path, release: Mapping[str, object]) -> str:
     except OSError, subprocess.SubprocessError:
         return "https://github.com"
     url = done.stdout.strip() if done.returncode == 0 else ""
-    if url.startswith("git@"):
+    if url.startswith(_GITHUB_SCP):
         url = "https://github.com/" + url.split(":", 1)[-1]
     if url.startswith("https://github.com/"):
         return url.removesuffix(".git").rstrip("/")
@@ -326,11 +330,13 @@ def _file_gaps(
 ) -> Iterator[ParadigmGap]:
     try:
         text = carrier_text(root, path)
-    except OSError:
+    except OSError, UnicodeError:
         yield ParadigmGap(OBLIGATION, path, f"replace {path} with a regular file")
         return
+    if path not in tracked and text is not None and not _marked(text):
+        return  # An unmarked file on disk is the repository's own, tracked or not.
     if path not in tracked:
-        text = None  # Only a tracked file is the repository's template.
+        text = None  # An untracked marked file is no tracked template.
     if text is not None and not _marked(text):
         return  # The repository's own file: never overwritten, never reported.
     if choice == "own":
@@ -345,7 +351,7 @@ def _file_gaps(
         return
     if text is None:
         yield ParadigmGap(OBLIGATION, path, f"write the shipped default to {path}")
-    elif text != shipped:
+    elif without_mark(text) != shipped:
         yield ParadigmGap(OBLIGATION, path, f"restore the shipped default at {path}")
 
 
@@ -361,7 +367,6 @@ def template_gaps(
     choices, gaps = _choices(declared, binding)
     yield from gaps
     forges = _forge_peers(release)
-    web = _github_web(root, release)
     for forge in ("github", "gitlab"):
         if forge not in forges:
             continue
@@ -372,7 +377,12 @@ def template_gaps(
             )
         if forge == "github":
             yield from _file_gaps(
-                root, CHOOSER, chooser_text(web), "default", None, tracked=tracked
+                root,
+                CHOOSER,
+                chooser_text(_github_web(root, release)),
+                "default",
+                None,
+                tracked=tracked,
             )
 
 
@@ -386,9 +396,8 @@ def shipped_text(forge: str, kind: str) -> str:
 
 def shipped_for_path(root: Path, path: str, release: Mapping[str, object]) -> str | None:
     """Return the shipped default for one template path of this repository, or None."""
-    web = _github_web(root, release)
     if path == CHOOSER:
-        return chooser_text(web)
+        return chooser_text(_github_web(root, release))
     for forge, paths in PATHS.items():
         for kind, candidate in paths.items():
             if candidate == path:
@@ -396,7 +405,7 @@ def shipped_for_path(root: Path, path: str, release: Mapping[str, object]) -> st
     return None
 
 
-def forge_template_handler(root: Path) -> Handler:
+def forge_template_handler(root: Path, tracked: frozenset[str] | None = None) -> Handler:
     """Return the repair handler: write the shipped default, or remove a marked none default."""
 
     def handle(paradigm: RepositoryParadigm, gap: ParadigmGap, text: str | None) -> Repair | None:
@@ -409,16 +418,22 @@ def forge_template_handler(root: Path) -> Handler:
             return None
         if text is not None and not _marked(text):
             return None
-        release = _release_mapping(paradigm, root)
+        release = _release_mapping(paradigm, root, tracked)
         shipped = shipped_for_path(root, path, release)
         return None if shipped is None else (shipped, "")
 
     return handle
 
 
-def _release_mapping(paradigm: RepositoryParadigm, root: Path) -> Mapping[str, object]:
-    """Read the release binding for the forge peers of the template repair."""
+def _release_mapping(
+    paradigm: RepositoryParadigm, root: Path, tracked: frozenset[str] | None
+) -> Mapping[str, object]:
+    """Read the release binding as the report does: a tracked file, without its byte-order mark."""
+    path = paradigm.binding.path("release")
     try:
-        return toml_document(carrier_text(root, paradigm.binding.path("release"))) or {}
-    except OSError:
+        source = (
+            tracked_text(root, path, tracked) if tracked is not None else carrier_text(root, path)
+        )
+    except OSError, UnicodeError:
         return {}
+    return toml_document(without_mark(source)) or {}

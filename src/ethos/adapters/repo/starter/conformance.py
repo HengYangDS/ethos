@@ -62,7 +62,7 @@ def write_paradigm_carriers(candidate: Path) -> None:
         ParadigmGap(str(gap.get("obligation")), str(gap.get("carrier")), str(gap.get("repair")))
         for gap in map(string_mapping, object_sequence(report["gaps"]))
     ]
-    for edit in paradigm_repair_plan(candidate, gaps).edits:
+    for edit in paradigm_repair_plan(candidate, gaps, tracked=frozenset(_files(candidate))).edits:
         if edit.after is None:
             (candidate / edit.path).unlink()
         else:

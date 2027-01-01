@@ -42,4 +42,3 @@ A complete official planning graph with explicit `skip_specs: true` and no delta
 - **WHEN** a Change has no requirement deltas but lacks the official spec-free declaration or a complete valid planning artifact graph
 - **THEN** ETHOS fails closed with the exact OpenSpec acceptance gap
 - **AND** no filename pattern, product category, compatibility carrier, task progress state, or archived directory grants authority.
-

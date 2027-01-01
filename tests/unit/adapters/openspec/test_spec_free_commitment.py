@@ -9,11 +9,9 @@ import pytest
 
 import ethos.adapters.openspec.commitment as compilation
 from ethos.adapters.openspec.commitment import commitment_from_projection
-from tests.support.governed_repository import (
-    commit_fixture,
-    init_git_repo,
-    write_active_commitment,
-)
+from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import init_git_repo
+from tests.support.governed_repository import write_active_commitment
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -142,7 +140,7 @@ def test_schema_declared_spec_free_projection_fails_closed(*, fault: str) -> Non
         )
 
 
-def test_spec_free_artifact_digests_follow_the_official_artifact_paths(
+def testspec_free_artifact_digests_follow_the_official_artifact_paths(
     tmp_path: Path,
 ) -> None:
     change = tmp_path / "openspec/changes/planning-draft"
@@ -161,7 +159,7 @@ def test_spec_free_artifact_digests_follow_the_official_artifact_paths(
         },
     }
 
-    digests = compilation._spec_free_artifact_digests(tmp_path, "planning-draft", status)
+    digests = compilation.spec_free_artifact_digests(tmp_path, "planning-draft", status)
 
     assert digests == {
         "metadata": hashlib.sha256((change / ".openspec.yaml").read_bytes()).hexdigest(),
@@ -176,7 +174,7 @@ def test_spec_free_artifact_digests_follow_the_official_artifact_paths(
                 "design": {"outputPath": output},
             },
         )
-        assert compilation._spec_free_artifact_digests(tmp_path, "planning-draft", outside) == {}
+        assert compilation.spec_free_artifact_digests(tmp_path, "planning-draft", outside) == {}
 
 
 def test_load_commitment_compiles_planned_spec_free_projection_before_tasks_complete(

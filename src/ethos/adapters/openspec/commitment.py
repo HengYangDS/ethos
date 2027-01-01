@@ -7,21 +7,19 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 import ethos.adapters.openspec.cli as openspec_cli
-from ethos.adapters.openspec.lifecycle.archive_transition import (
-    attested_archive_transition,
-)
+from ethos.adapters.openspec.lifecycle.archive_transition import attested_archive_transition
 from ethos.adapters.openspec.projection import openspec_tree_projection
-from ethos.adapters.openspec.selection import requested_change, resolve_change_selection
+from ethos.adapters.openspec.selection import requested_change
+from ethos.adapters.openspec.selection import resolve_change_selection
 from ethos.adapters.repo.git import run_git
 from ethos.adapters.repo.profile import load_committed_repository_profile
 from ethos.contracts.digest import is_sha256_hex
 from ethos.contracts.outcome import refusal
 from ethos.contracts.semantic import Commitment
-from ethos.repository.openspec.identifiers import (
-    active_change_root,
-    logical_change_identifier_issue,
-)
-from ethos.repository.profile import INVALID_PROFILE_ERROR, load_repository_profile
+from ethos.repository.openspec.identifiers import active_change_root
+from ethos.repository.openspec.identifiers import logical_change_identifier_issue
+from ethos.repository.profile import INVALID_PROFILE_ERROR
+from ethos.repository.profile import load_repository_profile
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -128,7 +126,7 @@ def _spec_free_acceptance(
     return tuple(acceptance)
 
 
-def _spec_free_artifact_digests(root: Path, change: str, status: object) -> dict[str, str]:
+def spec_free_artifact_digests(root: Path, change: str, status: object) -> dict[str, str]:
     """Digest the metadata and each artifact the Change's schema declares as done."""
     if not isinstance(status, dict):
         return {}
@@ -143,8 +141,8 @@ def _spec_free_artifact_digests(root: Path, change: str, status: object) -> dict
             continue
         name = str(artifact.get("id") or "")
         entry = artifact_paths.get(name)
-        output = entry.get("outputPath") if isinstance(entry, dict) else None
-        if not _single_output_path(output):
+        output = _single_output_path(entry.get("outputPath") if isinstance(entry, dict) else None)
+        if output is None:
             return {}
         paths.append((name, change_root / output))
     try:
@@ -153,15 +151,13 @@ def _spec_free_artifact_digests(root: Path, change: str, status: object) -> dict
         return {}
 
 
-def _single_output_path(output: object) -> bool:
+def _single_output_path(output: object) -> str | None:
     if not isinstance(output, str) or not output:
-        return False
+        return None
     path = PurePosixPath(output)
-    return (
-        not path.is_absolute()
-        and ".." not in path.parts
-        and not any(mark in output for mark in "*?[")
-    )
+    if path.is_absolute() or ".." in path.parts or any(mark in output for mark in "*?["):
+        return None
+    return output
 
 
 def _spec_free_artifact_digest(name: str, path: Path) -> str:
@@ -492,5 +488,5 @@ def _projected_commitment(
         change,
         payload,
         status=status,
-        artifact_digests=_spec_free_artifact_digests(projection, change, status),
+        artifact_digests=spec_free_artifact_digests(projection, change, status),
     )

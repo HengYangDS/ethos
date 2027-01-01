@@ -12,11 +12,9 @@ from pydantic import ValidationError
 import ethos.adapters.openspec.commitment as compilation
 from ethos.adapters.openspec.commitment import commitment_from_projection
 from ethos.contracts.semantic import Commitment
-from tests.support.governed_repository import (
-    commit_fixture,
-    init_git_repo,
-    write_active_commitment,
-)
+from tests.support.governed_repository import commit_fixture
+from tests.support.governed_repository import init_git_repo
+from tests.support.governed_repository import write_active_commitment
 from tests.support.semantic import commitment_fixture
 
 if TYPE_CHECKING:

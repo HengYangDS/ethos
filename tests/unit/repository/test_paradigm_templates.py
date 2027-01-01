@@ -1,12 +1,12 @@
 """Default forge templates: one source, GitLab mirrors, provenance markers and choices."""
 
-import subprocess
 from typing import TYPE_CHECKING
 
 import yaml
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
 from ethos.repository.paradigm.gap import ParadigmGap
+from ethos.repository.paradigm.repair import paradigm_repair_plan
 from ethos.repository.paradigm.templates import CHOOSER
 from ethos.repository.paradigm.templates import ISSUE_KINDS
 from ethos.repository.paradigm.templates import MARKDOWN_MARKER
@@ -17,6 +17,7 @@ from ethos.repository.paradigm.templates import forge_template_handler
 from ethos.repository.paradigm.templates import github_form
 from ethos.repository.paradigm.templates import gitlab_mirror
 from ethos.repository.paradigm.templates import shipped_text
+from tests.support.governed_repository import git
 from tests.support.paradigm import CONFORMING
 from tests.support.paradigm import paradigm_report
 from tests.support.paradigm import repair_plan
@@ -40,10 +41,8 @@ _WEB = "https://github.com/sample/repo"
 def _root(root: Path) -> Path:
     """Give the temporary repository a github remote so the chooser links name it."""
     if not (root / ".git").exists():
-        subprocess.run(["git", "init", "-q", str(root)], check=True)
-        subprocess.run(
-            ["git", "-C", str(root), "remote", "add", "github", f"{_WEB}.git"], check=True
-        )
+        git(root, "init", "-q")
+        git(root, "remote", "add", "github", f"{_WEB}.git")
     return root
 
 
@@ -79,8 +78,8 @@ def test_one_forge_peer_expects_only_that_forge(tmp_path: Path) -> None:
     _root(tmp_path)
     report = paradigm_report(tmp_path, {**CONFORMING, _BINDING: release, **files})
     gaps = [gap for gap in report["gaps"] if gap["obligation"] == "forge-templates"]
+    assert not any(".github/" in item for item in report["reported_gaps"])
     assert gaps == []
-    assert all(not gap["carrier"].startswith(".github/") for gap in gaps)
 
 
 def test_no_forge_peer_expects_no_template(tmp_path: Path) -> None:
@@ -275,8 +274,9 @@ def test_an_untracked_marked_default_equal_to_the_shipped_text_asks_to_track(
     assert [(gap.carrier, gap.repair) for gap in gaps] == [
         (path, f"track {path}; the shipped default is untracked")
     ]
-    plan, _files = _plan(tmp_path, {**files, path: _shipped()[path]})
+    plan = paradigm_repair_plan(tmp_path, gaps, tracked=frozenset(files))
     assert plan.edits == ()
+    assert [gap.carrier for gap in plan.report_only] == [path]
 
 
 def test_a_non_utf8_file_at_a_default_path_is_a_gap(tmp_path: Path) -> None:
@@ -314,18 +314,7 @@ def test_a_github_remote_on_another_host_gives_the_home_page(tmp_path: Path) -> 
     files = _shipped()
     files.pop(CHOOSER)
     _root(tmp_path)
-    subprocess.run(
-        [
-            "git",
-            "-C",
-            str(tmp_path),
-            "remote",
-            "set-url",
-            "github",
-            "git@" + "gitlab.com:org/repo.git",
-        ],
-        check=True,
-    )
+    git(tmp_path, "remote", "set-url", "github", "git@" + "gitlab.com:org/repo.git")
     plan, _files = _plan(tmp_path, files)
     assert {edit.path: edit.after for edit in plan.edits} == {
         CHOOSER: chooser_text("https://github.com")

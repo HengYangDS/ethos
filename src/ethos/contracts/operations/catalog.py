@@ -52,7 +52,15 @@ GROUPS: dict[str, Group] = {
         Group(name="forge job", help="Read or retry one job of a declared GitLab peer."),
         Group(name="host", help="Admit heavy local work through the host's one queue."),
         Group(name="hook", help="Hook admission and guard reports.", hidden=True),
-        Group(name="lane", help="Work Lane lifecycle and write admission.", hidden=True),
+        Group(
+            name="lane",
+            help=(
+                "Work Lane lifecycle and write admission. These names carry no compatibility "
+                "promise in 0.2.0; the next_action a result names is the supported way to "
+                "continue."
+            ),
+            hidden=True,
+        ),
         Group(name="lane redact", help="Redact protected peer identity in a lane's records."),
         Group(name="lane retire", help="Bounded Work Lane retirement lifecycle."),
         Group(name="lane lease", help="Generation-bound local Lane Lease lifecycle."),

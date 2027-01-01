@@ -276,6 +276,11 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ### Changed
 
+- A Work Lane's lifecycle commands carry no compatibility promise in 0.2.0: `ethos lane start`,
+  `lease`, `prewrite`, `project`, `format`, `status`, `refresh-base`, `handoff`, `retire`,
+  `archive-change`, `restore-accepted`, `repair-signature` and `repair-paradigm`. A named surface
+  batch after 0.2.0 merges them into one public reconciler and their names change then; until it
+  lands, the `next_action` a result names is the supported way to continue.
 - ETHOS overrides `css-select` to 7.0.0 in `package.json`, so its locked tree resolves `domutils`
   4.1.2 instead of 3.2.2. svgo 4.1.0 required `css-select` ^6.0.0, which pulled `domutils` 3.2.2;
   five advisories published on 2026-12-22 (GHSA-42h4-gpjh-8xhf, GHSA-5pwf-qwq7-cwxj,

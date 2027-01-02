@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.adapters.repo.git_effect_attestation as attest
+import ethos.adapters.repo.profile as profile
 from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.git_effect_observation import resolve_git_effect_repository
 from ethos.adapters.repo.profile import historical_identity_refusal
@@ -336,3 +337,23 @@ def test_a_retag_plan_from_a_predating_head_uses_the_line_identity(tmp_path: Pat
     )
 
     assert plan.facts["repository"] == repository_identity(repo)
+
+
+def test_a_refused_batch_read_falls_back_to_each_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An all-or-nothing batch failure still reads each revision and skips the optional ones."""
+    repo, _candidate = init_repo_with_candidate(tmp_path)
+    base = git(repo, "rev-list", "--max-parents=0", "HEAD")
+    head = git(repo, "rev-parse", "HEAD")
+    later = git(repo, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "chore: later")
+
+    def refuse(*_args: object, **_kwargs: object) -> object:
+        message = "git_object_batch_invalid"
+        raise ValueError(message)
+
+    monkeypatch.setattr(profile, "read_objects", refuse)
+
+    identities = object_identities(repo, (base, head, later), head="")
+
+    assert identities == dict.fromkeys((base, head, later), repository_identity(repo))

@@ -499,6 +499,11 @@ def test_a_retag_without_a_release_record_is_admitted_on_its_record(tmp_path: Pa
         ("moved", ["rebuild_retag_unqualified:refs/tags/v0"]),
         ("maintenance", ["rebuild_retag_maintenance:refs/tags/v0:retire"]),
         ("refused", ["rebuild_retag_record_refused:refs/tags/v0:release_tag_source_untrusted"]),
+        (
+            "unverifiable",
+            ["rebuild_retag_record_refused:refs/tags/v0:git_effect_recovery_unproven"],
+        ),
+        ("defect", ["rebuild_retag_record_refused:refs/tags/v0:ValueError"]),
     ],
 )
 def test_a_retag_maps_its_original_release_record_to_its_qualification(
@@ -518,15 +523,24 @@ def test_a_retag_maps_its_original_release_record_to_its_qualification(
     facts = {"head": base if case != "moved" else "e" * 40, "values": request}
     plan = SimpleNamespace(facts=facts, prior_attestations={"proof": {"id": "proof-1"}})
 
-    def answer(*_args: object, **_kwargs: object) -> SimpleNamespace:
+    def answer(*_args: object, **_kwargs: object) -> SimpleNamespace | None:
         if case == "refused":
             cause = "release_tag_source_untrusted"
             raise refusal(cause)
-        return plan
+        if case == "defect":
+            message = "a message that names v0-secret"
+            raise ValueError(message)
+        return None if case == "unverifiable" else plan
 
     monkeypatch.setattr(readiness, "release_provenance", answer)
+    monkeypatch.setattr(
+        readiness, "declares_effect", lambda *_args, **_kwargs: case == "unverifiable"
+    )
 
-    assert _read(repo)["required_gaps"] == gaps
+    report = _read(repo)
+
+    assert report["required_gaps"] == gaps
+    assert "v0-secret" not in json.dumps(report)
 
 
 def test_readiness_reports_merged_twins_and_writes_nothing(

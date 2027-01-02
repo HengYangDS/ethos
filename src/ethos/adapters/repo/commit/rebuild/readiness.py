@@ -43,12 +43,16 @@ from ethos.adapters.repo.commit.rebuild.transform import quote_counts
 from ethos.adapters.repo.commit.rebuild.transform import quoting
 from ethos.adapters.repo.commit.rebuild.verification import private_places
 from ethos.adapters.repo.git import run_git
+from ethos.adapters.repo.git_effect_attestation import declares_effect
 from ethos.adapters.repo.peer_feed import local_feed
 from ethos.adapters.repo.release import release_provenance
 from ethos.adapters.repo.release import release_qualification
 from ethos.adapters.repo.worktree_list import raw_worktree_records
 from ethos.contracts.branch.roles import load_branch_role_policy
+from ethos.contracts.codes.gaps import gap_code
+from ethos.contracts.codes.gaps import names_registered_code
 from ethos.contracts.digest import text_sha256
+from ethos.contracts.outcome import OutcomeError
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refused_gaps
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
@@ -483,9 +487,18 @@ def _released(root: Path, ref: str, oid: str, target: str) -> Iterator[str]:
         plan = release_provenance(root, ref=ref, oid=oid)
     except ValueError as error:
         # A record that does not verify is not an absent one: publication would refuse it after.
-        yield from (f"rebuild_retag_record_refused:{ref}:{cause}" for cause in refused_gaps(error))
+        text = str(error)
+        causes = (
+            refused_gaps(error)
+            if isinstance(error, OutcomeError)
+            else ((gap_code(text),) if names_registered_code(text) else (type(error).__name__,))
+        )
+        yield from (f"rebuild_retag_record_refused:{ref}:{cause}" for cause in causes)
         return
     if plan is None:
+        if declares_effect(root, operation="release.promote", desired=oid, ref_name=ref):
+            # recover_plan drops a record it cannot verify, so a declared one here is not absent.
+            yield f"rebuild_retag_record_refused:{ref}:git_effect_recovery_unproven"
         return
     if plan.facts.get("values", {}).get("release_request", {}).get("base"):
         yield f"rebuild_retag_maintenance:{ref}:retire"

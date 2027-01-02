@@ -365,6 +365,43 @@ def validated_plan_attestation(
     return plan, attestation
 
 
+def _selects(
+    attestation: Attestation,
+    operation: str,
+    desired: str,
+    ref_name: str,
+    assertions: Mapping[str, str] | None,
+) -> bool:
+    """Preselect an attestation that declares this exact effect; only validation accepts it."""
+    if attestation.predicate != "effect:git-ref-update":
+        return False
+    carried = attestation.payload.body.get("plan")
+    policy = carried.get("policy") if isinstance(carried, Mapping) else None
+    effect_value = carried.get("effect") if isinstance(carried, Mapping) else None
+    if not (
+        isinstance(policy, Mapping)
+        and (policy.get("transition") or policy.get("operation")) == operation
+        and isinstance(effect_value, Mapping)
+        and isinstance(updates := effect_value.get("updates"), Mapping)
+    ):
+        return False
+    selected = (updates.get(ref_name),) if ref_name else updates.values()
+    return any(
+        isinstance(update, Mapping) and update.get("desired") == desired for update in selected
+    ) and (assertions is None or effect_value.get("assertions") == assertions)
+
+
+def declares_effect(root: Path, *, operation: str, desired: str, ref_name: str = "") -> bool:
+    """Whether any attestation declares this exact effect, whether or not it verifies."""
+    try:
+        _identity, attestations = read_attestation_set(root)
+    except ValueError:
+        return False
+    return any(
+        _selects(attestation, operation, desired, ref_name, None) for attestation in attestations
+    )
+
+
 def recover_plan(
     root: Path,
     *,
@@ -382,22 +419,7 @@ def recover_plan(
         raise ValueError(message) from error
     matches: list[TransitionPlan] = []
     for attestation in attestations:
-        if attestation.predicate != "effect:git-ref-update":
-            continue
-        carried = attestation.payload.body.get("plan")
-        policy = carried.get("policy") if isinstance(carried, Mapping) else None
-        effect_value = carried.get("effect") if isinstance(carried, Mapping) else None
-        if not (
-            isinstance(policy, Mapping)
-            and (policy.get("transition") or policy.get("operation")) == operation
-            and isinstance(effect_value, Mapping)
-            and isinstance(updates := effect_value.get("updates"), Mapping)
-        ):
-            continue
-        selected = (updates.get(ref_name),) if ref_name else updates.values()
-        if not any(
-            isinstance(update, Mapping) and update.get("desired") == desired for update in selected
-        ) or (assertions is not None and effect_value.get("assertions") != assertions):
+        if not _selects(attestation, operation, desired, ref_name, assertions):
             continue
         try:
             plan = plan_from_attestation(attestation)

@@ -255,18 +255,18 @@ def object_identities(
     from before that line was adopted carries the identity of the line's accepted head.
     """
     _, accepted = accepted_line(root, head, environment=environment)
-    lent = (
-        frozenset(
-            revision
-            for revision in revisions
-            if predates_adoption(root, revision, accepted_head=accepted, environment=environment)
-        )
-        if accepted
-        else frozenset()
-    )
     identities = repository_identities(
-        root, revisions, environment=environment, historical=True, optional=lent
+        root, revisions, environment=environment, historical=True, optional=frozenset(revisions)
     )
+    missing = frozenset(revisions) - identities.keys()
+    lent = frozenset(
+        revision
+        for revision in missing
+        if accepted
+        and predates_adoption(root, revision, accepted_head=accepted, environment=environment)
+    )
+    if lent != missing:
+        raise ValueError(historical_identity_refusal())
     # One read serves every lent revision: the line's identity does not change within a batch.
     line = (
         historical_repository_identity(root, tree_ref=accepted, environment=environment)

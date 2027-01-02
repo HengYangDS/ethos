@@ -133,7 +133,6 @@
   "src/ethos/adapters/repo/gate_policy.py::_resolve_policies": 20,
   "src/ethos/adapters/repo/gate_policy.py::observe_quality_subjects": 16,
   "src/ethos/adapters/repo/git.py::_git_config_overlay": 19,
-  "src/ethos/adapters/repo/git_effect_attestation.py::recover_plan": 21,
   "src/ethos/adapters/repo/git_effect_attestation.py::validate_git_effect_attestation": 20,
   "src/ethos/adapters/repo/git_effect_observation.py::_inherited_identities": 17,
   "src/ethos/adapters/repo/git_effects.py::_ref_operation": 17,

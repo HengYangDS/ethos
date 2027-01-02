@@ -326,6 +326,25 @@ def test_recovery_selection_binds_valid_current_effect(tmp_path, monkeypatch, mo
         assert select() == (plan if mode == "exact" else None)
 
 
+def test_a_declared_effect_that_does_not_verify_is_still_declared(tmp_path, monkeypatch):
+    """recover_plan drops a record it cannot verify; declares_effect still sees the declaration."""
+    repo, effect, plan, before, after = _case(tmp_path)
+    record = _record(effect, plan, before, after)
+    desired = next(iter(effect.updates.values())).desired
+    invalid = reissue_attestation(record, facts_digest="e" * 64)
+    monkeypatch.setattr(attest, "read_attestation_set", lambda _root: ({}, (invalid,)))
+    select = {
+        "operation": "git.ref.compare-and-swap",
+        "desired": desired,
+        "ref_name": "refs/heads/dev",
+    }
+
+    assert attest.recover_plan(repo, **select) is None
+    assert attest.declares_effect(repo, **select)
+    assert not attest.declares_effect(repo, **{**select, "ref_name": "refs/heads/other"})
+    assert not attest.declares_effect(repo, **{**select, "operation": "release.promote"})
+
+
 @pytest.mark.parametrize("mode", ["exact", "collision", "store_collision", "store_failure"])
 def test_attestation_record_store_preserves_exact_identity(tmp_path, monkeypatch, mode):
     repo, effect, plan, before, after = _case(tmp_path)

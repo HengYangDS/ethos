@@ -40,5 +40,6 @@ None. A release entry changes no requirement, so `.openspec.yaml` sets `skip_spe
 
 ## Impact
 
-- `VERSION`, `CHANGELOG.md`, `.ethos/release.toml`, `defects/` (two entries deleted) and this Change.
+- `VERSION`, `CHANGELOG.md`, `.ethos/release.toml`, `defects/` (two entries deleted) and this
+  Change.
 - No source, gate or specification changes.

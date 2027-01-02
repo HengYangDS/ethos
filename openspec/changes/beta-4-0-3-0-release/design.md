@@ -39,8 +39,9 @@ release and are deleted and named in the entry, leaving 109.
    `release-guide-journey-previous-tags`, `plan-wording-three-powers`, `index-patch-header-scope`,
    `supply-advisory-lock-refresh`) change no observable product behaviour and are not named in
    the entry; `index-patch-header-scope`'s repair shipped in 0.2.0-beta.11, and
-   `lifecycle-names-notice`'s help-text sentence stands in the published 0.2.0 entry. `docs-role-home-gate` adds the `document-role-home` obligation, which this release
-   reports without refusing; `commit-type-style` and `ci-mise-action-pin` change the paradigm and
+   `lifecycle-names-notice`'s help-text sentence stands in the published 0.2.0 entry.
+   `docs-role-home-gate` adds the `document-role-home` obligation, which this release reports
+   without refusing; `commit-type-style` and `ci-mise-action-pin` change the paradigm and
    the shipped CI model; `forge-template-defaults`, archived after the entry was first written
    and named under Added when the lane was refreshed, ships the default forge template set; the
    rest are reported under Fixed.

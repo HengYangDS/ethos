@@ -37,7 +37,7 @@ ISSUER = "agent:test:case:one"
 def test_effect_profile_observation_batches_fresh_native_reads(
     tmp_path: Path, historical, count: int, *, allow_absent_prestate: bool
 ) -> None:
-    """Optional former identity must not force required peers back to per-ref reads."""
+    """Optional former identity is read in the same batch, not one subprocess each."""
     case = fixture(tmp_path)
     revisions = tuple(
         git(case.repo, "commit-tree", "HEAD^{tree}", "-p", case.old, "-m", f"peer-{index}")
@@ -66,7 +66,7 @@ def test_effect_profile_observation_batches_fresh_native_reads(
         for entry in profile.getstats()
         if hasattr(entry.code, "co_name") and entry.code.co_name == "run_git"
     )
-    assert launches == (min(count, 3) if allow_absent_prestate else 2)
+    assert launches == 2
     assert git(case.repo, "rev-parse", "HEAD") == case.old
     assert git(case.repo, "status", "--porcelain") == ""
 

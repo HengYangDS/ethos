@@ -392,11 +392,11 @@ def _selects(
 
 
 def declares_effect(root: Path, *, operation: str, desired: str, ref_name: str = "") -> bool:
-    """Whether any attestation declares this exact effect, whether or not it verifies."""
+    """Whether an attestation declares this exact effect, verified or not; unreadable refuses."""
     try:
         _identity, attestations = read_attestation_set(root)
     except ValueError:
-        return False
+        return True
     return any(
         _selects(attestation, operation, desired, ref_name, None) for attestation in attestations
     )

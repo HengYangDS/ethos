@@ -82,47 +82,73 @@ def repository_identities(
         past = frozenset(selected) if historical else frozenset()
     else:
         past = historical
-    required = tuple(revision for revision in selected if revision not in optional)
-    identities = {}
-    unbatched = (
-        selected
-        if len(required) <= 2
-        else tuple(revision for revision in selected if revision in optional)
-    )
-    for revision in unbatched:
+    if len(selected) <= 2:
+        return _sequential_identities(root, selected, past, optional, environment)
+    return _batched_identities(root, selected, past, optional, environment)
+
+
+def _sequential_identities(
+    root: Path,
+    selected: tuple[str, ...],
+    past: frozenset[str],
+    optional: frozenset[str],
+    environment: Mapping[str, str] | None,
+) -> dict[str, str]:
+    identities: dict[str, str] = {}
+    for revision in selected:
         reader = historical_repository_identity if revision in past else repository_identity
         try:
             identities[revision] = reader(root, tree_ref=revision, environment=environment)
         except ValueError:
             if revision not in optional:
                 raise
-    if len(required) <= 2:
-        return identities
+    return identities
+
+
+def _decode_identity(root: Path, payload: bytes, object_id: str, *, historical: bool) -> str:
+    if historical:
+        return _historical_identity(payload)
+    return _profile_identity(
+        repository_profile_from_text(root, exists=bool(object_id), text=payload.decode("utf-8"))
+    )
+
+
+def _batched_identities(
+    root: Path,
+    selected: tuple[str, ...],
+    past: frozenset[str],
+    optional: frozenset[str],
+    environment: Mapping[str, str] | None,
+) -> dict[str, str]:
+    """Read many revisions in one object read; an optional one that does not decode is skipped."""
     observed = resolve_revisions(
         root,
-        tuple(f"{revision}:{binding_path('profile')}" for revision in required),
+        tuple(f"{revision}:{binding_path('profile')}" for revision in selected),
         environment=environment,
     )
     object_ids = tuple(dict.fromkeys(identity for identity in observed.values() if identity))
     payloads = dict(
         zip(object_ids, read_objects(root, object_ids, environment=environment), strict=True)
     )
-    decoded: dict[tuple[str, bool], str] = {}
-    for revision in required:
+    decoded: dict[tuple[str, bool], str | None] = {}
+    refused: dict[tuple[str, bool], ValueError] = {}
+    identities: dict[str, str] = {}
+    for revision in selected:
         key = (observed[f"{revision}:{binding_path('profile')}"], revision in past)
         if key not in decoded:
-            payload = payloads.get(key[0], b"")
-            decoded[key] = (
-                _historical_identity(payload)
-                if key[1]
-                else _profile_identity(
-                    repository_profile_from_text(
-                        root, exists=bool(key[0]), text=payload.decode("utf-8")
-                    )
+            try:
+                decoded[key] = _decode_identity(
+                    root, payloads.get(key[0], b""), key[0], historical=key[1]
                 )
-            )
-        identities[revision] = decoded[key]
-    return {revision: identities[revision] for revision in selected if revision in identities}
+            except ValueError as error:
+                decoded[key], refused[key] = None, error
+        value = decoded[key]
+        if value is None:
+            if revision not in optional:
+                raise refused[key]
+            continue
+        identities[revision] = value
+    return identities
 
 
 def _profile_identity(profile: RepositoryProfile) -> str:

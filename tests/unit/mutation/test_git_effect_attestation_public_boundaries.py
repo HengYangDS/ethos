@@ -332,7 +332,7 @@ def test_a_declared_effect_that_does_not_verify_is_still_declared(tmp_path, monk
     record = _record(effect, plan, before, after)
     desired = next(iter(effect.updates.values())).desired
     invalid = reissue_attestation(record, facts_digest="e" * 64)
-    monkeypatch.setattr(attest, "read_attestation_set", lambda _root: ({}, (invalid,)))
+    record_attestations(repo, (invalid,))
     select = {
         "operation": "git.ref.compare-and-swap",
         "desired": desired,
@@ -343,6 +343,13 @@ def test_a_declared_effect_that_does_not_verify_is_still_declared(tmp_path, monk
     assert attest.declares_effect(repo, **select)
     assert not attest.declares_effect(repo, **{**select, "ref_name": "refs/heads/other"})
     assert not attest.declares_effect(repo, **{**select, "operation": "release.promote"})
+
+    def unreadable(_root: object) -> tuple[dict[str, str], tuple[()]]:
+        message = "attestation store unreadable"
+        raise ValueError(message)
+
+    monkeypatch.setattr(attest, "read_attestation_set", unreadable)
+    assert attest.declares_effect(repo, **select)
 
 
 @pytest.mark.parametrize("mode", ["exact", "collision", "store_collision", "store_failure"])

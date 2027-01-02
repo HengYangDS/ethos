@@ -32,15 +32,15 @@ def directory_fan_out_gaps(
     does.
     """
     profile = load_repository_profile(root)
-    roots = profile.declaration.roots if profile.declaration else RepositoryRoots()
-    record = (
-        effective_record_roots(profile) if profile.state != "invalid" else paradigm.immutable_roots
-    )
-    prefixes = (
-        *record,
-        *paradigm.retained_roots,
-        f"{roots.docs.rstrip('/')}/decisions/",
-    )
+    if profile.state == "invalid":
+        prefixes = (*paradigm.immutable_roots, *paradigm.retained_roots)
+    else:
+        roots = profile.declaration.roots if profile.declaration else RepositoryRoots()
+        prefixes = (
+            *effective_record_roots(profile),
+            *paradigm.retained_roots,
+            f"{roots.docs.rstrip('/')}/decisions/",
+        )
     counts: dict[str, int] = {}
     for path in authored_paths:
         if path.startswith(tuple(prefixes)):
@@ -50,9 +50,10 @@ def directory_fan_out_gaps(
     gaps: list[ParadigmGap] = []
     for directory, count in sorted(counts.items()):
         if count > ceiling:
+            label = "the repository root" if directory == "." else directory
             repair = (
-                f"split {directory} by capability into subdirectories, "
-                f"each holding at most {ceiling} files"
+                f"{label} holds {count} files directly; split it by capability into "
+                f"subdirectories, each holding at most {ceiling} files"
             )
             gaps.append(ParadigmGap("directory-fan-out", directory, repair))
     return tuple(gaps)

@@ -37,8 +37,8 @@ def test_a_directory_over_the_ceiling_is_reported_with_its_count_and_repair(
     [gap] = _named(report)
     assert gap["carrier"] == "content/flat"
     assert gap["repair"] == (
-        "split content/flat by capability into subdirectories, "
-        f"each holding at most {_CEILING} files"
+        f"content/flat holds {_CEILING + 1} files directly; split it by capability into "
+        f"subdirectories, each holding at most {_CEILING} files"
     )
     assert report["required_gaps"] == []
     assert "repository_paradigm_directory_fan_out:content/flat" in report["reported_gaps"]
@@ -121,3 +121,21 @@ def test_a_raised_ceiling_without_its_reason_keeps_the_default(tmp_path: Path) -
         f"repository_paradigm_structure_declaration:{_RULES}:paradigm.structure.directory_files"
         in report["required_gaps"]
     )
+
+
+def test_the_repository_root_is_named_in_words(tmp_path: Path) -> None:
+    files = {**CONFORMING, **{f"root-{index:03d}.txt": "text\n" for index in range(_CEILING + 1)}}
+    report = paradigm_report(tmp_path, files)
+    gap = next(gap for gap in _named(report) if gap["carrier"] == ".")
+    assert gap["repair"].startswith("the repository root holds ")
+    assert gap["repair"].endswith(f"each holding at most {_CEILING} files")
+
+
+def test_an_invalid_profile_exempts_no_decisions_home(tmp_path: Path) -> None:
+    files = {
+        **CONFORMING,
+        ".ethos/profile.toml": "unknown-key = 1\n",
+        **_flat("docs/decisions", _CEILING + 1),
+    }
+    report = paradigm_report(tmp_path, files)
+    assert any(gap["carrier"] == "docs/decisions" for gap in _named(report))

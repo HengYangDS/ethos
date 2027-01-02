@@ -21,10 +21,10 @@ from ethos.adapters.repo.git_object import resolve_revisions
 from ethos.adapters.repo.profile import accepted_line
 from ethos.adapters.repo.profile import historical_identity_refusal
 from ethos.adapters.repo.profile import historical_repository_identity
-from ethos.adapters.repo.profile import object_identities
 from ethos.adapters.repo.profile import predates_adoption
 from ethos.adapters.repo.profile import repository_identities
 from ethos.adapters.repo.profile import repository_identity
+from ethos.adapters.repo.profile import retag_head_identity
 from ethos.adapters.repo.profile import retag_identity
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
@@ -370,7 +370,7 @@ def compile_observed_git_effect(
         update.desired for update in effect.updates.values()
     }
     if semantic_operation == "release.retag":
-        repository = object_identities(root, (head,), head=head, environment=environment)[head]
+        repository = retag_head_identity(root, head, environment=environment)
     else:
         reader = historical_repository_identity if head in prestate else repository_identity
         repository = reader(root, tree_ref=head, environment=environment)

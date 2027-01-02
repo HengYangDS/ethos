@@ -120,6 +120,12 @@ def _planned(
     validated: dict[str, dict[str, object] | None] = {}
     planned: dict[str, dict[str, str]] = {}
     refused: dict[str, list[str]] = {}
+    head_gaps: list[str] = []
+    if asking:
+        try:
+            retag_head_identity(root, asking)
+        except ValueError as error:
+            head_gaps = list(outcome_of(error).gaps)
     for tag in dict.fromkeys(tags):
         item, gaps = _plan_one(
             root,
@@ -129,6 +135,7 @@ def _planned(
             asking=asking,
             attestations=attestations,
             validated=validated,
+            head_gaps=head_gaps,
         )
         if gaps:
             refused[tag] = gaps
@@ -208,6 +215,7 @@ def _plan_one(
     asking: str,
     attestations: tuple[Attestation, ...],
     validated: dict[str, dict[str, object] | None],
+    head_gaps: list[str],
 ) -> tuple[dict[str, str], list[str]]:
     """Resolve one tag, then sign its re-created object and record the request."""
     item, gaps = _resolve(root, tag, original, attestations=attestations, validated=validated)
@@ -215,10 +223,8 @@ def _plan_one(
         return {}, gaps
     if not _asked_from_its_line(root, item["mapped_target"], asking):
         return {}, ["release_retag_checkout_unrelated"]
-    try:
-        retag_head_identity(root, asking)
-    except ValueError as error:
-        return {}, list(outcome_of(error).gaps)
+    if head_gaps:
+        return {}, list(head_gaps)
     try:
         recreated = create_signed_tag(
             root,

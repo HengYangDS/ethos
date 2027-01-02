@@ -159,11 +159,19 @@ def retag_head_identity(
     root: Path, head: str, *, environment: Mapping[str, str] | None = None
 ) -> str:
     """The asking head's identity; any identity but the accepted line's current one refuses."""
-    identity = object_identities(root, (head,), head=head, environment=environment)[head]
     accepted = accepted_line_head(root, head, environment=environment)
     current = (
         repository_identity(root, tree_ref=accepted, environment=environment) if accepted else ""
     )
+    try:
+        identity = repository_identity(root, tree_ref=head, environment=environment)
+    except ValueError:
+        # A head that predates adoption carries no profile and is the line's own.
+        if not accepted or not predates_adoption(
+            root, head, accepted_head=accepted, environment=environment
+        ):
+            raise
+        identity = current
     if identity != current:
         message = "git_effect_repository_identity_mismatch"
         raise ValueError(message)

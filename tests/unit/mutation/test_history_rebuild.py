@@ -54,7 +54,7 @@ def _declared(repo: Path, ref: str, disposition: str) -> str:
 
 def _ready(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch | None = None,
     *,
     twice: tuple[str, ...] = (),
     twin: bool = False,

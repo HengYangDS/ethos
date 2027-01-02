@@ -9,6 +9,7 @@ import pytest
 import ethos.adapters.mutation.accepted.rebuild as rebuild
 import ethos.adapters.repo.release as release
 import ethos.application.publication.rebuilt as rebuilt
+from ethos.adapters.admission.publication import publication_proof_admission
 from ethos.adapters.process import ProcessExecutionError
 from ethos.adapters.repo.commit.rebuild.side_store import side_repository
 from ethos.adapters.repo.git import current_tree
@@ -353,3 +354,21 @@ def test_an_unconfirmed_step_read_keeps_the_unknown_state(
 
     assert (result.verdict, result.state) == ("unknown", "unknown")
     assert list(result.required_gaps) == ["rebuild_peer_unread:gitlab"]
+
+
+def test_a_malformed_rebuild_qualification_never_publishes_on_the_tag_itself(
+    tmp_path: Path,
+) -> None:
+    """A `rebuild` key whose value is unreadable fails closed, never back to the tag's own head."""
+    repo, _peers, _before, new = _released_and_rebuilt(tmp_path, released=False)
+    tagged = git(repo, "rev-parse", TAG_REF)
+    good = publication_proof_admission(
+        repo, tagged, ("release_root",), qualification={"rebuild": {"accepted_head": new}}
+    )
+    bad = publication_proof_admission(
+        repo, tagged, ("release_root",), qualification={"rebuild": None}
+    )
+
+    assert good["verdict"] == "pass", good
+    assert bad["verdict"] == "block", bad
+    assert "proof_not_proven" in bad["required_gaps"], bad

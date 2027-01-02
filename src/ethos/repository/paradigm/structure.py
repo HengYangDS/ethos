@@ -7,11 +7,9 @@ group's declared parameter, which a repository binding may lower, or raise with 
 from typing import TYPE_CHECKING
 
 from ethos.repository.paradigm.gap import ParadigmGap
-from ethos.repository.profile import (
-    RepositoryRoots,
-    effective_record_roots,
-    load_repository_profile,
-)
+from ethos.repository.profile import RepositoryRoots
+from ethos.repository.profile import effective_record_roots
+from ethos.repository.profile import load_repository_profile
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

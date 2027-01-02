@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from ethos.contracts.paradigm.declaration import load_repository_paradigm
-from tests.support.paradigm import CONFORMING, paradigm_report
+from tests.support.paradigm import CONFORMING
+from tests.support.paradigm import paradigm_report
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -36,7 +37,8 @@ def test_a_directory_over_the_ceiling_is_reported_with_its_count_and_repair(
     [gap] = _named(report)
     assert gap["carrier"] == "content/flat"
     assert gap["repair"] == (
-        f"split content/flat by capability into subdirectories, each holding at most {_CEILING} files"
+        "split content/flat by capability into subdirectories, "
+        f"each holding at most {_CEILING} files"
     )
     assert report["required_gaps"] == []
     assert "repository_paradigm_directory_fan_out:content/flat" in report["reported_gaps"]

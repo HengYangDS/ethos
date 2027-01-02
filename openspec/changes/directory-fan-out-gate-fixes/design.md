@@ -15,7 +15,7 @@ applies; an invalid profile exempts nothing declared.
 ## Decisions
 
 - The repair is `<dir> holds <count> files directly; split it by capability into
-  subdirectories, each holding at most <ceiling> files`; for the repository root, `<dir>` is
+subdirectories, each holding at most <ceiling> files`; for the repository root, `<dir>` is
   `the repository root`.
 - The decisions home is exempted only when the profile declaration is readable, so an invalid
   profile does not exempt a default path the repository may not use.

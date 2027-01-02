@@ -12,7 +12,7 @@ historical bindings are governed by the [distribution specification](openspec/sp
 
 ## [Unreleased]
 
-## [0.3.0-beta.4] - 2027-01-01
+## [0.3.0-beta.4] - 2027-01-02
 
 ### Added
 
@@ -20,6 +20,14 @@ historical bindings are governed by the [distribution specification](openspec/sp
   first-level directory is the home its declared role names, and the paradigm's documentation
   checks report a page whose directory is not that home. Attached roles and pages named by path
   are not compared, and this release reports the gap without refusing.
+- ETHOS ships one default forge template set: GitHub `.github/PULL_REQUEST_TEMPLATE.md`,
+  `.github/ISSUE_TEMPLATE/{bug_report,feature_request,task}.yml` and `config.yml`; GitLab
+  `.gitlab/merge_request_templates/default.md` and `.gitlab/issue_templates/{bug,feature,task}.md`.
+  Each repository receives the files of the forges its publication peers name, each with a
+  provenance marker; an unmarked file at a default path is the repository's own and is never
+  overwritten. The `forge-templates` obligation is reporting: a missing or altered marked
+  default is reported and its repair writes or removes the file, and `.ethos/templates.toml`
+  maps a template kind to `default`, `own` or `none`.
 
 ### Changed
 
@@ -57,8 +65,9 @@ historical bindings are governed by the [distribution specification](openspec/sp
 - `ethos lane repair-signature --apply` stores the plan's digest in its RESULT record instead of a
   copy of the plan, so a repair with a long corrections history fits the 1 MiB attestation member
   bound and can be retried; records that carry a stored plan still validate.
-- A tuple-valued option consumes several values in one occurrence, so `ethos lane format --paths
-a b` equals `--paths a --paths b`, for every command whose field is a tuple.
+- A tuple-valued option consumes several values in one occurrence, so
+  `ethos lane format --paths a b` equals `--paths a --paths b`, for every command whose field
+  is a tuple.
 - The decision-record rule `docs_decision_execution_content` refuses only a confident invocation:
   an option flag must look like `-x` or `--name`, a path operand holds no whitespace, and a code
   span whose `command_invocation` is unresolved is not a violation.

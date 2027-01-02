@@ -180,7 +180,7 @@ class Parameter(BaseModel):
     group: str = Field(pattern=r"^[a-z]+$")
     key: str = Field(pattern=r"^[a-z][a-z_]*[a-z]$")
     default: int = Field(ge=0)
-    unit: Literal["lines", "seconds", "bytes", "levels"]
+    unit: Literal["lines", "seconds", "bytes", "levels", "files"]
     bound: int = Field(gt=0)
     floor: bool = False
     retired: FrozenTuple[str] = ()

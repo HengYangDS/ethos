@@ -17,6 +17,7 @@ reporting = [
   "agents-entry",
   "changelog-preamble",
   "decision-record-form",
+  "directory-fan-out",
   "document-metadata-keys",
   "document-relation-departed",
   "document-role-home",
@@ -162,6 +163,16 @@ key = "index_nonblank_lines"
 default = 100
 unit = "lines"
 bound = 500
+
+# The directory fan-out ceiling: the most authored tracked files one directory holds directly.
+# A directory over it is split by capability into subdirectories. A repository may lower the
+# value, or raise it with a reason within the bound, in [paradigm.structure].
+[[parameter]]
+group = "structure"
+key = "directory_files"
+default = 50
+unit = "files"
+bound = 200
 
 # Timeouts. A gate without its own timeout_seconds runs within gate_seconds, and every command
 # inside a gate runs within its gate's deadline. The other rows bound one native wait outside a

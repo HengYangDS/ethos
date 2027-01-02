@@ -42,6 +42,7 @@ from ethos.repository.paradigm.rules import rules_binding_gaps
 from ethos.repository.paradigm.screen_output import screen_output_gaps
 from ethos.repository.paradigm.scripts import tracked_script_gaps
 from ethos.repository.paradigm.size import code_size_gaps
+from ethos.repository.paradigm.structure import directory_fan_out_gaps
 from ethos.repository.paradigm.templates import template_gaps
 from ethos.repository.paradigm.toolchain import toolchain_gaps
 from ethos.repository.paradigm.workspace import workspace_gaps
@@ -111,6 +112,12 @@ def repository_paradigm_report(
         *parameters.gaps,
         *code_size_gaps(
             paradigm, root, tracked - received, parameters.values["size"]["code_effective_lines"]
+        ),
+        *directory_fan_out_gaps(
+            paradigm,
+            root,
+            authored - received,
+            parameters.values["structure"]["directory_files"],
         ),
         *_formatter_gaps(paradigm, root, authored),
         *document_gaps(paradigm, root, authored),

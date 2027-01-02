@@ -25,5 +25,7 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run the focused paradigm tests, ruff, arch tests and the lane precheck. Done when
+- [x] 3.1 Run the focused paradigm tests, ruff, arch tests and the lane precheck. Done when
       the tests pass, ruff is clean, the arch tests pass and the precheck reports 0 findings.
+      Evidence: precheck ftd-pc9 on tree d1c3215d71e2 (481 files: 9682 passed, 1 skipped, 1
+      xfailed; 0 findings); ruff clean; arch tests 45 files passed (ftd-fix12).

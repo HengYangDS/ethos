@@ -326,7 +326,7 @@ def test_recovery_selection_binds_valid_current_effect(tmp_path, monkeypatch, mo
         assert select() == (plan if mode == "exact" else None)
 
 
-def test_a_declared_effect_that_does_not_verify_is_still_declared(tmp_path, monkeypatch):
+def test_a_declared_effect_that_does_not_verify_is_still_declared(tmp_path):
     """recover_plan drops a record it cannot verify; declares_effect still sees the declaration."""
     repo, effect, plan, before, after = _case(tmp_path)
     record = _record(effect, plan, before, after)
@@ -344,12 +344,9 @@ def test_a_declared_effect_that_does_not_verify_is_still_declared(tmp_path, monk
     assert not attest.declares_effect(repo, **{**select, "ref_name": "refs/heads/other"})
     assert not attest.declares_effect(repo, **{**select, "operation": "release.promote"})
 
-    def unreadable(_root: object) -> tuple[dict[str, str], tuple[()]]:
-        message = "attestation store unreadable"
-        raise ValueError(message)
-
-    monkeypatch.setattr(attest, "read_attestation_set", unreadable)
-    assert attest.declares_effect(repo, **select)
+    git(repo, "update-ref", attestation_set.ATTESTATION_SET_REF, git(repo, "rev-parse", "HEAD"))
+    with pytest.raises(ValueError, match="attestation_set"):
+        attest.declares_effect(repo, **select)
 
 
 @pytest.mark.parametrize("mode", ["exact", "collision", "store_collision", "store_failure"])

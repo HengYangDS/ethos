@@ -485,6 +485,9 @@ def _released(root: Path, ref: str, oid: str, target: str) -> Iterator[str]:
     """
     try:
         plan = release_provenance(root, ref=ref, oid=oid)
+        declared = plan is None and declares_effect(
+            root, operation="release.promote", desired=oid, ref_name=ref
+        )
     except ValueError as error:
         # A record that does not verify is not an absent one: publication would refuse it after.
         text = str(error)
@@ -496,7 +499,7 @@ def _released(root: Path, ref: str, oid: str, target: str) -> Iterator[str]:
         yield from (f"rebuild_retag_record_refused:{ref}:{cause}" for cause in causes)
         return
     if plan is None:
-        if declares_effect(root, operation="release.promote", desired=oid, ref_name=ref):
+        if declared:
             # recover_plan drops a record it cannot verify, so a declared one here is not absent.
             yield f"rebuild_retag_record_refused:{ref}:git_effect_recovery_unproven"
         return

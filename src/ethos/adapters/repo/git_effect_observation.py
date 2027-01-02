@@ -25,6 +25,7 @@ from ethos.adapters.repo.profile import object_identities
 from ethos.adapters.repo.profile import predates_adoption
 from ethos.adapters.repo.profile import repository_identities
 from ethos.adapters.repo.profile import repository_identity
+from ethos.adapters.repo.profile import retag_identity
 from ethos.adapters.repo.status.bindings import lease_generation
 from ethos.adapters.repo.status.bindings import leases_by_branch
 from ethos.adapters.store.state.schema import local_state_root
@@ -289,16 +290,13 @@ def _retag_identity(
 ) -> str:
     """A re-tag's tag objects carry one historical identity; its asking head the current one."""
     tags = {rev for update in effect.updates.values() for rev in (update.expected, update.desired)}
-    head = str(before["head"])
-    read = object_identities(root, tuple(tags - _ZERO_OIDS), head=head, environment=environment)
-    # The asking head carries the tag objects' rule: a head that predates adoption is the line's
-    # own, and a recorded one may carry a profile today's reader no longer applies.
-    identity = object_identities(root, (head,), head=head, environment=environment)[head]
-    if len(set(read.values())) != 1 or (
-        not recorded and identity != repository_identity(root, environment=environment)
-    ):
-        raise ValueError(_MISMATCH)
-    return identity
+    return retag_identity(
+        root,
+        tuple(tags - _ZERO_OIDS),
+        str(before["head"]),
+        recorded=recorded,
+        environment=environment,
+    )
 
 
 def _inherited_identities(
@@ -371,11 +369,15 @@ def compile_observed_git_effect(
     prestate = {update.expected for update in effect.updates.values()} - {
         update.desired for update in effect.updates.values()
     }
-    reader = historical_repository_identity if head in prestate else repository_identity
+    if semantic_operation == "release.retag":
+        repository = object_identities(root, (head,), head=head, environment=environment)[head]
+    else:
+        reader = historical_repository_identity if head in prestate else repository_identity
+        repository = reader(root, tree_ref=head, environment=environment)
     return compile_git_effect_plan(
         commitment,
         Facts(
-            repository=reader(root, tree_ref=head, environment=environment),
+            repository=repository,
             head=head,
             tree=current_tree(root, head, environment=environment),
             observed_at=datetime.now(UTC),

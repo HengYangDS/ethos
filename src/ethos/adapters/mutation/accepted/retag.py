@@ -30,6 +30,7 @@ from ethos.adapters.repo.git_effects import execute_git_effect
 from ethos.adapters.repo.git_object import observe_git_object
 from ethos.adapters.repo.git_object import zero_oid
 from ethos.adapters.repo.profile import object_identities
+from ethos.adapters.repo.profile import retag_head_identity
 from ethos.adapters.repo.release import release_branch_policy
 from ethos.contracts.outcome import outcome_of
 from ethos.contracts.outcome import refused_gaps
@@ -214,6 +215,10 @@ def _plan_one(
         return {}, gaps
     if not _asked_from_its_line(root, item["mapped_target"], asking):
         return {}, ["release_retag_checkout_unrelated"]
+    try:
+        retag_head_identity(root, asking)
+    except ValueError as error:
+        return {}, list(outcome_of(error).gaps)
     try:
         recreated = create_signed_tag(
             root,

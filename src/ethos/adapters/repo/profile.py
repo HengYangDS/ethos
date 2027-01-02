@@ -121,15 +121,19 @@ def _batched_identities(
     environment: Mapping[str, str] | None,
 ) -> dict[str, str]:
     """Read many revisions in one object read; an optional one that does not decode is skipped."""
-    observed = resolve_revisions(
-        root,
-        tuple(f"{revision}:{binding_path('profile')}" for revision in selected),
-        environment=environment,
-    )
-    object_ids = tuple(dict.fromkeys(identity for identity in observed.values() if identity))
-    payloads = dict(
-        zip(object_ids, read_objects(root, object_ids, environment=environment), strict=True)
-    )
+    try:
+        observed = resolve_revisions(
+            root,
+            tuple(f"{revision}:{binding_path('profile')}" for revision in selected),
+            environment=environment,
+        )
+        object_ids = tuple(dict.fromkeys(identity for identity in observed.values() if identity))
+        payloads = dict(
+            zip(object_ids, read_objects(root, object_ids, environment=environment), strict=True)
+        )
+    except ValueError:
+        # An all-or-nothing read would drop an optional revision that failed alone.
+        return _sequential_identities(root, selected, past, optional, environment)
     decoded: dict[tuple[str, bool], str | None] = {}
     refused: dict[tuple[str, bool], ValueError] = {}
     identities: dict[str, str] = {}
@@ -149,6 +153,42 @@ def _batched_identities(
             continue
         identities[revision] = value
     return identities
+
+
+def retag_head_identity(
+    root: Path, head: str, *, environment: Mapping[str, str] | None = None
+) -> str:
+    """The asking head's identity; any identity but the accepted line's current one refuses."""
+    identity = object_identities(root, (head,), head=head, environment=environment)[head]
+    accepted = accepted_line_head(root, head, environment=environment)
+    current = (
+        repository_identity(root, tree_ref=accepted, environment=environment) if accepted else ""
+    )
+    if identity != current:
+        message = "git_effect_repository_identity_mismatch"
+        raise ValueError(message)
+    return identity
+
+
+def retag_identity(
+    root: Path,
+    tags: tuple[str, ...],
+    head: str,
+    *,
+    recorded: bool,
+    environment: Mapping[str, str] | None = None,
+) -> str:
+    """The tag objects' one identity and the asking head's, which must be the current one."""
+    read = object_identities(root, tags, head=head, environment=environment)
+    identity = (
+        object_identities(root, (head,), head=head, environment=environment)[head]
+        if recorded
+        else retag_head_identity(root, head, environment=environment)
+    )
+    if len(set(read.values())) != 1:
+        message = "git_effect_repository_identity_mismatch"
+        raise ValueError(message)
+    return identity
 
 
 def _profile_identity(profile: RepositoryProfile) -> str:

@@ -177,6 +177,28 @@ def test_a_renamed_repository_recreates_a_tag_from_its_older_identity(tmp_path: 
     ) == ("repository:signature-fixture", "repository:renamed-fixture")
 
 
+def test_a_renamed_repository_refuses_a_checkout_under_the_older_identity(tmp_path: Path) -> None:
+    """The asking head must carry the accepted line's current identity, not its own old one."""
+    repo, old, _candidate = signature_repository(tmp_path)
+    git(repo, "tag", "-s", "-m", "Release v1.0.0", "v1.0.0", old)
+    repair_fixture_history(
+        repo,
+        tmp_path / "original.bundle",
+        corrections={old: {"resign": True}},
+        refs=("refs/heads/dev", "refs/tags/v1.0.0"),
+    )
+    commit_fixture_file(
+        repo, ".ethos/profile.toml", 'profile_id = "renamed-fixture"\n', "chore: rename"
+    )
+    planned = retag.mapped_retag(repo, tags=("v1.0.0",))["data"]["planned"]["v1.0.0"]
+    git(repo, "switch", "--detach", planned["mapped_target"])
+
+    preview = retag.mapped_retag(repo, tags=("v1.0.0",))
+
+    assert (preview["verdict"], preview["state"]) == ("block", "blocked"), preview
+    assert preview["data"]["refused"] == {"v1.0.0": ["git_effect_repository_identity_mismatch"]}
+
+
 def test_a_batch_reads_and_verifies_each_repair_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

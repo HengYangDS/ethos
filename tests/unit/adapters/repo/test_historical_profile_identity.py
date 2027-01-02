@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 import ethos.adapters.repo.git_effect_attestation as attest
+from ethos.adapters.repo.git_effect_observation import compile_observed_git_effect
 from ethos.adapters.repo.git_effect_observation import resolve_git_effect_repository
 from ethos.adapters.repo.profile import historical_identity_refusal
 from ethos.adapters.repo.profile import historical_repository_identity
@@ -319,3 +320,19 @@ def test_a_commit_off_the_line_still_refuses_without_a_profile(tmp_path: Path) -
 
     with pytest.raises(ValueError, match=re.escape(historical_identity_refusal())):
         object_identities(repo, (unrelated,), head="")
+
+
+def test_a_retag_plan_from_a_predating_head_uses_the_line_identity(tmp_path: Path) -> None:
+    """A checkout at a profile-less commit still compiles its re-tag plan on the line identity."""
+    repo, _candidate = init_repo_with_candidate(tmp_path)
+    base = git(repo, "rev-list", "--max-parents=0", "HEAD")
+    effect = GitEffect(
+        updates={"refs/tags/v0": GitRefUpdate(expected="0" * 40, desired=base)},
+        assertions={},
+    )
+
+    plan = compile_observed_git_effect(
+        repo, None, effect, head=base, policy={"operation": "release.retag", "actor": ISSUER}
+    )
+
+    assert plan.facts["repository"] == repository_identity(repo)

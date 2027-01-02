@@ -125,7 +125,7 @@ def _planned(
         try:
             retag_head_identity(root, asking)
         except ValueError as error:
-            head_gaps = list(outcome_of(error).gaps)
+            head_gaps = list(refused_gaps(error))
     for tag in dict.fromkeys(tags):
         item, gaps = _plan_one(
             root,
